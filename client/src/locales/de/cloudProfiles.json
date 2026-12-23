@@ -243,6 +243,21 @@
     "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
     "confirm": "Hier weitermachen"
   },
+  "mission": {
+    "other": "einem anderen Computer",
+    "that": "Der andere Computer",
+    "on": "Auf {{computer}}",
+    "working": "Arbeitet auf {{computer}}",
+    "workingFor": "Arbeitet seit {{time}} auf {{computer}}",
+    "lost": "{{computer}} macht jetzt mit dieser Mission weiter.",
+    "draftKept": "Was du hier geschrieben hast, bleibt erhalten.",
+    "taken": "{{computer}} hat inzwischen mit dieser Mission weitergemacht.",
+    "confirmTitle": "Hier mit dieser Mission weitermachen?",
+    "confirmStops": "{{computer}} hört auf, darin zu schreiben, sobald er davon erfährt.",
+    "confirmWorking": "Der Agent arbeitet dort gerade und wird unterbrochen.",
+    "confirmMemory": "Hier beginnt der Agent mit den Nachrichten, nicht mit seinem genauen Gedächtnis.",
+    "confirmFiles": "Nicht committete Änderungen bleiben auf jenem Computer."
+  },
   "item": {
     "titled": "{{name}} «{{title}}»",
     "spec": "Spec #{{key}}",

@@ -8,6 +8,7 @@ features. Keep imports focused on a subpath so importing a model does not eagerl
 load every UI component. Changes to this surface require updating the boundary manifest.
 
 - [components/BuiltElsewhere.tsx](components/BuiltElsewhere.tsx)
+- [components/MissionElsewhere.tsx](components/MissionElsewhere.tsx)
 - [components/ProfileEmptyScreen.tsx](components/ProfileEmptyScreen.tsx)
 - [components/ProfileMenu.tsx](components/ProfileMenu.tsx)
 - [components/ProfileProjectRows.tsx](components/ProfileProjectRows.tsx)
@@ -28,10 +29,10 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
 <!-- audit-client-features:end -->
 
 A person signs in, puts projects in a named profile and works on them from several
-computers: their Specs, chains and settings are kept in step, and of each Spec or chain
-one computer at a time builds it. This feature is what they see of it: the profile menu of
-the title bar, the projects each profile shows, Settings ▸ Profiles, and what another
-computer builds. The work is done by the server (`server/modules/cloud-profiles`), whose
+computers: their Specs, chains, missions and settings are kept in step, of each Spec or chain
+one computer at a time builds it, and in each mission one at a time writes. This feature is what
+they see of it: the profile menu of the title bar, the projects each profile shows, Settings ▸
+Profiles, what another computer builds and the missions it has. The work is done by the server (`server/modules/cloud-profiles`), whose
 `domain/contract.ts` is the source of the shapes in `lib/types.ts`.
 
 While the feature is switched off (`GET /api/cloud` says `enabled: false`, or there is no
@@ -52,6 +53,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
 | `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
+| `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the strip that takes the place of its composer, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
 
 ## Rules
 
@@ -78,6 +80,12 @@ such route) nothing of it exists here: no menu, no section, and no request after
   that says so, and its card is neither dragged nor deleted. The server refuses it anyway, and
   then `useTickets` says who builds it. Only the Spec's own turn counts (`specBuiltElsewhere`):
   one of a chain that another computer moves may be finished, or built here.
+- "Continue here" in a mission asks first when it takes it from somebody's hands: its agent is
+  working there, or that computer was seen in the last minutes (`goneSince`, the same measure as for
+  a Spec). A computer that is not in the account any more is not asked about. It ends with the
+  mission here and the composer focused, or with a refusal in words and nothing changed.
+- For how long another computer has been working is said only in the mission. In a list it would
+  draw every row again each minute.
 - What is open follows what arrives from another computer, except what the person has touched,
   and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and

@@ -42,6 +42,7 @@
   "cloud-profiles": {
     "publicEntries": [
       "components/BuiltElsewhere.tsx",
+      "components/MissionElsewhere.tsx",
       "components/ProfileEmptyScreen.tsx",
       "components/ProfileMenu.tsx",
       "components/ProfileProjectRows.tsx",
@@ -155,6 +156,7 @@
       "hooks/useMissionReplyNotifications.ts",
       "hooks/useOpenMission.ts",
       "lib/agent-api.ts",
+      "lib/mission-elsewhere.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
       "lib/mission-terminal-actions.ts",

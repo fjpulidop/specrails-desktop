@@ -8,6 +8,7 @@ import type {
   AgentConversation,
   AgentContextReference,
   AgentMessage,
+  MissionElsewhere,
 } from '../../lib/agent-api'
 import type { MissionAttentionKind } from '../../components/mission-run-strip'
 
@@ -121,6 +122,9 @@ export interface AgentChatContextValue {
   /** A run of the strip whose extension has no app-wide source waits for the
    *  person or not: it feeds the sidebar attention dot (keyed by the strip entry). */
   reportRunAttention?: (conversationId: string, runKey: string, needsPerson: boolean | MissionAttentionKind) => void
+  /** This window knows who has a mission before it reads it again: it was continued here (`null`), or a
+   *  write was refused because another computer has it. */
+  setMissionPlace?: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }
 
 export const NOOP_AGENT_CHAT: AgentChatContextValue = {

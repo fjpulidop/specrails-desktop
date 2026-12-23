@@ -243,6 +243,21 @@
     "confirmChain": "{{computer}} smette di costruire tutta la catena appena lo sa. Quello che non aveva ancora caricato resta lì, e decidi tu. Qui si continua dall’ultima cosa che ha caricato.",
     "confirm": "Continua qui"
   },
+  "mission": {
+    "other": "un altro computer",
+    "that": "Quel computer",
+    "on": "Su {{computer}}",
+    "working": "Al lavoro su {{computer}}",
+    "workingFor": "Al lavoro su {{computer}} da {{time}}",
+    "lost": "{{computer}} ha continuato questa missione.",
+    "draftKept": "Quello che stavi scrivendo qui è conservato.",
+    "taken": "{{computer}} ha continuato questa missione nel frattempo.",
+    "confirmTitle": "Continuare questa missione qui?",
+    "confirmStops": "{{computer}} smette di scriverci appena lo sa.",
+    "confirmWorking": "Il suo agente sta lavorando lì ora, e viene interrotto.",
+    "confirmMemory": "Qui l’agente parte dai messaggi, non dalla sua memoria esatta.",
+    "confirmFiles": "Le modifiche non committate restano su quel computer."
+  },
   "item": {
     "titled": "{{name}} «{{title}}»",
     "spec": "Spec #{{key}}",

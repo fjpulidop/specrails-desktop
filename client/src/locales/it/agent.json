@@ -37,7 +37,8 @@
     "cancelDownload": "Non ora",
     "loadFailed": "Impossibile caricare l'allegato",
     "loadError": "Impossibile caricare l'allegato: {{error}}",
-    "remove": "Rimuovi {{name}}"
+    "remove": "Rimuovi {{name}}",
+    "elsewhere": "{{name}}: questo file è sul computer in cui è stato allegato"
   },
   "maximize": "Massimizza",
   "restore": "Ripristina",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "Impossibile esportare la trascrizione",
     "delete": "Elimina missione",
     "deleteConfirm": "Eliminare questa missione? Non è reversibile.",
-    "deleteFailed": "Impossibile eliminare la missione"
+    "deleteFailed": "Impossibile eliminare la missione",
+    "fork": "Crea un fork"
   },
   "emptyTitleCodeRain": "Cosa costruiamo adesso?",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "Conversazione della missione",
     "agentWorking": "L’agente sta lavorando…",
     "agentReplied": "L’agente ha risposto",
-    "newMessages": "Nuovi messaggi"
+    "newMessages": "Nuovi messaggi",
+    "emptyElsewhere": "Da lì non è ancora arrivato nessun messaggio."
   },
   "message": {
     "you": "Tu",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Aggiunto alla spec #{{id}}.",
     "creating": "Creazione del repository…",
-    "newRepository": "Nuovo repository"
+    "newRepository": "Nuovo repository",
+    "elsewhere": "Questo piano si decide sul computer che ha la missione."
   },
   "workspaceMission": {
     "opening": "Quale obiettivo vuoi raggiungere? Qual è la tua missione di oggi? Raccontami l'idea: trovo i repository che le si adattano e ti creo un progetto. E se preferisci un progetto completamente nuovo, chiedimelo: lo creerò e lo aggiungerò a Specrails per te.",

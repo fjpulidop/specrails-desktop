@@ -37,7 +37,8 @@
     "cancelDownload": "Jetzt nicht",
     "loadFailed": "Anhang konnte nicht geladen werden",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
-    "remove": "{{name}} entfernen"
+    "remove": "{{name}} entfernen",
+    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde"
   },
   "maximize": "Maximieren",
   "restore": "Wiederherstellen",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "Transkript konnte nicht exportiert werden",
     "delete": "Mission löschen",
     "deleteConfirm": "Diese Mission löschen? Kann nicht rückgängig gemacht werden.",
-    "deleteFailed": "Mission konnte nicht gelöscht werden"
+    "deleteFailed": "Mission konnte nicht gelöscht werden",
+    "fork": "Fork erstellen"
   },
   "emptyTitleCodeRain": "Was sollen wir als Nächstes bauen?",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "Missionsunterhaltung",
     "agentWorking": "Der Agent arbeitet…",
     "agentReplied": "Der Agent hat geantwortet",
-    "newMessages": "Neue Nachrichten"
+    "newMessages": "Neue Nachrichten",
+    "emptyElsewhere": "Von dort sind noch keine Nachrichten angekommen."
   },
   "message": {
     "you": "Du",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Zur Spec #{{id}} hinzugefügt.",
     "creating": "Repository wird erstellt…",
-    "newRepository": "Neues Repository"
+    "newRepository": "Neues Repository",
+    "elsewhere": "Über diesen Plan wird auf dem Computer entschieden, der die Mission hat."
   },
   "workspaceMission": {
     "opening": "Welches Ziel willst du erreichen? Was ist deine Mission für heute? Erzähl mir die Idee, dann suche ich die passenden Repositorys und lege dir ein Projekt an. Und wenn du lieber ein ganz neues Projekt willst, sag es einfach: Ich erstelle es und füge es für dich zu Specrails hinzu.",

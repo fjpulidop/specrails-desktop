@@ -243,6 +243,21 @@
     "confirmChain": "{{computer}} は知らせが届きしだいチェーン全体の実装を停止します。まだアップロードしていなかったものはそこに残り、あなたが判断します。ここでは、最後にアップロードされたところから続けます。",
     "confirm": "ここで続ける"
   },
+  "mission": {
+    "other": "別のコンピューター",
+    "that": "そのコンピューター",
+    "on": "{{computer}} にあります",
+    "working": "{{computer}} で作業中",
+    "workingFor": "{{computer}} で作業中（{{time}}）",
+    "lost": "{{computer}} がこのミッションを引き継ぎました。",
+    "draftKept": "ここに書きかけていた内容は残っています。",
+    "taken": "その間に {{computer}} がこのミッションを引き継ぎました。",
+    "confirmTitle": "このミッションをここで続けますか？",
+    "confirmStops": "{{computer}} は知らせが届きしだい、このミッションへの書き込みを停止します。",
+    "confirmWorking": "現在そこでエージェントが作業中です。その作業は中断されます。",
+    "confirmMemory": "ここでは、エージェントは正確な記憶からではなく、メッセージから始めます。",
+    "confirmFiles": "コミットしていない変更は、そのコンピューターに残ります。"
+  },
   "item": {
     "titled": "{{name}}「{{title}}」",
     "spec": "Spec #{{key}}",

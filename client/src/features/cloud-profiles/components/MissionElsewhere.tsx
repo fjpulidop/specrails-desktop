@@ -1,0 +1,109 @@
+import { useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Laptop, Loader2 } from 'lucide-react'
+import { Button } from '../../../components/ui/button'
+import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
+import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
+import { useNow } from '../../../hooks/useNow'
+import { notifyError } from '../../../lib/notify-error'
+import { cn } from '../../../lib/utils'
+import { useCloud } from '../hooks/useCloud'
+import { useCloudAction } from '../hooks/useCloudAction'
+import { cloudApi, type CloudError } from '../lib/cloud-api'
+import { elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
+
+/**
+ * "On X", in a list of missions: only the icon, with the words for whoever points at it or listens. It says nothing of
+ * for how long, so no list is drawn again because time passes, and the lamp has its place whether it is lit or not.
+ */
+export function MissionElsewhereMark({ place, className }: { place: MissionPlace | null | undefined; className?: string }) {
+  const { t } = useTranslation('cloudProfiles')
+  if (!place) return null
+  const label = missionPlaceWords(t, place)
+  return (
+    <span title={label} data-testid="mission-elsewhere" data-working={place.workingSince ? 'true' : undefined} className={cn('inline-flex shrink-0 items-center gap-1 text-muted-foreground', className)}>
+      <Laptop className="h-3 w-3 shrink-0" aria-hidden />
+      <span className="inline-flex w-1.5 shrink-0" aria-hidden>{place.workingSince && <RunStateDot state="working" />}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+/**
+ * In the place of the composer of a mission that another computer has: which one, and the way to go on with it here.
+ * It asks first when that takes it from somebody's hands: its agent is working there, or that computer is in use.
+ */
+export function MissionElsewhereStrip({ missionId, place, lost = false, draftKept = false, onContinued, onRefused, children }: {
+  missionId: string
+  place: MissionPlace
+  /** It was here, and open, when the other computer went on with it. */
+  lost?: boolean
+  /** Something was being written here. */
+  draftKept?: boolean
+  onContinued: () => void
+  /** Another computer has it by now (its name, when the refusal says it): what is known of it is old. */
+  onRefused: (computer: string) => void
+  /** What of its composer still says something here (the plan). */
+  children?: ReactNode
+}) {
+  const { t } = useTranslation('cloudProfiles')
+  const { busy, run } = useCloudAction()
+  const [asking, setAsking] = useState(false)
+  const continued = useRef(false)
+  // A refusal knows only its name.
+  const computer = useCloud((cloud) => cloud.computers.find(({ id, name }) => (place.computerId ? id === place.computerId : !!name && name === place.name)))
+  const now = useNow(30_000, !!place.workingSince)
+  const gone = goneSince(computer?.lastSeenAt)
+  const that = place.name || t('mission.that')
+  const said = missionPlaceWords(t, place)
+  const note = [
+    lost && t('mission.lost', { computer: that }),
+    draftKept && t('mission.draftKept'),
+    !lost && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) }),
+  ].filter(Boolean).join(' ')
+
+  const refused = (error: CloudError): boolean => {
+    const code: string = error.code
+    if (code !== 'mission-elsewhere' && code !== 'built-elsewhere') return false
+    onRefused(error.details[0] ?? '')
+    if (!error.details[0]) return false
+    notifyError(t('mission.taken', { computer: error.details[0] }), { id: 'cloud:mission', duration: 10_000 })
+    return true
+  }
+  const goOn = async (): Promise<void> => {
+    const done = await run('mission', () => cloudApi.continueMission(missionId), refused)
+    setAsking(false)
+    continued.current = !!done
+    if (done) onContinued()
+  }
+  return (
+    <div data-testid="mission-elsewhere-strip" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-border/30 bg-surface px-4 py-3 shadow-2">
+      <Laptop className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-[10rem] flex-1 space-y-0.5">
+        {/* What is listened to does not say the time: it would be read again every minute. */}
+        <p role="status" className="flex items-center gap-1.5 text-body text-foreground">
+          {place.workingSince && <RunStateDot state="working" />}
+          <span aria-hidden data-testid="mission-elsewhere-words">{place.workingSince ? missionPlaceWords(t, place, elapsedWords(place.workingSince, now)) : said}</span>
+          <span className="sr-only">{said}</span>
+        </p>
+        {note && <p className="text-caption text-muted-foreground" data-testid="mission-elsewhere-note">{note}</p>}
+      </div>
+      {children}
+      <Button type="button" variant="outline" size="sm" disabled={busy !== null} aria-busy={busy !== null || undefined} data-testid="continue-here"
+        onClick={() => { if (place.workingSince || (computer && !gone)) setAsking(true); else void goOn() }}>
+        {busy !== null && !asking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}
+        {t('elsewhere.confirm')}
+      </Button>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
+        description={[t('mission.confirmStops', { computer: that }), place.workingSince && t('mission.confirmWorking')].filter(Boolean).join(' ')}
+        confirmLabel={t('elsewhere.confirm')} onConfirm={goOn}
+        // The focus is of the composer from here on, not of what had it before the question.
+        onCloseAutoFocus={(event) => { if (continued.current) event.preventDefault() }} testId="continue-here-dialog" confirmTestId="continue-here-confirm">
+        <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+          <li>{t('mission.confirmMemory')}</li>
+          <li>{t('mission.confirmFiles')}</li>
+        </ul>
+      </ConfirmDialog>
+    </div>
+  )
+}

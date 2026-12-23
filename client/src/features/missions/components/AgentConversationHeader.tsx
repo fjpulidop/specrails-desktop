@@ -4,12 +4,13 @@ import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
-import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal, SquareTerminal } from 'lucide-react'
+import { MoreVertical, Pencil, Copy, Check, ChevronRight, GitFork, Trash2, Heart, Download, X, SlidersHorizontal, SquareTerminal } from 'lucide-react'
 import { useMissionTerminalActions } from './MissionTerminalTabs'
 import { MissionPlanReminderPanel } from './MissionPlanReminderPanel'
 import { toast } from 'sonner'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useStreamingConversationIds } from '../hooks/useAgentLive'
+import { useForkMission } from '../hooks/useForkMission'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
@@ -87,6 +88,7 @@ export function AgentConversationHeader() {
   const { t } = useTranslation('agent')
   const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation, draftPinnedProjectId, materializeDraftConversation } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
+  const fork = useForkMission()
   const { projects } = useDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -409,12 +411,25 @@ export function AgentConversationHeader() {
               data-testid="agent-conv-delete"
               // Idle missions delete at once (Undo restores them); a mission with a
               // turn in flight still asks first, because stopping that turn can't be undone.
-              onClick={() => { if (active && streamingConversationIds.has(active.id)) setConfirmingDelete(true); else void doDelete() }}
+              onClick={() => { if (active && !active.elsewhere && streamingConversationIds.has(active.id)) setConfirmingDelete(true); else void doDelete() }}
               className="group/del flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover/del:text-destructive" />
               {t('header.delete')}
             </button>
+
+            {active.elsewhere && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="agent-conv-fork"
+                onClick={() => { setMenuOpen(false); void fork(active.id) }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-surface/80"
+              >
+                <GitFork className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                {t('header.fork')}
+              </button>
+            )}
 
             <div className="my-1 h-px bg-border/50" />
 
@@ -442,8 +457,8 @@ export function AgentConversationHeader() {
               <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('header.exportTranscript', { defaultValue: 'Export transcript (.txt)' })}</span>
             </button>
-            {/* Power users only: nothing here is needed for the defaults to work. */}
-            <button
+            {/* Power users only: nothing here is needed for the defaults to work. The computer that has the mission sets it. */}
+            {!active.elsewhere && <button
               type="button"
               role="menuitem"
               data-testid="agent-conv-advanced"
@@ -453,7 +468,7 @@ export function AgentConversationHeader() {
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('autonomy.menu')}</span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            </button>
+            </button>}
             </>}
 
             {menuItems.map((item) =>

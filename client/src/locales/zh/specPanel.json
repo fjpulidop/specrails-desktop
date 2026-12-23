@@ -478,7 +478,8 @@
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
-    "openPullRequest": "打开拉取请求"
+    "openPullRequest": "打开拉取请求",
+    "missionElsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。"
   },
   "chain": {
     "label": "链",

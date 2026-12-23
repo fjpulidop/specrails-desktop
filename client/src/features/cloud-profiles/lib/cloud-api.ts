@@ -49,4 +49,6 @@ export const cloudApi = {
   removeProject: (id: string) => ask('DELETE', `/projects/${at(id)}`),
   settleConflict: (id: string, keep: 'in-force' | 'other') => ask('POST', `/conflicts/${at(id)}`, { keep }),
   takeOver: (projectId: string, item: Buildable) => ask('POST', '/takeover', { projectId, item }),
+  /** This computer goes on with a mission that another one has, and with what it builds. */
+  continueMission: (id: string) => ask('POST', `/missions/${at(id)}/continue`),
 }

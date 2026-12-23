@@ -25,6 +25,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
   refreshConversations: () => Promise<void>
   setConversations: Dispatch<SetStateAction<AgentConversation[]>>
   markUnread: (conversationId: string) => void
+  conversationChanged: (conversationId: string) => void
 }) {
   const {
     setActive, setMessages, messagesRef, activeIdRef, liveStore, patchLive,
@@ -32,7 +33,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
     deliveredMessageIdsRef, conversationEventVersionRef, conversationCacheRef, queueClearVersionRef,
     transcriptEventsRef, localTurnStartedAtRef,
   } = core
-  const { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread } = opts
+  const { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread, conversationChanged } = opts
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
   const [projectRecoveryRevision, setProjectRecoveryRevision] = useState(0)
 
@@ -50,6 +51,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       if (typeof msg.type !== 'string' || !msg.type.startsWith('agent_')) return
       if (msg.type === 'agent_conversation_created') {
         void refreshConversations()
+        return
+      }
+      // Something of it came from another computer, or it changed hands.
+      if (msg.type === 'agent_conversation_changed') {
+        if (msg.conversationId) conversationChanged(msg.conversationId)
         return
       }
       // Auto-title updates apply to the LIST (any conversation), not just the

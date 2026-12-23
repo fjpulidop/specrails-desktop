@@ -243,6 +243,21 @@
     "confirmChain": "{{computer}} 一得知就会停止构建整条链。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
     "confirm": "在这里继续"
   },
+  "mission": {
+    "other": "另一台电脑",
+    "that": "那台电脑",
+    "on": "在 {{computer}} 上",
+    "working": "正在 {{computer}} 上工作",
+    "workingFor": "已在 {{computer}} 上工作 {{time}}",
+    "lost": "{{computer}} 已接着进行这个任务。",
+    "draftKept": "你在这里写的内容会保留。",
+    "taken": "{{computer}} 在此期间已接着进行这个任务。",
+    "confirmTitle": "在这里继续这个任务？",
+    "confirmStops": "{{computer}} 一得知就会停止在其中写入。",
+    "confirmWorking": "代理现在正在那里工作，会被中断。",
+    "confirmMemory": "在这里，代理从消息开始，而不是从它的完整记忆开始。",
+    "confirmFiles": "未提交的更改会留在那台电脑上。"
+  },
   "item": {
     "titled": "{{name}}「{{title}}」",
     "spec": "Spec #{{key}}",

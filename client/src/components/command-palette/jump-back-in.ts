@@ -27,9 +27,11 @@ export interface JumpEntry {
   state: RunState | null
   /** The project the mission is pinned to; null for a mission not pinned to one. */
   projectId: string | null
+  /** Another computer of the person has it: it has no lamp of its own here. */
+  elsewhere?: AgentConversation['elsewhere']
 }
 
-export type JumpMission = Pick<AgentConversation, 'id' | 'title' | 'pinned_project_id' | 'updated_at'> & { archivedAt?: string | null }
+export type JumpMission = Pick<AgentConversation, 'id' | 'title' | 'pinned_project_id' | 'updated_at' | 'elsewhere'> & { archivedAt?: string | null }
 
 export interface JumpSources {
   missions: readonly JumpMission[]
@@ -66,10 +68,12 @@ function recentOrder(entries: JumpEntry[], activeProjectId: string | null | unde
 function missionEntry(mission: JumpMission, src: JumpSources): JumpEntry {
   const attention = src.attention.has(mission.id) ? src.attentionKinds?.get(mission.id) ?? 'decision' : null
   const unread = src.unread.has(mission.id)
-  const state = missionRowRunState({ attention, streaming: src.streaming.has(mission.id), unread })
+  // Working and waiting are of the computer that has it; a reply that nobody has read here is still unread.
+  const state = missionRowRunState(mission.elsewhere ? { attention: null, streaming: false, unread } : { attention, streaming: src.streaming.has(mission.id), unread })
   return {
     kind: 'mission', key: `mission:${mission.id}`, id: mission.id,
     at: ms(mission.updated_at), state, projectId: mission.pinned_project_id ?? null, title: mission.title,
+    ...(mission.elsewhere ? { elsewhere: mission.elsewhere } : {}),
   }
 }
 

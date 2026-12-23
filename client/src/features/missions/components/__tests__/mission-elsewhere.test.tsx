@@ -1,0 +1,265 @@
+// A mission that another computer has, on the real mission surface: it is read here, and nothing is written in it
+// until "Continue here". What was being written is never lost on the way.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiResponseError } from '../../../../lib/api-response'
+
+const handlers = new Map<string, (message: unknown) => void>()
+vi.mock('../../../../hooks/useSharedWebSocket', () => ({
+  useSharedWebSocket: () => ({
+    registerHandler: (id: string, handler: (message: unknown) => void) => { handlers.set(id, handler) },
+    unregisterHandler: (id: string) => { handlers.delete(id) },
+    connectionStatus: 'connected',
+  }),
+}))
+vi.mock('../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ projects: [{ id: 'p1', name: 'Shop', slug: 'shop', path: '/shop', provider: 'claude' }], activeProjectId: 'p1', setActiveProjectId: vi.fn() }) }))
+vi.mock('../../../providers/hooks/useAvailableProviders', () => ({ useAvailableProviders: () => ({ available: { claude: true }, availableIds: ['claude'], issues: {}, launchDescriptors: {}, loading: false }) }))
+vi.mock('../../../browser/context/WebViewModalContext', () => ({ useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: true }) }))
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+vi.mock('../../lib/agent-api', async (original) => ({
+  ...await original<object>(),
+  listAgentConversations: vi.fn(), getAgentConversation: vi.fn(), createAgentConversation: vi.fn(), patchAgentConversation: vi.fn(), sendAgentMessage: vi.fn(), uploadAgentAttachment: vi.fn(),
+  listAgentAttachments: vi.fn(async () => []), listFavoriteAgentConversations: vi.fn(async () => []),
+  getMcpStatus: vi.fn(async () => ({ enabled: true, running: true })),
+  getAvailableProviders: vi.fn(async () => ({ any: true, installed: ['claude'] })),
+  getAgentActiveTurns: vi.fn(async () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: [] })),
+  getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet', default: true }], supportsImageInput: true, customModelAliases: false, efforts: ['low', 'high'] })),
+}))
+
+import * as agentApi from '../../lib/agent-api'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
+import { cloudView, fakeCloud } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { UiModeProvider } from '../../../../context/UiModeContext'
+import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
+import { AgentWorkspaceProvider } from '../../context/AgentWorkspaceContext'
+import { __clearComposerDrafts, composerDrafts, writeComposerDraft } from '../../lib/agent-composer-drafts'
+import { AgentModeSurface } from '../AgentModeSurface'
+import { editorText, inputEditor } from './editor-harness'
+
+type Row = agentApi.AgentMessage
+const office = { computerId: 'office', name: 'Office' }
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000 - 1_000).toISOString()
+const row = (id: string, role: Row['role'], content: string, over: Partial<Row> = {}) => ({ id, conversation_id: 'c1', role, content, created_at: minutesAgo(60), ...over }) as Row
+const HISTORY = [row('u1', 'user', 'Add an export'), row('a1', 'assistant', 'Which format?\n\n```options\n["CSV","PDF"]\n```')]
+const PLAN = row('p1', 'system', JSON.stringify({ kind: 'mission-plan', title: 'Export', steps: [{ content: 'Read', status: 'completed' }, { content: 'Write', status: 'in_progress' }], source: 'todo-tool', at: '2026-12-23T10:00:00Z' }))
+const refusal = (computer = 'Office') => new ApiResponseError('httpError', 409, 'mission-elsewhere', { error: 'mission-elsewhere', details: [computer] }, true)
+
+/** What the server has now. */
+const server = { elsewhere: undefined as agentApi.MissionElsewhere | undefined, messages: [] as Row[] }
+let chat: ReturnType<typeof useAgentChat>
+function Probe() { chat = useAgentChat(); return null }
+const conversation = () => ({ id: 'c1', title: 'Export', provider: 'claude', model: null, session_id: 's1', pinned_project_id: null, archivedAt: null, reasoning_effort: null, created_at: '', updated_at: '', ...(server.elsewhere ? { elsewhere: server.elsewhere } : {}) }) as agentApi.AgentConversation
+const changed = async () => { await act(async () => { for (const handler of [...handlers.values()]) handler({ type: 'agent_conversation_changed', conversationId: 'c1', timestamp: '' }) }) }
+async function open() {
+  render(<UiModeProvider initialMode="agent" persist={false}><AgentWorkspaceProvider><AgentChatProvider><AgentModeSurface /><Probe /></AgentChatProvider></AgentWorkspaceProvider></UiModeProvider>)
+  await act(async () => { await chat.selectConversation('c1') })
+  await waitFor(() => expect(chat.active?.id).toBe('c1'))
+  await act(async () => {})
+}
+/** The cloud of the person: `continued` answers "Continue here", and the server has it here from then on. */
+const cloud = (continued: () => { status?: number; body: Record<string, unknown> } = () => { server.elsewhere = undefined; return { body: {} } }, lastSeenAt = minutesAgo(120)) => {
+  const view = cloudView()
+  const others = globalThis.fetch
+  const answers = fakeCloud({ ...view, computers: view.computers.map((computer) => (computer.id === 'office' ? { ...computer, lastSeenAt } : computer)) }, ({ path }) => (path === '/missions/c1/continue' ? continued() : undefined))
+  const ofTheCloud = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).includes('/api/cloud') ? ofTheCloud : others)(url, init)))
+  return answers
+}
+const words = () => screen.getByTestId('mission-elsewhere-words')
+const editor = () => screen.queryByRole('textbox')
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  handlers.clear()
+  __clearComposerDrafts()
+  server.elsewhere = office
+  server.messages = HISTORY
+  vi.mocked(agentApi.listAgentConversations).mockImplementation(async () => [conversation()])
+  vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => structuredClone({ conversation: conversation(), messages: server.messages }) as Awaited<ReturnType<typeof agentApi.getAgentConversation>>)
+  vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: false })
+})
+afterEach(() => { cleanup(); cloudStore.reset(); vi.unstubAllGlobals() })
+
+describe('a mission that is on another computer', () => {
+  it('is read, with who has it in the place of the composer and its plan at hand', async () => {
+    cloud()
+    server.messages = [...HISTORY, PLAN]
+    await open()
+    expect(screen.getByText('Add an export')).toBeInTheDocument()
+    expect(editor()).toBeNull()
+    expect(within(screen.getByTestId('agent-composer-dock')).getByTestId('mission-elsewhere-strip')).toBeInTheDocument()
+    expect(words()).toHaveTextContent('On Office')
+    expect(screen.getByRole('button', { name: 'Continue here' })).toBeEnabled()
+    expect(screen.getByTestId('agent-composer-plan')).toHaveTextContent('1/2')
+  })
+
+  it('offers nothing that would be done there: answers, going on after a limit', async () => {
+    cloud()
+    await open()
+    expect(screen.queryByRole('button', { name: /CSV/ })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('log'), { key: '1', code: 'Digit1', altKey: true })
+    expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
+    server.messages = [...HISTORY, row('l1', 'system', JSON.stringify({ kind: 'usage-limit', provider: 'claude', resumeAt: new Date(Date.now() + 3_600_000).toISOString(), message: 'limit', at: minutesAgo(1) }))]
+    await changed()
+    expect(await screen.findByTestId('mission-usage-limit')).toBeInTheDocument()
+    expect(screen.queryByTestId('mission-usage-limit-schedule')).toBeNull()
+  })
+
+  it('names the files that stayed there, and opens none', async () => {
+    cloud()
+    server.messages = [row('u1', 'user', 'Look at this', { remote_files: ['receipt.png'] }), row('a1', 'assistant', 'Here it is', { remote_files: ['export.csv'] })]
+    await open()
+    const chips = screen.getAllByTestId('remote-file')
+    expect(chips.map((chip) => chip.title)).toEqual(['receipt.png: this file is on the computer it was attached on', 'export.csv: this file is on the computer it was attached on'])
+    for (const chip of chips) expect(chip.closest('button, a')).toBeNull()
+  })
+
+  it('says that nothing has arrived yet, instead of the screen of a new mission', async () => {
+    cloud()
+    server.messages = []
+    await open()
+    expect(screen.getByText('No messages have arrived from there yet.')).toBeInTheDocument()
+    expect(screen.queryByTestId('mission-home-unstarted')).toBeNull()
+  })
+})
+
+describe('continue here', () => {
+  it('goes on at once when that computer is gone, with the draft in the composer and the focus on it', async () => {
+    const asked = cloud()
+    writeComposerDraft('c1', 'half a thought', [])
+    await open()
+    expect(screen.getByTestId('mission-elsewhere-note')).toHaveTextContent('What you were writing here is kept. That computer was last seen about 2 hours ago.')
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here')) })
+    expect(asked.calls).toEqual([{ method: 'POST', path: '/missions/c1/continue', body: {} }])
+    expect(screen.queryByTestId('mission-elsewhere-strip')).toBeNull()
+    const box = await screen.findByRole('textbox')
+    expect(editorText(box)).toBe('half a thought')
+    await waitFor(() => expect(box).toHaveFocus())
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
+    expect(agentApi.sendAgentMessage).toHaveBeenCalledWith('c1', 'half a thought', expect.anything())
+  })
+
+  it('says what happens first when its agent is working there', async () => {
+    const asked = cloud()
+    server.elsewhere = { ...office, workingSince: minutesAgo(3) }
+    await open()
+    expect(words()).toHaveTextContent('Working on Office for 3 min')
+    fireEvent.click(screen.getByTestId('continue-here'))
+    const dialog = await screen.findByTestId('continue-here-dialog')
+    expect(dialog).toHaveTextContent('Office stops writing in it as soon as it finds out.')
+    expect(dialog).toHaveTextContent('it is interrupted')
+    expect(dialog).toHaveTextContent('starts from the messages, not from its exact memory')
+    expect(dialog).toHaveTextContent('Changes that are not committed stay on that computer.')
+    expect(asked.calls).toEqual([])
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect(asked.calls).toHaveLength(1)
+    await waitFor(() => expect(editor()).toHaveFocus())
+  })
+
+  it('leaves the focus on the composer once the question has closed, not where it was before', async () => {
+    cloud()
+    server.elsewhere = { ...office, workingSince: minutesAgo(3) }
+    await open()
+    // A pressed button takes no focus in every browser: what had it keeps it, and the dialog gives it back.
+    const before = screen.getAllByRole('button').find((button) => button !== screen.getByTestId('continue-here'))!
+    act(() => { before.focus() })
+    fireEvent.click(screen.getByTestId('continue-here'))
+    const confirm = await screen.findByTestId('continue-here-confirm')
+    const givenBack = vi.fn()
+    before.addEventListener('focus', givenBack)
+    await act(async () => { fireEvent.click(confirm) })
+    await waitFor(() => expect(screen.queryByTestId('continue-here-dialog')).toBeNull())
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(before).toBeInTheDocument()
+    expect(givenBack).not.toHaveBeenCalled()
+    expect(editor()).toHaveFocus()
+  })
+
+  it('stays where it is when there is no connection, and says so', async () => {
+    cloud(() => ({ status: 503, body: { error: 'offline' } }))
+    await open()
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here')) })
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(String(vi.mocked(toast.error).mock.calls[0]![0])).toMatch(/connection/i)
+    expect(words()).toHaveTextContent('On Office')
+    expect(screen.getByTestId('continue-here')).toBeEnabled()
+  })
+
+  it('tells that yet another computer took it meanwhile', async () => {
+    cloud(() => { server.elsewhere = { computerId: 'tower', name: 'Tower' }; return { status: 409, body: { error: 'mission-elsewhere', details: ['Tower'] } } })
+    await open()
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here')) })
+    await waitFor(() => expect(words()).toHaveTextContent('On Tower'))
+    expect(vi.mocked(toast.error).mock.calls[0]![0]).toBe('Tower has continued this mission in the meantime.')
+    expect(editor()).toBeNull()
+  })
+})
+
+describe('losing it while it is open here', () => {
+  it('gives way to who has it, keeps what was being written, and has it back later', async () => {
+    cloud()
+    server.elsewhere = undefined
+    await open()
+    inputEditor(await screen.findByRole('textbox'), 'not sent yet')
+    server.elsewhere = { ...office, workingSince: minutesAgo(0) }
+    server.messages = [...HISTORY, row('u2', 'user', 'CSV', { created_at: minutesAgo(0) })]
+    await changed()
+    await waitFor(() => expect(words()).toHaveTextContent('Working on Office'))
+    expect(editor()).toBeNull()
+    expect(screen.getByTestId('mission-elsewhere-note')).toHaveTextContent('Office has continued this mission. What you were writing here is kept.')
+    expect(composerDrafts.get('c1')).toBe('not sent yet')
+    server.elsewhere = undefined
+    await act(async () => { chat.setMissionPlace!('c1', null) })
+    expect(editorText(await screen.findByRole('textbox'))).toBe('not sent yet')
+  })
+
+  it('a message sent in that moment goes back to the composer', async () => {
+    cloud()
+    server.elsewhere = undefined
+    await open()
+    vi.mocked(agentApi.sendAgentMessage).mockImplementation(async () => { server.elsewhere = office; throw refusal() })
+    inputEditor(await screen.findByRole('textbox'), 'one more thing')
+    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' }) })
+    await waitFor(() => expect(words()).toHaveTextContent('On Office'))
+    expect(composerDrafts.get('c1')).toBe('one more thing')
+    expect(screen.queryByText('one more thing')).toBeNull()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('a file dropped in that moment is not said to be a failure', async () => {
+    cloud()
+    server.elsewhere = undefined
+    await open()
+    vi.mocked(agentApi.uploadAgentAttachment).mockImplementation(async () => { server.elsewhere = office; throw refusal() })
+    const files = [new File(['x'], 'a.txt', { type: 'text/plain' }), new File(['y'], 'b.txt', { type: 'text/plain' })]
+    await act(async () => { fireEvent.paste(await screen.findByRole('textbox'), { clipboardData: { files, getData: () => '' } }) })
+    await waitFor(() => expect(words()).toHaveTextContent('On Office'))
+    expect(agentApi.uploadAgentAttachment).toHaveBeenCalledTimes(1)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('does not move the person who is reading further up', async () => {
+    cloud()
+    await open()
+    const log = screen.getByRole('log')
+    Object.defineProperties(log, { scrollHeight: { configurable: true, value: 2_000 }, clientHeight: { configurable: true, value: 400 } })
+    const scrollTo = vi.fn()
+    log.scrollTo = scrollTo as typeof log.scrollTo
+    log.scrollTop = 300
+    fireEvent.scroll(log)
+    const first = screen.getByText('Add an export')
+    server.messages = [...HISTORY, row('u2', 'user', 'CSV', { created_at: minutesAgo(0) })]
+    await changed()
+    expect(await screen.findByText('CSV', { selector: '[data-mission-message="u2"] *' })).toBeInTheDocument()
+    expect(log.scrollTop).toBe(300)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(screen.getByText('Add an export')).toBe(first)
+    // Nor when it is continued here: the last message is theirs, but it was written there.
+    server.elsewhere = undefined
+    await act(async () => { chat.setMissionPlace!('c1', null) })
+    await screen.findByRole('textbox')
+    expect(log.scrollTop).toBe(300)
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+})

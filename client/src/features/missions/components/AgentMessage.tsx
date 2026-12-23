@@ -1,7 +1,7 @@
 import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
+import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Laptop, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
@@ -320,9 +320,9 @@ function AgentAttachmentDialog({
  * Files the agent produced with its reply (e.g. images Codex generated): images
  * render inline and open the lightbox; any other file falls back to a chip.
  */
-export function AgentReplyAttachments({ conversationId, attachments }: { conversationId?: string; attachments?: AgentAttachment[] }) {
+export function AgentReplyAttachments({ conversationId, attachments = [], remoteFiles }: { conversationId?: string; attachments?: AgentAttachment[]; remoteFiles?: string[] }) {
   const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || !attachments || attachments.length === 0) return null
+  if (!conversationId || (attachments.length === 0 && !remoteFiles?.length)) return null
   const images = attachments.filter(isImageAttachment)
   const files = attachments.filter((attachment) => !isImageAttachment(attachment))
   return (
@@ -334,7 +334,7 @@ export function AgentReplyAttachments({ conversationId, attachments }: { convers
           ))}
         </div>
       )}
-      {files.length > 0 && <AgentAttachmentChips conversationId={conversationId} attachments={files} />}
+      <AgentAttachmentChips conversationId={conversationId} attachments={files} remoteFiles={remoteFiles} />
       <AgentAttachmentDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />
     </>
   )
@@ -381,14 +381,17 @@ function AgentReplyImage({ conversationId, image, onOpen }: { conversationId: st
 
 export function AgentAttachmentChips({
   conversationId,
-  attachments,
+  attachments = [],
+  remoteFiles = [],
 }: {
   conversationId?: string
   attachments?: AgentAttachment[]
+  /** The names of files that are only on the computer they were attached on: there is nothing to open here. */
+  remoteFiles?: string[]
 }) {
   const { t } = useTranslation('agent')
   const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || !attachments || attachments.length === 0) return null
+  if (!conversationId || attachments.length + remoteFiles.length === 0) return null
   return (
     <>
       <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border/40 pt-2">
@@ -409,6 +412,16 @@ export function AgentAttachmentChips({
               <span className="min-w-0 flex-1 truncate">{attachment.filename}</span>
               {attachment.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>}
             </button>
+          )
+        })}
+        {remoteFiles.map((name, index) => {
+          const label = t('attachment.elsewhere', { name })
+          return (
+            <span key={`${index}:${name}`} title={label} data-testid="remote-file" className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-2 py-1 text-xs text-muted-foreground">
+              <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate" aria-hidden>{name}</span>
+              <span className="sr-only">{label}</span>
+            </span>
           )
         })}
       </div>
@@ -537,6 +550,10 @@ interface Props {
   contextRefs?: AgentContextReference[]
   /** Attachments persisted with a user message. */
   attachments?: AgentAttachment[]
+  /** The names of the files it had on another computer. */
+  remoteFiles?: string[]
+  /** Another computer has the mission: its cards are read here and decided there. */
+  elsewhere?: boolean
   deliveryStatus?: 'delivered' | 'interrupted' | 'cancelled'
   deliveryReceipt?: 'sent' | 'received' | 'read'
   /** Conversation id needed to fetch the attachment blob for preview/download. */
@@ -596,7 +613,7 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false }: Props) {
+export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, remoteFiles, elsewhere = false }: Props) {
   const { t } = useTranslation('agent')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
@@ -658,7 +675,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           <CopyButton text={content} timestampIso={createdAt} />
           <div className="max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
             <AgentContextInlineTokens content={content} contextRefs={contextRefs} />
-            <AgentAttachmentChips conversationId={conversationId} attachments={attachments} />
+            <AgentAttachmentChips conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
           </div>
         </div>
@@ -706,7 +723,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
         </CommandMessageContext.Provider>
       </div>
-      <AgentReplyAttachments conversationId={conversationId} attachments={attachments} />
+      <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
       {!streaming && cardBlocks.map((block) => {
         const Card = MISSION_FENCE_CARDS[block.tag]
         return Card ? (
@@ -722,6 +739,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             intents={intents}
             isLatest={!!isLatest}
             isStreaming={!!isStreaming}
+            elsewhere={elsewhere}
             onSend={onPickOption}
           />
         ) : null

@@ -478,7 +478,8 @@
     "builtElsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
     "renumbered": "Spec #{{number}} になりました。別のコンピューターがその番号をすでに使っていました。",
     "earlierWorkElsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。",
-    "openPullRequest": "プルリクエストを開く"
+    "openPullRequest": "プルリクエストを開く",
+    "missionElsewhere": "ミッションは現在 {{computer}} にあります。ここで続けるには開いてください。"
   },
   "chain": {
     "label": "チェーン",

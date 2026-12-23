@@ -37,7 +37,8 @@
     "cancelDownload": "Agora não",
     "loadFailed": "Não foi possível carregar o anexo",
     "loadError": "Não foi possível carregar o anexo: {{error}}",
-    "remove": "Remover {{name}}"
+    "remove": "Remover {{name}}",
+    "elsewhere": "{{name}}: este ficheiro está no computador onde foi anexado"
   },
   "maximize": "Maximizar",
   "restore": "Restaurar",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "Não foi possível exportar a transcrição",
     "delete": "Eliminar missão",
     "deleteConfirm": "Eliminar esta missão? Não pode ser desfeito.",
-    "deleteFailed": "Não foi possível eliminar a missão"
+    "deleteFailed": "Não foi possível eliminar a missão",
+    "fork": "Criar um fork"
   },
   "emptyTitleCodeRain": "O que devemos construir agora?",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "Conversa da missão",
     "agentWorking": "O agente está a trabalhar…",
     "agentReplied": "O agente respondeu",
-    "newMessages": "Novas mensagens"
+    "newMessages": "Novas mensagens",
+    "emptyElsewhere": "Ainda não chegou nenhuma mensagem de lá."
   },
   "message": {
     "you": "Você",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Adicionado à spec #{{id}}.",
     "creating": "A criar o repositório…",
-    "newRepository": "Novo repositório"
+    "newRepository": "Novo repositório",
+    "elsewhere": "Este plano decide-se no computador que tem a missão."
   },
   "workspaceMission": {
     "opening": "Que objetivo quer alcançar? Qual é a sua missão para hoje? Conte-me a ideia: procuro os repositórios que se encaixam nela e crio-lhe um projeto. E se preferir um projeto completamente novo, peça-mo: crio-o e adiciono-o ao Specrails por si.",

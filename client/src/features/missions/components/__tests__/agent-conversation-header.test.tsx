@@ -4,9 +4,10 @@ import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 const renameConversation = vi.fn(async () => {})
 const materializeDraftConversation = vi.fn(async () => ({ id: 'created', title: null, pinned_project_id: 'p1' }))
 const deleteConversation = vi.fn(async () => {})
+const refreshConversations = vi.fn(async () => {})
 const startNewConversation = vi.fn()
 const toggleFavoriteConversation = vi.fn()
-let active: { id: string; title: string | null; pinned_project_id: string | null } | null = {
+let active: { id: string; title: string | null; pinned_project_id: string | null; elsewhere?: { computerId: string; name: string } } | null = {
   id: 'conv-1', title: 'Greeting And Friendly Introduction', pinned_project_id: 'p1',
 }
 let messages = [
@@ -39,8 +40,14 @@ vi.mock('../../context/AgentChatContext', () => ({
     streamingConversationIds,
     draftPinnedProjectId: 'p1',
     materializeDraftConversation,
+    refreshConversations,
   }),
 }))
+const openPane = vi.fn()
+vi.mock('../../context/MissionSplitViewsContext', async (original) => {
+  const actual = await original<typeof import('../../context/MissionSplitViewsContext')>()
+  return { ...actual, useMissionSplitViews: () => ({ ...actual.useMissionSplitViews(), open: openPane }) }
+})
 vi.mock('../../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects: [{ id: 'p1', slug: 'outrun', name: 'outrun', path: '/Users/javi/repos/outrun' }] }),
 }))
@@ -50,6 +57,7 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
 }))
 vi.mock('../../lib/agent-api', async (orig) => ({
   ...(await orig<typeof import('../../lib/agent-api')>()),
+  getAgentConversation: vi.fn(), branchAgentConversation: vi.fn(),
   getMissionPlanReminder: vi.fn(async () => ({
     settings: { planNudge: true, planStaleMinutes: 10 },
     overrides: {}, defaults: { planNudge: true, planStaleMinutes: 10 },
@@ -58,6 +66,7 @@ vi.mock('../../lib/agent-api', async (orig) => ({
 
 import { AgentConversationHeader, formatMissionTranscript, safeTranscriptFilename } from '../AgentConversationHeader'
 import { toast } from 'sonner'
+import { branchAgentConversation, getAgentConversation } from '../../lib/agent-api'
 import enAgent from '../../../../locales/en/agent.json'
 import esAgent from '../../../../locales/es/agent.json'
 import frAgent from '../../../../locales/fr/agent.json'
@@ -323,5 +332,48 @@ describe('AgentConversationHeader — delete mission', () => {
     expect(screen.queryByTestId('agent-conv-delete-confirm')).toBeNull()
     expect(screen.getByTestId('agent-conv-rename')).toBeInTheDocument() // back to the menu
     expect(deleteConversation).not.toHaveBeenCalled()
+  })
+
+  describe('of a mission that another computer has', () => {
+    const open = (rows: Array<{ id: string }>) => {
+      active = { ...active!, elsewhere: { computerId: 'tower', name: 'Tower' } }
+      vi.mocked(getAgentConversation).mockResolvedValue({ conversation: active, messages: rows } as unknown as Awaited<ReturnType<typeof getAgentConversation>>)
+      vi.mocked(branchAgentConversation).mockResolvedValue({ id: 'fork' } as Awaited<ReturnType<typeof branchAgentConversation>>)
+      render(<AgentConversationHeader />)
+      fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    }
+
+    it('forks it up to its last saved message and opens the fork, ready to write in', async () => {
+      open([{ id: 'saved-1' }, { id: 'saved-2' }])
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Create a fork' }))
+      await waitFor(() => expect(openPane).toHaveBeenCalledWith('fork', { focusComposer: true }))
+      expect(branchAgentConversation).toHaveBeenCalledWith('conv-1', 'saved-2', 'fork')
+      expect(refreshConversations).toHaveBeenCalled()
+    })
+
+    it('says so when nothing of it has arrived yet, or the fork could not be made', async () => {
+      open([])
+      fireEvent.click(screen.getByTestId('agent-conv-fork'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+      expect(branchAgentConversation).not.toHaveBeenCalled()
+      vi.mocked(getAgentConversation).mockRejectedValue(new Error('no'))
+      fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+      fireEvent.click(await screen.findByTestId('agent-conv-fork'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+      expect(openPane).not.toHaveBeenCalled()
+    })
+
+    it('keeps rename, favourite and delete, and leaves its settings to that computer', () => {
+      open([])
+      for (const id of ['rename', 'favorite', 'delete', 'copy-transcript']) expect(screen.getByTestId(`agent-conv-${id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId('agent-conv-advanced')).toBeNull()
+    })
+  })
+
+  it('offers no fork in the menu of a mission that is here', () => {
+    render(<AgentConversationHeader />)
+    fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    expect(screen.queryByTestId('agent-conv-fork')).toBeNull()
+    expect(screen.getByTestId('agent-conv-advanced')).toBeInTheDocument()
   })
 })

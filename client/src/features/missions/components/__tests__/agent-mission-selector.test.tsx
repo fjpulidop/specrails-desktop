@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 
 // ── Mocks (mirror agent-chat.test.tsx harness) ────────────────────────────────
 let wsHandler: ((msg: unknown) => void) | null = null
@@ -344,4 +344,13 @@ it('archived Delete confirmation expires without deleting', async () => {
   act(() => { vi.advanceTimersByTime(4000) })
   expect(screen.queryByTestId('mission-confirm-yes')).not.toBeInTheDocument()
   expect(agentApi.deleteAgentConversation).not.toHaveBeenCalled()
+})
+
+it('a mission that another computer has says which one, and is not shown as running here', async () => {
+  await openPanel([c1, { ...c2, elsewhere: { computerId: 'tower', name: 'Tower' } } as typeof c2])
+  await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'the last of it here' }) })
+  openDropdown()
+  expect(within(screen.getByTestId('mission-row-c2')).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'On Tower')
+  expect(screen.queryByTestId('mission-live-c2')).toBeNull()
+  expect(within(screen.getByTestId('mission-row-c1')).queryByTestId('mission-elsewhere')).toBeNull()
 })

@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { cn } from '../../../lib/utils'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi } from '../lib/cloud-api'
-import { sinceWords } from '../lib/cloud-words'
+import { goneSince, sinceWords } from '../lib/cloud-words'
 import type { BuildView } from '../lib/types'
 
 /** "Being built on X", at a glance: a card, the head of a Spec, a chain. `narrow`: the classes that leave only the icon where the words do not fit. */
@@ -23,9 +23,6 @@ export function BuiltElsewhereMark({ build, narrow, className }: { build: BuildV
   )
 }
 
-/** A computer that has said nothing for this long is worth telling: it is why somebody would go on here. */
-const GONE_AFTER_MS = 10 * 60_000
-
 /**
  * In place of what starts, edits or delivers a Spec or a chain that another computer builds:
  * why it is not here, and the way to go on with it on this computer.
@@ -36,7 +33,7 @@ export function BuiltElsewhereNote({ build, onTaken, className }: { build: Build
   const [asking, setAsking] = useState(false)
   const { item, computer } = build
   const kind = 'spec' in item ? 'Spec' : 'Chain'
-  const gone = computer.lastSeenAt && Date.now() - Date.parse(computer.lastSeenAt) > GONE_AFTER_MS ? computer.lastSeenAt : null
+  const gone = goneSince(computer.lastSeenAt)
   const take = async (): Promise<void> => {
     const taken = await run('takeover', () => cloudApi.takeOver(build.projectId, item))
     setAsking(false)

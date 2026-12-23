@@ -37,7 +37,8 @@
     "cancelDownload": "今はしない",
     "loadFailed": "添付ファイルを読み込めませんでした",
     "loadError": "添付ファイルを読み込めませんでした: {{error}}",
-    "remove": "{{name}} を削除"
+    "remove": "{{name}} を削除",
+    "elsewhere": "{{name}}: このファイルは、添付したコンピューターにあります"
   },
   "maximize": "最大化",
   "restore": "元に戻す",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "トランスクリプトをエクスポートできませんでした",
     "delete": "ミッションを削除",
     "deleteConfirm": "このミッションを削除しますか？元に戻せません。",
-    "deleteFailed": "ミッションを削除できませんでした"
+    "deleteFailed": "ミッションを削除できませんでした",
+    "fork": "Fork を作成"
   },
   "emptyTitleCodeRain": "次に何を作りますか？",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "ミッションの会話",
     "agentWorking": "エージェントが作業中…",
     "agentReplied": "エージェントが返信しました",
-    "newMessages": "新しいメッセージ"
+    "newMessages": "新しいメッセージ",
+    "emptyElsewhere": "そちらからのメッセージはまだ届いていません。"
   },
   "message": {
     "you": "あなた",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Spec #{{id}} に追加しました。",
     "creating": "リポジトリを作成しています…",
-    "newRepository": "新しいリポジトリ"
+    "newRepository": "新しいリポジトリ",
+    "elsewhere": "このプランは、ミッションのあるコンピューターで決定します。"
   },
   "workspaceMission": {
     "opening": "どんな目標を達成したいですか？今日のミッションは何ですか？アイデアを教えてください。合うリポジトリを探してプロジェクトを作成します。まったく新しいプロジェクトにしたい場合も、言ってくれれば作成して Specrails に追加します。",

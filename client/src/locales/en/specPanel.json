@@ -478,7 +478,8 @@
     "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
-    "openPullRequest": "Open the pull request"
+    "openPullRequest": "Open the pull request",
+    "missionElsewhere": "The mission is on {{computer}} now. Open it to continue here."
   },
   "chain": {
     "label": "Chain",

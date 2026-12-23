@@ -40,6 +40,8 @@ export interface MissionFenceCardProps {
   isLatest: boolean
   /** A turn is in flight in this conversation. */
   isStreaming: boolean
+  /** Another computer has the mission: what is not decided yet is decided there. */
+  elsewhere?: boolean
   /** Sends a user reply (the composer's send). */
   onSend?: (text: string) => void
 }

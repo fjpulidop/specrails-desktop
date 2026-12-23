@@ -37,7 +37,8 @@
     "cancelDownload": "Pas maintenant",
     "loadFailed": "Impossible de charger la pièce jointe",
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
-    "remove": "Retirer {{name}}"
+    "remove": "Retirer {{name}}",
+    "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint"
   },
   "maximize": "Agrandir",
   "restore": "Restaurer",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "Impossible d'exporter la transcription",
     "delete": "Supprimer la mission",
     "deleteConfirm": "Supprimer cette mission ? Action irréversible.",
-    "deleteFailed": "Impossible de supprimer la mission"
+    "deleteFailed": "Impossible de supprimer la mission",
+    "fork": "Créer un fork"
   },
   "emptyTitleCodeRain": "Que doit-on construire maintenant ?",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "Conversation de la mission",
     "agentWorking": "L’agent travaille…",
     "agentReplied": "L’agent a répondu",
-    "newMessages": "Nouveaux messages"
+    "newMessages": "Nouveaux messages",
+    "emptyElsewhere": "Aucun message n’est encore arrivé de là-bas."
   },
   "message": {
     "you": "Vous",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Ajouté à la spec #{{id}}.",
     "creating": "Création du dépôt…",
-    "newRepository": "Nouveau dépôt"
+    "newRepository": "Nouveau dépôt",
+    "elsewhere": "Ce plan se décide sur l’ordinateur qui a la mission."
   },
   "workspaceMission": {
     "opening": "Quel objectif veux-tu atteindre ? Quelle est ta mission du jour ? Raconte-moi l'idée : je trouve les dépôts qui y correspondent et je te crée un projet. Et si tu préfères un projet entièrement nouveau, demande-le-moi : je le créerai et l'ajouterai à Specrails pour toi.",
