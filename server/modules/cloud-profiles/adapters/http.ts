@@ -1,6 +1,6 @@
 /** `/api/cloud`: what a client can ask of cloud profiles (the table is in `domain/contract.ts`). */
 import type { Request, Response, Router } from 'express'
-import { changeAuthor } from '../../../caller'
+import { changeAuthor, onlyPersonHere } from '../../../caller'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
@@ -22,9 +22,11 @@ function answerFor(error: unknown): { status: number; body: { error: string; det
   return { status: 500, body: { error: 'server', detail: '' } }
 }
 
-export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
+export const textOf = (value: unknown, what: string): string => { if (typeof value !== 'string' || !value.trim()) throw new CloudError('bad_request', `${what} is required`); return value.trim() }
+/** One route of `/api/cloud`: what it answers has the new view, and what it refuses the same words as everywhere. */
+export function cloudRoute(router: Router, service: () => CloudProfiles | null) {
   /** `unheard`: what is done with a refusal that nobody is left to hear, as the window that asked was closed meanwhile. */
-  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string, request: Request) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
+  return (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string, request: Request) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
     router[method](`/cloud${path}`, async (request: Request, response: Response) => {
       const cloud = service()
       if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
@@ -39,7 +41,10 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
       }
     })
   }
-  const text = (value: unknown, what: string): string => { if (typeof value !== 'string' || !value.trim()) throw new CloudError('bad_request', `${what} is required`); return value.trim() }
+}
+
+export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
+  const route = cloudRoute(router, service), text = textOf
 
   router.get('/cloud', (_request, response) => { response.json({ cloud: service()?.view() ?? DISABLED }) })
   route('post', '/sync', cloud => cloud.sync())
@@ -47,6 +52,8 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/sign-in', cloud => cloud.signIn())
   route('post', '/sign-out', (cloud, body) => cloud.signOut(body.force === true))
   route('post', '/approvers/:id/confirm', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
+  // What says that a key is of that computer is that the person read its letters there: nobody else can say it.
+  router.post('/cloud/computers/:id/compare', onlyPersonHere)
   route('post', '/computers/:id/compare', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
   route('post', '/computers/:id/approve', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
   route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))

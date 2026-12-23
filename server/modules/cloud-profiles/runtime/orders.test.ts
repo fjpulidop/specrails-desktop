@@ -91,14 +91,14 @@ describe('a build that is asked of another computer', () => {
     await ask({ kind: 'spec.start', item: 'spec/15' })
     expect([ended(await carry()), routes(pc).length, pc.host.accepted]).toEqual(['done', 1, [hash]])
   })
-  it('does not run what only a phone has seen, whatever it says of it', async () => {
+  it.each([['spec.start', 'spec/15'], ['chain.launch', 'chain/K1']] as const)('does not run what only a phone has seen, whatever it says of it: %s', async (kind, item) => {
     const { pc, ask, carry } = await pair(), compared = pc.session.compared
     pc.session.compared = id => { const known = compared(id); return known && { ...known, kind: 'phone' } }
     pc.host.toAccept = [{ hash: commandHash({ command: 'npm', args: ['test'] }), line: 'npm test' }]
-    await ask({ kind: 'spec.start', item: 'spec/15' })
+    await ask({ kind, item })
     expect([await carry(), pc.host.calls, pc.host.accepted]).toMatchObject([{ state: 'refused', code: 'commands', detail: 'npm test' }, [], []])
     pc.host.toAccept = []
-    await ask({ kind: 'spec.start', item: 'spec/15' })
+    await ask({ kind, item })
     expect(ended(await carry())).toBe('done')
     expect(pc.cloud.view().recent[0]).toMatchObject({ code: 'order', phone: true, computer: 'Mac' })
   })
@@ -298,6 +298,17 @@ describe('what goes wrong', () => {
     await pc.cloud.leave(cloudId)
     await ask({ kind: 'spec.start', item: 'spec/15' })
     expect([ended(await carry()), pc.host.calls, onPc.documents.has('spec/15')]).toEqual([['refused', 'project_closed'], [], true])
+  })
+  it('is of its own project, whatever the windows of that computer show then', async () => {
+    const { pc, ask, carry, profile, pcProject } = await pair()
+    await pc.cloud.setActive('local')
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    expect([ended(await carry()), pc.cloud.view().active]).toEqual(['done', 'local'])
+    // It goes into another profile while the order is on its way: what was asked was about the one it was in.
+    const other = await pc.cloud.createProfile('Other')
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    await pc.cloud.leave(pc.cloud.view().projects[0]!.id); await pc.cloud.share(pcProject, other)
+    expect([ended(await carry()), routes(pc).length, profile === other]).toEqual([['refused', 'project_closed'], 1, false])
   })
   it('does it once when both the person and the network insist', async () => {
     const { pc, mac, ask, carry } = await pair(), [first, second] = await Promise.all([ask({ kind: 'mission.stop', item: `mission/${M}` }).catch(() => ''), ask({ kind: 'spec.start', item: 'spec/15' })])
