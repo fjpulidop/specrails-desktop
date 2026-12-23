@@ -109,6 +109,7 @@ import { providerEnvAllowlist } from './providers/runtime'
 import { projectAgentSourceEnv } from './project-env'
 import { revokeAgentCapability } from './mcp/agent-capability'
 import { createAgentChatRouter, isAgentChatEnabled } from './modules/missions/runtime/agent-chat-router'
+import { bindMissionHomes } from './modules/agents/runtime/mission-home'
 import { missionElsewhereGate } from './modules/missions/runtime/mission-elsewhere-gate'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { BrowserWsClient } from './modules/browser/runtime/browser-capture-manager'
@@ -1120,7 +1121,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
-  }
+  } else bindMissionHomes('all-here')
   startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain

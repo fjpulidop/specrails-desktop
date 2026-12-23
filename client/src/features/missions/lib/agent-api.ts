@@ -35,7 +35,7 @@ export interface AgentConversation {
   updated_at: string
 }
 /** `name` is empty when that computer is not in the account any more. */
-export interface MissionElsewhere { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string }
+export interface MissionElsewhere { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string; /** This computer asked for it, and the cloud has not taken note yet: the computer named is this one. */ coming?: true }
 
 /** Server `ContextUsageSnapshot` (server/modules/missions/runtime/mission-context-usage.ts). */
 export interface AgentContextUsage {

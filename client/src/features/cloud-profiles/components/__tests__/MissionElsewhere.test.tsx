@@ -66,6 +66,16 @@ describe('the strip in the mission', () => {
     expect(onContinued).toHaveBeenCalledTimes(1)
   })
 
+  it('says that it is on its way here, and pressed again asks nothing', async () => {
+    const server = cloud(ago(0))
+    strip({ ...office, coming: true })
+    expect(words()).toBe('Being brought to this computer')
+    expect(screen.getByTestId('mission-elsewhere-note')).toHaveTextContent('It finishes by itself once there is a connection.')
+    await goOn()
+    expect(screen.queryByTestId('continue-here-dialog')).toBeNull()
+    expect(server.calls).toHaveLength(1)
+  })
+
   it('goes on at once when that computer is not in the account any more', async () => {
     cloud(ago(0))
     const { onContinued } = strip({ computerId: 'gone', name: '' })

@@ -45,9 +45,10 @@ export function elapsedWords(since: string, now: number): string {
 }
 
 /** Another computer that has a mission. `name` is empty when it is not in the account any more, or nobody is signed in. */
-export interface MissionPlace { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string }
+export interface MissionPlace { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string; /** It is on its way to this computer. */ coming?: true }
 /** "On Tower", "Working on Tower", "Working on Tower for 3 min". `time`: `elapsedWords`. */
-export function missionPlaceWords(t: T, { name, workingSince }: MissionPlace, time = ''): string {
+export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionPlace, time = ''): string {
+  if (coming) return t('mission.coming')
   const computer = name || t('mission.other')
   return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }

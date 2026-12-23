@@ -320,6 +320,8 @@
     "on": "On {{computer}}",
     "working": "Working on {{computer}}",
     "workingFor": "Working on {{computer}} for {{time}}",
+    "coming": "Being brought to this computer",
+    "comingNote": "It finishes by itself once there is a connection.",
     "lost": "{{computer}} has continued this mission.",
     "draftKept": "What you were writing here is kept.",
     "taken": "{{computer}} has continued this mission in the meantime.",

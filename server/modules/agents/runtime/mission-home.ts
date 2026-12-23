@@ -1,7 +1,7 @@
 /**
  * Which computer of the person has each mission. One that is not shared, or that was never on another
- * computer, is of this one, and nothing here changes it. `server/modules/cloud-profiles` binds the names;
- * without it (tests, the feature switched off) a mission of another computer still is of another one.
+ * computer, is of this one, and nothing here changes it. `server/modules/cloud-profiles` binds the names. Where the
+ * feature is switched off nobody could bring one here, so every mission is of this computer until it is on again.
  */
 import type { DbInstance } from '../../../db'
 
@@ -20,8 +20,10 @@ export interface MissionHomes {
   isHere(computerId: string): boolean
   nameOf(computerId: string): string
 }
-let homes: MissionHomes = { isHere: () => false, nameOf: () => '' }
-export function bindMissionHomes(bound: MissionHomes | null): void { homes = bound ?? { isHere: () => false, nameOf: () => '' } }
+const NOBODY: MissionHomes = { isHere: () => false, nameOf: () => '' }
+let homes: MissionHomes | 'all-here' = NOBODY
+/** `all-here`: profiles are switched off. What the rows say is kept for when they are on again. */
+export function bindMissionHomes(bound: MissionHomes | 'all-here' | null): void { homes = bound ?? NOBODY }
 
 /**
  * `home_computer` is empty for what this computer has. Its own id there means that it is being taken: what it publishes already
@@ -29,7 +31,7 @@ export function bindMissionHomes(bound: MissionHomes | null): void { homes = bou
  */
 export function missionElsewhere(row: { home_computer?: string | null; home_working_since?: string | null }): MissionElsewhere | undefined {
   const { home_computer: computerId, home_working_since: since } = row
-  if (!computerId) return undefined
+  if (!computerId || homes === 'all-here') return undefined
   return { computerId, name: homes.nameOf(computerId), ...(homes.isHere(computerId) ? { coming: true as const } : since ? { workingSince: since } : {}) }
 }
 /**

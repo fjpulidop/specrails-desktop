@@ -56,7 +56,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const gone = goneSince(computer?.lastSeenAt)
   const that = place.name || t('mission.that')
   const said = missionPlaceWords(t, place)
-  const note = [
+  const note = place.coming ? [t('mission.comingNote'), draftKept && t('mission.draftKept')].filter(Boolean).join(' ') : [
     lost && t('mission.lost', { computer: that }),
     draftKept && t('mission.draftKept'),
     !lost && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) }),
@@ -90,7 +90,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
       </div>
       {children}
       <Button type="button" variant="outline" size="sm" disabled={busy !== null} aria-busy={busy !== null || undefined} data-testid="continue-here"
-        onClick={() => { if (place.workingSince || (computer && !gone)) setAsking(true); else void goOn() }}>
+        onClick={() => { if (!place.coming && (place.workingSince || (computer && !gone))) setAsking(true); else void goOn() }}>
         {busy !== null && !asking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}
         {t('elsewhere.confirm')}
       </Button>

@@ -320,6 +320,8 @@
     "on": "Auf {{computer}}",
     "working": "Arbeitet auf {{computer}}",
     "workingFor": "Arbeitet seit {{time}} auf {{computer}}",
+    "coming": "Wird auf diesen Computer geholt",
+    "comingNote": "Das wird von selbst fertig, sobald eine Verbindung besteht.",
     "lost": "{{computer}} macht jetzt mit dieser Mission weiter.",
     "draftKept": "Was du hier geschrieben hast, bleibt erhalten.",
     "taken": "{{computer}} hat inzwischen mit dieser Mission weitergemacht.",

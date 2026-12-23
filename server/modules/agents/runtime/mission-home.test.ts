@@ -22,6 +22,13 @@ describe('which computer has a mission', () => {
     expect(elsewhere()).toEqual({ computerId: 'tower', name: '' })
     expect(elsewhereText(elsewhere()!)).toContain('another of your computers')
   })
+  it('is this one for all of them while profiles are switched off, as nobody could bring one here, and is known again afterwards', () => {
+    setMissionHome(db, mission, 'tower')
+    bindMissionHomes('all-here')
+    expect([elsewhere(), missionHome(db, mission)?.elsewhere]).toEqual([undefined, undefined])
+    bindMissionHomes({ isHere: () => false, nameOf: () => 'Tower' })
+    expect(elsewhere()).toEqual({ computerId: 'tower', name: 'Tower' })
+  })
   it('says what changed, and leaves its place in the lists as it was', () => {
     db.prepare("UPDATE agent_conversations SET updated_at = '2026-01-01 00:00:00' WHERE id = ?").run(mission)
     expect([setMissionHome(db, mission, 'tower', SINCE), setMissionHome(db, mission, 'tower', SINCE), setMissionHome(db, mission, 'tower')]).toEqual([true, false, true])

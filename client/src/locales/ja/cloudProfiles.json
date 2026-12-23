@@ -320,6 +320,8 @@
     "on": "{{computer}} にあります",
     "working": "{{computer}} で作業中",
     "workingFor": "{{computer}} で作業中（{{time}}）",
+    "coming": "このコンピューターへ移動中",
+    "comingNote": "接続できれば自動で完了します。",
     "lost": "{{computer}} がこのミッションを引き継ぎました。",
     "draftKept": "ここに書きかけていた内容は残っています。",
     "taken": "その間に {{computer}} がこのミッションを引き継ぎました。",
