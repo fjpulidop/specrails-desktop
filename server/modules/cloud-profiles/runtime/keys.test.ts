@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { documentName, type CloudNotice, type Json } from '../domain/contract'
 import { firstKeys, profileCipher } from '../domain/encryption'
 import { another, code, differences, settle, spec, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
-import { letIn, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
+import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { ALL_FEATURES, FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { phone } from '../__fixtures__/phones'
 import { createCloudApi } from './cloud-api'
@@ -485,12 +485,23 @@ describe('a server that says no longer that it can change keys', () => {
 })
 
 describe('what the person is told before', () => {
-  it('names the computers that would stop, only while there are first keys to change', async () => {
-    expect(mac.cloud.view().keys!.stops.map(({ name }) => name)).toEqual(['PC', 'Mini'])
-    mac.upToDate.add(idOf(mini))
-    expect(mac.cloud.view().keys!.stops.map(({ name }) => name)).toEqual(['PC'])
+  it('names the computers that would stop, which are the ones that have not said a version that goes on, only while there are first keys to change', async () => {
+    const stops = (): string[] => mac.cloud.view().keys!.stops.map(({ name }) => name)
+    expect(stops()).toEqual([])
+    pc.host.version = '4.1.9'; await settle(pc, mac)
+    expect(stops()).toEqual(['PC'])
+    pc.host.version = 'soon'; await settle(pc, mac)
+    expect(stops()).toEqual(['PC'])
+    pc.host.version = '5.0.0-rc.1'; await settle(pc, mac)
+    expect(stops()).toEqual([])
+    // One that is let in and has a Specrails from before this says nothing.
+    const old = testComputer('Old', server)
+    old.before = request => { if (/^POST .*changes/.test(request)) throw new TypeError('fetch failed') }
+    await old.signIn(); await letIn(mac, old); await settle(mac)
+    expect(stops()).toEqual(['Old'])
     await mac.cloud.changeKeys()
-    expect(mac.cloud.view().keys!.stops).toEqual([])
+    expect(stops()).toEqual([])
+    void old.cloud.stop()
   })
 
   it('is that keys do not change, with a server that does not know how to', async () => {

@@ -74,8 +74,6 @@ export interface CloudProfilesDeps {
   missions: MissionHomes
   /** What the app does for what is asked of this computer from another one, or from a phone. */
   orders: OrderHost
-  /** Whether another computer of the account is known to have a Specrails at least as new as the first one whose keys change. False when nobody has said. */
-  runsThisVersion(id: string): boolean
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -354,7 +352,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   function stops(): Array<{ id: string; name: string }> {
     if (!session.profiles().some(({ name, keyId }) => name !== null && keyId === null)) return []
     const { computers, keys } = session.view()
-    return computers.filter(({ id, here, phone, state: listed }) => !here && !phone && listed === 'approved' && !keys?.without.some(other => other.id === id) && !deps.runsThisVersion(id)).map(({ id, name }) => ({ id, name }))
+    return computers.filter(({ id, here, phone, state: listed }) => !here && !phone && listed === 'approved' && !keys?.without.some(other => other.id === id) && !said.followsKeys(id)).map(({ id, name }) => ({ id, name }))
   }
   function projectViews(): CloudProjectView[] {
     return store.projects().map(project => {

@@ -627,6 +627,7 @@
         "zod"
       ],
       "runtime/computer-documents.ts": [
+        "../../../semver-lite",
         "../domain/contract",
         "./store"
       ],

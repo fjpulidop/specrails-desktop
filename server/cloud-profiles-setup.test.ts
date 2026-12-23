@@ -30,7 +30,7 @@ import { goOn } from './modules/cloud-profiles/__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
 import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
 import { missionsOf } from './modules/cloud-profiles/__fixtures__/missions'
-import { startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
+import { ALL_FEATURES, startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
 import { PERSON } from './modules/specs/domain/spec-history'
@@ -449,6 +449,18 @@ describe('switched on', () => {
     // It says which Specrails it is, and to whom it listens.
     expect(pc.cloud.view().computers.find(({ id }) => id === mine)!.there).toEqual({ app: expect.stringMatching(/^\d+\./), accepts: true, projects: [expect.any(String)] })
     expect(pc.cloud.versionOf(mine)).toMatch(/^\d+\./)
+  })
+  it('names as a computer that would stop with new keys only the one that says nothing of its version', async () => {
+    server = startFakeCloud({ features: [...ALL_FEATURES] })
+    const here = app(), { pc } = await shared(here), mine = here.cloud.view().computers.find(({ here: own }) => own)!.name
+    const old = testComputer('Old', server)
+    open.push(() => old.cloud.stop())
+    // What it has is from before computers said anything of themselves.
+    old.before = request => { if (/^POST .*changes/.test(request)) throw new TypeError('fetch failed') }
+    await old.signIn(); await letIn({ cloud: here.cloud, name: mine } as TestComputer, old)
+    await here.cloud.sync(); await pc.cloud.sync()
+    // The PC has not compared its letters: that one gets no keys from it, whatever its version.
+    expect([here, pc].map(({ cloud }) => cloud.view().keys!).map(({ stops, without }) => [stops, without].map(them => them.map(({ name }) => name)))).toEqual([[['Old'], []], [[], ['Old']]])
   })
   it('a project that is added again: what was spent before is of this computer, and the pages of the app count it once', async () => {
     const here = app(), { cloudId, pc, pcProject } = await shared(here), now = new Date(), at = now.toISOString()
