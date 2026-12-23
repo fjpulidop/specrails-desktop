@@ -276,6 +276,17 @@ describe('one failure is of one thing', () => {
     Object.assign(beta, { documents, boardRevision: revision + 1 }); await settle(mac, pc)
     expect([differences(beta, onPcBeta), title(beta, 1), status(mac).problem]).toEqual([[], 'One, better', undefined])
   })
+  it('what is being taken and cannot be put in order here yet can still be changed, and the rest goes on', async () => {
+    const { onMac, onPc, pcProject } = atlas, forget = onPc.checkouts.delete.bind(onPc.checkouts)
+    await here().claim({ spec: 15 }); build(onMac, 15); await settle(mac, pc)
+    onPc.checkouts.delete = () => { throw new Error('the disk is full') }
+    await code(pc.cloud.takeOver(pcProject, { spec: 15 }))
+    onPc.edit(15, ({ card, record }) => { card.title = 'Of the PC'; record.title = 'Of the PC' }); onPc.edit(17, document => { document.record.title = 'Another one' })
+    await settle(pc, mac)
+    expect([title(onMac, 15), title(onMac, 17), status(pc)]).toEqual(['Of the PC', 'Another one', { pending: 0, problem: { code: 'local', detail: 'atlas #15: the disk is full' }, state: 'attention', at: expect.any(String) }])
+    onPc.checkouts.delete = forget; pc.clock += 61_000; await settle(pc, mac)
+    expect([differences(onMac, onPc), state(onPc, 15), there().builds({ spec: 15 }), status(pc).problem]).toEqual([[], 'stopped', true, undefined])
+  })
   it('a server that breaks with what is sent to it does not keep the rest from coming, nor what it did write from being known', async () => {
     const { onMac, onPc } = atlas, real = server.fetch, isWrite = (input: unknown, init?: RequestInit): boolean => init?.method === 'POST' && /changes/.test(String(input))
     const broken = (): Response => Response.json({ error: 'internal' }, { status: 500 }), later = (): void => { mac.clock += 61_000 }
@@ -710,6 +721,19 @@ describe('nothing disappears, and nothing is twice', () => {
     expect(mac.cloud.view().projects).toEqual([])
     await settle(mac, pc)
     expect([pc.cloud.view().projects, onPc.documents.size, pc.cloud.view().recent[0], [...server.data.profiles.get(atlas.profile)!.records.values()].length > 0]).toMatchObject([[], 5, { code: 'removed', projectId: pcProject, computer: 'Mac' }, true])
+  })
+  it('and one of which another computer was taking something just then: nothing of it stays there, nor anybody\'s turn', async () => {
+    const { onMac, onPc, cloudId, pcProject } = atlas
+    await launched()
+    mac.before = async request => {
+      if (!/POST .*changes/.test(request)) return
+      mac.before = null; server.failNext('after', { path: /takeover/ })
+      expect(await code(pc.cloud.takeOver(pcProject, { chain: 'K1' }))).toBe('cloud-offline')
+    }
+    await code(mac.cloud.remove(cloudId)); await settle(pc, mac, pc)
+    const { claims, records } = server.data.profiles.get(atlas.profile)!
+    expect([[mac, pc].map(on => [on.cloud.view().projects, status(on)]), [...claims.values()].filter(claim => claim.device), onMac.documents.size, onPc.documents.size]).toMatchObject([[[[], { state: 'synced', pending: 0 }], [[], { state: 'synced', pending: 0 }]], [], 5, 5])
+    expect([...records.values()].every(record => record.rev > 0)).toBe(true)
   })
   it('settings that meet for the first time give way to the ones of the cloud, and which ones is told', async () => {
     const { onMac, onPc, cloudId, pcProject } = atlas

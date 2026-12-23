@@ -239,7 +239,7 @@ export function createCloudSync(deps: SyncDeps) {
       if (!batch.length) return true
       if (full && batch.length === 1 && growth(batch[0]!) > 0) { trouble(profileId).set(batch[0]!.name, { code: 'full', detail: labelOf(batch[0]!.name) }); return true }
       const epochs: Record<string, number> = {}
-      for (const { claim } of batch) if (claim && holders.isFirm(profileId, claim)) epochs[claim] = store.claim(profileId, claim)!.epoch
+      for (const { claim } of batch) { const epoch = claim ? holders.epochOf(profileId, claim) : undefined; if (claim && epoch !== undefined) epochs[claim] = epoch }
       store.saveOutbox(profileId, { changeId: randomUUID(), format, epochs, documents: batch.map(({ stored: _, ...document }) => document) })
       const answer = await deliver(profileId, cipher)
       if (!(answer instanceof CloudRefusal)) return answer === 'done'

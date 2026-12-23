@@ -49,6 +49,8 @@ export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () =
     isHere: (profileId: string, id: string): boolean => isHere(store.claim(profileId, id)),
     /** And the server knows it as this computer's. */
     isFirm: (profileId: string, id: string | undefined): boolean => { const claim = id ? store.claim(profileId, id) : undefined; return isHere(claim) && claim.deviceId === keys.deviceId() },
+    /** What the server gave with the turn, which goes with what is written. Also while something of it is left to do here: without it the server refuses it, as any other's. */
+    epochOf: (profileId: string, id: string): number | undefined => { const claim = store.claim(profileId, id); return claim?.deviceId === keys.deviceId() ? claim.epoch : undefined },
     elsewhere: (profileId: string, id: string): string | null => { const deviceId = store.claim(profileId, id)?.deviceId; return deviceId && !isOurs(deviceId) ? deviceId : null },
   }
 }
@@ -164,6 +166,8 @@ export function createTurns(deps: TurnsDeps) {
       // It never got to the server, or another computer was faster.
       if (claim.deviceId !== keys.deviceId()) { store.noteTaking(profileId, claim.id, null); continue }
       const place = parseDocumentName(store.nameOf(profileId, claim.id) ?? ''), project = documents.open(profileId).find(({ id }) => id === place?.cloudProjectId)
+      // Its project was taken out of the cloud meanwhile: there is nothing to put in order, now or later.
+      if (place && !store.project(place.cloudProjectId)) store.noteTaking(profileId, claim.id, null)
       if (!place || !project) continue
       const members = documents.within(project, source => {
         const under = new Set(documents.underWay(source, project).map(({ local }) => local))
