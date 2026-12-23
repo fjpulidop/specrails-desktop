@@ -137,6 +137,15 @@ describe('AgentMessage reading and copying', () => {
     expect(screen.getByRole('article', { name: 'Agent' })).toHaveTextContent('hi there')
   })
 
+  it('keeps the top band only for code that names its language, and always the copy button', () => {
+    render(<AgentMessage role="assistant" content={'```\nls\n```\n\n```ts\nconst a = 1\n```'} />)
+    const [bare, named] = screen.getAllByTestId('agent-code-block')
+    expect(bare!.querySelector('pre')!.style.paddingTop).toBe('')
+    expect(named!.querySelector('pre')!.style.paddingTop).toBe('1.75rem')
+    expect(within(bare!).queryByTestId('agent-code-language')).toBeNull()
+    expect(within(bare!).getByRole('button', { name: 'Copy code' })).toBeInTheDocument()
+  })
+
   it('gives fenced code a language label and a copy button that copies the code and announces it', async () => {
     render(<AgentMessage role="assistant" content={'Run:\n\n```ts\nconst a = 1\n```'} />)
     expect(screen.getByTestId('agent-code-language')).toHaveTextContent('ts')
