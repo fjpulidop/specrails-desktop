@@ -51,15 +51,15 @@ export type Holders = ReturnType<typeof createHolders>
 export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () => string[]) {
   /** Also under the identity it had before signing in again. */
   const isOurs = (deviceId: string): boolean => deviceId === keys.deviceId() || formerly().includes(deviceId)
-  /** Whether this computer asked for it. What it held when that began to be written down counts as asked. Null: nobody had it then, and it is not known. */
-  const askedFor = (claim: StoredClaim | undefined): boolean | null => !claim ? false : claim.asked ?? (claim.takenFrom !== null || (claim.deviceId ? isOurs(claim.deviceId) : null))
+  /** Whether this computer asked for it. What it held when that began to be written down, and was not giving back, counts as asked. Null: nobody had it then, and it is not known. */
+  const askedFor = (claim: StoredClaim | undefined): boolean | null => !claim ? false : claim.asked ?? (claim.takenFrom !== null || (claim.deviceId ? isOurs(claim.deviceId) && !claim.leaving : null))
   /** This computer has it, and nothing is left to do before it can be relied on. */
   const isHere = (claim: StoredClaim | undefined): claim is StoredClaim => !!claim?.deviceId && isOurs(claim.deviceId) && askedFor(claim) === true && claim.takenFrom === null && !claim.leaving
   return {
     isOurs,
     askedFor,
-    /** The server says that it is this computer's, and here nobody asked for it or it was given back: it counts as nobody's. */
-    isGiven: (claim: StoredClaim | undefined): boolean => !!claim?.deviceId && isOurs(claim.deviceId) && askedFor(claim) !== true,
+    /** The server says that it is this computer's, and here nobody asked for it or it is being given back: it counts as nobody's. */
+    isGiven: (claim: StoredClaim | undefined): boolean => !!claim?.deviceId && isOurs(claim.deviceId) && (askedFor(claim) !== true || claim.leaving),
     /**
      * Whether this computer goes on by itself with a chain that nobody has. `id`: of its record, or none when the cloud has never had it.
      * That one of its Specs is built here says it only while the chain has not begun: this computer may build that one alone, and another one the chain.

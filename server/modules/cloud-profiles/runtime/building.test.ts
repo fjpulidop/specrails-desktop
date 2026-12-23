@@ -474,6 +474,12 @@ describe('a turn that this computer did not ask for', () => {
     const back = profile(), id = idOf('chain/K1'); back.claims.delete(id); back.claims.delete(idOf('spec/2')); says(deviceOf(ana), 'chain/K1', 'spec/2'); await both()
     expect([await ana.pass(), ana.cut]).toEqual([[2], []])
   })
+  it('does not count for what the version without marks was giving back', async () => {
+    await betweenTwo()
+    bea.on.db.prepare('UPDATE cloud_claims SET asked = NULL, leaving = 1, device_id = ? WHERE id = ?').run(deviceOf(bea), idOf('chain/K1')); bea.on.restart()
+    says(null, 'chain/K1', 'spec/2'); await bea.on.cloud.sync()
+    expect([await bea.pass(), holderOf('chain/K1'), chainOn(bea).state]).toEqual([[], null, 'running'])
+  })
   it('counts too for what was started here without being signed in, by that version or by this one', async () => {
     await bea.on.cloud.signOut(false); expect([await bea.launch(), await bea.pass()]).toEqual(['ok', [1]])
     bea.on.db.exec('UPDATE cloud_claims SET asked = NULL')
@@ -502,6 +508,18 @@ describe('a turn that this computer did not ask for', () => {
     deliver(ana, 1); merge(ana, 1); await both()
     says(beaBefore!, 'chain/K1', 'spec/2'); await bea.on.cloud.sync()
     expect([await bea.pass(), bea.env.ownership!.builds({ chain: 'K1' }), holderOf('chain/K1')]).toEqual([[], false, null])
+  })
+  it.each(['by this version', 'by the one before'])('one that was being given back when the answer was lost is asked for again as long as it is needed: written down %s', async version => {
+    await ana.launch(); await ana.pass(); await both()
+    updateChain(ana.env, 'K1', { specs: [1] }); server.failNext('before', { path: /release/ }); await ana.on.cloud.sync()
+    updateChain(ana.env, 'K1', { specs: [1, 2] })
+    if (version.endsWith('before')) { ana.on.db.exec('UPDATE cloud_claims SET asked = NULL'); ana.on.restart() }
+    // Nor does the answer to that one come.
+    else { server.failNext('before', { path: /acquire/ }); await ana.on.cloud.sync() }
+    await both()
+    expect([ana.env.ownership!.builds({ spec: 2 }), holderOf('spec/2') === deviceOf(ana)]).toEqual([true, true])
+    deliver(ana, 1); merge(ana, 1); server.offline = true
+    expect(await ana.pass()).toEqual([2])
   })
   it('an answer about another turn, or about nobody, gives nothing', async () => {
     await betweenTwo()
