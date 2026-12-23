@@ -464,6 +464,13 @@ describe('terminals', () => {
       expect(terminal.written).toEqual([['t2', 'git status\r'], ['t2', 'which node\r']])
     })
 
+    it('runs an ls that names the project by its whole path, and asks for one outside it', async () => {
+      agent('live')
+      const root = '/tmp/v2-shop-api'
+      expect((await run(`ls -la ${root}`)).envelope.ok).toBe(true)
+      expect((await run(`ls ${root}-private`)).envelope.error.code).toBe('confirmation_required')
+    })
+
     it('asks for any other command, and for a safe one in the person\'s terminal or away from the project root', async () => {
       agent('live')
       terminal.sessions.set('t1', session('t1'))

@@ -1013,6 +1013,7 @@
       "running": "In corso",
       "done": "Fatto",
       "failed": "Non riuscito",
+      "asked": "Ha chiesto il tuo consenso",
       "noResult": "Nessun risultato segnalato"
     },
     "mcp": "MCP",
@@ -1030,6 +1031,8 @@
       "tools_other": "Usati {{count}} strumenti",
       "files_one": "modificato {{count}} file",
       "files_other": "modificati {{count}} file",
+      "asked_one": "{{count}} ha chiesto il tuo consenso",
+      "asked_other": "{{count}} hanno chiesto il tuo consenso",
       "failed_one": "{{count}} non riuscito",
       "failed_other": "{{count}} non riusciti"
     },

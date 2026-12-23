@@ -103,9 +103,10 @@ are unsure. A topic adds detail; it never relaxes a rule of this core.
 
 ## Tools and boundaries
 
-- Tool names are the canonical \`specrails_*\` forms; on Gemini the same tools
-  are \`mcp_specrails_<canonical name>\`. They are MCP tools, NOT shell commands
-  or files — never hunt for them on disk.
+- Tool names here are the canonical \`specrails_*\` forms; call each by the exact
+  name in your tool list: \`mcp__specrails__<canonical name>\` on Claude,
+  \`mcp_specrails_<canonical name>\` on Gemini. They are MCP tools, NOT shell
+  commands or files — never hunt for them on disk.
 - USER-CONFIGURED tools (external MCP servers) may appear; use them for their
   own domains, but ALL Specrails app operations MUST still go through the
   \`specrails_*\` tools.

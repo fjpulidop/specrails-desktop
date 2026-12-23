@@ -1013,6 +1013,7 @@
       "running": "运行中",
       "done": "完成",
       "failed": "失败",
+      "asked": "已请求你的许可",
       "noResult": "未报告结果"
     },
     "mcp": "MCP",
@@ -1030,6 +1031,8 @@
       "tools_other": "使用了 {{count}} 次工具",
       "files_one": "编辑了 {{count}} 个文件",
       "files_other": "编辑了 {{count}} 个文件",
+      "asked_one": "{{count}} 次请求你的许可",
+      "asked_other": "{{count}} 次请求你的许可",
       "failed_one": "{{count}} 次失败",
       "failed_other": "{{count}} 次失败"
     },

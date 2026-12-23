@@ -18,3 +18,18 @@ describe('commands an agent runs without asking', () => {
     'ls && npm ci', 'ls ; rm x', 'ls || pwd', 'ls &&', '; ls', 'ls . ..', 'ls ./../x', 'ls vendor /etc', 'ls ..', 'ls a/../..', 'ls /etc', 'ls ~', 'ls .ssh', 'ls -R', 'ls *', 'sudo pwd', 'env', 'cat .env', './node --version', 'yarn --version', 'FOO=1 pwd', ' pwd', '',
   ])('not %j', (command) => { expect(isSafeCommand(command)).toBe(false) })
 })
+
+describe('ls of the project by its whole path', () => {
+  const root = '/Users/ana/my-shop'
+  it.each(['ls -la /Users/ana/my-shop', 'ls /Users/ana/my-shop/', 'ls -l /Users/ana/my-shop/src/app src', 'ls /Users/ana/my-shop && git status'])('%s', (command) => {
+    expect(isSafeCommand(command, root)).toBe(true)
+    expect(isSafeCommand(command)).toBe(false)
+  })
+  it.each([
+    'ls /Users/ana', 'ls /Users/ana/my-shop-private', 'ls /Users/ana/my-shop/..', 'ls /Users/ana/my-shop/../other', 'ls /Users/ana/my-shop/.ssh', 'ls /Users/ana/my-shop//etc', 'ls /Users/ana/my-shop /etc',
+    'ls /Users/ana/my-shop/$(id)', 'ls /Users/ana/my-shop;id', 'rm /Users/ana/my-shop', 'cat /Users/ana/my-shop/a',
+  ])('not %j', (command) => { expect(isSafeCommand(command, root)).toBe(false) })
+  it.each(['/', '/Users/ana/my shop', '/Users/ana/$(id)', ''])('no whole path under the root %j', (odd) => {
+    expect(isSafeCommand(`ls ${odd}`, odd)).toBe(false)
+  })
+})

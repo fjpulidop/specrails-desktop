@@ -327,7 +327,7 @@ const AGENT_TERMINAL = 'MCP'
 function safeTerminalRun(ctx: V2CallContext, args: Row): boolean {
   if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || op(args) !== 'run') return false
   const { row } = projectBase(ctx, args)
-  if (row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args))) return false
+  if (row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
   const id = str(args.id)
   if (!id) return true
   const session = getTerminalManager().get(row.id, id)

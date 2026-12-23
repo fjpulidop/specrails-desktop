@@ -1013,6 +1013,7 @@
       "running": "Running",
       "done": "Done",
       "failed": "Failed",
+      "asked": "Asked for your OK",
       "noResult": "No result reported"
     },
     "mcp": "MCP",
@@ -1030,6 +1031,8 @@
       "tools_other": "Used {{count}} tools",
       "files_one": "edited {{count}} file",
       "files_other": "edited {{count}} files",
+      "asked_one": "{{count}} asked for your OK",
+      "asked_other": "{{count}} asked for your OK",
       "failed_one": "{{count}} failed",
       "failed_other": "{{count}} failed"
     },

@@ -12,6 +12,7 @@ import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
 import { contextSnapshotFromCore } from './mission-context-usage'
 import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
+import { afterToolCall } from './turn-text'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
 import { currentMissionPlan, isTodoTool, newTaskLists, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
 
@@ -140,6 +141,11 @@ interface BackgroundTurn {
   startedAt: string
   /** Generated images of the turn (Core `turn.image`), by image id. */
   images: Map<string, string>
+  /** The text as Core streamed it. */
+  raw: string
+  /** The same text as the person reads it, a paragraph per message. */
+  said: string
+  toolSinceText: boolean
 }
 
 /**
@@ -255,14 +261,20 @@ export class MissionSessionProjector implements ProjectionSink {
               if (this.userTurns.size > 64) this.userTurns.delete(this.userTurns.keys().next().value as string)
               break
             }
-            this.background.set(op.turnId, { origin: op.origin, triggeredBy: op.triggeredBy, startedAt: op.at, images: new Map() })
+            this.background.set(op.turnId, { origin: op.origin, triggeredBy: op.triggeredBy, startedAt: op.at, images: new Map(), raw: '', said: '', toolSinceText: false })
             backgroundTurnStarted(conversationId, op.turnId, op.at)
             outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
             break
           case 'turn.delta':
-            if (op.channel === 'text' && this.background.has(op.turnId)) {
-              backgroundTurnSaid(conversationId, op.turnId, op.delta)
-              outbox.push({ type: 'agent_stream', conversationId, turnId: op.turnId, delta: op.delta, timestamp })
+            {
+              const turn = op.channel === 'text' ? this.background.get(op.turnId) : undefined
+              if (!turn) break
+              const delta = turn.toolSinceText ? afterToolCall(turn.said, op.delta) : op.delta
+              if (op.delta) turn.toolSinceText = false
+              turn.raw += op.delta
+              turn.said += delta
+              backgroundTurnSaid(conversationId, op.turnId, delta)
+              outbox.push({ type: 'agent_stream', conversationId, turnId: op.turnId, delta, timestamp })
             }
             break
           case 'turn.tool':
@@ -278,7 +290,10 @@ export class MissionSessionProjector implements ProjectionSink {
             this.cost.toolSeen(op.turnId, op.tool.phase)
             noteTool(op.tool, 'mission')
             if (!this.background.has(op.turnId)) break
-            if (op.tool.phase === 'started') backgroundTurnUsed(conversationId, op.turnId, op.tool.name)
+            if (op.tool.phase === 'started') {
+              this.background.get(op.turnId)!.toolSinceText = true
+              backgroundTurnUsed(conversationId, op.turnId, op.tool.name)
+            }
             outbox.push(op.tool.phase === 'started'
               ? { type: 'agent_tool', conversationId, turnId: op.turnId, tool: op.tool.name, toolId: op.tool.toolUseId, timestamp }
               : { type: 'agent_tool_result', conversationId, turnId: op.turnId, toolId: op.tool.toolUseId, output: (op.tool.output ?? '').slice(0, 4000), ...(op.tool.isError ? { isError: true } : {}), timestamp })
@@ -308,12 +323,14 @@ export class MissionSessionProjector implements ProjectionSink {
               outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: turn.origin, status: op.status, triggeredBy: turn.triggeredBy, ...this.tag, timestamp })
               break
             }
+            // Core's text is authoritative: what was streamed stands in only when it is the same words.
+            const text = turn.raw.trim() === op.text.trim() ? turn.said.trim() : op.text
             const attachmentIds = this.importImages([...turn.images.values()])
-            const message = op.text.trim() || attachmentIds.length
-              ? addAgentMessage(this.deps.db, { conversationId, role: 'assistant', content: op.text, attachmentIds, turnOrigin: turn.origin, coreTurnId: op.turnId })
+            const message = text.trim() || attachmentIds.length
+              ? addAgentMessage(this.deps.db, { conversationId, role: 'assistant', content: text, attachmentIds, turnOrigin: turn.origin, coreTurnId: op.turnId })
               : null
             this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: turn.origin, startedAt: turn.startedAt, finishedAt: op.at })
-            outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: turn.origin, status: op.status, triggeredBy: turn.triggeredBy, fullText: op.text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...this.tag, timestamp })
+            outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: turn.origin, status: op.status, triggeredBy: turn.triggeredBy, fullText: text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...this.tag, timestamp })
             if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             break
           }

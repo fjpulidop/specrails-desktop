@@ -78,6 +78,23 @@ describe('file edit diffs', () => {
   })
 })
 
+describe('a call Specrails held for the person', () => {
+  const output = '{"v":2,"ok":false,"summary":"Opens a terminal","error":{"code":"confirmation_required","message":"Ask'
+  const held = { id: 'h', tool: 'mcp__specrails__specrails_system', output, isError: true }
+
+  it('asked for permission: it did not fail', () => {
+    expect(toolCallStatus(held, true)).toBe('asked')
+    expect(toolCallStatus({ ...held, output: JSON.stringify([{ type: 'text', text: output }]) }, false)).toBe('asked')
+    expect(summarizeToolCalls([held, { id: 'b', tool: 'Bash', output: 'fail', isError: true }])).toMatchObject({ tools: 2, asked: 1, errors: 1 })
+  })
+
+  it('is told apart from a Specrails error and from another tool that prints the same words', () => {
+    expect(toolCallStatus({ ...held, output: '{"v":2,"ok":false,"error":{"code":"invalid_input"}}' }, true)).toBe('error')
+    expect(toolCallStatus({ ...held, tool: 'Bash' }, true)).toBe('error')
+    expect(toolCallStatus({ ...held, isError: false }, true)).toBe('done')
+  })
+})
+
 describe('sub-agent tool events and turn totals', () => {
   it('pairs started and completed events into calls', () => {
     const calls = pairSubagentToolEvents([

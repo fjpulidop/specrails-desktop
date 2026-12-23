@@ -1525,6 +1525,7 @@
         "./mission-usage-push",
         "./person-messages",
         "./session-renewal",
+        "./turn-text",
         "child_process",
         "crypto",
         "node:fs/promises",
@@ -1696,7 +1697,8 @@
         "./mission-context-usage",
         "./mission-live",
         "./mission-plan",
-        "./mission-plan-model"
+        "./mission-plan-model",
+        "./turn-text"
       ],
       "runtime/mission-session-summary.ts": [
         "../../../db",
@@ -1762,7 +1764,8 @@
         "./mission-context-usage",
         "./mission-plan",
         "./mission-session-summary"
-      ]
+      ],
+      "runtime/turn-text.ts": []
     }
   },
   "onboarding": {
