@@ -200,6 +200,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null)
   // Read-only here: every limit is edited in Analytics (the single editor).
   const [desktopDailyBudget, setDesktopDailyBudget] = useState('')
+  const [budgetOnlyHere, setBudgetOnlyHere] = useState(false)
 
   // Destructive-action confirmations
   const [pendingRemoveProject, setPendingRemoveProject] = useState<DesktopProject | null>(null)
@@ -244,7 +245,8 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const loadBudget = useCallback(() => {
     fetch('/api/budget')
       .then((r) => r.json())
-      .then((data: { desktopDailyBudgetUsd?: number | null }) => {
+      .then((data: { desktopDailyBudgetUsd?: number | null; onlyThisComputer?: true }) => {
+        setBudgetOnlyHere(data.onlyThisComputer === true)
         setDesktopDailyBudget(amountValue(data.desktopDailyBudgetUsd))
       })
       .catch(() => {})
@@ -495,6 +497,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                       {t('openBudget')}
                     </Button>
                   </div>
+                  {budgetOnlyHere && <p className="text-caption text-muted-foreground" data-testid="settings-budget-only-here">{t('analytics:budget.onlyHere')}</p>}
                   <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
                 </div>
               </SettingsCard>

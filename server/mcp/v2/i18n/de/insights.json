@@ -26,6 +26,8 @@
   "summary.spend_unavailable": "Die Ausgaben{{where}} {{period}} sind gerade nicht verfügbar.",
   "summary.spend_unpriced": "{{count}} Läufe haben keine Kosten gemeldet, die Summe ist also eine Untergrenze.",
   "summary.spend_unpriced_one": "1 Lauf hat keine Kosten gemeldet, die Summe ist also eine Untergrenze.",
+  "summary.computers": "Dieser Computer: {{here}}; deine anderen Computer: {{others}}.",
+  "summary.limits_here": "Für die Limits zählt nur, was dieser Computer ausgibt.",
   "summary.top_category": "Der größte Teil ging an {{category}} ({{usd}}).",
   "summary.cap": "Limit ({{period}}, {{scope}}): {{pct}} von {{budget}} verbraucht, wird {{reset}} zurückgesetzt.",
   "summary.cap_exhausted": "Das Limit ({{period}}, {{scope}}) von {{budget}} ist ausgeschöpft: Bis {{reset}} oder bis es erhöht wird, wird keine Spec allein gebaut und keine Kette gestartet.",

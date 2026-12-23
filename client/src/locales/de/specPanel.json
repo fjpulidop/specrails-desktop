@@ -280,6 +280,7 @@
       "time": "Zeit",
       "spend": "Ausgaben",
       "of": "{{used}} von {{limit}}",
+      "total": "Auf allen deinen Computern",
       "unknown": "Nicht gemeldet"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Specs, die der Agent allein baut.",
     "notStarted": "Noch nicht gestartet",
+    "step": "Schritt {{number}} von {{of}}: {{text}}",
     "summary_one": "{{count}} Rail · {{working}} von {{capacity}} Plätzen aktiv",
     "summary_other": "{{count}} Rails · {{working}} von {{capacity}} Plätzen aktiv",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
     "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
     "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
-    "openPullRequest": "Pull Request öffnen"
+    "openPullRequest": "Pull Request öffnen",
+    "missionElsewhere": "Die Mission ist jetzt auf {{computer}}. Öffne sie, um hier weiterzumachen."
   },
   "chain": {
     "label": "Kette",

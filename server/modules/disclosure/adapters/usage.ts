@@ -46,7 +46,7 @@ export function createRegistryUsageSource(deps: {
   desktopDb: DbInstance
   projects: () => readonly UsageProjectHandle[]
 }): DisclosureUsageSource {
-  const missions = () => count(deps.desktopDb, 'SELECT COUNT(*) AS n FROM agent_conversations')
+  const missions = () => count(deps.desktopDb, 'SELECT COUNT(*) AS n FROM agent_conversations WHERE home_computer IS NULL')
   return {
     install: () => ({ projects: count(deps.desktopDb, 'SELECT COUNT(*) AS n FROM projects'), missions: missions() }),
     usage: (): InstallUsage => ({ projects: deps.projects().map(projectUsage), missions: missions() }),

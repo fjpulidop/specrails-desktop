@@ -12,7 +12,7 @@ const delivered = (prUrl?: string): SpecRecord => ({ ...newIntent(1, '2026-12-19
 
 describe('the supervisor’s eyes and hands', () => {
   it('reads from a conversation what it worked and spent, and whether something holds it', () => {
-    expect(createRailPorts(deps()).conversation('c1', 'since')).toEqual({ turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 1.5, turnsEnded: 3 })
+    expect(createRailPorts(deps()).conversation('c1', 'since')).toEqual({ turnLive: false, held: 'no', workedMs: 60_000, endedMs: 60_000, spentUsd: 1.5, turnsEnded: 3 })
     expect(createRailPorts(deps()).conversation('gone', 'since')).toBeUndefined()
     expect(createRailPorts(deps({ networkWaiting: () => true })).conversation('c1', 'since')!.held).toBe('network')
     expect(createRailPorts(deps({ quotaResumeAt: () => '2026-12-19T12:00:00.000Z' })).conversation('c1', 'since')!.held).toBe('quota')
@@ -25,6 +25,31 @@ describe('the supervisor’s eyes and hands', () => {
     expect(ports.conversation('c1', 'since')).toMatchObject({ turnLive: true, workedMs: 60_000 })
     clock += 5 * 60_000
     expect(ports.conversation('c1', 'since')!.workedMs).toBe(6 * 60_000)
+  })
+
+  it('says when the running turn started, which stays while its time goes by, and never before the moment asked about', () => {
+    let started: string | undefined = '2026-12-19T09:58:00.000Z'
+    const ports = createRailPorts(deps({ busy: () => started !== undefined, turnStartedAt: () => started, now: () => new Date('2026-12-19T10:00:00.000Z') }))
+    expect(ports.conversation('c1', '2026-12-19T09:00:00.000Z')).toMatchObject({ workingSince: started, workedMs: 3 * 60_000, endedMs: 60_000 })
+    // The Spec was saved in the middle of that turn: what came before is not of the Spec.
+    expect(ports.conversation('c1', '2026-12-19T09:59:00.000Z')).toMatchObject({ workingSince: '2026-12-19T09:59:00.000Z', workedMs: 2 * 60_000 })
+    started = undefined
+    expect(ports.conversation('c1', '2026-12-19T09:00:00.000Z')).not.toHaveProperty('workingSince')
+  })
+
+  it('counts from the start of each turn, also when nobody looked between one and the next', () => {
+    let at = '2026-12-19T10:00:00.000Z', started = at
+    const ports = createRailPorts(deps({ busy: () => true, turnStartedAt: () => started, now: () => new Date(at) }))
+    ports.conversation('c1', '')
+    at = '2026-12-19T10:10:00.000Z'; started = '2026-12-19T10:09:00.000Z'
+    expect(ports.conversation('c1', '')).toMatchObject({ workedMs: 2 * 60_000, workingSince: started })
+  })
+
+  it('names the step of the plan of that conversation since the same moment', () => {
+    const planStep = vi.fn(() => ({ number: 2, of: 3, text: 'Tests' }))
+    expect(createRailPorts(deps({ planStep })).conversation('c1', 'since')!.step).toEqual({ number: 2, of: 3, text: 'Tests' })
+    expect(planStep).toHaveBeenCalledWith('c1', 'since')
+    expect(createRailPorts(deps({ planStep: () => null })).conversation('c1', 'since')).not.toHaveProperty('step')
   })
 
   it('speaks to the agent through a turn of its own and cuts one that is running', async () => {

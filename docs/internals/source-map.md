@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1476 source/build files. Nearby tests are linked where names
+Includes 1503 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -210,6 +210,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [PeriodSelector.tsx](../../client/src/features/analytics/components/PeriodSelector.tsx) · [test](../../client/src/features/analytics/components/__tests__/PeriodSelector.test.tsx)
 - [ProviderBreakdownCard.tsx](../../client/src/features/analytics/components/ProviderBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/ProviderBreakdownCard.test.tsx)
 - [SpendBreakdownCard.tsx](../../client/src/features/analytics/components/SpendBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendBreakdownCard.test.tsx)
+- [SpendByComputer.tsx](../../client/src/features/analytics/components/SpendByComputer.tsx)
 - [SpendingHero.tsx](../../client/src/features/analytics/components/SpendingHero.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingHero.test.tsx)
 - [SpendingTimeline.tsx](../../client/src/features/analytics/components/SpendingTimeline.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingTimeline.test.tsx)
 - [TopTicketsCrossSurface.tsx](../../client/src/features/analytics/components/TopTicketsCrossSurface.tsx) · [test](../../client/src/features/analytics/components/__tests__/TopTicketsCrossSurface.test.tsx)
@@ -219,6 +220,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [budget.ts](../../client/src/features/analytics/lib/budget.ts) · [test](../../client/src/features/analytics/lib/__tests__/budget.test.ts)
 - [category-colors.ts](../../client/src/features/analytics/lib/category-colors.ts)
+- [elsewhere.ts](../../client/src/features/analytics/lib/elsewhere.ts) · [test](../../client/src/features/analytics/lib/__tests__/elsewhere.test.ts)
 - [format.ts](../../client/src/features/analytics/lib/format.ts)
 - [use-billing.ts](../../client/src/features/analytics/lib/use-billing.ts)
 
@@ -294,12 +296,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ConflictsCard.tsx](../../client/src/features/cloud-profiles/components/ConflictsCard.tsx)
 - [EntryCard.tsx](../../client/src/features/cloud-profiles/components/EntryCard.tsx)
 - [Letters.tsx](../../client/src/features/cloud-profiles/components/Letters.tsx)
+- [MissingHere.tsx](../../client/src/features/cloud-profiles/components/MissingHere.tsx)
+- [MissionElsewhere.tsx](../../client/src/features/cloud-profiles/components/MissionElsewhere.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionElsewhere.test.tsx)
 - [NameDialog.tsx](../../client/src/features/cloud-profiles/components/NameDialog.tsx)
 - [NoticesCard.tsx](../../client/src/features/cloud-profiles/components/NoticesCard.tsx)
+- [OpenProfileDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProfileDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProfileDialog.test.tsx)
 - [OpenProjectDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProjectDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProjectDialog.test.tsx)
 - [ProfileCards.tsx](../../client/src/features/cloud-profiles/components/ProfileCards.tsx)
 - [ProfileEmptyScreen.tsx](../../client/src/features/cloud-profiles/components/ProfileEmptyScreen.tsx)
 - [ProfileMenu.tsx](../../client/src/features/cloud-profiles/components/ProfileMenu.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/ProfileMenu.test.tsx)
+- [ProfileOpening.tsx](../../client/src/features/cloud-profiles/components/ProfileOpening.tsx)
 - [ProfileProjectRows.tsx](../../client/src/features/cloud-profiles/components/ProfileProjectRows.tsx)
 - [ProfilesSection.tsx](../../client/src/features/cloud-profiles/components/ProfilesSection.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/ProfilesSection.test.tsx)
 - [RecoveryCard.tsx](../../client/src/features/cloud-profiles/components/RecoveryCard.tsx)
@@ -309,6 +315,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useCloud.ts](../../client/src/features/cloud-profiles/hooks/useCloud.ts)
 - [useCloudAction.ts](../../client/src/features/cloud-profiles/hooks/useCloudAction.ts)
+- [useLastSeen.ts](../../client/src/features/cloud-profiles/hooks/useLastSeen.ts)
 - [useShownProjects.ts](../../client/src/features/cloud-profiles/hooks/useShownProjects.ts)
 - [useSignIn.ts](../../client/src/features/cloud-profiles/hooks/useSignIn.ts)
 
@@ -318,6 +325,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [cloud-api.ts](../../client/src/features/cloud-profiles/lib/cloud-api.ts)
 - [cloud-store.ts](../../client/src/features/cloud-profiles/lib/cloud-store.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/cloud-store.test.ts)
 - [cloud-words.ts](../../client/src/features/cloud-profiles/lib/cloud-words.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/cloud-words.test.ts)
+- [opening-dialog.ts](../../client/src/features/cloud-profiles/lib/opening-dialog.ts)
 - [pick-folder.ts](../../client/src/features/cloud-profiles/lib/pick-folder.ts)
 - [profile-projects.ts](../../client/src/features/cloud-profiles/lib/profile-projects.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/profile-projects.test.ts)
 - [types.ts](../../client/src/features/cloud-profiles/lib/types.ts)
@@ -561,6 +569,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useConversationSettings.ts](../../client/src/features/missions/context/agent-chat/useConversationSettings.ts)
 - [useFavoriteConversations.ts](../../client/src/features/missions/context/agent-chat/useFavoriteConversations.ts)
 - [useMissionAttention.ts](../../client/src/features/missions/context/agent-chat/useMissionAttention.ts)
+- [useSharedMissions.ts](../../client/src/features/missions/context/agent-chat/useSharedMissions.ts)
 - [useUnreadConversations.ts](../../client/src/features/missions/context/agent-chat/useUnreadConversations.ts)
 
 ## client/src/features/missions/hooks
@@ -568,6 +577,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
 - [useCopyFeedback.ts](../../client/src/features/missions/hooks/useCopyFeedback.ts)
+- [useForkMission.ts](../../client/src/features/missions/hooks/useForkMission.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
@@ -591,6 +601,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [message-intents.ts](../../client/src/features/missions/lib/message-intents.ts)
 - [mission-command-runs.ts](../../client/src/features/missions/lib/mission-command-runs.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
+- [mission-elsewhere.ts](../../client/src/features/missions/lib/mission-elsewhere.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-elsewhere.test.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
 - [mission-sessions.ts](../../client/src/features/missions/lib/mission-sessions.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-sessions.test.ts)
@@ -847,9 +858,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
+- [SpecProgressLine.tsx](../../client/src/features/specs/components/spec-panel/SpecProgressLine.tsx)
 - [SpecRepositories.tsx](../../client/src/features/specs/components/spec-panel/SpecRepositories.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecRepositories.test.tsx)
 - [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
 - [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
+- [StandingPill.tsx](../../client/src/features/specs/components/spec-panel/StandingPill.tsx)
 - [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)
 - [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
 - [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
@@ -866,6 +879,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
 - [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
 - [useTickets.ts](../../client/src/features/specs/hooks/useTickets.ts) · [test](../../client/src/features/specs/hooks/__tests__/useTickets.test.ts)
+- [useWorkedMs.ts](../../client/src/features/specs/hooks/useWorkedMs.ts)
 
 ## client/src/features/specs/lib
 
@@ -1140,6 +1154,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [build-dirs.ts](../../server/build-dirs.ts) · [test](../../server/build-dirs.test.ts)
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
+- [cloud-profiles-equipment.ts](../../server/cloud-profiles-equipment.ts) · [test](../../server/cloud-profiles-equipment.test.ts)
 - [cloud-profiles-setup.ts](../../server/cloud-profiles-setup.ts) · [test](../../server/cloud-profiles-setup.test.ts)
 - [config.ts](../../server/config.ts) · [test](../../server/config.test.ts)
 - [core-compat.ts](../../server/core-compat.ts) · [test](../../server/core-compat.test.ts)
@@ -1342,6 +1357,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/mcp/v2/tools
 
+- [all-computers.ts](../../server/mcp/v2/tools/all-computers.ts)
 - [cloud-profiles.ts](../../server/mcp/v2/tools/cloud-profiles.ts) · [test](../../server/mcp/v2/tools/cloud-profiles.test.ts)
 - [inbox.ts](../../server/mcp/v2/tools/inbox.ts) · [test](../../server/mcp/v2/tools/inbox.test.ts)
 - [index.ts](../../server/mcp/v2/tools/index.ts)
@@ -1387,6 +1403,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-usage.ts](../../server/modules/accounting/domain/agent-usage.ts) · [test](../../server/modules/accounting/domain/agent-usage.test.ts)
 - [cost-attribution.ts](../../server/modules/accounting/domain/cost-attribution.ts) · [test](../../server/modules/accounting/domain/cost-attribution.test.ts)
+- [spend-sum.ts](../../server/modules/accounting/domain/spend-sum.ts)
 
 ## server/modules/accounting/runtime
 
@@ -1400,7 +1417,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [result-event.ts](../../server/modules/accounting/runtime/result-event.ts) · [test](../../server/modules/accounting/runtime/result-event.test.ts)
 - [session-cost.ts](../../server/modules/accounting/runtime/session-cost.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)
+- [spend-sums.ts](../../server/modules/accounting/runtime/spend-sums.ts) · [test](../../server/modules/accounting/runtime/spend-sums.test.ts)
 - [spending.ts](../../server/modules/accounting/runtime/spending.ts) · [test](../../server/modules/accounting/runtime/spending.test.ts)
+- [spent-elsewhere.ts](../../server/modules/accounting/runtime/spent-elsewhere.ts) · [test](../../server/modules/accounting/runtime/spent-elsewhere.test.ts)
 - [what-if.ts](../../server/modules/accounting/runtime/what-if.ts) · [test](../../server/modules/accounting/runtime/what-if.test.ts)
 
 ## server/modules/agent-instructions
@@ -1537,20 +1556,27 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [app-preferences.ts](../../server/modules/cloud-profiles/runtime/app-preferences.ts) · [test](../../server/modules/cloud-profiles/runtime/app-preferences.test.ts)
 - [binding.ts](../../server/modules/cloud-profiles/runtime/binding.ts)
+- [clone-folders.ts](../../server/modules/cloud-profiles/runtime/clone-folders.ts) · [test](../../server/modules/cloud-profiles/runtime/clone-folders.test.ts)
 - [cloud-api.ts](../../server/modules/cloud-profiles/runtime/cloud-api.ts) · [test](../../server/modules/cloud-profiles/runtime/cloud-api.test.ts)
 - [conflicts.ts](../../server/modules/cloud-profiles/runtime/conflicts.ts)
 - [documents.ts](../../server/modules/cloud-profiles/runtime/documents.ts)
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)
+- [missing.ts](../../server/modules/cloud-profiles/runtime/missing.ts) · [test](../../server/modules/cloud-profiles/runtime/missing.test.ts)
+- [mission-files.ts](../../server/modules/cloud-profiles/runtime/mission-files.ts) · [test](../../server/modules/cloud-profiles/runtime/mission-files.test.ts)
+- [mission-space.ts](../../server/modules/cloud-profiles/runtime/mission-space.ts)
+- [open-profile.ts](../../server/modules/cloud-profiles/runtime/open-profile.ts) · [test](../../server/modules/cloud-profiles/runtime/open-profile.test.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
 - [project-configuration.ts](../../server/modules/cloud-profiles/runtime/project-configuration.ts)
 - [project-files.ts](../../server/modules/cloud-profiles/runtime/project-files.ts) · [test](../../server/modules/cloud-profiles/runtime/project-files.test.ts)
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
+- [refusal.ts](../../server/modules/cloud-profiles/runtime/refusal.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
-- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts)
+- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
+- [spend-files.ts](../../server/modules/cloud-profiles/runtime/spend-files.ts) · [test](../../server/modules/cloud-profiles/runtime/spend-files.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
 - [sync.ts](../../server/modules/cloud-profiles/runtime/sync.ts) · [test](../../server/modules/cloud-profiles/runtime/sync.test.ts)
 - [turns.ts](../../server/modules/cloud-profiles/runtime/turns.ts)
@@ -1863,7 +1889,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
-- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts)
+- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts) · [test](../../server/modules/specs/domain/spec-progress.test.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime
@@ -2049,6 +2075,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [github-url.ts](../../server/util/github-url.ts)
 - [local-day.ts](../../server/util/local-day.ts)
 - [log-rejection.ts](../../server/util/log-rejection.ts)
+- [paced.ts](../../server/util/paced.ts) · [test](../../server/util/paced.test.ts)
 - [page-cursor.ts](../../server/util/page-cursor.ts) · [test](../../server/util/page-cursor.test.ts)
 - [path-safety.ts](../../server/util/path-safety.ts)
 - [search-snippet.ts](../../server/util/search-snippet.ts) · [test](../../server/util/search-snippet.test.ts)

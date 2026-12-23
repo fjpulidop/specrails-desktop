@@ -26,6 +26,8 @@
   "summary.spend_unavailable": "O gasto{{where}} {{period}} não está disponível agora.",
   "summary.spend_unpriced": "{{count}} execuções não reportaram custo, por isso o total é um valor mínimo.",
   "summary.spend_unpriced_one": "1 execução não reportou custo, por isso o total é um valor mínimo.",
+  "summary.computers": "Este computador: {{here}}; os seus outros computadores: {{others}}.",
+  "summary.limits_here": "Para os limites só conta o que este computador gasta.",
   "summary.top_category": "A maior parte foi para {{category}} ({{usd}}).",
   "summary.cap": "Limite {{period}} {{scope}}: {{pct}} de {{budget}} usado, é reposto {{reset}}.",
   "summary.cap_exhausted": "O limite {{period}} {{scope}} de {{budget}} está esgotado: nenhuma Spec é construída sozinha e nenhuma cadeia é lançada até {{reset}} ou até ele subir.",

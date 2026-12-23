@@ -454,6 +454,14 @@ describe('what this computer cannot accept', () => {
     expect(loadProjectChecks(b.project).verification.map(check => check.key)).toEqual(['one', 'two'])
     b.restart()
     expect(b.files.readOne('settings', none)).toEqual(settings)
+    // The value of a variable is only on the other computer, until the person gives it one here or takes the command away.
+    expect(b.files.unset()).toEqual(['TEST_DATABASE'])
+    const checks = loadProjectChecks(b.project), [one, ...others] = checks.verification
+    saveProjectChecks(b.project, { ...checks, verification: [{ ...one!, env: { TEST_DATABASE: 'postgres://here' } }, ...others] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, { ...checks, verification: [] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, checks)
     // Once the person decides here, theirs is what counts, and the rest is still kept.
     settingsOf(b).updateSettings({ agentAuditRetentionDays: 60 })
     expect(b.files.readOne('settings', none)).toEqual({ ...settings, settings: { ...settings.settings, agentAuditRetentionDays: 60 } })
@@ -479,6 +487,8 @@ describe('renaming', () => {
     a.desktopDb.prepare('INSERT INTO desktop_settings (key, value) VALUES (?, ?)').run(SAMPLE_SETTING_KEY, JSON.stringify({ projectId: 'project-ana', specIds: [2, 3] }))
     a.desktopDb.prepare("INSERT INTO agent_conversations (id) VALUES ('m')").run()
     a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs) VALUES ('m1', 'm', 'user', 'Look at #2', ?)").run(REFS)
+    // Said on another computer: there it is the number of the cloud, which is another Spec.
+    a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs, remote_files) VALUES ('m2', 'm', 'user', 'And at #2', ?, '[]')").run(REFS)
     a.desktopDb.prepare("INSERT INTO agent_inputs (id, conversation_id, queue_id, text, options_json, enqueue_payload) VALUES ('q1', 'm', 'q', 'x', ?, 'as sent')").run(JSON.stringify({ contextRefs: JSON.parse(REFS), tier: 1 }))
   }
   function everythingMoved(a: Computer): void {
@@ -502,7 +512,8 @@ describe('renaming', () => {
     expect(a.desktopDb.prepare('SELECT ref_id FROM events_journal ORDER BY seq').pluck().all()).toEqual(['30', '2', 'K1'])
     expect(JSON.parse(a.desktopDb.prepare('SELECT value FROM desktop_settings WHERE key = ?').pluck().get(SAMPLE_SETTING_KEY) as string).specIds).toEqual([30, 3])
     const refs = [{ kind: 'spec', id: '30', token: '@Spec 2', metadata: { ticketId: 30 } }, { kind: 'trace', id: '30', token: '#30' }, { id: '2', token: '@Other' }]
-    expect(JSON.parse(a.desktopDb.prepare('SELECT context_refs FROM agent_messages').pluck().get() as string)).toMatchObject(refs)
+    const named = a.desktopDb.prepare('SELECT context_refs FROM agent_messages ORDER BY id').pluck().all() as string[]
+    expect([JSON.parse(named[0]!), named[1]]).toMatchObject([refs, REFS])
     const waiting = a.desktopDb.prepare('SELECT options_json AS options, enqueue_payload AS sent FROM agent_inputs').get() as { options: string; sent: string }
     expect(JSON.parse(waiting.options)).toMatchObject({ contextRefs: refs, tier: 1 })
     expect(waiting.sent).toBe('as sent')
@@ -753,5 +764,48 @@ describe('the fingerprint', () => {
       () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) }, () => { insertLinkWithId(a.db, { localId: 2, jiraIssueId: '1', jiraKey: 'S-1', jiraProjectId: '1', deployment: 'cloud' }) },
     ]
     for (const [at, change] of changes.entries()) { change(); const print = a.files.fingerprint(); expect(seen.has(print), String(at)).toBe(false); expect(a.files.fingerprint()).toBe(print); seen.add(print) }
+  })
+})
+
+describe('how a Spec goes on each computer', () => {
+  const now = { workedMs: 60_000, spentUsd: 1, turns: 1, workingSince: LATER }, theirs = { workedMs: 5, spentUsd: null, turns: 2, workingSince: AT }
+  const partsOf = (on: Computer, known?: unknown): SpecDocument['progress'] => (on.files.readOne('spec/1', () => known as Json) as unknown as SpecDocument).progress
+  function building(name: string): Computer { const on = computer(name); on.ticket(1); writeSpecRecord(on.projectHome, record(1, { state: 'building', mode: 'alone' })); on.progress = () => now; return on }
+
+  it('is told by the one that builds it, without the folders of this computer, and is asked for with the fingerprint', () => {
+    const a = building('ana')
+    expect(partsOf(a)).toBeUndefined()
+    const checkout = workspaceOf(a, 1), before = a.files.fingerprint()
+    expect([partsOf(a), a.files.fingerprint()]).toEqual([{ ana: now }, before])
+    a.progress = () => ({ ...now, step: { number: 1, of: 2, text: `Read ${checkout}/src/cart.ts` } })
+    expect(a.files.fingerprint()).not.toBe(before)
+    const said = partsOf(a)!.ana!.step!
+    expect([said.number, said.text.includes(a.home), said.text.endsWith('src/cart.ts')]).toEqual([1, false, true])
+  })
+  it('keeps what the others said, and what this one said when it is no longer its own', () => {
+    const a = building('ana'), known = { progress: { bea: theirs, ana: { ...now, turns: 0 } } }
+    workspaceOf(a, 1)
+    expect(partsOf(a, known)).toEqual({ bea: theirs, ana: now })
+    workspaceOf(a, 1, { left: true })
+    expect(partsOf(a, known)).toEqual(known.progress)
+    a.progress = () => null; workspaceOf(a, 1)
+    expect(partsOf(a, known)).toEqual(known.progress)
+  })
+  it('has one part of this computer, whoever it was before signing in again', () => {
+    const a = building('ana'); workspaceOf(a, 1)
+    a.who = () => ({ here: () => 'ana-2', isHere: id => id.startsWith('ana'), nameOf: id => id })
+    expect(partsOf(a, { progress: { ana: theirs, bea: theirs } })).toEqual({ bea: theirs, 'ana-2': now })
+    // Nobody is signed in: there is nobody to tell it as.
+    a.who = () => ({ here: () => null, isHere: () => false, nameOf: id => id })
+    expect(partsOf(a, { progress: { bea: theirs } })).toEqual({ bea: theirs })
+  })
+  it('is read again as it was written, and the windows read that Spec again, not the board', async () => {
+    const a = computer('ana'); a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'building', mode: 'alone' }))
+    const before = a.files.readOne('spec/1', none) as unknown as SpecDocument, content = { ...before, uid: 'u', progress: { bea: theirs } } as unknown as Json
+    a.said.length = 0; a.files.write('spec/1', content); await ticks()
+    expect([a.files.readOne('spec/1', () => content), a.said.map(({ type, ticketId }) => [type, ticketId])]).toEqual([content, [['spec_record_updated', 1]]])
+    a.said.length = 0
+    a.files.write('spec/1', { ...(content as JsonObject), card: { ...(before.card as JsonObject), title: 'Other' } }); await ticks()
+    expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
   })
 })

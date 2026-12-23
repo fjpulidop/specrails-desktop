@@ -1160,3 +1160,42 @@ describe('any two orders of a chain, any two sets and any two settings', () => {
     }
   })
 })
+
+// ── A mission that two computers have ──────────────────────────────────────────────────────
+
+describe('merging a mission', () => {
+  const said = (id: string, second: number, content = id, role = 'user'): JsonObject => ({ id, role, content, at: `2026-12-20 09:00:${String(second).padStart(2, '0')}` })
+  const base: JsonObject = { title: 'Ovens', provider: 'claude', model: null, createdAt: '2026-12-20 08:59:00', home: 'laptop', messages: [said('a', 1), said('b', 2, 'b', 'assistant')] }
+  const ids = (result: MergeResult): string[] => ((result.content as { messages: Array<{ id: string }> }).messages).map(({ id }) => id)
+  const merge = (mine: JsonObject, theirs: JsonObject, from: JsonObject | undefined = base): MergeResult => mergeDocument('mission', from, mine, theirs)
+
+  it('keeps what both computers said, in the order it was said, and asks nothing', () => {
+    const result = merge({ ...base, messages: [said('a', 1), said('b', 2, 'b', 'assistant'), said('mine', 9)] }, { ...base, messages: [said('a', 1), said('b', 2, 'b', 'assistant'), said('theirs', 5)] })
+    expect(ids(result)).toEqual(['a', 'b', 'theirs', 'mine'])
+    expect(result.conflicts).toEqual([])
+  })
+  it('gives the same whichever side is asked, also for what was said in the same second', () => {
+    const one = { ...base, messages: [said('a', 1), said('x', 5)] }, other = { ...base, messages: [said('a', 1), said('y', 5)] }
+    const published = merge(one, other).content!
+    expect(merge(other, published as JsonObject, other).content).toEqual(published)
+  })
+  it('does not lose what somebody said because a computer has it no more', () => {
+    expect(ids(merge({ ...base, title: 'Bread ovens', messages: [said('b', 2, 'b', 'assistant')] }, { ...base, favoritedAt: 'x' }))).toEqual(['a', 'b'])
+  })
+  it('lets the app take back a row of its own', () => {
+    const marked = { ...base, messages: [...base.messages as JsonObject[], said('m', 3, '{}', 'system')] }
+    expect(ids(merge({ ...base, title: 'Bread ovens' }, { ...marked, archivedAt: 'x' }, marked))).toEqual(['a', 'b'])
+  })
+  it('is of the computer the cloud says when two continue it at once', () => {
+    expect(merge({ ...base, home: 'tower' }, { ...base, home: 'mini' }).content).toMatchObject({ home: 'mini' })
+    expect(merge({ ...base, home: 'tower' }, { ...base, title: 'Bread ovens' }).content).toMatchObject({ home: 'tower', title: 'Bread ovens' })
+  })
+  it('adds up what each computer says of itself', () => {
+    const used = (workedMs: number): JsonObject => ({ workedMs, spentUsd: null, turns: 1 })
+    expect(merge({ ...base, usage: { laptop: used(2) } }, { ...base, usage: { tower: used(3) } }, { ...base, usage: {} }).content).toMatchObject({ usage: { laptop: used(2), tower: used(3) } })
+  })
+  it('asks nothing either when one deletes it and the other goes on', () => {
+    const result = mergeDocument('mission', base, null, { ...base, title: 'Bread ovens' })
+    expect(result).toMatchObject({ content: { title: 'Bread ovens' }, conflicts: [] })
+  })
+})

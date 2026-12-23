@@ -280,6 +280,7 @@
       "time": "時間",
       "spend": "支出",
       "of": "{{used}} / {{limit}}",
+      "total": "すべてのコンピューターの合計",
       "unknown": "未報告"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "レール",
     "subtitle": "エージェントが単独で実装する Spec。",
     "notStarted": "未開始",
+    "step": "ステップ {{number}} / {{of}}: {{text}}",
     "summary_one": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "summary_other": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
     "renumbered": "Spec #{{number}} になりました。別のコンピューターがその番号をすでに使っていました。",
     "earlierWorkElsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。",
-    "openPullRequest": "プルリクエストを開く"
+    "openPullRequest": "プルリクエストを開く",
+    "missionElsewhere": "ミッションは現在 {{computer}} にあります。ここで続けるには開いてください。"
   },
   "chain": {
     "label": "チェーン",

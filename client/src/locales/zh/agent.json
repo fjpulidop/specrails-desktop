@@ -37,7 +37,8 @@
     "cancelDownload": "暂不",
     "loadFailed": "无法加载附件",
     "loadError": "无法加载附件：{{error}}",
-    "remove": "移除 {{name}}"
+    "remove": "移除 {{name}}",
+    "elsewhere": "{{name}}：此文件在添加它的那台电脑上"
   },
   "maximize": "最大化",
   "restore": "还原",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "无法导出转录",
     "delete": "删除任务",
     "deleteConfirm": "删除此任务？此操作无法撤销。",
-    "deleteFailed": "无法删除任务"
+    "deleteFailed": "无法删除任务",
+    "fork": "创建 Fork"
   },
   "emptyTitleCodeRain": "接下来要构建什么？",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "任务对话",
     "agentWorking": "代理正在工作…",
     "agentReplied": "代理已回复",
-    "newMessages": "新消息"
+    "newMessages": "新消息",
+    "emptyElsewhere": "还没有收到那边的消息。"
   },
   "message": {
     "you": "你",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "已添加到 Spec #{{id}}。",
     "creating": "正在创建仓库…",
-    "newRepository": "新仓库"
+    "newRepository": "新仓库",
+    "elsewhere": "这个计划在拥有该任务的电脑上决定。"
   },
   "workspaceMission": {
     "opening": "你想实现什么目标？今天的任务是什么？告诉我你的想法，我会找到合适的仓库并为你创建项目。如果你想要一个全新的项目，也尽管说：我会创建它并替你添加到 Specrails。",

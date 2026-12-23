@@ -55,6 +55,9 @@ export function useAgentChatCore() {
   const conversationEventVersionRef = useRef(new Map<string, number>())
   // Revisit cache (stale-while-revalidate, see loadConversation) and the reads in flight.
   const archiveVersionsRef = useRef(new Map<string, number>())
+  // Bumped when something of a mission came from another computer, or it changed hands: a read
+  // that started before is old, though no event of a turn says so.
+  const changeVersionsRef = useRef(new Map<string, number>())
   const conversationCacheRef = useRef(new Map<string, ConversationSnapshot>())
   const inflightConversationRef = useRef(new Map<string, InflightSnapshot>())
   const queueClearVersionRef = useRef(new Map<string, number>())
@@ -78,7 +81,7 @@ export function useAgentChatCore() {
     active, setActive, messages, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
     liveStore, patchLive,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt, withPendingReceipt,
-    deliveredMessageIdsRef, conversationEventVersionRef, archiveVersionsRef, conversationCacheRef, inflightConversationRef,
+    deliveredMessageIdsRef, conversationEventVersionRef, archiveVersionsRef, changeVersionsRef, conversationCacheRef, inflightConversationRef,
     queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, viewVersionRef,
     conversationLoadEpochRef, localTurnStartedAtRef,
   }

@@ -8,10 +8,12 @@ import type { ProjectRegistry } from './project-registry'
 import type { WsMessage } from './types'
 import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import { cloudProfilesServer } from './feature-flags'
+import { createEquipment } from './cloud-profiles-equipment'
 import { projectHomeDir } from './install-config-path'
 import { createInternalApi } from './internal-api'
 import { canonicalRepositoryPath, getProjectRepositories, repositoryPathKey } from './project-repositories'
 import { refreshProjectEnv } from './project-env'
+import { isPathSafe } from './util/path-safety'
 import { resolveSpecrailsHome } from './util/specrails-home'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attention-prefs'
@@ -22,13 +24,20 @@ import { changeSpec, type SpecChange } from './modules/specs/runtime/spec-record
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
+import type { RailPorts } from './modules/harness/runtime/rail-supervisor'
+import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
+import { clearingCutClones, createCloneFolders } from './modules/cloud-profiles/runtime/clone-folders'
 import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
+import { attachmentManager } from './attachment-manager'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
+import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
+import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
+import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
@@ -43,12 +52,16 @@ export interface CloudProfilesSetup {
   handover: HandoverPorts
   /** What the conversations do when another computer goes on with one of them, and when this one does. */
   missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void }
+  /** How the builds of this computer go: the other ones are told. */
+  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
   announce: (projectId: string, change: SpecChange) => void
+  /** Since when the agent of a mission is working here (ISO), or null. */
+  working: (conversationId: string) => string | null
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, announce }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -90,18 +103,37 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const awayOf = ({ id, projectId, elsewhere }: MissionHome) => elsewhere ? { id, projectId, computerId: elsewhere.computerId, coming: elsewhere.coming === true } : null
   const missionChanged = (conversationId: string): void => broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: stamp() })
 
-  let service: CloudProfiles | undefined
+  let service: CloudProfiles | undefined, machine: string | null | undefined, shared = new Set<string>()
+  /** One for each project: what it has added up is for what travels and for the pages that show it. */
+  const spends = new Map<string, SpendFiles>()
+  function spendOf(projectId: string): SpendFiles {
+    const { computers } = service!, known = spends.get(projectId) ?? createSpendFiles({
+      computers,
+      ledgers: () => ({ projectId, db: contextOf(projectId).db, agentDb: db }),
+      key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
+      changed: () => broadcast({ type: 'spending.invalidated', projectId }),
+    })
+    spends.set(projectId, known)
+    return known
+  }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
-    changed: cloud => broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() }),
+    changed: cloud => {
+      broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() })
+      // While a project is shared its analytics are of all the computers, and of this one alone from the moment it is not.
+      const now = new Set(cloud.projects.flatMap(({ projectId }) => projectId ?? []))
+      for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
+      shared = now
+    },
     projects: {
-      files: (projectId, repositories) => {
+      files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId)
         return createProjectFiles({
-          ...repositories, remoteOf, db: projectDb, desktopDb: db,
+          ...repositories, remoteOf, db: projectDb, desktopDb: db, computers,
+          progress: record => specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) }),
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
           ticketStorePath: resolveProjectTicketsPath({ slug: project.slug, path: project.path }),
@@ -117,6 +149,15 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
             broadcast({ type: 'project.settings_changed', projectId, keys, timestamp: stamp() })
           },
           stopChecks: item => { const env = needEnv(projectId); void ('spec' in item ? stopAutoCheck(env, item.spec, 'edited') : stopPlanAutoCheck(env, item.chain)) },
+          sources: names => [
+            spendOf(projectId),
+            createMissionFiles({
+              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken,
+              fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
+              // A mission is of the app, not of the project that is open.
+              broadcast: message => broadcast({ ...message, timestamp: stamp() }),
+            }),
+          ],
         })
       },
       ids: () => registry.listProjects().map(({ id }) => id),
@@ -126,9 +167,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       },
       at: folder => { const key = repositoryPathKey(canonicalRepositoryPath(folder)); return registry.listProjects().find(project => repositoryPathKey(canonicalRepositoryPath(project.path)) === key)?.id ?? null },
       remoteOf,
-      clone,
-      register: async (folder, name, others) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}) })).project as { id: string }).id),
+      clone: clearingCutClones(settings, clone),
+      register: async (folder, name, others, quiet) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}), ...(quiet ? { quiet } : {}) })).project as { id: string }).id),
     },
+    folders: createCloneFolders(isPathSafe),
+    equipment: createEquipment(registry),
     preferences: createAppPreferences({
       desktopDb: db,
       changed: keys => {
@@ -159,5 +202,10 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     },
   })
   bindMissionHomes(service.computers)
+  const cloud = service
+  bindSpentElsewhere({
+    isShared: cloud.isShared,
+    between: (projectId, from, to) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to) : [] },
+  })
   return service
 }

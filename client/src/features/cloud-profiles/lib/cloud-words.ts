@@ -2,10 +2,10 @@
 
 import { formatDistanceToNow } from 'date-fns'
 import type { TFunction } from 'i18next'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
-import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -28,6 +28,28 @@ export const profileName = (t: T, profile: ProfileView): string => profile.name 
 export function sinceWords(at: string): string {
   const date = toDate(at)
   return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
+}
+
+/** A computer that has said nothing for this long may be closed (`GONE_AFTER_MS` of the server): it is worth telling, and why somebody would go on here. */
+const GONE_AFTER_MS = 10 * 60_000
+/** Since when a computer has said nothing, when it is that long. */
+export const goneSince = (lastSeenAt: string | null | undefined, now = Date.now()): string | null => (lastSeenAt && now - Date.parse(lastSeenAt) > GONE_AFTER_MS ? lastSeenAt : null)
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
+/** "3 min", in the app's language. Empty in the first minute. */
+export function elapsedWords(since: string, now: number): string {
+  const ms = now - (toDate(since)?.getTime() ?? now)
+  if (ms < MINUTE) return ''
+  const [unit, size] = ms < HOUR ? ['minute', MINUTE] as const : ms < DAY ? ['hour', HOUR] as const : ['day', DAY] as const
+  return new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'short' }).format(Math.floor(ms / size))
+}
+
+/** Another computer that has a mission. `name` is empty when it is not in the account any more, or nobody is signed in. */
+export interface MissionPlace { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string }
+/** "On Tower", "Working on Tower", "Working on Tower for 3 min". `time`: `elapsedWords`. */
+export function missionPlaceWords(t: T, { name, workingSince }: MissionPlace, time = ''): string {
+  const computer = name || t('mission.other')
+  return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }
 
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
@@ -122,6 +144,19 @@ export function otherInFull(t: T, { about: { kind }, path, other, together }: Co
   return path.length || other === null ? valueWords(t, other, path, kind) : documentWords(t, kind, other)
 }
 
+/** Why something was not done, where it is shown and not in a notification. */
+export function refusalWords(t: T, code: CloudErrorCode | 'unreachable', detail = ''): string {
+  // Behind these two comes a code of the cloud's server, which says nothing to a person.
+  return [t(`errors.${code}`, { defaultValue: '' }), code === 'server' || code === 'refused' ? undefined : humanDetail(detail)].filter(Boolean).join(' ')
+}
+/** Why the person has to bring the repository of a project. */
+export const byHandWords = (t: T, project: CloudProjectView | undefined): string => project?.remote ? t('openAll.notGithub', { remote: project.remote }) : t('openAll.noRemote')
+/** How the opening of a whole profile goes, in one line. */
+export function openingWords(t: T, { running, items }: OpeningView, profile: string): string {
+  const done = items.filter(({ state }) => state === 'opened').length, left = items.length - done
+  return running ? t('openAll.line.running', { profile, done, total: items.length }) : left ? t('openAll.line.left', { profile, count: left }) : t('openAll.line.done', { profile })
+}
+
 /** Something that happened by itself, in one or two sentences. */
 export function noticeWords(t: T, notice: CloudNotice): string {
   switch (notice.code) {
@@ -130,11 +165,8 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
     case 'not_cloned': return t('notices.notCloned', { names: notice.names.join(', ') })
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
-    case 'not_opened': {
-      // Behind these two comes a code of the cloud's server, which says nothing to a person.
-      const detail = notice.why === 'server' || notice.why === 'refused' ? undefined : humanDetail(notice.detail)
-      return [t('notices.notOpened', { name: notice.name }), t(`errors.${notice.why}`, { defaultValue: '' }), detail].filter(Boolean).join(' ')
-    }
+    case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
+    case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })
@@ -149,6 +181,7 @@ const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(
   'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
+  'mission-elsewhere': { key: 'missionElsewhere', needs: 'computer' },
 }))
 /** One of them in plain words, or null for any other. `said`: the server's own, when it does not say who or which. */
 export function ownershipWords(t: TFunction<never>, code: string, [first = '']: readonly string[], said: string): string | null {

@@ -3,19 +3,17 @@ import type { Request, Response, Router } from 'express'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { CloudErrorCode, CloudView } from '../domain/contract'
-import { CloudRefusal, CloudUnreachable } from '../ports'
-import { CloudError, type CloudProfiles } from '../runtime/service'
+import { CloudError, refusalOf } from '../runtime/refusal'
+import type { CloudProfiles } from '../runtime/service'
 
 const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
 /** Never 401: that is this app's own token, and the window would start over. */
 const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
-const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
 
 function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[] } } {
   const said = (code: CloudErrorCode, detail = '', details?: string[]): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail, ...(details ? { details } : {}) } })
-  if (error instanceof CloudError) return said(error.code, error.detail, error.details)
-  if (error instanceof CloudUnreachable) return said('offline', error.message)
-  if (error instanceof CloudRefusal) return error.code === 'device_pending' ? said('waiting') : SAME_WORD.has(error.code) ? said(error.code as CloudErrorCode) : said(error.status >= 500 ? 'server' : 'refused', error.code)
+  const refusal = refusalOf(error)
+  if (refusal) return said(refusal.code, refusal.detail, refusal.details)
   // What is being built, and the criteria of a Spec, are refused in the same words as everywhere else.
   if (error instanceof SpecRecordError) return { status: 409, body: { error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) } }
   console.error('[cloud-profiles] request failed:', error)
@@ -30,7 +28,8 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
       const cloud = service()
       if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
       try {
-        const extra = await work(cloud, request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {}, String(request.params.id ?? ''))
+        const said: unknown = method === 'get' ? request.query : request.body
+        const extra = await work(cloud, said && typeof said === 'object' && !Array.isArray(said) ? said as Record<string, unknown> : {}, String(request.params.id ?? ''))
         response.json({ ...extra, cloud: cloud.view() })
       } catch (error) {
         const { status, body } = answerFor(error)
@@ -56,6 +55,10 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/profiles', async (cloud, body) => ({ id: await cloud.createProfile(text(body.name, 'name')) }))
   route('patch', '/profiles/:id', (cloud, body, id) => cloud.renameProfile(id, text(body.name, 'name')))
   route('delete', '/profiles/:id', (cloud, _body, id) => cloud.deleteProfile(id))
+  route('post', '/profiles/:id/open', (cloud, body, id) => cloud.openProfile(id, text(body.folder, 'folder')))
+  route('post', '/profiles/:id/open/plan', async (cloud, body, id) => ({ plan: await cloud.planOpening(id, text(body.folder, 'folder')) }))
+  route('post', '/profiles/:id/open/close', (cloud, _body, id) => cloud.closeOpening(id))
+  route('get', '/profiles/:id/missing', async (cloud, query, id) => ({ missing: await cloud.missing(id, query.again === '1') }))
   route('post', '/projects', async (cloud, body) => ({ id: await cloud.share(text(body.projectId, 'projectId'), text(body.profileId, 'profileId')) }))
   route('post', '/projects/:id/open', async (cloud, body, id) => ({
     projectId: await cloud.open(id, body.projectId !== undefined ? { projectId: text(body.projectId, 'projectId') } : body.path !== undefined ? { path: text(body.path, 'path') } : { destination: text(body.destination, 'projectId, path or destination') }),

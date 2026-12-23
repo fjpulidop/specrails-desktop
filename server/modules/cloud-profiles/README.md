@@ -1,7 +1,7 @@
 # cloud-profiles
 
-Keeps the Specs, chains, cards and settings of a person's projects **in step between their
-computers**. The default does not change: without signing in, every project is only on this
+Keeps the Specs, chains, cards, missions and settings of a person's projects **in step between
+their computers**. The default does not change: without signing in, every project is only on this
 computer. A person who signs in (GitHub, only to know who they are) has one or more named
 **profiles**, puts projects in them, and opens those projects on their other computers.
 
@@ -22,13 +22,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Who this computer is, whom it trusts, signing in and out | [runtime/session.ts](runtime/session.ts), kept on disk by [runtime/identity-file.ts](runtime/identity-file.ts); which machine it is, by [runtime/machine-id.ts](runtime/machine-id.ts) |
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
 | What the files say, and making them have what the cloud has | [runtime/documents.ts](runtime/documents.ts) |
-| Whose turn it is, taking over, losing a turn | [runtime/turns.ts](runtime/turns.ts) |
-| Which computer has a mission: continuing it here, with its Spec, and what leaving the cloud does to it | `continueMission`, `withItsMissions` and `settleMissions` in [runtime/service.ts](runtime/service.ts), over the port `SharedMissions` in [ports.ts](ports.ts); whose it is, [mission-home.ts](../agents/runtime/mission-home.ts) |
+| Whose turn it is, taking over, losing a turn, what the others say of a Spec | [runtime/turns.ts](runtime/turns.ts) |
+| Which computer has a mission: continuing it here, with its Spec, and what leaving the cloud does to it | `continueMission`, `withItsMissions` and `settleMissions` in [runtime/service.ts](runtime/service.ts), over the port `MissionHomes` in [ports.ts](ports.ts); whose it is, [mission-home.ts](../agents/runtime/mission-home.ts) |
 | Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
+| The missions of a project as documents, and back | [runtime/mission-files.ts](runtime/mission-files.ts), a `DocumentSource` that [project-files.ts](runtime/project-files.ts) is given; whose a mission is, [mission-home.ts](../agents/runtime/mission-home.ts) |
+| Which missions fit in a profile | [runtime/mission-space.ts](runtime/mission-space.ts); how a long one is written, [runtime/sealed.ts](runtime/sealed.ts) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
+| What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
+| Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |
+| The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
+| What this computer lacks for the projects of a profile | [runtime/missing.ts](runtime/missing.ts), looked for by [cloud-profiles-equipment.ts](../../cloud-profiles-equipment.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts) |
 | Who may work on a Spec, as the rest of the app asks it | [spec-ownership.ts](../specs/domain/spec-ownership.ts) (port, in `specs`), given by [runtime/binding.ts](runtime/binding.ts) |
@@ -67,6 +73,25 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   problem `number` says which.
   A chain waits for the Specs of its own that the cloud has never had, as one that does not fit: until they are
   there, somebody else may use their numbers.
+- **Missions** are rows of the app's own database, with the same ids on every computer, so an arrived one is
+  listed, searched, archived and deleted like any other. `home_computer` says whose it is, and `remote_files` is
+  not null in every message that another computer wrote: that is how the app knows that the person did not answer
+  *here* (`personWroteSince`). A message of a person or an agent is never lost: one that the cloud has and is
+  missing here is put back, and so is a whole mission whose row is gone. Only the app's own rows (`system`) can be
+  taken back, and when two computers changed one the cloud's stays. A deletion is a row in the trash, or a
+  mission deleted for good that `cloud_missions_gone` remembers until the cloud knows; a mission that is in
+  another project is deleted from this one only by the computer that moved it. What is received deleted goes to
+  the trash, unless its agent is working here: then it goes up again. Messages of the same second keep the order
+  of the document (their rows are numbered again). While an agent works, what it says goes up once a minute;
+  that it starts and that it ends, in the next round.
+- **What missions may take.** They go after everything else, the ones where something was said last first, and have
+  30 MB sealed and 10,000 records of a profile (`LIMITS`). What does not fit stays on its computer: that is a
+  notice (`missions_out`), said once, and not a problem of the profile, which would never be in step again. What the
+  cloud already has is not taken out to make room, because that would delete it everywhere. One that grows too
+  much goes on saying everything but its new messages: above all, who has it.
+- **Reading them costs little.** A mission is read again only when something of it changed here (counts, lengths and
+  what the app rewrites in place, from indexed queries) or there (`versions` of `read`), and the store parses what
+  the cloud has of one only when somebody looks at it.
 - **Turns.** Each Spec and each chain has its own, and nothing else covers it. Building takes it before
   anything starts, and needs a connection for it; launching a chain takes the chain's and that of each
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can
@@ -93,6 +118,15 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **In a project that is only on this computer every mission is of this one**: after leaving the profile, being taken out
   of it or deleting the project. Signing out frees none. A mission whose computer is not in the account any more is
   continued like any other: it is not waited for.
+- **How a build goes** (`SpecDocument.progress`, [spec-progress.ts](../specs/domain/spec-progress.ts)) travels in the Spec's
+  document, one part for each computer that worked on it. Only the computer that builds writes its part, from
+  its conversation (`specProgress` of `harness`), and the part changes only when something happens: a turn starts or
+  ends, the step of the plan moves, it waits, it delivers. It says since when its agent works, never for how long, so
+  the clock publishes nothing. `index.ts` asks for a round when one of those happens, at most every 4 s for a project
+  (`paced`). Whoever loses the turn leaves its part as it was published; a part of somebody this computer was in
+  the account before is this computer's. The others read it through `SpecOwnership.told`, and the window through
+  `CloudView.builds`; the windows are told that one Spec changed, not the board. A computer that has not been seen
+  for `GONE_AFTER_MS` counts for what it did, not for what it was doing.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.
@@ -103,6 +137,20 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **Cloning** is only from GitHub, as in the rest of the app: over https, and once over SSH when that cannot read
   the repository. Of another server the person clones it and opens its folder. A secondary repository that cannot
   be cloned does not stop the project from opening: a notice says which (`not_cloned`).
+- **Opening a whole profile** goes through its projects that are not here, one at a time and without anybody
+  waiting: what this computer already has (one of its projects, or a folder directly in the chosen one) is linked,
+  what is on GitHub is cloned under a free name, and the rest is `manual`. Each one is opened as when it is opened alone,
+  so a failure is of that one. Without a session or a connection it stops, and asked again it goes on with what is not
+  open. Closing the list finishes the one it is with. Only one profile is opened at a time (`opening`). The list
+  (`CloudView.opening`) changes with the state of a project, never with the percentage of a clone, and lives as long as
+  the app: after a restart what was opened stays open and the rest is not here. These projects are registered `quiet`:
+  no window goes to them.
+- **A clone that was cut** (the app was killed) would leave half a folder in the way. Where one is being made is written
+  down first (`cloud_cloning`), and what is still half there is removed when the app starts again: only a folder that
+  this app made and that has no index yet, which Git writes last.
+- **What is missing** is asked for (`GET /profiles/:id/missing`), never pushed: programs, agents those projects are set
+  to use, variables without a value and repositories that are not here. It uses what the app remembers of its own
+  detections unless it is asked `?again=1`, and says `unchecked` when something did not answer in time.
 - **Signed out**, or waiting to be let in, every project behaves as a local one for what the person does.
   By itself this computer goes on with nothing that another one had when it was last seen, or that the person
   was only taking from it (`builds`); starting it here makes it of this one. What was known is kept, so signing in again merges instead of
@@ -127,13 +175,38 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
   are: this computer when it has any of its own, and the first profile when it has none.
 
+## Spending
+
+`spend/<computer key>/<YYYY-MM>`, inside a project: what one computer spent in one month, added up by day, category, engine
+and model. Only that computer writes it, so there is nothing to merge. The others read it from `cloud_documents`; it is not
+copied anywhere else, and leaving the cloud is enough for it to stop being shown.
+
+- **The key** comes from the account and the machine through a hash: the same after signing out and in, another on another
+  computer with the same home folder, and it says nothing about the machine. The name is not in it: the document has the
+  id of the computer, and one that is not in the account any more is "another computer".
+- **Days** are the ones of the computer that spent, in its time zone. A month is added up again only when its mark
+  changes, also a closed one whose costs were corrected.
+- **Ledgers.** A document has a part for each ledger it was made from. This computer only ever writes the part of the
+  ledger it has: after setting it up again, or adding the project again, the earlier part stays and is told as its own. A
+  ledger that went back to an older copy is known because the last runs it told are missing and some day has less than
+  it said: the difference is kept apart, and dropped if those runs come back.
+- **Known limits.** Of a home folder copied to another computer, what was spent on the day of the copy may count twice, and
+  everything before it if the two computers are in different time zones. A machine that cannot be told apart gets another
+  key when it signs in again; days that are identical count once.
+
 ## What never travels
 
-Where the project and the person's home are, conversations, checkouts, attachments, proofs' output,
-environment **values**, tokens, plugin and webhook settings, the port, execution slots, the companion's
-pairing. Names of environment variables do travel, so the other computer can say which one is missing.
+Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
+and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin and webhook settings, the
+port, execution slots, the companion's pairing. Names of environment variables do travel, so the other computer can say
+which one is missing: only their names are ever in `MissingView`.
 
-What a person wrote travels as it is, also a path to anywhere else (one inside the project is told from its
+Of a mission: the files attached to it (only what they are called), the session of its agent and what that
+remembers, its turns, the detail of what each one cost, its sub-agents, and what is waiting to be sent. What a
+message names of the project is told by the shared names; what it names of another project is only its label.
+
+What was said in a mission travels exactly as it was said, also a path: a text cannot be told from the code it
+quotes, and changing it could not be undone on the other side. What a person wrote in a Spec or a setting travels as it is too, also a path to anywhere else (one inside the project is told from its
 root, one of the home as `~`, both with `/` also when they come from Windows) and the arguments of a check: a secret belongs in a variable.
 
 ## Invariants

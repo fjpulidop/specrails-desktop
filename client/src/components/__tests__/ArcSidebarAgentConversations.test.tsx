@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act, waitFor } from '../../test-utils'
+import { render, screen, fireEvent, act, waitFor, within } from '../../test-utils'
 import { OPEN_PROJECT_SETTINGS_EVENT } from '../../lib/app-settings-events'
 import { ArcSidebar } from '../ArcSidebar'
 import type { DesktopProject } from '../../hooks/useDesktop'
@@ -39,6 +39,7 @@ function conv(id: string, title: string | null, pinned: string | null): AgentCon
   return {
     id, title, provider: 'claude', model: null, session_id: null,
     pinned_project_id: pinned, archivedAt: agentChatState.archivedIds.has(id) ? 'stamp' : null, reasoning_effort: null, created_at: '', updated_at: '',
+    ...(agentChatState.elsewhere.has(id) ? { elsewhere: agentChatState.elsewhere.get(id) } : {}),
   }
 }
 
@@ -62,6 +63,7 @@ const agentChatState: {
   loading: boolean
   empty: boolean
   favoriteIds: Set<string>
+  elsewhere: Map<string, NonNullable<AgentConversation['elsewhere']>>
 } = {
   active: null,
   streamingIds: new Set(),
@@ -70,6 +72,7 @@ const agentChatState: {
   attentionKinds: new Map(),
   archiveScope: 'active', archivedIds: new Set(), loading: false, empty: false,
   favoriteIds: new Set(),
+  elsewhere: new Map(),
 }
 
 let useRealChat = false
@@ -136,6 +139,7 @@ beforeEach(() => {
   agentChatState.attentionIds = new Set()
   agentChatState.attentionKinds = new Map()
   agentChatState.favoriteIds = new Set()
+  agentChatState.elsewhere = new Map()
 })
 
 function conversationIcon(title: string): SVGElement {
@@ -840,5 +844,52 @@ describe('sidebar archive actions', () => {
     expect(mockArchiveConversation).toHaveBeenCalledOnce()
     await act(async () => { finish() })
     expect(button).not.toBeDisabled()
+  })
+})
+
+describe('a mission that another computer has', () => {
+  const tower = { computerId: 'tower', name: 'Tower' }
+  const rowOf = (title: string) => screen.getByText(title).closest('button')!
+
+  it('carries a quiet mark with the name of that computer', () => {
+    const here = renderExpanded()
+    expect(within(rowOf('Fix the build')).queryByTestId('mission-elsewhere')).toBeNull()
+    here.unmount()
+    agentChatState.elsewhere.set('c-1', tower)
+    renderExpanded()
+    const mark = within(rowOf('Fix the build')).getByTestId('mission-elsewhere')
+    expect(mark).toHaveAttribute('title', 'On Tower')
+    expect(mark.querySelector('[data-run-state]')).toBeNull()
+    expect(rowOf('Fix the build')).toHaveAccessibleName(/On Tower/)
+  })
+
+  it('is seen working there, and neither runs nor counts as running here', () => {
+    agentChatState.elsewhere.set('c-1', { ...tower, workingSince: '2026-12-23T10:00:00Z' })
+    // What was streaming here until it went there.
+    agentChatState.streamingIds = new Set(['c-1'])
+    window.localStorage.setItem('specrails-desktop:agentActiveOnly', 'true')
+    const working = renderExpanded()
+    expect(screen.queryByText('Fix the build')).toBeNull()
+    working.unmount()
+    window.localStorage.removeItem('specrails-desktop:agentActiveOnly')
+    renderExpanded()
+    const row = rowOf('Fix the build')
+    expect(within(row).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
+    expect(within(row).getByTestId('mission-elsewhere').querySelector('[data-run-state="working"]')).not.toBeNull()
+    expect(within(row).queryByTestId('conversation-live-dot')).toBeNull()
+    expect(row.querySelector('.title-shimmer')).toBeNull()
+  })
+
+  it('can be forked and renamed from its menu; one that is here has no fork', async () => {
+    const here = renderExpanded()
+    fireEvent.contextMenu(rowOf('Fix the build'))
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Create a fork' })).toBeNull()
+    here.unmount()
+    agentChatState.elsewhere.set('c-1', tower)
+    renderExpanded()
+    fireEvent.contextMenu(rowOf('Fix the build'))
+    expect(await screen.findByRole('menuitem', { name: 'Create a fork' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
   })
 })

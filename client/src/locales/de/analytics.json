@@ -67,6 +67,18 @@
     "withoutUsage_one": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung.",
     "withoutUsage_other": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung."
   },
+  "computers": {
+    "title": "Nach Computer",
+    "label": "Welche Computer",
+    "all": "Alle Computer",
+    "here": "Dieser Computer",
+    "another": "Ein anderer Computer",
+    "others": "Andere Computer",
+    "hereBefore": "Dieser Computer, früher",
+    "hereBeforeHint": "Ausgaben auf diesem Computer, bevor Specrails oder das Projekt hier neu eingerichtet wurde. Die Details gibt es hier nicht mehr, nur noch die Kosten.",
+    "leftOut": "Das sind nur die Ausgaben dieses Computers. Deine anderen Computer haben in diesem Projekt auch etwas ausgegeben, aber wie viel davon zu diesen Filtern passt, ist nicht bekannt.",
+    "onlyHere": "Ab hier nur dieser Computer: Deine anderen Computer teilen mit, was sie ausgegeben haben, nicht die einzelnen Aufrufe."
+  },
   "providerCard": {
     "title": "Nach Provider",
     "description": "<tilde>~</tilde> = geschätzt anhand lokaler Preise.",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Dollar-Limits (nutzungsbasierte Anbieter)",
     "planLimits": "Plan-Limits",
-    "turnsUnit": "Turns"
+    "turnsUnit": "Turns",
+    "onlyHere": "Für diese Limits zählt nur, was dieser Computer ausgibt. Die Ausgaben deiner anderen Computer zählen nicht mit."
   }
 }

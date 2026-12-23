@@ -102,3 +102,18 @@ describe('refreshJumpEntries (frozen order)', () => {
     expect(rows[0].state).toBe('failed')
   })
 })
+
+describe('missions that another computer has', () => {
+  it('say which one, and have no lamp of this computer: neither running nor waiting', () => {
+    const elsewhere = { computerId: 'tower', name: 'Tower', workingSince: at(3) }
+    const src = sources({ missions: [mission('there', 1, { elsewhere }), mission('here', 2)], attention: new Set(['there', 'here']), streaming: new Set(['there']) })
+    const [there, here] = buildJumpBackIn(src)
+    expect(there).toMatchObject({ id: 'there', state: null, elsewhere })
+    expect(here!.state).not.toBeNull()
+    expect(here).not.toHaveProperty('elsewhere')
+    // Continued here while the palette is open: the row says so in its place.
+    const [now] = refreshJumpEntries([there!], { ...src, missions: [mission('there', 1)] })
+    expect(now).toMatchObject({ id: 'there', state: here!.state })
+    expect(now).not.toHaveProperty('elsewhere')
+  })
+})

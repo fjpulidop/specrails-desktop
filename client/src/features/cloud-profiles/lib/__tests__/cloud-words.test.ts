@@ -2,7 +2,7 @@ import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { LANGUAGE_IDS } from '../../../../lib/i18n'
-import { aboutWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import { aboutWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
 import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
 import { profile } from './cloud-fixtures'
 
@@ -51,6 +51,27 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
   })
 
+  it('says where a mission is, and for how long its agent has been working there', () => {
+    const now = Date.parse('2026-12-23T10:00:00Z')
+    const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString()
+    expect([0.5, 1, 59, 60, 150, 26 * 60].map((minutes) => elapsedWords(ago(minutes), now))).toEqual(['', '1 min', '59 min', '1 hr', '2 hr', '1 day'])
+    expect(elapsedWords('not a date', now)).toBe('')
+    const tower = { computerId: 't', name: 'Tower' }
+    expect(missionPlaceWords(t, tower)).toBe('On Tower')
+    expect(missionPlaceWords(t, { ...tower, name: '' })).toBe('On another computer')
+    expect(missionPlaceWords(t, { ...tower, workingSince: ago(3) })).toBe('Working on Tower')
+    expect(missionPlaceWords(t, { ...tower, workingSince: ago(3) }, '3 min')).toBe('Working on Tower for 3 min')
+    expect(ownershipWords(t, 'mission-elsewhere', ['Tower'], '')).toBe('The mission is on Tower now. Open it to continue here.')
+  })
+
+  it('tells of a computer that has said nothing for a while, not of one seen a moment ago', () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    expect(goneSince(ago(5))).toBeNull()
+    expect(goneSince(null)).toBeNull()
+    const long = ago(20)
+    expect(goneSince(long)).toBe(long)
+  })
+
   it('says what went with the state of a Spec or a chain as its own screen does', () => {
     const delivery = { prUrl: 'https://example.test/pull/2', commits: ['c1'], deliveredAt: '2026-12-22T10:00:00Z', pullRequests: [{ repositoryId: 'api', branch: 'spec-12', local: true }] }
     const clash = conflict({ path: ['record', 'delivery'], other: delivery, together: { state: 'delivered', delivery, mode: 'alone' }, canChoose: false })
@@ -92,6 +113,8 @@ describe('the cloud in the person’s words', () => {
     expect(say({ code: 'removed', computer: '' })).toBe('This project is no longer in the cloud. Here it goes on as a local project.')
     expect(say({ code: 'unchained', spec: 7, chain: 'K2' })).toMatch(/Spec #7 .* in the chain K2\./)
     expect(noticeWords(t, { at, projectId: 'p', code: 'not_cloned', names: ['web', 'docs'] })).toMatch(/could not be cloned here: web, docs\. Once they are on this computer/)
+    const out = (why: 'full' | 'too_large', name: string) => noticeWords(t, { at, projectId: '', code: 'missions_out', why, name })
+    expect([out('full', 'Work'), out('too_large', 'Checkout')]).toEqual([expect.stringMatching(/^The missions of Work do not all fit/), expect.stringMatching(/^The mission “Checkout” is too big for the cloud/)])
     // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
     const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
     expect(notOpened('clone_failed', 'fatal: repository not found')).toBe('Shop could not be opened on this computer. The repository could not be cloned. fatal: repository not found')
@@ -112,7 +135,7 @@ describe('the cloud in the person’s words', () => {
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
-      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.settings', 'notices.settingsNamed',
+      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.settings', 'notices.settingsNamed',
     ]
     const ofSpecs = ['cloudOffline', 'cloudNotReady', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {

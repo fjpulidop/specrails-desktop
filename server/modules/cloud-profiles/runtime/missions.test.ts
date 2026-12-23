@@ -5,7 +5,7 @@ import * as atlas from '../__fixtures__/atlas'
 import { another, build, chain, code, settle } from '../__fixtures__/atlas'
 import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
-import type { MemoryMissions } from '../__fixtures__/memory-missions'
+import type { ProjectMissions } from '../__fixtures__/missions'
 
 const M = '11111111-1111-4111-8111-111111111111', N = '22222222-2222-4222-8222-222222222222'
 let server: FakeCloud, warned: ReturnType<typeof vi.spyOn>
@@ -13,10 +13,10 @@ beforeEach(() => { server = startFakeCloud(); warned = vi.spyOn(console, 'warn')
 afterEach(() => { vi.restoreAllMocks(); bindMissionHomes(null) })
 
 const isWrite = (request: string): boolean => /^POST .*\/changes$/.test(request)
-const missionsOf = (project: MemoryProject): MemoryMissions => project.missions!
+const missionsOf = (project: MemoryProject): ProjectMissions => project.said
 const refusal = (work: Promise<unknown>): Promise<unknown> => work.then(() => 'ok', (error: { code: string; details?: string[] }) => [error.code, ...error.details ?? []])
 /** The mission M was opened on the Mac, and the PC has read it. */
-async function shared(): Promise<atlas.Atlas & { here: MemoryMissions; there: MemoryMissions }> {
+async function shared(): Promise<atlas.Atlas & { here: ProjectMissions; there: ProjectMissions }> {
   const all = await atlas.twoComputers(server), here = missionsOf(all.onMac), there = missionsOf(all.onPc)
   here.add(M, 'Hello')
   await settle(all.mac, all.pc)

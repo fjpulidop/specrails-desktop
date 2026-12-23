@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 
 let wsHandlers: Map<string, (msg: unknown) => void>
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: (id: string, fn: (msg: unknown) => void) => { wsHandlers.set(id, fn) }, unregisterHandler: (id: string) => { wsHandlers.delete(id) }, connectionStatus: 'connected' }) }))
 let streaming = false
-vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1' } }) }))
+let elsewhere: { computerId: string; name: string; workingSince?: string } | undefined
+vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1', ...(elsewhere ? { elsewhere } : {}) } }) }))
 vi.mock('../../../missions/hooks/useAgentLive', () => ({ useIsStreaming: () => streaming }))
 vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
 
 import { type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
@@ -25,8 +27,8 @@ const say = (msg: unknown): void => { for (const handler of [...wsHandlers.value
 const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: current!.record.id, summary: current!.summary })
 
 beforeEach(() => {
-  wsHandlers = new Map(); current = null; streaming = false; chains = []
-  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset()
+  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []
+  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/conversations/')) return current ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(404, { error: 'spec_not_found' })
@@ -59,6 +61,21 @@ describe('the Spec of a conversation in its run strip', () => {
     current = standingOf(specRecord({ state: 'intent', savedAt: undefined, autoCheck: { state: 'running', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }))
     act(changed)
     await waitFor(() => expect(none.result.current[0]!.meta).toBe('Auto Check · pass 2 of 4'))
+  })
+
+  it('of one that another computer builds says which one, that it works while it does, and leaves nothing to decide here', async () => {
+    const there = (minutesAgo: number) => ({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() } }] }) as unknown as Parameters<typeof cloudStore.apply>[0]
+    cloudStore.apply(there(0))
+    streaming = true
+    // With every criterion shown a live build waits for the person's word: on the computer that has it.
+    const usage = { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: true, held: 'no' as const, total: { workedMs: 360_000, spentUsd: null, turns: 3 } }
+    const { result } = await runsOf(specRecord({ state: 'building', mode: 'live' }), { usage })
+    await waitFor(() => expect(result.current[0]!.meta).toContain('6m 0s'))
+    expect(result.current[0]).toMatchObject({ tone: 'info', state: 'working', working: true, autoOpenToken: null })
+    const headline = result.current[0]!.headline as { props: { children: string } }
+    expect(headline.props.children).toBe('Being built on Studio')
+    act(() => cloudStore.apply(there(20)))
+    expect(result.current[0]).toMatchObject({ state: 'queued', working: false })
   })
 
   it('shows the plan of a conversation as one entry, in place of its own Spec, until the plan is finished', async () => {
@@ -113,6 +130,16 @@ describe('the Spec of a conversation in its run strip', () => {
     current = standingOf(specRecord({ state: 'discarded' }))
     act(changed)
     await waitFor(() => expect(hook.result.current).toEqual([]))
+  })
+
+  it('is calm in a mission that another computer has: it runs and waits for the person there', async () => {
+    elsewhere = { computerId: 'tower', name: 'Tower', workingSince: '2026-12-23T10:00:00Z' }
+    const hook = await runsOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'budget', reason: 'r', at: '' } }))
+    await waitFor(() => expect(hook.result.current[0]!.state).toBe('blocked'))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false })
+    render(<>{hook.result.current[0]!.headline}{hook.result.current[0]!.meta}</>)
+    expect(screen.getByTestId('spec-strip-headline')).toHaveTextContent('Stopped')
+    expect(screen.getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
   })
 
   it('shows the branch of the Spec’s own checkout while it is built there', async () => {

@@ -48,7 +48,7 @@ function stub(routes: Record<string, (body: Record<string, unknown>) => { status
 
 // Card decisions are remembered per message for the session: each test uses its own message.
 let messageCounter = 0
-function renderCard(props: { intents?: AgentMessageIntent[]; onSend?: (text: string) => void; payload?: unknown } = {}) {
+function renderCard(props: { intents?: AgentMessageIntent[]; onSend?: (text: string) => void; payload?: unknown; elsewhere?: boolean } = {}) {
   const messageId = `m${++messageCounter}`
   return render(
     <AgentWorkspacePlanCard
@@ -61,6 +61,7 @@ function renderCard(props: { intents?: AgentMessageIntent[]; onSend?: (text: str
       intents={props.intents ?? []}
       isLatest
       isStreaming={false}
+      elsewhere={props.elsewhere}
       onSend={props.onSend}
     />,
   )
@@ -152,5 +153,13 @@ describe('AgentWorkspacePlanCard', () => {
     handler({ type: 'repository.clone_progress', cloneId, phase: 'receiving', percent: 50 })
     expect(await screen.findByText('Cloning… 35%')).toBeInTheDocument()
     release()
+  })
+
+  it('is not decided here while another computer has the mission', async () => {
+    const calls = stub({})
+    renderCard({ elsewhere: true })
+    expect(screen.getByTestId('workspace-plan-elsewhere')).toHaveTextContent('This plan is decided on the computer that has the mission.')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(calls).toEqual([])
   })
 })

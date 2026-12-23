@@ -8,7 +8,7 @@ import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-owne
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
-import { ANA, buildOnTower, CID, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, buildOnTower, CID, createCloudStub, SEEN, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // What another of the person's computers builds, as every read of Specs, chains, rails, the inbox and the
@@ -30,6 +30,8 @@ const stoppedItem = (specId: number, over: Partial<InboxItem> = {}): InboxItem =
 } as InboxItem)
 
 beforeEach(async () => {
+  // The tower was seen a moment ago.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(SEEN) + 30_000 })
   vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
   cloud = createCloudStub(CloudError, signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ spec: 9 }), buildOnTower({ chain: 'K1' })] }))
   h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
@@ -47,7 +49,7 @@ beforeEach(async () => {
   registerV2Surface(h.server, h.ctx, { inApp: false })
   client = await h.connect()
 })
-afterEach(async () => { await client.close(); await desktop.close(); vi.unstubAllEnvs() })
+afterEach(async () => { await client.close(); await desktop.close(); vi.unstubAllEnvs(); vi.useRealTimers() })
 
 const specs = (args: Record<string, unknown>) => call(client, 'specrails_specs', args)
 const cloudReads = () => desktop.calls.filter((item) => item.path === '/cloud').length
@@ -137,6 +139,66 @@ describe('a Spec that another computer builds', () => {
 
   it('says it in the language of the person', async () => {
     expect((await specs({ action: 'get', ref: 'spec:shop-api/7', lang: 'es' })).envelope.state.hold.reason).toBe('La está construyendo Tower, otro ordenador de la persona: aquí solo se puede leer.')
+  })
+})
+
+describe('how it goes there', () => {
+  const step = { number: 3, of: 7, text: 'Put the total\nin the cart' }, progress = { workedMs: 10 * 60_000, spentUsd: 1.204, turns: 2, workingSince: '2026-12-21T09:25:42.000Z', step }
+  const on = (over: object = progress, lastSeenAt = SEEN) => {
+    const build = buildOnTower({ spec: 7 })
+    cloud.view = signedInView({ builds: [{ ...build, computer: { ...build.computer, lastSeenAt }, progress: over as typeof progress }, buildOnTower({ spec: 9 }), buildOnTower({ chain: 'K1' })] })
+  }
+  const marked = (envelope: Record<string, any>, field: string): boolean => (envelope.untrusted as string[]).some((pattern) => matchesPointer(pattern, field))
+  const row = { id: 7, title: 'Spec 7', standing: 'working', criteria: { proven: 1, total: 2 }, workedMs: 5 * 60_000, spentUsd: 1, limit: { minutes: 60, spendUsd: null }, total: { workedMs: 15 * 60_000, spentUsd: 1.204, turns: 3 }, step }
+
+  it('the board and the briefing say the step, the time and the spend in a line, and the limit against what counts for it', async () => {
+    on()
+    desktop.on('GET', '/projects/p1/spec-rails', { rails: [row, { id: 8, title: 'Spec 8', standing: 'working', criteria: { proven: 0, total: 2 }, workedMs: 60_000, spentUsd: 0.5, step: { number: 1, of: 2, text: 'Form' } }], capacity: 2 })
+    for (const action of ['project', 'context']) {
+      const { envelope } = await call(client, 'specrails_overview', { action, project: 'shop-api' })
+      expect(envelope.data.rails).toEqual([
+        { ref: 'spec:shop-api/7', title: 'Spec 7', standing: 'working', status: 'running', step: '3/7 Put the total in the cart', proven: '1/2', hold: { kind: 'elsewhere', reason: HOLD }, workedMin: 15, spentUsd: 1.2 },
+        { ref: 'spec:shop-api/8', title: 'Spec 8', standing: 'working', status: 'running', step: '1/2 Form', proven: '0/2' },
+      ])
+      expect(marked(envelope, '/data/rails/0/step')).toBe(true)
+    }
+    const { envelope } = await call(client, 'specrails_overview', { action: 'project', project: 'shop-api', view: 'detail' })
+    expect(envelope.data.rails[0]).toMatchObject({ workedMin: 15, spentUsd: 1.2, limit: { minutes: 60, spendUsd: null, usedMin: 5, usedUsd: 1 } })
+  })
+
+  it('its record says it too, with the time of the turn that runs there, and why it waits', async () => {
+    const read = async () => (await specs({ action: 'record', ref: 'spec:shop-api/7' })).envelope
+    on()
+    const working = await read()
+    expect(working.data.progress).toEqual({ working: true, step: '3/7 Put the total in the cart', workedMin: 15, spentUsd: 1.2 })
+    expect(marked(working, '/data/progress/step')).toBe(true)
+    on({ workedMs: 60_000, spentUsd: null, turns: 1, held: 'quota' })
+    expect((await read()).data.progress).toEqual({ waits: 'quota', workedMin: 1 })
+    on({ workedMs: 60_000, spentUsd: null, turns: 1, limitSpent: true, delivering: true })
+    expect((await read()).data.progress).toEqual({ delivering: true, workedMin: 1 })
+    // An older version of the app says nothing of it.
+    cloud.view = signedInView({ builds: [buildOnTower({ spec: 7 })] })
+    expect((await read()).data).not.toHaveProperty('progress')
+  })
+
+  it('a computer that has not been seen for a while is not told as working: when it was seen last is', async () => {
+    on(progress, '2026-12-21T09:15:12.000Z')
+    const { envelope } = await specs({ action: 'record', ref: 'spec:shop-api/7' })
+    expect(envelope.state.hold.reason).toBe(`${HOLD} That computer was last seen at 2026-12-21T09:15Z.`)
+    expect(envelope.data.progress).toEqual({ workedMin: 10, spentUsd: 1.2 })
+    const profiles = await call(client, 'specrails_projects', { action: 'profiles' })
+    expect(profiles.envelope.data.builds[0]).toEqual({ ref: 'spec:shop-api/7', computer: 'Tower', lastSeen: '2026-12-21T09:15Z', workedMin: 10, spentUsd: 1.2 })
+    on()
+    const now = await call(client, 'specrails_projects', { action: 'profiles' })
+    expect(now.envelope.data.builds[0]).toEqual({ ref: 'spec:shop-api/7', computer: 'Tower', lastSeen: '2026-12-21T09:30Z', working: true, step: '3/7 Put the total in the cart', workedMin: 15, spentUsd: 1.2 })
+    expect(marked(now.envelope, '/data/builds/0/step')).toBe(true)
+  })
+
+  it('a Spec of a chain that is there keeps its own', async () => {
+    const builds = [{ ...buildOnTower({ spec: 9 }), progress }, buildOnTower({ chain: 'K1' })]
+    cloud.view = signedInView({ builds })
+    const { envelope } = await specs({ action: 'record', ref: 'spec:shop-api/9' })
+    expect(envelope).toMatchObject({ state: { hold: { reason: CHAIN_HOLD } }, data: { progress: { working: true, workedMin: 15 } } })
   })
 })
 

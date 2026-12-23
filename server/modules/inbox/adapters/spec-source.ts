@@ -51,10 +51,10 @@ function deliveryWaiting(handle: SpecInboxHandle, record: SpecRecord): InboxItem
 /**
  * What waits behind a spending limit that is used up, in one project: its rails as the
  * harness shows them while a limit is spent (`paused-limit`), and the chains whose
- * current Spec is one of them.
+ * current Spec is one of them. What another computer builds waits for its limits, not for the ones of this one.
  */
 export function waitingOnLimit(handle: Omit<SpecInboxHandle, 'project'>): LimitWaiting {
-  const paused = new Set(railRows(handle.env, { facts: handle.facts, delivering: () => false, limitSpent: () => 'spent' }).filter(row => row.standing === 'paused-limit').map(row => row.id))
+  const paused = new Set(railRows(handle.env, { facts: handle.facts, delivering: () => false, limitSpent: () => 'spent' }).filter(row => row.standing === 'paused-limit' && !handle.env.ownership?.elsewhere({ spec: row.id })).map(row => row.id))
   const chains = paused.size ? chainViews(handle.env).filter(chain => chain.current !== undefined && paused.has(chain.current)).length : 0
   return { rails: paused.size, chains }
 }

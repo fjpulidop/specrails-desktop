@@ -2,9 +2,10 @@
  * The files of one project as documents, and back (`ProjectFiles` in `ports.ts`).
  *
  * Its Specs, its chains and its settings stay where the rest of the app keeps them; this only says how each one looks on
- * its way to another computer and how one that arrives is written here. What never travels (attachments, folders, the
- * values of variables) is not in a document, and what arrives keeps it as it was. It is asked all the time:
- * every file is read once per version, and what is made of it, once.
+ * its way to another computer and how one that arrives is written here. What is of a project and not in its files (its
+ * missions) comes from the sources it is given. What never travels (attachments, folders, the values of variables) is not in
+ * a document, and what arrives keeps it as it was. It is asked all the time: every file is read once per version, and what is
+ * made of it, once.
  */
 import fs from 'fs'
 import os from 'os'
@@ -20,6 +21,7 @@ import { writeRailState, type RailState } from '../../harness/runtime/rail-super
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
+import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { deleteSpecChain, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
@@ -27,7 +29,7 @@ import { mutateStore, readStore, type Ticket, type TicketStore } from '../../spe
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { DocumentSource, ProjectFiles, SharedNames } from '../ports'
+import type { Computers, DocumentSource, ProjectFiles, SharedNames } from '../ports'
 import { isObject } from './kept-values'
 import { createPortablePaths, eachText, keepingLocal, portableText, type PortablePaths } from './portable'
 import { CONFIGURATION_KINDS, createProjectConfiguration, ifThere, type ConfigurationKind } from './project-configuration'
@@ -55,6 +57,9 @@ export interface ProjectFilesDeps {
   stopChecks: (item: Buildable) => void
   /** Who builds a chain the person chose nobody for (`BuildEnv`): the windows show it. */
   chainEngine?: BuildEnv['chainEngine']
+  computers?: Computers
+  /** How the build of a Spec goes here. It changes when something happens, never with the clock: it is asked at every round, and what is different is published. Null: nothing is known of it. */
+  progress?: (record: SpecRecord) => SpecProgress | null
   /** What of the project is not in its files. */
   sources?: (names: SharedNames) => readonly DocumentSource[]
 }
@@ -68,7 +73,7 @@ const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped',
 const CARD_STAYS = ['attachments', 'origin_conversation_id', 'agentDraftMessageId'], METADATA_STAYS = ['flow', 'regressionOf'], ADDENDUM_STAYS = ['origin_conversation_id', 'run_id']
 /** The turns of a conversation the supervisor has seen, and the content of a checkout. */
 const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent']
-const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts']
+const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'progress']
 type JiraIssue = { issueId: string; projectId: string; deployment: string }
 
 const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
@@ -257,6 +262,23 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       tell(told => told.specs.add(id))
     }
   }
+  /** What this computer says now of a Spec whose checkouts are its own. One that another computer took is no longer its to tell. */
+  function ownProgress(id: number): SpecProgress | undefined {
+    const record = recordOf(id), workspace = record && deps.progress && deps.computers?.here() ? readObject(fileOf(id, 'workspace.json')) : undefined
+    const said = Array.isArray(workspace?.repositories) && !workspace.left ? deps.progress!(record as unknown as SpecRecord) : null
+    return said ? { ...said, ...(said.step ? { step: { ...said.step, text: leaving(id).text(said.step.text, 'text', '') } } : {}) } : undefined
+  }
+  /** What each computer that worked on it says of how it goes: here only the part of this one is written, and what the others said stays. */
+  function progressOf(id: number, known: Json | undefined): SpecDocument['progress'] {
+    const parts = isObject(known) && isObject(known.progress) ? known.progress as unknown as Record<string, SpecProgress> : undefined, isMine = (computer: string): boolean => !!deps.computers?.isHere(computer)
+    const over = !STARTED.has(stateOf(id)), isGoing = ({ workingSince, held, delivering, limitSpent, step }: SpecProgress): boolean => !!(workingSince || held || delivering || limitSpent || step)
+    // Once it is over it is told one last time: what it took, and that nobody works on it.
+    const own = over && !Object.entries(parts ?? {}).some(([computer, part]) => isMine(computer) && isGoing(part)) ? undefined : ownProgress(id)
+    if (!own) return parts
+    // Signed in again it is another computer for the rest: what it said as the one before is in what it says now.
+    const others = Object.entries(parts ?? {}).filter(([computer]) => !isMine(computer)), { workedMs, spentUsd, turns } = own
+    return { ...Object.fromEntries(others), [deps.computers!.here()!]: over ? { workedMs, spentUsd, turns } : own }
+  }
 
   function readSpec(id: number, known: Json | undefined): SpecDocument | undefined {
     const live = board().tickets[id], trashed = live ? undefined : trash()[id], ticket = live ?? trashed?.ticket
@@ -268,7 +290,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     }) as JsonObject
     // The inbound sync knows an issue by its link, not by what the card says.
     const issue = ticket.jira_key ? jiraIssueOf(id) : undefined, record = recordOf(id), mission = missionOf(id, record, known), rail = readObject(fileOf(id, RAIL))
-    const texts = Object.fromEntries(TEXTS.flatMap(name => { const text = once(fileOf(id, name), () => ({ text: fs.readFileSync(fileOf(id, name), 'utf8') })); return text ? [[name, leave(text).text as string]] : [] }))
+    const progress = progressOf(id, known), texts = Object.fromEntries(TEXTS.flatMap(name => { const text = once(fileOf(id, name), () => ({ text: fs.readFileSync(fileOf(id, name), 'utf8') })); return text ? [[name, leave(text).text as string]] : [] }))
     return {
       // What a newer Specrails added to the document is not lost by passing through here.
       ...(isObject(known) ? without(known, DOCUMENT_KEYS) : {}),
@@ -279,6 +301,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       ...(trashed ? { trashedAt: trashed.deleted_at } : {}),
       ...(rail ? { rail: leave(rail, RAIL_STAYS) } : {}),
       ...(Object.keys(texts).length ? { texts } : {}),
+      ...(progress ? { progress } : {}),
     }
   }
 
@@ -340,6 +363,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
 
     const recordBefore = recordOf(id), mission = content.mission ?? null
     let own = missionIn(recordBefore)
+    // How it goes on another computer changes many times and is in no card: the windows read that Spec again, and not the board.
+    const isNews = !before || !sameContent(without(before as unknown as JsonObject, ['uid', 'progress']), without(content as unknown as JsonObject, ['uid', 'progress']))
     if (content.record) {
       if (mission && isMissionHere(mission)) own = mission
       const record = { ...arriving(recordBefore, before?.record, content.record), id, ...(own ? { conversationId: own } : {}) }
@@ -370,7 +395,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (changed || !numberTaken(id)) changeCard(id, live, tickets => { if (content.trashedAt) delete tickets[id]; else tickets[id] = ticket })
     if (!content.trashedAt && trash()[id]) withTrash(ticketStorePath, items => { delete items.items[id] })
     const again = reused.delete(id)
-    tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
+    if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
+    else if (content.record) tell(told => told.specs.add(id))
   }
 
   /** Gone for good, as when the trash is emptied. Its number stays used, and the work done for it stays where it is. */
@@ -422,13 +448,13 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const stateOf = (id: number): Json | undefined => cardOf(id) && recordOf(id)?.state
 
   return {
-    read(known) {
+    read(known, versions) {
       ready(known('meta'))
       linkMissions(known)
       const ids = chainIds(), names = ['meta', ...cards().map(id => `spec/${id}`), ...ids.map(id => `chain/${id}`), ...CONFIGURATION_KINDS]
       // Once it is in the cloud its id is used, whatever happens to it here.
       if (ids.length) reserveSpecChain(projectHome, ids.at(-1)!)
-      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known)])))
+      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known, versions)])))
     },
     readOne(local, known) { ready(known('meta')); return readOne(local, known) },
     write(local, content) {
@@ -455,9 +481,10 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     revision() { ready(); return board().revision },
     fingerprint() {
       ready()
-      const versions = [ticketStorePath, trashPath, ...folders().flatMap(id => SPEC_FILES.map(name => fileOf(id, name))), ...chainIds().map(chainFile)].map(file => `${file}=${versionOf(file)}`)
+      const specs = folders(), progress = specs.map(id => STARTED.has(recordOf(id)?.state) ? ownProgress(id) : undefined)
+      const versions = [ticketStorePath, trashPath, ...specs.flatMap(id => SPEC_FILES.map(name => fileOf(id, name))), ...chainIds().map(chainFile)].map(file => `${file}=${versionOf(file)}`)
       const links = db.prepare('SELECT COUNT(*) AS count, MAX(updated_at) AS at, SUM(tombstoned) AS gone FROM jira_links').get()
-      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')
+      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links, progress]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')
     },
     chainOf(spec) { ready(); return chains().find(chain => chain.specs.includes(spec))?.id ?? null },
     underWay() {
@@ -480,5 +507,6 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const delivery = recordOf(number)?.delivery, prUrl = isObject(delivery) && typeof delivery.prUrl === 'string' ? delivery.prUrl : undefined
       return { number, ...(prUrl ? { prUrl } : {}) }
     },
+    unset() { ready(); return configuration.unset() },
   }
 }

@@ -43,7 +43,7 @@
   },
   "account": {
     "title": "云端账户",
-    "what": "登录后可以在多台电脑上处理相同的项目：它们的 Spec、链和设置都会跟着你。",
+    "what": "登录后可以在多台电脑上处理相同的项目：它们的 Spec、链、任务和设置都会跟着你。",
     "private": "所有内容在离开这台电脑前都会加密，只有你的电脑能读取。应用偏好（主题、语言、限额）也会跟随你。没有放进配置档的项目只留在这台电脑上。",
     "signIn": "使用 GitHub 登录",
     "openAgain": "再次打开浏览器",
@@ -159,7 +159,7 @@
   },
   "open": {
     "title": "在这里打开 {{name}}",
-    "body": "它在云端，还不在这台电脑上。打开时会收到它的 Spec、链和设置。",
+    "body": "它在云端，还不在这台电脑上。打开时会收到它的 Spec、链、任务和设置。",
     "how": "打开方式",
     "way": {
       "clone": "克隆",
@@ -181,15 +181,81 @@
     "confirm": "打开",
     "confirmClone": "克隆并打开"
   },
+  "openAll": {
+    "action": "全部在这里打开…",
+    "actionOf": "在这里打开 {{profile}} 的全部项目…",
+    "title": "在这台电脑上打开 {{profile}}",
+    "titleRunning": "正在打开 {{profile}}",
+    "body": "其项目会逐个打开，连同它们的 Spec、链和设置。",
+    "folder": "存放副本的文件夹",
+    "folderHint": "每个克隆的项目都会在其中有自己的文件夹。",
+    "looking": "正在查看这台电脑已有的内容…",
+    "clone_one": "将使用这台电脑的 Git 凭据克隆 {{count}} 个项目。",
+    "clone_other": "将使用这台电脑的 Git 凭据克隆 {{count}} 个项目。",
+    "link_one": "{{count}} 个项目已在这台电脑上，将直接关联。",
+    "link_other": "{{count}} 个项目已在这台电脑上，将直接关联。",
+    "linkHint": "它们在这里的 Spec 会与云端的合在一起。如果编号相同，这里的会获得新的编号。",
+    "manual": "这些需要你来处理：逐个克隆，然后选择其文件夹。",
+    "noRemote": "它没有可供克隆的地址。",
+    "notGithub": "它位于 {{remote}}，而 Specrails 只能从 GitHub 克隆。",
+    "nothing": "它的所有项目都已在这台电脑上打开。",
+    "other": "正在打开 {{profile}}。结束后可以打开这一个。",
+    "confirm_one": "打开 {{count}} 个项目",
+    "confirm_other": "打开 {{count}} 个项目",
+    "running": "已打开 {{done}}/{{total}}。关闭此窗口后仍会继续。",
+    "ended": "{{done}}/{{total}} 个项目已在这台电脑上打开。",
+    "list": "项目",
+    "state": {
+      "waiting": "等待中",
+      "opening": "正在打开",
+      "opened": "已打开",
+      "manual": "手动处理",
+      "failed": "无法打开",
+      "stopped": "尚未打开"
+    },
+    "choose": "用其他方式打开…",
+    "stop": "完成当前项目后停止",
+    "again": "再试一次",
+    "done": "完成",
+    "line": {
+      "running": "正在打开 {{profile}}：{{done}}/{{total}}",
+      "left_one": "{{profile}}：{{count}} 个项目未打开",
+      "left_other": "{{profile}}：{{count}} 个项目未打开",
+      "done": "{{profile}} 已在这里打开"
+    }
+  },
+  "missing": {
+    "title": "这台电脑还缺什么",
+    "body": "针对在这里打开的 {{profile}} 项目。",
+    "checking": "正在检查…",
+    "again": "重新检查",
+    "nothing": "这台电脑什么都不缺。",
+    "unchecked": "有些检查未能及时完成，可能还缺其他内容。",
+    "tools": "程序",
+    "why": {
+      "not_installed": "未安装",
+      "signed_out": "未登录",
+      "too_old": "版本过旧"
+    },
+    "signInGh": "请在终端中运行 gh auth login",
+    "get": "获取",
+    "goTo": "前往{{place}}",
+    "variables_one": "没有值的环境变量",
+    "variables_other": "没有值的环境变量",
+    "ofChecks_one": "验证命令中没有值的变量",
+    "ofChecks_other": "验证命令中没有值的变量",
+    "repositories_one": "不在这里的仓库",
+    "repositories_other": "不在这里的仓库"
+  },
   "share": {
     "title": "把项目移到 {{profile}}",
     "body": "你所有拥有这个配置档的电脑都能打开它。",
     "project": "项目",
     "none": "这台电脑上的所有项目都已在配置档中。",
     "travels": "会放到云端的内容",
-    "travelsList": "Spec、链、项目设置、项目规则和项目指令。验证命令会按原样上传，请勿在其中写入密钥。",
+    "travelsList": "Spec、链、任务及其全部消息、每台电脑的支出（按天汇总）、项目设置、项目规则和项目指令。验证命令会按原样上传，请勿在其中写入密钥。",
     "stays": "留在这台电脑上的内容",
-    "staysList": "对话、附件、费用和环境变量的值。代码仍保存在你的仓库中。",
+    "staysList": "任务中附加的文件、代理在消息之外记住的内容、费用明细和环境变量的值。代码仍保存在你的仓库中。",
     "confirm": "移到配置档",
     "later": "它已在配置档中。有连接后会自动完成上传。"
   },
@@ -230,10 +296,15 @@
     "settingsNamed": "{{item}}：这里原本不同的内容现在与云端一致（{{names}}）。",
     "notCloned": "此项目中未能克隆到这里的仓库：{{names}}。等它们在这台电脑上之后，请在项目设置中添加，Specrails 会识别它们。",
     "unchained": "Spec #{{spec}} 不在你在这里放入的链中：另一台电脑已把它放入链 {{chain}}。",
-    "notOpened": "无法在这台电脑上打开 {{name}}。"
+    "notOpened": "无法在这台电脑上打开 {{name}}。",
+    "missionsFull": "{{name}} 的任务已无法全部放入云端。最久没有新消息的任务会留在这台电脑上，其他内容照常进行。",
+    "missionTooLarge": "任务“{{name}}”过大，无法放到云端。其中的新内容会留在这台电脑上，其他内容照常进行。"
   },
   "elsewhere": {
     "mark": "正在 {{computer}} 上构建",
+    "on": "在 {{computer}} 上",
+    "seen": "{{when}}在线",
+    "waitsForYou": "在 {{computer}} 上等你",
     "noteSpec": "这个 Spec 正在 {{computer}} 上构建。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",
     "noteChain": "链 {{chain}} 正在 {{computer}} 上构建。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",
     "lastSeen": "那台电脑上次在线：{{when}}。",
@@ -242,6 +313,21 @@
     "confirmSpec": "{{computer}} 一得知就会停止构建。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
     "confirmChain": "{{computer}} 一得知就会停止构建整条链。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
     "confirm": "在这里继续"
+  },
+  "mission": {
+    "other": "另一台电脑",
+    "that": "那台电脑",
+    "on": "在 {{computer}} 上",
+    "working": "正在 {{computer}} 上工作",
+    "workingFor": "已在 {{computer}} 上工作 {{time}}",
+    "lost": "{{computer}} 已接着进行这个任务。",
+    "draftKept": "你在这里写的内容会保留。",
+    "taken": "{{computer}} 在此期间已接着进行这个任务。",
+    "confirmTitle": "在这里继续这个任务？",
+    "confirmStops": "{{computer}} 一得知就会停止在其中写入。",
+    "confirmWorking": "代理现在正在那里工作，会被中断。",
+    "confirmMemory": "在这里，代理从消息开始，而不是从它的完整记忆开始。",
+    "confirmFiles": "未提交的更改会留在那台电脑上。"
   },
   "item": {
     "titled": "{{name}}「{{title}}」",
@@ -307,6 +393,7 @@
     "folder": "无法使用那个文件夹。",
     "numbers_taken": "有正在进行的 Spec 使用了另一台电脑已用过的编号。请完成或关闭它们，然后再试。",
     "cannot_choose": "这段文字已没有可以放回的位置。你可以复制它，然后关闭这项更改。",
+    "opening": "这台电脑正在打开另一个配置档。请等它结束后再试。",
     "spec": "这个 Spec 现在不接受该更改。"
   }
 }

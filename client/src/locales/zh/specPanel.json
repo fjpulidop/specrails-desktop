@@ -280,6 +280,7 @@
       "time": "时间",
       "spend": "花费",
       "of": "{{used}} / {{limit}}",
+      "total": "你的所有电脑合计",
       "unknown": "未报告"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
+    "step": "第 {{number}} 步，共 {{of}} 步：{{text}}",
     "summary_one": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "summary_other": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
-    "openPullRequest": "打开拉取请求"
+    "openPullRequest": "打开拉取请求",
+    "missionElsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。"
   },
   "chain": {
     "label": "链",

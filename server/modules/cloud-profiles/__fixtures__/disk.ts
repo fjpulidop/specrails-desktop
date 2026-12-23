@@ -13,8 +13,8 @@ import { writeSpecWorkspace, type SpecWorkspace } from '../../harness/runtime/sp
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { mutateStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
-import type { ProjectFiles } from '../ports'
-import { createProjectFiles } from '../runtime/project-files'
+import type { Computers, ProjectFiles } from '../ports'
+import { createProjectFiles, type ProjectFilesDeps } from '../runtime/project-files'
 import type { RepositoryPair } from '../runtime/repository-match'
 import type { MemoryProject, TestComputer } from './computers'
 
@@ -25,6 +25,10 @@ export interface Disk {
   name: string; home: string; projectHome: string; tickets: string; project: { id: string; slug: string; name: string; path: string }
   db: DbInstance; desktopDb: DbInstance; repositories: ProjectRepository[]; remotes: Record<string, string | null>; pairs: RepositoryPair[]
   said: Message[]; changed: string[][]; stopped: unknown[]; files: ProjectFiles
+  /** What of the project is not in its files; read when it starts. */
+  sources?: ProjectFilesDeps['sources']
+  /** Which computer it is, and what it says of the Specs it builds. */
+  who: () => Computers; progress: ProjectFilesDeps['progress']
   /** The same computer after closing Specrails. */
   restart(): void
   ticket(id: number, change?: Partial<Ticket>): void
@@ -39,7 +43,7 @@ export function disk(scratch: string, name: string, repositories: Array<{ name: 
     name, home, projectHome, tickets: resolveTicketStoragePath(projectHome), project: { id: `project-${name}`, slug, name: 'Shop', path: folders[0]! },
     db: initDb(':memory:'), desktopDb: initDesktopDb(':memory:'), pairs: [], said: [], changed: [], stopped: [], remotes: Object.fromEntries(repositories.map((repository, at) => [folders[at]!, repository.remote])),
     repositories: repositories.map((repository, at) => ({ id: `repo-${name}-${at + 1}`, projectId: `project-${name}`, name: repository.name, path: folders[at]!, isPrimary: at === 0, kind: 'git', integrationBranch: null, addedAt: AT })),
-    files: undefined as unknown as ProjectFiles,
+    files: undefined as unknown as ProjectFiles, who: () => ({ here: () => name, isHere: id => id === name, nameOf: id => id }), progress: undefined,
     restart() {
       const files = createProjectFiles({
         project: () => self.project, projectHome, ticketStorePath: self.tickets, db: self.db, desktopDb: self.desktopDb,
@@ -49,6 +53,8 @@ export function disk(scratch: string, name: string, repositories: Array<{ name: 
           if (patch.integrationBranch?.includes(' ')) throw new Error('not a branch')
           self.repositories = self.repositories.map(repository => repository.id !== id ? repository : { ...repository, ...patch, workspacePaths: patch.workspacePaths === undefined ? repository.workspacePaths : patch.workspacePaths?.map(folder => path.resolve(repository.path, folder)) } as ProjectRepository)
         },
+        ...(self.sources ? { sources: self.sources } : {}),
+        computers: { here: () => self.who().here(), isHere: id => self.who().isHere(id), nameOf: id => self.who().nameOf(id) }, progress: record => self.progress?.(record) ?? null,
         broadcast: message => { self.said.push(message) }, settingsChanged: keys => { self.changed.push(keys) }, stopChecks: item => { self.stopped.push(item) },
       })
       // What is not injected is found from the home of whoever runs it, and here there are several computers.
@@ -77,7 +83,8 @@ export const workspaceOf = (on: Disk, id: number, change: Partial<SpecWorkspace>
   return folder
 }
 /** Its project is this one: what the engine reads and writes is on the disk. */
-export function putIn(computer: TestComputer, id: string, { files }: Disk, name = 'Shop', remote: string | null = 'github.com/acme/shop'): void {
+export function putIn(computer: TestComputer, id: string, on: Disk, name = 'Shop', remote: string | null = 'github.com/acme/shop'): void {
+  on.who = () => computer.who
   computer.addProject(id, remote)
-  computer.projects.set(id, new Proxy(files, { get: (target, key) => key === 'name' ? name : key === 'remote' ? remote : target[key as keyof ProjectFiles] }) as unknown as MemoryProject)
+  computer.projects.set(id, new Proxy(on.files, { get: (target, key) => key === 'name' ? name : key === 'remote' ? remote : target[key as keyof ProjectFiles] }) as unknown as MemoryProject)
 }

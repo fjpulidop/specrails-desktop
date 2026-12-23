@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "今日花费",
-    "estimated": "包含未报告价格的提供商的估算值"
+    "estimated": "包含未报告价格的提供商的估算值",
+    "split": "这台电脑 {{here}}，其他电脑 {{others}}"
   }
 }

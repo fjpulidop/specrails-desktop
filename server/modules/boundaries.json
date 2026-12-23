@@ -1,6 +1,7 @@
 {
   "accounting": {
     "publicEntries": [
+      "domain/spend-sum.ts",
       "runtime/ai-invocations.ts",
       "runtime/cost-backfill.ts",
       "runtime/desktop-analytics.ts",
@@ -9,7 +10,9 @@
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/session-cost.ts",
+      "runtime/spend-sums.ts",
       "runtime/spending.ts",
+      "runtime/spent-elsewhere.ts",
       "runtime/what-if.ts"
     ],
     "dependencies": {
@@ -17,6 +20,7 @@
       "domain/cost-attribution.ts": [
         "../../../util/distribute-int"
       ],
+      "domain/spend-sum.ts": [],
       "runtime/ai-invocations.ts": [
         "../../../db",
         "./result-event"
@@ -43,7 +47,8 @@
         "../../../util/local-day",
         "./ai-invocations",
         "./spend-categories",
-        "./spending"
+        "./spending",
+        "./spent-elsewhere"
       ],
       "runtime/mission-cost.ts": [
         "../../../db",
@@ -71,9 +76,20 @@
       "runtime/spend-categories.ts": [
         "./ai-invocations"
       ],
+      "runtime/spend-sums.ts": [
+        "../../../db",
+        "../domain/spend-sum",
+        "./spend-categories",
+        "./spending"
+      ],
       "runtime/spending.ts": [
         "../../../db",
         "./ai-invocations",
+        "./spend-categories",
+        "./spent-elsewhere"
+      ],
+      "runtime/spent-elsewhere.ts": [
+        "../domain/spend-sum",
         "./spend-categories"
       ],
       "runtime/what-if.ts": [
@@ -471,13 +487,17 @@
       "domain/contract.ts",
       "runtime/app-preferences.ts",
       "runtime/binding.ts",
+      "runtime/clone-folders.ts",
       "runtime/cloud-api.ts",
       "runtime/identity-file.ts",
       "runtime/machine-id.ts",
+      "runtime/missing.ts",
+      "runtime/mission-files.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/service.ts",
       "runtime/session.ts",
+      "runtime/spend-files.ts",
       "runtime/store.ts"
     ],
     "dependencies": {
@@ -485,11 +505,12 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../domain/contract",
-        "../ports",
+        "../runtime/refusal",
         "../runtime/service",
         "express"
       ],
       "domain/contract.ts": [
+        "../../accounting/domain/spend-sum",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-progress"
       ],
@@ -525,6 +546,13 @@
       "runtime/binding.ts": [
         "../../specs/domain/spec-ownership"
       ],
+      "runtime/clone-folders.ts": [
+        "../../../util/git-invocation",
+        "./repository-match",
+        "child_process",
+        "fs",
+        "path"
+      ],
       "runtime/cloud-api.ts": [
         "../ports",
         "zod"
@@ -558,6 +586,37 @@
         "child_process",
         "crypto",
         "fs"
+      ],
+      "runtime/missing.ts": [
+        "../domain/contract"
+      ],
+      "runtime/mission-files.ts": [
+        "../../../db",
+        "../../agents/runtime/agent-store",
+        "../../agents/runtime/mission-home",
+        "../../missions/runtime/mission-plan",
+        "../domain/contract",
+        "../domain/merge",
+        "../ports",
+        "./kept-values",
+        "./mission-space",
+        "./portable",
+        "crypto",
+        "path"
+      ],
+      "runtime/mission-space.ts": [
+        "../domain/contract",
+        "../domain/merge",
+        "./documents",
+        "./store"
+      ],
+      "runtime/open-profile.ts": [
+        "../../../util/github-url",
+        "../domain/contract",
+        "./clone-folders",
+        "./refusal",
+        "./repository-match",
+        "path"
       ],
       "runtime/portable.ts": [
         "../domain/contract",
@@ -599,6 +658,7 @@
         "../../harness/runtime/spec-workspace",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -629,6 +689,10 @@
         "fs",
         "path"
       ],
+      "runtime/refusal.ts": [
+        "../domain/contract",
+        "../ports"
+      ],
       "runtime/repository-match.ts": [
         "../../../util/git-invocation",
         "../domain/contract",
@@ -641,11 +705,16 @@
       "runtime/service.ts": [
         "../../../db",
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/merge",
         "../ports",
+        "./clone-folders",
         "./conflicts",
         "./documents",
+        "./missing",
+        "./open-profile",
+        "./refusal",
         "./repository-match",
         "./session",
         "./store",
@@ -661,8 +730,18 @@
         "./identity-file",
         "crypto"
       ],
+      "runtime/spend-files.ts": [
+        "../../accounting/domain/spend-sum",
+        "../../accounting/runtime/spend-sums",
+        "../../accounting/runtime/spent-elsewhere",
+        "../domain/contract",
+        "../ports",
+        "./kept-values",
+        "crypto"
+      ],
       "runtime/store.ts": [
         "../../../db",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "crypto"
       ],
@@ -673,6 +752,7 @@
         "../domain/merge",
         "../ports",
         "./documents",
+        "./mission-space",
         "./sealed",
         "./store",
         "./turns",
@@ -680,6 +760,7 @@
       ],
       "runtime/turns.ts": [
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/encryption",
         "../ports",
@@ -1322,6 +1403,7 @@
       ],
       "runtime/rail-ports.ts": [
         "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "../domain/supervisor",
@@ -1331,6 +1413,7 @@
       ],
       "runtime/rail-supervisor.ts": [
         "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -1342,6 +1425,8 @@
         "path"
       ],
       "runtime/rail-view.ts": [
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -1468,6 +1553,7 @@
       "runtime/mission-connectors.ts",
       "runtime/mission-core-sessions.ts",
       "runtime/mission-elsewhere-gate.ts",
+      "runtime/mission-live.ts",
       "runtime/mission-plan.ts",
       "runtime/mission-session-projector.ts",
       "runtime/mobile-view.ts",
@@ -2062,6 +2148,7 @@
         "./spec-record"
       ],
       "domain/spec-ownership.ts": [
+        "./spec-progress",
         "./spec-record"
       ],
       "domain/spec-progress.ts": [],

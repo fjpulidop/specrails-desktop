@@ -317,13 +317,14 @@ export function getAgentConversation(db: DbInstance, id: string): AgentConversat
   )
 }
 
+/** The newest first. `limit`: of the ones of this computer, and as many of the ones another one has, so that what is done there never pushes out what is done here. */
 export function listAgentConversations(db: DbInstance, opts: { archiveScope?: ArchiveScope; limit?: number } | number = {}): AgentConversation[] {
   const { archiveScope = 'active', limit = 100 } = typeof opts === 'number' ? { limit: opts } : opts
   const archivePredicate = archiveScope === 'all' ? '' : archiveScope === 'archived' ? ' AND archived_at IS NOT NULL' : ' AND archived_at IS NULL'
   return (
     db
-      .prepare(`SELECT * FROM agent_conversations WHERE deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?`)
-      .all(limit) as AgentConversationRaw[]
+      .prepare(['IS NULL', 'IS NOT NULL'].map((home) => `SELECT * FROM (SELECT * FROM agent_conversations WHERE home_computer ${home} AND deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?)`).join(' UNION ALL ') + ' ORDER BY updated_at DESC')
+      .all(limit, limit) as AgentConversationRaw[]
   ).map((r) => mapConversation(r)!)
 }
 

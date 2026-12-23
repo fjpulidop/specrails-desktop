@@ -83,14 +83,27 @@ export function withIntents(messages: AgentMessage[], messageId: string, intents
     : messages
 }
 
+/**
+ * What was read again, with every row that says the same being the same object as before, and
+ * the same list when nothing differs: only what really changed is drawn again.
+ */
+export function keepingRows<Row extends { id: string }>(current: Row[], next: Row[]): Row[] {
+  const before = new Map(current.map((row) => [row.id, row]))
+  const rows = next.map((row) => {
+    const held = before.get(row.id)
+    return held && (held === row || JSON.stringify(held) === JSON.stringify(row)) ? held : row
+  })
+  return rows.length === current.length && rows.every((row, index) => row === current[index]) ? current : rows
+}
+
 /** A renamed mission must also read renamed when it is repainted from the revisit cache. */
 export function patchCachedTitle(cache: Map<string, ConversationSnapshot>, id: string, title: string | null): void {
   const cached = cache.get(id)
   if (cached) cache.set(id, { ...cached, conversation: { ...cached.conversation, title } })
 }
 
-/** A snapshot read in flight, stamped with the WS event version it started at. */
-export interface InflightSnapshot { promise: Promise<ConversationSnapshot>; versionAtStart: number; archiveVersion: number }
+/** A snapshot read in flight, stamped with the WS event version it started at, and with what had arrived from other computers. */
+export interface InflightSnapshot { promise: Promise<ConversationSnapshot>; versionAtStart: number; archiveVersion: number; changeVersion: number }
 
 /** Revisit cache size: a transcript is the heavy part, a dozen missions is plenty. */
 const CONVERSATION_CACHE_LIMIT = 12

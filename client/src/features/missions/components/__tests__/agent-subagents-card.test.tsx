@@ -55,6 +55,15 @@ describe('AgentSubagentsCard', () => {
     expect(urls.filter((url) => url.endsWith('/api/agent/conversations/c1/cost'))).toHaveLength(1)
   })
 
+  it('only tells of the ones of a mission that another computer has: nothing to stop or to launch again', () => {
+    render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[
+      node(), node({ subagentId: 'second', description: 'Write tests' }), node({ subagentId: 'gone', description: 'Lint', phase: 'interrupted', reason: 'restart', endedAt: new Date().toISOString() }),
+    ]} />)
+    expect(screen.getByText('Scan the repo')).toBeInTheDocument()
+    expect(screen.getByText('Lint')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /stop|again|relaunch/i })).toBeNull()
+  })
+
   it('renders nothing without sub-agents', () => {
     const { container } = render(<AgentSubagentsCard conversationId="c1" subagents={[]} liveEvents={{}} onStop={vi.fn()} onRelaunch={vi.fn()} />)
     expect(container).toBeEmptyDOMElement()

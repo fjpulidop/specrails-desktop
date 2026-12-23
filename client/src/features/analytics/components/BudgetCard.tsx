@@ -108,6 +108,8 @@ function PlanLimits({ overview, billing, configuredProviders }: { overview: Budg
   const providers = planProviders(overview, billing, configuredProviders)
   return (
     <section className="flex flex-col gap-3" data-testid="budget-plan-limits" aria-label={t('budget.planLimits')}>
+      {/* The turns are counted here; the meters are of the plan, whichever computer uses it. */}
+      {overview.onlyThisComputer && <p className="-mb-2 text-caption text-muted-foreground" data-testid="budget-turns-here">{t('computers.here')}</p>}
       <dl className="flex flex-wrap gap-x-6 gap-y-1" data-testid="budget-plan-turns">
         {CAP_PERIODS.map((period) => (
           <div key={period} className="flex flex-col">
@@ -397,6 +399,7 @@ export function BudgetCard({ projectId, refreshKey, onReady, configuredProviders
   const plan = billing.ready && [project, app].every((o) => o === null || planOnly(o.spend.month, billing)) && (project ?? app) !== null
 
   const refresh = () => load()
+  const onlyHere = (project ?? app)?.onlyThisComputer && <p className="text-caption text-muted-foreground" data-testid="budget-only-here">{t('budget.onlyHere')}</p>
   const primary = project ?? app
   const groups = project && app
     ? [<CapGroup key="project" scope="project" overview={project} config={project.config} billing={billing} plan={plan} onSaved={refresh} />,
@@ -414,12 +417,13 @@ export function BudgetCard({ projectId, refreshKey, onReady, configuredProviders
           <PlanLimits overview={primary} billing={billing} configuredProviders={configuredProviders} />
           <details className="group" data-testid="budget-caps-metered">
             <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">{t('budget.capsMetered')}</summary>
-            <div className="mt-2.5 flex flex-col gap-4">{groups}</div>
+            <div className="mt-2.5 flex flex-col gap-4">{onlyHere}{groups}</div>
           </details>
           {project && <WhatIfPanel projectBase={base as string} billing={billing} />}
         </>
       ) : (
         <>
+          {onlyHere}
           {groups}
           {primary && <ProjectionBlock overview={primary} plan={false} />}
           {project && <WhatIfPanel projectBase={base as string} billing={billing} />}

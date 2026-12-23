@@ -170,7 +170,7 @@ describe('Settings ▸ Profiles', () => {
   it('moves a local project to a profile, saying what goes and what stays', async () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })] }))
     click('profile-share-work')
-    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('Conversations, attachments, costs and the values of environment variables.')
+    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('The files attached to a mission, what its agent remembers beyond the messages, the detail of the costs and the values of environment variables.')
     expect(screen.getByTestId('share-project')).toHaveTextContent('Blog')
     click('share-project-confirm')
     await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/projects', body: { projectId: 'blog', profileId: 'work' } }]))
@@ -207,6 +207,28 @@ describe('Settings ▸ Profiles', () => {
     click('open-project-confirm')
     await waitFor(() => expect(screen.queryByTestId('open-project-dialog')).toBeNull())
     expect(server.calls.map(({ body }) => body)).toEqual([{ path: '/code/other' }, { destination: '/code/api' }])
+  })
+
+  it('opens a whole profile when several are not here, is the way back to it, and says what is missing for the ones that are', async () => {
+    const apart = [cloudProject('api', 'work', null), cloudProject('web', 'work', null)]
+    const server = section(cloudView({ projects: apart }), ({ path }) => path.includes('/missing') ? { body: { missing: { tools: [], providers: [], projects: [] } } } : undefined)
+    expect(screen.getByTestId('profile-open-all-work')).toHaveTextContent('Open all here…')
+    click('profile-open-all-work')
+    expect(await screen.findByTestId('open-profile-dialog')).toHaveTextContent('Open Work on this computer')
+    fireEvent.keyDown(screen.getByTestId('open-profile-dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('open-profile-dialog')).toBeNull())
+    // With none here there is nothing to look at.
+    click('profile-more-work')
+    expect(await screen.findByTestId('profile-delete-work')).toBeInTheDocument()
+    expect(screen.queryByTestId('profile-missing-work')).toBeNull()
+    fireEvent.keyDown(screen.getByTestId('profile-delete-work'), { key: 'Escape' })
+    act(() => cloudStore.apply({ ...server.view, projects: [{ ...apart[0]!, projectId: 'shop' }, apart[1]!], opening: { profileId: 'work', folder: '/code', running: false, items: [{ id: 'api', name: 'api', state: 'opened', projectId: 'shop' }, { id: 'web', name: 'web', state: 'failed', why: 'clone_failed' }] } }))
+    expect(screen.getByTestId('profile-open-all-work')).toHaveTextContent('Work: 1 project not opened')
+    act(() => cloudStore.apply({ ...server.view, projects: [{ ...apart[0]!, projectId: 'shop' }, apart[1]!] }))
+    expect(screen.queryByTestId('profile-open-all-work')).toBeNull()
+    await more('profile-more-work', 'profile-missing-work')
+    expect(await screen.findByTestId('missing-dialog')).toHaveTextContent('For the projects of Work that are open here.')
+    expect(await screen.findByTestId('missing-nothing')).toBeInTheDocument()
   })
 
   it('a long clone can be left alone: it goes on, and its failure is told', async () => {

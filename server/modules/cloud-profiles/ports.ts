@@ -93,9 +93,10 @@ export interface DocumentSource {
   kinds: readonly DocumentKind[]
   /**
    * All of them as they should be in the cloud. `null`: it was deleted here, and that is known, not guessed from its absence.
-   * One that the cloud has and is not in the answer stays there as it is.
+   * One that the cloud has and is not in the answer stays there as it is. `versions`: by name, something short that is another
+   * whenever `known` is, for whoever wants to know what the cloud has without reading it.
    */
-  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json>
+  read(known: (local: LocalName) => Json | undefined, versions?: ReadonlyMap<LocalName, string>): Map<LocalName, Json>
   readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined
   /** Makes this computer have it (`null`: deleted by another one), and tells the open windows. */
   write(local: LocalName, content: Json): void
@@ -118,9 +119,9 @@ export interface ProjectFiles {
   /**
    * Every document as it should be in the cloud: shared repository ids, no paths. `known` is what the
    * cloud has of each: a Spec keeps the `uid` it has there (empty when it has none yet), and the project its name and the
-   * repositories other computers have.
+   * repositories other computers have. `versions`: as in `DocumentSource`.
    */
-  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json>
+  read(known: (local: LocalName) => Json | undefined, versions?: ReadonlyMap<LocalName, string>): Map<LocalName, Json>
   /** The same for one of them; undefined when it is not here. */
   readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined
   /**
@@ -147,4 +148,6 @@ export interface ProjectFiles {
   underWay(): Array<{ item: Buildable; here: boolean }>
   /** What another computer built before this in the same chain and is not merged yet: it cannot be continued from here. */
   earlierWork(item: Buildable): { number: number; prUrl?: string } | null
+  /** The variables that its checks need and whose value is only on another computer. Their names. */
+  unset(): string[]
 }

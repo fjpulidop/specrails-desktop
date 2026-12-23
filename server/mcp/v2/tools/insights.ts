@@ -10,6 +10,7 @@ import { formatRef, parseRef, type Ref } from '../core/refs'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
+import { appSpending, computersSentence, projectSpending, type AllComputers, type ComputerShare } from './all-computers'
 
 /**
  * WP8 `specrails_insights`: spend, analytics, subscription usage, provider
@@ -210,6 +211,10 @@ interface Money { provider?: string; model?: string; usd: number; estimatedUsd: 
 const money = (total: number, estimated: number, extra: Omit<Money, 'usd' | 'estimatedUsd' | 'reportedUsd'>): Money =>
   ({ ...extra, usd: cents(total), estimatedUsd: cents(estimated), reportedUsd: cents(Math.max(0, total - estimated)) })
 
+/** A spending read model with every computer of the person in it; nothing when it could not be read. */
+const ofAll = (read: (body: Row) => AllComputers, body: Row | null): { body: Row | null; byComputer: ComputerShare[] | null } => body ? read(body) : { body, byComputer: null }
+const NAMES_OF_COMPUTERS = '/data/byComputer/*/name'
+
 async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
   const window = windowOf(ctx, args, 'today')
   const { scope, project } = scopeOf(ctx, args)
@@ -224,17 +229,20 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
   let unpriced = 0
   let categories: Row[] = []
   let capsData: Row | null
+  let byComputer: ComputerShare[] | null
 
   if (project) {
     const base = projectPath(project)
     // options.provider: one provider's spend (the project's Analytics engine filter).
     const provider = str(optionsOf(args).provider)
     if (provider) data.provider = provider
-    const [spending, caps] = await Promise.all([
+    const [read, caps] = await Promise.all([
       attempt(ctx, sources, 'spending', () => apiCall(ctx, 'GET', `${base}/spending${query({ ...window.params, tzOffsetMinutes: tz, ...(provider ? { provider } : {}) })}`)),
       attempt(ctx, sources, 'caps', () => apiCall(ctx, 'GET', `${base}/budget/caps`)),
     ])
     capsData = caps
+    const all = ofAll(projectSpending, read), spending = all.body
+    byComputer = all.byComputer
     const summary = rec(spending?.summary)
     total = num(summary.totalCostUsd)
     estimated = num(summary.totalEstimatedCostUsd) ?? 0
@@ -242,7 +250,7 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
     unpriced = num(summary.unpricedRuns) ?? 0
     categories = rows(spending?.byCategory)
     // byProvider.costUsd is the provider-reported part only; byModel.costUsd is the priced total.
-    data.byProvider = rows(spending?.byProvider).map((entry) => money((num(entry.costUsd) ?? 0) + (num(entry.estimatedCostUsd) ?? 0), num(entry.estimatedCostUsd) ?? 0, { provider: String(entry.provider ?? 'claude'), runs: num(entry.count) }))
+    data.byProvider = rows(spending?.byProvider).map((entry) => money((num(entry.costUsd) ?? 0) + (num(entry.estimatedCostUsd) ?? 0), num(entry.estimatedCostUsd) ?? 0, { provider: String(entry.provider ?? 'claude'), runs: num(entry.count) })).sort((a, b) => b.usd - a.usd)
     const tickets = rows(spending?.topTickets).filter((ticket) => (num(ticket.totalCostUsd) ?? 0) > 0).map((ticket) => {
       const id = num(ticket.ticketId)
       const ref = id !== null ? formatRef('spec', id, project.slug) : null
@@ -254,18 +262,20 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
     }))
     data.top = [...tickets, ...missions].sort((a, b) => b.usd - a.usd).slice(0, detail ? 20 : 5)
     if (detail) {
-      data.byModel = rows(spending?.byModel).map((entry) => money(num(entry.costUsd) ?? 0, num(entry.estimatedCostUsd) ?? 0, { provider: String(entry.provider ?? 'claude'), model: String(entry.model ?? '?'), runs: num(entry.count) }))
+      data.byModel = rows(spending?.byModel).map((entry) => money(num(entry.costUsd) ?? 0, num(entry.estimatedCostUsd) ?? 0, { provider: String(entry.provider ?? 'claude'), model: String(entry.model ?? '?'), runs: num(entry.count) })).sort((a, b) => b.usd - a.usd)
       data.bySurface = rows(spending?.bySurface).filter((entry) => (num(entry.count) ?? 0) > 0).map((entry) => ({ surface: entry.surface, usd: cents(num(entry.costUsd) ?? 0), runs: num(entry.count) }))
       data.previous = { usd: money4(num(summary.prevTotalCostUsd)), deltaPct: num(summary.deltaPct) }
       data.tokens = num(summary.totalTokens)
       data.timeline = rows(spending?.dailyTimeline).map((day) => ({ date: day.date, usd: cents(num(day.totalCostUsd) ?? 0) }))
     }
   } else {
-    const [analytics, caps] = await Promise.all([
+    const [read, caps] = await Promise.all([
       attempt(ctx, sources, 'analytics', () => apiCall(ctx, 'GET', `/analytics${query(window.params)}`)),
       attempt(ctx, sources, 'caps', () => apiCall(ctx, 'GET', '/budget/caps')),
     ])
     capsData = caps
+    const all = ofAll(appSpending, read), analytics = all.body
+    byComputer = all.byComputer
     const kpi = rec(analytics?.kpi)
     total = num(kpi.totalCostUsd)
     estimated = num(kpi.estimatedCostUsd) ?? 0
@@ -295,6 +305,10 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
   data.byCategory = categories.filter((entry) => (num(entry.costUsd) ?? 0) > 0).map((entry) => ({ category: String(entry.category), usd: cents(num(entry.costUsd)!), estimatedUsd: cents(num(entry.estimatedCostUsd) ?? 0) })).sort((a, b) => b.usd - a.usd)
   data.caps = caps
   if (projection) data.projection = projection
+  if (byComputer) data.byComputer = byComputer
+  // What in this answer is only of this computer, when the rest is of all of them or another one can spend here too.
+  const onlyHere = [...(byComputer ? project ? ['top', ...(detail ? ['bySurface'] : [])] : data.byProvider ? ['byProvider'] : [] : []), ...(capsData?.onlyThisComputer === true ? [...(caps.length ? ['caps'] : []), ...(projection ? ['projection'] : [])] : [])]
+  if (onlyHere.length) data.onlyThisComputer = onlyHere
   for (const item of (data.top as Array<{ ref?: Ref }>)) if (item.ref) refs[item.ref] = item.ref
 
   const params = { where: whereText(ctx, project), period: periodWord(ctx, window), runs, usd: usdText(ctx, total), estimated: usdText(ctx, cents(estimated)) }
@@ -305,8 +319,8 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
   const tail = cap ? capSentence(ctx, cap)
     : top ? ctx.v2.t('insights.summary.top_category', { category: word(ctx, `insights.category.${top.category}`, top.category), usd: usdText(ctx, top.usd) }) : null
   return result(data, {
-    summary: join(head, tail, unpriced && total !== null ? tc(ctx, 'insights.summary.spend_unpriced', unpriced, { count: unpriced }) : null),
-    refs, warnings: sources.warnings, untrusted: untrusted('/data/top/*/title'),
+    summary: join(head, computersSentence(ctx, byComputer, (usd) => usdText(ctx, usd)), tail, cap && capsData?.onlyThisComputer === true && ctx.v2.t('insights.summary.limits_here'), unpriced && total !== null ? tc(ctx, 'insights.summary.spend_unpriced', unpriced, { count: unpriced }) : null),
+    refs, warnings: sources.warnings, untrusted: untrusted('/data/top/*/title', ...(byComputer ? [NAMES_OF_COMPUTERS] : [])),
   })
 }
 
@@ -328,7 +342,7 @@ async function analytics(ctx: V2CallContext, args: Record<string, unknown>) {
 /** App-wide spend dashboard: totals, today, the costliest projects (spend only). */
 async function appDashboard(ctx: V2CallContext, args: Record<string, unknown>) {
   const window = windowOf(ctx, args, '30d')
-  const data = rec(await apiCall(ctx, 'GET', `/analytics${query(window.params)}`))
+  const { body: data, byComputer } = appSpending(rec(await apiCall(ctx, 'GET', `/analytics${query(window.params)}`)))
   const kpi = rec(data.kpi)
   const projects = slugMap(ctx)
   const detail = ctx.v2.view === 'detail'
@@ -347,6 +361,7 @@ async function appDashboard(ctx: V2CallContext, args: Record<string, unknown>) {
     ...money(num(kpi.totalCostUsd) ?? 0, num(kpi.estimatedCostUsd) ?? 0, { runs: (num(kpi.pricedRuns) ?? 0) + unpriced }), ...(unpriced ? { unpricedRuns: unpriced } : {}),
     today: { usd: cents(num(kpi.costToday) ?? 0), estimatedUsd: cents(num(kpi.estimatedCostToday) ?? 0) },
     byCategory: rows(data.byCategory).filter((entry) => (num(entry.costUsd) ?? 0) > 0).map((entry) => ({ category: String(entry.category), usd: cents(num(entry.costUsd)!), estimatedUsd: cents(num(entry.estimatedCostUsd) ?? 0) })).sort((a, b) => b.usd - a.usd),
+    ...(byComputer ? { byComputer } : {}),
     projects: shown, projectCount: breakdown.length,
     ...(detail ? { timeline: rows(data.costTimeline).map((day) => ({ date: day.date, usd: cents(num(day.costUsd) ?? 0), estimatedUsd: cents(num(day.estimatedCostUsd) ?? 0) })) } : {}),
   }
@@ -354,10 +369,11 @@ async function appDashboard(ctx: V2CallContext, args: Record<string, unknown>) {
   return result(out, {
     summary: join(
       ctx.v2.t('insights.summary.dashboard_app', { period: periodWord(ctx, window), usd: usdText(ctx, num(kpi.totalCostUsd)) }),
+      computersSentence(ctx, byComputer, (usd) => usdText(ctx, usd)),
       window.name === 'today' ? null : ctx.v2.t('insights.summary.dashboard_today', { usd: usdText(ctx, num(kpi.costToday) ?? 0) }),
       costliest ? ctx.v2.t('insights.summary.costliest_project', { name: costliest.title, usd: usdText(ctx, costliest.usd) }) : null,
     ),
-    refs: Object.fromEntries(shown.filter((entry) => entry.ref).map((entry) => [entry.ref!, entry.ref!])),
+    refs: Object.fromEntries(shown.filter((entry) => entry.ref).map((entry) => [entry.ref!, entry.ref!])), ...(byComputer ? { untrusted: untrusted(NAMES_OF_COMPUTERS) } : {}),
   })
 }
 
@@ -367,7 +383,7 @@ async function projectDashboard(ctx: V2CallContext, args: Record<string, unknown
   const base = projectPath(project)
   const sources = sourcesOf()
   const tz = String(-new Date().getTimezoneOffset())
-  const spending = await attempt(ctx, sources, 'spending', () => apiCall(ctx, 'GET', `${base}/spending${query({ ...window.params, tzOffsetMinutes: tz })}`))
+  const { body: spending, byComputer } = ofAll(projectSpending, await attempt(ctx, sources, 'spending', () => apiCall(ctx, 'GET', `${base}/spending${query({ ...window.params, tzOffsetMinutes: tz })}`)))
   if (!spending) throw new V2ToolError('provider_unavailable', sources.warnings.join(' '))
   const summary = rec(spending?.summary)
   const out: Row = {
@@ -376,13 +392,15 @@ async function projectDashboard(ctx: V2CallContext, args: Record<string, unknown
     previousUsd: money4(num(summary.prevTotalCostUsd)), deltaPct: num(summary.deltaPct),
     tokens: num(summary.totalTokens), unpricedRuns: num(summary.unpricedRuns) ?? 0,
     byCategory: rows(spending?.byCategory).filter((entry) => (num(entry.costUsd) ?? 0) > 0).map((entry) => ({ category: String(entry.category), usd: cents(num(entry.costUsd)!), estimatedUsd: cents(num(entry.estimatedCostUsd) ?? 0) })).sort((a, b) => b.usd - a.usd),
+    ...(byComputer ? { byComputer } : {}),
   }
   const deltaPct = num(summary.deltaPct)
   return result(out, {
     summary: join(
       ctx.v2.t('insights.summary.dashboard_project', { where: whereText(ctx, project), period: periodWord(ctx, window), usd: usdText(ctx, num(summary.totalCostUsd)), delta: deltaPct === null ? '—' : `${deltaPct >= 0 ? '+' : ''}${Math.round(deltaPct)}%` }),
+      computersSentence(ctx, byComputer, (usd) => usdText(ctx, usd)),
     ),
-    refs: { project: projectRef(project) }, warnings: sources.warnings,
+    refs: { project: projectRef(project) }, warnings: sources.warnings, ...(byComputer ? { untrusted: untrusted(NAMES_OF_COMPUTERS) } : {}),
   })
 }
 
@@ -683,6 +701,8 @@ async function readBudget(ctx: V2CallContext, scope: Scope) {
     caps: capViews, today: { usd: cents(num(b.costToday) ?? 0), pricedRuns: num(b.pricedRuns), unpricedRuns: num(b.unpricedRuns) },
     held: held.slice(0, ctx.v2.view === 'detail' ? 100 : 10),
     ...(projectionOf(caps?.projection) ? { projection: projectionOf(caps?.projection) } : {}),
+    // Another computer can spend in it too, and what it spends counts towards its own limits.
+    ...(b.onlyThisComputer === true || caps?.onlyThisComputer === true ? { onlyThisComputer: true } : {}),
   }
   return { data, sources, capViews, limits }
 }
@@ -691,7 +711,7 @@ function budgetSummary(ctx: V2CallContext, scope: Scope, read: Awaited<ReturnTyp
   const cap = tightest(read.capViews)
   const head = cap ? capSentence(ctx, cap)
     : ctx.v2.t('insights.summary.budget_none', { where: whereText(ctx, scope.project), usd: usdText(ctx, read.data.today.usd) })
-  return join(head, ...read.data.held.map((item) => item.detail))
+  return join(head, read.data.onlyThisComputer && ctx.v2.t('insights.summary.limits_here'), ...read.data.held.map((item) => item.detail))
 }
 
 function budgetState(ctx: V2CallContext, scope: Scope, read: Awaited<ReturnType<typeof readBudget>>) {
@@ -846,7 +866,7 @@ export const insightsTool = defineTool({
     dryRun: F.dryRun,
   },
   actions: {
-    spend: { tier: 'read', doc: 'Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens.', handler: spend },
+    spend: { tier: 'read', doc: 'Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Of all the person\'s computers when others spent too: byComputer says how much each, onlyThisComputer what is not of all. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens.', handler: spend },
     analytics: { tier: 'read', doc: 'report: dashboard (default; spend total, today or previous period, categories, costliest projects), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec).', handler: analytics },
     export: { tier: 'read', maxTokens: 10_000, doc: 'Analytics export inline; options.format csv|json, options.mode summary|raw.', handler: exportReport },
     usage: { tier: (args) => (args.options as Record<string, unknown> | undefined)?.refresh === true ? 'write' : 'read', doc: 'Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters.', handler: usage },

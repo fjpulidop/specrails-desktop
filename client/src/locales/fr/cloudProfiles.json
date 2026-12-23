@@ -43,7 +43,7 @@
   },
   "account": {
     "title": "Compte cloud",
-    "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes et leurs paramètres vous suivent.",
+    "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes, leurs missions et leurs paramètres vous suivent.",
     "private": "Tout est chiffré sur cet ordinateur avant d’en sortir, et seuls vos ordinateurs peuvent le lire. Vos préférences de l’app (thème, langue, limites) vous suivent aussi. Un projet que vous ne mettez pas dans un profil reste uniquement ici.",
     "signIn": "Se connecter avec GitHub",
     "openAgain": "Rouvrir le navigateur",
@@ -159,7 +159,7 @@
   },
   "open": {
     "title": "Ouvrir {{name}} ici",
-    "body": "Il est dans le cloud et pas encore sur cet ordinateur. Ses Specs, ses chaînes et ses paramètres arrivent à l’ouverture.",
+    "body": "Il est dans le cloud et pas encore sur cet ordinateur. Ses Specs, ses chaînes, ses missions et ses paramètres arrivent à l’ouverture.",
     "how": "Comment l’ouvrir",
     "way": {
       "clone": "Le cloner",
@@ -181,15 +181,81 @@
     "confirm": "Ouvrir",
     "confirmClone": "Cloner et ouvrir"
   },
+  "openAll": {
+    "action": "Tout ouvrir ici…",
+    "actionOf": "Ouvrir tout {{profile}} ici…",
+    "title": "Ouvrir {{profile}} sur cet ordinateur",
+    "titleRunning": "Ouverture de {{profile}}",
+    "body": "Ses projets s’ouvrent l’un après l’autre, avec leurs Specs, leurs chaînes et leurs paramètres.",
+    "folder": "Dossier pour les copies",
+    "folderHint": "Chaque projet cloné y reçoit son propre dossier.",
+    "looking": "Recherche de ce que cet ordinateur a déjà…",
+    "clone_one": "{{count}} projet sera cloné avec les identifiants Git de cet ordinateur.",
+    "clone_other": "{{count}} projets seront clonés avec les identifiants Git de cet ordinateur.",
+    "link_one": "{{count}} projet est déjà sur cet ordinateur et sera relié.",
+    "link_other": "{{count}} projets sont déjà sur cet ordinateur et seront reliés.",
+    "linkHint": "Les Specs qu’ils ont ici rejoignent celles du cloud. Si deux ont le même numéro, celles d’ici en reçoivent un nouveau.",
+    "manual": "Ceux-ci sont pour vous : clonez chacun et choisissez son dossier.",
+    "noRemote": "Il n’a pas d’adresse depuis laquelle le cloner.",
+    "notGithub": "Il est sur {{remote}}, et Specrails ne clone que depuis GitHub.",
+    "nothing": "Tous ses projets sont ouverts sur cet ordinateur.",
+    "other": "{{profile}} est en cours d’ouverture. Vous pourrez ouvrir celui-ci à la fin.",
+    "confirm_one": "Ouvrir {{count}} projet",
+    "confirm_other": "Ouvrir {{count}} projets",
+    "running": "{{done}} sur {{total}} ouverts. Cela continue même si vous fermez cette fenêtre.",
+    "ended": "{{done}} projets sur {{total}} sont ouverts sur cet ordinateur.",
+    "list": "Projets",
+    "state": {
+      "waiting": "En attente",
+      "opening": "Ouverture",
+      "opened": "Ouvert",
+      "manual": "À la main",
+      "failed": "N’a pas pu être ouvert",
+      "stopped": "Pas encore ouvert"
+    },
+    "choose": "L’ouvrir autrement…",
+    "stop": "Arrêter après celui-ci",
+    "again": "Réessayer",
+    "done": "Terminé",
+    "line": {
+      "running": "Ouverture de {{profile}} : {{done}} sur {{total}}",
+      "left_one": "{{profile}} : {{count}} projet non ouvert",
+      "left_other": "{{profile}} : {{count}} projets non ouverts",
+      "done": "{{profile}} est ouvert ici"
+    }
+  },
+  "missing": {
+    "title": "Ce qui manque sur cet ordinateur",
+    "body": "Pour les projets de {{profile}} ouverts ici.",
+    "checking": "Vérification…",
+    "again": "Vérifier à nouveau",
+    "nothing": "Il ne manque rien sur cet ordinateur.",
+    "unchecked": "Certaines vérifications n’ont pas abouti à temps : il peut manquer autre chose.",
+    "tools": "Programmes",
+    "why": {
+      "not_installed": "Non installé",
+      "signed_out": "Non connecté",
+      "too_old": "Version trop ancienne"
+    },
+    "signInGh": "Exécutez gh auth login dans un terminal",
+    "get": "L’obtenir",
+    "goTo": "Aller à {{place}}",
+    "variables_one": "Variable d’environnement sans valeur",
+    "variables_other": "Variables d’environnement sans valeur",
+    "ofChecks_one": "Variable de ses commandes de vérification sans valeur",
+    "ofChecks_other": "Variables de ses commandes de vérification sans valeur",
+    "repositories_one": "Dépôt qui n’est pas ici",
+    "repositories_other": "Dépôts qui ne sont pas ici"
+  },
   "share": {
     "title": "Déplacer un projet vers {{profile}}",
     "body": "Tous vos ordinateurs qui ont ce profil pourront l’ouvrir.",
     "project": "Projet",
     "none": "Tous les projets de cet ordinateur sont déjà dans un profil.",
     "travels": "Ce qui part dans le cloud",
-    "travelsList": "Les Specs, les chaînes, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
+    "travelsList": "Les Specs, les chaînes, les missions avec tout ce qui s’y est dit, ce que dépense chaque ordinateur, additionné par jour, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
     "stays": "Ce qui reste sur cet ordinateur",
-    "staysList": "Les conversations, les pièces jointes, les coûts et les valeurs des variables d’environnement. Le code reste dans votre dépôt.",
+    "staysList": "Les fichiers joints à une mission, ce que son agent retient au-delà des messages, le détail des coûts et les valeurs des variables d’environnement. Le code reste dans votre dépôt.",
     "confirm": "Déplacer vers le profil",
     "later": "Il est dans le profil. L’envoi se terminera tout seul quand il y aura une connexion."
   },
@@ -230,10 +296,15 @@
     "settingsNamed": "{{item}} : ce qui était différent ici est maintenant comme dans le cloud ({{names}}).",
     "notCloned": "Dépôts de ce projet qui n’ont pas pu être clonés ici : {{names}}. Une fois qu’ils sont sur cet ordinateur, ajoutez-les dans les paramètres du projet : Specrails les reconnaît.",
     "unchained": "La Spec #{{spec}} n’est pas dans la chaîne où vous l’avez mise ici : un autre ordinateur l’avait mise dans la chaîne {{chain}}.",
-    "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur."
+    "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur.",
+    "missionsFull": "Les missions de {{name}} ne tiennent plus toutes dans le cloud. Celles où rien n’a été dit depuis le plus longtemps restent sur cet ordinateur ; tout le reste continue comme d’habitude.",
+    "missionTooLarge": "La mission « {{name}} » est trop grosse pour le cloud. Ce qu’elle a de nouveau reste sur cet ordinateur ; tout le reste continue comme d’habitude."
   },
   "elsewhere": {
     "mark": "En construction sur {{computer}}",
+    "on": "Sur {{computer}}",
+    "seen": "Vu {{when}}",
+    "waitsForYou": "Vous attend sur {{computer}}",
     "noteSpec": "Cette Spec est en construction sur {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
     "noteChain": "La chaîne {{chain}} est en construction sur {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
     "lastSeen": "Cet ordinateur a été vu pour la dernière fois {{when}}.",
@@ -242,6 +313,21 @@
     "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
     "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
     "confirm": "Continuer ici"
+  },
+  "mission": {
+    "other": "un autre ordinateur",
+    "that": "L’autre ordinateur",
+    "on": "Sur {{computer}}",
+    "working": "Au travail sur {{computer}}",
+    "workingFor": "Au travail sur {{computer}} depuis {{time}}",
+    "lost": "{{computer}} a repris cette mission.",
+    "draftKept": "Ce que vous étiez en train d’écrire ici est conservé.",
+    "taken": "{{computer}} a repris cette mission entre-temps.",
+    "confirmTitle": "Continuer cette mission ici ?",
+    "confirmStops": "{{computer}} arrête d’y écrire dès qu’il l’apprend.",
+    "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
+    "confirmMemory": "Ici, l’agent repart des messages, pas de sa mémoire exacte.",
+    "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
   },
   "item": {
     "titled": "{{name}} « {{title}} »",
@@ -307,6 +393,7 @@
     "folder": "Ce dossier ne peut pas être utilisé.",
     "numbers_taken": "Des Specs en cours utilisent des numéros qu’un autre ordinateur a déjà pris. Terminez-les ou fermez-les, puis réessayez.",
     "cannot_choose": "Ce texte n’a plus de place où revenir. Vous pouvez le copier et fermer la modification.",
+    "opening": "Un autre profil est en cours d’ouverture sur cet ordinateur. Réessayez à la fin.",
     "spec": "Cette Spec n’accepte pas cette modification maintenant."
   }
 }

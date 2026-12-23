@@ -9,7 +9,7 @@ import type { CloudNotice } from '../lib/types'
 
 const SEEN_KEY = 'specrails-desktop:cloudNoticesSeen'
 /** One each, whatever it says. The part of the first two is how they have always been remembered. */
-const partOf = (notice: CloudNotice): string => { switch (notice.code) { case 'taken': return JSON.stringify(notice.item); case 'renumbered': return notice.from; case 'unchained': return String(notice.spec); case 'settings': return notice.kind; case 'not_opened': return notice.name; case 'not_cloned': case 'removed': return '' } }
+const partOf = (notice: CloudNotice): string => { switch (notice.code) { case 'taken': return JSON.stringify(notice.item); case 'renumbered': return notice.from; case 'unchained': return String(notice.spec); case 'settings': return notice.kind; case 'not_opened': case 'missions_out': return notice.name; case 'not_cloned': case 'removed': return '' } }
 const idOf = (notice: CloudNotice): string => `${notice.at}|${notice.projectId}|${notice.code}|${partOf(notice)}`
 
 function readSeen(): string[] {

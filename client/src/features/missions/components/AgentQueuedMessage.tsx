@@ -20,7 +20,7 @@ export function AgentQueuedMessage({ item, conversationId, attachments, onEdit }
   onEdit: (queueId: string) => void
 }) {
   const { t } = useTranslation('agent')
-  const { steerQueuedMessage, removeQueuedMessage, send } = useAgentChat()
+  const { active, steerQueuedMessage, removeQueuedMessage, send } = useAgentChat()
   const streamingRef = useRef(false)
   streamingRef.current = useIsStreaming()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -28,7 +28,8 @@ export function AgentQueuedMessage({ item, conversationId, attachments, onEdit }
   const busyRef = useRef(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const promoted = item.deliveryMode === 'steer'
-  const locked = busy || promoted
+  // Another computer has the mission: what still waits here is only read.
+  const locked = busy || promoted || !!active?.elsewhere
 
   useEffect(() => {
     if (!menuOpen) return

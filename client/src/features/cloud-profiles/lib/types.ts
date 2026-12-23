@@ -77,16 +77,22 @@ export interface BuildView {
 export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
 /** All the projects of a profile are being opened here, or were a moment ago. */
 export interface OpeningView { profileId: string; folder: string; running: boolean; items: OpeningItem[] }
+/** What opening a whole profile would do with each project that is not open here. `manual`: only the person can bring its repository. */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
-  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  /** `url`: where the person gets it. */
+  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old'; url?: string }>
   providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
-  projects: Array<{ projectId: string; name: string; variables: string[]; repositories: string[] }>
+  /** `ofChecks`: of its variables, the ones that only its verification commands have. */
+  projects: Array<{ projectId: string; name: string; variables: string[]; ofChecks?: string[]; repositories: string[] }>
+  /** Something could not be found out in time. */
+  unchecked?: true
 }
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
-/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. */
+/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
   | { code: 'taken'; item: Buildable; computer: string; kept?: number }
@@ -94,7 +100,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'settings'; kind: DocumentKind; names: string[] }
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
-  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */
@@ -123,4 +130,4 @@ export interface CloudView {
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'refused'
   | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles'
-  | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose'
+  | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'

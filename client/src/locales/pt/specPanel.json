@@ -280,6 +280,7 @@
       "time": "Tempo",
       "spend": "Gasto",
       "of": "{{used}} de {{limit}}",
+      "total": "Em todos os seus computadores",
       "unknown": "Não comunicado"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Specs que o agente constrói sozinho.",
     "notStarted": "Ainda não começou",
+    "step": "Passo {{number}} de {{of}}: {{text}}",
     "summary_one": "{{count}} rail · {{working}} a trabalhar de {{capacity}} vagas",
     "summary_other": "{{count}} rails · {{working}} a trabalhar de {{capacity}} vagas",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
     "renumbered": "É agora a Spec #{{number}}: outro computador já tinha usado esse número.",
     "earlierWorkElsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
-    "openPullRequest": "Abrir o pull request"
+    "openPullRequest": "Abrir o pull request",
+    "missionElsewhere": "A missão está agora em {{computer}}. Abra-a para continuar aqui."
   },
   "chain": {
     "label": "Cadeia",

@@ -26,6 +26,8 @@ interface DesktopProjectsMessage {
 interface DesktopProjectAddedMessage {
   type: 'desktop.project_added'
   project: ProjectRow
+  /** One of several that arrive by themselves: nobody is told of it nor taken to it. */
+  quiet?: true
   timestamp: string
 }
 

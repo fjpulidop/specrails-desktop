@@ -2,7 +2,8 @@
  * Mission attention marks: which missions have something waiting for the
  * person, per conversation. An extension that derives it app-wide (the Spec of
  * each mission) covers every listed mission, open or not; a run without such a
- * source reports from the strip while its mission is open.
+ * source reports from the strip while its mission is open. What waits in a mission
+ * that another computer has waits there, not here.
  */
 import { useCallback, useMemo, useState } from 'react'
 import type { AgentConversation } from '../../lib/agent-api'
@@ -38,8 +39,9 @@ export function useMissionAttention(conversations: AgentConversation[]) {
       const kind = mergeAttention(list)
       if (kind) merged.set(conversationId, kind)
     }
+    for (const { id, elsewhere } of conversations) if (elsewhere) merged.delete(id)
     return merged
-  }, [runAttention, extensionAttention])
+  }, [runAttention, extensionAttention, conversations])
   const attentionConversationIds = useMemo<ReadonlySet<string>>(() => new Set(attentionKinds.keys()), [attentionKinds])
 
   return { reportRunAttention, attentionKinds, attentionConversationIds }

@@ -88,7 +88,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 |---|---|---|
 | GET | `/projects` | Registered projects |
 | PUT | `/projects/order` | `{ ids }`: the person's order of projects |
-| POST | `/projects` | Register a project by path (with optional extra repositories) |
+| POST | `/projects` | Register a project by path (with optional extra repositories). `quiet: true`: no window goes to it (`quiet` in `desktop.project_added`) |
 | DELETE | `/projects/:id` | Unregister a project (its folders are kept) |
 | GET | `/projects/:projectId/repositories` | Repositories of a project |
 | POST | `/projects/:projectId/repositories` | Add a repository |
@@ -134,8 +134,8 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | Method | Path | What |
 |---|---|---|
 | GET/PUT | `/settings` | App settings |
-| GET/PATCH | `/budget` | App-wide spending limits |
-| GET | `/budget/caps` | Every app-wide limit with what has been spent against it |
+| GET/PATCH | `/budget` | App-wide spending limits, and today's spending. `onlyThisComputer`: a project is shared, and what the other computers spend does not count towards them; `elsewhereToday`: what they spent today |
+| GET | `/budget/caps` | Every app-wide limit with what has been spent against it (`onlyThisComputer` as in `/budget`) |
 | GET/PATCH | `/theme` | Theme |
 | GET/PATCH | `/language` | Interface language |
 | GET/PATCH | `/terminal-settings` | Terminal defaults |
@@ -147,7 +147,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | GET/PATCH | `/attention-prefs` | Notifications: categories, sound, dock badge, muted projects |
 | GET/PATCH | `/interface` | Interface level and first-use reveals |
 | GET/PATCH | `/user-environment` | How the person's own Claude Code / Codex setup is carried into sessions |
-| GET | `/analytics?period=&from=&to=` | Spending across projects |
+| GET | `/analytics?period=&from=&to=` | Spending across projects, of this computer. `elsewhere`, only when the person's other computers spent something: its totals, `today`, `computers`, `byDay`, `byCategory`, `byProject` |
 
 ### Webhooks
 
@@ -242,6 +242,10 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/recovery/use` | Let this computer in with `{ code }` |
 | POST | `/profiles` | Create a profile |
 | PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |
+| POST | `/profiles/:id/open/plan` | `{ folder }` → `{ plan }`: what opening it whole would do with each project (`link`, `clone`, `manual`). Nothing is done |
+| POST | `/profiles/:id/open` | `{ folder }`: open here every project of the profile, one after another. Answers at once; `cloud.opening` says how it goes, and asked again it goes on with what is left (`opening`: another profile is being opened) |
+| POST | `/profiles/:id/open/close` | Stop after the one it is with, or forget a list that ended |
+| GET | `/profiles/:id/missing` | `{ missing }`: programs, agents, names of variables without a value and repositories that this computer lacks for its open projects. `?again=1` looks again |
 | POST | `/projects` | Put a project of this computer in a profile; what could not go up yet is in the profile's `sync` |
 | POST | `/projects/:id/open` | Open one here: `{ projectId }`, `{ path }` or `{ destination }` |
 | POST | `/projects/:id/leave` | Local again on this computer only |
@@ -358,7 +362,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
-| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached |
+| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
@@ -374,12 +378,12 @@ answer "still running" when the work goes on; calling again joins it.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/spending` | Spending of the project (Analytics) |
+| GET | `/spending` | Spending of the project (Analytics), of this computer. `elsewhere`, only when the person's other computers spent something in it: its totals, `prev`, `computers` (`name` empty: not in the account any more; `here`: this one, before it was set up again), `byDay`, `byCategory`, `byProvider`, `byModel`; `costUsd` has the estimated part in it. `elsewhereLeftOut`: they did, and it cannot be told with these filters (surface, status, minimum cost, Spec) |
 | GET | `/invocations` | Raw AI calls |
 | GET | `/tickets/:id/spending-summary` | Spending of one Spec |
-| GET | `/analytics/export?format=csv\|json&mode=summary\|raw` | Export |
-| GET/PATCH | `/budget` | The project's spending limits |
-| GET | `/budget/caps` | Every limit (project and app) with its spend and projection |
+| GET | `/analytics/export?format=csv\|json&mode=summary\|raw` | Export of this computer; `summary` adds what the others spent, by computer and by day |
+| GET/PATCH | `/budget` | The project's spending limits (`onlyThisComputer`, `elsewhereToday` as in the app's) |
+| GET | `/budget/caps` | Every limit (project and app) with its spend and projection (`onlyThisComputer`) |
 | GET | `/budget/what-if` | Re-price recorded usage as if another model had run it |
 
 A rail stops when a limit is reached; the inbox shows it as `limit`.

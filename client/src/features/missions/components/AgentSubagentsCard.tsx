@@ -105,8 +105,8 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   node: AgentSubagent
   liveEvents: AgentSubagentEvent[]
   depth: number
-  onStop: (node: AgentSubagent) => void
-  onRelaunch: (node: AgentSubagent) => void
+  onStop?: (node: AgentSubagent) => void
+  onRelaunch?: (node: AgentSubagent) => void
 }) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
@@ -146,13 +146,13 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
           ) : node.agentType && !shell && <span className="hidden shrink-0 rounded-full border border-border/50 px-1.5 py-0.5 text-caption text-muted-foreground sm:inline">{node.agentType}</span>}
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" aria-label={t('subagents.elapsedAria', { elapsed })}>{elapsed}</span>
         </button>
-        {live && (
+        {live && onStop && (
           <button type="button" onClick={() => onStop(node)} aria-label={t('subagents.stopOne', { name: node.description })} title={t('subagents.stop')}
             className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
             <Square className="h-3 w-3" aria-hidden />
           </button>
         )}
-        {isInterruptedSubagent(node) && !shell && (
+        {isInterruptedSubagent(node) && !shell && onRelaunch && (
           <button type="button" onClick={() => onRelaunch(node)} title={t('subagents.relaunchHint')}
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/50 px-1.5 py-0.5 text-caption text-muted-foreground transition-colors hover:border-accent-primary/50 hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">
             <RotateCcw className="h-3 w-3" aria-hidden />{t('subagents.relaunch')}
@@ -283,8 +283,9 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   conversationId: string
   subagents: AgentSubagent[]
   liveEvents: Record<string, AgentSubagentEvent[]>
-  onStop: (subagentIds?: string[]) => Promise<void> | void
-  onRelaunch: (node: AgentSubagent) => void
+  /** Without them the card only tells: another computer has the mission. */
+  onStop?: (subagentIds?: string[]) => Promise<void> | void
+  onRelaunch?: (node: AgentSubagent) => void
 }) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
@@ -310,7 +311,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
     : [t('subagents.finishedIn', { elapsed }), ended > 0 && t('subagents.ended', { count: ended }), tokens > 0 && t('subagents.tokens', { tokens: formatTokens(tokens) })].filter(Boolean).join(' · ')
   const stop = async (ids?: string[]) => {
     setStopError(false)
-    try { await onStop(ids) } catch { setStopError(true) }
+    try { await onStop?.(ids) } catch { setStopError(true) }
   }
 
   return (
@@ -341,7 +342,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
           {working > 0 && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{elapsed}</span>}
           <ChevronRight className={cn('h-3 w-3 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
         </button>
-        {working > 1 && (
+        {working > 1 && onStop && (
           <button type="button" onClick={() => void stop()} className="shrink-0 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
             {t('subagents.stopAll')}
           </button>
@@ -360,7 +361,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
           >
             {ordered(subagents).map(({ node, depth }) => (
               <SubagentRow key={node.subagentId} conversationId={conversationId} node={node} liveEvents={liveEvents[node.subagentId] ?? []} depth={depth}
-                onStop={(item) => void stop([item.subagentId])} onRelaunch={onRelaunch} />
+                onStop={onStop && ((item) => void stop([item.subagentId]))} onRelaunch={onRelaunch} />
             ))}
           </motion.ul>
         )}

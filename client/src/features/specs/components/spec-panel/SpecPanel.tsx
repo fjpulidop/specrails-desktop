@@ -20,16 +20,16 @@ import { Button } from '../../../../components/ui/button'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { LoadError } from '../../../../components/ui/load-error'
 import { OverflowActions, type OverflowActionItem } from '../../../../components/ui/overflow-actions'
-import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
 import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { specApi } from '../../lib/spec-record-api'
-import { deliveryLinks, specRunState, type SpecStanding } from '../../lib/spec-record'
+import { deliveryLinks, type SpecStanding } from '../../lib/spec-record'
 import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
 import { AutoCheckReport } from './AutoCheckReport'
@@ -37,11 +37,12 @@ import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
 import { SpecPersonTasks } from './SpecPersonTasks'
+import { SpecProgressLine } from './SpecProgressLine'
+import { StandingPill } from './StandingPill'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
 import { conversationForSpec, openConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
-import { stateLabel, standingLabel } from './spec-words'
 
 interface SpecPanelProps {
   projectId: string
@@ -80,7 +81,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const [chaining, setChaining] = useState(false)
   const inChain = useChainOfSpec(projectId, record.id)
   // Another computer builds it: here everything about it is read, and one line says why.
-  const elsewhere = useSpecBuiltElsewhere(projectId, record.id)
+  const elsewhere = useSpecBuiltElsewhere(projectId, record.id), seen = useLastSeen(elsewhere)
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
@@ -121,7 +122,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           {heading && (record.state !== 'intent' || elsewhere) && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
             {heading && <span className="num font-mono">#{record.id}</span>}
-            <RunStatePill state={specRunState(record.state, standing.standing)} label={standing.standing ? standingLabel(t, standing.standing) : stateLabel(t, record.state)} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+            <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
             {(record.state === 'building' || record.state === 'delivered') && record.mode && (
               <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
             )}
@@ -129,6 +130,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             <ChainChip projectId={projectId} specId={record.id} />
             <BuiltElsewhereMark build={elsewhere} />
           </p>
+          <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {links.pullRequests.map((url, index) => (

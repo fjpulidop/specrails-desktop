@@ -280,6 +280,7 @@
       "time": "Tempo",
       "spend": "Spesa",
       "of": "{{used}} su {{limit}}",
+      "total": "Su tutti i tuoi computer",
       "unknown": "Non riportato"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Spec che l’agente costruisce da solo.",
     "notStarted": "Non ancora iniziato",
+    "step": "Passo {{number}} di {{of}}: {{text}}",
     "summary_one": "{{count}} rail · {{working}} al lavoro su {{capacity}} posti",
     "summary_other": "{{count}} rail · {{working}} al lavoro su {{capacity}} posti",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "È in costruzione su {{computer}}. Aprila per continuare qui.",
     "renumbered": "Ora è la Spec #{{number}}: un altro computer aveva già usato quel numero.",
     "earlierWorkElsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Integra la sua pull request e riprova.",
-    "openPullRequest": "Apri la pull request"
+    "openPullRequest": "Apri la pull request",
+    "missionElsewhere": "La missione ora è su {{computer}}. Aprila per continuare qui."
   },
   "chain": {
     "label": "Catena",

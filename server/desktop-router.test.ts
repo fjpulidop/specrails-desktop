@@ -351,6 +351,13 @@ describe('desktop-router', () => {
         .filter((m: any) => m.type === 'desktop.project_added')
       expect(addMsgs).toHaveLength(1)
       expect(addMsgs[0].project).toBeDefined()
+      expect(addMsgs[0]).not.toHaveProperty('quiet')
+    })
+
+    it('says that a project arrives quietly, when it is one of many', async () => {
+      const { app, broadcast } = createApp()
+      await request(app).post('/api/projects').send({ path: '/home/user/proj', quiet: true })
+      expect(broadcast.mock.calls.map((c: any) => c[0]).find((m: any) => m.type === 'desktop.project_added')).toMatchObject({ quiet: true })
     })
 
     it('stores canonical project path when realpath differs', async () => {

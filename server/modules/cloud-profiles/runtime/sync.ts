@@ -20,7 +20,8 @@ import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownershi
 import { FORMAT, LIMITS, documentName, parseDocumentName, type CloudNotice, type Json, type JsonObject, type LocalName, type SealedContent, type SpecDocument, type SyncProblem } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
-import { createDocuments, inOrderOfNeed, isAnother, itemOf, messageOf, prefixOf, shortName, type Arrived } from './documents'
+import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, messageOf, missionTitle, prefixOf, shortName, type Arrived } from './documents'
+import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
 import type { CloudStore, OutboxBatch, StoredDocument, Writes } from './store'
 import { createHolders, createTurns, isAboutSession } from './turns'
@@ -38,12 +39,17 @@ export interface SyncDeps {
   tookOver: (projectId: string, item: Buildable, computer: string) => void
   notice: (notice: CloudNotice) => void
   computerName: (deviceId: string) => string
+  /** It has not been seen for a while (`GONE_AFTER_MS`). */
+  isGone: (deviceId: string) => boolean
   /** Who this computer was in the account before signing in again: what it was building is still its own. */
   formerly?: () => string[]
+  profileName?: (profileId: string) => string | null
   now?: () => Date
 }
 export interface SyncStatus { /** Documents that are different here and could be sent. */ pending: number; /** The first thing that is wrong: of the whole profile, or of one of its projects or documents. */ problem?: SyncProblem }
 export type CloudSync = ReturnType<typeof createCloudSync>
+/** What a document takes of its profile. */
+const sizeOf = (name: string, content: Json, writes: Writes): number => Buffer.byteLength(writeSealed({ name, content, writes })) + 64
 
 /** A profile with several computers writing at once settles in two or three. */
 const MAX_PASSES = 12
@@ -76,6 +82,9 @@ export function createCloudSync(deps: SyncDeps) {
   const holders = createHolders(store, keys, deps.formerly ?? (() => []))
   const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere })
   const { trouble, labelOf } = documents
+  const space = createMissionSpace(store, sizeOf)
+  /** By profile, the missions that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
+  const leftOut = new Map<string, LeftOut>()
   /** What this computer knows of a profile, and decides on. */
   const pastOf = (profileId: string): Past | undefined => { const known = store.profile(profileId); return known?.tag ? { since: known.seq, tag: known.tag } : undefined }
   // A free turn is given whatever was known: everything is read again before anything starts with it.
@@ -144,7 +153,9 @@ export function createCloudSync(deps: SyncDeps) {
     }
     // Each record is finished before the next one, so that stopping here repeats at most the one it was on.
     documents.expect(profileId, records)
-    for (const record of inOrderOfNeed(records, documents.takesAPlace)) receive(profileId, record, records, rewound)
+    const breathe = breather()
+    // The missions, which come the last, do not depend on what is done here meanwhile.
+    for (const record of inOrderOfNeed(records, documents.takesAPlace)) { if (isMission(record)) await breathe(); receive(profileId, record, records, rewound) }
     store.transaction(() => {
       store.saveProfile({ id: profileId, position: profile.position, format: feed.format })
       store.setSeq(profileId, feed.seq, feed.tag)
@@ -191,8 +202,10 @@ export function createCloudSync(deps: SyncDeps) {
   async function deliver(profileId: string, cipher: ProfileCipher): Promise<'done' | 'again' | CloudRefusal> {
     const batch = store.outbox(profileId)
     if (!batch) return 'done'
-    const records = await Promise.all(batch.documents.map(async ({ name, recordId, rev, content, claim, writes }) => ({
-      id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(writeSealed({ name, content, writes })))).toString('base64'),
+    const written: string[] = [], breathe = breather()
+    for (const { name, content, writes } of batch.documents) { await breathe(); written.push(writeSealed({ name, content, writes })) }
+    const records = await Promise.all(batch.documents.map(async ({ recordId, rev, claim }, at) => ({
+      id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(written[at]))).toString('base64'),
     })))
     let changedAt: number
     try { ({ changedAt } = await api.write(profileId, { changeId: batch.changeId, format: batch.format, past: pastOf(profileId), epochs: batch.epochs, records })) }
@@ -220,14 +233,17 @@ export function createCloudSync(deps: SyncDeps) {
 
   /** What could not be sent is noted, each with its own reason. False: something has to be brought first. */
   async function publish(profileId: string, cipher: ProfileCipher): Promise<boolean> {
-    const { format } = store.profile(profileId)!, all = inOrderOfNeed(await outgoing(profileId, cipher)).filter(({ recordId }) => holders.elsewhere(profileId, recordId) === null), sizes = new Map<string, number>()
-    if (!all.length) return true
-    if (format > FORMAT) throw new SyncStopped({ code: 'format' })
-    const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }
-    const size = (name: string, content: Json, writes: Writes): number => Buffer.byteLength(writeSealed({ name, content, writes })) + 64
-    const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? size(name, stored.content, stored.writes) : 0)
+    const { format } = store.profile(profileId)!, changed = inOrderOfNeed(await outgoing(profileId, cipher)).filter(({ recordId }) => holders.elsewhere(profileId, recordId) === null), sizes = new Map<string, number>()
+    if (changed.length && format > FORMAT) throw new SyncStopped({ code: 'format' })
+    const { going, out } = await space.choose(profileId, changed.filter(isMission)), all = [...changed.filter(document => !isMission(document)), ...going]
+    leftOut.set(profileId, out)
+    if (!all.length) { tellLeftOut(profileId, out); return true }
+    const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }, breathe = breather()
+    const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? sizeOf(name, stored.content, stored.writes) : 0)
     type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
     let full = false
+    /** There is no room for it. Of a mission, which is not what the profile is for, it is told as of the others that do not fit. */
+    const noRoomFor = ({ name, content }: Ready): void => { if (isMission({ name })) out.set(name, { why: 'full', title: missionTitle(content) }); else trouble(profileId).set(name, { code: 'full', detail: labelOf(name) }) }
     /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
     const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
     const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
@@ -238,15 +254,14 @@ export function createCloudSync(deps: SyncDeps) {
     const send = async (asked: Ready[]): Promise<boolean> => {
       const going = new Set(asked.map(({ name }) => name)), batch = asked.filter(document => waitsFor(document).every(name => going.has(name)))
       if (!batch.length) return true
-      if (full && batch.length === 1 && growth(batch[0]!) > 0) { trouble(profileId).set(batch[0]!.name, { code: 'full', detail: labelOf(batch[0]!.name) }); return true }
+      if (full && batch.length === 1 && growth(batch[0]!) > 0) { noRoomFor(batch[0]!); return true }
       const epochs: Record<string, number> = {}
       for (const { claim } of batch) { const epoch = claim ? holders.epochOf(profileId, claim) : undefined; if (claim && epoch !== undefined) epochs[claim] = epoch }
       store.saveOutbox(profileId, { changeId: randomUUID(), format, epochs, documents: batch.map(({ stored: _, ...document }) => document) })
       const answer = await deliver(profileId, cipher)
       if (!(answer instanceof CloudRefusal)) return answer === 'done'
       if (batch.length === 1) {
-        full ||= answer.code === 'profile_full'
-        trouble(profileId).set(batch[0]!.name, answer.code === 'profile_full' ? { code: 'full', detail: labelOf(batch[0]!.name) } : { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
+        if (answer.code === 'profile_full') { full = true; noRoomFor(batch[0]!) } else trouble(profileId).set(batch[0]!.name, { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
         return true
       }
       // What makes the profile smaller, or grow less, fits first, and a chain goes after the Specs it waits for.
@@ -255,15 +270,29 @@ export function createCloudSync(deps: SyncDeps) {
     }
     let batch: Ready[] = [], bytes = 0
     for (const { name, recordId, content: own, stored } of all) {
+      await breathe()
       const place = parseDocumentName(name)
       // The identity of a Spec is given the first time it is published.
-      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = size(name, content, writes)
+      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = sizeOf(name, content, writes), long = isMission({ name })
       sizes.set(name, weight)
       if (weight > LIMITS.recordBytes) { trouble(profileId).set(name, { code: 'too_large', detail: labelOf(name) }); continue }
-      if (batch.length && (batch.length >= LIMITS.batchRecords || bytes + weight > LIMITS.batchBytes)) { if (!await send(batch)) return false; batch = []; bytes = 0 }
-      batch.push({ name, recordId, rev: stored?.rev ?? 0, content, claim: place && itemOf(place.local) ? recordId : null, writes, stored }); bytes += weight
+      // A batch is kept as it is read, before it is sealed: of missions, that is much longer. And whatever happens to them, nothing else goes with them.
+      const kept = long ? Math.max(weight, Buffer.byteLength(JSON.stringify(content))) : weight
+      if (batch.length && (batch.length >= LIMITS.batchRecords || bytes + kept > LIMITS.batchBytes || isMission(batch[0]!) !== long)) { if (!await send(batch)) return false; batch = []; bytes = 0 }
+      // With no room for one, there is none for the ones where something was said before.
+      const ready = { name, recordId, rev: stored?.rev ?? 0, content, claim: place && itemOf(place.local) ? recordId : null, writes, stored }
+      if (long && full && growth(ready) > 0) { noRoomFor(ready); continue }
+      batch.push(ready); bytes += kept
     }
-    return !batch.length || await send(batch)
+    const done = !batch.length || await send(batch)
+    tellLeftOut(profileId, out)
+    return done
+  }
+  /** It is told and it does not stop anything: a profile where something waits for ever would look as if it did not work. */
+  function tellLeftOut(profileId: string, out: LeftOut): void {
+    const at = now().toISOString()
+    if ([...out.values()].some(({ why }) => why === 'full')) deps.notice({ code: 'missions_out', at, projectId: '', why: 'full', name: deps.profileName?.(profileId) ?? '' })
+    for (const [name, { why, title }] of out) if (why === 'too_large') deps.notice({ code: 'missions_out', at, projectId: store.project(parseDocumentName(name)!.cloudProjectId)?.projectId ?? '', why, name: title })
   }
 
   // ── A round ──────────────────────────────────────────────────────────────────────────────
@@ -291,7 +320,7 @@ export function createCloudSync(deps: SyncDeps) {
     const standing = documents.standing(profileId)
     if (!await turns.claimUnderWay(profileId, cipher) || !await publish(profileId, cipher)) return null
     const unsent = await outgoing(profileId, cipher)
-    statuses.set(profileId, { pending: unsent.length })
+    statuses.set(profileId, { pending: waiting(profileId, unsent) })
     // Once more, to see it come back. A turn is given back only then: what was done with it is in what is known.
     if (store.hasFresh(profileId)) return null
     await turns.giveBack(profileId, new Set(unsent.map(document => document.name)))
@@ -315,8 +344,10 @@ export function createCloudSync(deps: SyncDeps) {
   }
   async function count(profileId: string): Promise<void> {
     const cipher = await keys.cipher(profileId)
-    if (cipher) statuses.set(profileId, { ...statuses.get(profileId), pending: (await outgoing(profileId, cipher)).length })
+    if (cipher) statuses.set(profileId, { ...statuses.get(profileId), pending: waiting(profileId, await outgoing(profileId, cipher)) })
   }
+  /** How many of them will go: a mission that does not fit is not on its way. */
+  const waiting = (profileId: string, unsent: Outgoing[]): number => unsent.filter(({ name }) => !leftOut.get(profileId)?.has(name)).length
 
   /** What stops a project, or one document of it, from being in step: its own, or the whole profile's. What is wrong with others does not matter. */
   function problemOf(profileId: string, cloudProjectId?: string, local?: LocalName): SyncProblem | undefined {
@@ -370,9 +401,9 @@ export function createCloudSync(deps: SyncDeps) {
           const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content
           if (meta) source.write('meta', meta)
           // Before touching anything else: what is already under way here cannot take another number.
-          const taken = store.documents(profileId, prefix).flatMap(({ name, content }) => {
-            const { local } = parseDocumentName(name)!, mine = itemOf(local) ? source.readOne(local, () => undefined) : undefined
-            return mine !== undefined && isAnother(mine, content) && !source.canRename(local) ? [local] : []
+          const taken = store.documents(profileId, prefix).flatMap(document => {
+            const { local } = parseDocumentName(document.name)!, mine = itemOf(local) ? source.readOne(local, () => undefined) : undefined
+            return mine !== undefined && isAnother(mine, document.content) && !source.canRename(local) ? [local] : []
           })
           if (taken.length) throw new NumbersTaken(taken)
         } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }

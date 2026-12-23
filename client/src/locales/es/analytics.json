@@ -67,6 +67,18 @@
     "withoutUsage_one": "{{count}} de {{total}} invocaciones sin uso de tokens.",
     "withoutUsage_other": "{{count}} de {{total}} invocaciones sin uso de tokens."
   },
+  "computers": {
+    "title": "Por ordenador",
+    "label": "Qué ordenadores",
+    "all": "Todos los ordenadores",
+    "here": "Este ordenador",
+    "another": "Otro ordenador",
+    "others": "Otros ordenadores",
+    "hereBefore": "Este ordenador, antes",
+    "hereBeforeHint": "Lo gastado en este ordenador antes de volver a instalar Specrails o de volver a añadir el proyecto. Los detalles ya no están aquí, solo lo que costó.",
+    "leftOut": "Esto es solo lo que ha gastado este ordenador. Tus otros ordenadores también han gastado en este proyecto, pero no se sabe cuánto corresponde a estos filtros.",
+    "onlyHere": "A partir de aquí, solo este ordenador: tus otros ordenadores comparten lo que han gastado, no cada invocación."
+  },
   "providerCard": {
     "title": "Por proveedor",
     "description": "<tilde>~</tilde> = estimado con precios locales.",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Límites en dólares (proveedores por uso)",
     "planLimits": "Límites del plan",
-    "turnsUnit": "turnos"
+    "turnsUnit": "turnos",
+    "onlyHere": "Para estos límites solo cuenta lo que gasta este ordenador. Lo que gastan tus otros ordenadores no cuenta."
   }
 }

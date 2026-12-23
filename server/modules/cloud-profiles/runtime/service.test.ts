@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { JsonObject } from '../domain/contract'
+import { GONE_AFTER_MS, type JsonObject } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
 import { build, chain, code, differences, settle, spec, title } from '../__fixtures__/atlas'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
@@ -632,6 +632,21 @@ describe('what is shown', () => {
     expect(await Promise.all([code(mac.cloud.createProfile('Told late')), code(mac.cloud.sync()), code(mac.cloud.sync())])).toEqual(['ok', 'ok', 'ok'])
     push.mockRestore(); await mac.cloud.sync()
     expect(mac.shown.at(-1)?.profiles.map(({ name }) => name)).toEqual(['Personal', 'Told late'])
+  })
+  it('says that another computer is still there often enough for nobody to take it for gone, and no more', async () => {
+    await twoComputers()
+    const seen = (): number => Date.parse(mac.shown.at(-1)!.computers.find(({ name }) => name === 'PC')!.lastSeenAt!)
+    await settle(pc, mac); mac.shown.length = 0
+    let longest = 0
+    for (let minute = 0; minute < 30; minute++) {
+      server.pass(60_000); mac.clock += 60_000; pc.clock += 60_000
+      await pc.cloud.sync(); await mac.cloud.sync()
+      if (mac.shown.length) longest = Math.max(longest, Date.now() + mac.clock - seen())
+    }
+    expect(longest).toBeGreaterThan(0)
+    expect(longest).toBeLessThan(GONE_AFTER_MS)
+    expect(mac.shown.length).toBeGreaterThanOrEqual(5)
+    expect(mac.shown.length).toBeLessThanOrEqual(7)
   })
   it('is never of another person\'s account', async () => {
     const { onMac } = await twoComputers()

@@ -94,14 +94,14 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
     try { sample = JSON.parse(row?.value || 'null') as typeof sample } catch { return }
     if (sample?.projectId === project().id && Array.isArray(sample.specIds)) desktopDb.prepare('UPDATE desktop_settings SET value = ? WHERE key = ?').run(JSON.stringify({ ...sample, specIds: sample.specIds.map(moved) }), SAMPLE_SETTING_KEY)
   }
-  /** The Specs a message names as its context: said already, or still waiting for its turn. */
+  /** The Specs a message names as its context: said already, or still waiting for its turn. What came from another computer (`remote_files`) means the number the cloud has, which is not the one that moves here. */
   function moveReferences(from: number, to: number): void {
     const renumbered = (refs: Refs): Refs => refs.map(ref => {
       if ((ref.kind !== 'spec' && ref.kind !== 'trace') || ref.scope?.projectId !== project().id || (ref.metadata?.ticketId ?? Number(ref.id)) !== from) return ref
       return { ...ref, ...(ref.id === String(from) ? { id: String(to) } : {}), ...(ref.token === `#${from}` ? { token: `#${to}` } : {}), ...(ref.metadata?.ticketId === from ? { metadata: { ...ref.metadata, ticketId: to } } : {}) }
     })
     const said = desktopDb.prepare('UPDATE agent_messages SET context_refs = ? WHERE id = ?')
-    for (const { id, refs } of desktopDb.prepare('SELECT id, context_refs AS refs FROM agent_messages WHERE instr(context_refs, ?) > 0').all(project().id) as Array<{ id: string; refs: string }>) {
+    for (const { id, refs } of desktopDb.prepare('SELECT id, context_refs AS refs FROM agent_messages WHERE remote_files IS NULL AND instr(context_refs, ?) > 0').all(project().id) as Array<{ id: string; refs: string }>) {
       try { const next = JSON.stringify(renumbered(JSON.parse(refs) as Refs)); if (next !== refs) said.run(next, id) } catch { /* nothing in it can be read, so nothing names it */ }
     }
     const waiting = desktopDb.prepare('UPDATE agent_inputs SET options_json = ? WHERE id = ?')

@@ -3,10 +3,12 @@
  * is known of the cloud on this computer, and what every client (window, MCP) is shown.
  *
  * A **document** is the unit of sync: one Spec with its card, one chain, one group of
- * settings. It travels sealed; its name never does. Local files stay the truth of this
- * computer, and every document remembers the content it last had in common with the cloud,
- * so both sides' changes can be told apart and merged.
+ * settings, one mission with its messages. It travels sealed; its name never does. What this
+ * computer has (its files, and the app's database for a mission) stays its truth, and every
+ * document remembers the content it last had in common with the cloud, so both sides' changes
+ * can be told apart and merged.
  */
+import type { SpendSum } from '../../accounting/domain/spend-sum'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 
@@ -15,8 +17,11 @@ export type JsonObject = { [key: string]: Json }
 
 /** Raised only when an older Specrails could no longer write what is stored without damaging it. */
 export const FORMAT = 1
-export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024 } as const
+/** `mission…`: how much of a profile (50 MB and 20,000 records) its missions may take. What people cannot do without, the Specs, has the rest. */
+export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000 } as const
 export const SYNC_INTERVAL_MS = 10_000
+/** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
+export const GONE_AFTER_MS = 10 * 60_000
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────
 
@@ -107,27 +112,20 @@ export interface MissionDocument {
   usage?: { [computerId: string]: MissionUsage }
   messages: MissionMessage[]
 }
-/** What was spent in one day, as the computer that spent it counts its days, for one use of one model. */
-export interface SpendRow {
-  /** `YYYY-MM-DD`. */
-  day: string
-  category: string
-  provider: string
-  model: string | null
-  /** Said by the provider. */
-  usd: number
-  /** Worked out by Specrails. It is not in `usd`. */
-  estimatedUsd: number
-  /** How many runs have no cost at all. */
-  unpriced: number
-  runs: number
-  workedMs: number
-  tokensIn: number
-  tokensOut: number
-  cacheRead: number
-  cacheCreate: number
+/**
+ * What one computer spent in a project in one month, by the ledger that says it: a computer that was set up again starts
+ * another one, and what the lost one said stays. A sum of all of them is what the computer spent.
+ */
+export interface SpendDocument {
+  /** Which one of the account it is, for its name. */
+  computer: string
+  ledgers: { [id: string]: SpendLedger }
 }
-export interface SpendDocument { rows: SpendRow[] }
+export interface SpendLedger {
+  /** Marks of its last runs of the month: a copy of it that does not have them is older than what is said here. */
+  last: string
+  rows: SpendSum[]
+}
 
 /** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */
 export interface SealedContent {
@@ -215,13 +213,17 @@ export interface ConflictView {
  */
 export interface OpeningItem { /** In the cloud. */ id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
 export interface OpeningView { profileId: string; /** The folder where each copy gets its own. */ folder: string; running: boolean; items: OpeningItem[] }
+/** What opening a whole profile would do with each project that is not open here. Nothing is touched to know it. `manual`: only the person can bring its repository. */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** Programs every project needs (`git`, `gh`…), by their id in the setup prerequisites. */
-  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old'; /** Where the person gets it. */ url?: string }>
   /** The agents those projects are set to use. */
   providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
-  projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
+  projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Of those, the ones that only its verification commands have: another computer gave them a value there, which it does not send. */ ofChecks?: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
+  /** Something could not be found out in time, and is not in these lists: asked again, it usually is. */
+  unchecked?: true
 }
 /** Something is being built in a cloud project. */
 export interface BuildView {
@@ -275,6 +277,9 @@ export interface CloudView {
  * - `unchained`: a Spec that was put in a chain here is already in another one, put there by another computer.
  * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes). `why` and
  *   `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
+ * - `missions_out`: missions of this computer are not going up. `full`: the missions of a profile (`name`) have taken all their room, and the
+ *   ones where nothing was said for longest stay out; `projectId` is empty. `too_large`: one of them (`name`) does not fit in a record.
+ *   Everything else goes on as usual, so it is told once and it is not a problem of the profile.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -283,7 +288,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'settings'; kind: DocumentKind; names: string[] }
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
-  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
@@ -321,12 +327,13 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can |
  * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain it builds. Done also when it was already here |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
+ * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
- * | `GET /profiles/:id/missing` | | `{ missing: MissingView }` |
+ * | `GET /profiles/:id/missing` | `?again=1` | `{ missing: MissingView }`, with names of variables and never their values. `again`: nothing remembered is used |
  *
  * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
  * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`
- * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, `/leave`, `/conflicts/:id`.
+ * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, the ones about opening a whole profile (what goes wrong with a project is in its list), `/leave`, `/conflicts/:id`.
  */
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'
@@ -343,6 +350,8 @@ export type CloudErrorCode =
   | 'already_shared'
   /** The folder is not the same project: `detail` says which repository was expected. */
   | 'other_repository' | 'clone_failed' | 'folder'
+  /** The projects of another profile are being opened here: one profile at a time. */
+  | 'opening'
   /** Specs under way with a number the cloud uses for another one: they cannot be renumbered. */
   | 'numbers_taken'
   /** The other side of a conflict has no place to be put in: it can be read, copied and closed. */

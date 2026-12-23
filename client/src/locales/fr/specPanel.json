@@ -280,6 +280,7 @@
       "time": "Temps",
       "spend": "Dépense",
       "of": "{{used}} sur {{limit}}",
+      "total": "Sur tous vos ordinateurs",
       "unknown": "Non communiquée"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Les Specs que l’agent construit seul.",
     "notStarted": "Pas encore démarré",
+    "step": "Étape {{number}} sur {{of}} : {{text}}",
     "summary_one": "{{count}} rail · {{working}} au travail sur {{capacity}} places",
     "summary_other": "{{count}} rails · {{working}} au travail sur {{capacity}} places",
     "empty": {
@@ -478,7 +480,8 @@
     "builtElsewhere": "Elle est en construction sur {{computer}}. Ouvrez-la pour continuer ici.",
     "renumbered": "C’est maintenant la Spec #{{number}} : un autre ordinateur avait déjà pris ce numéro.",
     "earlierWorkElsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Intégrez sa pull request et réessayez.",
-    "openPullRequest": "Ouvrir la pull request"
+    "openPullRequest": "Ouvrir la pull request",
+    "missionElsewhere": "La mission est maintenant sur {{computer}}. Ouvrez-la pour continuer ici."
   },
   "chain": {
     "label": "Chaîne",

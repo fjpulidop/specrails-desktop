@@ -28,6 +28,16 @@ independent or that this is a hexagonal frontend. Pure models should not gain
 React, network or native-shell dependencies. Bind effects in hooks and adapters.
 <!-- audit-client-features:end -->
 
+## Several computers
+
+In a project shared through a cloud profile the server adds `elsewhere` to its answer: what the person's other computers
+spent in the same period. [lib/elsewhere.ts](lib/elsewhere.ts) (pure) adds it into the same response shape, so every card shows
+the total of all of them without knowing about it; [SpendByComputer](components/SpendByComputer.tsx) says how much is of each one
+and has the control to see only this one (`?computers=here`, kept like the other filters). What is told call by call
+(Specs, conversations, scatter, the calls) is of this computer and the page says so. Without `elsewhere` nothing of
+this is shown. The usage popover (`TodaySpend`) follows the same rule. The limits count only this computer, and
+say so when another one can spend too (`onlyThisComputer`).
+
 ## Budget panel
 
 [BudgetCard](components/BudgetCard.tsx) (project analytics page and the Desktop overlay) shows spend against the daily,

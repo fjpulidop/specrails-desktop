@@ -5,6 +5,7 @@
  */
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { readProgress, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { Json, LocalName, MergeConflict } from '../domain/contract'
 
 /** Migration body, appended to the list in `server/desktop-db.ts`. */
@@ -127,12 +128,22 @@ const asConflict = (row: ConflictRow): StoredConflict => ({ id: row.id, projectI
 /** The same for the same content, whatever the order of its keys. */
 const digest = (value: Json | undefined): string => createHash('sha1').update(JSON.stringify(value ?? null, (_, inner: unknown) => inner && typeof inner === 'object' && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a < b ? -1 : 1)) : inner)).digest('hex')
 
+/** Missions are many and long, and most rounds have nothing to do with most of them: what one says is read the first time it is asked for. */
+const LISTED = "SELECT name, record_id, rev, changed_at, CASE WHEN name LIKE 'project/%/mission/%' AND content <> 'null' THEN NULL ELSE content END AS content, applied, ground, owed, fresh, writes FROM cloud_documents WHERE profile_id = ?"
 const CLAIM = 'SELECT id, device_id, epoch, fresh, leaving, taken_from, lost_to FROM cloud_claims WHERE profile_id = ?'
 
 export type CloudStore = ReturnType<typeof createCloudStore>
 export function createCloudStore(db: DbInstance) {
   const asProfile = (row: unknown): StoredProfile => { const { synced_at, whole, mark: _, ...rest } = row as Omit<StoredProfile, 'syncedAt' | 'whole'> & { synced_at: string | null; whole: number; mark: number }; return { ...rest, whole: whole === 1, syncedAt: synced_at } }
   const asProject = (row: unknown): StoredProject => { const { id, profile_id, project_id, revision, adopt } = row as { id: string; profile_id: string; project_id: string | null; revision: number; adopt: number }; return { id, profileId: profile_id, projectId: project_id, revision, adopt: adopt === 1 } }
+  const asListed = (profileId: string) => (row: Omit<DocumentRow, 'content'> & { content: string | null }): StoredDocument => {
+    if (row.content !== null) return asDocument(row as DocumentRow)
+    let content: Json | undefined
+    return Object.defineProperty(asDocument({ ...row, content: 'null' }), 'content', {
+      enumerable: true, configurable: true,
+      get: () => content ??= JSON.parse((db.prepare('SELECT content FROM cloud_documents WHERE profile_id = ? AND name = ?').get(profileId, row.name) as { content: string } | undefined)?.content ?? 'null') as Json,
+    })
+  }
   return {
     /** Everything inside enters whole or not at all. */
     transaction: <T>(work: () => T): T => db.transaction(work)(),
@@ -163,16 +174,20 @@ export function createCloudStore(db: DbInstance) {
     documentByRecord: (profileId: string, recordId: string): StoredDocument | undefined => { const row = db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND record_id = ?').get(profileId, recordId) as DocumentRow | undefined; return row && asDocument(row) },
     /** Its record, without its content. */
     recordOf: (profileId: string, name: string): { recordId: string; rev: number; applied: boolean } | undefined => { const row = db.prepare('SELECT record_id, rev, applied FROM cloud_documents WHERE profile_id = ? AND name = ?').get(profileId, name) as Pick<DocumentRow, 'record_id' | 'rev' | 'applied'> | undefined; return row && { recordId: row.record_id, rev: row.rev, applied: row.applied === 1 } },
+    /** What each computer says of how a Spec goes, without reading the rest of it. */
+    progressOf: (profileId: string, recordId: string): Record<string, SpecProgress> => { const row = db.prepare("SELECT json_extract(content, '$.progress') AS progress FROM cloud_documents WHERE profile_id = ? AND record_id = ?").get(profileId, recordId) as { progress: string | null } | undefined; return readProgress(row?.progress ? JSON.parse(row.progress) : null) },
     /** Of a record, or of a turn whose document is not in the cloud yet. */
     nameOf: (profileId: string, recordId: string): string | undefined => (db.prepare('SELECT name FROM cloud_documents WHERE profile_id = ? AND record_id = ? UNION ALL SELECT name FROM cloud_claims WHERE profile_id = ? AND id = ? AND name IS NOT NULL').get(profileId, recordId, profileId, recordId) as { name: string } | undefined)?.name,
     /** What each project is, by its name. `gone`: it was deleted. */
     metas: (profileId: string): Array<{ name: string; gone: boolean }> => (db.prepare("SELECT name, content = 'null' AS gone FROM cloud_documents WHERE profile_id = ? AND name LIKE 'project/%/meta'").all(profileId) as Array<{ name: string; gone: number }>).map(({ name, gone }) => ({ name, gone: gone === 1 })),
     /** `prefix`: only the ones whose name starts with it. */
-    documents: (profileId: string, prefix = ''): StoredDocument[] => (db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? ORDER BY name').all(profileId, prefix.length, prefix) as DocumentRow[]).map(asDocument),
+    documents: (profileId: string, prefix = ''): StoredDocument[] => (db.prepare(`${LISTED} AND substr(name, 1, ?) = ? ORDER BY name`).all(profileId, prefix.length, prefix) as DocumentRow[]).map(asListed(profileId)),
+    /** How many records the missions of a profile are, deleted ones too, and how long what they say is, before it is sealed. */
+    missionsThere: (profileId: string): { records: number; length: number } => db.prepare("SELECT COUNT(*) AS records, COALESCE(SUM(octet_length(content)), 0) AS length FROM cloud_documents WHERE profile_id = ? AND name LIKE 'project/%/mission/%'").get(profileId) as { records: number; length: number },
     freshDocuments: (profileId: string): Array<{ recordId: string; changedAt: number }> => (db.prepare('SELECT record_id, changed_at FROM cloud_documents WHERE profile_id = ? AND fresh = 1').all(profileId) as Array<{ record_id: string; changed_at: number }>).map(row => ({ recordId: row.record_id, changedAt: row.changed_at })),
     owedDocuments: (profileId: string): StoredDocument[] => (db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND owed = 1 ORDER BY name').all(profileId) as DocumentRow[]).map(asDocument),
     /** The ones of a project that name one of its Specs by its number. */
-    documentsNaming: (profileId: string, prefix: string, spec: number): StoredDocument[] => (db.prepare(`SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? AND applied = 1 AND content <> 'null' AND (
+    documentsNaming: (profileId: string, prefix: string, spec: number): StoredDocument[] => (db.prepare(`SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? AND applied = 1 AND content <> 'null' AND name NOT LIKE 'project/%/mission/%' AND (
       json_extract(content, '$.card.parent_epic_id') = ? OR EXISTS (SELECT 1 FROM json_each(content, '$.specs') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.prerequisites') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.orphaned_child_ids') WHERE value = ?))`)
       .all(profileId, prefix.length, prefix, spec, spec, spec, spec) as DocumentRow[]).map(asDocument),
     saveDocument(profileId: string, document: StoredDocument): void {
