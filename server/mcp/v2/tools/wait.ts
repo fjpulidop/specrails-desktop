@@ -101,7 +101,7 @@ function reasonOf(event: JournalEvent, t: Translate): string | undefined {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
     if (event.attention === 'question') return t('core.hold.amendment')
   }
-  if (event.refKind === 'order') return orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
+  if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
   if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? t('core.hold.chain.held', { reason: event.detail ?? '' }) : t('wait.reason.chain_stopped')
   switch (event.attention) {
     case 'blocked': return t('wait.reason.blocked')

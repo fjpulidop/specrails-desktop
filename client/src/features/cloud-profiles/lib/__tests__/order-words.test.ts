@@ -40,6 +40,17 @@ describe('what is asked of another computer, in the person’s words', () => {
     expect(orderWhyWords(t, { state: 'refused', code: 'commands', detail: 'npm run migrate' })).toBe('It would run commands that nobody has accepted on the computer that received it. Accept them there. (npm run migrate)')
     expect(orderWhyWords(t, { state: 'refused', code: 'word-of-a-newer-version', detail: 'It says why.' })).toBe('It was refused there. (It says why.)')
   })
+  it('says that it was refused only when it was', () => {
+    expect(orderWhyWords(t, { state: 'failed', code: 'failed', detail: 'The disk is full.' })).toBe('The disk is full.')
+    expect(orderWhyWords(t, { state: 'failed', code: 'failed' })).toBe('')
+    expect(orderWhyWords(t, { state: 'unknown', detail: 'socket hang up' })).toBe('socket hang up')
+  })
+  it('says of one that never left that it did not, and not that nobody was there', () => {
+    for (const state of ['failed', 'expired'] as const) {
+      const order = orderView({ state, code: 'not_sent', detail: 'too_many_orders' })
+      expect([orderStateWords(t, order), orderWhyWords(t, order)]).toEqual(['It could not be sent, so nothing was asked', ''])
+    }
+  })
   it('has words for every kind, state and refusal in every language', async () => {
     for (const language of LANGUAGE_IDS) {
       await setLanguage(language)
@@ -47,6 +58,7 @@ describe('what is asked of another computer, in the person’s words', () => {
       const said = [
         ...Object.entries(KINDS).map(([kind, [item]]) => orderWords(words, { kind: kind as OrderKind, item, title: 'Export' })), ...REFUSALS.map((code) => orderWhyWords(words, { state: 'refused', code })),
         ...(['sending', 'waiting', 'running', 'done', 'refused', 'failed', 'unknown', 'expired', 'cancelled'] satisfies Array<OrderView['state']>).map((state) => orderStateWords(words, orderView({ state }))),
+        orderStateWords(words, orderView({ state: 'expired', code: 'not_sent' })),
       ]
       expect(said.filter((text) => !text || /orders\.|\{\{/.test(text)), language).toEqual([])
       expect(new Set(said).size, language).toBe(said.length)

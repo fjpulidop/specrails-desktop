@@ -212,6 +212,7 @@ describe('what was asked', () => {
     cloud.orders = [
       orderView({ state: 'refused', code: 'changed' }), orderView({ id: CID, direction: 'in', kind: 'mission.send', item: `mission/${MISSION}`, state: 'done' }),
       orderView({ id: BEA, state: 'refused', code: 'something-new', detail: 'A new\nreason' }), orderView({ kind: null, item: null, state: 'failed' }),
+      orderView({ state: 'failed', code: 'failed', detail: 'The disk is full.' }), orderView({ state: 'expired', code: 'not_sent' }),
     ]
     cloud.view = askableView({ orders: { ready: true, from: [BEA], sent: [] } })
     const { data, summary } = await ask(plain, { op: 'orders' })
@@ -221,7 +222,9 @@ describe('what was asked', () => {
       expect.objectContaining({ order: `order:${ORDER}`, to: 'Tower', ref: 'spec:shop-api/7', what: 'Stop Spec #7 «Export»', state: 'refused', why: expect.stringContaining('no longer as you had seen it') }),
       expect.objectContaining({ from: 'Tower', ref: `mission:${MISSION}`, what: 'Write in the mission «Export»', says: 'Done' }),
       expect.objectContaining({ why: 'It was refused there. (A new reason)' }), expect.objectContaining({ what: 'Something this version does not know', ref: null }),
+      expect.objectContaining({ says: 'It failed', why: 'The disk is full.' }), expect.objectContaining({ says: 'It could not be sent, so nothing was asked' }),
     ])
+    expect(data.orders[5]).not.toHaveProperty('why')
     expect((await ask(plain, { op: 'orders', before: 'next-page' })).data.orders).toEqual([])
   })
   it('one of them comes with what a check found', async () => {

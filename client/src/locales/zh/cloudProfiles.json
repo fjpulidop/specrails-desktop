@@ -416,8 +416,9 @@
       "done": "已完成",
       "refused": "未执行",
       "failed": "失败",
-      "unknown": "Specrails 中途被关闭，不知道结果如何",
+      "unknown": "不知道结果如何：再次请求之前请先查看",
       "expired": "{{computer}} 当时不在线",
+      "notSent": "未能发送，因此没有提出任何请求",
       "cancelled": "已取消"
     },
     "why": {

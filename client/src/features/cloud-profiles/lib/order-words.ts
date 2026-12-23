@@ -29,15 +29,15 @@ export function orderWords(t: T, { kind, item, title }: Pick<OrderView, 'kind' |
   return t(`orders.kind.${kind}`, { item: (title ? t('item.titled', { name, title }) : name).trim() }).trim()
 }
 /** What it waits for, or how it ended. */
-export function orderStateWords(t: T, { state, direction, computer, expiresAt }: OrderView): string {
+export function orderStateWords(t: T, { state, code, direction, computer, expiresAt }: OrderView): string {
   const until = toDate(expiresAt)
-  return t(`orders.state.${state === 'running' && direction === 'in' ? 'runningHere' : state}`, { computer: computer.name || t('mission.other'), time: until ? new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(until) : '' })
+  return t(`orders.state.${code === 'not_sent' ? 'notSent' : state === 'running' && direction === 'in' ? 'runningHere' : state}`, { computer: computer.name || t('mission.other'), time: until ? new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(until) : '' })
 }
-/** Why it was not done; empty when it was, or nobody said. What is not a word of ours is said by the computer that refused it. */
+/** Why it was not done; empty when it was, or nobody said. What is not a word of ours is said by the computer that refused it, or where it broke. */
 export function orderWhyWords(t: T, { state, code, detail }: Pick<OrderView, 'state' | 'code' | 'detail'>): string {
-  if (state === 'done' || (!code && !detail)) return ''
-  const known = !!code && i18n.exists(`cloudProfiles:orders.why.${code}`), said = humanDetail(detail)
-  return `${t(known ? `orders.why.${code}` : 'orders.why.other')}${said ? ` (${said})` : ''}`
+  if (state === 'done' || code === 'not_sent' || (!code && !detail)) return ''
+  const said = humanDetail(detail) ?? '', why = code && i18n.exists(`cloudProfiles:orders.why.${code}`) ? t(`orders.why.${code}`) : state === 'refused' ? t('orders.why.other') : ''
+  return why && said ? `${why} (${said})` : why || said
 }
 
 /** It can still be taken back: it is not known to have begun. */

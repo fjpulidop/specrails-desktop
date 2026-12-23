@@ -53,14 +53,15 @@ export function orderWords(ctx: V2CallContext, { kind, item, title }: Pick<Order
 }
 /** How it ended, or what it waits for. */
 export function orderState(ctx: V2CallContext, order: OrderView): string {
-  const state = order.state === 'running' && order.direction === 'in' ? 'runningHere' : order.state
+  const state = order.code === 'not_sent' ? 'notSent' : order.state === 'running' && order.direction === 'in' ? 'runningHere' : order.state
   return ctx.v2.t(`cloud.order.state.${state}`, { computer: cloudName(order.computer.name, order.computer.id), time: minute(order.expiresAt) ?? '' })
 }
 /** Why it was not done. A code of a newer version, or of the app itself, is said as it is behind words of ours. */
 export function orderWhy(t: Translate, { state, code, detail }: Pick<OrderView, 'state' | 'code' | 'detail'>): string | undefined {
-  if (state === 'done' || (!code && !detail)) return undefined
-  const known = code && hasMessage(`cloud.order.why.${code}`), said = inLine(detail ?? (known ? '' : code ?? ''), 300)
-  return `${t(known ? `cloud.order.why.${code}` : 'cloud.order.why.other')}${said ? ` (${said})` : ''}`
+  if (state === 'done' || code === 'not_sent' || (!code && !detail)) return undefined
+  const known = code && hasMessage(`cloud.order.why.${code}`), said = inLine(detail ?? (known || state !== 'refused' ? '' : code ?? ''), 300)
+  const why = known ? t(`cloud.order.why.${code}`) : state === 'refused' ? t('cloud.order.why.other') : ''
+  return (why && said ? `${why} (${said})` : why || said) || undefined
 }
 
 export function cloudOrders(tools: CloudTools) {

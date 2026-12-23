@@ -416,8 +416,9 @@
       "done": "Done",
       "refused": "Not done",
       "failed": "It failed",
-      "unknown": "Nobody knows how it ended: Specrails was closed in the middle",
+      "unknown": "It is not known how it ended: look at it before asking again",
       "expired": "{{computer}} was not there",
+      "notSent": "It could not be sent, so nothing was asked",
       "cancelled": "Cancelled"
     },
     "why": {

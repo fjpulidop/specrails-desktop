@@ -416,8 +416,9 @@
       "done": "Feito",
       "refused": "Não se fez",
       "failed": "Falhou",
-      "unknown": "Não se sabe como acabou: o Specrails foi fechado a meio",
+      "unknown": "Não se sabe como acabou: verifique antes de voltar a pedir",
       "expired": "{{computer}} não estava",
+      "notSent": "Não foi possível enviá-lo, por isso não se pediu nada",
       "cancelled": "Cancelado"
     },
     "why": {
