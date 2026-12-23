@@ -28,6 +28,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
+import { useCloud } from '../features/cloud-profiles/hooks/useCloud'
+import { useShownProjects } from '../features/cloud-profiles/hooks/useShownProjects'
 import { usePlaceHistory } from '../hooks/usePlaceHistory'
 import { useInbox } from '../features/inbox/context/InboxContext'
 import { useUndo } from '../hooks/useUndo'
@@ -201,13 +203,17 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // CD6: a scope prefix (`#`, `@`, `/`, `f:`, `?`) turns into a chip; `search` then holds only the query.
   const [scope, setScope] = useState<SearchScope | null>(null)
   const [serverHits, setServerHits] = useState<ServerHits>({ query: '', hits: EMPTY_HITS })
-  const { projects, activeProjectId, setActiveProjectId } = useDesktop()
+  const { projects: allProjects, activeProjectId, setActiveProjectId } = useDesktop()
+  // Only the projects of the chosen profile are offered, and their missions.
+  const { projects, hidden: hiddenProjects } = useShownProjects()
+  const cloudProfiles = useCloud((cloud) => cloud.enabled)
   const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
   const { uiMode, setUiMode } = useUiMode()
   const {
-    conversations, selectConversation, open: openAgentPanel, startNewConversation,
+    conversations: allConversations, selectConversation, open: openAgentPanel, startNewConversation,
     unreadConversationIds, attentionConversationIds, attentionKinds, conversationsLoading,
   } = useAgentChat()
+  const conversations = useMemo(() => hiddenProjects.size ? allConversations.filter((c) => !hiddenProjects.has(c.pinned_project_id ?? '')) : allConversations, [allConversations, hiddenProjects])
   const streamingConversationIds = useStreamingConversationIds()
   const leftLabel = leftMode === 'pinned-open' ? t('palette.sidebar.hideLeft') : t('palette.sidebar.showLeft')
   const rightLabel = rightMode === 'pinned-open' ? t('palette.sidebar.hideRight') : t('palette.sidebar.showRight')
@@ -321,10 +327,11 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       return rows
     }
     const titleRows = matchMissionTitles(conversations, q, untitledMission)
-    return mergeMissionResults(titleRows, serverHits.query === q ? serverHits.hits : EMPTY_HITS)
-  }, [conversations, activeProjectId, parsedQuery.explicit, parsedQuery.text, scope, serverHits, untitledMission, jumpKeys])
+    const hits = serverHits.query === q ? serverHits.hits : EMPTY_HITS
+    return mergeMissionResults(titleRows, hiddenProjects.size ? hits.filter((hit) => !hiddenProjects.has(hit.conversation.pinned_project_id ?? '')) : hits)
+  }, [conversations, activeProjectId, parsedQuery.explicit, parsedQuery.text, scope, serverHits, untitledMission, jumpKeys, hiddenProjects])
 
-  const projectNameById = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
+  const projectNameById = useMemo(() => new Map(allProjects.map((p) => [p.id, p.name])), [allProjects])
 
   const handleSelectProject = useCallback((projectId: string) => {
     setActiveProjectId(projectId)
@@ -477,10 +484,10 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const scopes = availableScopes()
   const settingRows = useMemo<SettingsSearchRow[]>(() => {
     if (!open || commandMode) return []
-    if (scope === 'settings') return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: SCOPE_ROW_CAPS.settings })
-    if (scope === null) return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: UNSCOPED_SETTINGS_CAP, strongOnly: true })
+    if (scope === 'settings') return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: SCOPE_ROW_CAPS.settings, cloudProfiles })
+    if (scope === null) return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: UNSCOPED_SETTINGS_CAP, strongOnly: true, cloudProfiles })
     return []
-  }, [open, commandMode, scope, t, textQuery, hasProject])
+  }, [open, commandMode, scope, t, textQuery, hasProject, cloudProfiles])
   const remote = useScopedSearch({ scope, text: textQuery, open, projectId: activeProjectId, lang: i18n.language || 'en' })
 
   const handleSearchChange = (value: string) => {

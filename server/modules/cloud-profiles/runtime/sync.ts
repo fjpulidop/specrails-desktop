@@ -1,0 +1,417 @@
+/**
+ * Keeps the documents of this computer and the ones of a profile in step.
+ *
+ * A round is: bring what changed, merge it with what changed here, take the turns of what is being built here, publish, and
+ * give back the turns that are no longer needed. It is done again until nothing is left and what this computer did has come
+ * back in the feed. Rounds of one profile never overlap. What is in the files is in `documents.ts`; whose turn it is, in `turns.ts`.
+ *
+ * What makes it safe to stop anywhere:
+ * - Local files are written before the database remembers it. Doing it twice gives the same result, because merging again
+ *   what is already merged changes nothing.
+ * - A batch is written down before it is sent, and sent again with the same `changeId` until there is an answer.
+ * - Nothing of the person is overwritten: what collides is kept as a conflict (`domain/merge.ts`).
+ * - A server that goes back to a copy is noticed: by the tag of the last change known, and because what this computer did
+ *   or heard since then does not come back, or what comes in its place was not written over it. What was decided on what is
+ *   known is sent with it (`past`), so that a server that went back meanwhile does none of it.
+ */
+import { randomUUID } from 'crypto'
+import type { ProfileCipher } from '../domain/encryption'
+import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownership'
+import { FORMAT, LIMITS, documentName, parseDocumentName, type CloudNotice, type Json, type JsonObject, type LocalName, type SealedContent, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { sameContent } from '../domain/merge'
+import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
+import { createDocuments, inOrderOfNeed, isAnother, itemOf, messageOf, prefixOf, shortName, type Arrived } from './documents'
+import type { CloudStore, OutboxBatch, StoredDocument, Writes } from './store'
+import { createHolders, createTurns, isAboutSession } from './turns'
+
+export interface SyncDeps {
+  api: CloudApi
+  store: CloudStore
+  keys: CloudKeys
+  /** Throws when the project cannot be read now: nothing of it may then be taken for deleted. */
+  files: (projectId: string) => ProjectFiles
+  preferences: { read(): JsonObject; write(content: JsonObject): void }
+  /** Another computer took what was being built here: its agents must stop, and its checkouts are no longer in use. */
+  taken: (projectId: string, item: Buildable, computer: string) => void
+  /** This computer has just taken it from another one: what nobody is building any more waits for the person. It may be asked twice. */
+  tookOver: (projectId: string, item: Buildable, computer: string) => void
+  notice: (notice: CloudNotice) => void
+  computerName: (deviceId: string) => string
+  /** Who this computer was in the account before signing in again: what it was building is still its own. */
+  formerly?: () => string[]
+  now?: () => Date
+}
+export interface SyncStatus { /** Documents that are different here and could be sent. */ pending: number; /** The first thing that is wrong: of the whole profile, or of one of its projects or documents. */ problem?: SyncProblem }
+export type CloudSync = ReturnType<typeof createCloudSync>
+
+/** A profile with several computers writing at once settles in two or three. */
+const MAX_PASSES = 12
+/** What only a change can solve is also tried again by itself, this often. */
+const RETRY_MS = 60_000
+
+/** Specs or chains already under way here have a number the cloud uses for something else. */
+export class NumbersTaken extends Error { constructor(readonly names: string[]) { super(names.map(shortName).join(', ')); this.name = 'NumbersTaken' } }
+/** Another computer took it out of the cloud. */
+export class ProjectGone extends Error { constructor() { super('The project is no longer in the cloud'); this.name = 'ProjectGone' } }
+/** The whole profile has to wait. */
+class SyncStopped extends Error { constructor(readonly problem: SyncProblem) { super(`${problem.code}${problem.detail ? `: ${problem.detail}` : ''}`); this.name = 'SyncStopped' } }
+const wrong = (detail: string): SyncStopped => new SyncStopped({ code: 'server', detail })
+const isRewound = (error: unknown): boolean => error instanceof CloudRefusal && error.code === 'rewound'
+
+const comesFrom = (later: Writes, earlier: Writes): boolean => Object.entries(earlier).every(([device, mark]) => (later[device] ?? 0) >= mark)
+const together = (some: Writes, others: Writes): Writes => ({ ...some, ...Object.fromEntries(Object.entries(others).map(([device, mark]) => [device, Math.max(mark, some[device] ?? 0)])) })
+
+/** Everything that changed since a number, already open. */
+interface Feed { seq: number; tag: string | null; format: number; records: Arrived[]; claims: WireClaim[] }
+interface Outgoing { name: string; recordId: string; content: Json; stored: StoredDocument | undefined }
+interface Last { /** How everything here stood. */ standing: string; at: number; /** It did not finish. */ again: boolean; /** Something waits for a change. */ stuck: boolean; /** Everything waits: this is of the whole profile. */ problem?: SyncProblem }
+
+export function createCloudSync(deps: SyncDeps) {
+  const { api, store, keys } = deps
+  const now = deps.now ?? (() => new Date())
+  const queues = new Map<string, Promise<unknown>>()
+  const statuses = new Map<string, SyncStatus>()
+  const last = new Map<string, Last>()
+  const holders = createHolders(store, keys, deps.formerly ?? (() => []))
+  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere })
+  const { trouble, labelOf } = documents
+  /** What this computer knows of a profile, and decides on. */
+  const pastOf = (profileId: string): Past | undefined => { const known = store.profile(profileId); return known?.tag ? { since: known.seq, tag: known.tag } : undefined }
+  // A free turn is given whatever was known: everything is read again before anything starts with it.
+  const onPast: CloudApi = { ...api, takeover: (profileId, id, epoch) => api.takeover(profileId, id, epoch, pastOf(profileId)), release: (profileId, id, epoch) => api.release(profileId, id, epoch, pastOf(profileId)) }
+  const turns = createTurns({ ...deps, api: onPast, now, documents, holders, inOrder, settle: settleFor, again: profileId => { const before = last.get(profileId); if (before) before.again = true } })
+
+  /** One thing at a time for each profile; a failure does not stop what waits behind it. */
+  function inOrder<T>(profileId: string, work: () => Promise<T>): Promise<T> {
+    const next = (queues.get(profileId) ?? Promise.resolve()).then(work, work)
+    queues.set(profileId, next.catch(() => undefined))
+    return next
+  }
+
+  // ── Bringing changes ─────────────────────────────────────────────────────────────────────
+
+  async function openRecord(cipher: ProfileCipher, record: Awaited<ReturnType<CloudApi['changes']>>['records'][number]): Promise<Arrived> {
+    let sealed: SealedContent
+    try { sealed = JSON.parse(new TextDecoder().decode(await cipher.open(record.id, record.rev, Buffer.from(record.body, 'base64')))) as SealedContent }
+    catch { throw wrong('a record does not open') }
+    if (typeof sealed?.name !== 'string' || sealed.content === undefined || await cipher.id(sealed.name) !== record.id) throw wrong('a record is not what it says')
+    return { name: sealed.name, content: sealed.content, recordId: record.id, rev: record.rev, changedAt: record.changedAt, device: record.device, writes: sealed.writes ?? {} }
+  }
+  async function read(profileId: string, cipher: ProfileCipher, since: number, tag: string | null): Promise<Feed> {
+    const feed: Feed = { seq: since, tag, format: FORMAT, records: [], claims: [] }
+    for (let more = true, past: Past | undefined; more;) {
+      const page = await api.changes(profileId, feed.seq, feed.tag, past);
+      ({ more, past } = page)
+      if (page.seq < feed.seq || (more && page.seq === feed.seq)) throw wrong('the feed does not go on')
+      feed.records.push(...await Promise.all(page.records.map(record => openRecord(cipher, record))))
+      feed.claims.push(...page.claims)
+      Object.assign(feed, { seq: page.seq, tag: page.tag, format: page.format })
+    }
+    return feed
+  }
+  /** Its numbers are used again after going back to a copy, so what they are compared with is when each thing was written. */
+  function wentBack(profileId: string, { records, claims }: Feed): boolean {
+    const written = new Map(records.map(record => [record.recordId, record])), claimed = new Set(claims.map(claim => claim.id))
+    return records.some(record => { const before = store.documentByRecord(profileId, record.recordId); return !!before && (record.rev < before.rev || record.changedAt < before.changedAt || (record.rev === before.rev && record.changedAt !== before.changedAt) || (before.fresh && !comesFrom(record.writes, before.writes))) })
+      || store.freshDocuments(profileId).some(({ recordId, changedAt }) => (written.get(recordId)?.changedAt ?? -1) < changedAt)
+      || store.allClaims(profileId).some(claim => claim.fresh && !claimed.has(claim.id))
+  }
+
+  /** Everything there is until now. `again`: it already had to start from the beginning in this round. */
+  async function bring(profileId: string, cipher: ProfileCipher, again: { rewound: boolean }): Promise<void> {
+    const profile = store.profile(profileId)
+    if (!profile) throw new SyncStopped({ code: 'no_key' })
+    let feed: Feed | null = null
+    try { feed = await read(profileId, cipher, profile.seq, profile.tag) } catch (error) { if (!isRewound(error)) throw error }
+    // It does answer: a batch that is still on its way is one it breaks with.
+    store.clearOutbox(profileId)
+    if (feed && wentBack(profileId, feed)) feed = null
+    const rewound = !feed, whole = rewound || (profile.whole && profile.seq > 0)
+    if (rewound) {
+      if (again.rewound) throw wrong('it keeps going back')
+      again.rewound = true
+    }
+    if (!feed || whole) feed = await read(profileId, cipher, 0, null)
+    const { records, claims } = feed, writers = new Map(records.map(record => [record.recordId, record.device]))
+    // Who holds what first: it decides how the records are merged.
+    turns.heard(profileId, claims, { writer: id => { const device = writers.get(id); return device && !holders.isOurs(device) ? device : undefined } })
+    if (whole) { const claimed = new Set(claims.map(claim => claim.id)); turns.heard(profileId, store.allClaims(profileId).filter(claim => !claimed.has(claim.id)).map(({ id }) => ({ id, device: null, epoch: 0 }))) }
+    turns.tellLosses(profileId)
+    if (rewound) {
+      const there = new Set(records.map(record => record.recordId))
+      for (const document of store.documents(profileId)) if (!there.has(document.recordId)) store.saveDocument(profileId, { ...document, rev: 0, changedAt: 0, owed: true, fresh: true })
+    }
+    // Each record is finished before the next one, so that stopping here repeats at most the one it was on.
+    documents.expect(profileId, records)
+    for (const record of inOrderOfNeed(records, documents.takesAPlace)) receive(profileId, record, records, rewound)
+    store.transaction(() => {
+      store.saveProfile({ id: profileId, position: profile.position, format: feed.format })
+      store.setSeq(profileId, feed.seq, feed.tag)
+    })
+  }
+  function receive(profileId: string, arrived: Arrived, coming: readonly Arrived[], rewound: boolean): void {
+    const { rev, changedAt } = arrived, before = store.documentByRecord(profileId, arrived.recordId)
+    if (!before) return documents.arrive(profileId, arrived, coming, false)
+    // One this computer wrote or has already brought.
+    if (rev === before.rev && changedAt === before.changedAt) return
+    const record = { ...arrived, writes: together(before.writes, arrived.writes) }, { writes } = record
+    // What this computer knew is of another past: the server has just gone back, or it did before and did not have this any more.
+    const otherPast = rewound || before.rev === 0
+    // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.
+    if (otherPast && itemOf(parseDocumentName(record.name)?.local ?? 'meta') && before.content !== null && record.content !== null && isAnother(before.content, record.content)) return documents.arrive(profileId, record, coming, true)
+    // The same content, whatever its number: it is only noted. Not a chain whose numbers are now of other Specs.
+    if (sameContent(record.content, before.content) && !(otherPast && documents.wentWithItsSpec(profileId, record.name))) return store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: false, fresh: true })
+    // Written after the server went back, by a computer that did not know what this one did: they have nothing in common.
+    if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
+    // An older one than this computer knew. Where the files have the newer one, the older is the common ground, so what is here is published again.
+    const inFiles = before.applied && (!record.name.startsWith('trust/') || keys.trustDocuments().some(({ name }) => name === record.name))
+    // Where they do not, and another computer has its turn, it cannot be published again: it is as that one has it.
+    if (!inFiles && holders.elsewhere(profileId, arrived.recordId) !== null) return documents.arrive(profileId, record, coming, true)
+    store.saveDocument(profileId, { ...before, rev, changedAt, content: inFiles ? record.content : before.content, writes, owed: !inFiles, fresh: true })
+  }
+
+  // ── Publishing ───────────────────────────────────────────────────────────────────────────
+
+  /** What the cloud should have and does not. */
+  async function outgoing(profileId: string, cipher: ProfileCipher): Promise<Outgoing[]> {
+    const files = documents.readAll(profileId).filter(({ stored }) => !stored || stored.applied), names = new Set(files.map(document => document.name))
+    const all = [...files, ...store.owedDocuments(profileId).filter(document => !names.has(document.name)).map(stored => ({ name: stored.name, content: stored.content, stored }))]
+    const changed = all.filter(({ content, stored }) => stored ? stored.rev === 0 || stored.owed || !sameContent(content, stored.content) : content !== null)
+    return Promise.all(changed.map(async document => ({ ...document, recordId: document.stored?.recordId ?? await cipher.id(document.name) })))
+  }
+
+  /** By profile, the batch that the server broke with. */
+  const unsure = new Map<string, string>()
+  /**
+   * Sends what is written in the outbox. `again`: something has to be brought first, because the server knows more, went back to
+   * a copy or breaks with it. Anything else it says no to is its word for why. Until it is answered nothing is brought, so what
+   * is known is still what the batch was made on.
+   */
+  async function deliver(profileId: string, cipher: ProfileCipher): Promise<'done' | 'again' | CloudRefusal> {
+    const batch = store.outbox(profileId)
+    if (!batch) return 'done'
+    const records = await Promise.all(batch.documents.map(async ({ name, recordId, rev, content, claim, writes }) => ({
+      id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(JSON.stringify({ name, content, writes } satisfies SealedContent)))).toString('base64'),
+    })))
+    let changedAt: number
+    try { ({ changedAt } = await api.write(profileId, { changeId: batch.changeId, format: batch.format, past: pastOf(profileId), epochs: batch.epochs, records })) }
+    catch (error) {
+      if (!(error instanceof CloudRefusal) || isAboutSession(error) || error.code === 'not_found') throw error
+      if (error.status >= 500) {
+        // It may have written it before, so it is sent once more as it is. After that it only waits while the server answers nothing, or it would keep everything else from coming.
+        if (unsure.get(profileId) === batch.changeId) return 'again'
+        unsure.set(profileId, batch.changeId)
+        throw error
+      }
+      store.clearOutbox(profileId)
+      if (error.code === 'claimed') turns.heard(profileId, (error.details.claims ?? []) as WireClaim[])
+      return ['stale', 'claimed', 'format_mismatch', 'rewound'].includes(error.code) ? 'again' : error
+    }
+    store.transaction(() => {
+      for (const { name, recordId, rev, content, writes } of batch.documents) {
+        const place = parseDocumentName(name), before = store.document(profileId, name)
+        store.saveDocument(profileId, { ...before, name, recordId, rev: rev + 1, changedAt, content, applied: before ? before.applied : !place || !!store.project(place.cloudProjectId)?.projectId, owed: false, fresh: true, writes })
+      }
+      store.clearOutbox(profileId)
+    })
+    return 'done'
+  }
+
+  /** What could not be sent is noted, each with its own reason. False: something has to be brought first. */
+  async function publish(profileId: string, cipher: ProfileCipher): Promise<boolean> {
+    const { format } = store.profile(profileId)!, all = inOrderOfNeed(await outgoing(profileId, cipher)).filter(({ recordId }) => holders.elsewhere(profileId, recordId) === null), sizes = new Map<string, number>()
+    if (!all.length) return true
+    if (format > FORMAT) throw new SyncStopped({ code: 'format' })
+    const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }
+    const size = (name: string, content: Json, writes: Writes): number => Buffer.byteLength(JSON.stringify({ name, content, writes } satisfies SealedContent)) + 64
+    const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? size(name, stored.content, stored.writes) : 0)
+    type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
+    let full = false
+    /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
+    const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
+    const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
+      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }
+      return (specs ?? []).map(id => documentName(place!.cloudProjectId, `spec/${id}`)).filter(spec => unknownThere.has(spec) && !store.recordOf(profileId, spec)?.rev)
+    }
+    /** What a batch is refused for is of some of it: it is sent by halves until it is known of which. */
+    const send = async (asked: Ready[]): Promise<boolean> => {
+      const going = new Set(asked.map(({ name }) => name)), batch = asked.filter(document => waitsFor(document).every(name => going.has(name)))
+      if (!batch.length) return true
+      if (full && batch.length === 1 && growth(batch[0]!) > 0) { trouble(profileId).set(batch[0]!.name, { code: 'full', detail: labelOf(batch[0]!.name) }); return true }
+      const epochs: Record<string, number> = {}
+      for (const { claim } of batch) { const epoch = claim ? holders.epochOf(profileId, claim) : undefined; if (claim && epoch !== undefined) epochs[claim] = epoch }
+      store.saveOutbox(profileId, { changeId: randomUUID(), format, epochs, documents: batch.map(({ stored: _, ...document }) => document) })
+      const answer = await deliver(profileId, cipher)
+      if (!(answer instanceof CloudRefusal)) return answer === 'done'
+      if (batch.length === 1) {
+        full ||= answer.code === 'profile_full'
+        trouble(profileId).set(batch[0]!.name, answer.code === 'profile_full' ? { code: 'full', detail: labelOf(batch[0]!.name) } : { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
+        return true
+      }
+      // What makes the profile smaller, or grow less, fits first, and a chain goes after the Specs it waits for.
+      const sorted = answer.code === 'profile_full' ? [...batch].sort((a, b) => Number(waitsFor(a).length > 0) - Number(waitsFor(b).length > 0) || growth(a) - growth(b)) : batch, half = Math.ceil(sorted.length / 2)
+      return await send(sorted.slice(0, half)) && await send(sorted.slice(half))
+    }
+    let batch: Ready[] = [], bytes = 0
+    for (const { name, recordId, content: own, stored } of all) {
+      const place = parseDocumentName(name)
+      // The identity of a Spec is given the first time it is published.
+      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = size(name, content, writes)
+      sizes.set(name, weight)
+      if (weight > LIMITS.recordBytes) { trouble(profileId).set(name, { code: 'too_large', detail: labelOf(name) }); continue }
+      if (batch.length && (batch.length >= LIMITS.batchRecords || bytes + weight > LIMITS.batchBytes)) { if (!await send(batch)) return false; batch = []; bytes = 0 }
+      batch.push({ name, recordId, rev: stored?.rev ?? 0, content, claim: place && itemOf(place.local) ? recordId : null, writes, stored }); bytes += weight
+    }
+    return !batch.length || await send(batch)
+  }
+
+  // ── A round ──────────────────────────────────────────────────────────────────────────────
+
+  async function round(profileId: string): Promise<Last> {
+    const cipher = await keys.cipher(profileId), again = { rewound: false }, at = now().getTime()
+    if (!cipher || !keys.deviceId()) throw new SyncStopped({ code: 'no_key' })
+    trouble(profileId).clear()
+    // What was already on its way goes first: until its answer is known, nothing can be compared.
+    await deliver(profileId, cipher)
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      await bring(profileId, cipher, again)
+      const standing = await act(profileId, cipher).catch(error => { if (isRewound(error)) return null; throw error })
+      if (standing !== null) return { standing, at, again: false, stuck: trouble(profileId).size > 0 }
+    }
+    throw wrong('it keeps changing')
+  }
+  /** Everything there is has been brought: what follows from it. How everything here stood, or null when something has to be brought again. */
+  async function act(profileId: string, cipher: ProfileCipher): Promise<string | null> {
+    await turns.takeBack(profileId)
+    await documents.catchUp(profileId)
+    if (await turns.finishTaking(profileId)) return null
+    documents.forgetGone(profileId)
+    documents.tidy(profileId)
+    const standing = documents.standing(profileId)
+    if (!await turns.claimUnderWay(profileId, cipher) || !await publish(profileId, cipher)) return null
+    const unsent = await outgoing(profileId, cipher)
+    statuses.set(profileId, { pending: unsent.length })
+    // Once more, to see it come back. A turn is given back only then: what was done with it is in what is known.
+    if (store.hasFresh(profileId)) return null
+    await turns.giveBack(profileId, new Set(unsent.map(document => document.name)))
+    return store.hasFresh(profileId) ? null : standing
+  }
+  /** Never throws for what is a state of the profile; does for the network and the session, which are everyone's. */
+  async function settle(profileId: string): Promise<SyncStatus> {
+    try {
+      last.set(profileId, await round(profileId))
+      store.setSynced(profileId, now().toISOString())
+    } catch (error) {
+      last.delete(profileId)
+      if (isAboutSession(error)) throw error
+      const problem: SyncProblem = error instanceof SyncStopped ? error.problem : error instanceof CloudRefusal ? { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
+      last.set(profileId, { standing: '', at: now().getTime(), again: problem.code !== 'format', stuck: true, problem })
+      await count(profileId).catch(() => undefined)
+    }
+    const problem = last.get(profileId)?.problem ?? [...trouble(profileId).values()][0], status = { pending: statuses.get(profileId)?.pending ?? 0, ...(problem ? { problem } : {}) }
+    statuses.set(profileId, status)
+    return status
+  }
+  async function count(profileId: string): Promise<void> {
+    const cipher = await keys.cipher(profileId)
+    if (cipher) statuses.set(profileId, { ...statuses.get(profileId), pending: (await outgoing(profileId, cipher)).length })
+  }
+
+  /** What stops a project, or one document of it, from being in step: its own, or the whole profile's. What is wrong with others does not matter. */
+  function problemOf(profileId: string, cloudProjectId?: string, local?: LocalName): SyncProblem | undefined {
+    const before = last.get(profileId)
+    if (!before || before.problem) return before?.problem ?? { code: 'server', detail: 'it has not been asked yet' }
+    return cloudProjectId === undefined ? undefined : trouble(profileId).get(cloudProjectId) ?? (local === undefined ? undefined : trouble(profileId).get(documentName(cloudProjectId, local)))
+  }
+  async function settleFor(profileId: string, cloudProjectId: string, local?: LocalName): Promise<void> {
+    await settle(profileId)
+    const problem = problemOf(profileId, cloudProjectId, local)
+    if (problem) throw new OwnershipError('cloud-not-ready', `This project is not in step with its profile (${problem.code}${problem.detail ? `: ${problem.detail}` : ''}).`)
+  }
+
+  return {
+    ...turns.ownership,
+    /** Brings and publishes everything of a profile. */
+    sync: (profileId: string): Promise<SyncStatus> => inOrder(profileId, () => settle(profileId)),
+    /** The same, and says what stops this project, or this document of it, from being in step. Undefined: nothing. */
+    upToDate: (profileId: string, cloudProjectId?: string, local?: LocalName): Promise<SyncProblem | undefined> => inOrder(profileId, async () => { await settle(profileId); return problemOf(profileId, cloudProjectId, local) }),
+    problemOf,
+    /** Whether a round has anything to do, given where the server says the profile is. */
+    needsRound(profileId: string, there: { seq: number; tag: string | null }): boolean {
+      const profile = store.profile(profileId), before = last.get(profileId)
+      if (!profile || !before || before.again || profile.whole || profile.seq !== there.seq || profile.tag !== there.tag || store.outbox(profileId) || store.hasFresh(profileId)) return true
+      return (before.standing !== '' && before.standing !== documents.standing(profileId)) || (before.stuck && Math.abs(now().getTime() - before.at) >= RETRY_MS)
+    },
+    status: (profileId: string): SyncStatus | undefined => statuses.get(profileId),
+    /** Without a connection: how much is waiting for one. */
+    measure: (profileId: string): Promise<void> => inOrder(profileId, async () => { if (last.get(profileId)?.standing !== documents.standing(profileId)) await count(profileId) }),
+    /** This computer signed in again, as another one: whom to trust is in what it already had, and everything is read from the beginning. */
+    signedInAgain(): void {
+      for (const profile of store.profiles()) {
+        store.readWhole(profile.id)
+        for (const { name, content } of store.documents(profile.id, 'trust/')) if (content !== null) keys.learnTrust(name, content)
+      }
+    },
+    /** Runs `work` when no round of the profile is running. */
+    alone: <T>(profileId: string, work: () => Promise<T> | T): Promise<T> => inOrder(profileId, async () => work()),
+
+    /** A project of this computer becomes one that was already in the cloud: everything the cloud has of it is merged into its files. */
+    async open(cloudProjectId: string, projectId: string): Promise<SyncStatus> {
+      const profileId = store.project(cloudProjectId)?.profileId
+      if (!profileId) throw new ProjectGone()
+      return inOrder(profileId, async () => {
+        const project = store.project(cloudProjectId), prefix = prefixOf(cloudProjectId)
+        if (!project) throw new ProjectGone()
+        const source = deps.files(projectId)
+        store.transaction(() => { store.unapply(profileId, prefix); store.saveProject({ id: cloudProjectId, profileId, projectId }) })
+        try {
+          // Which repository is which comes first: everything else names them.
+          const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content
+          if (meta) source.write('meta', meta)
+          // Before touching anything else: what is already under way here cannot take another number.
+          const taken = store.documents(profileId, prefix).flatMap(({ name, content }) => {
+            const { local } = parseDocumentName(name)!, mine = itemOf(local) ? source.readOne(local, () => undefined) : undefined
+            return mine !== undefined && isAnother(mine, content) && !source.canRename(local) ? [local] : []
+          })
+          if (taken.length) throw new NumbersTaken(taken)
+        } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }
+        return settle(profileId)
+      })
+    },
+    /** Takes a project out of the cloud, for every computer. Its files stay in each of them, as a local project. What cannot be done now, the rounds finish. */
+    async erase(cloudProjectId: string): Promise<void> {
+      const profileId = store.project(cloudProjectId)?.profileId
+      if (!profileId) return
+      await inOrder(profileId, async () => {
+        await settleFor(profileId, cloudProjectId)
+        // Somebody else did it meanwhile.
+        if (!store.project(cloudProjectId)) return
+        const prefix = prefixOf(cloudProjectId), holder = store.claims(profileId).map(claim => store.nameOf(profileId, claim.id)?.startsWith(prefix) ? holders.elsewhere(profileId, claim.id) : null).find(device => device !== null)
+        if (holder) { const computer = deps.computerName(holder); throw new OwnershipError('built-elsewhere', `${computer || 'Another computer'} is building something of this project.`, [computer]) }
+        store.transaction(() => {
+          store.unapply(profileId, prefix)
+          for (const document of store.documents(profileId, prefix)) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, owed: true })
+          store.forgetProject(cloudProjectId)
+        })
+        await settle(profileId)
+      })
+    },
+    /** Everything known is about to be forgotten: all that is open here goes on as local projects. */
+    letGo(): void { for (const project of store.projects()) documents.letGo(project) },
+    /** Here it goes on as a local project; the cloud and the other computers keep it. What it is building stays its own until another one takes it. */
+    async leave(cloudProjectId: string): Promise<void> {
+      const profileId = store.project(cloudProjectId)?.profileId
+      if (profileId) await inOrder(profileId, async () => {
+        const project = store.project(cloudProjectId), prefix = prefixOf(cloudProjectId)
+        if (!project) return
+        documents.letGo(project)
+        store.transaction(() => {
+          if (store.documents(profileId, prefix).length) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); store.unapply(profileId, prefix); return }
+          // Nothing of it ever got to the cloud, so there is nothing to keep there.
+          if (store.outbox(profileId)?.documents.some(({ name }) => name.startsWith(prefix))) store.clearOutbox(profileId)
+          store.forgetProject(cloudProjectId)
+        })
+      })
+    },
+  }
+}

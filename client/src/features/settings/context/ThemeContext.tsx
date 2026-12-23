@@ -13,6 +13,7 @@ import {
 } from '../lib/themes'
 import { getActiveTheme } from '../lib/theme-palette'
 import { getDesktopToken } from '../../../lib/auth'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
 
 /**
  * Build headers including the app auth token. Defense-in-depth: the global
@@ -116,36 +117,39 @@ export function ThemeProvider({ children, endpoint = '/api/theme' }: ThemeProvid
   const [isUpdating, setIsUpdating] = useState(false)
   const reconciledOnMount = useRef(false)
   const chosenHere = useRef(false)
+  const mounted = useRef(true)
 
-  // On mount: reconcile against server. If server differs from boot value,
-  // adopt server (cross-device source of truth) and refresh localStorage.
-  useEffect(() => {
-    if (reconciledOnMount.current) return
-    reconciledOnMount.current = true
-    let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch(endpoint, { headers: authedHeaders() })
-        if (!res.ok) return
-        const data = (await res.json()) as { theme?: unknown }
-        // A theme picked while the answer was on its way wins over it.
-        if (cancelled || chosenHere.current) return
-        const serverPreference = normalizePreference(data.theme)
-        if (serverPreference && serverPreference !== preference) {
-          applyPreference(serverPreference)
-          setPreference(serverPreference)
-        }
-        if (serverPreference) persistToLocalStorage(serverPreference)
-      } catch {
-        // Server unreachable — keep boot value. No throw, no toast: this is
-        // a best-effort reconcile, not a blocking operation.
-      }
-    })()
-    return () => { cancelled = true }
-  // Only run once on mount; preference is read inside the effect via closure
-  // but we deliberately don't re-fire on its changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // The server's choice is the one every window shows. A theme picked here while the
+  // answer was on its way wins over it.
+  const adoptServerChoice = useCallback(async (): Promise<void> => {
+    chosenHere.current = false
+    try {
+      const res = await fetch(endpoint, { headers: authedHeaders() })
+      if (!res.ok) return
+      const data = (await res.json()) as { theme?: unknown }
+      if (!mounted.current || chosenHere.current) return
+      const serverPreference = normalizePreference(data.theme)
+      if (!serverPreference) return
+      applyPreference(serverPreference)
+      setPreference(serverPreference)
+      persistToLocalStorage(serverPreference)
+    } catch {
+      // Server unreachable — keep boot value. No throw, no toast: this is
+      // a best-effort reconcile, not a blocking operation.
+    }
   }, [endpoint])
+
+  useEffect(() => {
+    mounted.current = true
+    if (!reconciledOnMount.current) {
+      reconciledOnMount.current = true
+      void adoptServerChoice()
+    }
+    return () => { mounted.current = false }
+  }, [adoptServerChoice])
+
+  // It was changed on another computer of the same person.
+  useDesktopMessage('desktop.settings_changed', () => { void adoptServerChoice() })
 
   // Another window (a native Settings window, another tab) changed the theme:
   // adopt it without persisting again.

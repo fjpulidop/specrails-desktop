@@ -154,7 +154,7 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(MOBILE_MCP_ACTIONS.specrails_missions.has('branch')).toBe(true)
     // A mission waiting for its provider's network: continue now, pause, wait again or stop waiting from its card.
     expect(MOBILE_MCP_ACTIONS.specrails_missions.has('network_wait')).toBe(true)
-    expect([...MOBILE_MCP_ACTIONS.specrails_projects].sort()).toEqual(['get', 'list', 'repositories'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_projects].sort()).toEqual(['get', 'list', 'profiles', 'repositories'])
     // A mission's processes only: no terminals, browser, updates or worktrees from the phone.
     expect([...MOBILE_MCP_ACTIONS.specrails_system]).toEqual(['background', 'continuity'])
     // Every listed action exists in the catalog the phone is served.
@@ -241,6 +241,35 @@ describe('phone-only argument guards', () => {
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'mobile'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['guardrails'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1' })).toMatch(/Project settings only/)
+  })
+})
+
+describe('cloud profiles from a phone', () => {
+  it('reads them, syncs and takes a Spec over; who gets in, the code and what goes in or out stay on Desktop', async () => {
+    const { mobileArgumentRefusal } = await import('./mobile-mcp')
+    const profiles = (options?: unknown) => mobileArgumentRefusal('specrails_projects', 'profiles', { action: 'profiles', ...(options === undefined ? {} : { options }) })
+    for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
+    for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
+    expect(mobileArgumentRefusal('specrails_projects', 'list', {})).toBeNull()
+  })
+
+  it('a limited device takes over in its own projects, and is not shown the others', async () => {
+    _resetAclColumnCacheForTests()
+    const db = initDesktopDb(':memory:')
+    const deviceId = createDevice(db, { name: 'Phone', platform: 'ios', tokenHash: hashToken('tok'), certFingerprint: 'fp' }).id
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db')").run()
+    const calls: Array<Record<string, unknown>> = []
+    const app = express()
+    app.use(express.json())
+    app.use(createMobileRouter({ db, currentFingerprint: () => 'fp', mcpCall: () => async (_id, _tool, args) => { calls.push(args); return { content: [], structuredContent: { v: 2, ok: true, summary: '', data: {} } } } }))
+    const post = (body: Record<string, unknown>) => request(app).post('/v1/mcp/specrails_projects').set('Authorization', 'Bearer tok').send({ action: 'profiles', ...body })
+    expect((await post({})).status).toBe(200)
+    setAllowedProjects(db, deviceId, ['p1'])
+    for (const body of [{}, { project: 'shop' }, { project: 'shop', options: { op: 'sync' } }]) expect((await post(body)).body.error).toBe('project_not_allowed')
+    expect((await post({ ref: 'spec:shop/7', options: { op: 'take_over' } })).status).toBe(200)
+    expect((await post({ ref: 'spec:blog/7', options: { op: 'take_over' } })).body.error).toBe('project_not_allowed')
+    expect((await post({ options: { op: 'take_over' } })).body.error).toBe('project_required')
+    expect(calls).toHaveLength(2)
   })
 })
 

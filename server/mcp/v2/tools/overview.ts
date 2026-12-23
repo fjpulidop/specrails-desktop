@@ -7,11 +7,12 @@ import { specStatusWord } from '../core/lang'
 import { untrusted } from '../core/untrusted'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { collectBoard } from '../core/board'
+import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject } from '../core/cloud'
 import { apiCall, McpApiError } from '../../tools/types'
 import { getProjectRepositories } from '../../../project-repositories'
 import type { ProviderQuotaView } from '../../../modules/provider-quota/domain'
 import { applyInboxDismissals } from '../../../mobile/mobile-inbox'
-import { compareUrgency, inboxItemState, inboxRefOf, itemScope, leanItem, readInbox, ITEM_UNTRUSTED, LEAN_UNTRUSTED } from './inbox'
+import { compareUrgency, inboxElsewhere, inboxItemState, inboxRefOf, itemScope, leanItem, readInbox, ITEM_UNTRUSTED, LEAN_UNTRUSTED } from './inbox'
 
 /**
  * `specrails_overview`: "what is going on" in one call, from the app's own
@@ -47,8 +48,8 @@ async function read<T>(ctx: V2CallContext, path: string, optional404 = false): P
 
 const minutes = (ms: unknown): number | null => typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms / 60_000) : null
 
-/** A Spec on a rail, as a line: where it stands, how far its proofs are, time and spend against its limit. */
-function railLine(rail: Row, slug: string, detail: boolean): Row {
+/** A Spec on a rail, as a line: where it stands, how far its proofs are, time and spend against its limit; and the other computer that has it, if any. */
+function railLine(ctx: V2CallContext, rail: Row, slug: string, detail: boolean, cloud: CloudProject): Row {
   const criteria = record(rail.criteria), limit = record(rail.limit), stop = record(rail.stop)
   return {
     ref: formatRef('spec', Number(rail.id), slug),
@@ -57,6 +58,7 @@ function railLine(rail: Row, slug: string, detail: boolean): Row {
     status: statusFromSpecState(rail.standing === 'stopped' ? 'stopped' : rail.standing === 'delivered' || rail.standing === 'watching-ci' ? 'delivered' : 'building', String(rail.standing ?? '')),
     proven: `${Number(criteria.proven ?? 0)}/${Number(criteria.total ?? 0)}`,
     ...(typeof stop.rule === 'string' ? { stopped: { rule: stop.rule, reason: stop.reason } } : {}),
+    ...elsewhereHold(ctx, cloud.spec(Number(rail.id))),
     ...(detail ? {
       workedMin: minutes(rail.workedMs), ...(typeof rail.spentUsd === 'number' ? { spentUsd: Math.round(rail.spentUsd * 100) / 100 } : {}),
       limit: { minutes: limit.minutes ?? null, spendUsd: limit.spendUsd ?? null },
@@ -66,7 +68,7 @@ function railLine(rail: Row, slug: string, detail: boolean): Row {
   }
 }
 
-function chainLine(chain: Row, slug: string, detail: boolean): Row {
+function chainLine(ctx: V2CallContext, chain: Row, slug: string, detail: boolean, cloud: CloudProject): Row {
   const members = rowsOf(chain.members)
   return {
     ref: formatRef('chain', String(chain.id), slug), name: chain.name, standing: chain.standing,
@@ -74,6 +76,7 @@ function chainLine(chain: Row, slug: string, detail: boolean): Row {
     progress: `${Number(chain.done ?? 0)}/${Number(chain.total ?? members.length)}`,
     ...(typeof chain.current === 'number' ? { current: formatRef('spec', chain.current, slug) } : {}),
     ...(typeof chain.heldReason === 'string' ? { heldReason: chain.heldReason } : {}),
+    ...elsewhereHold(ctx, cloud.chain(String(chain.id))),
     ...(detail ? { specs: members.map((member) => ({ ref: formatRef('spec', Number(member.id), slug), title: member.title, state: member.state })) } : {}),
   }
 }
@@ -105,10 +108,11 @@ async function appOverview(ctx: V2CallContext) {
   const attention = applyInboxDismissals(ctx.desktopDb, inbox.ok ? inbox.value.items : []).visible.sort(compareUrgency)
   // The summary names the most urgent few (and `next` acts on them); specrails_inbox(list) pages the rest.
   const shownItems = attention.slice(0, detail ? limit : NEEDS_YOU_SUMMARY)
-  const states = new Map(shownItems.map((item) => [item.id, inboxItemState(ctx, item, scope.slugOf(item.projectId))]))
+  const cloud = await cloudOf(ctx), elsewhere = await inboxElsewhere(ctx, shownItems)
+  const states = new Map(shownItems.map((item) => [item.id, inboxItemState(ctx, item, scope.slugOf(item.projectId), elsewhere(item))]))
   const needsYou = shownItems.map((item) => leanItem(item, scope.slugOf(item.projectId), states.get(item.id)!))
 
-  const rails = railReads.flatMap((source, index) => source.ok ? rowsOf(source.value.rails).map((rail) => ({ rail, slug: projects[index].slug })) : [])
+  const rails = railReads.flatMap((source, index) => source.ok ? rowsOf(source.value.rails).map((rail) => ({ rail, slug: projects[index].slug, projectId: projects[index].id })) : [])
   const building = rails.filter(({ rail }) => AT_WORK.has(String(rail.standing)))
   const delivered = rails.filter(({ rail }) => rail.standing === 'delivered')
   const turns = turnsRead.ok ? rowsOf(turnsRead.value.turns) : []
@@ -131,15 +135,20 @@ async function appOverview(ctx: V2CallContext) {
   }
   if (attention.length > shownItems.length) next.push({ label: ctx.v2.t('overview.next.inbox'), call: { tool: 'specrails_inbox', args: { action: 'list' } } })
   const buildingRefs: Ref[] = building.slice(0, 10).map(({ rail, slug }) => formatRef('spec', Number(rail.id), slug))
+  // Changes of two computers that collided, or a computer that asks to be let in: both are the person's to answer.
+  const { conflicts, computers } = cloud.waiting
+  if (conflicts || computers) next.push({ label: ctx.v2.t('overview.next.cloud'), call: { tool: 'specrails_projects', args: { action: 'profiles' } } })
   if (!attention.length && buildingRefs.length) next.push({ label: ctx.v2.t('overview.next.wait'), call: { tool: 'specrails_wait', args: { action: 'until', refs: buildingRefs, for: 'settled' } } })
   if (!next.length) next.push({ label: ctx.v2.t('overview.next.projects'), call: { tool: 'specrails_projects', args: { action: 'list' } } })
 
+  const line = async ({ rail, slug, projectId }: (typeof rails)[number]): Promise<Row> => railLine(ctx, rail, slug, detail, await cloud.project(projectId))
   const data: Row = {
     mood,
     counts: { needsYou: attention.length, building: building.length, delivered: delivered.length, projects: ctx.v2.projects().length, missionsRunning: turns.length },
     needsYou,
-    building: building.slice(0, limit).map(({ rail, slug }) => railLine(rail, slug, detail)),
-    delivered: delivered.slice(0, limit).map(({ rail, slug }) => railLine(rail, slug, detail)),
+    building: await Promise.all(building.slice(0, limit).map(line)),
+    delivered: await Promise.all(delivered.slice(0, limit).map(line)),
+    ...(conflicts || computers ? { cloud: { ...(conflicts ? { conflicts } : {}), ...(computers ? { computersToLetIn: computers } : {}) } } : {}),
     spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(limitsReached.length ? { limitsReached } : {}) },
     ...(quota.length ? { quota } : {}),
     ...(turns.length ? { missions: turns.slice(0, limit).map((turn) => formatRef('mission', String(turn.conversationId))) } : {}),
@@ -158,7 +167,7 @@ async function appOverview(ctx: V2CallContext) {
   return result(data, {
     summary,
     ...(warnings.length ? { warnings } : {}),
-    untrusted: untrusted(...(detail ? ITEM_UNTRUSTED : LEAN_UNTRUSTED).map((field) => `/data/needsYou/*/${field}`), '/data/building/*/title', '/data/building/*/stopped/reason', '/data/delivered/*/title', '/data/next/*/label', '/summary'),
+    untrusted: untrusted(...(detail ? ITEM_UNTRUSTED : LEAN_UNTRUSTED).map((field) => `/data/needsYou/*/${field}`), '/data/building/*/title', '/data/building/*/stopped/reason', '/data/delivered/*/title', '/data/next/*/label', '/summary', ...(rails.some(({ projectId }) => cloud.profileOf(projectId)) ? ['/data/building/*/hold/reason', '/data/delivered/*/hold/reason'] : [])),
   })
 }
 
@@ -171,14 +180,15 @@ async function projectOverview(ctx: V2CallContext, args: Row) {
   const detail = ctx.v2.view === 'detail'
   const sections = resolveFields(args, SECTIONS)
   const board = await collectBoard(ctx, row, { perColumn: detail && sections.includes('columns') ? 5 : 0 })
+  const cloud = await (await cloudOf(ctx)).project(row.id, board.chains)
   const slug = row.slug
   const warnings = Object.entries(board.sources).filter(([, status]) => status !== 'ok').map(([name, status]) => `partial: ${name} unavailable (${status})`)
   const data: Row = {
-    project: formatRef('project', slug),
+    project: formatRef('project', slug), ...profileField(cloud.profile),
     specs: { total: board.total, columns: Object.fromEntries(board.columns.filter((column) => column.count > 0).map((column) => [column.status, column.count])) },
-    rails: board.rails.map((rail) => railLine(rail, slug, detail)),
+    rails: board.rails.map((rail) => railLine(ctx, rail, slug, detail, cloud)),
     ...(board.capacity !== null ? { capacity: board.capacity } : {}),
-    chains: board.chains.filter((chain) => chain.standing !== 'done').map((chain) => chainLine(chain, slug, detail)),
+    chains: board.chains.filter((chain) => chain.standing !== 'done').map((chain) => chainLine(ctx, chain, slug, detail, cloud)),
   }
   if (detail && sections.includes('columns')) {
     data.top = Object.fromEntries(board.columns.filter((column) => column.top.length).map((column) => [column.status, column.top.map((spec) => ({ ref: formatRef('spec', String(spec.id), slug), title: spec.title, ...(spec.priority ? { priority: spec.priority } : {}) }))]))
@@ -196,7 +206,7 @@ async function projectOverview(ctx: V2CallContext, args: Row) {
     }),
     refs: { project: formatRef('project', slug) },
     ...(warnings.length ? { warnings } : {}),
-    untrusted: untrusted('/data/top/*/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', '/data/chains/*/specs/*/title'),
+    untrusted: untrusted('/data/top/*/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', '/data/chains/*/specs/*/title', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
   })
 }
 
@@ -215,19 +225,20 @@ async function contextOverview(ctx: V2CallContext, args: Row) {
     read<Row>(ctx, `${base}/tickets?${new URLSearchParams({ limit: String(limit) }).toString()}`),
     read<Row>(ctx, `${base}/git`),
   ])
+  const cloud = await (await cloudOf(ctx)).project(row.id, board.chains)
   const unavailable = [...Object.entries(board.sources).filter(([, status]) => status !== 'ok').map(([name]) => name), ...(!backlog.ok ? ['backlog'] : []), ...(!git.ok ? ['git'] : [])]
   const tickets = backlog.ok ? rowsOf(backlog.value.tickets) : []
   const gitState = git.ok ? git.value : {}
   const data: Row = {
-    project: formatRef('project', slug),
+    project: formatRef('project', slug), ...profileField(cloud.profile),
     providers: row.providers,
     repositories: repositories.slice(0, limit).map((repository) => ({ id: repository.id, name: repository.name, ...(repository.isPrimary ? { primary: true } : {}) })),
     backlog: {
       total: backlog.ok ? backlog.value.total ?? tickets.length : null, statusCounts: backlog.ok ? backlog.value.statusCounts ?? null : null,
       recent: tickets.slice(0, limit).map((spec) => ({ ref: formatRef('spec', String(spec.id), slug), title: spec.title, status: spec.status })),
     },
-    rails: board.rails.map((rail) => railLine(rail, slug, detail)),
-    chains: board.chains.filter((chain) => chain.standing !== 'done').map((chain) => chainLine(chain, slug, false)),
+    rails: board.rails.map((rail) => railLine(ctx, rail, slug, detail, cloud)),
+    chains: board.chains.filter((chain) => chain.standing !== 'done').map((chain) => chainLine(ctx, chain, slug, false, cloud)),
     git: { branch: gitState.branch ?? null, dirty: gitState.dirty ?? null, worktrees: Array.isArray(gitState.worktrees) ? gitState.worktrees.length : null },
     ...(unavailable.length ? { unavailable } : {}),
     consistency: 'Live reads are not one snapshot: recheck what matters before changing it; unavailable does not mean empty.',
@@ -235,7 +246,7 @@ async function contextOverview(ctx: V2CallContext, args: Row) {
   return result(data, {
     summary: ctx.v2.t('overview.summary.context', { name: row.name, specs: Number(record(data.backlog).total ?? 0), rails: board.rails.length, branch: String(gitState.branch ?? '—'), dirty: gitState.dirty === true ? ctx.v2.t('overview.summary.context_dirty') : '' }),
     refs: { project: formatRef('project', slug) },
-    untrusted: untrusted('/data/backlog/recent/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason'),
+    untrusted: untrusted('/data/backlog/recent/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
   })
 }
 

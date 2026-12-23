@@ -14,5 +14,6 @@
   "summary.building": "{{count}} being built",
   "summary.delivered": "{{count}} delivered",
   "summary.project_stopped": ", {{count}} stopped",
-  "summary.project_chains": "; {{count}} chains"
+  "summary.project_chains": "; {{count}} chains",
+  "next.cloud": "Decide what waits in the cloud profiles"
 }

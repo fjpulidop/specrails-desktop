@@ -12,6 +12,8 @@ import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import * as pureModel from './modules/harness/runtime/pure-model'
 
 // Chains of Specs over HTTP: the person's routes.
@@ -187,5 +189,36 @@ describe('chains of Specs', () => {
     expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: null })
     expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
     expect((await request(app).get(`${api}/tickets/${first}/record`)).body.record.state).toBe('saved')
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); bindProjectOwnership(() => ownership) })
+  afterEach(() => { bindProjectOwnership(null) })
+
+  it('launches a chain once it has the turn on all of it, and gives the turn back when it cannot be launched', async () => {
+    const saved = await spec('Export'), intent = await spec('Import', false)
+    const { id } = (await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [saved, intent] })).body.chain
+    ownership.asked = []
+    const refused = await request(app).post(`${api}/spec-chains/${id}/launch`)
+    expect([refused.status, refused.body.error]).toEqual([409, 'not-saved'])
+    expect(ownership.asked).toEqual(['claim K1', 'abandon K1'])
+    expect((await request(app).post(`${api}/spec-chains/K9/launch`)).status).toBe(404)
+    await request(app).put(`${api}/spec-chains/${id}`).send({ specs: [saved] })
+    ownership.asked = []
+    expect((await request(app).post(`${api}/spec-chains/${id}/launch`)).body.chain.state).toBe('running')
+    expect(ownership.asked).toEqual(['claim K1', 'publish'])
+  })
+
+  it('refuses every change of a chain another computer builds, and lists it as ever', async () => {
+    const saved = await spec('Export')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [saved] })
+    ownership.away.set('K1', 'MacBook')
+    const refusal = [409, { error: 'built-elsewhere', detail: 'Chain K1 is being built on MacBook: here it can only be read.', details: ['MacBook'] }]
+    for (const act of ['launch', 'hold', 'discard', 'auto-check']) { const answer = await request(app).post(`${api}/spec-chains/K1/${act}`); expect([answer.status, answer.body], act).toEqual(refusal) }
+    const changed = await request(app).put(`${api}/spec-chains/K1`).send({ name: 'Other' }), gone = await request(app).delete(`${api}/spec-chains/K1`)
+    expect([[changed.status, changed.body], [gone.status, gone.body]]).toEqual([refusal, refusal])
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toMatchObject([{ id: 'K1', name: 'M' }])
   })
 })

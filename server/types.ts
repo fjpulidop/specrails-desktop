@@ -3,6 +3,7 @@
 import type { ProjectRow } from './desktop-db'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
+import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
 export type { ProjectRow }
 
@@ -409,6 +410,11 @@ export type WsMessage =
   | DesktopProjectsMessage | DesktopProjectAddedMessage | DesktopProjectRemovedMessage | DesktopProjectRecoveredMessage | DesktopAttentionPrefsMessage
   /** The interface level or its first-use flags changed (Settings, MCP, a first use); every window re-reads it. */
   | DisclosureBroadcast
+  /** Cloud profiles: the whole view, whenever anything of it changes. */
+  | CloudMessage
+  /** App settings that arrived from another computer of the person (their `desktop_settings` keys); whoever shows them reads them again. */
+  | { type: 'desktop.settings_changed'; keys: string[]; timestamp: string }
+  | { type: 'project.settings_changed'; projectId: string; keys: string[]; timestamp: string }
   | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage
   | SpecChainUpdatedMessage
   | PluginInstalledMessage | PluginUninstalledMessage

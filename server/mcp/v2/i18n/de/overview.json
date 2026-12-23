@@ -14,5 +14,6 @@
   "summary.building": "{{count}} im Bau",
   "summary.delivered": "{{count}} ausgeliefert",
   "summary.project_stopped": ", {{count}} gestoppt",
-  "summary.project_chains": "; {{count}} Ketten"
+  "summary.project_chains": "; {{count}} Ketten",
+  "next.cloud": "Entscheiden, was in den Cloud-Profilen wartet"
 }

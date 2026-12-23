@@ -11,6 +11,7 @@ features. Keep imports focused on a subpath so importing a model does not eagerl
 load every UI component. Changes to this surface require updating the boundary manifest.
 
 - [components/SpecComparePicker.tsx](components/SpecComparePicker.tsx)
+- [components/SpecElsewhereMark.tsx](components/SpecElsewhereMark.tsx)
 - [components/SpecMissionRuns.tsx](components/SpecMissionRuns.tsx)
 - [components/SpecStateBadge.tsx](components/SpecStateBadge.tsx)
 - [components/SpecsBoard.tsx](components/SpecsBoard.tsx)
@@ -40,6 +41,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [analytics](../analytics/README.md)
 - [browser](../browser/README.md)
+- [cloud-profiles](../cloud-profiles/README.md)
 - [code](../code/README.md)
 - [integrations](../integrations/README.md)
 - [missions](../missions/README.md)

@@ -1,9 +1,10 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '../../../../test-utils'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { cleanup, render, screen, waitFor } from '../../../../test-utils'
 import GlobalSettingsPage from '../../pages/GlobalSettingsPage'
 import SettingsPage from '../../pages/SettingsPage'
 import { PROJECT_PANE_ANCHORS, PROJECT_SETTINGS_SECTIONS } from '../../components/project-settings-sections'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { SETTINGS_REGISTRY } from '../settings-registry'
 import { PROJECT_SETTINGS_SECTION_IDS } from '../project-settings-section-ids'
 import { findSettingAnchor, focusSettingAnchor } from '../setting-anchor'
@@ -31,10 +32,14 @@ function anchorIds(): string[] {
   return Array.from(document.querySelectorAll('[data-setting-id]')).map((el) => el.getAttribute('data-setting-id') as string)
 }
 
+// Cloud profiles are a settings section only where they are switched on.
+let cloudProfiles = true
+afterEach(() => { cleanup(); cloudStore.reset() })
 beforeEach(() => {
+  cloudProfiles = true
   vi.clearAllMocks()
   global.fetch = vi.fn().mockImplementation((url: string) => {
-    const body = String(url).endsWith('/config') ? { project: { name: 'acme-api', repo: null } } : String(url).includes('/api/webhooks') ? { webhooks: [] } : String(url).includes('/api/budget') ? { desktopDailyBudgetUsd: null, costToday: 0, budgetUtilizationPct: null } : {}
+    const body = String(url).endsWith('/config') ? { project: { name: 'acme-api', repo: null } } : String(url).includes('/api/webhooks') ? { webhooks: [] } : String(url).includes('/api/budget') ? { desktopDailyBudgetUsd: null, costToday: 0, budgetUtilizationPct: null } : String(url).endsWith('/api/cloud') ? { cloud: { enabled: cloudProfiles } } : {}
     return Promise.resolve({ ok: true, json: async () => body })
   })
 })
@@ -79,6 +84,14 @@ describe('settings registry', () => {
       await waitFor(() => expect(findSettingAnchor(entry.id), `${entry.id} not visible in ${entry.section}`).toBeTruthy())
     }
   }, 20_000) // Mounts the whole settings page and walks every section: slow on a loaded CI runner.
+
+  it('has no cloud profiles section while they are switched off', async () => {
+    cloudProfiles = false
+    render(<GlobalSettingsPage open onClose={vi.fn()} />)
+    const app = SETTINGS_REGISTRY.filter((e) => e.scope === 'app' && e.id !== 'cloudProfiles').map((e) => e.id).sort()
+    await waitFor(() => expect(anchorIds().sort()).toEqual(app))
+    expect(screen.queryByRole('button', { name: 'Profiles' })).toBeNull()
+  })
 
   it('lands on the project setting: switches nothing else, flashes the block and focuses its control', async () => {
     render(<SettingsPage />, { route: '/settings?setting=projectBudget' })
@@ -161,7 +174,7 @@ describe('focusSettingAnchor', () => {
 
 const NAV_LABELS: Record<string, string> = {
   appearance: 'Appearance', effects: 'Effects', code: 'Code', terminal: 'Terminal', notifications: 'Notifications', specrailsAgents: 'AI providers', mobile: 'Mobile',
-  projects: 'Projects', storage: 'Storage', advanced: 'Advanced', webhooks: 'Webhooks', updates: 'Updates', about: 'About',
+  projects: 'Projects', storage: 'Storage', advanced: 'Advanced', webhooks: 'Webhooks', updates: 'Updates', about: 'About', profiles: 'Profiles',
 }
 function navLabel(section: string): string {
   return NAV_LABELS[section] ?? section

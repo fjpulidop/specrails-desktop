@@ -37,7 +37,8 @@
       "effects": "Efeitos",
       "subscriptionUsage": "Utilização de subscrições",
       "notifications": "Notificações",
-      "storage": "Armazenamento"
+      "storage": "Armazenamento",
+      "profiles": "Perfis"
     },
     "title": "Definições",
     "description": "Aparência, fornecedores de IA, atualizações e preferências gerais do Desktop.",

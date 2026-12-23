@@ -220,6 +220,35 @@ The gateway is a separate HTTPS listener. A paired device reaches only the
 `GET /v1/capabilities` and `GET /v1/projects/:pid/missions/:cid/attachments/:aid`.
 Anything else answers `404`.
 
+### Cloud profiles (`/api/cloud`)
+
+Every answer carries `cloud`, the whole view (`CloudView` in
+`server/modules/cloud-profiles/domain/contract.ts`); a refusal is `{ error, detail }` with a word of
+`CloudErrorCode`, never `401`. With the feature off every route but `GET /` answers `404`.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/` | Session, computers, profiles, projects, who builds what, conflicts |
+| POST | `/sync` | Bring and publish everything now |
+| PUT | `/active` | Which profile the project list shows |
+| POST | `/sign-in` | `{ url }` to open in the browser |
+| GET | `/callback` | Where the browser comes back (loopback only, no bearer) |
+| POST | `/sign-out` | `{ force? }` |
+| POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
+| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }` |
+| PATCH/DELETE | `/computers/:id` | Rename or remove a computer |
+| POST | `/recovery` | A new recovery code; the same one again until it is kept |
+| POST | `/recovery/kept` | The person has `{ code }`: from then on there is a recovery code, and it is not given again |
+| POST | `/recovery/use` | Let this computer in with `{ code }` |
+| POST | `/profiles` | Create a profile |
+| PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |
+| POST | `/projects` | Put a project of this computer in a profile; what could not go up yet is in the profile's `sync` |
+| POST | `/projects/:id/open` | Open one here: `{ projectId }`, `{ path }` or `{ destination }` |
+| POST | `/projects/:id/leave` | Local again on this computer only |
+| DELETE | `/projects/:id` | Out of the cloud for every computer; each keeps its copy |
+| POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
+| POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has |
+
 ### Plugins (`/api/global-plugins`)
 
 | Method | Path | What |
@@ -441,7 +470,7 @@ plus a few broadcast directly):
 | Group | Types |
 |---|---|
 | Projects | `desktop.projects`, `desktop.project_added`, `desktop.project_removed`, `desktop.project_recovered`, `repository.clone_progress` |
-| App | `desktop.attention_prefs`, `desktop.interface`, `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
+| App | `desktop.attention_prefs`, `desktop.interface`, `desktop.cloud` (the whole cloud profiles view), `desktop.settings_changed` and `project.settings_changed` (settings that arrived from another computer), `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
 | Specs | `ticket_created`, `ticket_updated`, `ticket_deleted`, `spec_record_updated`, `spec_chain_updated` |
 | Spending | `spending.invalidated` |
 | Missions | `agent_stream`, `agent_partial`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |

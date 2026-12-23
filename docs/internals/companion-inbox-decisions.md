@@ -34,6 +34,7 @@ The inbox is fed by Specs, read through the harness's own records and read model
 `specrails_inbox(open)` returns the item with its decision state: the offers are the Spec's own
 `specrails_specs(record)` calls (build again alone or live, accept or reject an amendment, deliver, launch or dissolve
 a chain), `specrails_insights(limits, limits_set)` for a limit and `specrails_missions(network_wait)` for a mission.
+An item that another of the person's computers is building offers only `specrails_projects(profiles)` with `take_over`.
 The phone runs the offer's `call`; the harness's rules apply there again, and a tier that is off in Settings ▸ MCP
 refuses it.
 
@@ -46,7 +47,8 @@ them too. The desktop inbox keeps its own per-viewer dismissals.
 
 ## Not exposed
 
-Permanent deletes, app-wide settings, terminals and `inbox(act)` are not reachable from the phone: MCP actions off
+Permanent deletes, app-wide settings, terminals, `inbox(act)` and what is decided about cloud profiles (accounts,
+computers, the recovery code, what goes in or out of one) are not reachable from the phone: MCP actions off
 `MOBILE_MCP_ACTIONS` answer `403 action_not_allowed_for_companion`, and every `/v1` path off the gateway allow-list
 answers `404`. Tests assert both (`mobile-mcp.test.ts`, `mobile-router.test.ts`).
 

@@ -190,6 +190,7 @@ type SpecRecordErrorCode =
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
   | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
+  | 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }

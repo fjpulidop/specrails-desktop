@@ -37,7 +37,8 @@
       "effects": "Effets",
       "subscriptionUsage": "Utilisation des abonnements",
       "notifications": "Notifications",
-      "storage": "Stockage"
+      "storage": "Stockage",
+      "profiles": "Profils"
     },
     "title": "Paramètres",
     "description": "Apparence, fournisseurs d’IA, mises à jour et préférences globales de Desktop.",

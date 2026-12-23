@@ -12,12 +12,12 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
-import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
-import { listSpecChains, listSpecRecords, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { buildsHere, changeSpec, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
+import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
+import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
@@ -78,7 +78,9 @@ export const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, 
 export function readRailState(env: BuildEnv, id: number): RailState | undefined {
   try { return JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as RailState } catch { return undefined }
 }
+/** Nothing of a Spec another computer has is written: what is remembered of its rail is that one's. */
 export function writeRailState(env: BuildEnv, id: number, state: RailState): void {
+  if (env.ownership?.elsewhere({ spec: id })) return
   const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
   try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
@@ -100,6 +102,14 @@ export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): 
 }
 
 const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
+/**
+ * This computer works on it, in checkouts that have all that was done so far. What another computer builds is
+ * that one's to supervise, and what was just taken from it (with no checkout here, or an old one) waits for
+ * the person to start it again here.
+ */
+export function workedHere(env: BuildEnv, record: SpecRecord): boolean {
+  return !env.ownership || (env.ownership.builds({ spec: record.id }) && !!checkoutsInUse(env.projectHome, record.id))
+}
 /** How long the checks of a live delivery are watched: long enough for any CI, short enough that an old delivery never wakes an agent. */
 const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
 /** A Spec delivered with the person present whose pull request may still fail its checks. */
@@ -110,15 +120,17 @@ const isLiveDelivery = (record: SpecRecord, now: number): boolean => (record.mod
 export async function superviseRails(ports: RailPorts): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
   const done: Array<{ projectId: string; id: number; action: RailAction }> = []
   const now = ports.now().getTime()
-  const rails = ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now)).map(record => ({ ...project, record })))
+  // One that finished is left alone, before anything else of it is read.
+  const states = new Map(ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now))
+    .map(record => [{ ...project, record }, readRailState(project.env, record.id) ?? fresh()] as const)
+    .filter(([{ env, record }, state]) => !state.finished && workedHere(env, record))))
+  const rails = [...states.keys()]
   // The places there are go to the rails that already started; the rest wait in the order they were saved.
-  const states = new Map(rails.map(rail => [rail, readRailState(rail.env, rail.record.id) ?? fresh()] as const))
   // Only a rail takes one of the places: a live delivery whose checks are watched works no more, even one that began on a rail.
-  let working = rails.filter(rail => isRail(rail.record)).map(rail => states.get(rail)!).filter(state => state.started && !state.finished).length
-  for (const rail of [...rails].sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
+  let working = rails.filter(rail => isRail(rail.record)).map(rail => states.get(rail)!).filter(state => state.started).length
+  for (const rail of rails.sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
     let state = states.get(rail)!
-    if (state.finished) continue
     const conversation = ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
     if (!conversation) continue
     // A turn ended since the last pass: did the content move?
@@ -135,6 +147,8 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       head = (checks as { head?: string }).head ?? record.delivery?.commits.at(-1)
       ci = { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }
     }
+    // Another computer took it while the ones before it, or this one, were being looked at: nothing more is said or written here.
+    if (!buildsHere(env, { spec: record.id })) continue
     // Only a rail takes one of the places: a live delivery is watched beside them.
     const queued = record.mode === 'alone' && !state.started && working >= ports.capacity()
     // A spent limit of the project or the app holds the rail like a provider's usage limit: the turn that
@@ -166,6 +180,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
       const change = changeSpec(env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
       if (change.record.state === 'stopped') {
@@ -195,31 +210,31 @@ export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): str
 /**
  * A delivered Spec whose pull requests were all merged is closed: its work is in. One whose pull request was
  * closed without being merged stops (`prClosed`): its work did not go in, and the person launches it again or
- * discards it instead of it waiting forever. Every delivered Spec is looked at, whoever built it, and far less
- * often than the rails. A reading that fails changes nothing.
+ * discards it instead of it waiting forever. Every delivered Spec this computer has is looked at, live or on a
+ * rail, and far less often than the rails. A reading that fails changes nothing.
  */
 export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed' | 'chainMoved'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     for (const record of listSpecRecords(env.projectHome)) {
-      if (record.state !== 'delivered') continue
+      if (record.state !== 'delivered' || !buildsHere(env, { spec: record.id })) continue
       const urls = deliveredPullRequests(record)
       if (!urls.length) continue
       const states: string[] = []
       for (const url of urls) states.push(await ports.pullRequest(projectId, url).catch(() => 'unknown'))
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
-      if (!next) continue
-      // It may have moved while GitHub was asked: only a Spec that is still delivered changes.
+      // It may have moved while GitHub was asked, or be another computer's by now: only a Spec that is still delivered, here, changes.
+      if (!next || !buildsHere(env, { spec: record.id })) continue
       const change = changeSpec(env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at) : pullRequestClosed(current, at))
       if (change.record.state !== next) continue
       ports.changed(projectId, change)
       settled.push({ projectId, id: record.id, state: next })
-      // Its chain neither goes on nor says it is done: it waits, held, for the person to launch it again or discard it.
+      // Its chain neither goes on nor says it is done: it waits, held, for the person to launch it again or discard it. One that another computer has, that one holds.
       if (next === 'stopped') {
         const chain = chainOfSpec(listSpecChains(env.projectHome), record.id)
-        if (chain) {
+        if (chain && buildsHere(env, { chain: chain.id })) {
           const held = holdForClosedPullRequest(chain, change.record.updatedAt)
-          if (held !== chain) ports.chainMoved?.(projectId, writeSpecChain(env.projectHome, held))
+          if (held !== chain) ports.chainMoved?.(projectId, saveChain(env, held))
         }
       }
     }
@@ -248,7 +263,7 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
     const latest = new Map<string, SpecRecord>()
     for (const record of listSpecRecords(env.projectHome)) {
       if (record.state !== 'delivered' || !record.conversationId) continue
-      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS)) continue
+      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS) || !workedHere(env, record)) continue
       for (const url of deliveredPullRequests(record)) {
         const seen = latest.get(url)
         if (!seen || deliveredLater(record, seen)) latest.set(url, record)
@@ -256,7 +271,7 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
     }
     for (const record of new Set(latest.values())) {
       const checks = await ports.ci(projectId, record).catch(() => null)
-      if (checks?.state !== 'conflict') continue
+      if (checks?.state !== 'conflict' || !workedHere(env, record)) continue
       const head = checks.head ?? record.delivery?.commits.at(-1) ?? ''
       const state = readRailState(env, record.id) ?? fresh()
       if (state.conflictFor === head) continue

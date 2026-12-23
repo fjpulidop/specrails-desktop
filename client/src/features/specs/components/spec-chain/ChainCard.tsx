@@ -12,6 +12,8 @@ import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill
 import { requestOpenMission } from '../../../../lib/mission-events'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
+import { BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { useChainBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, specRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { useSpecAction } from '../spec-panel/spec-actions'
@@ -43,6 +45,8 @@ interface ChainCardProps {
 export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, rails, className }: ChainCardProps) {
   const { t } = useTranslation('specPanel')
   const { busy, run } = useSpecAction()
+  // Another computer builds it: nothing of it is changed from here.
+  const elsewhere = useChainBuiltElsewhere(projectId, chain.id)
   const [launching, setLaunching] = useState(false)
   const [confirm, setConfirm] = useState<'dissolve' | 'rename' | 'discard' | null>(null)
   // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
@@ -79,6 +83,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
         <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{chain.state === 'draft' ? t('chain.count', { count: chain.total }) : t('chain.progress', { done: chain.done, total: chain.total })}</span>
         {chain.prUrl && <button type="button" onClick={() => void openExternalUrl(chain.prUrl!)} data-testid="chain-pr" className={cn(QUIET, 'text-foreground')}><ExternalLink className="h-3 w-3" aria-hidden />{t('chain.pullRequest')}</button>}
+        {!elsewhere && <>
         {/* One Intent has its own button: this one is for a plan with several to go through. */}
         {chain.state === 'draft' && !walking && unsaved > 1 && (
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} title={t('chain.autoCheck.explain')} data-testid="chain-auto-check" onClick={() => void run('auto-check', () => specApi.autoCheckChain(projectId, chain.id))}>
@@ -108,7 +113,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           </Button>
         )}
         {chain.state !== 'done' && chain.standing !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
+        </>}
       </header>
+      {elsewhere && <BuiltElsewhereNote build={elsewhere} className="px-3 pb-1.5" />}
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
@@ -130,13 +137,13 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         </p>
       )}
       {/* Every Spec finished: the pull request they share is the person's to merge, once GitHub lets it in. */}
-      {chain.standing === 'done' && chain.prUrl && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
+      {chain.standing === 'done' && chain.prUrl && !elsewhere && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
       {chain.members.length === 0 ? <p className="px-3 pb-2 text-caption text-muted-foreground">{t('chain.empty')}</p> : (
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {
             const stop = member.stop ? stopWords(t, member.stop) : null
             const rail = rails?.get(member.id)
-            const fixed = started(member) || chain.state === 'done'
+            const fixed = started(member) || chain.state === 'done' || !!elsewhere
             // Only what has not started moves, and never above what has.
             const canUp = !fixed && index > 0 && !started(chain.members[index - 1]!)
             const canDown = !fixed && index < chain.members.length - 1

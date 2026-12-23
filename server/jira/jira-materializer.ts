@@ -19,7 +19,7 @@ import {
   type TicketStatus,
 } from '../modules/specs/runtime/ticket-store'
 import { adfToText } from './jira-adf'
-import { getLinkByIssueId, insertLinkWithId, updateLinkStatusCategory } from './jira-db'
+import { getLinkByIssueId, insertLinkWithId, markLinkBehind, updateLinkStatusCategory } from './jira-db'
 import type { JiraConnection, JiraIssue, JiraStatusCategory, SpecLogicalState } from './types'
 
 // Keep in sync with CANCEL_LEXICON in jira-status-resolver.ts. 'discard'/'discarded'
@@ -237,13 +237,18 @@ function applyFrozen(mapped: Ticket, existing: Ticket | undefined, frozen: boole
  * a pending outbox op or are on an active rail). Returns the changed local ids
  * and the max Jira `updated` timestamp seen (drives the high-water mark — derived
  * from Jira's own server timestamps, never the local clock).
+ *
+ * A card that `elsewhere` says another computer of the person is building stays as
+ * it is: what it says comes from there. Its link is left `behind`, so that whoever
+ * polls asks for that issue again once the card can be changed here.
  */
 export function upsertIssuesIntoStore(
   db: DbInstance,
   projectPath: string,
   conn: JiraConnection,
   issues: JiraIssue[],
-  frozenLocalIds: Set<number> = new Set()
+  frozenLocalIds: Set<number> = new Set(),
+  elsewhere: (localId: number) => boolean = () => false
 ): MaterializeResult {
   const ticketFile = resolveTicketStoragePath(projectPath)
   let maxUpdatedMs = conn.highWaterMs ?? 0
@@ -256,6 +261,7 @@ export function upsertIssuesIntoStore(
   // entirely and return the unchanged revision.
   const preStore = readStore(ticketFile)
   let anyChange = false
+  const untouched = new Set<number>()
   for (const issue of issues) {
     const u = issue.fields.updated ? Date.parse(issue.fields.updated) : 0
     const link = getLinkByIssueId(db, issue.id)
@@ -267,11 +273,13 @@ export function upsertIssuesIntoStore(
     const isFrozen = link ? frozenLocalIds.has(link.localId) : false
     if (!Number.isNaN(u) && u > maxUpdatedMs && !isFrozen) maxUpdatedMs = u
     if (!link) { anyChange = true; continue }
-    if (issue.key && issue.key !== link.jiraKey) { anyChange = true; continue }
+    if (issue.key && issue.key !== link.jiraKey) anyChange = true
     const existing = preStore.tickets[String(link.localId)]
-    if (!existing) { anyChange = true; continue }
-    const mapped = applyFrozen(mapIssueToTicket(issue, link.localId, conn, existing), existing, frozenLocalIds.has(link.localId))
-    if (!sameJiraContent(existing, mapped)) anyChange = true
+    const incoming = mapIssueToTicket(issue, link.localId, conn, existing)
+    const differs = (mapped: Ticket): boolean => !existing || !sameJiraContent(existing, mapped)
+    if (differs(incoming) && elsewhere(link.localId)) { untouched.add(link.localId); markLinkBehind(db, issue.id, true); continue }
+    if (!isFrozen) markLinkBehind(db, issue.id, false)
+    if (differs(applyFrozen(incoming, existing, isFrozen))) anyChange = true
   }
   if (!anyChange) {
     return { changedLocalIds: [], maxUpdatedMs, upserted: 0, revision: preStore.revision, wrote: false }
@@ -302,6 +310,7 @@ export function upsertIssuesIntoStore(
       }
 
       const localId = link.localId
+      if (untouched.has(localId)) continue
       const existing = s.tickets[String(localId)]
       const mapped = applyFrozen(mapIssueToTicket(issue, localId, conn, existing), existing, frozenLocalIds.has(localId))
       // Unchanged tickets are left exactly as-is — no reassignment (keeps their

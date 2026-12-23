@@ -9,7 +9,7 @@ import { restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_
 import { finalizeTrashedTicket, purgeProjectTrash } from './modules/specs/runtime/ticket-trash-service'
 import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
-import { requireTicketIdParam } from './project-router-tickets-shared'
+import { refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
@@ -43,7 +43,7 @@ export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/tickets/:id/restore — Undo a delete. Idempotent.
   router.post('/:projectId/tickets/:id/restore', (req: Request, res: Response) => {
     const ticketId = requireTicketIdParam(req, res)
-    if (ticketId === null) return
+    if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
       const result = restoreTicket(ticketPath(req), Number(ticketId))
       if (!result) {
@@ -68,7 +68,7 @@ export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
   // DELETE /:projectId/tickets/trash/:id — "Delete permanently" (the one confirmed step).
   router.delete('/:projectId/tickets/trash/:id', async (req: Request, res: Response) => {
     const ticketId = requireTicketIdParam(req, res)
-    if (ticketId === null) return
+    if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
       const entry = purgeTrashedTicket(ticketPath(req), Number(ticketId))
       if (!entry) {

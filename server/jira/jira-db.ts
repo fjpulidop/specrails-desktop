@@ -300,6 +300,22 @@ export function tombstoneLink(db: DbInstance, jiraIssueId: string): void {
   )
 }
 
+/** The card did not take what the issue says now, or has it at last. */
+export function markLinkBehind(db: DbInstance, jiraIssueId: string, behind: boolean): void {
+  db.prepare('UPDATE jira_links SET state = ? WHERE jira_issue_id = ? AND state = ?').run(behind ? 'behind' : 'linked', jiraIssueId, behind ? 'linked' : 'behind')
+}
+export const listLinksBehind = (db: DbInstance): JiraLink[] => (db.prepare("SELECT * FROM jira_links WHERE state = 'behind' AND tombstoned = 0 ORDER BY local_id").all() as LinkRowRaw[]).map(mapLink)
+
+/** Makes a local card the one of an issue, whichever card was before. */
+export function relinkIssue(db: DbInstance, link: Parameters<typeof insertLinkWithId>[1]): void {
+  db.transaction(() => {
+    const before = getLinkByIssueId(db, link.jiraIssueId)
+    if (before?.localId === link.localId && !before.tombstoned) return
+    db.prepare('DELETE FROM jira_links WHERE local_id = ? OR jira_issue_id = ?').run(link.localId, link.jiraIssueId)
+    insertLinkWithId(db, link)
+  })()
+}
+
 // ─── jira_outbox ─────────────────────────────────────────────────────────────
 
 interface OutboxRowRaw {
@@ -409,6 +425,35 @@ export function enqueueHeldUpdate(
   return tx()
 }
 
+/** The issue of a card is being created now, or an attempt that got no answer may have created it: Jira knows it by this number. */
+export function issueCreationStarted(db: DbInstance, localId: number): boolean {
+  return !!db.prepare("SELECT 1 FROM jira_outbox WHERE jira_issue_id = ? AND op_type = 'create' AND (state = 'inflight' OR (state = 'pending' AND attempts > 0))").get(`local:${localId}`)
+}
+
+/**
+ * A card gets another number: its link and every operation that names it, the finished ones too, or the next card with
+ * the old number would find its own already done. The marker of a comment stays as it was written: a retry looks for it in Jira.
+ */
+export function renumberLocalId(db: DbInstance, from: number, to: number): void {
+  const now = new Date().toISOString()
+  db.transaction(() => {
+    db.prepare('UPDATE jira_links SET local_id = ?, updated_at = ? WHERE local_id = ?').run(to, now, from)
+    const change = db.prepare('UPDATE jira_outbox SET jira_issue_id = ?, idempotency_key = ?, payload = ?, updated_at = ? WHERE id = ?')
+    for (const row of db.prepare("SELECT * FROM jira_outbox WHERE jira_issue_id = ? OR idempotency_key LIKE ? OR payload LIKE '%\"local%'").all(`local:${from}`, `%:${from}:%`) as OutboxRowRaw[]) {
+      const issue = row.jira_issue_id === `local:${from}` ? `local:${to}` : row.jira_issue_id
+      // `spec:5:promote`, `spec:5:<at>:5:transition:<to>`, `update:5:<nonce>`, `manual-move:5:<nonce>`, `discard:5:<nonce>:comment`
+      const key = row.idempotency_key.replace(new RegExp(`^(spec|update|manual-move|discard):${from}:`), `$1:${to}:`).replace(new RegExp(`:${from}:(transition|comment)(?=:|$)`), `:${to}:$1`)
+      let payload = row.payload
+      try {
+        const value = JSON.parse(payload) as Record<string, unknown>
+        for (const name of ['localId', 'localTicketId']) if (value[name] === from) value[name] = to
+        payload = JSON.stringify(value)
+      } catch { /* not one this version can carry out either */ }
+      if (issue !== row.jira_issue_id || key !== row.idempotency_key || payload !== row.payload) change.run(issue, key, payload, now, row.id)
+    }
+  })()
+}
+
 /** Enqueue several ops atomically (one SQLite transaction). */
 export function enqueueMany(db: DbInstance, ops: EnqueueOutboxInput[]): void {
   const tx = db.transaction((items: EnqueueOutboxInput[]) => {
@@ -420,9 +465,9 @@ export function enqueueMany(db: DbInstance, ops: EnqueueOutboxInput[]): void {
 /**
  * Claim the next batch of drainable ops (state=pending and due), one per issue
  * (FIFO-per-issue: never two concurrent ops on the same issue), up to `limit`
- * distinct issues. Marks them `inflight`.
+ * distinct issues. Marks them `inflight`. Those of the issues in `waiting` stay where they are.
  */
-export function claimDrainable(db: DbInstance, limit: number, nowIso: string = new Date().toISOString()): OutboxRow[] {
+export function claimDrainable(db: DbInstance, limit: number, nowIso: string = new Date().toISOString(), waiting: ReadonlySet<string> = new Set()): OutboxRow[] {
   const tx = db.transaction((max: number): OutboxRow[] => {
     const rows = db
       .prepare(
@@ -446,7 +491,7 @@ export function claimDrainable(db: DbInstance, limit: number, nowIso: string = n
     const claimed: OutboxRow[] = []
     const seenIssues = new Set<string>()
     for (const r of rows) {
-      if (seenIssues.has(r.jira_issue_id)) continue // one op per issue per drain pass
+      if (waiting.has(r.jira_issue_id) || seenIssues.has(r.jira_issue_id)) continue // one op per issue per drain pass
       seenIssues.add(r.jira_issue_id)
       db.prepare("UPDATE jira_outbox SET state = 'inflight', updated_at = ? WHERE id = ?").run(nowIso, r.id)
       claimed.push(mapOutbox({ ...r, state: 'inflight' }))
@@ -455,6 +500,13 @@ export function claimDrainable(db: DbInstance, limit: number, nowIso: string = n
     return claimed
   })
   return tx(limit)
+}
+
+/** The issues with something still to be sent to them (`local:<n>`: a card whose issue does not exist yet). */
+export const issuesPending = (db: DbInstance): string[] => (db.prepare("SELECT DISTINCT jira_issue_id AS id FROM jira_outbox WHERE state = 'pending'").all() as Array<{ id: string }>).map(({ id }) => id)
+/** Where an issue should be is no longer said from here. */
+export function supersedeTransitions(db: DbInstance, jiraIssueId: string): number {
+  return db.prepare("UPDATE jira_outbox SET state = 'superseded', next_attempt_at = NULL, updated_at = ? WHERE jira_issue_id = ? AND op_type = 'transition' AND state = 'pending'").run(new Date().toISOString(), jiraIssueId).changes
 }
 
 export function markOutboxDone(db: DbInstance, id: number): void {

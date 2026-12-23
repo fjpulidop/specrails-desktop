@@ -11,13 +11,14 @@
  * the view says the agent is at it.
  */
 import { closeSpec, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
+import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
 import type { BuildEnv } from './build-service'
 import { chainOf, chainRecords, chainView, loadChain } from './chain-service'
 import { RAIL_TEXTS } from '../domain/supervisor'
-import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, writeRailState } from './rail-supervisor'
+import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState } from './rail-supervisor'
 
 export interface MergePorts {
   read(prUrl: string): Promise<PrMergeability>
@@ -93,7 +94,7 @@ const heldBy = (view: MergeView): PrMergeability | undefined => view.pullRequest
 
 /** Who can put right what holds the merge back, and whether it was asked and is at it. */
 function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
-  if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId) return view
+  if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId || !workedHere(env, who)) return view
   const asked = readRailState(env, who.id)?.resolving, pr = heldBy(view)
   const now = (ports.now?.() ?? new Date()).getTime()
   const atIt = !!asked && !!pr?.headSha && asked.head === pr.headSha && (ports.busy?.(who.conversationId) === true || now - Date.parse(asked.at) < RESOLVING_SHOWN_MS)
@@ -117,15 +118,15 @@ export interface MergeResult {
 
 /** Merge a Spec's pull requests, when they can all be merged now. */
 export async function mergeSpec(env: BuildEnv, id: number, ports: MergePorts): Promise<MergeResult> {
-  return mergeView(env, await specMergeView(env, id, ports), ports)
+  return mergeView(env, { spec: id }, await specMergeView(env, id, ports), ports)
 }
 
 /** Merge the pull requests of a chain whose every Spec finished. */
 export async function mergeChain(env: BuildEnv, chainId: string, ports: MergePorts): Promise<MergeResult> {
-  return mergeView(env, await chainMergeView(env, chainId, ports), ports)
+  return mergeView(env, { chain: chainId }, await chainMergeView(env, chainId, ports), ports)
 }
 
-async function mergeView(env: BuildEnv, view: MergeView, ports: MergePorts): Promise<MergeResult> {
+async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports: MergePorts): Promise<MergeResult> {
   if (view.state === 'none') {
     const why = view.reason === 'in-chain' ? `it is part of chain ${view.chain}, and is merged with it` : String(view.reason)
     throw new SpecRecordError('not-mergeable', `Nothing to merge here: ${why}.`, [String(view.reason)])
@@ -135,6 +136,12 @@ async function mergeView(env: BuildEnv, view: MergeView, ports: MergePorts): Pro
   let refused: MergeResult['refused']
   for (const pr of view.pullRequests) {
     if (pr.state === 'merged') continue
+    // Asked right before each one: another computer may take it while the ones before it are merged.
+    try { await env.ownership?.confirm(item) } catch (error) {
+      if (!merged.length && !queued.length) throw error
+      refused = { url: pr.url, reason: 'failed', detail: error instanceof Error ? error.message : String(error) }
+      break
+    }
     const outcome: PrMergeOutcome = await ports.merge(pr.url, pr.headSha ?? '').catch((error: Error) => ({ merged: false as const, reason: 'failed' as const, detail: error.message }))
     if (outcome.merged) { merged.push(pr.url); continue }
     if (outcome.queued) { queued.push(pr.url); continue }
@@ -157,19 +164,21 @@ export interface ResolvePorts extends MergePorts {
 
 /** The person asks the Spec's agent to put right what holds the merge back. */
 export async function resolveSpec(env: BuildEnv, projectId: string, id: number, ports: ResolvePorts): Promise<MergeView> {
-  return resolveView(env, projectId, await specMergeView(env, id, ports), ports)
+  return resolveView(env, projectId, { spec: id }, await specMergeView(env, id, ports), ports)
 }
 
 /** The same for a chain: the agent of its Spec that delivered last puts the shared pull request right. */
 export async function resolveChain(env: BuildEnv, projectId: string, chainId: string, ports: ResolvePorts): Promise<MergeView> {
-  return resolveView(env, projectId, await chainMergeView(env, chainId, ports), ports)
+  return resolveView(env, projectId, { chain: chainId }, await chainMergeView(env, chainId, ports), ports)
 }
 
-async function resolveView(env: BuildEnv, projectId: string, view: MergeView, ports: ResolvePorts): Promise<MergeView> {
+async function resolveView(env: BuildEnv, projectId: string, item: Buildable, view: MergeView, ports: ResolvePorts): Promise<MergeView> {
+  refuseElsewhere(env.ownership, item)
   if (view.resolver === undefined || !view.reason || !RESOLVABLE.has(view.reason)) {
     throw new SpecRecordError('not-mergeable', `Nothing its agent can put right here: ${view.state}${view.reason ? ` (${view.reason})` : ''}.`, [String(view.reason ?? view.state)])
   }
   if (view.resolving) return view
+  await env.ownership?.confirm(item)
   const { record } = loadSpec(env, view.resolver)
   const reason = view.reason as ResolveReason, pr = heldBy(view)!
   const head = pr.headSha ?? '', base = pr.base ?? 'main'
@@ -190,7 +199,7 @@ export function closeMergedBy(env: BuildEnv, inUrls: ReadonlySet<string>): SpecC
   if (!inUrls.size) return []
   const changes: SpecChange[] = []
   for (const record of listSpecRecords(env.projectHome) as SpecRecord[]) {
-    if (record.state !== 'delivered') continue
+    if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id })) continue
     const urls = deliveredPullRequests(record)
     if (!urls.length || !urls.every(url => inUrls.has(url))) continue
     const change = changeSpec(env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)

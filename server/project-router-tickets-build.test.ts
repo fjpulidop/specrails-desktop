@@ -21,12 +21,16 @@ import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
-import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { OwnershipError } from './modules/specs/domain/spec-ownership'
+import { createChain } from './modules/harness/runtime/chain-service'
 import { readProjectChecks, readReviewer } from './project-router-tickets-build'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 
 // Building a Spec over HTTP: the person starts it; the rest is what the agent asks for.
 
@@ -294,5 +298,119 @@ describe('building a Spec', () => {
     fs.mkdirSync(projectHome, { recursive: true })
     fs.writeFileSync(path.join(projectHome, 'spec-reviewer.json'), JSON.stringify({ driver: 'claude', model: 'opus', effort: 'max' }))
     expect(readReviewer(projectHome, { provider: 'codex', model: 'gpt-x' }, 'codex')).toEqual({ driver: 'claude', model: 'opus', effort: 'max' })
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); bindProjectOwnership(() => ownership) })
+  afterEach(() => { bindProjectOwnership(null) })
+  const started = (id: number, body: Record<string, unknown> = { mode: 'alone' }) => request(app).post(`${api}/tickets/${id}/build/start`).send(body)
+  const conversations = (): number => (desktopDb.prepare('SELECT COUNT(*) AS n FROM agent_conversations').get() as { n: number }).n
+  const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
+  /** A Spec no conversation defined: starting it opens one. */
+  async function orphan(): Promise<number> {
+    const id = await savedSpec()
+    changeSpec(envNow(), id, record => { const { conversationId: _conversationId, ...rest } = record; return rest })
+    return id
+  }
+
+  it('starts once it has the turn; refused, it has opened no conversation and cut no checkout', async () => {
+    const id = await orphan()
+    ownership.onClaim = () => { throw new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached.') }
+    const refused = await started(id)
+    expect([refused.status, refused.body]).toEqual([409, { error: 'cloud-offline', detail: 'Specrails Cloud cannot be reached.', details: [] }])
+    expect([conversations(), prepareMock.mock.calls.length]).toEqual([0, 0])
+    ownership.onClaim = () => {}
+    ownership.asked = []
+    expect((await started(id)).status).toBe(200)
+    expect(ownership.asked[0]).toBe(`claim #${id}`)
+    expect(ownership.asked.some(line => line.startsWith('abandon'))).toBe(false)
+    expect(conversations()).toBe(1)
+    // What is wrong here is said without asking anybody.
+    ownership.asked = []
+    expect((await started(9999)).status).toBe(404)
+    expect(ownership.asked).toEqual([])
+  })
+
+  it('looks at the chain again with what came with the turn, and gives the turn back when it may not start any more', async () => {
+    const first = await savedSpec(), second = await savedSpec()
+    // The other computer had put it behind another one in a chain.
+    ownership.onClaim = () => { if (!listSpecChains(projectHomeDir('proj')).length) createChain(envNow() as never, { name: 'Plan', specs: [first, second] }) }
+    const refused = await started(second)
+    expect([refused.status, refused.body.error]).toEqual([409, 'in-chain'])
+    expect(ownership.asked.filter(line => line !== 'publish')).toEqual([`claim #${second}`, `abandon #${second}`])
+    expect(prepareMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses the agent and the person alike once another computer has it, naming the computer, and still reads', async () => {
+    const id = await savedSpec()
+    await started(id)
+    ownership.away.set(`#${id}`, 'MacBook')
+    const detail = `Spec #${id} is being built on MacBook: here it can only be read.`
+    for (const [route, body] of [['decisions', { text: 'T', reason: 'R' }], ['amendments', { change: 'added', text: 'More', reason: 'R' }], ['proofs', { criterionId: 'C2', kind: 'note', note: 'Look.' }], ['verify', {}], ['review', {}]] as const) {
+      const refused = await request(app).post(`${api}/tickets/${id}/build/${route}`).send(body)
+      expect([route, refused.status, refused.body]).toEqual([route, 409, { error: 'built-elsewhere', detail, details: ['MacBook'] }])
+    }
+    expect(verifyMock).not.toHaveBeenCalled()
+    expect((await started(id)).body.error).toBe('built-elsewhere')
+    expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.record.state).toBe('building')
+  })
+
+  it('cuts a branch the remote does not have yet: a push to one another computer made would be refused', async () => {
+    fs.writeFileSync(path.join(tmpDir, 'README.md'), 'x')
+    const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', ...args], { cwd: tmpDir, encoding: 'utf8' }).trim()
+    git('add', 'README.md'); git('commit', '-q', '-m', 'one')
+    git('checkout', '-q', '-b', 'spec/1-export')
+    git('update-ref', 'refs/remotes/origin/spec/1-export', 'HEAD')
+    prepareMock.mockResolvedValue({ worktreePath: tmpDir, branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
+    const id = await savedSpec()
+    // Built before, and not here: that is when the remote may have a branch of this name.
+    changeSpec(envNow(), id, record => ({ ...record, mode: 'alone' as const }))
+    expect((await started(id)).body.workspace.repositories[0].branch).toBe('spec/1-export-2')
+    expect(git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('spec/1-export-2')
+    // Built for the first time the name stays as it was cut, as in a project that is only here.
+    git('checkout', '-q', '-b', 'spec/1-export-local', '--no-track'); git('update-ref', 'refs/remotes/origin/spec/1-export-local', 'HEAD')
+    prepareMock.mockResolvedValue({ worktreePath: tmpDir, branch: 'spec/1-export-local', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
+    expect((await started(await savedSpec())).body.workspace.repositories[0].branch).toBe('spec/1-export-local')
+  })
+
+  it('takes away the checkout and the branch of a start that did not go through, and opens no conversation for it', async () => {
+    fs.writeFileSync(path.join(tmpDir, 'README.md'), 'x')
+    const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', ...args], { cwd: tmpDir, encoding: 'utf8' }).trim()
+    git('add', 'README.md'); git('commit', '-q', '-m', 'one')
+    const id = await orphan(), checkout = path.join(home, 'wt')
+    prepareMock.mockImplementation(async () => {
+      git('worktree', 'add', '-q', '-b', 'spec/1-export', checkout)
+      ownership.away.set(`#${id}`, 'MacBook')
+      return { worktreePath: checkout, branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main', worktreeOwnership: 'created', branchOwnership: 'created' }
+    })
+    expect((await started(id)).body).toMatchObject({ error: 'built-elsewhere', details: ['MacBook'] })
+    expect(fs.existsSync(checkout)).toBe(false)
+    expect(git('branch', '--list', 'spec/*')).toBe('')
+    expect(conversations()).toBe(0)
+  })
+
+  it('gives a Spec another computer defined an agent of this one: that conversation is not here', async () => {
+    const id = await savedSpec()
+    const first = await started(id)
+    expect(first.body.record.conversationId).not.toBe('conv-1')
+    expect(getAgentConversation(desktopDb, first.body.record.conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    // Started again, it goes on with the same one.
+    expect((await started(id, { mode: 'live' })).body.record.conversationId).toBe(first.body.record.conversationId)
+    expect(conversations()).toBe(1)
+  })
+
+  it('answers a second press with what the first one started: one checkout, one conversation, one go-ahead', async () => {
+    const startAutomaticTurn = vi.fn(async () => 'started' as const)
+    setAgentChatManager({ startAutomaticTurn, notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+    try {
+      const id = await orphan()
+      prepareMock.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 30)); return { worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' } })
+      const [first, second] = await Promise.all([started(id, { mode: 'live' }), started(id, { mode: 'live' })])
+      expect([first.status, second.status]).toEqual([200, 200])
+      expect(first.body.record.conversationId).toBe(second.body.record.conversationId)
+      expect([prepareMock.mock.calls.length, conversations(), startAutomaticTurn.mock.calls.length]).toEqual([1, 1, 1])
+    } finally { setAgentChatManager(null) }
   })
 })

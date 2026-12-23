@@ -114,13 +114,15 @@ const BUSY_WAIT_ADVICE = 'Run the command that does the work in the background i
 const ALWAYS_PROTECTED = ['main', 'master']
 const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', 'Library/Keychains']
 const SECRET_STORE_FILES = ['jira-secret.key', 'desktop.token', 'hub.token', 'mcp.token']
+/** The session and the keys of the cloud profiles; a copy set aside adds to the name. */
+const CLOUD_IDENTITY = '.specrails/cloud-identity.json'
 const KEYCHAIN_SECRET_COMMANDS = new Set(['find-generic-password', 'find-internet-password', 'dump-keychain', 'export', 'unlock-keychain'])
-const DYNAMIC_SECRET_HINT = /(^|\/)\.(ssh|aws|gnupg)(\/|$)|Library\/Keychains|jira-secret\.key|(^|\/)(desktop|hub|mcp)\.token$/
+const DYNAMIC_SECRET_HINT = /(^|\/)\.(ssh|aws|gnupg)(\/|$)|Library\/Keychains|jira-secret\.key|(^|\/)cloud-identity\.json|(^|\/)(desktop|hub|mcp)\.token$/
 const PATH_TOOLS = new Set(['read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread', 'grep', 'glob', 'ls'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'multiedit', 'notebookedit'])
 
 /** Raw-text shapes of the deny list, used only when evaluation itself failed. */
-export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy/
+export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|cloud-identity|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy/
 
 function within(child: string, parent: string): boolean {
   const p = parent.endsWith('/') ? parent : `${parent}/`
@@ -149,6 +151,7 @@ function isSecretPath(abs: string, facts: PolicyFacts): boolean {
     for (const dir of SECRET_DIRS) if (within(candidate, joinPath(facts.home, dir))) return true
     if (within(candidate, '/Library/Keychains')) return true
     for (const file of SECRET_STORE_FILES) if (candidate === joinPath(facts.specrailsHome, `.specrails/${file}`)) return true
+    if (candidate.startsWith(joinPath(facts.specrailsHome, CLOUD_IDENTITY))) return true
   }
   return false
 }

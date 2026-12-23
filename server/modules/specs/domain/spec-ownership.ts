@@ -1,0 +1,39 @@
+/**
+ * Who may work on a Spec when a project is shared by several computers of the person. In a
+ * project that is only on this computer everything is allowed (`LOCAL_OWNERSHIP`). In a shared
+ * one, a Spec is built by one computer at a time: the one that holds its turn. A chain has its own, of who moves it.
+ *
+ * The port is of whoever builds; `server/modules/cloud-profiles` answers it.
+ */
+import { SpecRecordError } from './spec-record'
+
+/** What has a turn. Launching a chain takes its own and the one of every Spec it still has to build; asking about a Spec or about a chain is only about itself. */
+export type Buildable = { spec: number } | { chain: string }
+
+export interface SpecOwnership {
+  /** This computer may act on it by itself: supervise it, watch its checks, close it when it is merged. Answered without the network. */
+  builds(item: Buildable): boolean
+  /** The name of the other computer that has it: here it can only be read. Null when it can be changed. Answered without the network. */
+  elsewhere(item: Buildable): string | null
+  /**
+   * Before a build starts or a chain is launched: publishes what is pending, takes the turn and brings the latest.
+   * Refuses with `OwnershipError`. `abandon`: the start failed after all, so nobody has to wait for this computer.
+   */
+  claim(item: Buildable): Promise<{ abandon(): void }>
+  /** Before anything leaves this computer (a push, a pull request, a merge): the turn is still its own, asked of the server. */
+  confirm(item: Buildable): Promise<void>
+  /** What just happened should reach the other computers now, not at the next round. Never fails, never waits. */
+  publish(): void
+}
+
+export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
+/** A refusal like any other of a Spec. `details`: the computer, the new number, or the earlier Spec and its pull request. */
+export class OwnershipError extends SpecRecordError {
+  constructor(override readonly code: OwnershipErrorCode, message: string, details: Array<string | undefined> = []) { super(code, message, details.filter((detail): detail is string => !!detail)); this.name = 'OwnershipError' }
+}
+export const LOCAL_OWNERSHIP: SpecOwnership = { builds: () => true, elsewhere: () => null, claim: async () => ({ abandon: () => {} }), confirm: async () => {}, publish: () => {} }
+/** Refuses a change of what another computer is building. */
+export function refuseElsewhere(ownership: SpecOwnership | undefined, item: Buildable): void {
+  const computer = ownership?.elsewhere(item)
+  if (computer) throw new OwnershipError('built-elsewhere', `${'spec' in item ? `Spec #${item.spec}` : `Chain ${item.chain}`} is being built on ${computer}: here it can only be read.`, [computer])
+}
