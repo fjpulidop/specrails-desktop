@@ -82,6 +82,7 @@ import { BackgroundProcessesPanel } from '../../background/components/Background
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
 import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
+import { MissionOrders } from '../../cloud-profiles/components/MissionOrders'
 import { elsewhereOf } from '../lib/mission-elsewhere'
 import { backgroundProcessKey } from '../../background/lib/background-processes-api'
 import { useAvailableProviders } from '../../providers/hooks/useAvailableProviders'
@@ -993,6 +994,7 @@ export function AgentComposer({
         onRefused={(name) => setMissionPlace?.(active.id, { computerId: '', name: name || elsewhere.name })}>
         <MissionPlanPill messages={messages} />
       </MissionElsewhereStrip>
+      {!elsewhere.coming && active.pinned_project_id && <MissionOrders key={active.id} missionId={active.id} projectId={active.pinned_project_id} place={elsewhere} lastSaid={messages[messages.length - 1]?.id} />}
     </div>
   )
 

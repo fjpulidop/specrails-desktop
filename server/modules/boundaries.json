@@ -516,7 +516,9 @@
   "cloud-profiles": {
     "publicEntries": [
       "adapters/http.ts",
+      "adapters/orders-http.ts",
       "domain/contract.ts",
+      "domain/orders.ts",
       "runtime/app-preferences.ts",
       "runtime/binding.ts",
       "runtime/clone-folders.ts",
@@ -526,6 +528,9 @@
       "runtime/machine-id.ts",
       "runtime/missing.ts",
       "runtime/mission-files.ts",
+      "runtime/order-asks.ts",
+      "runtime/order-ledger.ts",
+      "runtime/orders.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/service.ts",
@@ -543,10 +548,19 @@
         "../runtime/service",
         "express"
       ],
+      "adapters/orders-http.ts": [
+        "../../../caller",
+        "../domain/contract",
+        "../runtime/refusal",
+        "../runtime/service",
+        "./http",
+        "express"
+      ],
       "domain/contract.ts": [
         "../../accounting/domain/spend-sum",
         "../../specs/domain/spec-ownership",
-        "../../specs/domain/spec-progress"
+        "../../specs/domain/spec-progress",
+        "./orders"
       ],
       "domain/encryption.ts": [],
       "domain/left-alone.ts": [
@@ -557,6 +571,10 @@
       "domain/merge.ts": [
         "../../specs/domain/spec-record",
         "./contract"
+      ],
+      "domain/orders.ts": [
+        "../../specs/domain/spec-history",
+        "zod"
       ],
       "domain/shapes.ts": [
         "../../specs/domain/spec-record",
@@ -601,6 +619,10 @@
         "../ports",
         "zod"
       ],
+      "runtime/computer-documents.ts": [
+        "../domain/contract",
+        "./store"
+      ],
       "runtime/conflicts.ts": [
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -618,6 +640,7 @@
         "../domain/merge",
         "../domain/shapes",
         "../ports",
+        "./computer-documents",
         "./store"
       ],
       "runtime/history-files.ts": [
@@ -671,6 +694,56 @@
         "./refusal",
         "./repository-match",
         "path"
+      ],
+      "runtime/order-asks.ts": [
+        "../../specs/domain/spec-progress",
+        "../../specs/domain/spec-record",
+        "../domain/contract",
+        "../domain/orders",
+        "crypto"
+      ],
+      "runtime/order-kinds.ts": [
+        "../../specs/domain/spec-record",
+        "../domain/contract",
+        "../domain/orders",
+        "./order-runner"
+      ],
+      "runtime/order-ledger.ts": [
+        "../../../db",
+        "../domain/orders"
+      ],
+      "runtime/order-runner.ts": [
+        "../domain/encryption",
+        "../domain/orders",
+        "../ports",
+        "./order-ledger"
+      ],
+      "runtime/order-sender.ts": [
+        "../domain/encryption",
+        "../domain/orders",
+        "../ports",
+        "./order-ledger",
+        "./refusal",
+        "crypto"
+      ],
+      "runtime/orders.ts": [
+        "../../accepted-commands/domain/command-hash",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
+        "../domain/contract",
+        "../domain/orders",
+        "../ports",
+        "./computer-documents",
+        "./documents",
+        "./order-asks",
+        "./order-kinds",
+        "./order-ledger",
+        "./order-runner",
+        "./order-sender",
+        "./refusal",
+        "./session",
+        "./store"
       ],
       "runtime/portable.ts": [
         "../domain/contract",
@@ -774,10 +847,13 @@
         "../domain/shapes",
         "../ports",
         "./clone-folders",
+        "./computer-documents",
         "./conflicts",
         "./documents",
         "./missing",
         "./open-profile",
+        "./order-ledger",
+        "./orders",
         "./refusal",
         "./repository-match",
         "./session",
@@ -818,6 +894,7 @@
         "../domain/left-alone",
         "../domain/merge",
         "../ports",
+        "./computer-documents",
         "./documents",
         "./mission-space",
         "./sealed",
@@ -1282,6 +1359,7 @@
       "runtime/core-verification.ts",
       "runtime/deliver-service.ts",
       "runtime/delivered-branch.ts",
+      "runtime/delivery-waiting.ts",
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
@@ -1297,7 +1375,8 @@
       "runtime/running-jobs.ts",
       "runtime/spec-merge.ts",
       "runtime/spec-workspace.ts",
-      "runtime/start-build.ts"
+      "runtime/start-build.ts",
+      "runtime/stop-build.ts"
     ],
     "dependencies": {
       "domain/instructions.ts": [
@@ -1435,6 +1514,12 @@
         "./spec-workspace"
       ],
       "runtime/delivered-branch.ts": [
+        "./spec-workspace"
+      ],
+      "runtime/delivery-waiting.ts": [
+        "../../specs/domain/spec-record",
+        "./build-service",
+        "./rail-view",
         "./spec-workspace"
       ],
       "runtime/harness-failure.ts": [],
@@ -1590,6 +1675,13 @@
         "./build-service",
         "./build-turns",
         "./spec-workspace"
+      ],
+      "runtime/stop-build.ts": [
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./running-jobs"
       ]
     }
   },
@@ -1631,8 +1723,8 @@
       "adapters/spec-source.ts": [
         "../../harness/runtime/build-service",
         "../../harness/runtime/chain-service",
+        "../../harness/runtime/delivery-waiting",
         "../../harness/runtime/rail-view",
-        "../../harness/runtime/spec-workspace",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
@@ -1661,6 +1753,7 @@
       "runtime/agent-chat-router.ts",
       "runtime/agent-cwd-manager.ts",
       "runtime/agent-fence-promotion.ts",
+      "runtime/agent-input-store.ts",
       "runtime/agent-steering.ts",
       "runtime/agent-tier.ts",
       "runtime/flow-turn-context.ts",
@@ -1752,6 +1845,7 @@
       ],
       "runtime/agent-chat-router.ts": [
         "../../../attachment-manager",
+        "../../../caller",
         "../../../db",
         "../../../desktop-db",
         "../../../feature-flags",

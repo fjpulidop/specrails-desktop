@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
+import { orderWords } from './order-words'
 import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
@@ -180,6 +181,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
     case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
     case 'travels_more': return t('notices.travelsMore')
+    case 'order': return t(notice.phone ? 'notices.orderPhone' : 'notices.order', { computer: notice.computer, what: orderWords(t, { kind: notice.kind, item: notice.about, title: notice.title }) })
     case 'unusable': {
       const names = notice.items.slice(0, NAMED).map((about) => aboutWords(t, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('notices.andMore', { names, more }) : names
       return notice.computer ? t('notices.unusableBy', { computer: notice.computer, items }) : t('notices.unusable', { items })
@@ -212,8 +214,11 @@ export function ownershipWords(t: TFunction<never>, code: string, [first = '']: 
 const TAKEN = /^Taken over from (.+)\. (?:Its work so far is in (?:the branch )?(.+)\.|What it had not delivered stays on that computer\.)$/
 /** What it writes when a project goes on only on this computer, and what somebody else was building in it waits (`left-alone.ts`). */
 const LEFT = /^(?:(.+) was building it|It was not being built here) when this project went on only on this computer\. (?:Start|Launch) it to build it here\.$/
+/** What it writes when the person stops a build (`stop-build.ts`). */
+const STOPPED = 'The person stopped the build.'
 /** Why a Spec or a chain waits, in the app's language when it is one of those. Anything else is as somebody wrote it. */
 export function reasonWords(t: TFunction<never>, reason: string): string {
+  if (reason === STOPPED) return t('specPanel:stopBuild.reason')
   const left = LEFT.exec(reason)
   if (left) return left[1] ? t('cloudProfiles:elsewhere.leftThere', { computer: left[1] }) : t('cloudProfiles:elsewhere.leftAlone')
   const [, computer, place] = TAKEN.exec(reason) ?? []

@@ -78,6 +78,10 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/ownership-handover.ts](runtime/ownership-handover.ts) and
   [runtime/delivered-branch.ts](runtime/delivered-branch.ts): a Spec of a shared project
   that passes from one computer to another (below).
+- [runtime/stop-build.ts](runtime/stop-build.ts): the person stops a build, live or alone. The
+  record goes first, then what Specrails was running for it, then the turn of its agent.
+- [runtime/delivery-waiting.ts](runtime/delivery-waiting.ts): whether all that a delivery waits for
+  is the person, for the inbox and for their other computers.
 - [runtime/running-jobs.ts](runtime/running-jobs.ts): work that takes minutes behind a
   call that must answer soon. The call starts or joins the work and waits a bounded
   time: it gets the result, or is told it is still running and asks again.

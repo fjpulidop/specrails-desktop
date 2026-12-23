@@ -299,10 +299,11 @@ describe('mission input delivery', () => {
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
     await waitFor(() => backgroundTurnOf(conversation.id) !== null)
-    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer' })
+    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer', byOrder: 'pc' })
     await waitFor(() => sends('steer').length === 1)
     expect(sends('steer')[0]!.params).toMatchObject({ sessionId: conversation.id, input: { text: expect.stringContaining('Hola?') } })
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_steered' && message.queueId === 'q-steer'))
+    expect(broadcasts.find((message) => message.type === 'agent_steered' && message.queueId === 'q-steer')).toMatchObject({ byOrder: 'pc' })
     expect(manager.pendingMessages(conversation.id)).toEqual([])
     // Core reports the input consumed inside the agent's turn.
     const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId

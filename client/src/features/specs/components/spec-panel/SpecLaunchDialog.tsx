@@ -1,5 +1,6 @@
 // Launching a Spec on a rail: the agent builds it with nobody present, until it is
-// delivered or a rule stops it. The rules are set here, by the person, before it goes.
+// delivered or a rule stops it. The rules are set here, by the person, before it goes. It may be on another of their
+// computers: then what is launched is an order to that one, and the rules go to it first, with the Spec.
 
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,10 +14,12 @@ import { applyRules, applyRulesToProject, rulesAreValid, SpecRulesEditor } from 
 import { CommandsInLaunch, useCommandsElsewhere } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
+import { useWhere, WhereToBuild } from './WhereToBuild'
+import { useChainOfSpec } from '../../hooks/useSpecChains'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
-export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conversationId, purpose = 'launch', onStarted }: {
+export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conversationId, purpose = 'launch', holder, onStarted }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
@@ -25,6 +28,8 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
   conversationId?: string | null
   /** `relaunch`: a rail that stopped goes again, usually with more margin. `rules`: only the rules change. */
   purpose?: 'launch' | 'relaunch' | 'rules'
+  /** The other computer that has it: it is built again there or on another one, with the rules it has. Here it is taken over first. */
+  holder?: { id: string; name: string }
   onStarted?: (conversationId: string) => void
 }) {
   const { t } = useTranslation('specPanel')
@@ -44,14 +49,19 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
   const changed = useMemo(() => new Set(Object.keys(record.rules)), [record.rules])
   const valid = rulesAreValid(rules)
   const commands = useCommandsElsewhere(projectId, { spec: record.id }, open && purpose !== 'rules')
+  // A Spec of a chain goes with all of it: where that is built is chosen when the chain is launched.
+  const chain = useChainOfSpec(projectId, record.id)?.chain, isChained = !!chain && chain.state !== 'done'
+  const where = useWhere(projectId, `spec/${record.id}`, open && purpose !== 'rules' && (!!holder || !isChained), { initial: holder?.id, only: isChained ? holder?.id : undefined })
+  const isElsewhere = !!holder || where.computer !== null
 
   const confirm = (): void => {
     void run(purpose, async () => {
-      if (forProject && project) await applyRulesToProject(projectId, record.id, rules, project, changed)
+      if (holder) { /* The rules are of whoever builds it. */ } else if (forProject && project) await applyRulesToProject(projectId, record.id, rules, project, changed)
       // Without the project's rules there is nothing to go back to: what moved is set for this Spec.
       else await applyRules(projectId, record.id, standing.rules, rules, project ?? standing.rules, project ? changed : new Set())
       if (purpose === 'rules') { onOpenChange(false); return }
       if (commands?.length) await specApi.acceptCommands(projectId, { spec: record.id }, commands.map((command) => command.hash))
+      if (isElsewhere) { if (await where.launch()) onOpenChange(false); return }
       const conversation = await startInConversation(projectId, record, 'alone', conversationId)
       onOpenChange(false)
       onStarted?.(conversation)
@@ -63,10 +73,12 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
       <DialogContent size="form" data-testid="spec-launch-dialog">
         <DialogHeader>
           <DialogTitle>{t(`launch.title.${purpose}`)}</DialogTitle>
-          <DialogDescription>{t(`launch.description.${purpose}`)}</DialogDescription>
+          <DialogDescription>{t(holder ? 'cloudProfiles:orders.where.alone' : `launch.description.${purpose}`)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="py-1">
+          <WhereToBuild where={where} here={!holder} holder={holder ?? (record.state === 'saved' ? undefined : 'here')} />
           <CommandsInLaunch commands={commands} />
+          {!holder && <>
           <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} />
           <details className="border-t border-border/50" data-testid="spec-launch-more">
             <summary className="cursor-pointer rounded-control py-2.5 text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('launch.moreRules')}</summary>
@@ -76,11 +88,12 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
             <span className="min-w-0">{t('launch.forProject')}</span>
             <Switch checked={forProject} disabled={!project} aria-label={t('launch.forProject')} data-testid="spec-launch-for-project" onCheckedChange={setForProject} />
           </label>
+          </>}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || !valid || !commands} data-testid="spec-launch-confirm" onClick={confirm}>
-            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{t(`launch.confirm.${purpose}`)}
+          <Button type="button" disabled={busy !== null || !valid || !commands || !where.canLaunch || (!!holder && !where.computer)} data-testid="spec-launch-confirm" onClick={confirm}>
+            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : t(`launch.confirm.${purpose}`)}
           </Button>
         </DialogFooter>
       </DialogContent>

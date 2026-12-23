@@ -34,10 +34,11 @@ const coreDependencies: Record<string, string[]> = {
   'accepted-commands/domain/command-line.ts': [],
   // Cloud profiles: what computers and the cloud say to each other, how two versions become one and how it is sealed.
   'specs/domain/spec-progress.ts': [],
-  'cloud-profiles/domain/contract.ts': ['../../accounting/domain/spend-sum', '../../specs/domain/spec-ownership', '../../specs/domain/spec-progress'],
+  'cloud-profiles/domain/contract.ts': ['../../accounting/domain/spend-sum', '../../specs/domain/spec-ownership', '../../specs/domain/spec-progress', './orders'],
   'cloud-profiles/domain/encryption.ts': [],
   'cloud-profiles/domain/left-alone.ts': ['../../specs/domain/spec-record', './contract', './merge'],
   'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
+  'cloud-profiles/domain/orders.ts': ['../../specs/domain/spec-history', 'zod'],
   'cloud-profiles/domain/shapes.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.

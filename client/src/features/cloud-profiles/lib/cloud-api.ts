@@ -4,7 +4,7 @@
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import { API_ORIGIN } from '../../../lib/origin'
 import { cloudStore } from './cloud-store'
-import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, OpeningPlan } from './types'
+import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, MissionAsk, OpeningPlan, OrderRequest, OrderView } from './types'
 
 export class CloudError extends Error {
   /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). `comes`: what would come with that mission, when the person was not told of all of it. */
@@ -61,6 +61,14 @@ export const cloudApi = {
   takeOver: (projectId: string, item: Buildable) => ask('POST', '/takeover', { projectId, item }),
   /** What going on with it would bring besides it. Nothing is done, and it needs no connection. */
   comesWithMission: (id: string) => ask<{ comes: ComesWithMission[] }>('GET', `/missions/${at(id)}/continue`),
+  /** Whether this computer does what is asked from that one, or from that phone. */
+  acceptOrders: (id: string, accept: boolean) => ask('PUT', `/computers/${at(id)}/orders`, { accept }),
+  sendOrder: (order: OrderRequest) => ask<{ order: OrderView }>('POST', '/orders', order),
+  cancelOrder: (id: string) => ask<{ order: OrderView }>('POST', `/orders/${at(id)}/cancel`),
+  /** What was asked in both directions, newest first. `before`: the `next` of the page before. */
+  orders: (before?: string) => ask<{ orders: OrderView[]; next: string | null }>('GET', `/orders${before ? `?before=${at(before)}` : ''}`),
+  /** What the agent of a mission that another computer has asks, and the last thing that was said in it, as it is known here. */
+  missionAsks: (id: string) => ask<{ asks: MissionAsk[]; last: string | null }>('GET', `/missions/${at(id)}/asks`),
   /** This computer goes on with a mission that another one has, and with what it builds. `told`: what the person was told that comes; with more than that it is refused, and the refusal says what (`comes`). */
   continueMission: (id: string, told: readonly ComesWithMission[]) => ask('POST', `/missions/${at(id)}/continue`, { told: told.map(({ spec, chain }) => ({ spec, chain: chain?.id })) }),
 }

@@ -1,6 +1,7 @@
 // Launching a chain: the agent builds its Specs alone, one after another. The rules are
 // set here once, by the person, and go for every Spec that has not started; so does who
-// builds them (provider, model, effort), the mission's agent that planned it to begin with.
+// builds them (provider, model, effort), the mission's agent that planned it to begin with. On another computer of the
+// person it is an order to that one: the rules go to it first, and its agents are the ones that can be chosen.
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,8 +15,9 @@ import { useAvailableProviders } from '../../../providers/hooks/useAvailableProv
 import { defaultReasoningEffortForProvider, isPublicProvider, reasoningEffortsForProvider } from '../../../providers/lib/provider-capabilities'
 import { SPEC_RULE_NAMES, type SpecChain, type SpecRuleName, type SpecRules } from '../../lib/spec-record'
 import { CommandsInLaunch, useCommandsElsewhere } from '../spec-panel/CommandsElsewhere'
-import { rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
+import { applyRules, rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
 import { useSpecAction } from '../spec-panel/spec-actions'
+import { useWhere, WhereToBuild } from '../spec-panel/WhereToBuild'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -55,10 +57,19 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
     return () => { live = false }
   }, [open, projectId])
 
-  const commands = useCommandsElsewhere(projectId, { chain: chain.id }, open)
+  const commands = useCommandsElsewhere(projectId, { chain: chain.id }, open), where = useWhere(projectId, `chain/${chain.id}`, open)
   const confirm = (): void => {
     void run('launch-chain', async () => {
       if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
+      if (where.computer) {
+        // Each of its Specs that has not started carries them, as when it is launched here.
+        if (rules && project) for (const { id } of chain.members.filter(({ state }) => state === 'saved')) {
+          const { record, rules: before } = await specApi.standing(projectId, id)
+          await applyRules(projectId, id, before, rules, project, new Set(Object.keys(record.rules)))
+        }
+        if (await where.launch()) { onOpenChange(false); onLaunched?.() }
+        return
+      }
       await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, { provider, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
       onOpenChange(false)
       onLaunched?.()
@@ -73,8 +84,9 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
           <DialogDescription>{t('chain.launchDialog.description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="py-1">
+          <WhereToBuild where={where} />
           <CommandsInLaunch commands={commands} />
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
+          {!where.computer && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
               <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>
               <p className="text-caption text-muted-foreground">{t('chain.launchDialog.engineHint')}</p>
@@ -85,7 +97,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
               onProvider={(value) => setEngine({ provider: value })}
               onModel={(value) => setEngine({ provider, model: value })}
               onEffort={(value) => setEngine({ provider, ...(model ? { model } : {}), ...(value ? { effort: value } : {}) })} />
-          </div>
+          </div>}
           {rules && (
             <>
               {/* The limit is each Spec's own, not the chain's: worded as the project's rule is, "on each Spec". */}
@@ -99,8 +111,8 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || !commands || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
-            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{t('chain.launchDialog.confirm')}
+          <Button type="button" disabled={busy !== null || !commands || !where.canLaunch || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
+            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : t('chain.launchDialog.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

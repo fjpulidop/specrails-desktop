@@ -106,6 +106,8 @@ export const specApi = {
   amend: (projectId: string, id: number, input: { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }) => call<SpecView>(projectId, `${ticket(id)}/record/amendments`, 'POST', input),
   answerAmendment: (projectId: string, id: number, amendmentId: string, accept: boolean) => call<SpecView>(projectId, `${ticket(id)}/record/amendments/${encodeURIComponent(amendmentId)}/decide`, 'POST', { accept }),
   setRule: (projectId: string, id: number, rule: SpecRuleName, value?: unknown) => call<SpecView>(projectId, `${ticket(id)}/record/rules/${rule}`, 'PUT', value === undefined ? {} : { value }),
+  /** The person stops its build, live or alone. Its work stays where it is. */
+  stop: (projectId: string, id: number) => call<{ record: SpecRecord }>(projectId, `${ticket(id)}/build/stop-by-person`, 'POST'),
   discard: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/discard`, 'POST'),
   restore: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/restore`, 'POST'),
   close: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/close`, 'POST'),

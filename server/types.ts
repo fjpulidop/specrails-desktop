@@ -701,6 +701,7 @@ interface AgentSteeredMessage {
   contextRefs?: AgentContextRefMessage[]
   attachmentIds?: string[]
   assistantSegment?: { id: string; content: string; created_at: string }
+  byOrder?: string
   timestamp: string
 }
 

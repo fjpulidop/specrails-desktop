@@ -14,19 +14,33 @@ import { notifyError } from '../../../../lib/notify-error'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { specApi, untilDone } from '../../lib/spec-record-api'
-import { abandonedTasks, personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
+import { abandonedTasks, personTasks, type PersonTask, type SpecAmendment, type SpecStanding } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
 import { useCommandConsent } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
-function Task({ state, children, actions, testId }: { state: 'review' | 'blocked' | 'needs-input'; children: ReactNode; actions: ReactNode; testId: string }) {
+/** One thing that waits for the person, with what they can do about it. */
+export function Task({ state, children, actions, testId }: { state: 'review' | 'blocked' | 'needs-input'; children: ReactNode; actions: ReactNode; testId: string }) {
   return (
     <li data-testid={testId} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
       <RunStateGlyph state={state} size="sm" className="mt-0.5" />
       <div className="min-w-[12rem] flex-1 text-body text-foreground">{children}</div>
       {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>}
     </li>
+  )
+}
+
+/** What the agent asks to change in the criteria: what it says now, what it would say and why. */
+export function AmendmentWords({ amendment }: { amendment: SpecAmendment }) {
+  const { t } = useTranslation('specPanel')
+  return (
+    <>
+      <p className="font-medium">{t(`tasks.amendment.asks.${amendment.change}`, { id: amendment.criterionId })}</p>
+      {amendment.before && <p className="mt-0.5 break-words text-muted-foreground line-through">{amendment.before}</p>}
+      {amendment.after && <p className="mt-0.5 break-words">{amendment.after}</p>}
+      <p className="mt-0.5 break-words text-caption text-muted-foreground">{amendment.reason}</p>
+    </>
   )
 }
 
@@ -72,10 +86,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
           <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-amendment-reject" onClick={() => void run(`reject:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, false))}>{t('tasks.amendment.reject')}</Button>
           <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-amendment-accept" onClick={() => void run(`accept:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, true))}>{spinner(`accept:${amendment.id}`)}{t('tasks.amendment.accept')}</Button>
         </>}>
-          <p className="font-medium">{t(`tasks.amendment.asks.${amendment.change}`, { id: amendment.criterionId })}</p>
-          {amendment.before && <p className="mt-0.5 break-words text-muted-foreground line-through">{amendment.before}</p>}
-          {amendment.after && <p className="mt-0.5 break-words">{amendment.after}</p>}
-          <p className="mt-0.5 break-words text-caption text-muted-foreground">{amendment.reason}</p>
+          <AmendmentWords amendment={amendment} />
         </Task>
       )
     }

@@ -32,6 +32,13 @@ export function MissionElsewhereMark({ place: said, className }: { place: Missio
   )
 }
 
+/** Where a message that was not written on the computer of its mission came from. */
+export function MessageSentFrom({ computerId }: { computerId: string }) {
+  const { t } = useTranslation('cloudProfiles')
+  const name = useCloud((cloud) => cloud.computers.find(({ id }) => id === computerId)?.name)
+  return <span className="text-caption text-muted-foreground" data-testid="message-sent-from">{t('orders.byOrder', { computer: name || t('mission.other') })}</span>
+}
+
 /**
  * In the place of the composer of a mission that another computer has: which one, and the way to go on with it here.
  * It asks first when that takes it from somebody's hands: its agent was working there the last time that computer said

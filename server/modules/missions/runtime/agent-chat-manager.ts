@@ -1088,7 +1088,7 @@ export class AgentChatManager {
         this._broadcast({
           type: 'agent_steered', conversationId, queueId: item.queueId, messageId: message.id, text: message.content,
           deliveryStatus: 'delivered', deliveryReceipt: message.delivery_receipt,
-          contextRefs: item.options.contextRefs ?? [], attachmentIds: message.attachment_ids, timestamp: message.created_at,
+          contextRefs: item.options.contextRefs ?? [], attachmentIds: message.attachment_ids, ...(item.options.byOrder ? { byOrder: item.options.byOrder } : {}), timestamp: message.created_at,
         })
       }
     } catch (error) {
@@ -1184,7 +1184,7 @@ export class AgentChatManager {
         if (interrupted) this._broadcast({
           type: 'agent_steered', conversationId, queueId: next.queueId,
           messageId: interrupted.id, text: interrupted.content,
-          contextRefs: next.options.contextRefs, attachmentIds: interrupted.attachment_ids,
+          contextRefs: next.options.contextRefs, attachmentIds: interrupted.attachment_ids, ...(next.options.byOrder ? { byOrder: next.options.byOrder } : {}),
           deliveryStatus: 'interrupted', timestamp: interrupted.created_at,
         })
         continue
@@ -1884,6 +1884,7 @@ export class AgentChatManager {
                 messageId: message.id, text: message.content, deliveryStatus: status,
                 deliveryReceipt: message.delivery_receipt,
                 contextRefs: item.options.contextRefs ?? [], attachmentIds: message.attachment_ids,
+                ...(item.options.byOrder ? { byOrder: item.options.byOrder } : {}),
                 ...(index === 0 && saved.assistant ? { assistantSegment: {
                   id: saved.assistant.id, content: saved.assistant.content, created_at: saved.assistant.created_at,
                 } } : {}),

@@ -1,0 +1,119 @@
+// Settings ▸ Profiles: who this computer takes orders from, the letters of two computers that are in, and what was asked.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
+import { cloudStore } from '../../lib/cloud-store'
+import type { CloudView } from '../../lib/types'
+import { askableView, cloudView, fakeCloud, fakeOrders, orderView } from '../../lib/__tests__/cloud-fixtures'
+
+vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl: vi.fn(async () => true), isTauri: () => false }))
+vi.mock('../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ projects: [{ id: 'p1', name: 'Shop', path: '/code/shop' }], activeProjectId: 'p1', setActiveProjectId: vi.fn(), isLoading: false }) }))
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('../../../../lib/notify-error', async (original) => ({ ...await original<object>(), notifyError }))
+import { ProfilesSection } from '../ProfilesSection'
+
+const click = (id: string) => fireEvent.click(screen.getByTestId(id))
+function section(view: CloudView, over: (asked: { method: string; path: string; body: unknown }) => { status?: number; body: Record<string, unknown> } | undefined = () => undefined) {
+  const orders = fakeOrders(view), server = fakeCloud(view, (asked) => over(asked) ?? orders.answer(asked) ?? { body: { cloud: orders.view } })
+  render(<ProfilesSection />)
+  return { orders, server }
+}
+afterEach(() => { cleanup(); cloudStore.reset(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+
+describe('who this computer takes orders from', () => {
+  it('with a cloud that does not carry them yet, says so and offers nothing', () => {
+    section(cloudView())
+    expect(screen.getByTestId('cloud-orders')).toHaveTextContent('The cloud does not carry orders between computers yet.')
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByTestId('orders-history')).toBeNull()
+  })
+  it('nobody to begin with; one whose letters were compared takes one yes, which says what it allows', async () => {
+    const { server, orders } = section(askableView())
+    const accept = screen.getByRole('switch', { name: 'Accept orders from Office' })
+    expect(accept).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(accept)
+    const dialog = await screen.findByTestId('accept-orders-dialog')
+    for (const words of ['build, stop, answer, deliver and discard Specs on this computer', 'accepts here the commands of the project', 'nothing can be merged']) expect(dialog).toHaveTextContent(words)
+    expect(server.calls).toEqual([])
+    fireEvent.click(within(dialog).getByText('Cancel'))
+    expect(server.calls).toEqual([])
+    fireEvent.click(accept)
+    orders.view = askableView({ orders: { ready: true, from: ['office'], sent: [] } })
+    click('accept-orders-confirm')
+    await waitFor(() => expect(screen.getByTestId('accept-office')).toHaveAttribute('aria-checked', 'true'))
+    expect(server.calls).toEqual([{ method: 'PUT', path: '/computers/office/orders', body: { accept: true } }])
+    // To take it back is one press.
+    orders.view = askableView()
+    click('accept-office')
+    await waitFor(() => expect(server.calls[1]).toEqual({ method: 'PUT', path: '/computers/office/orders', body: { accept: false } }))
+  })
+  it('one that nobody compared shows both letters first, and accepts nothing by comparing them', async () => {
+    const { server, orders } = section(askableView({}, { compared: undefined, compare: 'QRST-7788' }))
+    expect(screen.getByTestId('accepts-office')).toHaveTextContent('First compare the letters of both computers.')
+    click('accept-office')
+    const letters = await screen.findByTestId('compare-letters')
+    expect(within(letters).getByText('Letters: Q R S T - 7 7 8 8')).toBeInTheDocument()
+    expect(letters).toHaveTextContent('Remove Office from your computers')
+    expect(screen.getByTestId('compare-letters-same')).not.toHaveFocus()
+    orders.view = askableView()
+    click('compare-letters-same')
+    expect(await screen.findByTestId('accept-orders-dialog')).toBeInTheDocument()
+    expect(server.calls).toEqual([{ method: 'POST', path: '/computers/office/compare', body: { letters: 'QRST-7788' } }])
+    expect(screen.getByTestId('accept-office')).toHaveAttribute('aria-checked', 'false')
+  })
+  it('letters that are not the ones it shows stop there', async () => {
+    section(askableView({}, { compared: undefined, compare: 'QRST-7788' }), ({ path }) => (path.endsWith('/compare') ? { status: 409, body: { error: 'letters_differ', detail: '' } } : undefined))
+    click('accept-office')
+    fireEvent.click(await screen.findByTestId('compare-letters-same'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('someone could be getting in the middle'), expect.anything()))
+    expect(screen.queryByTestId('accept-orders-dialog')).toBeNull()
+  })
+  it('what is on can be turned off when the cloud stops carrying them, and nothing else can be turned on', () => {
+    const third = { ...askableView().computers[1]!, id: 'mini', name: 'Mini' }, view = askableView({ orders: { ready: false, from: ['office'], sent: [] } })
+    section({ ...view, computers: [...view.computers, third] })
+    expect(screen.getByTestId('accept-office')).toBeEnabled()
+    expect(screen.queryByTestId('accept-mini')).toBeNull()
+  })
+  it('the letters of a computer are compared from its own row too', async () => {
+    section(askableView({}, { compared: undefined, compare: 'QRST-7788' }))
+    click('computer-more-office')
+    fireEvent.click(await screen.findByTestId('computer-compare-office'))
+    expect(await screen.findByTestId('compare-letters')).toBeInTheDocument()
+    cleanup()
+    section(askableView())
+    expect(screen.getByTestId('computer-office')).toHaveTextContent('Letters compared on this computer')
+    click('computer-more-office')
+    await screen.findByTestId('computer-rename-office')
+    expect(screen.queryByTestId('computer-compare-office')).toBeNull()
+  })
+})
+
+describe('what was asked between the computers', () => {
+  it('says who, what, when and how it ended, in both directions, and takes back what waits', async () => {
+    const { orders } = section(askableView({ orders: { ready: true, from: [], sent: [orderView(), orderView({ id: 'o2', direction: 'in', kind: 'mission.send', item: 'mission/m1', state: 'refused', code: 'not_accepted' })] } }))
+    const [out, come] = await screen.findAllByTestId('orders-history-row')
+    expect(out).toHaveTextContent('Stop Spec #7 «Export»')
+    expect(out).toHaveTextContent('To Office · Shop · ')
+    expect(come).toHaveTextContent('From Office')
+    expect(come).toHaveTextContent('That is turned on there')
+    expect(within(come!).queryByRole('button')).toBeNull()
+    fireEvent.click(within(out!).getByRole('button', { name: 'Cancel: Stop Spec #7 «Export»' }))
+    await waitFor(() => expect(screen.getAllByTestId('orders-history-row')[0]).toHaveTextContent('Cancelled'))
+    expect(orders.cancelled).toEqual(['o1'])
+  })
+  it('is empty at first, and older ones come by pages without repeating any', async () => {
+    const { orders } = section(askableView())
+    expect(await screen.findByText('Nothing has been asked yet.')).toBeInTheDocument()
+    orders.older = [[orderView({ id: 'old', title: 'Old' })]]
+    act(() => orders.show({ orders: { ready: true, from: [], sent: [orderView({ id: 'new', title: 'New' })] } }))
+    fireEvent.click(await screen.findByTestId('orders-history-more'))
+    await waitFor(() => expect(screen.getAllByTestId('orders-history-row').map((row) => row.textContent)).toEqual([expect.stringContaining('New'), expect.stringContaining('Old')]))
+    expect(screen.queryByTestId('orders-history-more')).toBeNull()
+    act(() => orders.settle({ state: 'done' }))
+    await waitFor(() => expect(screen.getAllByTestId('orders-history-row')[0]).toHaveTextContent('Done'))
+    expect(screen.getAllByTestId('orders-history-row')).toHaveLength(2)
+  })
+  it('what another computer had done here is told among what changed, with who asked', () => {
+    section(askableView({ recent: [{ code: 'order', at: new Date().toISOString(), projectId: 'p1', computer: 'Office', kind: 'spec.stop', about: 'spec/7', title: 'Export' }] }))
+    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Office: Stop Spec #7 «Export».')
+  })
+})

@@ -244,6 +244,8 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/sign-out` | `{ force? }` |
 | POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
 | POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }` |
+| POST | `/computers/:id/compare` | Of one that is in already: `{ letters }` it shows. Compared here means only on this computer |
+| PUT | `/computers/:id/orders` | `{ accept }`: whether this computer does what is asked from that one. Only from this computer's window: `403` for MCP, an agent, a phone or an order. `409 not_compared` until its letters were compared here |
 | PATCH/DELETE | `/computers/:id` | Rename or remove a computer |
 | POST | `/recovery` | A new recovery code; the same one again until it is kept |
 | POST | `/recovery/kept` | The person has `{ code }`: from then on there is a recovery code, and it is not given again |
@@ -260,6 +262,11 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | DELETE | `/projects/:id` | Out of the cloud for every computer; each keeps its copy |
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
 | POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can. For a Spec whose whole chain would come with it: 409 `more_comes` with `comes: [{ spec, title, chain: { id, name } }]`, and nothing is taken; ask for the chain |
+| POST | `/orders` | Ask another computer: `{ to, projectId, item: "spec/7" \| "chain/K1" \| "mission/<id>", kind, … }` (`OrderRequest`). Answers `{ order }` as soon as it is sent. `409`: `not_yet` (this cloud does not carry orders), `not_compared`, `nothing_asked` (it changed meanwhile), `too_many_orders`. Only the person: an agent and an order get `403` |
+| GET | `/orders` | `{ orders, next }`, sent and received, newest first. `?before=` is the `next` of the page before; `?size=` from 1 to 100 |
+| GET | `/orders/:id` | `{ order }`: its `state` (`sending`, `waiting`, `running`, `done`, `refused`, `failed`, `unknown`, `expired`, `cancelled`), and `code` with why |
+| POST | `/orders/:id/cancel` | Take it back while it waits. The answer has the state it ended with: it may have been too late |
+| GET | `/missions/:id/asks` | Of a mission that another computer has: `{ asks, last }`, what its agent asks and the last message known here, which an answer and a message name |
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
 | POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |
 
@@ -374,6 +381,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/build/review` | Run the next independent review |
 | POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
+| POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
