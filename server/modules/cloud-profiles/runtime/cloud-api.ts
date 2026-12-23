@@ -10,17 +10,22 @@ import { CloudRefusal, CloudUnreachable, type CloudApi } from '../ports'
 const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
 
 const Id = z.guid(), Key = z.base64().min(1), Name = z.string(), Count = z.int().min(0), Time = Count.max(8.64e15), Tag = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+/** The first version of the server says nothing of these: all of its profiles have their first key, and nothing but computers signs in to it. */
+const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullable().default(null), Kind = z.enum(['computer', 'phone']).default('computer')
 const Account = z.object({ id: Id, name: Name }), Device = z.object({ id: Id, state: z.enum(['pending', 'approved']) }), Claim = z.object({ id: z.string(), device: Id.nullable(), epoch: Count })
 const Answers = {
   token: z.object({ token: z.string().min(1), account: Account, device: Device }),
   me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional(), features: z.array(z.string()).optional() }),
-  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time })) }),
+  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), kind: Kind, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time })) }),
   removed: z.object({ recovery: z.boolean() }),
-  missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),
-  recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, sealedKey: Key })) }),
-  profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
+  missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, keyId: KeyId, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),
+  recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, keyId: KeyId, sealedKey: Key })) }),
+  keys: z.object({ keyVersion: Count, keyId: KeyId, keyring: Key.nullable(), envelopes: z.array(z.object({ sealedKey: Key, sealedBy: Id })) }),
+  toReseal: z.object({ keyVersion: Count, keyId: KeyId, records: z.array(z.object({ id: z.string(), rev: Count, keyVersion: Count, body: z.string() })), after: z.string().nullable(), more: z.boolean() }),
+  resealed: z.object({ left: Count }),
+  profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, keyId: KeyId, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
   created: z.object({ id: Id }),
-  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, keyVersion: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
+  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, keyId: KeyId, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, keyVersion: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
     .refine(page => page.more || page.tag !== null),
   written: z.object({ seq: Count, records: z.array(z.object({ id: z.string(), rev: Count })), changedAt: Time }),
 }
@@ -84,7 +89,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     renameDevice: (id, name) => tell('PATCH', device(id), { name }),
     approveDevice: id => tell('POST', `${device(id)}/approve`),
     removeDevice: id => ask(Answers.removed, 'DELETE', device(id)),
-    missingEnvelopes: async () => (await ask(Answers.missing, 'GET', '/envelopes/missing')).missing,
+    missingEnvelopes: async mine => (await ask(Answers.missing, 'GET', `/envelopes/missing${mine ? '?mine=1' : ''}`)).missing,
     putEnvelopes: envelopes => tell('PUT', '/envelopes', { envelopes }),
     putRecovery: input => tell('PUT', '/recovery', input),
     useRecovery: proof => ask(Answers.recovery, 'POST', '/recovery/use', { body: { proof } }),
@@ -92,6 +97,10 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     createProfile: async input => { await ask(Answers.created, 'POST', '/profiles', { body: input }) },
     updateProfile: (id, input) => tell('PATCH', profile(id), input),
     deleteProfile: id => tell('DELETE', profile(id)),
+    profileKeys: id => ask(Answers.keys, 'GET', `${profile(id)}/keys`),
+    changeKeys: input => ask(Answers.removed, 'POST', '/keys', { body: input, slow: true }),
+    toReseal: (profileId, after) => ask(Answers.toReseal, 'GET', `${profile(profileId)}/reseal${after ? `?after=${encodeURIComponent(after)}` : ''}`, { slow: true }),
+    reseal: (profileId, input) => ask(Answers.resealed, 'POST', `${profile(profileId)}/reseal`, { body: input, slow: true }),
     changes: (profileId, since, tag, past) => ask(Answers.changes, 'GET', `${profile(profileId)}/changes?since=${since}${past ? `&past=${past.since}&tag=${encodeURIComponent(past.tag)}` : tag ? `&tag=${encodeURIComponent(tag)}` : ''}`, { slow: true }),
     write: (profileId, batch) => ask(Answers.written, 'POST', `${profile(profileId)}/changes`, { body: batch, slow: true }),
     async claim(profileId, id) {

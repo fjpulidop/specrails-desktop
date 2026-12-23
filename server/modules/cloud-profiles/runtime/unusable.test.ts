@@ -26,7 +26,7 @@ async function plant(name: string, content: Json): Promise<void> {
   const cipher = await profileCipher(atlas.profile, await firstKeys(atlas.profile, Buffer.from(atlas.pc.identity.read()!.profiles[atlas.profile]!.key, 'base64'))), profile = server.data.profiles.get(atlas.profile)!
   const id = await cipher.id(name), rev = (profile.records.get(id)?.rev ?? 0) + 1, body = Buffer.from(await cipher.seal(id, rev, Buffer.from(JSON.stringify({ name, content })))).toString('base64')
   profile.history.set(++profile.seq, profile.tag = randomBytes(8).toString('hex'))
-  profile.records.set(id, { id, rev, seq: profile.seq, body, bytes: body.length, claim: null, device: atlas.pc.identity.read()!.device.id, changedAt: Date.now() })
+  profile.records.set(id, { id, rev, seq: profile.seq, keyVersion: 1, body, bytes: body.length, claim: null, device: atlas.pc.identity.read()!.device.id, changedAt: Date.now() })
 }
 const told = (computer: TestComputer): Array<Extract<CloudNotice, { code: 'unusable' }>> => computer.cloud.view().recent.filter(notice => notice.code === 'unusable')
 const about = (computer: TestComputer): string[] => told(computer).flatMap(({ items }) => items.map(({ kind, key }) => key ? `${kind}/${key}` : kind))

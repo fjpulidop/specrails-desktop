@@ -1,4 +1,4 @@
-import { addAskedToClaims, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
@@ -1052,6 +1052,8 @@ function applyDesktopMigrations(db: DbInstance): void {
     // 55: which turns of a cloud project this computer asked for (server/modules/cloud-profiles/runtime/store.ts):
     // one that the server hands out by itself starts nothing here. Column-guarded.
     () => { addAskedToClaims(db) },
+    // 56: the records of a cloud profile that are not used here, and why (server/modules/cloud-profiles/runtime/store.ts).
+    () => { db.exec(CLOUD_ASIDE_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

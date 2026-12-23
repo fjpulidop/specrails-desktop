@@ -132,13 +132,13 @@ export function createDocuments(deps: DocumentsDeps) {
   }
   /** Everything of a profile that this computer has. Of a project that is not open, or cannot be read, nothing. */
   function readAll(profileId: string): Desired[] {
-    const others = [...keys.trustDocuments(), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
+    const others = [...keys.trustDocuments(profileId), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
     return [...others.map(document => ({ ...document, stored: store.document(profileId, document.name) })), ...open(profileId).flatMap(readProject)]
   }
   /** Changes when anything of a profile may have changed here. */
   function standing(profileId: string): string {
     const print = ({ projectId }: OpenProject): string => { try { return deps.files(projectId).fingerprint() } catch (error) { return messageOf(error) } }
-    return JSON.stringify([keys.trustDocuments(), keepsPreferences(profileId) && deps.preferences.read(), open(profileId).map(project => [project.id, print(project)])])
+    return JSON.stringify([keys.trustDocuments(profileId), keepsPreferences(profileId) && deps.preferences.read(), open(profileId).map(project => [project.id, print(project)])])
   }
 
   // ── Making them have what arrives ────────────────────────────────────────────────────────
@@ -164,6 +164,8 @@ export function createDocuments(deps: DocumentsDeps) {
     console.warn(`[cloud-profiles] ${name} has not the shape it should (${wrongIn(name, content)}), so it is not used`)
     // One that a newer Specrails wrote has no name that a person knows here.
     if (place || name === PREFERENCES_NAME) deps.notice({ code: 'unusable', at: at(), projectId: (place && store.project(place.cloudProjectId)?.projectId) ?? '', computer: lastWriter(writes), items: [{ kind: place?.kind ?? 'preferences', ...(place?.key ? { key: place.key } : {}), ...(title ? { title } : {}) }] })
+    // What is kept is not what that record says: it is not to be sealed again as if it were, nor this written over it.
+    store.saveAside(profileId, { recordId, rev, changedAt, why: 'shape' })
     const keep = (known: Pick<StoredDocument, 'content' | 'applied' | 'ground' | 'owed'>): void => store.saveDocument(profileId, { ...known, name, recordId, rev, changedAt, writes, fresh: true })
     if (before && (before.applied || isUsable(before))) return keep(before)
     // It was waiting to enter since before anybody looked at its shape: what the files have is what there was until then.
@@ -290,7 +292,7 @@ export function createDocuments(deps: DocumentsDeps) {
     // The person took the project out of the cloud, and meanwhile another computer changed what it is: it is still being taken out.
     if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
     let applied = false
-    if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(record.name, record.content); applied = true }
+    if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(profileId, record.name, record.content); applied = true }
     else if (record.name === PREFERENCES_NAME) {
       if (keepsPreferences(profileId) && record.content !== null) {
         const mine = deps.preferences.read(), { content, conflicts, replaced } = mergeDocument('preferences', ground, mine, record.content)

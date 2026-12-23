@@ -131,6 +131,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
+    // No computer says yet which Specrails it has, so the person is told of all of them.
+    runsThisVersion: () => false,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
     changed: cloud => {
