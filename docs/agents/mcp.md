@@ -234,7 +234,7 @@ Spend and analytics, subscription usage and provider quotas, what-if pricing, sp
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens. |
+| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Of all the person's computers when others spent too: byComputer says how much each, onlyThisComputer what is not of all. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens. |
 | `analytics` | read | — | report: dashboard (default; spend total, today or previous period, categories, costliest projects), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec). |
 | `export` | read | — | Analytics export inline; options.format csv\|json, options.mode summary\|raw. |
 | `usage` | per call | — | Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters. |

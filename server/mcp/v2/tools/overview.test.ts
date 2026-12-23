@@ -111,6 +111,13 @@ describe('specrails_overview(app)', () => {
     expect(item.choices.map((choice: { id: string }) => choice.id)).toContain(next.offerId)
   })
 
+  it('says what was spent today on all the computers, and how much of it here', async () => {
+    route(/^\/budget$/, { costToday: 1.5, elsewhereToday: { costUsd: 4.25, estimatedCostUsd: 0, count: 2, unpricedCount: 0, tokens: 0 } })
+    const { envelope } = await call(client, 'specrails_overview', { action: 'app' })
+    expect(envelope.data.spend).toEqual({ todayUsd: 5.75, todayHereUsd: 1.5 })
+    expect(envelope.summary).toContain('5.75 USD spent today')
+  })
+
   it('is idle when nothing happens, and points at the projects', async () => {
     const { envelope } = await overview({ action: 'app', lang: 'en' })
     expect(envelope.data).toMatchObject({ mood: 'idle', needsYou: [], building: [], delivered: [], next: [{ call: { tool: 'specrails_projects', args: { action: 'list' } } }] })
