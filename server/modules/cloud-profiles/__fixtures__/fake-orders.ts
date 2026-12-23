@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'crypto'
 import { z } from 'zod'
 import { CloudRefusal as Refusal } from '../ports'
 
-const HOUR_MS = 3_600_000, ORDER_BYTES = 66 * 1024
+const HOUR_MS = 3_600_000, DROPPED_AT_ONCE = 20, ORDER_BYTES = 66 * 1024
 export const ORDER_ROOM = { waiting: 10, waitingUrgent: 3, perHour: 120, orders: 300, bytes: 10 * 1024 * 1024, keptMs: 8 * 24 * HOUR_MS, page: 50, pageBytes: 2 * 1024 * 1024 }
 
 export interface FakeOrder { id: string; accountId: string; from: string; to: string; urgent: boolean; digest: string; body: string | null; reply: string | null; state: 'waiting' | 'taken' | 'answered' | 'cancelled'; createdAt: number; expiresAt: number; changedAt: number }
@@ -24,15 +24,17 @@ export function orderRoutes({ data, now, known: ifKnown, parse }: { data: { devi
   const of = (accountId: string): FakeOrder[] => [...data.orders.values()].filter(order => order.accountId === accountId)
   const nextTime = (accountId: string): number => Math.max(now(), ...of(accountId).map(({ changedAt }) => changedAt + 1))
   const ring = (id: string): void => { const device = data.devices.get(id); if (device) device.mail = randomBytes(8).toString('hex') }
+  /** What is over leaves first, of whoever has the most. Nobody has more than half of the room, and one that is being done is never over. */
   function makeRoom(own: Device, bytes: number, at: number): void {
-    for (const order of of(own.accountId)) if (order.createdAt < at - ORDER_ROOM.keptMs) data.orders.delete(keyOf(order, order.id))
+    const drop = (orders: FakeOrder[]): number => orders.sort((a, b) => a.createdAt - b.createdAt).slice(0, DROPPED_AT_ONCE).filter(order => data.orders.delete(keyOf(order, order.id))).length
+    drop(of(own.accountId).filter(order => order.createdAt < at - ORDER_ROOM.keptMs))
     for (;;) {
       const all = of(own.accountId), mine = all.filter(({ from }) => from === own.id)
       const fits = (orders: FakeOrder[], part: number): boolean => orders.length < ORDER_ROOM.orders * part && orders.reduce((sum, { body, reply }) => sum + size(body) + size(reply), bytes) <= ORDER_ROOM.bytes * part
-      if (fits(mine, 1 / 2) && fits(all, 1)) return
-      const over = (fits(mine, 1 / 2) ? all : mine).filter(order => order.state !== 'taken' && order.expiresAt < at && order.createdAt < at - HOUR_MS)
-      if (!over.length) throw new Refusal(429, 'too_many_orders')
-      data.orders.delete(keyOf(own, over[0]!.id))
+      const hasPlace = fits(mine, 1 / 2), sentBy = (id: string): FakeOrder[] => all.filter(({ from }) => from === id)
+      if (hasPlace && fits(all, 1)) return
+      const senders = hasPlace ? [...new Set(all.map(({ from }) => from))].sort((a, b) => sentBy(b).length - sentBy(a).length || (a < b ? -1 : 1)) : [own.id]
+      if (!senders.some(id => drop(sentBy(id).filter(order => order.state !== 'taken' && order.expiresAt < at && order.createdAt < at - HOUR_MS)))) throw new Refusal(429, 'too_many_orders')
     }
   }
   function mine({ device, params }: Asked, role: 'from' | 'to'): FakeOrder {

@@ -445,6 +445,24 @@ describe('its mailbox between two computers', () => {
     expect(await outcome(mac.api.sendOrder(letter(pc, undefined, { urgent: true })))).toBe('too_many_orders')
     expect(await outcome(pc.api.sendOrder(letter(mac)))).toBe('ok')
   })
+  it('keeps half of its room for the others, and what is over leaves first, of whoever has the most', async () => {
+    const { cloud, mac, pc } = await boxes(), third = await join(cloud, 'ana', 'Loft'), held = (): number[] => [mac, pc, third].map(({ id }) => [...cloud.data.orders.values()].filter(({ from }) => from === id).length)
+    await mac.api.approveDevice(third.id)
+    // By the hour, so that none of them is refused for asking too fast. The first one is being done.
+    for (let hour = 0; hour < 3; hour++) {
+      for (let at = 0; at < 50; at++) {
+        const one = letter(pc, `mac-${hour}-${at}`, { expiresInMs: 60_000 })
+        await mac.api.sendOrder(one)
+        if (at || hour) await mac.api.cancelOrder(one.id); else await pc.api.takeOrder(one.id)
+        if (hour < 2) { await pc.api.sendOrder(letter(third, `pc-${hour}-${at}`)); await pc.api.cancelOrder(`pc-${hour}-${at}`) }
+      }
+      if (hour < 2) cloud.pass(HOUR + 1)
+    }
+    expect(held()).toEqual([150, 100, 0])
+    await mac.api.sendOrder(letter(pc, 'one-more'))
+    expect(held()).toEqual([131, 100, 0])
+    expect([cloud.data.orders.has(`${mac.account}/mac-0-0`), cloud.data.orders.has(`${mac.account}/mac-0-1`)]).toEqual([true, false])
+  })
   it('is read by pages, and the last one says where to go on', async () => {
     const { cloud, mac, pc } = await boxes()
     for (let at = 0; at < 60; at++) { const one = letter(pc, `o${at}`); await mac.api.sendOrder(one); await pc.api.takeOrder(one.id) }
