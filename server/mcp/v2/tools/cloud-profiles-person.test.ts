@@ -281,7 +281,7 @@ describe('a yes does not outlive what it was given for', () => {
 
 describe('no dead end', () => {
   /** Every code of the cloud: with the words that say what to do, or `true` when the answer carries the next call. */
-  const CODES: Record<CloudErrorCode, string | true> = {
+  const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
     profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true,
     disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'on the other computer', clone_failed: 'open it from its folder', folder: 'Name another one', numbers_taken: 'Finish or close them',
@@ -299,7 +299,7 @@ describe('no dead end', () => {
     const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
     const problems: Record<SyncProblem['code'], true> = { format: true, too_large: true, full: true, no_key: true, server: true, local: true, number: true }
     const states: Record<SyncState, true> = { synced: true, syncing: true, offline: true, attention: true }
-    const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
+    const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
     const notices: Record<CloudNotice['code'], string[]> = { renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], not_cloned: ['not_cloned'], unchained: ['unchained'], not_opened: ['not_opened'] }
     const keys = [['error', Object.keys(CODES)], ['sign_in', Object.keys(signIn)], ['problem', Object.keys(problems)], ['sync', Object.keys(states)], ['word', Object.keys(kinds)], ['not_trusted', Object.keys(untrusted)], ['notice', Object.values(notices).flat()], ['summary', ['out', 'waiting', 'waiting_nobody', 'waiting_no_code', 'in']]]
@@ -316,6 +316,7 @@ describe('no dead end', () => {
   })
 
   const OWNERSHIP: Record<OwnershipErrorCode, string[]> = { 'built-elsewhere': ['Tower'], 'cloud-offline': [], 'cloud-not-ready': [], renumbered: ['12'], 'earlier-work-elsewhere': ['6', 'https://github.com/acme/shop-api/pull/1'] }
+  // A mission that another computer has is refused in the same words wherever it is asked: missions-elsewhere.test.ts.
   it.each(Object.entries(OWNERSHIP))('%s says what comes next', async (code, details) => {
     refuseStart(code, details)
     const error = await start()

@@ -166,6 +166,7 @@ Rules:
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
+| `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`) |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
 | `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer the keys of every profile, or move the code that does |
 | `projects(profiles)` delete, remove, remove_computer, sign_out with `force`, take_over | destructive, irreversible, own yes | They reach every computer of the person, or stop another one's work |
@@ -416,6 +417,11 @@ tokens.
   this one: taking one of them over takes the chain, which is what is asked for. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
   in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
   `earlier-work-elsewhere`), each with its next call.
+- **A mission that another computer has** carries `elsewhere` (`computer`, `workingSince`, `coming`) in `missions` list, get and
+  search. Its state has the hold `elsewhere` and the offer `continue_here` (`projects(profiles)`, op `continue_mission`), and none
+  of its cards waits here. Everything that would write in it is refused with `mission-elsewhere`, worded in
+  `core/ownership-refusals.ts` with that op as its next call (op `sync` while it is on its way). The journal of an
+  external client goes on in its log mission. The op is the person's: the agent of a mission cannot run it.
 - **Two things never reach the conversation, and a third is not kept.**
   - *The recovery code.* It is written to a new file the person names (created first, exclusively, 0600; removed if the
     cloud refuses or the call is cancelled; the code exists only once it is there, see `/recovery/kept`) and read from
@@ -450,7 +456,7 @@ tokens.
   on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it. A repository that the app
   cannot clone (`canClone` in `util/github-url.ts`) is refused before anything runs, with what the person does instead.
 - **From the phone** (`MOBILE_CLOUD_OPS`): `list` and `sync`, for a device with every project, and `take_over` in the
-  projects the device has. The rest is decided in front of a computer.
+  projects the device has. `continue_mission` too, for a device with every project, like the missions themselves. The rest is decided in front of a computer.
 
 ## Tests
 

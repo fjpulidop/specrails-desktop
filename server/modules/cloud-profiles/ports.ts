@@ -71,6 +71,20 @@ export interface Computers {
   /** Empty when it is not in the account any more. */
   nameOf(computerId: string): string
 }
+/** One that this computer does not have, or not yet (`agents/runtime/mission-home.ts`). `coming`: it is being brought here, and what is published already says so. */
+export interface MissionAway { id: string; projectId: string | null; computerId: string; coming: boolean }
+/** Which computer has each mission, as this one knows it. */
+export interface MissionHomes {
+  /** Null: this computer has it. Undefined when it is not here, or is in the trash. */
+  find(conversationId: string): MissionAway | null | undefined
+  away(): MissionAway[]
+  /** From now on what is published says that this computer has it. Nothing can be said in it until `arrived`. */
+  bring(conversationId: string, here: string): void
+  /** It stays where it was. */
+  giveUp(conversationId: string, computerId: string, workingSince?: string): void
+  /** This computer has it: its agent goes on here from what is written. */
+  arrived(conversationId: string): void
+}
 /**
  * Documents of a project that are not in its files: its missions, what was spent in it. `ProjectFiles` puts them with the
  * rest, so what is asked of it is asked of them. Nobody takes turns over them, and their names are never given to something else.

@@ -34,13 +34,17 @@ export function mobileAttachmentView(conversationId: string, attachmentId: strin
   } catch { return null }
 }
 
-/** The conversation's header as the phone shows it (engine, the context ring). */
+/**
+ * The conversation's header as the phone shows it (engine, the context ring). `elsewhere`: another of the person's
+ * computers has it, so it is only read here; one that does not know the field has what it sends refused in words.
+ */
 function conversationView(value: unknown) {
   // How full the provider session's context window is (the phone's context
   // ring): the provider's own numbers, nothing else of the session.
   const usage = record(record(value).contextUsage)
   const contextUsage = Object.keys(usage).length ? pick(usage, ['usedTokens', 'windowTokens', 'percent', 'compacted', 'measuredAt']) : null
-  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}) }
+  const { elsewhere } = record(value)
+  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}), ...(elsewhere ? { elsewhere: pick(elsewhere, ['name', 'workingSince', 'coming']) } : {}) }
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a

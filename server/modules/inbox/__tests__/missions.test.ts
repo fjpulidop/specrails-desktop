@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
+import { setMissionHome } from '../../agents/runtime/mission-home'
 import { createProjectInboxSource } from '../adapters/project-source'
 import { collectInbox } from '../application'
 
@@ -53,9 +54,12 @@ describe('inbox: missions waiting on the network', () => {
     expect(source().collect()[0]!.version).not.toBe(first)
   })
 
-  it('drops archived missions, other projects\' missions and unreadable waits', () => {
+  it('drops archived missions, those that another computer has, other projects\' missions and unreadable waits', () => {
     conversation('archived', 'p1', { archived: true })
     wait('archived', 'manual')
+    conversation('on-tower', 'p1')
+    wait('on-tower', 'manual')
+    setMissionHome(desktop, 'on-tower', 'tower')
     conversation('elsewhere', 'p2')
     wait('elsewhere', 'manual')
     conversation('unreadable', 'p1')

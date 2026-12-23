@@ -23,6 +23,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
 | What the files say, and making them have what the cloud has | [runtime/documents.ts](runtime/documents.ts) |
 | Whose turn it is, taking over, losing a turn | [runtime/turns.ts](runtime/turns.ts) |
+| Which computer has a mission: continuing it here, with its Spec, and what leaving the cloud does to it | `continueMission`, `withItsMissions` and `settleMissions` in [runtime/service.ts](runtime/service.ts), over the port `SharedMissions` in [ports.ts](ports.ts); whose it is, [mission-home.ts](../agents/runtime/mission-home.ts) |
 | Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
@@ -74,6 +75,24 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   and keeps its branch, and what it had not published becomes conflicts there. A turn is lost by looking
   at who has it, not by being told, and a take-over is written down before it is asked for: a lost
   answer or a restart leaves nothing half done.
+- **A mission is on one computer at a time**: the one where it began, or the last one where the person continued it
+  (`home` in its document, `home_computer` in its row, empty for this one). On the others it is read, renamed, made a
+  favourite, archived, deleted and forked; nothing is said in it and nothing starts in it (what
+  [missions](../missions/README.md#missions-on-the-persons-other-computers) refuses). Continuing it here needs a connection:
+  the profile is brought up to date, the Specs that the other computer builds in it are taken over first, and this one
+  publishes itself as its home on top of the last version there is. The cloud refuses that when another computer got there
+  first, and then that one has it (`mission-elsewhere`, with its name). Until the cloud has taken note the row holds
+  this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
+  cut in between leaves it on one computer, and the rounds finish what was sent (`settleMissions`); what was never sent
+  is put back. The computer that loses it finds out in its next round. What it said until then is not lost: the
+  messages of both are kept.
+- **A Spec and its mission** go together as far as they can. `SpecDocument.mission` is the conversation of the Spec, linked
+  on each computer once both are there. Whoever takes a Spec or a chain over, or starts building it, continues its
+  missions too, unless the other computer builds something else in them or the cloud does not let it: then the Spec is
+  built in a new conversation.
+- **In a project that is only on this computer every mission is of this one**: after leaving the profile, being taken out
+  of it or deleting the project. Signing out frees none. A mission whose computer is not in the account any more is
+  continued like any other: it is not waited for.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.

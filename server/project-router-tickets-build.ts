@@ -28,6 +28,7 @@ import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/ha
 import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import type { DbInstance } from './db'
 import { getDesktopSetting } from './desktop-db'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
@@ -162,10 +163,11 @@ export function answerMerge(res: Response, result: MergeResult, announce: (chang
  * Reading, merging and asking an agent to put a delivered pull request right, from `cwd`: GitHub through `gh`,
  * the agent through an automatic turn in its own conversation (queued behind a turn that runs).
  */
-export function mergePortsFor(cwd: string): ResolvePorts {
+export function mergePortsFor(cwd: string, desktopDb: DbInstance): ResolvePorts {
   return {
     ...prMergePorts(defaultExec, cwd),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
+    away: conversationId => !!getAgentConversation(desktopDb, conversationId)?.elsewhere,
     say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
   }
 }
@@ -250,11 +252,13 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const context = ctx(req), env = envOf(req)
       const projectProvider = (context.project as { provider?: string }).provider ?? 'claude'
       const asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
-      // The conversation that defined or built it on another computer builds nothing on this one.
-      const isHere = (conversationId: string): boolean => env.ownership === LOCAL_OWNERSHIP || !!getAgentConversation(registry.desktopDb, conversationId)
+      // A mission that is not here, or that another computer still has once this one has the turn of the Spec, builds nothing here.
+      const canBuild = (conversationId: string): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !mission.elsewhere : env.ownership === LOCAL_OWNERSHIP }
+      const isElsewhere = (conversationId: string): boolean => !!getAgentConversation(registry.desktopDb, conversationId)?.elsewhere
       const provider = (asked ? getAgentConversation(registry.desktopDb, asked)?.provider : undefined) ?? projectProvider
       const started = await startBuild(env, id, mode, buildStartDeps(context, id, provider), record => {
-        if (asked || (record.conversationId && isHere(record.conversationId))) return asked
+        if (asked && !isElsewhere(asked)) return asked
+        if (record.conversationId && canBuild(record.conversationId)) return undefined
         // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
         // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
         // person opens to follow it. Without one, nothing would ever push its rail.
@@ -430,7 +434,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project.path)) }) } catch (error) { fail(res, error, 'merge state') }
+    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project.path, registry.desktopDb)) }) } catch (error) { fail(res, error, 'merge state') }
   })
 
   // POST /:projectId/tickets/:id/build/merge: the person merges what the Spec delivered, once it can be merged.
@@ -451,7 +455,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path))
+      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path, registry.desktopDb))
       if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summarizeSpec(loadSpec(env, merge.resolving.spec).record))
       res.json({ merge })
     } catch (error) { fail(res, error, 'resolve') }

@@ -248,7 +248,7 @@ describe('cloud profiles from a phone', () => {
   it('reads them, syncs and takes a Spec over; who gets in, the code and what goes in or out stay on Desktop', async () => {
     const { mobileArgumentRefusal } = await import('./mobile-mcp')
     const profiles = (options?: unknown) => mobileArgumentRefusal('specrails_projects', 'profiles', { action: 'profiles', ...(options === undefined ? {} : { options }) })
-    for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
+    for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }, { op: 'continue_mission' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
     for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
     expect(mobileArgumentRefusal('specrails_projects', 'list', {})).toBeNull()
   })
@@ -269,7 +269,14 @@ describe('cloud profiles from a phone', () => {
     expect((await post({ ref: 'spec:shop/7', options: { op: 'take_over' } })).status).toBe(200)
     expect((await post({ ref: 'spec:blog/7', options: { op: 'take_over' } })).body.error).toBe('project_not_allowed')
     expect((await post({ options: { op: 'take_over' } })).body.error).toBe('project_required')
+    // Missions are only for a device that has every project, also those of one of its own.
+    db.prepare("INSERT INTO agent_conversations (id, provider, pinned_project_id) VALUES ('c-shop', 'claude', 'p1')").run()
+    const goOn = { ref: 'mission:c-shop', options: { op: 'continue_mission' } }
+    expect((await post(goOn)).body.error).toBe('project_not_allowed')
     expect(calls).toHaveLength(2)
+    setAllowedProjects(db, deviceId, [])
+    expect((await post(goOn)).status).toBe(200)
+    expect(calls[2]).toMatchObject(goOn)
   })
 })
 

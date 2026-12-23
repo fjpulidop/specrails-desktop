@@ -57,8 +57,8 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // delivering, chains) and the project's Specs, rails and chains at a glance.
   specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
-  // `profiles`: how the cloud profiles stand, bringing them up to date, and going on with a Spec here
-  // that another computer builds (see MOBILE_CLOUD_OPS).
+  // `profiles`: how the cloud profiles stand, bringing them up to date, and going on here with a Spec
+  // that another computer builds or a mission that it has (see MOBILE_CLOUD_OPS).
   specrails_projects: new Set(['list', 'get', 'repositories', 'profiles']),
   // A provider's models.
   specrails_providers: new Set(['models']),
@@ -93,13 +93,14 @@ export const MISSION_ACCESS_REASON = 'Mission agents can access more than their 
 
 /**
  * The cloud profile ops a phone runs. Reading and syncing change nothing the
- * person decides, and `take_over` is one of the offers of a Spec the phone
- * already drives (always confirmed). The rest belongs in front of a computer:
+ * person decides, and `take_over` and `continue_mission` are offers of a Spec and
+ * of a mission the phone already drives (the first always confirmed, the other
+ * when its agent is working there). The rest belongs in front of a computer:
  * who gets in is told by comparing letters on two screens, the recovery code
  * goes to a file of that disk, a project is opened in one of its folders, and
  * what leaves this computer, or stops being kept, is read whole before a yes.
  */
-const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over'])
+const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over', 'continue_mission'])
 
 /** The background-process ops a phone runs (never start: a mission's agent starts its own). */
 const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])

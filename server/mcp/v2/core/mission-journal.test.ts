@@ -16,6 +16,7 @@ import { createAgentChatRouter } from '../../../modules/missions/runtime/agent-c
 import type { AgentChatManager } from '../../../modules/missions/runtime/agent-chat-manager'
 import { setAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
 import { archiveAgentConversation, createAgentConversation, getAgentConversation, listAgentConversations } from '../../../modules/agents/runtime/agent-store'
+import { setMissionHome } from '../../../modules/agents/runtime/mission-home'
 
 /**
  * mission-journal: an external MCP client's changes are logged in a mission
@@ -152,6 +153,22 @@ describe('mission journal (external MCP session)', () => {
     ;(h.ctx.sessionState as unknown as { journalMissions: Record<string, string> }).journalMissions = {}
     await fake({ action: 'poke' })
     expect(rows[2].conversationId).not.toBe(log.id)
+  })
+
+  it('writes nothing in a mission that another computer has: it goes on in a log of this one', async () => {
+    await setup(true)
+    const chosen = createAgentConversation(h.db, { provider: 'claude', pinnedProjectId: 'p1' }).id
+    await fake({ action: 'poke', options: { mission: `mission:${chosen}` } })
+    setMissionHome(h.db, chosen, 'tower')
+    await fake({ action: 'poke' })
+    await fake({ action: 'poke', options: { mission: `mission:${chosen}` } })
+    const [log, ...more] = listAgentConversations(h.db).filter((c) => c.origin === 'mcp' && !c.elsewhere)
+    expect([rows.map((r) => r.conversationId), more]).toEqual([[chosen, log.id, log.id], []])
+    // Nor in the log that the same client has in another computer.
+    setMissionHome(h.db, log.id, 'tower')
+    ;(h.ctx.sessionState as unknown as { journalMissions: Record<string, string> }).journalMissions = {}
+    await fake({ action: 'poke' })
+    expect(rows[3].conversationId).not.toBe(log.id)
   })
 
   it('does nothing for a session that is not an external client', async () => {

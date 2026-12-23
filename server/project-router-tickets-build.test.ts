@@ -13,7 +13,8 @@ const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
 import { createProjectRouter } from './project-router'
-import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { setMissionHome } from './modules/agents/runtime/mission-home'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
 import type { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
@@ -399,6 +400,25 @@ describe('in a project the person\'s computers share', () => {
     // Started again, it goes on with the same one.
     expect((await started(id, { mode: 'live' })).body.record.conversationId).toBe(first.body.record.conversationId)
     expect(conversations()).toBe(1)
+  })
+
+  it('builds it in its mission once that is here too, and in another one while it stays on the other computer', async () => {
+    const missionOf = (id: number, title: string): string => {
+      const mission = createAgentConversation(desktopDb, { title, provider: 'claude', pinnedProjectId: 'proj-1' }).id
+      changeSpec(envNow(), id, record => ({ ...record, conversationId: mission })); setMissionHome(desktopDb, mission, 'macbook')
+      return mission
+    }
+    // It comes with the turn: the Spec is built in it, also when the window names it.
+    const first = await savedSpec(), comes = missionOf(first, 'Comes')
+    ownership.onClaim = () => { desktopDb.prepare('UPDATE agent_conversations SET home_computer = NULL WHERE id = ?').run(comes) }
+    expect((await started(first, { mode: 'live', conversationId: comes })).body.record.conversationId).toBe(comes)
+    // It does not: nothing here could write in it.
+    const second = await savedSpec(), stays = missionOf(second, 'Stays'), before = conversations()
+    ownership.onClaim = () => {}
+    const { status, body } = await started(second, { mode: 'live', conversationId: stays })
+    expect([status, body.record.conversationId === stays, conversations()]).toEqual([200, false, before + 1])
+    expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: 'Export', provider: 'claude' })
+    expect(getAgentConversation(desktopDb, stays)!.elsewhere).toBeDefined()
   })
 
   it('answers a second press with what the first one started: one checkout, one conversation, one go-ahead', async () => {

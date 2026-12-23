@@ -192,13 +192,34 @@ export interface MissionFacts {
   projectSlug?: string | null
   /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. */
   spec?: { ref: Ref; state: string } | null
+  /** Another of the person's computers has it (agents/runtime/mission-home.ts): here it is only read, until it is continued here. */
+  elsewhere?: { computer: string; workingSince: string | null; coming: boolean } | null
 }
+
+/** What another computer has: nothing is said in it nor decided from here, only going on with it here, and what any computer may do. */
+function projectElsewhereMission(facts: MissionFacts, { computer, workingSince, coming }: NonNullable<MissionFacts['elsewhere']>): DecisionStateInput {
+  const offers: OfferDraft[] = [
+    ...(coming ? [] : [{ id: 'continue_here', labelKey: 'missions.offer.continue_here', labelParams: { computer }, call: { tool: 'specrails_projects', args: { action: 'profiles', ref: facts.ref, options: { op: 'continue_mission' } } } }]),
+    ...(facts.archived ? [{ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: { tool: TOOL, args: { action: 'unarchive', ref: facts.ref } } }] : []),
+    ...specOffer(facts),
+  ]
+  return {
+    status: workingSince ? 'running' : coming ? 'waiting' : 'succeeded',
+    hold: { kind: 'elsewhere', code: 'mission', reasonKey: coming ? 'missions.hold.coming' : workingSince ? 'missions.hold.elsewhere_working' : 'missions.hold.elsewhere', params: { computer, since: workingSince ?? '' }, since: workingSince },
+    offers, recommended: null,
+    versionFacts: { u: facts.updatedAt, e: computer, w: workingSince, c: coming, s: facts.spec?.state ?? null },
+  }
+}
+
+/** The mission's Spec: what it says, what stands between it and a delivery. */
+const specOffer = ({ spec }: MissionFacts): OfferDraft[] => spec ? [{ id: 'spec', labelKey: 'missions.offer.spec_get', call: { tool: 'specrails_specs', args: { action: 'record', ref: spec.ref, options: { op: 'state' } } } }] : []
 
 /**
  * What a mission can do now. Pending cards come first (the person's
  * decisions), then the limit continue, then the ordinary conversation moves.
  */
 export function projectMissionState(input: MissionFacts): DecisionStateInput {
+  if (input.elsewhere) return projectElsewhereMission(input, input.elsewhere)
   // The agent's own turn is work in flight too: Stop stops it, new input queues or steers into it.
   const facts = { ...input, busy: input.busy || input.agentTurn === true }
   const offers: OfferDraft[] = []
@@ -242,8 +263,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     if (building) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
     else offers.push({ id: 'send', labelKey: facts.busy || network ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
   }
-  // The mission's Spec: what it says, what stands between it and a delivery.
-  if (facts.spec) offers.push({ id: 'spec', labelKey: 'missions.offer.spec_get', call: { tool: 'specrails_specs', args: { action: 'record', ref: facts.spec.ref, options: { op: 'state' } } } })
+  offers.push(...specOffer(facts))
 
   const needsYou = pending.length > 0 && !facts.busy
   const status: CanonicalStatus = facts.busy ? 'running'

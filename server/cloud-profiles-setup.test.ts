@@ -11,6 +11,8 @@ import type { DbInstance } from './db'
 import { createDesktopRouter } from './desktop-router'
 import { isCloudProfilesEnabled } from './feature-flags'
 import { projectHomeDir } from './install-config-path'
+import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { bindMissionHomes, setMissionHome } from './modules/agents/runtime/mission-home'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
@@ -28,6 +30,9 @@ import type { WsMessage } from './types'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 
 /** The app as `index.ts` puts it together, without its processes: real projects in a folder of the test, and the cloud in memory. */
+/** What the conversations were told of each mission, and the computer that anybody who read it then would see. */
+let moved: Array<[string, string, string | null]>
+const homeOf = ({ desktopDb }: ProjectRegistry, id: string): string | null => getAgentConversation(desktopDb, id)?.elsewhere?.name ?? null
 let home: string, server: FakeCloud, said: WsMessage[], asked: ReturnType<typeof vi.fn<typeof fetch>>, open: Array<() => Promise<void>>
 const identityFile = (): string => path.join(home, '.specrails', 'cloud-identity.json')
 const rowsIn = (db: DbInstance): number => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'cloud_%'").all() as Array<{ name: string }>).reduce((sum, { name }) => sum + (db.prepare(`SELECT COUNT(*) AS count FROM ${name}`).get() as { count: number }).count, 0)
@@ -43,7 +48,7 @@ function app({ on = true, warm = true } = {}) {
   if (warm) registry.loadAll()
   let service: CloudProfiles | null = null
   if (on) {
-    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], announce: () => {} })
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) } }, announce: () => {} })
     bindProjectOwnership(cloud.ownership)
     registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
   }
@@ -52,7 +57,7 @@ function app({ on = true, warm = true } = {}) {
   http.get('/api/cloud/callback', (req, res) => { void cloudCallback(() => service, () => 'es')(req, res) })
   http.use('/api', createDesktopRouter(registry, broadcast, undefined, { cloudProfiles: () => service }))
   const close = async (): Promise<void> => {
-    await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null)
+    await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null); bindMissionHomes(null)
     // The app leaves these to the end of its process. Here it goes on, and Windows does not let go of an open file.
     for (const { db } of registry.listContexts()) db.close()
     registry.desktopDb.close()
@@ -100,7 +105,7 @@ async function shared(here: App): Promise<{ pc: TestComputer; profile: string; c
 }
 
 beforeEach(() => {
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-setup-')); said = []; open = []
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-setup-')); said = []; open = []; moved = []
   server = startFakeCloud()
   asked = vi.fn<typeof fetch>((input, init) => server.fetch(input, init))
   vi.stubGlobal('fetch', asked); vi.stubEnv('SPECRAILS_REGISTRY_HOME', home); vi.stubEnv('SPECRAILS_CLOUD_URL', server.url)
@@ -198,6 +203,35 @@ describe('switched on', () => {
     expect((await request(here.http).post(`/api/cloud/projects/${cloudId}/open`).send({ projectId: 'shop-2' })).body).toMatchObject({ projectId: 'shop-2' })
     await here.cloud.sync()
     expect(problemOf(here.registry, 'shop-2', 1)).toBe('Meanwhile')
+  })
+  it('a mission of another computer has its name, and goes on here only through the cloud; without its project in it, it is of here', async () => {
+    const here = app(); await shared(here)
+    const { desktopDb } = here.registry, there = here.cloud.view().computers.find(({ name }) => name === 'PC')!.id
+    const [mission, own] = ['Checkout', 'Notes'].map(title => createAgentConversation(desktopDb, { title, provider: 'claude', pinnedProjectId: 'shop' }).id) as [string, string]
+    const goOn = async (id: string): Promise<unknown[]> => { const { status, body } = await request(here.http).post(`/api/cloud/missions/${id}/continue`); return [status, (body as { error?: string }).error] }
+    setMissionHome(desktopDb, mission, there)
+    await here.cloud.sync()
+    expect([homeOf(here.registry, mission), await goOn(own), await goOn('another'), moved]).toEqual(['PC', [200, undefined], [404, 'not_found'], []])
+    await request(here.http).post(`/api/cloud/projects/${here.cloud.view().projects[0]!.id}/leave`)
+    await here.cloud.sync()
+    // Whoever is told reads it as it already is.
+    expect([homeOf(here.registry, mission), moved]).toEqual([null, [['taken', mission, null]]])
+  })
+  it('a mission that was on its way here is still so when the app starts again, until the cloud has it', async () => {
+    const first = app(); addShop(first); await signIn(first)
+    const { body: { id: profileId } } = await request(first.http).post('/api/cloud/profiles').send({ name: 'Personal' }); await request(first.http).post('/api/cloud/projects').send({ projectId: 'shop', profileId })
+    const mission = createAgentConversation(first.registry.desktopDb, { provider: 'claude', pinnedProjectId: 'shop' }).id
+    setMissionHome(first.registry.desktopDb, mission, first.cloud.view().computers.find(item => item.here)!.id)
+    await first.close()
+    const again = app()
+    expect([getAgentConversation(again.registry.desktopDb, mission)!.elsewhere, moved]).toEqual([expect.objectContaining({ coming: true }), []])
+  })
+  it('a mission of another computer whose project is removed from this one is of here', async () => {
+    const here = app(); await shared(here)
+    const { desktopDb } = here.registry, mission = createAgentConversation(desktopDb, { provider: 'claude', pinnedProjectId: 'shop' }).id
+    setMissionHome(desktopDb, mission, here.cloud.view().computers.find(({ name }) => name === 'PC')!.id)
+    here.registry.removeProject('shop')
+    expect([homeOf(here.registry, mission), getAgentConversation(desktopDb, mission)!.pinned_project_id]).toEqual([null, null])
   })
   it('clones over https, and once over SSH when that cannot read the repository; what is wrong with the folder is said at once', async () => {
     const here = app(), { pc, profile } = await shared(here), urls: string[] = []

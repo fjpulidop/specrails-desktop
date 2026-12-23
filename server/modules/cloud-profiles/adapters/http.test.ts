@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CloudView, Json } from '../domain/contract'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
+import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { CloudError } from '../runtime/service'
 import { cloudCallback, registerCloudRoutes } from './http'
 
@@ -127,6 +128,24 @@ describe('/api/cloud', () => {
     await pc.call('post', `/projects/${project}/open`, { destination: '/PC/atlas' })
     server.offline = true
     expect(await pc.call('post', '/takeover', { projectId: 'PC-atlas', item: { spec: 1 } })).toMatchObject({ status: 409, body: { error: 'cloud-offline' } })
+  })
+  it('goes on with a mission of another computer, and says which one has it when it cannot', async () => {
+    const mac = app('Mac'), pc = app('PC'), mission = '11111111-1111-4111-8111-111111111111', goOn = () => pc.call('post', `/missions/${mission}/continue`)
+    mac.computer.addProject('atlas').missions!.add(mission, 'Hello')
+    await mac.signIn()
+    const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Personal' }), { body: { id: project } } = await mac.call('post', '/projects', { projectId: 'atlas', profileId: profile })
+    await pc.signIn(); await letIn(mac.computer, pc.computer)
+    expect(await goOn()).toMatchObject({ status: 404, body: { error: 'not_found' } })
+    await pc.call('post', `/projects/${project}/open`, { destination: '/PC/atlas' }); await pc.call('post', '/sync')
+    server.offline = true
+    expect(await goOn()).toMatchObject({ status: 503, body: { error: 'offline' } })
+    server.offline = false
+    vi.spyOn(pc.computer.cloud, 'continueMission').mockRejectedValueOnce(new CloudError('mission-elsewhere', 'Tower has just gone on with this mission.', ['Tower'])).mockRejectedValueOnce(new OwnershipError('built-elsewhere', 'Tower is building it.', ['Tower']))
+    // The words and the computer that the window reads.
+    expect(await goOn()).toMatchObject({ status: 409, body: { error: 'mission-elsewhere', details: ['Tower'] } })
+    expect(await goOn()).toMatchObject({ status: 409, body: { error: 'built-elsewhere', details: ['Tower'] } })
+    expect(await goOn()).toMatchObject({ status: 200, body: { cloud: { session: 'in' } } })
+    expect(pc.computer.missionNews).toEqual([`taken ${mission}`])
   })
   it('keeps as a notice the failure of a clone that nobody waits for any more, and only then', async () => {
     const mac = app('Mac'), pc = app('PC')

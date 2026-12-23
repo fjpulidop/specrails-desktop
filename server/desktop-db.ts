@@ -1235,8 +1235,9 @@ export function removeProjectRepository(db: DbInstance, projectId: string, repos
 export function removeProject(db: DbInstance, id: string): void {
   db.prepare('DELETE FROM projects WHERE id = ?').run(id)
   // No FK on agent_conversations.pinned_project_id — unpin so orphaned agent
-  // conversations fold into Home instead of dangling on a dead project id.
-  db.prepare('UPDATE agent_conversations SET pinned_project_id = NULL WHERE pinned_project_id = ?').run(id)
+  // conversations fold into Home instead of dangling on a dead project id. What another computer
+  // has of them is a copy of this one from here on: nothing shares it any more.
+  db.prepare('UPDATE agent_conversations SET pinned_project_id = NULL, home_computer = NULL, home_working_since = NULL WHERE pinned_project_id = ?').run(id)
 }
 
 export function touchProject(db: DbInstance, id: string): void {

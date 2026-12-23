@@ -111,7 +111,9 @@ describe('what leaves', () => {
 
   it('has nothing that is private or of this computer', () => {
     const a = computer('ana'); workedIn(a)
-    const all = JSON.stringify(plain(a.files.read(none)))
+    // Which mission a Spec has is said on purpose, and only there.
+    expect([spec(a, 1).mission, spec(a, 2).mission, spec(a, 4).mission]).toEqual(['mission-1', 'mission-2', undefined])
+    const all = JSON.stringify(plain(a.files.read(none))).replace(/"mission":"mission-\d",?/g, '')
     for (const secret of [scratch, fs.realpathSync(scratch), 'mission-', 'very-secret-value', 'run-1', 'att-1', 'repo-ana', 'turnsSeen', 'tree-1', 'Mine', 'executionSlots']) expect(all, secret).not.toContain(secret)
     expect(all).not.toMatch(/"\/|[\s(]\/\w/)
     expect(JSON.parse(all)['spec/1'].record.proofs[0]).toMatchObject({ artifact: 'evidence/shot.png', command: { args: ['test', '--', '../src/cart.test.ts'], cwd: 'web' } })
@@ -213,6 +215,42 @@ describe('what arrives', () => {
     expect(loadProjectChecks(a.project).verification[0]).toMatchObject({ args: ['run', 'test:all'], env: { TEST_DATABASE: 'very-secret-value' } })
     expect(a.files.readOne('settings', none)).toEqual(settings)
     expect(a.changed.at(-1)).toEqual(['terminal', 'checks'])
+  })
+
+  it('links a Spec with its mission when that one is here, and says which it is meanwhile', () => {
+    const a = computer('ana'); workedIn(a)
+    const isHere = (id: string): void => { a.desktopDb.prepare("INSERT INTO agent_conversations (id, provider) VALUES (?, 'claude')").run(id) }
+    const linked = (id: number): string | undefined => readSpecRecord(a.projectHome, id)!.conversationId
+    const arrives = (id: number, mission?: string): JsonObject => { const { mission: _before, ...rest } = spec(a, id); const next = { ...rest, ...(mission ? { mission } : {}) } as unknown as JsonObject; a.files.write(`spec/${id}`, structuredClone(next)); return next }
+    // It is not here yet: the one this computer had is still its own, and the document says what came.
+    const first = arrives(1, 'mission-far'), print = a.files.fingerprint()
+    expect([linked(1), spec(a, 1).mission]).toEqual(['mission-1', 'mission-far'])
+    a.restart()
+    expect([a.files.readOne('spec/1', none), a.files.fingerprint()]).toEqual([first, print])
+    a.said.length = 0
+    isHere('mission-far')
+    expect(plain(a.files.read(none))['spec/1']).toEqual(first)
+    expect([linked(1), spec(a, 1).mission, linked(2)]).toEqual(['mission-far', 'mission-far', 'mission-2'])
+    // One that is already here is linked at once; one that nobody has any more leaves what was here.
+    isHere('mission-near')
+    arrives(2, 'mission-near')
+    expect(linked(2)).toBe('mission-near')
+    expect([arrives(2), spec(a, 2).mission, linked(2)]).toEqual([expect.anything(), undefined, 'mission-near'])
+    // Built here in another one: that is what the others are told, whatever was expected.
+    arrives(1, 'mission-later')
+    writeSpecRecord(a.projectHome, { ...readSpecRecord(a.projectHome, 1)!, conversationId: 'mission-new' })
+    isHere('mission-later')
+    a.files.read(none)
+    expect([linked(1), spec(a, 1).mission]).toEqual(['mission-new', 'mission-new'])
+  })
+
+  it('goes on saying the mission of a Spec that this computer knows nothing of', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), known = (): Json => document as unknown as Json
+    b.files.write('spec/2', document as unknown as Json)
+    expect([readSpecRecord(b.projectHome, 2)!.conversationId, spec(b, 2).mission]).toEqual([undefined, 'mission-2'])
+    fs.rmSync(path.join(specRecordDir(b.projectHome, 2), 'mission.json'))
+    expect((b.files.readOne('spec/2', known) as unknown as SpecDocument).mission).toBe('mission-2')
   })
 
   it('is read as it came, whatever the others changed', () => {

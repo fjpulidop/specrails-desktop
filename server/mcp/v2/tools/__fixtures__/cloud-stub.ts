@@ -46,7 +46,7 @@ export interface CloudStub {
   announce(bus: MobileEventBus, over: Partial<CloudView>): void
 }
 
-export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: string) => Error, view = signedInView()): CloudStub {
+export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: string, details?: string[]) => Error, view = signedInView()): CloudStub {
   const change = <T>(name: string, answer: T) => async (...args: unknown[]): Promise<T> => {
     stub.calls.push([name, ...args])
     if (name === 'open' && (args[1] as { destination?: string }).destination && stub.cloning) await stub.cloning
@@ -74,7 +74,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       createRecovery: change('createRecovery', RECOVERY_CODE), recoveryKept: change('recoveryKept', undefined), useRecovery: change('useRecovery', undefined),
       createProfile: change('createProfile', HOME), renameProfile: change('renameProfile', undefined), deleteProfile: change('deleteProfile', undefined),
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
-      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined),
+      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined),
     } as unknown as CloudProfiles,
   }
   return stub

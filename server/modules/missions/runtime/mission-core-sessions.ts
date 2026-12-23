@@ -385,6 +385,36 @@ export class MissionCoreSessions {
   }
 
   /**
+   * The mission goes on in another computer, or comes back from one: none of the sessions it had here (its own, and those of
+   * the Specs it built) takes another turn, as what was said there is not in them. What still runs in them ends. The change of
+   * session is made at once; ending them takes as long as Core takes. A mission that never ran in Core has none. Never throws.
+   */
+  async leaveSessions(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id' | 'provider'>, reason: string): Promise<void> {
+    const own = this.missionSessionId(conversation.id)
+    const sessions = listSessionCursors(this.deps.db, conversation.id).map((cursor) => cursor.coreSessionId)
+      .filter((id) => (id === own || id.startsWith('flow:')) && !this.closedSessions.has(id))
+    if (!sessions.length) return
+    for (const id of sessions) { this.closedSessions.add(id); this.contexts.delete(id) }
+    if (sessions.includes(own)) renewMissionCoreSession(this.deps.db, conversation.id, conversation.provider)
+    this.current.delete(conversation.id)
+    this.releaseCapability(conversation.id, { force: true })
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      for (const sessionId of sessions) {
+        try {
+          await client.request('session.interrupt', { sessionId })
+          await client.request('session.close', { sessionId, reason })
+        } catch (error) {
+          const code = (error as { code?: string }).code
+          if (code !== 'session_not_found' && code !== 'session_closed') console.warn(`[agent-chat] could not close Core session ${sessionId}: ${(error as Error).message}`)
+        }
+      }
+    } catch (error) {
+      console.warn(`[agent-chat] could not close Core sessions of ${conversation.id}: ${(error as Error).message}`)
+    }
+  }
+
+  /**
    * Core's own view of a session right before Desktop closes it for a renewal
    * (`session.snapshot`): live while a turn is open or the session is not idle.
    * Null when Core cannot say (older Core, unknown session): the caller relies

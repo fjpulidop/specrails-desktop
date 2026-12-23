@@ -223,8 +223,8 @@ Anything else answers `404`.
 ### Cloud profiles (`/api/cloud`)
 
 Every answer carries `cloud`, the whole view (`CloudView` in
-`server/modules/cloud-profiles/domain/contract.ts`); a refusal is `{ error, detail }` with a word of
-`CloudErrorCode`, never `401`. With the feature off every route but `GET /` answers `404`.
+`server/modules/cloud-profiles/domain/contract.ts`); a refusal is `{ error, detail, details? }` with a word of
+`CloudErrorCode` (`details`: the computer it is about), never `401`. With the feature off every route but `GET /` answers `404`.
 
 | Method | Path | What |
 |---|---|---|
@@ -247,7 +247,8 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/projects/:id/leave` | Local again on this computer only |
 | DELETE | `/projects/:id` | Out of the cloud for every computer; each keeps its copy |
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
-| POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has |
+| POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can |
+| POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Another one got there first: `409 mission-elsewhere` with its name in `details` |
 
 ### Plugins (`/api/global-plugins`)
 
@@ -261,6 +262,11 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/tapflow/device-window`, `/tapflow/device-window/release` | Open or release a device window |
 
 ### Missions (`/api/agent`)
+
+A conversation carries `elsewhere: { computerId, name, workingSince?, coming? }` while another computer of the person has it
+(see [cloud profiles](#cloud-profiles-apicloud)). Everything that would say something in it or change how its agent works then answers
+`409 { error: 'mission-elsewhere', code, detail, details: [computer], coming? }`: every route below that is not a GET, except
+its title and star, archive, unarchive, branch, trash and restore.
 
 | Method | Path | What |
 |---|---|---|
@@ -473,7 +479,7 @@ plus a few broadcast directly):
 | App | `desktop.attention_prefs`, `desktop.interface`, `desktop.cloud` (the whole cloud profiles view), `desktop.settings_changed` and `project.settings_changed` (settings that arrived from another computer), `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
 | Specs | `ticket_created`, `ticket_updated`, `ticket_deleted`, `spec_record_updated`, `spec_chain_updated` |
 | Spending | `spending.invalidated` |
-| Missions | `agent_stream`, `agent_partial`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
+| Missions | `agent_stream`, `agent_partial`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
 | Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |

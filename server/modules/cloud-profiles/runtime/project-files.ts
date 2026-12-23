@@ -2,8 +2,8 @@
  * The files of one project as documents, and back (`ProjectFiles` in `ports.ts`).
  *
  * Its Specs, its chains and its settings stay where the rest of the app keeps them; this only says how each one looks on
- * its way to another computer and how one that arrives is written here. What never travels (conversations, attachments,
- * folders, the values of variables) is not in a document, and what arrives keeps it as it was. It is asked all the time:
+ * its way to another computer and how one that arrives is written here. What never travels (attachments, folders, the
+ * values of variables) is not in a document, and what arrives keeps it as it was. It is asked all the time:
  * every file is read once per version, and what is made of it, once.
  */
 import fs from 'fs'
@@ -59,15 +59,16 @@ export interface ProjectFilesDeps {
   sources?: (names: SharedNames) => readonly DocumentSource[]
 }
 
-const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const
+/** `mission.json`: the mission another computer says that the Spec has, which is not here yet, and the one its record names here meanwhile. */
+const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', MISSION = 'mission.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const
 /** What a document of a Spec is made of, and `workspace.json`, which says whether it is built here. */
-const SPEC_FILES = [RECORD, RAIL, ...TEXTS, 'workspace.json']
+const SPEC_FILES = [RECORD, MISSION, RAIL, ...TEXTS, 'workspace.json']
 const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped', 'delivered'])
 /** Conversations, the files beside a card and what names something of this computer's database. */
 const CARD_STAYS = ['attachments', 'origin_conversation_id', 'agentDraftMessageId'], METADATA_STAYS = ['flow', 'regressionOf'], ADDENDUM_STAYS = ['origin_conversation_id', 'run_id']
 /** The turns of a conversation the supervisor has seen, and the content of a checkout. */
 const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent']
-const DOCUMENT_KEYS = ['uid', 'card', 'record', 'trashedAt', 'rail', 'texts']
+const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts']
 type JiraIssue = { issueId: string; projectId: string; deployment: string }
 
 const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
@@ -237,6 +238,26 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   }
   const jiraIssueOf = (id: number): JiraIssue | undefined => { const link = getLinkByLocalId(db, id); return link && !link.tombstoned ? { issueId: link.jiraIssueId, projectId: link.jiraProjectId, deployment: link.deployment } : undefined }
 
+  const missionIn = (record: JsonObject | undefined): string | null => typeof record?.conversationId === 'string' && record.conversationId ? record.conversationId : null
+  const isMissionHere = (id: string): boolean => deps.desktopDb.prepare('SELECT 1 FROM agent_conversations WHERE id = ? AND deleted_at IS NULL').get(id) !== undefined
+  /** The mission of a Spec: the one this computer builds it in, or the one another computer says while that one is not here. */
+  function missionOf(id: number, record: JsonObject | undefined, known: Json | undefined): string | null {
+    const own = missionIn(record), awaited = readObject(fileOf(id, MISSION))
+    // One that it was given here since then is the one it has.
+    if (awaited && (awaited.instead ?? null) === own) return typeof awaited.id === 'string' ? awaited.id : null
+    return own ?? (isObject(known) && typeof known.mission === 'string' ? known.mission : null)
+  }
+  /** Missions arrive after their Specs: each is linked to its own as soon as it is here. What the document says does not change. */
+  function linkMissions(known: (local: LocalName) => Json | undefined): void {
+    for (const id of cards()) {
+      const record = recordOf(id), mission = record ? missionOf(id, record, known(`spec/${id}`)) : null
+      if (!record || !mission || mission === missionIn(record) || !isMissionHere(mission)) continue
+      writeSpecRecord(projectHome, { ...record, conversationId: mission } as unknown as SpecRecord)
+      fs.rmSync(fileOf(id, MISSION), { force: true })
+      tell(told => told.specs.add(id))
+    }
+  }
+
   function readSpec(id: number, known: Json | undefined): SpecDocument | undefined {
     const live = board().tickets[id], trashed = live ? undefined : trash()[id], ticket = live ?? trashed?.ticket
     if (!ticket) return undefined
@@ -246,7 +267,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       return eachText({ ...rest, ...(isObject(metadata) ? { metadata: without(metadata, METADATA_STAYS) } : {}), ...(Array.isArray(addenda) ? { addenda: addenda.map(item => isObject(item) ? without(item, ADDENDUM_STAYS) : item) } : {}) }, out.text)
     }) as JsonObject
     // The inbound sync knows an issue by its link, not by what the card says.
-    const issue = ticket.jira_key ? jiraIssueOf(id) : undefined, record = recordOf(id), rail = readObject(fileOf(id, RAIL))
+    const issue = ticket.jira_key ? jiraIssueOf(id) : undefined, record = recordOf(id), mission = missionOf(id, record, known), rail = readObject(fileOf(id, RAIL))
     const texts = Object.fromEntries(TEXTS.flatMap(name => { const text = once(fileOf(id, name), () => ({ text: fs.readFileSync(fileOf(id, name), 'utf8') })); return text ? [[name, leave(text).text as string]] : [] }))
     return {
       // What a newer Specrails added to the document is not lost by passing through here.
@@ -254,6 +275,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       uid: isObject(known) && typeof known.uid === 'string' ? known.uid : '',
       card: { ...card, ...(issue ? { jira_link: issue } : {}), ...(trashed?.orphaned_child_ids?.length ? { orphaned_child_ids: trashed.orphaned_child_ids } : {}) },
       ...(record ? { record: leave(record, ['conversationId']) } : {}),
+      ...(mission ? { mission } : {}),
       ...(trashed ? { trashedAt: trashed.deleted_at } : {}),
       ...(rail ? { rail: leave(rail, RAIL_STAYS) } : {}),
       ...(Object.keys(texts).length ? { texts } : {}),
@@ -264,6 +286,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   function putRecordAside(id: number): void {
     if (fs.existsSync(fileOf(id, RECORD))) fs.renameSync(fileOf(id, RECORD), fileOf(id, DELETED_RECORD))
     fs.rmSync(fileOf(id, 'spec.md'), { force: true })
+    fs.rmSync(fileOf(id, MISSION), { force: true })
   }
   /** What is left in the folder of a number nobody uses here may be of another Spec: that one keeps it, under a name that is not a number. */
   function clearTheWay(id: number, record: JsonObject | undefined): void {
@@ -315,11 +338,16 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     }
     const arriving = (local: Json | undefined, travelled: Json | undefined, value: Json): JsonObject => eachText(keepingLocal(local, travelled, value), (text, key) => namesRepository(key) ? localOf(text) ?? text : text) as JsonObject
 
-    const recordBefore = recordOf(id)
+    const recordBefore = recordOf(id), mission = content.mission ?? null
+    let own = missionIn(recordBefore)
     if (content.record) {
-      const record = { ...arriving(recordBefore, before?.record, content.record), id }
+      if (mission && isMissionHere(mission)) own = mission
+      const record = { ...arriving(recordBefore, before?.record, content.record), id, ...(own ? { conversationId: own } : {}) }
       if (!sameContent(record, recordBefore)) writeSpecRecord(projectHome, record as unknown as SpecRecord)
-    } else if (recordBefore) putRecordAside(id)
+    } else if (recordBefore) { putRecordAside(id); own = null }
+    const awaited = { id: mission, instead: own }
+    if (mission === own) fs.rmSync(fileOf(id, MISSION), { force: true })
+    else if (!sameContent(awaited, readObject(fileOf(id, MISSION)))) writeAtomic(fileOf(id, MISSION), `${JSON.stringify(awaited)}\n`)
     const railBefore = readObject(fileOf(id, RAIL))
     if (!content.rail) fs.rmSync(fileOf(id, RAIL), { force: true })
     else if (!railBefore || !sameContent(before?.rail, content.rail)) writeRailState(env, id, { turnsSeen: 0, idleTurns: 0, ...arriving(railBefore, before?.rail, content.rail) } as unknown as RailState)
@@ -396,6 +424,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   return {
     read(known) {
       ready(known('meta'))
+      linkMissions(known)
       const ids = chainIds(), names = ['meta', ...cards().map(id => `spec/${id}`), ...ids.map(id => `chain/${id}`), ...CONFIGURATION_KINDS]
       // Once it is in the cloud its id is used, whatever happens to it here.
       if (ids.length) reserveSpecChain(projectHome, ids.at(-1)!)

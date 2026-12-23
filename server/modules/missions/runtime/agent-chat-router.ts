@@ -46,6 +46,7 @@ import {
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
+import { missionElsewhereGate } from './mission-elsewhere-gate'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
@@ -187,6 +188,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     next()
   })
+  // What another of the person's computers has is only read here (mission-elsewhere-gate.ts).
+  router.use('/conversations/:id', missionElsewhereGate(desktopDb))
 
   // Per-provider model catalog for the header model selector.
   router.get('/models', (req: Request, res: Response) => {

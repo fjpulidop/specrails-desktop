@@ -25,6 +25,8 @@ export interface MergePorts {
   merge(prUrl: string, headSha: string): Promise<PrMergeOutcome>
   /** Whether a conversation has a turn running: an agent asked to put its pull request right is at it while it does. */
   busy?(conversationId: string): boolean
+  /** Whether another of the person's computers has a conversation: nobody here can be asked in it. */
+  away?(conversationId: string): boolean
   now?(): Date
 }
 
@@ -94,7 +96,7 @@ const heldBy = (view: MergeView): PrMergeability | undefined => view.pullRequest
 
 /** Who can put right what holds the merge back, and whether it was asked and is at it. */
 function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
-  if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId || !workedHere(env, who)) return view
+  if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId || !workedHere(env, who) || ports.away?.(who.conversationId)) return view
   const asked = readRailState(env, who.id)?.resolving, pr = heldBy(view)
   const now = (ports.now?.() ?? new Date()).getTime()
   const atIt = !!asked && !!pr?.headSha && asked.head === pr.headSha && (ports.busy?.(who.conversationId) === true || now - Date.parse(asked.at) < RESOLVING_SHOWN_MS)

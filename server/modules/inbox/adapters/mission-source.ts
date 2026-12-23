@@ -10,7 +10,7 @@ import { replay, settle, type Settled } from '../../../util/event-loop-slices'
  * `manual`: the window ran out or its one retry was spent;
  * missions/runtime/mission-network-wait.ts). A wait that still continues by
  * itself, or that the person paused, needs nobody. Archived and deleted
- * missions never count.
+ * missions never count, nor those that another computer has.
  *
  * {@link readMissionCards} serves every project of a request with one query;
  * each project still gets only its own cards.
@@ -65,7 +65,7 @@ function readMissionCards(db: DbInstance, projects: readonly CardProject[], nowM
     FROM desktop_settings s
     JOIN agent_conversations c ON c.id = substr(s.key, ${'mission_network_wait:'.length + 1})
     WHERE s.key LIKE 'mission_network_wait:%' AND c.pinned_project_id IN (SELECT value FROM json_each(?))
-      AND c.deleted_at IS NULL AND c.archived_at IS NULL
+      AND c.deleted_at IS NULL AND c.archived_at IS NULL AND c.home_computer IS NULL
   `).all(JSON.stringify(projects.map((project) => project.id))) as Array<{ value: string; conversation_id: string; title: string | null; project_id: string }>
   for (const row of waits) {
     const project = byId.get(row.project_id)

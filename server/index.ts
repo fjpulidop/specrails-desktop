@@ -106,6 +106,7 @@ import { providerEnvAllowlist } from './providers/runtime'
 import { projectAgentSourceEnv } from './project-env'
 import { revokeAgentCapability } from './mcp/agent-capability'
 import { createAgentChatRouter, isAgentChatEnabled } from './modules/missions/runtime/agent-chat-router'
+import { missionElsewhereGate } from './modules/missions/runtime/mission-elsewhere-gate'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { BrowserWsClient } from './modules/browser/runtime/browser-capture-manager'
 import type { BrowserInputEvent } from './modules/browser/runtime/browser-capture-types'
@@ -971,7 +972,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     store: createFileContinuityStore(),
     mission: (conversationId) => {
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
-      if (!conversation || conversation.deleted_at) return null
+      // One that another computer goes on with is not resumed here.
+      if (!conversation || conversation.deleted_at || conversation.elsewhere) return null
       return { exists: true, archived: !!conversation.archivedAt, provider: conversation.provider, sessionId: conversation.session_id, turnActive: agentChatManager.isBusy(conversationId) }
     },
   })
@@ -1036,7 +1038,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
-    conversationProvider: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.provider ?? null,
+    // None in a mission that another computer has: nothing can be said in it from here.
+    conversationProvider: (conversationId) => { const conversation = getAgentConversation(registry.desktopDb, conversationId); return conversation && !conversation.elsewhere ? conversation.provider : null },
     totals: (conversationId, since) => {
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
@@ -1097,7 +1100,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id) }, announce: announceSpecChange })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
@@ -1127,6 +1130,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   app.use('/api/agent/session-hosts', createSessionHostsRouter(sessionHosts))
   // Workspace plans (mission-workspace-plan): the person approves the agent's plan on its card and the
   // server sets the workspace up through the app's own routes (clone, projects, memberships, spec scope).
+  app.use('/api/agent/conversations/:id/messages/:messageId/workspace-plan', missionElsewhereGate(registry.desktopDb))
   app.use('/api/agent', createWorkspacePlanRouter({
     setup: createWorkspaceSetup(createAppWorkspacePort({
       desktopDb: registry.desktopDb,

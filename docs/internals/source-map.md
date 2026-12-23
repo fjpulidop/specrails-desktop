@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1472 source/build files. Nearby tests are linked where names
+Includes 1476 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1488,6 +1488,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
+- [mission-home.ts](../../server/modules/agents/runtime/mission-home.ts) · [test](../../server/modules/agents/runtime/mission-home.test.ts)
 
 ## server/modules/audit
 
@@ -1547,6 +1548,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-files.ts](../../server/modules/cloud-profiles/runtime/project-files.ts) · [test](../../server/modules/cloud-profiles/runtime/project-files.test.ts)
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
+- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
@@ -1750,6 +1752,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)
 - [mission-core-sessions.ts](../../server/modules/missions/runtime/mission-core-sessions.ts) · [test](../../server/modules/missions/runtime/mission-core-sessions.test.ts)
+- [mission-elsewhere-gate.ts](../../server/modules/missions/runtime/mission-elsewhere-gate.ts) · [test](../../server/modules/missions/runtime/mission-elsewhere-gate.test.ts)
 - [mission-file-search.ts](../../server/modules/missions/runtime/mission-file-search.ts) · [test](../../server/modules/missions/runtime/mission-file-search.test.ts)
 - [mission-live.ts](../../server/modules/missions/runtime/mission-live.ts) · [test](../../server/modules/missions/runtime/mission-live.test.ts)
 - [mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)
@@ -1860,6 +1863,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
+- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime

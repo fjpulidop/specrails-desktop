@@ -76,9 +76,9 @@ put it in a cloud profile; its Specs, chains and settings then stay in step
 between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the
 default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
-`leave`, `remove`, `resolve`, `take_over`, `sign_in`, `sign_out`, `confirm`,
-`approve`, `rename_computer`, `remove_computer`, `recovery_create` and
-`recovery_use`. What stays with you:
+`leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `sign_in`,
+`sign_out`, `confirm`, `approve`, `rename_computer`, `remove_computer`,
+`recovery_create` and `recovery_use`. What stays with you:
 
 - **Your own yes.** `approve`, `confirm`, `recovery_create`, `recovery_use`,
   `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
@@ -96,6 +96,10 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
 - **One computer at a time builds a Spec or a chain.** What another one is
   building says so, with its name, and can only be read here until you have it
   taken over: that computer stops, and what it had not published stays there.
+- **A mission is on one computer at a time.** On the others it can be read,
+  renamed, archived, deleted and forked, and says which one has it.
+  `continue_mission` goes on with it on this one; you are asked first while its
+  agent is working on the other.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

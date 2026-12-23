@@ -141,5 +141,7 @@
   "refused.cloud_offline": "No hay conexión con la nube. Este proyecto está en un perfil de la nube, y para empezar o entregar hace falta, para que dos ordenadores nunca construyan lo mismo. Lo demás sigue; inténtalo cuando haya conexión y no busques un rodeo.",
   "refused.cloud_not_ready": "Este proyecto está en un perfil de la nube que aún no está al día en este ordenador, así que no se empieza ni se entrega nada hasta que lo esté. Ponlo al día; si falta algo, esa respuesta dice qué.",
   "refused.renumbered": "Otro ordenador ya había usado ese número: ahora es {{number}}. La misma llamada funciona con el nuevo.",
-  "refused.earlier_work_elsewhere": "La Spec #{{spec}}, que va antes, se construyó en otro ordenador y aún no está fusionada{{pr}}. Esta parte de su trabajo: hay que fusionarla primero."
+  "refused.earlier_work_elsewhere": "La Spec #{{spec}}, que va antes, se construyó en otro ordenador y aún no está fusionada{{pr}}. Esta parte de su trabajo: hay que fusionarla primero.",
+  "refused.mission_elsewhere": "Esta misión está en {{computer}}: aquí solo se puede leer, renombrar, archivar, marcar como favorita o borrar. Para seguir con ella aquí, la persona la continúa en este ordenador, y entonces el otro deja de escribir en ella.",
+  "refused.mission_coming": "Esta misión se está trayendo a este ordenador y no se puede decir nada en ella hasta que esté aquí: vuelve a probar en un momento."
 }

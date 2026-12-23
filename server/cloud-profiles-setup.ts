@@ -21,6 +21,7 @@ import { amend } from './modules/specs/domain/spec-record'
 import { changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
+import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
@@ -40,12 +41,14 @@ export interface CloudProfilesSetup {
   watched: () => boolean
   envOf: (projectId: string) => BuildEnv | null
   handover: HandoverPorts
+  /** What the conversations do when another computer goes on with one of them, and when this one does. */
+  missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void }
   announce: (projectId: string, change: SpecChange) => void
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, announce }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, announce }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -83,6 +86,9 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       return from(`git@${remote.replace('/', ':')}`)
     }
   }
+
+  const awayOf = ({ id, projectId, elsewhere }: MissionHome) => elsewhere ? { id, projectId, computerId: elsewhere.computerId, coming: elsewhere.coming === true } : null
+  const missionChanged = (conversationId: string): void => broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: stamp() })
 
   let service: CloudProfiles | undefined
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
@@ -138,10 +144,20 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       const isNew = change === 'added' || change === 'restored', what = isNew ? 'added' : change === 'retired' ? 'retired' : 'changed'
       announce(projectId, changeSpec(needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
     },
+    missions: {
+      find: id => { const home = missionHome(db, id); return home && awayOf(home) },
+      away: () => missionsElsewhere(db).flatMap(home => awayOf(home) ?? []),
+      // Nobody is told: until it is here, or somebody else has it, there is nothing new to read in it.
+      bring: (id, here) => { setMissionHome(db, id, here) },
+      giveUp: (id, computerId, workingSince) => { if (setMissionHome(db, id, computerId, workingSince)) missionChanged(id) },
+      // Both or none: closed in between, it is still to arrive, and this is done again. The windows that are told read it as it is now.
+      arrived: id => { db.transaction(() => { settleMissionHome(db, id); missions.taken(id) })() },
+    },
     handover: {
       lost: (projectId, item, computer) => { lostTo(needEnv(projectId), item, computer, handover) },
       taken: (projectId, item, computer) => { takenOver(needEnv(projectId), item, computer, handover) },
     },
   })
+  bindMissionHomes(service.computers)
   return service
 }

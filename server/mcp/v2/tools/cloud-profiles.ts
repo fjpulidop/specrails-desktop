@@ -2,6 +2,7 @@ import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
+import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
 import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ConflictView, ProfileView } from '../../../modules/cloud-profiles/domain/contract'
 import type { ProjectRow } from '../../../desktop-db'
 import { canClone } from '../../../util/github-url'
@@ -55,6 +56,8 @@ const OPS: Record<string, Policy> = {
   delete: { ...GONE, person: true }, remove: { ...GONE, person: true }, remove_computer: { ...GONE, person: true },
   // Offered wherever the Spec is shown. In a mission it runs only after the person's own yes, as anything destructive.
   take_over: GONE,
+  // Nothing of it is lost, so it asks only when its agent is working there (`preview`).
+  continue_mission: { tier: 'write', confirm: 'external', person: true },
 }
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const opOf = (args: Args): string => text(optionsOf(args).op) ?? 'list'
@@ -84,7 +87,7 @@ function begin(ctx: V2CallContext, args: Args): string {
 // ── The app's routes, and their refusals in words ───────────────────────────
 
 /** What comes next after each refusal; nothing where its own sentence says it. */
-const NEXT: Record<CloudErrorCode, NextCall[]> = {
+const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere'>, NextCall[]> = {
   disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [],
   signed_out: [nextCall('Gives the address the person signs in at.', { op: 'sign_in' })],
   not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })],
@@ -107,12 +110,12 @@ const CODES: Partial<Record<CloudErrorCode, ConstructorParameters<typeof V2ToolE
 }
 /** One that the cloud's server says ("internal"): for whoever looks into it, never in a sentence for the person. */
 const CODE = /^[a-z]+(_[a-z]+)*$/
-/** A refusal about who builds what passes through: the registry words those for every action (core/ownership-refusals.ts). */
+/** A refusal about which computer builds a Spec or has a mission passes through: the registry words those for every action (core/ownership-refusals.ts). */
 function refusal(ctx: V2CallContext, error: unknown): unknown {
   if (!(error instanceof McpApiError)) return error
   const { error: code, detail } = asRecord(error.data)
   if (typeof code !== 'string' || !hasMessage(`cloud.error.${code}`)) return error
-  const said = typeof detail === 'string' ? inLine(detail, 400) : '', next = NEXT[code as CloudErrorCode]
+  const said = typeof detail === 'string' ? inLine(detail, 400) : '', next = NEXT[code as keyof typeof NEXT]
   // Behind `refused` comes what the cloud answered: a word of its own that we may have a sentence for.
   const known = code === 'refused' ? [`cloud.problem.${said}`, `cloud.error.${said}`].find(hasMessage) : undefined, isCode = (code === 'refused' || code === 'server') && CODE.test(said)
   return new V2ToolError(CODES[code as CloudErrorCode] ?? 'conflict', ctx.v2.t(known ?? `cloud.error.${code}`, { detail: said && !known && !isCode ? ` (${said})` : '' }), { backendCode: code, ...(isCode && !known ? { reason: said } : {}), ...(next?.length ? { next } : {}) })
@@ -193,6 +196,15 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   if (!there) throw new V2ToolError('conflict', ctx.v2.t('cloud.error.nobody_there', { ref: target.ref }), { next: [isChain ? { tool: 'specrails_specs', args: { action: 'chains', project: row.slug }, why: 'Where the chain stands.' } : { tool: 'specrails_specs', args: { action: 'get', ref: target.ref }, why: 'Its state and what can be done with it here.' }] })
   // A Spec of a chain is held with its chain: taking one over takes them all. The preview says so, and that is what is asked for.
   return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
+}
+
+interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string }
+/** A mission, and the computer that has it when it is not this one. */
+async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMission> {
+  await signedIn(ctx)
+  const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
+  const there = elsewhere ? elsewhere as MissionElsewhere : null
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer') }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -486,6 +498,12 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     const { ref, there, words } = await takenThere(ctx, args)
     return said('take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
   }
+  if (op === 'continue_mission') {
+    const { id, ref, title, there, computer } = await missionNamed(ctx, args), since = there?.workingSince
+    const working = since ? t('cloud.effect.mission_working', { since: minute(since)! }) : ''
+    // A message more there does not void the yes; that its agent started to work, or that a third computer has it, does.
+    return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since], [ref]), ...(since ? {} : { nothingToAsk: true as const }) }
+  }
   if (op === 'approve' || op === 'confirm') {
     const { id, name, letters } = await peer(ctx, args, op)
     // Where no dialog can give the yes, the app is said at once: nobody reads letters aloud for nothing.
@@ -577,6 +595,11 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     const fresh = ref.startsWith('spec:') ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
     return result({ taken: ref, from: there.computer }, { summary: t('cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
   }
+  if (op === 'continue_mission') {
+    const { id, ref, title, there, computer } = await missionNamed(ctx, args)
+    if (there) await send(ctx, 'POST', `/missions/${enc(id)}/continue`)
+    return done(there ? 'continue_mission' : 'mission_here', { mission: title, computer }, { mission: ref, ...(there && !there.coming ? { from: computer } : {}) }, { refs: { mission: ref }, untrusted: ['/data/from'] })
+  }
   const cloud = await signedIn(ctx)
   switch (op) {
     case 'use': {
@@ -659,7 +682,7 @@ export const profilesAction: V2ActionDef = {
     + 'list (default; session, computers, profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in or a clone); '
     + 'use (options.profile: id or name, local or all: what the app shows); sync (now); create (name); rename (options.profile, name); delete (options.profile; its projects stay on every computer as local ones); '
     + 'share (project, options.profile); open (options.cloudProject from notOpened, and one of project: an own one, path: its folder, options.destination: a new folder to clone into); leave (project: local here, the others keep it); remove (project or options.cloudProject: out of the cloud for every computer); '
-    + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); '
+    + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there); '
     + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer; rename_computer (name, options.computer: this one by default); remove_computer (options.computer); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
     + 'approve, confirm, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',

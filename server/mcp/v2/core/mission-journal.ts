@@ -38,10 +38,11 @@ type Args = Record<string, unknown>
 
 export interface JournalTarget { conversationId: string; projectId: string | null }
 
+/** One that nothing can be written in from here (deleted, or of another of the person's computers) takes no rows: the log mission does. */
 const live = (ctx: V2CallContext, id: string | null | undefined) => {
   if (!id) return null
   const conversation = getAgentConversation(ctx.desktopDb, id)
-  return conversation && !conversation.deleted_at ? conversation : null
+  return conversation && !conversation.deleted_at && !conversation.elsewhere ? conversation : null
 }
 
 function missionOf(ctx: V2CallContext, value: unknown): ReturnType<typeof live> {

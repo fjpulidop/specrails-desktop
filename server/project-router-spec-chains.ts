@@ -120,7 +120,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains/:chainId/hold: no further Spec starts until it is launched again.
   // GET /:projectId/spec-chains/:chainId/merge: once every Spec of it finished, whether its pull request can be merged now.
   router.get('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
-    try { res.json({ merge: await chainMergeView(envOf(req), chainId(req), mergePortsFor(ctx(req).project.path)) }) } catch (error) { fail(res, error, 'read the merge of') }
+    try { res.json({ merge: await chainMergeView(envOf(req), chainId(req), mergePortsFor(ctx(req).project.path, registry.desktopDb)) }) } catch (error) { fail(res, error, 'read the merge of') }
   })
   // POST /:projectId/spec-chains/:chainId/merge: the person merges it; its Specs are closed.
   router.post('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
@@ -137,7 +137,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/spec-chains/:chainId/resolve', async (req: Request, res: Response) => {
     try {
       const env = envOf(req), id = chainId(req)
-      const merge = await resolveChain(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path))
+      const merge = await resolveChain(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path, registry.desktopDb))
       announce(req, loadChain(env, id))
       res.json({ merge })
     } catch (error) { fail(res, error, 'resolve') }

@@ -173,6 +173,11 @@ describe('asking the agent to put a delivery right', () => {
     // A delivery with no conversation has no agent to ask.
     const orphan = spec('Orphan'); deliver(orphan, PR(2))
     expect((await specMergeView(env, orphan, ask({ [PR(2)]: 'conflict' }).ports)).resolver).toBeUndefined()
+    // Neither has one whose conversation another computer has now: here nothing can be said in it.
+    const { ports, said } = ask({ [PR(1)]: 'conflict' }), gone: ResolvePorts = { ...ports, away: conversationId => conversationId === 'conv-1' }
+    expect((await specMergeView(env, id, gone)).resolver).toBeUndefined()
+    await expect(resolveSpec(env, 'p1', id, gone)).rejects.toMatchObject({ code: 'not-mergeable' })
+    expect(said).toEqual([])
   })
 
   it('asks it once, in its own conversation, with what to do and the yes to deliver again; it is at it until the pull request moves', async () => {

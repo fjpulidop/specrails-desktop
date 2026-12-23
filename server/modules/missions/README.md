@@ -21,6 +21,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts): the build-turn port
 - [runtime/mission-connectors.ts](runtime/mission-connectors.ts), [runtime/mission-connectors-discovery.ts](runtime/mission-connectors-discovery.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts), [runtime/mission-session-projector.ts](runtime/mission-session-projector.ts): Core sessions and their projection
+- [runtime/mission-elsewhere-gate.ts](runtime/mission-elsewhere-gate.ts): what is refused in a mission that another computer has
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
 - [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote
@@ -221,6 +222,32 @@ then continues. Handoff rows with reason `pause` / `resume` (posted by earlier
 versions when an Intent paused) still seed the next session. Routes:
 `GET/POST /conversations/:id/session/renewal`; WS `agent_session_renewal`.
 
+## Missions on the person's other computers
+
+A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on one computer at a time.
+`AgentConversation.elsewhere` (`{ computerId, name, workingSince?, coming? }`, from
+[mission-home.ts](../agents/runtime/mission-home.ts)) is set while another one has it, or while it is on its way here
+(`coming`). Meanwhile:
+
+- **The routes**: `missionElsewhereGate` stands before every `/conversations/:id…` that is not a GET and answers 409
+  `{ error: 'mission-elsewhere', code, detail, details: [computer], coming? }`. It lets through only what says nothing in the
+  mission: its title, its star, archive, unarchive, branch, delete and restore. A new route is refused until it is added there. Side
+  questions are refused too: they start the provider and spend here.
+- **Below them**: `sendMessage` and `delegateSubagent` throw `MissionElsewhereError`, `renewSessionWithSummary` refuses with 409,
+  and what starts by itself is skipped (`startAutomaticTurn` answers `skipped`; system rows, plan rows and notes, the limit and network
+  continues do nothing).
+- **`missionLost`**: another computer continued it. Its turn stops as if the person had stopped it (what it had said is
+  stored), what waited is kept as undelivered, the timers that would continue it end, and its sessions are not used again.
+- **`missionTaken`**: this computer continued it. A session it had here from before knows nothing of what was said since, so
+  its next turn starts a new one with `buildMovedMissionSeed`: as many of the newest messages as fit in 60,000 characters
+  (17,000 for a local engine), the last summary or handoff when they do not reach it, the names of the files that stayed on the
+  other computer, and the warning that its checkout may not be here. No AI writes it. The mark
+  (`desktop_settings['mission_from_elsewhere:<id>']`) lasts until a turn has kept a session, also after a restart; the
+  open plan rides every turn on its own.
+
+Both are called once the row says who has it, because the windows that hear `agent_conversation_changed` read it at once.
+`mission-elsewhere.test.ts` and `mission-elsewhere-gate.test.ts` cover these paths.
+
 ## Archive, delete, branch, side questions
 
 - **Archive.** The list takes `archiveScope` (active by default, archived, all;
@@ -238,7 +265,9 @@ versions when an Intent paused) still seed the next session. Routes:
   `throughMessageId`): a new mission with the source's pin, provider, model and
   effort; fork copies the committed history through that message, attachments
   included (`AttachmentManager.copyAgentAttachments`), in one transaction. No
-  pending input, provider session or Core turn transfers.
+  pending input, provider session or Core turn transfers. A mission that another
+  computer has can be forked: the new one is of this computer, and keeps only the
+  names of the files that are not here.
 - **Side questions** (`POST /conversations/:id/side-questions`,
   [mission-side-question.ts](runtime/mission-side-question.ts)): a one-shot,
   tool-less answer about selected text, from an empty app-owned cwd, with the

@@ -1,3 +1,4 @@
+import type { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
 import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-ownership'
 import { McpApiError } from '../../tools/types'
 import type { NextCall } from '../../tools/envelope'
@@ -9,24 +10,26 @@ import { asRecord } from './text'
 import { optionsOf } from './views'
 
 /**
- * A change of a Spec or a chain that is refused because of the person's other
- * computers (`specs/domain/spec-ownership.ts`), said in their language and with
- * the next step. The registry applies it to every call: any action that changes
- * a Spec can meet one.
+ * A change of a Spec, a chain or a mission that is refused because of the person's
+ * other computers (`specs/domain/spec-ownership.ts`, `agents/runtime/mission-home.ts`),
+ * said in their language and with the next step. The registry applies it to every
+ * call: any action that changes a Spec, or says something in a mission, can meet one.
  */
 
-const KEYS: Record<OwnershipErrorCode, string> = {
+type RefusedCode = OwnershipErrorCode | typeof MISSION_ELSEWHERE
+const KEYS: Record<RefusedCode, string> = {
   'built-elsewhere': 'core.refused.built_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready',
   renumbered: 'core.refused.renumbered', 'earlier-work-elsewhere': 'core.refused.earlier_work_elsewhere',
+  'mission-elsewhere': 'core.refused.mission_elsewhere',
 }
 
 /** The refused answer behind an error, also when `api` already gave it a code (`cause`). */
-function bodyOf(error: unknown): { code: OwnershipErrorCode; detail: string; details: string[] } | null {
+function bodyOf(error: unknown): { code: RefusedCode; detail: string; details: string[]; coming: boolean } | null {
   const api = error instanceof McpApiError ? error : error instanceof V2ToolError && error.cause instanceof McpApiError ? error.cause : null
   const body = asRecord(api?.data)
   if (typeof body.error !== 'string' || !Object.hasOwn(KEYS, body.error)) return null
   const text = (value: unknown, max: number): string => typeof value === 'string' ? inLine(value, max) : ''
-  return { code: body.error as OwnershipErrorCode, detail: text(body.detail, 300), details: (Array.isArray(body.details) ? body.details : []).map((item) => text(item, 200)) }
+  return { code: body.error as RefusedCode, detail: text(body.detail, 300), details: (Array.isArray(body.details) ? body.details : []).map((item) => text(item, 200)), coming: body.coming === true }
 }
 export const isOwnershipRefusal = (error: unknown): boolean => bodyOf(error) !== null
 
@@ -45,12 +48,17 @@ export function explainOwnership(ctx: V2CallContext, args: Record<string, unknow
   if (!body) return error
   const about = subject(ctx, args), [said = '', second = ''] = body.details
   // Where the answer puts a number, only a number: it ends in a call that the agent may make.
-  const first = body.code === 'built-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
+  const first = body.code === 'built-elsewhere' || body.code === 'mission-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
   const profiles = (options: Record<string, unknown>, why: string, ref?: string): NextCall => ({ tool: 'specrails_projects', args: { action: 'profiles', ...(ref ? { ref } : {}), options }, why })
   const next: NextCall[] = []
   if (body.code === 'built-elsewhere') {
     if (about?.ref) next.push(profiles({ op: 'take_over' }, 'Only if the person wants it here: the other computer stops.', about.ref))
     next.push(profiles({ op: 'list' }, 'What each computer is building.'))
+  } else if (body.code === 'mission-elsewhere') {
+    const mission = parseRef(args.ref)
+    if (body.coming) next.push(profiles({ op: 'sync' }, 'Brings it as soon as there is a connection; then repeat the call.'))
+    else if (mission?.kind === 'mission') next.push(profiles({ op: 'continue_mission' }, 'Only if the person wants to go on with it here: the other computer stops writing in it.', String(args.ref)))
+    else next.push(profiles({ op: 'list' }, 'Which computers there are.'))
   } else if (body.code === 'cloud-offline') next.push(profiles({ op: 'sync' }, 'Tries the connection again; then repeat the call.'))
   else if (body.code === 'cloud-not-ready') next.push(profiles({ op: 'sync' }, 'Brings the profile up to date, and says what it still lacks.'))
   else if (body.code === 'renumbered' && about && first) {
@@ -60,5 +68,5 @@ export function explainOwnership(ctx: V2CallContext, args: Record<string, unknow
     next.push({ tool: 'specrails_specs', args: { action: 'record', ref: formatRef('spec', first, about.project), options: { op: 'merge_state' } }, why: 'Whether that earlier work can be merged now.' })
   }
   const params = { number: first || '?', spec: first || '?', pr: second ? ` (${second})` : '', computer: first || ctx.v2.t('core.refused.another_computer') }
-  return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', ctx.v2.t(KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
+  return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
 }

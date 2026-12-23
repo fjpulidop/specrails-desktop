@@ -11,9 +11,9 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
-import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
+import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type LocalName, type MissionDocument, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectFiles } from '../ports'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
 import { matchRepositories } from './repository-match'
@@ -23,7 +23,7 @@ import { NumbersTaken, ProjectGone, createCloudSync } from './sync'
 import { asOwnership, isAboutSession } from './turns'
 
 /** An action that could not be done, in a word the window and MCP can explain. */
-export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '') { super(detail || code); this.name = 'CloudError' } }
+export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '', readonly details?: string[]) { super(detail || code); this.name = 'CloudError' } }
 
 /** Which repository of this computer each one of the cloud is. */
 export interface RepositoryPairs { pairs(): Array<{ sharedId: string; localId: string }>; savePairs(pairs: Array<{ sharedId: string; localId: string }>): void }
@@ -56,6 +56,7 @@ export interface CloudProfilesDeps {
   amend(projectId: string, spec: number, change: CriterionChange): void
   /** What stops here when another computer takes it, and what is put in order when this one does. Of a chain, only what changed hands with it: until `taken` answers, `builds` is false for the Specs that were really taken. */
   handover: { lost(projectId: string, item: Buildable, computer: string): void; taken(projectId: string, item: Buildable, computer: string): void }
+  missions: MissionHomes
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -134,7 +135,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
     if (account === id && before === here) return
     const former = account === id ? formerly() : []
-    if (account && account !== id) { sync.letGo(); store.clear(); settings.set(RECENT, '[]') }
+    if (account && account !== id) { sync.letGo(); store.clear(); settings.set(RECENT, '[]'); settleMissions() }
     settings.set(FORMER, JSON.stringify(former))
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
@@ -147,6 +148,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (tell) note({ code: 'removed', at: now().toISOString(), projectId, computer: '' })
     }
     store.forgetProfile(profileId)
+    settleMissions()
   }
   /** The ones the person deletes from here. */
   const deleting = new Set<string>()
@@ -210,7 +212,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
       else failure = error instanceof CloudRefusal ? { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
-    } finally { announce() }
+    } finally { settleMissions(); announce() }
     conflicts.forgetSettled()
   }
   /** Rounds never overlap. Asking for one while another runs gives one more after it, shared by everybody who asked meanwhile. */
@@ -319,9 +321,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   /** Brings a profile up to date before deciding on it, and says why when it cannot. */
   async function inStep(profileId: string, cloudProjectId?: string): Promise<void> {
     const problem = await sync.upToDate(profileId, cloudProjectId)
-    // One word for what it is: what the server could not do is not a no.
-    if (problem) throw problem.detail === 'not_found' ? new CloudError('not_found') : problem.code === 'server' ? new CloudError('server', problem.detail) : new CloudError('refused', problem.code)
+    if (problem) throw refusalFor(problem)
   }
+  /** One word for what it is: what the server could not do is not a no. */
+  const refusalFor = (problem: SyncProblem): CloudError => problem.detail === 'not_found' ? new CloudError('not_found') : problem.code === 'server' ? new CloudError('server', problem.detail) : new CloudError('refused', problem.code)
 
   /** Nobody else has it: the other computer left it meanwhile, or this one has already taken it. It goes on here, which is what was asked. */
   function isFree(projectId: string, item: Buildable): boolean {
@@ -332,6 +335,79 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const document = store.document(project.profileId, documentName(project.id, local)), claim = document && store.claim(project.profileId, document.recordId)
     if (!document?.content) throw new CloudError('not_found')
     return !claim || (claim.takenFrom === null && (claim.deviceId === null || isOurs(claim.deviceId)))
+  }
+
+  // ── Which computer has each mission ──────────────────────────────────────────────────────
+
+  const missionName = (id: string): LocalName => `mission/${id}`
+  const documentOf = <T>(project: StoredProject, local: LocalName): T | undefined => (store.document(project.profileId, documentName(project.id, local))?.content ?? undefined) as T | undefined
+  /**
+   * One that was being brought here is this computer's from the moment the cloud has it so, whatever was closed or cut in
+   * between; and in a project that is only here, none is of another computer. Signed out, everything stays as it was.
+   */
+  function settleMissions(): void {
+    if (stopped) return
+    for (const { id, projectId, coming } of deps.missions.away()) {
+      const project = projectId === null ? undefined : store.projectOf(projectId), stored = project && store.document(project.profileId, documentName(project.id, missionName(id)))
+      if (!project || (coming && stored && stored.rev > 0 && !stored.owed && isOurs((stored.content as MissionDocument | null)?.home ?? ''))) deps.missions.arrived(id)
+    }
+  }
+  /** The Specs that the computer that has a mission builds in it. */
+  function builtThere(project: StoredProject, mission: MissionAway): number[] {
+    return store.claims(project.profileId).flatMap(({ id, deviceId }) => {
+      const place = deviceId === mission.computerId && !mission.coming ? parseDocumentName(store.nameOf(project.profileId, id) ?? '') : null
+      return place?.kind === 'spec' && place.cloudProjectId === project.id && documentOf<SpecDocument>(project, place.local)?.mission === mission.id ? [Number(place.key)] : []
+    })
+  }
+  /**
+   * This computer goes on with a mission. It says so in what it publishes, on top of the last thing the cloud has: when another
+   * one got there first, what that one said stands. Until the cloud has it, nothing can be said in it here. With the answer lost, the rounds finish it.
+   */
+  async function bringMission({ id, projectId, computerId }: MissionAway, here: string): Promise<void> {
+    const project = store.projectOf(projectId!)!, name = documentName(project.id, missionName(id))
+    deps.missions.bring(id, here)
+    let problem: SyncProblem | undefined, failure: unknown
+    try { problem = await sync.upToDate(project.profileId, project.id, missionName(id)) } catch (error) { failure = error }
+    settleMissions()
+    const after = deps.missions.find(id)
+    if (after === null) return
+    if (after === undefined) throw new CloudError('not_found')
+    if (!after.coming) throw elsewhereNow(after.computerId)
+    const said = documentOf<MissionDocument>(project, missionName(id))
+    // It never left, so nobody can have seen it: here nothing has changed.
+    if (!isOurs(said?.home ?? '') && !store.outbox(project.profileId)?.documents.some(document => document.name === name)) deps.missions.giveUp(id, said?.home ?? computerId, said?.workingSince)
+    throw failure ?? (problem ? refusalFor(problem) : new CloudError('refused'))
+  }
+  function elsewhereNow(computerId: string): CloudError {
+    const name = session.computerName(computerId)
+    return new CloudError('mission-elsewhere', `${name || 'Another computer'} has just gone on with this mission.`, name ? [name] : [])
+  }
+  /**
+   * Whoever goes on with a Spec, or with a chain, goes on with its missions, as far as it can: a Spec whose mission stays there is
+   * built in another one. A mission in which that computer builds something else stays with it.
+   */
+  async function withItsMissions(projectId: string, item: Buildable): Promise<void> {
+    try {
+      const project = store.projectOf(projectId), here = session.deviceId()
+      if (!project || !here || !deps.missions.away().some(mission => mission.projectId === projectId)) return
+      // A Spec of a chain comes with the whole chain. What is over is nobody's, so nobody goes on with it.
+      const chain = 'chain' in item ? item.chain : filesOf(projectId).chainOf(item.spec), members = chain ? documentOf<{ specs?: number[] }>(project, `chain/${chain}`)?.specs ?? [] : []
+      const specs = [...new Set(['spec' in item ? [item.spec] : [], members].flat())].filter(spec => sync.builds(projectId, { spec }))
+      for (const id of new Set(specs.flatMap(spec => documentOf<SpecDocument>(project, `spec/${spec}`)?.mission ?? []))) {
+        const mission = deps.missions.find(id)
+        if (mission?.projectId === projectId && !builtThere(project, mission).length) await bringMission(mission, here).catch(notBrought)
+      }
+    } catch (error) { notBrought(error) }
+  }
+  const notBrought = (error: unknown): void => { console.warn('[cloud-profiles] a mission was not brought with its Spec:', messageOf(error)) }
+  /** Another computer was building it, and this one goes on with it. */
+  async function takeBuild(projectId: string, item: Buildable): Promise<void> {
+    try { await sync.takeOver(projectId, item) } catch (error) {
+      needIn()
+      if (isFree(projectId, item)) return
+      // Before asking for its turn it brings what there is: without a connection, both are refused in the same words.
+      throw error instanceof CloudUnreachable ? asOwnership(error) : error
+    }
   }
 
   let linking: Promise<unknown> = Promise.resolve()
@@ -387,7 +463,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return {
       builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
-      claim: item => { if (shared()) return sync.claim(projectId, item).finally(() => { announce(); soon() }); sync.startApart(projectId, item); return LOCAL_OWNERSHIP.claim(item) },
+      claim: item => {
+        if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, item); return turn }).finally(() => { announce(); soon() })
+        sync.startApart(projectId, item)
+        return LOCAL_OWNERSHIP.claim(item)
+      },
       confirm: item => shared() ? sync.confirm(projectId, item) : LOCAL_OWNERSHIP.confirm(item),
       publish: () => { if (shared()) soon() },
     }
@@ -395,6 +475,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
   return {
     view,
+    computers,
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
     start(): void { started = true; void run() },
@@ -511,6 +592,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (!project) return
       if (!away) await sync.sync(project.profileId).catch(() => undefined)
       await sync.leave(id)
+      settleMissions()
     }),
     remove: (id: string): Promise<void> => once(`remove ${id}`, async () => {
       needIn()
@@ -519,7 +601,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         needIn()
         // It went with its whole profile, which the server no longer has.
         if (profileId && sync.problemOf(profileId)?.detail !== 'not_found') throw error
-      }
+      } finally { settleMissions() }
     }),
 
     /** The conflict is read when its turn comes: one that was already settled needs nothing more. */
@@ -532,12 +614,23 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     takeOver: (projectId: string, item: Buildable): Promise<void> => once(`take ${projectId} ${localOf(item)}`, async () => {
       needIn()
       if (!store.projectOf(projectId)) throw new CloudError('not_found')
-      try { await sync.takeOver(projectId, item) } catch (error) {
-        needIn()
-        if (isFree(projectId, item)) return
-        // Before asking for its turn it brings what there is: without a connection, both are refused in the same words.
-        throw error instanceof CloudUnreachable ? asOwnership(error) : error
-      }
+      await takeBuild(projectId, item)
+      await withItsMissions(projectId, item)
+    }),
+    /** The person goes on here with a mission of another computer, and with what is being built in it there. */
+    continueMission: (id: string): Promise<void> => once(`mission ${id}`, async () => {
+      if (deps.missions.find(id) === null) return
+      needIn()
+      /** Still of another computer. A project that is only here has none. */
+      const find = (): MissionAway | null => { settleMissions(); const mission = deps.missions.find(id); if (mission === undefined) throw new CloudError('not_found'); return mission }
+      const asked = find()
+      if (!asked) return
+      const project = store.projectOf(asked.projectId!)!
+      await inStep(project.profileId, project.id)
+      // What it builds comes first: with the mission here, nobody would go on with it there.
+      for (let mission = find(), spec: number | undefined; mission && (spec = builtThere(project, mission)[0]) !== undefined; mission = find()) await takeBuild(asked.projectId!, { spec })
+      const mission = find()
+      if (mission) await bringMission(mission, session.deviceId()!)
     }),
 
     ownership,

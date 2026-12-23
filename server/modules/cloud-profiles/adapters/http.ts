@@ -12,8 +12,8 @@ const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_fou
 const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
 
 function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[] } } {
-  const said = (code: CloudErrorCode, detail = ''): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail } })
-  if (error instanceof CloudError) return said(error.code, error.detail)
+  const said = (code: CloudErrorCode, detail = '', details?: string[]): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail, ...(details ? { details } : {}) } })
+  if (error instanceof CloudError) return said(error.code, error.detail, error.details)
   if (error instanceof CloudUnreachable) return said('offline', error.message)
   if (error instanceof CloudRefusal) return error.code === 'device_pending' ? said('waiting') : SAME_WORD.has(error.code) ? said(error.code as CloudErrorCode) : said(error.status >= 500 ? 'server' : 'refused', error.code)
   // What is being built, and the criteria of a Spec, are refused in the same words as everywhere else.
@@ -67,6 +67,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
     return cloud.resolve(id, body.keep)
   })
   route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
+  route('post', '/missions/:id/continue', (cloud, _body, id) => cloud.continueMission(id))
 }
 function buildable(value: unknown): Buildable {
   const { spec, chain } = (value ?? {}) as { spec?: unknown; chain?: unknown }

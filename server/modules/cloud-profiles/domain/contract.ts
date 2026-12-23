@@ -291,7 +291,7 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
 // ── What clients can ask ───────────────────────────────────────────────────────────────────
 
 /**
- * Under `/api/cloud`. Every answer is `{ cloud: CloudView, ... }`; every refusal, `{ error: CloudErrorCode, detail }`.
+ * Under `/api/cloud`. Every answer is `{ cloud: CloudView, ... }`; every refusal, `{ error: CloudErrorCode, detail, details? }`.
  * With the feature switched off all of them answer 404, except `GET /`, which says `enabled: false`.
  * The same action asked again while it is under way is that one: both get its answer. With something else in it (another
  * profile, another folder) it waits, and is then its own.
@@ -318,7 +318,7 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `POST /projects/:id/leave` | | here it goes on as a local project; the cloud and the other computers keep it |
  * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
  * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |
- * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more |
+ * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can |
  * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain it builds. Done also when it was already here |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
@@ -347,3 +347,5 @@ export type CloudErrorCode =
   | 'numbers_taken'
   /** The other side of a conflict has no place to be put in: it can be read, copied and closed. */
   | 'cannot_choose'
+  /** Another computer has just gone on with the mission: its name goes in `details`, when it is known. */
+  | 'mission-elsewhere'

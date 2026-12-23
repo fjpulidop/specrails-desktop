@@ -47,6 +47,8 @@ export interface PreviewInput {
   cost?: { forecastUsd: [number, number] | null; runs: number; /** `similar`: measured on the closest kind of run (launchForecast fallback). */ basis?: 'similar' }
   /** Said to the person in the client's own dialog, never in an answer (as `ChoicePoint.forPerson`). */
   forPerson?: string
+  /** As things stand the call takes nothing from anybody: it runs without asking, though its action may ask. */
+  nothingToAsk?: true
 }
 
 export interface V2ActionDef {
@@ -454,10 +456,11 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const conversationId = callCtx.originConversationId ?? ''
         const sessionKey = personYes ? conversationConfirmationKey(conversationId) : session.sessionKey ?? 'default'
         const binding = (version: string) => ({ session: sessionKey, tool: def.name, args, version })
-        let forPerson: string | undefined
+        let forPerson: string | undefined, nothingToAsk = false
         const buildPreview = async (): Promise<Preview> => {
           const input: PreviewInput = spec.preview ? await spec.preview(callCtx, args) : { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
           forPerson = input.forPerson
+          nothingToAsk = input.nothingToAsk === true
           const sentences = [input.effect ?? t('core.confirm.effect.default', { label })]
           if (confirmClass) sentences.push(t(`core.confirm.class.${confirmClass}`))
           if (input.cost) {
@@ -481,7 +484,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
 
         if (args.dryRun === true) {
           const preview = await buildPreview()
-          const needed = personYes || (confirmClass !== null && !firstParty && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
+          const needed = personYes || (confirmClass !== null && !firstParty && !nothingToAsk && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
           const confirmToken = needed && own === null ? ledger.issue(binding(preview.version)) : null
           // A client that can ask in its own dialog needs no separate preview turn: say so (the yes then costs no model turn).
           const dialog = needed && asks
@@ -514,7 +517,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         let confirmedInClient = false
         if (confirmClass && !firstParty) {
           const preview = await buildPreview()
-          const needed = confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
+          const needed = !nothingToAsk && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
           if (needed && own !== null) {
             const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
             if (asked !== 'accept') return reply(failure(new V2ToolError('unauthorized', t('core.confirm.own_yes', { where: own }), { preview, reason: asked === 'decline' ? 'declined' : 'not_asked' }), label, `${label}: ${preview.effect}`))

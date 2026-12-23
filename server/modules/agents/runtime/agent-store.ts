@@ -271,16 +271,22 @@ export function setAgentConversationContextUsage(db: DbInstance, id: string, sna
   return db.prepare('UPDATE agent_conversations SET context_usage = ? WHERE id = ? AND context_usage IS NOT ?').run(value, id, value).changes > 0
 }
 
+/** Forget the provider session: the next turn starts a new one. Unlike {@link updateAgentConversation}, it is not activity of the mission. */
+export function clearAgentConversationSession(db: DbInstance, id: string): void {
+  db.prepare('UPDATE agent_conversations SET session_id = NULL WHERE id = ? AND session_id IS NOT NULL').run(id)
+}
+
 /**
  * An MCP client's log mission for a project ("MCP · <client>", Home for none) that is still in use
  * (not archived or deleted), newest first: a reconnecting client keeps logging there instead of
- * opening another one. A log mission the person renamed is theirs and is not reused.
+ * opening another one. A log mission the person renamed is theirs and is not reused, and one that
+ * another computer has can only be read here.
  */
 export function findMcpLogMission(db: DbInstance, client: string, title: string, projectId: string | null): AgentConversation | undefined {
-  return mapConversation(db.prepare(
+  return (db.prepare(
     `SELECT * FROM agent_conversations WHERE origin = 'mcp' AND origin_client = ? AND title = ? AND pinned_project_id IS ?
-       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1`,
-  ).get(client, title, projectId) as AgentConversationRaw | undefined)
+       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC`,
+  ).all(client, title, projectId) as AgentConversationRaw[]).map((row) => mapConversation(row)!).find((mission) => !mission.elsewhere)
 }
 
 export function createAgentConversation(
@@ -442,12 +448,12 @@ export function addAgentMessage(
  * admission rows or Core turn/session IDs: inherited history cannot replay work. */
 export function copyAgentHistory(db: DbInstance, targetId: string, messages: readonly AgentMessage[]): void {
   const insert = db.prepare(`INSERT INTO agent_messages
-    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   for (const message of messages) {
     insert.run(randomUUID(), targetId, message.role, message.content,
       JSON.stringify(message.attachment_ids), JSON.stringify(message.context_refs),
-      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null)
+      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null)
   }
 }
 

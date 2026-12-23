@@ -15,10 +15,11 @@ import { shortHash } from '../core/canonical'
 import { approxTokens } from '../core/size-guard'
 import { choicesFromState, type ChoicePoint } from '../core/choices'
 import type { DecisionState } from '../core/decision-state'
-import { apiCall } from '../../tools/types'
+import { apiCall, McpApiError } from '../../tools/types'
 import { loadOrGenerateToken } from '../../../auth'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
+import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import { openLimit, parseCardId, projectCards, projectMissionState, replyFor, type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts } from '../projectors/mission-state'
@@ -241,11 +242,22 @@ async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: strin
   } catch { return null }
 }
 
+/** The computer that has it, when it is not this one: its name, since when its agent works there, or that it is on its way here. */
+function elsewhereOf(ctx: V2CallContext, conversation: Row): NonNullable<MissionFacts['elsewhere']> | null {
+  const there = record(conversation.elsewhere)
+  if (typeof there.computerId !== 'string') return null
+  return { computer: excerpt(there.name, 80) || ctx.v2.t('core.refused.another_computer'), workingSince: str(minute(there.workingSince)), coming: there.coming === true }
+}
+const ELSEWHERE_MARKS = ['/data/elsewhere/computer', '/state/hold/reason', '/state/offers/*/effect'] as const
+const elsewhereField = (there: ReturnType<typeof elsewhereOf>): Row => there ? { elsewhere: { computer: there.computer, ...(there.workingSince ? { workingSince: there.workingSince } : {}), ...(there.coming ? { coming: true } : {}) } } : {}
+/** What waits for the person in it. In one that another computer has it is decided there. */
+const pendingOf = (read: MissionRead, cards: readonly MissionCard[]): MissionCard[] => read.conversation.elsewhere ? [] : cards.filter((card) => card.pending)
+
 function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], spec?: MissionSpec | null): DecisionState {
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
     busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
-    limit: openLimit(read.messages), spec: spec ? { ref: spec.ref, state: spec.state } : null,
+    limit: openLimit(read.messages), spec: spec ? { ref: spec.ref, state: spec.state } : null, elsewhere: elsewhereOf(ctx, read.conversation),
   }))
 }
 
@@ -282,6 +294,7 @@ function missionItem(ctx: V2CallContext, conversation: Row, live: { running: Set
     ...(conversation.archivedAt ? { archived: true } : {}),
     ...(conversation.favorite === true ? { favorite: true } : {}),
     ...(typeof usage.percent === 'number' ? { contextPct: usage.percent } : {}),
+    ...elsewhereField(elsewhereOf(ctx, conversation)),
     updated: minute(conversation.updated_at),
   }
 }
@@ -471,6 +484,7 @@ async function upload(ctx: V2CallContext, id: string, file: { buffer: Buffer; na
     method: 'POST', headers: { Authorization: `Bearer ${loadOrGenerateToken()}` }, body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
   })
   const body = record(await res.json().catch(() => ({})))
+  if (body.code === MISSION_ELSEWHERE) throw new McpApiError(MISSION_ELSEWHERE, res.status, body)
   if (!res.ok) throw new V2ToolError(res.status === 404 ? 'not_found' : 'invalid_input', `Upload refused (${res.status}): ${str(body.error) ?? 'unknown error'}`)
   return record(body.attachment)
 }
@@ -685,7 +699,7 @@ export async function missionTurnDigest(ctx: V2CallContext, conversationId: stri
   if (!read || read.live.isStreaming === true) return null
   const last = [...read.messages].reverse().find((message) => message.role === 'assistant')
   if (!last) return null
-  const pending = projectCards(read.messages, { busy: false }).filter((card) => card.pending)
+  const pending = pendingOf(read, projectCards(read.messages, { busy: false }))
   return { reply: { messageId: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, REPLY_CHARS)) }, ...(pending.length ? { pendingCards: pending.map(brief) } : {}) }
 }
 
@@ -697,7 +711,7 @@ const sentSnapshots = new WeakMap<object, Map<string, SentSnapshot>>()
 const SENT_SNAPSHOTS_MAX = 8
 
 /** The cards a phone decides on, newest last: what it needs to draw the decision where it belongs. */
-const mobileCards = (cards: readonly MissionCard[]): Row[] => cards.filter((card) => card.kind !== 'options' && card.pending).slice(-40)
+const mobileCards = (read: MissionRead, cards: readonly MissionCard[]): Row[] => pendingOf(read, cards).filter((card) => card.kind !== 'options').slice(-40)
   .map((card) => ({ ...brief(card), messageId: card.messageId, pending: card.pending, data: card.data }))
 
 /**
@@ -730,7 +744,7 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
     let usage: Row | null = null
     try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
-    view = { ...view, cards: mobileCards(cards), spec: spec ? { ref: spec.ref, id: spec.id, state: spec.state, summary: spec.summary } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
+    view = { ...view, cards: mobileCards(read, cards), spec: spec ? { ref: spec.ref, id: spec.id, state: spec.state, summary: spec.summary } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
@@ -746,7 +760,7 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(ctx.sessionState.companion === true ? { bounded: true as const } : {}),
     refs: { mission: ref },
     ...(state ? { state } : {}),
-    untrusted: untrusted('/data/conversation/title', '/data/messages/*/content', '/data/messages/*/card', '/data/pendingMessages/*/text', '/data/live/streamingText', '/data/live/background/text', '/data/cards/*/data', '/data/plan/title', '/data/plan/steps/*/content', '/data/subagents/*/description'),
+    untrusted: untrusted('/data/conversation/title', ...(record(body.conversation).elsewhere ? ['/data/conversation/elsewhere/name', '/state/hold/reason', '/state/offers/*/effect'] : []), '/data/messages/*/content', '/data/messages/*/card', '/data/pendingMessages/*/text', '/data/live/streamingText', '/data/live/background/text', '/data/cards/*/data', '/data/plan/title', '/data/plan/steps/*/content', '/data/subagents/*/description'),
   })
 }
 
@@ -767,7 +781,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const supervisor = supervisorView(read)
   const planReminder = planReminderView(read)
   const openPlan = sections.includes('plan') ? null : openPlanOf(read)
-  const pendingCards = cards.filter((card) => card.pending)
+  const pendingCards = pendingOf(read, cards)
   const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
   const data: Row = {
     ...missionItem(ctx, conversation, { running: live, background: new Set(agentTurn ? [id] : []) }),
@@ -785,7 +799,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(openPlan ? PLAN_MARKS : [])]
+  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
     const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
@@ -860,7 +874,7 @@ async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { items: shown, page } = pageOf(items, { cursor: args.cursor, limit: args.limit, key: shortHash({ scope, projectSel: projectSel ?? null, f: filter }) })
   return result({ items: shown }, {
     summary: items.length ? ctx.v2.t('missions.summary.list', { count: items.length, running }) : ctx.v2.t('missions.summary.list_empty'),
-    page, untrusted: untrusted('/data/items/*/title'),
+    page, untrusted: untrusted('/data/items/*/title', '/data/items/*/elsewhere/computer'),
   })
 }
 
@@ -943,7 +957,7 @@ export const missionsTool = defineTool({
     filter: F.filter.describe('list: project, archived, pinned'),
   },
   actions: {
-    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite. options.view:"mobile" (Companion): one project\'s active missions, newest first, with contextUsage and isStreaming.', handler: listMissions },
+    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite. elsewhere: another computer of the person has it (its name, workingSince), here it is only read. options.view:"mobile" (Companion): one project\'s active missions, newest first, with contextUsage and isStreaming.', handler: listMissions },
     search: {
       tier: 'read', required: ['query'], doc: 'Full-text search over titles and messages.',
       handler: async (ctx, args) => {
@@ -954,9 +968,9 @@ export const missionsTool = defineTool({
           const snippet = record(hit.snippet)
           // Its project, as every listing names it (a client opens the mission in it).
           const row = projectOfPin(ctx, conversation.pinned_project_id)
-          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, ...(row ? { project: row.slug } : {}), match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
+          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, ...(row ? { project: row.slug } : {}), ...elsewhereField(elsewhereOf(ctx, conversation)), match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
         })
-        return result({ items }, { summary: ctx.v2.t('missions.summary.search', { count: items.length, query: excerpt(args.query, 60) }), untrusted: untrusted('/data/items/*/title', '/data/items/*/snippet') })
+        return result({ items }, { summary: ctx.v2.t('missions.summary.search', { count: items.length, query: excerpt(args.query, 60) }), untrusted: untrusted('/data/items/*/title', '/data/items/*/snippet', '/data/items/*/elsewhere/computer') })
       },
     },
     message: {
@@ -974,7 +988,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
