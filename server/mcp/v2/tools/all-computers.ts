@@ -30,7 +30,7 @@ export interface AllComputers {
 }
 
 /** Shares: `here`, this computer; with `before`, what it spent before it was set up again; without a name, one that is not in the account any more. */
-const sharesOf = (elsewhere: Row, usd: number, runs: number): ComputerShare[] => [{ here: true, usd: cents(usd), runs }, ...rows(elsewhere.computers).map((computer): ComputerShare => ({
+const sharesOf = (elsewhere: Row, usd: number, runs: number): ComputerShare[] | null => !rows(elsewhere.computers).length ? null : [{ here: true, usd: cents(usd), runs }, ...rows(elsewhere.computers).map((computer): ComputerShare => ({
   ...(computer.here === true ? { here: true, before: true } : typeof computer.name === 'string' && computer.name ? { name: cloudName(computer.name, String(computer.id)) } : {}), usd: cents(num(computer.costUsd)), runs: num(computer.count),
 }))]
 

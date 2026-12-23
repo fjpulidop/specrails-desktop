@@ -495,7 +495,8 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
         {data && (
           <div className="space-y-3">
             <DesktopKpiCards kpi={data.kpi} />
-            {own?.elsewhere && computers === 'all' && (
+            {/* They may have spent something today and nothing in the period shown. */}
+            {own?.elsewhere && own.elsewhere.computers.length > 0 && computers === 'all' && (
               <SpendByComputer here={{ costUsd: own.kpi.totalCostUsd, estimatedCostUsd: own.kpi.estimatedCostUsd ?? 0, count: (own.kpi.pricedRuns ?? 0) + (own.kpi.unpricedRuns ?? 0), unpricedCount: own.kpi.unpricedRuns ?? 0 }} elsewhere={own.elsewhere} />
             )}
 

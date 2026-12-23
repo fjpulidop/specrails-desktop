@@ -27,6 +27,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
+| What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts) |
@@ -108,9 +109,29 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
   are: this computer when it has any of its own, and the first profile when it has none.
 
+## Spending
+
+`spend/<computer key>/<YYYY-MM>`, inside a project: what one computer spent in one month, added up by day, category, engine
+and model. Only that computer writes it, so there is nothing to merge. The others read it from `cloud_documents`; it is not
+copied anywhere else, and leaving the cloud is enough for it to stop being shown.
+
+- **The key** comes from the account and the machine through a hash: the same after signing out and in, another on another
+  computer with the same home folder, and it says nothing about the machine. The name is not in it: the document has the
+  id of the computer, and one that is not in the account any more is "another computer".
+- **Days** are the ones of the computer that spent, in its time zone. A month is added up again only when its mark
+  changes, also a closed one whose costs were corrected.
+- **Ledgers.** A document has a part for each ledger it was made from. This computer only ever writes the part of the
+  ledger it has: after setting it up again, or adding the project again, the earlier part stays and is told as its own. A
+  ledger that went back to an older copy is known because the last runs it told are missing and some day has less than
+  it said: the difference is kept apart, and dropped if those runs come back.
+- **Known limits.** Of a home folder copied to another computer, what was spent on the day of the copy may count twice, and
+  everything before it if the two computers are in different time zones. A machine that cannot be told apart gets another
+  key when it signs in again; days that are identical count once.
+
 ## What never travels
 
-Where the project and the person's home are, conversations, checkouts, attachments, proofs' output,
+Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
+and the person's home are, conversations, checkouts, attachments, proofs' output,
 environment **values**, tokens, plugin and webhook settings, the port, execution slots, the companion's
 pairing. Names of environment variables do travel, so the other computer can say which one is missing.
 

@@ -72,6 +72,13 @@ describe('the analytics of a project that several computers work on', () => {
     expect(screen.getByTestId('computers-here')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('does not speak of other computers when what is missing here was spent on this one', async () => {
+    answer = { ...mine, elsewhere: { ...elsewhere, computers: [{ id: 'a', name: 'Laptop', here: true, ...spent(9, 6) }] } }
+    show()
+    await userEvent.click(await screen.findByTestId('breakdown-toggle-implementation'))
+    expect(screen.getByTestId('breakdown-elsewhere-implementation')).toHaveTextContent('This computer, before')
+  })
+
   it('is the page of always when nobody else spent anything', async () => {
     answer = mine
     show()
