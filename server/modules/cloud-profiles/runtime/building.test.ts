@@ -11,7 +11,8 @@ import type { BuildEnv } from '../../harness/runtime/build-service'
 import { sharedDelivery, startChainMember, superviseChains, type ChainPorts, type ChainStartDeps } from '../../harness/runtime/chain-build'
 import { launchChainByPerson, updateChain } from '../../harness/runtime/chain-service'
 import { lostTo, takenOver, type HandoverPorts } from '../../harness/runtime/ownership-handover'
-import { writeRailState } from '../../harness/runtime/rail-supervisor'
+import { writeRailState, type ConversationFacts } from '../../harness/runtime/rail-supervisor'
+import { railRows, specProgress } from '../../harness/runtime/rail-view'
 import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
 import { startBuild, withTurn } from '../../harness/runtime/start-build'
 import { closeSpec, markDelivered } from '../../specs/domain/spec-record'
@@ -27,6 +28,8 @@ interface Builder {
   on: TestComputer; disk: Disk; env: BuildEnv; deps: ChainStartDeps
   /** The conversations whose turn was cut. */
   cut: string[]
+  /** What its agents are doing, as the supervisor reads it, and whether something is being delivered. */
+  facts: ConversationFacts; delivering: boolean
   ports: HandoverPorts
   /** One look of the app at its chains: the Specs it started. */
   pass(): Promise<number[]>
@@ -45,12 +48,12 @@ function builder(name: string): Builder {
   putIn(on, 'shop', real)
   const cutOut = (branch: string) => ({ worktreePath: path.join(real.home, 'worktrees', String(++made)), branch, baseSha: 'base', initialSha: 'base', integrationBranch: 'main' })
   const self: Builder = {
-    on, disk: real, cut, ports,
+    on, disk: real, cut, ports, facts: { turnLive: false, held: 'no', workedMs: 0, endedMs: 0, spentUsd: null, turnsEnded: 0 }, delivering: false,
     env: {
       projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }),
       verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') },
       // Asked each time: closing Specrails makes another service.
-      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined },
+      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec) },
     },
     deps: {
       repositories: () => [{ id: real.repositories[0]!.id, name: 'shop', isPrimary: true }],
@@ -66,6 +69,7 @@ function builder(name: string): Builder {
     launch: () => code(withTurn(self.env, { chain: 'K1' }, () => launchChainByPerson(self.env, 'K1'))),
     start: spec => code(startBuild(self.env, spec, 'alone', self.deps, `${name}-alone-${spec}`)),
   }
+  real.progress = spec => specProgress(spec, () => self.facts, { delivering: self.delivering, limitSpent: () => false })
   return self
 }
 /** Its rail ends: delivered, and then merged. */
@@ -321,5 +325,81 @@ describe('a project that goes on only on this computer', () => {
     await ana.launch(); await ana.pass(); deliver(ana, 1); merge(ana, 1); await both()
     await ana.on.cloud.leave(ana.on.cloud.view().projects[0]!.id)
     expect([chainOn(ana).state, await ana.pass()]).toEqual(['running', [2]])
+  })
+})
+
+describe('how a Spec goes on the computer that builds it', () => {
+  const step = { number: 2, of: 5, text: 'Put the total in the cart' }
+  const buildOf = ({ on }: Builder) => on.cloud.view().builds.find(({ item }) => 'spec' in item && item.spec === 3)!
+  /** Its agent works a while and its turn ends. */
+  const turn = (who: Builder, minutes: number, spentUsd: number | null): void => { const { workedMs, spentUsd: before, turnsEnded } = who.facts, ended = workedMs + minutes * 60_000; who.facts = { turnLive: false, held: 'no', workedMs: ended, endedMs: ended, spentUsd: spentUsd === null ? before : (before ?? 0) + spentUsd, turnsEnded: turnsEnded + 1 } }
+  const working = (who: Builder, since = '2026-12-22T11:00:00.000Z', change: Partial<ConversationFacts> = {}): void => { who.facts = { ...who.facts, turnLive: true, workingSince: since, step, ...change } }
+  const asked = (): number => server.requests.filter(request => /^POST .*\/changes$/.test(request)).length
+
+  it('is seen on the other one, step by step, and time alone publishes nothing', async () => {
+    expect(await ana.start(3)).toBe('ok'); working(ana); await both()
+    expect(buildOf(bea)).toMatchObject({ computer: { name: 'ana', here: false }, progress: { workedMs: 0, spentUsd: null, turns: 0, workingSince: '2026-12-22T11:00:00.000Z', step } })
+    // Of its own ones the view says nothing: there everything is known.
+    expect(buildOf(ana)).not.toHaveProperty('progress')
+    const before = asked(), shown = bea.on.shown.length
+    for (let minute = 1; minute <= 3; minute++) { ana.facts = { ...ana.facts, workedMs: minute * 60_000 }; await both() }
+    expect([asked(), bea.on.shown.length]).toEqual([before, shown])
+    working(ana, undefined, { step: { ...step, number: 3 } }); await both()
+    expect([asked(), buildOf(bea).progress!.step!.number]).toEqual([before + 1, 3])
+    ana.facts = { ...ana.facts, workedMs: 0 }; turn(ana, 7, 1.5); await both()
+    expect(buildOf(bea).progress).toEqual({ workedMs: 7 * 60_000, spentUsd: 1.5, turns: 1 })
+    ana.facts = { ...ana.facts, held: 'quota' }; await both()
+    expect(buildOf(bea).progress).toMatchObject({ held: 'quota' })
+    ana.facts = { ...ana.facts, held: 'no' }; ana.delivering = true; await both()
+    expect(buildOf(bea).progress).toEqual({ workedMs: 7 * 60_000, spentUsd: 1.5, turns: 1, delivering: true })
+  })
+  it('is news of that Spec for the windows of the other one, which do not read the board again', async () => {
+    expect(await ana.start(3)).toBe('ok'); working(ana); await both(); await new Promise(done => setImmediate(done))
+    bea.disk.said.length = 0
+    working(ana, undefined, { step: { ...step, number: 4 } }); await both(); await new Promise(done => setImmediate(done))
+    expect([bea.disk.said.map(({ type, ticketId }) => [type, ticketId]), buildOf(bea).progress!.step!.number]).toEqual([[['spec_record_updated', 3]], 4])
+  })
+  it('changes hands in the middle of a turn without a clash, and what each one did adds up', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()
+    // Another step is not published yet when it is taken.
+    working(ana, undefined, { step: { ...step, number: 4 } })
+    await bea.on.cloud.takeOver('shop', { spec: 3 }); await both()
+    for (const { on } of [ana, bea]) expect([on.cloud.view().conflicts, on.cloud.view().recent.filter(({ code }) => code === 'taken').map(notice => (notice as { kept?: number }).kept)]).toEqual([[], on === ana.on ? [undefined] : []])
+    expect(await bea.start(3)).toBe('ok'); working(bea, '2026-12-22T12:00:00.000Z', { step: { ...step, number: 1 } }); await both()
+    // What ana said last is of nobody now, and only its time and its spend count.
+    expect(buildOf(ana)).toMatchObject({ computer: { name: 'bea', here: false }, progress: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1, workingSince: '2026-12-22T12:00:00.000Z', step: { number: 1 } } })
+    turn(bea, 10, null); await both()
+    const facts = (): ConversationFacts => bea.facts
+    expect(bea.env.ownership!.told!(3)).toEqual({ others: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1 } })
+    expect(railRows(bea.env, { facts, delivering: () => false })).toMatchObject([{ id: 3, workedMs: 10 * 60_000, spentUsd: null, total: { workedMs: 30 * 60_000, spentUsd: 2, turns: 2 } }])
+    // On the one that lost it, the row is of what the other one says: its own agent, its limits and its delivery have nothing to do with it.
+    working(bea); await both()
+    expect(railRows(ana.env, { facts: () => ana.facts, delivering: () => true, limitSpent: () => 'spent' })).toMatchObject([{ id: 3, standing: 'queued', spentUsd: null, workingSince: '2026-12-22T11:00:00.000Z', step, total: { spentUsd: 2 } }])
+    // Nobody goes on writing what is not theirs.
+    const before = asked(); turn(ana, 90, 9); await both(); await both()
+    expect([asked(), buildOf(ana).progress!.spentUsd]).toEqual([before, 2])
+    // And back again: each one still has one part.
+    await ana.on.cloud.takeOver('shop', { spec: 3 }); await both(); expect(await ana.start(3)).toBe('ok'); await both()
+    expect(buildOf(bea).progress).toEqual({ workedMs: 120 * 60_000, spentUsd: 11, turns: 3 })
+  })
+  it('is not told as what it does now once its computer has not been seen for a while', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()
+    expect(bea.env.ownership!.told!(3)).toEqual({ there: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1, workingSince: '2026-12-22T11:00:00.000Z', step } })
+    bea.on.clock = 11 * 60_000
+    expect(bea.env.ownership!.told!(3)).toEqual({ there: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }, gone: true })
+  })
+  it('is still the same computer after signing in again', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); await both()
+    await ana.on.cloud.signOut(false); await ana.on.signIn(); await letIn(bea.on, ana.on); await both()
+    turn(ana, 5, 1); await both()
+    expect([buildOf(bea).progress, ana.env.ownership!.told!(3)]).toEqual([{ workedMs: 25 * 60_000, spentUsd: 3, turns: 2 }, {}])
+  })
+  it('says once what it took when it is over, and then nothing more', async () => {
+    expect(await ana.start(3)).toBe('ok'); working(ana); await both()
+    turn(ana, 20, 2); deliver(ana, 3); working(ana); await both(); merge(ana, 3); await both()
+    const said = (): unknown => (bea.on.db.prepare("SELECT json_extract(content, '$.progress') AS progress FROM cloud_documents WHERE name LIKE '%/spec/3'").get() as { progress: string }).progress
+    expect(Object.values(JSON.parse(String(said())) as object)).toEqual([{ workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }])
+    const before = asked(); turn(ana, 30, 3); await both()
+    expect(asked()).toBe(before)
   })
 })

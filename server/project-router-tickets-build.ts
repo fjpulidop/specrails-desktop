@@ -26,7 +26,7 @@ import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/har
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
-import { onRail, railRows, railStanding, specUsage } from './modules/harness/runtime/rail-view'
+import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { getDesktopSetting } from './desktop-db'
 import { specModelCallRecorder } from './spec-model-calls'
@@ -296,9 +296,10 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     try {
       const env = envOf(req), read = await specState(env, id)
       const shown = shownAutoCheck(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summarizeSpec(shown) }
-      const usage = specUsage(state.record, getHarnessConversationFacts()), last = readStoredVerification(env.projectHome, id).last
+      const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = readStoredVerification(env.projectHome, id).last
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
-        ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}), delivering: delivering(req, id),
+        ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
+        delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project) })
     } catch (error) { fail(res, error, 'read') }

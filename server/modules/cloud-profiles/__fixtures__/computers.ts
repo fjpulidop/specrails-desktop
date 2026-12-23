@@ -8,7 +8,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { DocumentSource, ProjectFiles } from '../ports'
+import type { Computers, DocumentSource, ProjectFiles } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
@@ -134,6 +134,8 @@ export interface TestComputer {
   missions: Missions
   /** What its windows were told, in order. */
   shown: CloudView[]
+  /** Which of the computers of the account it is, as its projects are told. */
+  who: Computers
   /** How wrong its clock is, in ms. */
   clock: number
   /** Runs before each of its requests leaves (`POST /v1/profiles`). */
@@ -163,7 +165,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => true, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       projects: {
-        files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); project.missions = self.missions.source(id, computers); return project },
+        files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); project.missions = self.missions.source(id, computers); self.who = computers; return project },
         ids: () => [...projects.keys()],
         describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
         at: folder => folders.get(folder) ?? null,
@@ -213,7 +215,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], missions: missionsOf(db, () => Date.now() + self.clock), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], missions: missionsOf(db, () => Date.now() + self.clock), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },

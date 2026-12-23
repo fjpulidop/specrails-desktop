@@ -280,6 +280,7 @@
       "time": "Time",
       "spend": "Spend",
       "of": "{{used}} of {{limit}}",
+      "total": "On all your computers",
       "unknown": "Not reported"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Specs the agent builds alone.",
     "notStarted": "Not started yet",
+    "step": "Step {{number}} of {{of}}: {{text}}",
     "summary_one": "{{count}} rail · {{working}} working of {{capacity}} places",
     "summary_other": "{{count}} rails · {{working}} working of {{capacity}} places",
     "empty": {

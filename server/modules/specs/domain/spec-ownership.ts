@@ -5,10 +5,21 @@
  *
  * The port is of whoever builds; `server/modules/cloud-profiles` answers it.
  */
+import type { SpecProgress, TotalProgress } from './spec-progress'
 import { SpecRecordError } from './spec-record'
 
 /** What has a turn. Launching a chain takes its own and the one of every Spec it still has to build; asking about a Spec or about a chain is only about itself. */
 export type Buildable = { spec: number } | { chain: string }
+
+/** What the other computers say of a Spec. */
+export interface ToldOfSpec {
+  /** Another computer has it: how it goes there. Null: it says nothing of it. Absent: nobody else has it. */
+  there?: SpecProgress | null
+  /** That one has not been seen for a while: what it was doing then is not what it does now. */
+  gone?: true
+  /** What the computers that worked on it and do not have it now did. Absent: none did. */
+  others?: TotalProgress
+}
 
 export interface SpecOwnership {
   /** This computer may act on it by itself: supervise it, watch its checks, close it when it is merged. Answered without the network. */
@@ -24,6 +35,8 @@ export interface SpecOwnership {
   confirm(item: Buildable): Promise<void>
   /** What just happened should reach the other computers now, not at the next round. Never fails, never waits. */
   publish(): void
+  /** What the other computers say of how a Spec goes. Answered without the network. */
+  told?(spec: number): ToldOfSpec
 }
 
 export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'

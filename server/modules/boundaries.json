@@ -658,6 +658,7 @@
         "../../harness/runtime/spec-workspace",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -704,6 +705,7 @@
       "runtime/service.ts": [
         "../../../db",
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/merge",
         "../ports",
@@ -739,6 +741,7 @@
       ],
       "runtime/store.ts": [
         "../../../db",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "crypto"
       ],
@@ -757,6 +760,7 @@
       ],
       "runtime/turns.ts": [
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/encryption",
         "../ports",
@@ -1399,6 +1403,7 @@
       ],
       "runtime/rail-ports.ts": [
         "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "../domain/supervisor",
@@ -1408,6 +1413,7 @@
       ],
       "runtime/rail-supervisor.ts": [
         "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -1419,6 +1425,8 @@
         "path"
       ],
       "runtime/rail-view.ts": [
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
@@ -1544,6 +1552,7 @@
       "runtime/mission-connectors-discovery.ts",
       "runtime/mission-connectors.ts",
       "runtime/mission-core-sessions.ts",
+      "runtime/mission-live.ts",
       "runtime/mission-plan.ts",
       "runtime/mission-session-projector.ts",
       "runtime/mobile-view.ts",
@@ -2131,6 +2140,7 @@
         "./spec-record"
       ],
       "domain/spec-ownership.ts": [
+        "./spec-progress",
         "./spec-record"
       ],
       "domain/spec-progress.ts": [],

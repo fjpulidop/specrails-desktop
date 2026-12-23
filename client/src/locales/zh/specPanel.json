@@ -280,6 +280,7 @@
       "time": "时间",
       "spend": "花费",
       "of": "{{used}} / {{limit}}",
+      "total": "你的所有电脑合计",
       "unknown": "未报告"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
+    "step": "第 {{number}} 步，共 {{of}} 步：{{text}}",
     "summary_one": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "summary_other": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "empty": {

@@ -4,9 +4,10 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { LOCAL_OWNERSHIP, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { onRail, railRows, railStanding, specUsage, type ConversationFactsReader } from './rail-view'
+import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 
 let root: string, env: BuildEnv
@@ -99,5 +100,57 @@ describe('the rails of a project, as rows', () => {
     const reader = vi.fn(() => base({ workedMs: 9_000, spentUsd: null, turnsEnded: 4, turnLive: true }))
     expect(specUsage(loadSpec(env, id).record, reader)).toEqual({ workedMs: 9_000, spentUsd: null, turns: 4, turnLive: true, held: 'no' })
     expect(reader).toHaveBeenCalledWith('conv-1', SAVED)
+  })
+})
+
+describe('a Spec that more than one computer has worked on', () => {
+  const step = { number: 3, of: 7, text: 'Tests' }, others = { workedMs: 600_000, spentUsd: 2, turns: 4 }
+  const told = (what: ToldOfSpec): void => { env = { ...env, ownership: { ...LOCAL_OWNERSHIP, told: () => what } } }
+
+  it('adds up what all of them did, apart from what the limits count here', () => {
+    const id = spec('conv-1')
+    conversations['conv-1'] = base({ workedMs: 60_000, spentUsd: 0.5, turnsEnded: 1, workingSince: SAVED, turnLive: true, step })
+    told({ others })
+    expect(railRows(env, { facts, delivering: () => false })).toMatchObject([{ id, workedMs: 60_000, spentUsd: 0.5, total: { workedMs: 660_000, spentUsd: 2.5, turns: 5 }, workingSince: SAVED, step }])
+    told({})
+    expect(railRows(env, { facts, delivering: () => false })[0]).not.toHaveProperty('total')
+    // Nothing has been done here yet: what the others did is not lost.
+    expect(specUsage({ conversationId: undefined, savedAt: SAVED, createdAt: SAVED }, facts, { others })).toEqual({ workedMs: 0, spentUsd: null, turns: 0, turnLive: false, held: 'no', total: others })
+  })
+
+  it('shows one that another computer has as that one says, with the time of the turn that runs there', () => {
+    spec('conv-1')
+    const now = Date.parse(SAVED) + 60_000, there = { ...others, workingSince: SAVED, step }
+    expect(specUsage({ conversationId: 'conv-1', createdAt: SAVED }, facts, { there, others: { workedMs: 1_000, spentUsd: null, turns: 1 } }, now)).toEqual({ ...others, workedMs: 660_000, turnLive: true, held: 'no', workingSince: SAVED, step, total: { workedMs: 661_000, spentUsd: 2, turns: 5 } })
+    const standing = (there: ToldOfSpec['there']): string => { told({ there }); return railRows(env, { facts, delivering: () => true, limitSpent: () => 'spent' })[0]!.standing }
+    expect([standing({ ...others, held: 'quota' }), standing({ ...others, limitSpent: true }), standing({ ...others, delivering: true }), standing(null)]).toEqual(['paused-quota', 'paused-limit', 'delivering', 'queued'])
+    expect(railRows(env, { facts, delivering: () => false })[0]).toMatchObject({ workedMs: 0, spentUsd: null })
+  })
+
+  it('does not say that one works when its computer has not been seen for a while', async () => {
+    spec('conv-1')
+    await superviseRails(ports())
+    const standing = (what: ToldOfSpec): string => { told(what); return railRows(env, { facts, delivering: () => false })[0]!.standing }
+    expect([standing({ there: { ...others, workingSince: SAVED } }), standing({ there: others, gone: true }), standing({ there: null, gone: true })]).toEqual(['working', 'paused-network', 'paused-network'])
+  })
+})
+
+describe('what this computer tells the others of a Spec', () => {
+  const record = { conversationId: 'conv-1', savedAt: SAVED, createdAt: SAVED, state: 'building', mode: 'alone' } as const, now = { delivering: false, limitSpent: () => false }
+  const step = { number: 1, of: 2, text: 'Form' }
+
+  it('does not change with the clock: only when a turn, a step, a wait or a delivery does', () => {
+    const at = (workedMs: number) => specProgress(record, () => base({ workedMs, endedMs: 60_000, turnLive: true, workingSince: SAVED, step, turnsEnded: 2 }), now)
+    expect(at(61_000)).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 2, workingSince: SAVED, step })
+    expect(at(999_000)).toEqual(at(61_000))
+  })
+
+  it('says why its agent waits, and nothing of what it waits for once the Spec is over', () => {
+    const idle = base({ held: 'network', step })
+    expect(specProgress(record, () => idle, { delivering: true, limitSpent: () => true })).toMatchObject({ held: 'network', delivering: true, limitSpent: true, step })
+    // Somebody is there: a live build does not wait for the limit.
+    expect(specProgress({ ...record, mode: 'live' }, () => idle, { delivering: false, limitSpent: () => true })).not.toHaveProperty('limitSpent')
+    expect(specProgress({ ...record, state: 'delivered' }, () => idle, { delivering: false, limitSpent: () => true })).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 0 })
+    expect([specProgress({ ...record, conversationId: undefined }, facts, now), specProgress(record, () => undefined, now), specProgress(record, null, now)]).toEqual([null, null, null])
   })
 })

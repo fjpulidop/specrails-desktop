@@ -280,6 +280,7 @@
       "time": "Zeit",
       "spend": "Ausgaben",
       "of": "{{used}} von {{limit}}",
+      "total": "Auf allen deinen Computern",
       "unknown": "Nicht gemeldet"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Specs, die der Agent allein baut.",
     "notStarted": "Noch nicht gestartet",
+    "step": "Schritt {{number}} von {{of}}: {{text}}",
     "summary_one": "{{count}} Rail · {{working}} von {{capacity}} Plätzen aktiv",
     "summary_other": "{{count}} Rails · {{working}} von {{capacity}} Plätzen aktiv",
     "empty": {

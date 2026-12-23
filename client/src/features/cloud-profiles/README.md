@@ -14,6 +14,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/ProfileProjectRows.tsx](components/ProfileProjectRows.tsx)
 - [components/ProfilesSection.tsx](components/ProfilesSection.tsx)
 - [hooks/useCloud.ts](hooks/useCloud.ts)
+- [hooks/useLastSeen.ts](hooks/useLastSeen.ts)
 - [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
 - [lib/cloud-words.ts](lib/cloud-words.ts)
 - [lib/profile-projects.ts](lib/profile-projects.ts)
@@ -48,6 +49,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `lib/cloud-words.ts` | Facts in the person's words. |
 | `lib/opening-dialog.ts` | Which profile the dialog that opens it whole is about, in this window. |
 | `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it, `cloudNow()` reads it once without following it; `useCloudConnection` asks and listens, once per window. |
+| `hooks/useLastSeen.ts` | Since when the computer that builds something has not been seen, once that is worth telling. |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
@@ -96,6 +98,11 @@ such route) nothing of it exists here: no menu, no section, and no request after
   mission here and the composer focused, or with a refusal in words and nothing changed.
 - For how long another computer has been working is said only in the mission. In a list it would
   draw every row again each minute.
+- How it goes there is said where it is built here: its standing, its step, its time (which goes on by itself from
+  `workingSince`), its spend. Lists and panels read it from the routes of the Spec, which already answer for the
+  computer that has it; `BuildView.progress` is for the marks and for knowing that it says something (an older app
+  does not). Once that computer has not been seen for ten minutes, when it was last seen takes the place of what it
+  was doing (`useLastSeen`, `StandingPill`): nothing pulses and no time runs.
 - What is open follows what arrives from another computer, except what the person has touched,
   and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and

@@ -23,6 +23,8 @@ import { amend } from './modules/specs/domain/spec-record'
 import { changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
+import type { RailPorts } from './modules/harness/runtime/rail-supervisor'
+import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
@@ -47,6 +49,8 @@ export interface CloudProfilesSetup {
   watched: () => boolean
   envOf: (projectId: string) => BuildEnv | null
   handover: HandoverPorts
+  /** How the builds of this computer go: the other ones are told. */
+  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
   announce: (projectId: string, change: SpecChange) => void
   /** Since when the agent of a mission is working here (ISO), or null. */
   working: (conversationId: string) => string | null
@@ -59,7 +63,7 @@ function missionLost(_conversationId: string, _computerId: string): void {}
 /** This computer has a mission that another one had. */
 function missionTaken(_conversationId: string): void {}
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, announce, working }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, rails, announce, working }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -127,7 +131,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId)
         return createProjectFiles({
-          ...repositories, remoteOf, db: projectDb, desktopDb: db,
+          ...repositories, remoteOf, db: projectDb, desktopDb: db, computers,
+          progress: record => specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) }),
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
           ticketStorePath: resolveProjectTicketsPath({ slug: project.slug, path: project.path }),

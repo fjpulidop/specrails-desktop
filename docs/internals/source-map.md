@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1497 source/build files. Nearby tests are linked where names
+Includes 1502 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -315,6 +315,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useCloud.ts](../../client/src/features/cloud-profiles/hooks/useCloud.ts)
 - [useCloudAction.ts](../../client/src/features/cloud-profiles/hooks/useCloudAction.ts)
+- [useLastSeen.ts](../../client/src/features/cloud-profiles/hooks/useLastSeen.ts)
 - [useShownProjects.ts](../../client/src/features/cloud-profiles/hooks/useShownProjects.ts)
 - [useSignIn.ts](../../client/src/features/cloud-profiles/hooks/useSignIn.ts)
 
@@ -857,9 +858,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
+- [SpecProgressLine.tsx](../../client/src/features/specs/components/spec-panel/SpecProgressLine.tsx)
 - [SpecRepositories.tsx](../../client/src/features/specs/components/spec-panel/SpecRepositories.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecRepositories.test.tsx)
 - [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
 - [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
+- [StandingPill.tsx](../../client/src/features/specs/components/spec-panel/StandingPill.tsx)
 - [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)
 - [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
 - [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
@@ -876,6 +879,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
 - [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
 - [useTickets.ts](../../client/src/features/specs/hooks/useTickets.ts) · [test](../../client/src/features/specs/hooks/__tests__/useTickets.test.ts)
+- [useWorkedMs.ts](../../client/src/features/specs/hooks/useWorkedMs.ts)
 
 ## client/src/features/specs/lib
 
@@ -1884,7 +1888,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
-- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts)
+- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts) · [test](../../server/modules/specs/domain/spec-progress.test.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime
@@ -2070,6 +2074,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [github-url.ts](../../server/util/github-url.ts)
 - [local-day.ts](../../server/util/local-day.ts)
 - [log-rejection.ts](../../server/util/log-rejection.ts)
+- [paced.ts](../../server/util/paced.ts) · [test](../../server/util/paced.test.ts)
 - [page-cursor.ts](../../server/util/page-cursor.ts) · [test](../../server/util/page-cursor.test.ts)
 - [path-safety.ts](../../server/util/path-safety.ts)
 - [search-snippet.ts](../../server/util/search-snippet.ts) · [test](../../server/util/search-snippet.test.ts)

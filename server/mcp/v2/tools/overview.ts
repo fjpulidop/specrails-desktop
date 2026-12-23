@@ -7,7 +7,8 @@ import { specStatusWord } from '../core/lang'
 import { untrusted } from '../core/untrusted'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { collectBoard } from '../core/board'
-import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject } from '../core/cloud'
+import type { SpecProgress } from '../../../modules/specs/domain/spec-progress'
+import { cloudOf, cloudPointers, elsewhereHold, profileField, stepLine, type CloudProject } from '../core/cloud'
 import { apiCall, McpApiError } from '../../tools/types'
 import { getProjectRepositories } from '../../../project-repositories'
 import type { ProviderQuotaView } from '../../../modules/provider-quota/domain'
@@ -47,21 +48,27 @@ async function read<T>(ctx: V2CallContext, path: string, optional404 = false): P
 // ── Rails and chains ────────────────────────────────────────────────────────
 
 const minutes = (ms: unknown): number | null => typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms / 60_000) : null
+const usd = (amount: number): number => Math.round(amount * 100) / 100
 
-/** A Spec on a rail, as a line: where it stands, how far its proofs are, time and spend against its limit; and the other computer that has it, if any. */
+/**
+ * A Spec on a rail, as a line: where it stands, the step its agent is on, how far its proofs are, time and spend against its
+ * limit; and the other computer that has it, if any, with how it goes there.
+ */
 function railLine(ctx: V2CallContext, rail: Row, slug: string, detail: boolean, cloud: CloudProject): Row {
-  const criteria = record(rail.criteria), limit = record(rail.limit), stop = record(rail.stop)
+  const criteria = record(rail.criteria), limit = record(rail.limit), stop = record(rail.stop), there = cloud.spec(Number(rail.id)), all = rail.total ? record(rail.total) : rail
   return {
     ref: formatRef('spec', Number(rail.id), slug),
     title: rail.title,
     standing: rail.standing,
     status: statusFromSpecState(rail.standing === 'stopped' ? 'stopped' : rail.standing === 'delivered' || rail.standing === 'watching-ci' ? 'delivered' : 'building', String(rail.standing ?? '')),
+    ...stepLine(rail.step as SpecProgress['step']),
     proven: `${Number(criteria.proven ?? 0)}/${Number(criteria.total ?? 0)}`,
     ...(typeof stop.rule === 'string' ? { stopped: { rule: stop.rule, reason: stop.reason } } : {}),
-    ...elsewhereHold(ctx, cloud.spec(Number(rail.id))),
+    ...elsewhereHold(ctx, there),
+    // What every computer that worked on it did; the limits count only what the one that has it did.
+    ...(detail || there ? { workedMin: minutes(all.workedMs), ...(typeof all.spentUsd === 'number' ? { spentUsd: usd(all.spentUsd) } : {}) } : {}),
     ...(detail ? {
-      workedMin: minutes(rail.workedMs), ...(typeof rail.spentUsd === 'number' ? { spentUsd: Math.round(rail.spentUsd * 100) / 100 } : {}),
-      limit: { minutes: limit.minutes ?? null, spendUsd: limit.spendUsd ?? null },
+      limit: { minutes: limit.minutes ?? null, spendUsd: limit.spendUsd ?? null, ...(rail.total ? { usedMin: minutes(rail.workedMs), ...(typeof rail.spentUsd === 'number' ? { usedUsd: usd(rail.spentUsd) } : {}) } : {}) },
       ...(typeof rail.conversationId === 'string' ? { mission: formatRef('mission', rail.conversationId) } : {}),
       ...(typeof rail.prUrl === 'string' ? { prUrl: rail.prUrl } : {}),
     } : {}),
@@ -170,7 +177,7 @@ async function appOverview(ctx: V2CallContext) {
   return result(data, {
     summary,
     ...(warnings.length ? { warnings } : {}),
-    untrusted: untrusted(...(detail ? ITEM_UNTRUSTED : LEAN_UNTRUSTED).map((field) => `/data/needsYou/*/${field}`), '/data/building/*/title', '/data/building/*/stopped/reason', '/data/delivered/*/title', '/data/next/*/label', '/summary', ...(rails.some(({ projectId }) => cloud.profileOf(projectId)) ? ['/data/building/*/hold/reason', '/data/delivered/*/hold/reason'] : [])),
+    untrusted: untrusted(...(detail ? ITEM_UNTRUSTED : LEAN_UNTRUSTED).map((field) => `/data/needsYou/*/${field}`), '/data/building/*/title', '/data/building/*/step', '/data/building/*/stopped/reason', '/data/delivered/*/title', '/data/next/*/label', '/summary', ...(rails.some(({ projectId }) => cloud.profileOf(projectId)) ? ['/data/building/*/hold/reason', '/data/delivered/*/hold/reason'] : [])),
   })
 }
 
@@ -209,7 +216,7 @@ async function projectOverview(ctx: V2CallContext, args: Row) {
     }),
     refs: { project: formatRef('project', slug) },
     ...(warnings.length ? { warnings } : {}),
-    untrusted: untrusted('/data/top/*/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', '/data/chains/*/specs/*/title', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
+    untrusted: untrusted('/data/top/*/*/title', '/data/rails/*/title', '/data/rails/*/step', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', '/data/chains/*/specs/*/title', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
   })
 }
 
@@ -249,7 +256,7 @@ async function contextOverview(ctx: V2CallContext, args: Row) {
   return result(data, {
     summary: ctx.v2.t('overview.summary.context', { name: row.name, specs: Number(record(data.backlog).total ?? 0), rails: board.rails.length, branch: String(gitState.branch ?? '—'), dirty: gitState.dirty === true ? ctx.v2.t('overview.summary.context_dirty') : '' }),
     refs: { project: formatRef('project', slug) },
-    untrusted: untrusted('/data/backlog/recent/*/title', '/data/rails/*/title', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
+    untrusted: untrusted('/data/backlog/recent/*/title', '/data/rails/*/title', '/data/rails/*/step', '/data/rails/*/stopped/reason', '/data/chains/*/name', '/data/chains/*/heldReason', ...cloudPointers(cloud, '/data/rails/*/hold/reason', '/data/chains/*/hold/reason')),
   })
 }
 
@@ -263,7 +270,7 @@ export const overviewTool = defineTool({
   fields: { project: F.project, view: F.view, fields: F.fields([...SECTIONS]), lang: F.lang },
   actions: {
     app: { tier: 'read', doc: 'App-wide: mood, counts, the most urgent items with their offers, the Specs being built alone and the delivered ones, spend today and reached limits, quota warnings, next calls. detail: longer lists with time and spend against each limit.', handler: (ctx) => appOverview(ctx) },
-    project: { tier: 'read', doc: 'One project: cards by status, its rails (each Spec built alone: standing, proofs, the rule that stopped it) and its chains. detail fields: columns (newest cards).', handler: (ctx, args) => projectOverview(ctx, args) },
+    project: { tier: 'read', doc: 'One project: cards by status, its rails (each Spec built alone: standing, step of its plan, proofs, the rule that stopped it) and its chains. detail fields: columns (newest cards).', handler: (ctx, args) => projectOverview(ctx, args) },
     context: { tier: 'read', doc: 'Planning briefing of one project: providers, repositories, backlog counts and recent cards, rails, chains, git.', handler: (ctx, args) => contextOverview(ctx, args) },
   },
 })

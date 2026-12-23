@@ -77,6 +77,8 @@ import { MobileGateway, createMobileAdminRouter, getMobileEventBus } from './mob
 import { McpServerManager, requireMcpAuth, createMcpAdminRouter, getMcpToken } from './mcp'
 import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
+import { onBackgroundTurnEnded } from './modules/missions/runtime/mission-live'
+import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/mission-plan'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
@@ -135,6 +137,7 @@ import { resolveSpecrailsHome } from './util/specrails-home'
 import { configureSharedRuntimePackageCache, scheduleSharedRuntimePackageCollection } from './modules/agent-runtime/runtime/agent-runtime-package-schedule'
 import { acquireDataHomeLock, DataHomeInUseError } from './data-home-lock'
 import { logRejection } from './util/log-rejection'
+import { paced } from './util/paced'
 import { checkCoreCompat } from './core-compat'
 import { createLogRing, captureProcessOutput } from './modules/diagnostics/runtime/log-ring'
 import { createEventLoopProbe, operationTiming } from './modules/diagnostics/runtime/event-loop-probe'
@@ -979,12 +982,22 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const interruptedTurns = _continuity.recoverAtStartup()
   if (interruptedTurns > 0) console.log(`[continuity] ${interruptedTurns} mission turn(s) were interrupted by the last stop; offering to resume them`)
   const continuity = _continuity
+  // In a cloud profile the other computers see how a build goes here: when a turn starts or ends, or its plan moves,
+  // they are told now and not at the next round, every few seconds at most.
+  const tellOthers = paced((projectId) => ownershipOf(projectId).publish(), 4_000)
+  const missionMoved = (conversationId: string): void => {
+    const projectId = isCloudProfilesEnabled() ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id : null
+    if (projectId) tellOthers(projectId)
+  }
+  onPlanChanged(missionMoved)
+  onBackgroundTurnEnded(missionMoved)
   agentChatManager.setTurnLifecycleObserver({
     started: (conversationId) => {
+      missionMoved(conversationId)
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
     },
-    settled: (conversationId, state) => continuity.turnSettled(conversationId, state),
+    settled: (conversationId, state) => { missionMoved(conversationId); continuity.turnSettled(conversationId, state) },
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
   // cwd reference it), then drain the hook's denial spool into the audit for
@@ -1043,6 +1056,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
     },
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
+    turnStartedAt: (conversationId) => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt },
+    planStep: currentPlanStep,
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
     quotaResumeAt,
     startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
@@ -1098,7 +1113,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))

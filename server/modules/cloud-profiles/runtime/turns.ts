@@ -7,7 +7,8 @@
  * Nothing here depends on having been told. What another computer took is found by looking at what is under way here, and
  * what the person is taking from another one is written down before it is asked for: every round finishes it.
  */
-import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownership'
+import { OwnershipError, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
+import { totalProgress } from '../../specs/domain/spec-progress'
 import type { ProfileCipher } from '../domain/encryption'
 import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
@@ -29,6 +30,8 @@ export interface TurnsDeps {
   tookOver: (projectId: string, item: Buildable, computer: string) => void
   notice: (notice: CloudNotice) => void
   computerName: (deviceId: string) => string
+  /** It has not been seen for a while (`GONE_AFTER_MS`). */
+  isGone: (deviceId: string) => boolean
   now: () => Date
   inOrder: <T>(profileId: string, work: () => Promise<T>) => Promise<T>
   /** Brings and publishes what there is, and refuses if that project or that document is not in step after it. */
@@ -283,6 +286,14 @@ export function createTurns(deps: TurnsDeps) {
   const ownership = {
     builds(projectId: string, item: Buildable): boolean { const turn = turnOf(projectId, item); return !turn || (!!turn.id && holders.isHere(turn.project.profileId, turn.id)) },
     elsewhere(projectId: string, item: Buildable): string | null { const turn = turnOf(projectId, item), holder = turn?.id && elsewhere(turn.project.profileId, turn.id); return holder ? nameOf(holder) : null },
+    told(projectId: string, spec: number): ToldOfSpec {
+      const turn = turnOf(projectId, { spec })
+      if (!turn?.id) return {}
+      const { project: { profileId }, id } = turn, holder = elsewhere(profileId, id), parts = Object.entries(store.progressOf(profileId, id))
+      const others = parts.filter(([computer]) => holder ? computer !== holder : !holders.isOurs(computer)).map(([, part]) => part)
+      const there = parts.find(([computer]) => computer === holder)?.[1] ?? null, gone = !!holder && deps.isGone(holder)
+      return { ...(holder ? { there: there && gone ? { workedMs: there.workedMs, spentUsd: there.spentUsd, turns: there.turns } : there } : {}), ...(gone ? { gone } : {}), ...(others.length ? { others: totalProgress(others) } : {}) }
+    },
 
     async claim(projectId: string, item: Buildable): Promise<{ abandon(): void }> {
       const turn = turnOf(projectId, item)

@@ -20,6 +20,8 @@ export const FORMAT = 1
 /** `mission…`: how much of a profile (50 MB and 20,000 records) its missions may take. What people cannot do without, the Specs, has the rest. */
 export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000 } as const
 export const SYNC_INTERVAL_MS = 10_000
+/** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
+export const GONE_AFTER_MS = 10 * 60_000
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────
 

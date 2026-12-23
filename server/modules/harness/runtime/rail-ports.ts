@@ -6,6 +6,7 @@
  */
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import type { SpecChain } from '../../specs/domain/spec-chain'
+import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
@@ -21,6 +22,10 @@ export interface RailPortDeps {
   /** Finished turns of a conversation since a moment: how many, how long, how much. */
   totals: (conversationId: string, since: string) => ConversationTotals
   busy: (conversationId: string) => boolean
+  /** When the turn that is running started. Without it, its time counts from when it was first seen running. */
+  turnStartedAt?: (conversationId: string) => string | undefined
+  /** The step of its plan a conversation is on, when it has one it has touched since a moment. */
+  planStep?: (conversationId: string, since: string) => SpecProgress['step'] | null
   networkWaiting: (conversationId: string) => boolean
   /** When a provider that refused for its usage limit takes work again; null when it is not refusing. */
   quotaResumeAt: (providerId: string) => string | null
@@ -46,8 +51,14 @@ const CI: Record<CiReading['state'], CiState> = { unknown: 'pending', pending: '
 
 export function createRailPorts(deps: RailPortDeps): RailPorts {
   const now = deps.now ?? (() => new Date())
-  // A turn that is still running is not in the totals yet: its time counts from when it was first seen running.
-  const liveSince = new Map<string, number>()
+  // A turn that is still running is not in the totals yet.
+  const seenLive = new Map<string, number>()
+  /** When the running turn started: never before the moment that is asked about, which is when the Spec was saved. */
+  function startOf(conversationId: string, since: string): number {
+    const first = seenLive.get(conversationId) ?? now().getTime()
+    seenLive.set(conversationId, first)
+    return Math.max(Date.parse(deps.turnStartedAt?.(conversationId) ?? '') || first, Date.parse(since) || 0)
+  }
   return {
     projects: () => deps.projects().map(project => ({ projectId: project.projectId, env: project.env })),
     conversation(conversationId, since): ConversationFacts | undefined {
@@ -56,11 +67,13 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       const totals = deps.totals(conversationId, since)
       const resumeAt = deps.quotaResumeAt(provider)
       const held = resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
-      const turnLive = deps.busy(conversationId)
-      if (turnLive && !liveSince.has(conversationId)) liveSince.set(conversationId, now().getTime())
-      if (!turnLive) liveSince.delete(conversationId)
-      const running = turnLive ? now().getTime() - liveSince.get(conversationId)! : 0
-      return { turnLive, held, workedMs: totals.workedMs + running, spentUsd: totals.spentUsd, turnsEnded: totals.turns }
+      const turnLive = deps.busy(conversationId), step = deps.planStep?.(conversationId, since)
+      if (!turnLive) seenLive.delete(conversationId)
+      const start = turnLive ? startOf(conversationId, since) : undefined
+      return {
+        turnLive, held, workedMs: totals.workedMs + (start === undefined ? 0 : Math.max(0, now().getTime() - start)), spentUsd: totals.spentUsd, turnsEnded: totals.turns,
+        endedMs: totals.workedMs, ...(start === undefined ? {} : { workingSince: new Date(start).toISOString() }), ...(step ? { step } : {}),
+      }
     },
     say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
     // A note for a turn that is running waits its turn behind it: the agent reads it next.

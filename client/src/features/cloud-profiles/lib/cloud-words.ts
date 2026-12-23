@@ -30,10 +30,10 @@ export function sinceWords(at: string): string {
   return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
 }
 
-/** A computer that has said nothing for this long is worth telling: it is why somebody would go on here. */
+/** A computer that has said nothing for this long may be closed (`GONE_AFTER_MS` of the server): it is worth telling, and why somebody would go on here. */
 const GONE_AFTER_MS = 10 * 60_000
 /** Since when a computer has said nothing, when it is that long. */
-export const goneSince = (lastSeenAt: string | null | undefined): string | null => (lastSeenAt && Date.now() - Date.parse(lastSeenAt) > GONE_AFTER_MS ? lastSeenAt : null)
+export const goneSince = (lastSeenAt: string | null | undefined, now = Date.now()): string | null => (lastSeenAt && now - Date.parse(lastSeenAt) > GONE_AFTER_MS ? lastSeenAt : null)
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 /** "3 min", in the app's language. Empty in the first minute. */
