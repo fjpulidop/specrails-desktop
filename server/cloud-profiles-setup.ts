@@ -21,6 +21,7 @@ import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attenti
 import { readDisclosure } from './modules/disclosure/application'
 import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
 import { amend } from './modules/specs/domain/spec-record'
+import { PERSON } from './modules/specs/domain/spec-history'
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -195,7 +196,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     amend: (projectId, spec, { id, change, text, kind }) => {
       // A criterion that was retired does not come back: what it said is a new one.
       const isNew = change === 'added' || change === 'restored', what = isNew ? 'added' : change === 'retired' ? 'retired' : 'changed'
-      announce(projectId, changeSpec(needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
+      announce(projectId, changeSpec(PERSON, needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
     },
     missions: {
       find: id => { const home = missionHome(db, id); return home && awayOf(home) },

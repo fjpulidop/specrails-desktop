@@ -352,7 +352,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
    * that another process has written since is not lost: this fails, and the next round merges both.
    */
   function changeCard(id: number, read: Ticket | undefined, change: (tickets: TicketStore['tickets']) => void): void {
-    mutateStore(ticketStorePath, store => {
+    mutateStore(null, ticketStorePath, store => {
       if (!sameContent(store.tickets[id] as unknown as Json | undefined, read as unknown as Json | undefined)) throw new Error(`#${id} was changed while another version of it was being written`)
       change(store.tickets)
       store.next_id = Math.max(store.next_id || 1, id + 1)

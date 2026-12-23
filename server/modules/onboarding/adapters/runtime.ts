@@ -5,6 +5,7 @@ import { defaultGitRunner, type GitRunner } from '../../../worktree-manager'
 import { mutateStore, type Ticket } from '../../specs/runtime/ticket-store'
 import { SAMPLE_SETTING_KEY, type SampleDefinition, type SampleLocale, type SampleRecord } from '../domain'
 import type { SampleFilesPort, SampleGitPort, SampleProjectRef, SampleSpecsPort, SampleStatePort } from '../ports'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 /** Filesystem adapter (real disk; `home` is injectable for tests). */
 export function createSampleFiles(home: () => string = os.homedir): SampleFilesPort {
@@ -61,7 +62,7 @@ export function createSampleSpecs(storePath: (project: SampleProjectRef) => stri
     install(project, sample: SampleDefinition, locale: SampleLocale) {
       const ids: number[] = []
       const stamp = now().toISOString()
-      mutateStore(storePath(project), (store) => {
+      mutateStore(SPECRAILS, storePath(project), (store) => {
         for (const spec of sample.specs) {
           const text = spec.text[locale] ?? spec.text.en
           const id = store.next_id++

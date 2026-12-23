@@ -116,7 +116,7 @@ describe('soft-deleted specs: HTTP surface', () => {
   it('a deleted epic orphans its children and restore re-adopts them', async () => {
     const epic = await makeTicket('Epic')
     const child = await makeTicket('Child')
-    mutateStore(resolveTicketStoragePath(dir), (s) => {
+    mutateStore(null, resolveTicketStoragePath(dir), (s) => {
       s.tickets[String(epic)].is_epic = true
       s.tickets[String(child)].parent_epic_id = epic
     })

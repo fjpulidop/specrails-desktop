@@ -243,7 +243,7 @@ describe('prompt-cache harness', () => {
   let ticketsPath: string
   let connectorOrder: 'config' | 'reordered'
 
-  const setTicket = (id: number, title: string, status: Ticket['status'], minute: number) => mutateStore(ticketsPath, (store) => {
+  const setTicket = (id: number, title: string, status: Ticket['status'], minute: number) => mutateStore(null, ticketsPath, (store) => {
     store.tickets[String(id)] = { id, title, description: `${title}.`, status, priority: 'medium', labels: [], assignee: null, prerequisites: [], metadata: {}, created_at: new Date(T0).toISOString(), updated_at: new Date(minutes(minute)).toISOString() } as unknown as Ticket
   })
 

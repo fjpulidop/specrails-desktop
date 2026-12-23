@@ -27,6 +27,7 @@ import type { ProjectFiles } from '../ports'
 import { letIn, testComputer } from '../__fixtures__/computers'
 import { AT, chain, disk, putIn, record, workspaceOf, type Disk as Computer } from '../__fixtures__/disk'
 import { startFakeCloud } from '../__fixtures__/fake-cloud'
+import { PERSON } from '../../specs/domain/spec-history'
 
 const LATER = '2026-12-22T12:00:00.000Z'
 const none = (): undefined => undefined
@@ -60,7 +61,7 @@ function workedIn(on: Computer): void {
   on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2))
   writeText(path.join(specRecordDir(on.projectHome, 2), 'legacy-description.md'), 'As it was\n')
   on.ticket(3); on.ticket(4, { source: 'mcp' })
-  softDeleteTicket(on.tickets, 4, new Date(AT))
+  softDeleteTicket(PERSON, on.tickets, 4, new Date(AT))
   writeSpecChain(on.projectHome, chain('K1', [1, 2], { conversationId: 'mission-9', heldReason: `No room in ${on.home}/x`, state: 'held' }))
   settingsOf(on).updateSettings({ integrationBranch: 'develop', worktreeEnvPassthrough: ['STRIPE_KEY'], agentEnvMode: 'minimal', executionSlots: [{ name: 'build', capacity: 2, scope: 'machine' }] })
   writeProjectCap(on.db, 'day', 12.5)
@@ -316,7 +317,7 @@ describe('what arrives', () => {
     expect(spec(a, 3).card.title).toBe('By another')
     meanwhile(() => a.ticket(3, { title: 'Again' }), () => expect(() => a.files.write('spec/3', null)).toThrow('#3 was changed'))
     expect(spec(a, 3).card.title).toBe('Again')
-    meanwhile(() => mutateStore(a.tickets, store => { delete store.tickets[3] }), () => expect(() => a.files.write('spec/3', document)).toThrow('#3 was changed'))
+    meanwhile(() => mutateStore(null, a.tickets, store => { delete store.tickets[3] }), () => expect(() => a.files.write('spec/3', document)).toThrow('#3 was changed'))
     expect(a.files.readOne('spec/3', none)).toBeUndefined()
   })
 
@@ -472,7 +473,7 @@ describe('renaming', () => {
   const REFS = JSON.stringify([{ kind: 'spec', id: '2', label: 'Spec 2', token: '@Spec 2', scope: { projectId: 'project-ana' }, metadata: { ticketId: 2 } }, { kind: 'trace', id: '2', token: '#2', scope: { projectId: 'project-ana' } }, { kind: 'spec', id: '2', token: '@Other', scope: { projectId: 'another' } }])
   function named(a: Computer): void {
     workedIn(a)
-    a.ticket(3, { prerequisites: [2], parent_epic_id: 2, description: 'After #2' }); a.ticket(5, { prerequisites: [2] }); softDeleteTicket(a.tickets, 5, new Date(AT))
+    a.ticket(3, { prerequisites: [2], parent_epic_id: 2, description: 'After #2' }); a.ticket(5, { prerequisites: [2] }); softDeleteTicket(PERSON, a.tickets, 5, new Date(AT))
     writeText(path.join(a.projectHome, 'attachments', '2', 'x.png'), 'png')
     insertLinkWithId(a.db, { localId: 2, jiraIssueId: '900', jiraKey: 'SHOP-9', jiraProjectId: '1', deployment: 'cloud' })
     enqueueMany(a.db, [
@@ -693,8 +694,8 @@ describe('through the whole engine', () => {
     expect(readSpecChain(a.projectHome, 'K2')).toMatchObject({ name: 'Of Bea', specs: [ofBea.id] })
     expect(bea.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'synced', pending: 0 })
 
-    a.ticket(3, { title: 'Edited by Ana' }); mutateStore(b.tickets, store => { store.tickets[3]!.description = 'Edited by Bea'; store.tickets[3]!.repositoryIds = ['repo-bea-2'] })
-    softDeleteTicket(b.tickets, 6, new Date(LATER)); writeProjectCap(b.db, 'week', 80)
+    a.ticket(3, { title: 'Edited by Ana' }); mutateStore(null, b.tickets, store => { store.tickets[3]!.description = 'Edited by Bea'; store.tickets[3]!.repositoryIds = ['repo-bea-2'] })
+    softDeleteTicket(PERSON, b.tickets, 6, new Date(LATER)); writeProjectCap(b.db, 'week', 80)
     await settle()
     same()
     expect(readStore(a.tickets).tickets[3]).toMatchObject({ title: 'Edited by Ana', description: 'Edited by Bea', repositoryIds: ['repo-ana-2'] })
@@ -759,7 +760,7 @@ describe('the fingerprint', () => {
     const a = computer('ana'); workedIn(a)
     const seen = new Set([a.files.fingerprint()])
     const changes: Array<() => void> = [
-      () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
+      () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(PERSON, a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
       () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
       () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) }, () => { insertLinkWithId(a.db, { localId: 2, jiraIssueId: '1', jiraKey: 'S-1', jiraProjectId: '1', deployment: 'cloud' }) },
     ]

@@ -18,6 +18,7 @@ import { HarnessFailure } from './harness-failure'
 import { effectiveBase } from './change-measure'
 import { checkoutExclusions, checkoutsInUse, mergeFlakeHistory, readFlakeHistory, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
+import { AGENT } from '../../specs/domain/spec-history'
 
 export interface BuildEnv extends SpecRecordsEnv {
   verification: CoreVerification
@@ -78,13 +79,13 @@ export async function specState(env: BuildEnv, id: number, options: RunOptions =
 }
 
 export function decide(env: BuildEnv, id: number, input: { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean }): SpecChange & { decision: SpecDecision } {
-  const change = changeSpec<SpecDecision>(env, id, (record, at) => { const outcome = recordDecision(record, { ...input, by: 'agent' }, at); return { record: outcome.record, value: outcome.decision } })
+  const change = changeSpec<SpecDecision>(AGENT, env, id, (record, at) => { const outcome = recordDecision(record, { ...input, by: 'agent' }, at); return { record: outcome.record, value: outcome.decision } })
   return { ...change, decision: change.value! }
 }
 
 /** With the person present the amendment waits for their answer; alone it applies at once. Either way it is written with its reason. */
 export function amendByAgent(env: BuildEnv, id: number, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }): SpecChange & { amendment: SpecAmendment } {
-  const change = changeSpec<SpecAmendment>(env, id, (record, at) => { const outcome = amend(record, { ...input, by: 'agent' }, record.mode ?? 'live', at); return { record: outcome.record, value: outcome.amendment } })
+  const change = changeSpec<SpecAmendment>(AGENT, env, id, (record, at) => { const outcome = amend(record, { ...input, by: 'agent' }, record.mode ?? 'live', at); return { record: outcome.record, value: outcome.amendment } })
   return { ...change, amendment: change.value! }
 }
 
@@ -107,14 +108,14 @@ export async function prove(env: BuildEnv, id: number, input: { criterionId: str
   const { record } = loadSpec(env, id)
   // Refused for what the record alone can tell, before anything runs.
   const candidate = registerProof(record, input, new Date().toISOString())
-  if (!input.command) return { change: changeSpec(env, id, (current, at) => registerProof(current, input, at)) }
+  if (!input.command) return { change: changeSpec(AGENT, env, id, (current, at) => registerProof(current, input, at)) }
   const workspace = requireWorkspace(env, id)
   const result = await runVerification(env, id, candidate, workspace, [input.criterionId], options)
   const check = result.checks.find(item => item.kind === 'proof' && item.key === input.criterionId)
   if (!check) throw new HarnessFailure(`The proof of ${input.criterionId} did not run.`)
   if (check.class === 'environment') throw new SpecRecordError('proof-mismatch', `The proof of ${input.criterionId} could not run on this machine: ${check.detail ?? 'something it needs is missing'}.`, check.output ? [check.output] : undefined)
   if (check.class !== 'passed') throw new SpecRecordError('proof-mismatch', `The proof of ${input.criterionId} does not pass${check.detail ? `: ${check.detail}` : '.'}`, check.output ? [check.output] : undefined)
-  return { result, change: changeSpec(env, id, (current, at) => markProofsPassed(registerProof(current, input, at), [input.criterionId], result.candidateHash, at)) }
+  return { result, change: changeSpec(AGENT, env, id, (current, at) => markProofsPassed(registerProof(current, input, at), [input.criterionId], result.candidateHash, at)) }
 }
 
 /** Runs the project's checks and the proofs on the content as it is (or only `only`), and remembers what passed. */
@@ -125,7 +126,7 @@ export async function verify(env: BuildEnv, id: number, only: string[] | undefin
   const workspace = requireWorkspace(env, id)
   const result = await runVerification(env, id, record, workspace, only, options)
   const passed = result.checks.filter(check => check.kind === 'proof' && check.class === 'passed').map(check => check.key)
-  return { result, ...(passed.length ? { change: changeSpec(env, id, (current, at) => markProofsPassed(current, passed, result.candidateHash, at)) } : {}) }
+  return { result, ...(passed.length ? { change: changeSpec(AGENT, env, id, (current, at) => markProofsPassed(current, passed, result.candidateHash, at)) } : {}) }
 }
 
 /** What the checks say on the unchanged code, measured once when the checkout is fresh, so later failures can be told apart. */

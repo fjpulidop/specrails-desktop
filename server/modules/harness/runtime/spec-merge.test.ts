@@ -13,18 +13,19 @@ import { presentIntent } from './intent-service'
 import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
 import { readRailState } from './rail-supervisor'
 import { writeSpecWorkspace } from './spec-workspace'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
 const PR = (n: number) => `https://github.com/acme/app/pull/${n}`
 const HEAD = (n: number) => String(n).repeat(40).slice(0, 40)
 
 function spec(title: string): number {
-  const id = presentIntent(env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
+  const id = presentIntent(PERSON, env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
   return id
 }
 const deliver = (id: number, ...urls: string[]): void => {
-  changeSpec(env, id, (record, at) => markDelivered(record, { branch: `feat/${id}`, ...(urls[0] ? { prUrl: urls[0] } : {}), pullRequests: urls.map((prUrl, index) => ({ repositoryId: `repo-${index}`, branch: `feat/${id}`, prUrl })), commit: `sha-${id}` }, at))
+  changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: `feat/${id}`, ...(urls[0] ? { prUrl: urls[0] } : {}), pullRequests: urls.map((prUrl, index) => ({ repositoryId: `repo-${index}`, branch: `feat/${id}`, prUrl })), commit: `sha-${id}` }, at))
 }
 /** Its rail ended: delivered, and its checks pass. */
 const finishRail = (id: number): void => { fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] })) }
@@ -131,7 +132,7 @@ describe('merging a chain', () => {
   it('is offered once every Spec finished, merges the pull request they share and closes all of them', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'M', specs: [first, second] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     deliver(first, PR(9)); finishRail(first)
     const gh = github({ [PR(9)]: 'ready' })
     expect(await chainMergeView(env, 'K1', gh.ports)).toMatchObject({ state: 'none', reason: 'chain-not-done', chain: 'K1' })
@@ -163,7 +164,7 @@ describe('asking the agent to put a delivery right', () => {
     const ports: ResolvePorts = { ...gh.ports, busy: () => busy, now: () => new Date(now), say: (conversationId, text, key) => { said.push({ conversationId, text, key }) } }
     return { ports, said, later: (ms: number) => { now += ms } }
   }
-  const withConversation = (id: number, conversationId: string): void => { changeSpec(env, id, record => ({ ...record, conversationId })) }
+  const withConversation = (id: number, conversationId: string): void => { changeSpec(PERSON, env, id, record => ({ ...record, conversationId })) }
 
   it('names whose agent can put right a conflict, failing checks or a branch behind, and nobody for what the repository asks', async () => {
     const id = spec('Conflicted'); deliver(id, PR(1)); withConversation(id, 'conv-1')
@@ -217,7 +218,7 @@ describe('asking the agent to put a delivery right', () => {
   it('asks the agent of the chain\'s Spec that delivered last to put the shared pull request right', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'M', specs: [first, second] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     withConversation(first, 'conv-first'); withConversation(second, 'conv-second')
     deliver(first, PR(9)); finishRail(first)
     deliver(second, PR(9)); finishRail(second)
@@ -259,7 +260,7 @@ describe('in a project the person\'s computers share', () => {
 
   it('offers no agent of this computer for a delivery another one built: it has neither the checkout nor the conversation', async () => {
     const id = spec('Theirs'), { ports } = github({ [PR(1)]: 'conflict' })
-    deliver(id, PR(1)); changeSpec(env, id, record => ({ ...record, conversationId: 'conv-on-the-other' }))
+    deliver(id, PR(1)); changeSpec(PERSON, env, id, record => ({ ...record, conversationId: 'conv-on-the-other' }))
     env.ownership = ownership
     expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason: 'conflict' })
     expect((await specMergeView(env, id, ports)).resolver).toBeUndefined()
@@ -268,8 +269,8 @@ describe('in a project the person\'s computers share', () => {
   it('merges a chain as one, and asks nobody here to put right what another computer has', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'M', specs: [first, second] })
-    launchChainByPerson(env, 'K1')
-    for (const id of [first, second]) { deliver(id, PR(7)); finishRail(id); changeSpec(env, id, record => ({ ...record, conversationId: `conv-${id}` })); writeSpecWorkspace(env.projectHome, id, { createdAt: 'then', repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'feat/m' }] }) }
+    launchChainByPerson(PERSON, env, 'K1')
+    for (const id of [first, second]) { deliver(id, PR(7)); finishRail(id); changeSpec(PERSON, env, id, record => ({ ...record, conversationId: `conv-${id}` })); writeSpecWorkspace(env.projectHome, id, { createdAt: 'then', repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'feat/m' }] }) }
     env.ownership = ownership
     const said: string[] = [], ports: ResolvePorts = { ...github({ [PR(7)]: 'conflict' }).ports, say: conversationId => { said.push(conversationId) } }
     ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])

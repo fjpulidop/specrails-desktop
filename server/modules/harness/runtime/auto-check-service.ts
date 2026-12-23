@@ -9,6 +9,7 @@ import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChec
 import { SpecRecordError, openMarks, type AutoCheck, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { checkIntent, intentUnread, type ReaderDeps } from './intent-service'
+import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 type StopReason = 'person' | 'edited'
 interface Run { controller: AbortController; why: StopReason; done: Promise<void> }
@@ -23,10 +24,10 @@ class ChangedMeanwhile extends Error {}
  * Starts it and answers at once; asked again while it runs, it answers with the one that runs.
  * `onStep` is told of every change it writes. `done` settles when it has ended, and never rejects.
  */
-export function startAutoCheck(env: SpecRecordsEnv, id: number, deps: Omit<ReaderDeps, 'signal'>, onStep: (change: SpecChange) => void): { record: SpecRecord; done: Promise<void> } {
+export function startAutoCheck(author: ChangeAuthor, env: SpecRecordsEnv, id: number, deps: Omit<ReaderDeps, 'signal'>, onStep: (change: SpecChange) => void): { record: SpecRecord; done: Promise<void> } {
   const key = keyOf(env, id), current = running.get(key)
   if (current) return { record: loadSpec(env, id).record, done: current.done }
-  const begun = changeSpec(env, id, (record, at) => beginAutoCheck(record, at, env.repositories?.()))
+  const begun = changeSpec(author, env, id, (record, at) => beginAutoCheck(record, at, env.repositories?.()))
   const run: Run = { controller: new AbortController(), why: 'person', done: Promise.resolve() }
   running.set(key, run)
   onStep(begun)
@@ -40,12 +41,12 @@ async function settleAll(env: SpecRecordsEnv, id: number, deps: ReaderDeps, begu
   let mine = begun
   /** Writes on what it last saw, or not at all. */
   const write = (apply: (record: SpecRecord, at: string) => SpecRecord, tell = true): void => {
-    const change = changeSpec(env, id, (record, at) => { if (run.controller.signal.aborted || record.updatedAt !== mine.updatedAt) throw new ChangedMeanwhile(); return apply(record, at) })
+    const change = changeSpec(SPECRAILS, env, id, (record, at) => { if (run.controller.signal.aborted || record.updatedAt !== mine.updatedAt) throw new ChangedMeanwhile(); return apply(record, at) })
     mine = change.record
     if (tell) onStep(change)
   }
   const end = (state: AutoCheck['state'], reason: AutoCheck['reason'], detail?: string): void => {
-    onStep(changeSpec(env, id, (record, at) => endAutoCheck(record, { state, reason, ...(detail ? { detail } : {}) }, at)))
+    onStep(changeSpec(SPECRAILS, env, id, (record, at) => endAutoCheck(record, { state, reason, ...(detail ? { detail } : {}) }, at)))
   }
   try {
     for (;;) {

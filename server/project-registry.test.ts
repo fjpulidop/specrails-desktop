@@ -99,7 +99,7 @@ describe('ProjectRegistry', () => {
 
     it('blocks secondary removal and relocation while any spec references it; getTicketSpec retains scope', () => {
       const { context, repository } = makeMembershipProject()
-      mutateRepositoryTickets(ticketsPath(context), (store) => { store.tickets['1'] = { id: 1, title: 'Cross repo', repositoryIds: [repository.id], status: 'done', metadata: {} } as any })
+      mutateRepositoryTickets(null, ticketsPath(context), (store) => { store.tickets['1'] = { id: 1, title: 'Cross repo', repositoryIds: [repository.id], status: 'done', metadata: {} } as any })
       expect(context.getTicketSpec(1)?.repositoryIds).toEqual([repository.id])
       expect(() => registry.removeRepository(context.project.id, repository.id)).toThrow('referenced')
       expect(() => registry.updateRepository(context.project.id, repository.id, { path: path.join(registryHome, 'new') })).toThrow('referenced')

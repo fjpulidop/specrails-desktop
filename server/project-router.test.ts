@@ -896,7 +896,7 @@ describe('project-router', () => {
     function makeAppWithTicket() {
       const ctx = makeContext(db)
       const fp = resolveTicketStoragePath(ctx.project.path)
-      mutateStore(fp, (s) => {
+      mutateStore(null, fp, (s) => {
         s.next_id = 42
         s.tickets['41'] = {
           id: 41,
@@ -931,7 +931,7 @@ describe('project-router', () => {
 
     it('replaces an existing Acceptance Criteria section', async () => {
       const { app, fp } = makeAppWithTicket()
-      mutateStore(fp, (s) => {
+      mutateStore(null, fp, (s) => {
         s.tickets['41'].description = '## Problem Statement\n\nx\n\n## Acceptance Criteria\n\n- old'
       })
       const res = await request(app)
@@ -945,7 +945,7 @@ describe('project-router', () => {
 
     it('removes the section when acceptanceCriteria is an empty array', async () => {
       const { app, fp } = makeAppWithTicket()
-      mutateStore(fp, (s) => {
+      mutateStore(null, fp, (s) => {
         s.tickets['41'].description = '## Problem Statement\n\nx\n\n## Acceptance Criteria\n\n- a'
       })
       const res = await request(app)
@@ -958,7 +958,7 @@ describe('project-router', () => {
 
     it('preserves any existing section when acceptanceCriteria is omitted', async () => {
       const { app, fp } = makeAppWithTicket()
-      mutateStore(fp, (s) => {
+      mutateStore(null, fp, (s) => {
         s.tickets['41'].description = '## Problem Statement\n\nx\n\n## Acceptance Criteria\n\n- keep'
       })
       const res = await request(app)

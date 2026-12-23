@@ -76,7 +76,7 @@ function setup(desktopDb?: DbInstance): Harness {
 }
 
 function seedTicket(h: Harness, id: number, title: string): void {
-  mutateStore(h.ticketStorePath, (store) => {
+  mutateStore(null, h.ticketStorePath, (store) => {
     store.tickets[String(id)] = makeTicket(id, title)
     if (store.next_id <= id) store.next_id = id + 1
   })

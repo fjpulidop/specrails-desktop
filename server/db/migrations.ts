@@ -2484,6 +2484,48 @@ const MIGRATIONS: Migration[] = [
     if (cols.has('job_id') && cols.has('timestamp')) db.exec(`CREATE INDEX IF NOT EXISTS idx_events_job_timestamp ON events(job_id, timestamp)`)
   },
 
+  // Migration 110 (versions follow array position):
+  // the history of each Spec (specs/runtime/spec-history.ts). `spec_histories` is one per card, told apart from another
+  // that had the same number by when the card was created; `uid` is its name in a cloud profile and `ticket_id` is NULL
+  // while its Spec is not here. `spec_changes.computer` is '' for this one. `content` is compressed.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS spec_histories (
+        id              INTEGER PRIMARY KEY,
+        ticket_id       INTEGER,
+        card_created_at TEXT,
+        uid             TEXT,
+        known           TEXT,
+        arrived         TEXT,
+        forgotten       TEXT NOT NULL DEFAULT '[]',
+        cleared         TEXT NOT NULL DEFAULT '{}',
+        older           INTEGER NOT NULL DEFAULT 0,
+        gone            INTEGER NOT NULL DEFAULT 0,
+        revision        INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_spec_histories_ticket ON spec_histories(ticket_id);
+      CREATE INDEX IF NOT EXISTS idx_spec_histories_uid ON spec_histories(uid);
+      CREATE TABLE IF NOT EXISTS spec_changes (
+        history_id    INTEGER NOT NULL,
+        id            TEXT NOT NULL,
+        computer      TEXT NOT NULL DEFAULT '',
+        computer_name TEXT NOT NULL DEFAULT '',
+        at            TEXT NOT NULL,
+        actor         TEXT NOT NULL,
+        via           TEXT NOT NULL,
+        op            TEXT NOT NULL,
+        changed       TEXT NOT NULL DEFAULT '[]',
+        ref           TEXT,
+        from_id       TEXT,
+        content       BLOB,
+        told          TEXT,
+        defines       INTEGER NOT NULL DEFAULT 0,
+        forgotten     INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (history_id, id)
+      );
+    `)
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

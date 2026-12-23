@@ -19,6 +19,7 @@ import { verify, type BuildEnv, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, type SpecWorkspace } from './spec-workspace'
+import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
 type Checkout = SpecWorkspace['repositories'][number]
 export interface DeliverDeps {
@@ -72,7 +73,7 @@ function factsOf(record: SpecRecord, verification: VerificationResult, flags: { 
  * when asked. `acceptOpenFindings` is the person's word that
  * the work goes out with findings that still block, when the reviews ran out.
  */
-export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; byPerson?: boolean; /** The agent passes on that the person, asked, said yes. */ personSaidYes?: boolean } = {}): Promise<DeliverOutcome> {
+export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; byPerson?: boolean; /** The agent passes on that the person, asked, said yes. */ personSaidYes?: boolean } = {}): Promise<DeliverOutcome> {
   refuseElsewhere(env.ownership, { spec: id })
   let { record } = loadSpec(env, id)
   if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
@@ -160,15 +161,15 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   }
   const primary = pullRequests[0]!
   const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash: verification.candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
-  const change = changeSpec(env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
+  const change = changeSpec(author, env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
   deps.keepSummary?.(summary)
   env.ownership?.publish()
   return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges }
 }
 
 /** A rail ends without a delivery, saying which rule stopped it and why. The work stays in its checkout. */
-export function stop(env: BuildEnv, id: number, input: { rule: SpecStop['rule']; reason: string }): SpecChange {
-  return changeSpec(env, id, (record, at) => stopBuilding(record, input, at))
+export function stop(author: ChangeAuthor, env: BuildEnv, id: number, input: { rule: SpecStop['rule']; reason: string }): SpecChange {
+  return changeSpec(author, env, id, (record, at) => stopBuilding(record, input, at))
 }
 
 /** The person takes a delivery back: its pull requests are closed by `close`, and the Spec waits, stopped. */
@@ -176,7 +177,7 @@ export function stop(env: BuildEnv, id: number, input: { rule: SpecStop['rule'];
  * `chain` is what the Spec's chain says, when it is in one: a delivery others were built on
  * stays, and a pull request that still holds another Spec's delivery is not closed.
  */
-export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>, chain: { allowed: boolean; keepPullRequests: ReadonlySet<string> } = { allowed: true, keepPullRequests: new Set() }): Promise<SpecChange> {
+export async function takeBackDelivery(author: ChangeAuthor, env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>, chain: { allowed: boolean; keepPullRequests: ReadonlySet<string> } = { allowed: true, keepPullRequests: new Set() }): Promise<SpecChange> {
   const { record } = loadSpec(env, id)
   if (record.state !== 'delivered' || !record.delivery) throw new SpecRecordError('invalid-state', 'This Spec has no delivery to take back.')
   if (!chain.allowed) throw new SpecRecordError('invalid-state', 'Later Specs of its chain were built on top of this delivery: only the last one delivered can be taken back.')
@@ -186,5 +187,5 @@ export async function takeBackDelivery(env: BuildEnv, id: number, reason: string
     if (index) await env.ownership?.confirm({ spec: id })
     await close(prUrl).catch(error => { throw new HarnessFailure(`The pull request ${prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
   }
-  return changeSpec(env, id, (current, at) => undoDelivery(current, reason, at))
+  return changeSpec(author, env, id, (current, at) => undoDelivery(current, reason, at))
 }

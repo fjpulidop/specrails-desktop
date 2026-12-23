@@ -52,7 +52,7 @@ describe('writeStore atomicity + needs_review persistence', () => {
   })
 
   it('persists needs_review through a mutate → read round-trip', () => {
-    mutateStore(file, (store) => {
+    mutateStore(null, file, (store) => {
       store.tickets['1'] = makeTicket(1, 'done', { needs_review: true })
     })
     const reloaded = readStore(file)
@@ -60,7 +60,7 @@ describe('writeStore atomicity + needs_review persistence', () => {
   })
 
   it('leaves no temp file behind after a write', () => {
-    mutateStore(file, (store) => {
+    mutateStore(null, file, (store) => {
       store.tickets['1'] = makeTicket(1, 'todo')
     })
     expect(fs.existsSync(file)).toBe(true)
@@ -71,8 +71,8 @@ describe('writeStore atomicity + needs_review persistence', () => {
   })
 
   it('bumps revision on each atomic write', () => {
-    const s1 = mutateStore(file, (store) => { store.tickets['1'] = makeTicket(1, 'todo') })
-    const s2 = mutateStore(file, (store) => { store.tickets['1'].status = 'done' })
+    const s1 = mutateStore(null, file, (store) => { store.tickets['1'] = makeTicket(1, 'todo') })
+    const s2 = mutateStore(null, file, (store) => { store.tickets['1'].status = 'done' })
     expect(s2.revision).toBe(s1.revision + 1)
     expect(readStore(file).revision).toBe(s2.revision)
   })

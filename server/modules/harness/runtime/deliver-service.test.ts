@@ -17,6 +17,7 @@ import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import type { VerificationRequest, VerificationResult } from '../domain/verification'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv, content: string, failing: boolean
 let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'>>
@@ -34,8 +35,8 @@ const deps = (over: Partial<DeliverDeps> = {}): DeliverDeps => ({ review: { host
   publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl: 'https://example.test/pr/1' })), push: vi.fn(async () => ({ state: 'pushed' as const })), describe: vi.fn(async () => undefined), ...over })
 
 function building(mode: SpecMode = 'alone', proofs = true): number {
-  const id = presentIntent(env, { conversationId: 'conv-1' }, { title: 'Export customers', problem: 'P', outcome: 'The list can be exported as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => {
+  const id = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { title: 'Export customers', problem: 'P', outcome: 'The list can be exported as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => {
     let next = startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), mode, at, 'conv-1')
     if (proofs) next = registerProof(registerProof(next, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Open the list: nothing overlaps.' }, at)
     return next
@@ -56,7 +57,7 @@ beforeEach(() => {
   reviewMock.mockImplementation(async (reviewEnv: BuildEnv, id: number) => {
     const script = reviews.shift() ?? { findings: [] }
     const { record } = loadSpec(reviewEnv, id)
-    const change = changeSpec(reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
+    const change = changeSpec(PERSON, reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
     return { change, round: change.value!, dropped: 0 }
   })
 })
@@ -67,18 +68,18 @@ describe('delivering a Spec', () => {
   it('stops at the first thing that is missing, in order, and says exactly what', async () => {
     const bare = building('live', false)
     const d = deps()
-    expect(await deliver(env, bare, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1', 'C2'] })
+    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1', 'C2'] })
     expect(env.verification.verify).not.toHaveBeenCalled()
-    changeSpec(env, bare, (record, at) => amend(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Look.' }, at), { change: 'added', text: 'More.', reason: 'r', by: 'agent' }, 'live', at).record)
-    expect(await deliver(env, bare, d)).toMatchObject({ delivered: false, step: 'amendments', refs: ['A1'] })
+    changeSpec(PERSON, env, bare, (record, at) => amend(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Look.' }, at), { change: 'added', text: 'More.', reason: 'r', by: 'agent' }, 'live', at).record)
+    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'amendments', refs: ['A1'] })
     const id = building()
     failing = true
-    const failed = await deliver(env, id, d)
+    const failed = await deliver(PERSON, env, id, d)
     expect(failed).toMatchObject({ delivered: false, step: 'verification', verification: { status: 'failed' } })
     expect(reviewMock).not.toHaveBeenCalled()
     failing = false
     reviews = [{ findings: [blocking, { blocking: false, about: 'defect', text: 'A typo.' }] }]
-    const reviewed = await deliver(env, id, d)
+    const reviewed = await deliver(PERSON, env, id, d)
     expect(reviewed).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }] })
     expect(d.commit).not.toHaveBeenCalled()
   })
@@ -86,17 +87,17 @@ describe('delivering a Spec', () => {
   it('does not review again content the reviewer already refused', async () => {
     const id = building()
     reviews = [{ findings: [blocking] }]
-    await deliver(env, id, deps())
-    expect(await deliver(env, id, deps())).toMatchObject({ delivered: false, step: 'review', reason: expect.stringContaining('Nothing changed since') })
+    await deliver(PERSON, env, id, deps())
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', reason: expect.stringContaining('Nothing changed since') })
     expect(reviewMock).toHaveBeenCalledTimes(1)
   })
 
   it('reviews again the same content once the branch took its base in: the last review read other work', async () => {
     const id = building()
     reviews = [{ findings: [blocking] }, { findings: [], closed: ['R1'] }]
-    await deliver(env, id, deps())
+    await deliver(PERSON, env, id, deps())
     baseMoved = true
-    expect(await deliver(env, id, deps())).toMatchObject({ delivered: true, withOpenFindings: false })
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true, withOpenFindings: false })
     expect(reviewMock).toHaveBeenCalledTimes(2)
   })
 
@@ -104,9 +105,9 @@ describe('delivering a Spec', () => {
     const id = building()
     reviews = [{ findings: [blocking] }, { findings: [], closed: ['R1'] }]
     const d = deps()
-    await deliver(env, id, d)
+    await deliver(PERSON, env, id, d)
     content = 'h2' // the agent corrected the proof
-    const outcome = await deliver(env, id, d)
+    const outcome = await deliver(PERSON, env, id, d)
     expect(outcome).toMatchObject({ delivered: true, withOpenFindings: false, unreviewedChanges: false, pullRequests: [{ repositoryId: 'app', branch: 'spec/1-export', prUrl: 'https://example.test/pr/1' }] })
     expect((d.commit as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([expect.objectContaining({ id: 'app', excludes: ['.claude'] }), `Export customers\n\nSpec ${id}`])
     expect((d.publish as ReturnType<typeof vi.fn>).mock.calls[0]!.slice(1)).toEqual(['Export customers', expect.stringContaining('**C1** There is an Export button. — test `npm test`')])
@@ -121,9 +122,9 @@ describe('delivering a Spec', () => {
   it('adds to the same pull request when it is delivered again', async () => {
     const id = building()
     const d = deps()
-    await deliver(env, id, d)
+    await deliver(PERSON, env, id, d)
     content = 'h2' // the CI failed and the agent fixed it
-    const again = await deliver(env, id, d)
+    const again = await deliver(PERSON, env, id, d)
     expect(again).toMatchObject({ delivered: true, pullRequests: [{ prUrl: 'https://example.test/pr/1' }] })
     expect(d.publish).toHaveBeenCalledTimes(1)
     expect(d.push).toHaveBeenCalledTimes(1)
@@ -137,7 +138,7 @@ describe('delivering a Spec', () => {
     const first = building()
     const kept: string[] = []
     const opening = deps({ shared: () => ({ title: 'Milestone 1', body: own => `## #1 Export customers\n\n${own}`, pullRequests: [] }), keepSummary: summary => { kept.push(summary) } })
-    const opened = await deliver(env, first, opening)
+    const opened = await deliver(PERSON, env, first, opening)
     expect(opened).toMatchObject({ delivered: true, pullRequests: [{ repositoryId: 'app', prUrl: 'https://example.test/pr/1' }] })
     expect(opening.commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), `Export customers\n\nSpec ${first}`)
     const [, title, body] = (opening.publish as ReturnType<typeof vi.fn>).mock.calls[0] as [unknown, string, string]
@@ -150,7 +151,7 @@ describe('delivering a Spec', () => {
     const second = building()
     content = 'h2'
     const joining = deps({ shared: () => ({ title: 'Milestone 1', body: own => `EARLIER PART\n\n---\n\n${own}`, pullRequests: [{ repositoryId: 'app', prUrl: 'https://example.test/pr/1' }] }) })
-    const joined = await deliver(env, second, joining)
+    const joined = await deliver(PERSON, env, second, joining)
     expect(joining.publish).not.toHaveBeenCalled()
     expect(joining.push).toHaveBeenCalledTimes(1)
     expect(joining.describe).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), 'https://example.test/pr/1', expect.stringMatching(/^EARLIER PART\n\n---\n\n/))
@@ -162,7 +163,7 @@ describe('delivering a Spec', () => {
     // Merged on the host a moment ago: this computer does not know it yet, and what is pushed there would never get in.
     const id = building(), theirs = 'https://example.test/pr/9'
     const d = deps({ shared: () => ({ title: 'Milestone 1', body: own => own, pullRequests: [{ repositoryId: 'app', prUrl: theirs }] }), pullRequest: vi.fn(async () => { if (state === 'unknown') throw new Error('offline'); return state }) })
-    const outcome = await deliver(env, id, d)
+    const outcome = await deliver(PERSON, env, id, d)
     expect(d.pullRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), theirs)
     expect([vi.mocked(d.publish).mock.calls.length, vi.mocked(d.push).mock.calls.length]).toEqual([opened, 1 - opened])
     expect(outcome).toMatchObject({ delivered: true, pullRequests: [{ prUrl: opened ? 'https://example.test/pr/1' : theirs }] })
@@ -170,11 +171,11 @@ describe('delivering a Spec', () => {
 
   it('inside a chain, undoes only the last delivery and leaves a pull request others are still in', async () => {
     const id = building()
-    await deliver(env, id, deps())
+    await deliver(PERSON, env, id, deps())
     const close = vi.fn(async () => undefined)
-    await expect(takeBackDelivery(env, id, 'Wrong.', close, { allowed: false, keepPullRequests: new Set() })).rejects.toMatchObject({ code: 'invalid-state' })
+    await expect(takeBackDelivery(PERSON, env, id, 'Wrong.', close, { allowed: false, keepPullRequests: new Set() })).rejects.toMatchObject({ code: 'invalid-state' })
     expect(loadSpec(env, id).record.state).toBe('delivered')
-    const change = await takeBackDelivery(env, id, 'Wrong.', close, { allowed: true, keepPullRequests: new Set(['https://example.test/pr/1']) })
+    const change = await takeBackDelivery(PERSON, env, id, 'Wrong.', close, { allowed: true, keepPullRequests: new Set(['https://example.test/pr/1']) })
     expect(close).not.toHaveBeenCalled()
     expect(change.record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
   })
@@ -184,8 +185,8 @@ describe('delivering a Spec', () => {
       const id = building(mode)
       const d = deps()
       reviews = [{ findings: [blocking] }, { findings: [] }, { findings: [] }]
-      let outcome = await deliver(env, id, d)
-      for (const next of ['h2', 'h3']) { content = next; outcome = await deliver(env, id, d, accept ? { acceptOpenFindings: true } : {}) }
+      let outcome = await deliver(PERSON, env, id, d)
+      for (const next of ['h2', 'h3']) { content = next; outcome = await deliver(PERSON, env, id, d, accept ? { acceptOpenFindings: true } : {}) }
       return { id, outcome, d }
     }
     const alone = await run('alone')
@@ -198,7 +199,7 @@ describe('delivering a Spec', () => {
     expect(live.outcome).toMatchObject({ delivered: false, step: 'review', forPerson: true, findings: [{ id: 'R1' }] })
     expect(live.d.commit).not.toHaveBeenCalled()
     // The person says it goes out as it is.
-    expect(await deliver(env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
+    expect(await deliver(PERSON, env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
   })
 
   it('after a delivery with findings still open, looks once more at what was put right, and the delivery says the truth', async () => {
@@ -207,8 +208,8 @@ describe('delivering a Spec', () => {
     const id = building('alone')
     const d = deps()
     reviews = [{ findings: [blocking] }, { findings: [] }, { findings: [] }]
-    await deliver(env, id, d)
-    for (const next of ['h2', 'h3']) { content = next; await deliver(env, id, d) }
+    await deliver(PERSON, env, id, d)
+    for (const next of ['h2', 'h3']) { content = next; await deliver(PERSON, env, id, d) }
     expect(loadSpec(env, id).record.delivery).toMatchObject({ withOpenFindings: true, candidateHash: 'h3' })
     expect(undeliveredChanges(loadSpec(env, id).record, 'h3')).toBe(false)
     // The agent puts R1 right after the delivery: the content is not what went out, and one more check is due.
@@ -216,7 +217,7 @@ describe('delivering a Spec', () => {
     expect(undeliveredChanges(loadSpec(env, id).record, 'h4')).toBe(true)
     expect(nextReview(loadSpec(env, id).record)).toBe('check')
     reviews = [{ findings: [], closed: ['R1'] }]
-    const again = await deliver(env, id, d)
+    const again = await deliver(PERSON, env, id, d)
     expect(again).toMatchObject({ delivered: true, withOpenFindings: false })
     expect(reviewMock).toHaveBeenCalledTimes(4)
     expect(loadSpec(env, id).record.findings.find(finding => finding.id === 'R1')!.state).toBe('closed')
@@ -227,12 +228,12 @@ describe('delivering a Spec', () => {
   it('with the person present, stops once everything passes and waits for their word before anything is published', async () => {
     const id = building('live')
     const d = deps()
-    const waiting = await deliver(env, id, d)
+    const waiting = await deliver(PERSON, env, id, d)
     expect(waiting).toMatchObject({ delivered: false, step: 'confirmation', forPerson: true })
     expect(d.commit).not.toHaveBeenCalled()
     expect(reviewMock).toHaveBeenCalledTimes(1)
     // The person delivers: nothing is verified or reviewed again, it is published.
-    const delivered = await deliver(env, id, d, { byPerson: true })
+    const delivered = await deliver(PERSON, env, id, d, { byPerson: true })
     expect(delivered).toMatchObject({ delivered: true })
     expect(reviewMock).toHaveBeenCalledTimes(1)
     expect(d.publish).toHaveBeenCalledTimes(1)
@@ -241,8 +242,8 @@ describe('delivering a Spec', () => {
   it('with the person present, delivers once the agent passes on that they said yes, without reviewing again', async () => {
     const id = building('live')
     const d = deps()
-    expect(await deliver(env, id, d)).toMatchObject({ delivered: false, step: 'confirmation' })
-    expect(await deliver(env, id, d, { personSaidYes: true })).toMatchObject({ delivered: true })
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'confirmation' })
+    expect(await deliver(PERSON, env, id, d, { personSaidYes: true })).toMatchObject({ delivered: true })
     expect(reviewMock).toHaveBeenCalledTimes(1)
     expect(d.publish).toHaveBeenCalledTimes(1)
   })
@@ -250,7 +251,7 @@ describe('delivering a Spec', () => {
   it('delivers a repository that has no remote on its branch, committed, and publishes nothing', async () => {
     const id = building('rail')
     const d = { ...deps(), hasRemote: vi.fn(async () => false) }
-    const outcome = await deliver(env, id, d)
+    const outcome = await deliver(PERSON, env, id, d)
     expect(outcome).toMatchObject({ delivered: true, pullRequests: [{ local: true }] })
     expect(d.commit).toHaveBeenCalledTimes(1)
     expect(d.publish).not.toHaveBeenCalled()
@@ -259,22 +260,22 @@ describe('delivering a Spec', () => {
 
   it('takes a commit or a push that cannot be done as a failure of Specrails, and delivers nothing', async () => {
     const id = building()
-    await expect(deliver(env, id, deps({ commit: vi.fn(async () => ({ committed: false, clean: false, dirty: ['?? secret.env'], error: 'index audit failed' })) }))).rejects.toThrow(/could not be committed: index audit failed/)
-    await expect(deliver(env, id, deps({ publish: vi.fn(async () => ({ state: 'local-only' as const, reason: 'no remote' })) }))).rejects.toBeInstanceOf(HarnessFailure)
+    await expect(deliver(PERSON, env, id, deps({ commit: vi.fn(async () => ({ committed: false, clean: false, dirty: ['?? secret.env'], error: 'index audit failed' })) }))).rejects.toThrow(/could not be committed: index audit failed/)
+    await expect(deliver(PERSON, env, id, deps({ publish: vi.fn(async () => ({ state: 'local-only' as const, reason: 'no remote' })) }))).rejects.toBeInstanceOf(HarnessFailure)
     expect(loadSpec(env, id).record.state).toBe('building')
   })
 
   it('lets a rail stop with its reason, and the person take a delivery back', async () => {
     const id = building()
-    expect(stop(env, id, { rule: 'personOnly', reason: 'The payment API key is missing.' }).record).toMatchObject({ state: 'stopped', stop: { rule: 'personOnly' } })
-    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
-    await deliver(env, id, deps())
+    expect(stop(PERSON, env, id, { rule: 'personOnly', reason: 'The payment API key is missing.' }).record).toMatchObject({ state: 'stopped', stop: { rule: 'personOnly' } })
+    changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at))
+    await deliver(PERSON, env, id, deps())
     const close = vi.fn(async () => undefined)
-    const undone = await takeBackDelivery(env, id, 'Wrong branch.', close)
+    const undone = await takeBackDelivery(PERSON, env, id, 'Wrong branch.', close)
     expect(close).toHaveBeenCalledWith('https://example.test/pr/1')
     expect(undone.record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'Wrong branch.' } })
     expect(undone.record.delivery).toBeUndefined()
-    await expect(takeBackDelivery(env, id, 'again', close)).rejects.toMatchObject({ code: 'invalid-state' })
+    await expect(takeBackDelivery(PERSON, env, id, 'again', close)).rejects.toMatchObject({ code: 'invalid-state' })
   })
 })
 
@@ -289,7 +290,7 @@ describe('in a project the person\'s computers share', () => {
   it('makes sure the Spec is still this computer\'s right before anything leaves it, and tells the others once it is out', async () => {
     const id = building()
     env.ownership = ownership
-    expect(await deliver(env, id, traced())).toMatchObject({ delivered: true })
+    expect(await deliver(PERSON, env, id, traced())).toMatchObject({ delivered: true })
     // Asked again once it is committed: its hooks may have taken minutes.
     expect(ownership.asked).toEqual([`confirm #${id}`, 'commit', `confirm #${id}`, 'push', 'summary', 'publish'])
   })
@@ -300,7 +301,7 @@ describe('in a project the person\'s computers share', () => {
     writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
     env.ownership = ownership
     d.commit = vi.fn(async checkout => { if (checkout.id === 'api') ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }; return { committed: true, clean: true, dirty: [] } })
-    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    await expect(deliver(PERSON, env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
     expect((d.publish as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].id)).toEqual(['app'])
     expect(loadSpec(env, id).record.state).toBe('building')
   })
@@ -309,22 +310,22 @@ describe('in a project the person\'s computers share', () => {
     const id = building(), d = traced()
     env.ownership = ownership
     ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
-    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    await expect(deliver(PERSON, env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
     expect(d.commit).not.toHaveBeenCalled()
     // Known to be another's from the start: not even verified.
     const verify = env.verification.verify as ReturnType<typeof vi.fn>
     verify.mockClear()
-    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    await expect(deliver(PERSON, env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere' })
     expect(verify).not.toHaveBeenCalled()
   })
 
   it('closes no pull request of a delivery another computer has', async () => {
     const id = building()
-    await deliver(env, id, deps())
+    await deliver(PERSON, env, id, deps())
     env.ownership = ownership
     ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
     const close = vi.fn(async () => undefined)
-    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    await expect(takeBackDelivery(PERSON, env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
     expect(close).not.toHaveBeenCalled()
   })
 
@@ -332,10 +333,10 @@ describe('in a project the person\'s computers share', () => {
     const id = building()
     const checkouts = ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' }))
     writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
-    await deliver(env, id, deps({ publish: vi.fn(async checkout => ({ state: 'pr-created' as const, prUrl: `https://example.test/${checkout.id}` })) }))
+    await deliver(PERSON, env, id, deps({ publish: vi.fn(async checkout => ({ state: 'pr-created' as const, prUrl: `https://example.test/${checkout.id}` })) }))
     env.ownership = ownership
     const close = vi.fn(async () => { ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') } })
-    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    await expect(takeBackDelivery(PERSON, env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
     expect(close.mock.calls).toEqual([['https://example.test/app']])
   })
 
@@ -344,7 +345,7 @@ describe('in a project the person\'s computers share', () => {
     d.head = vi.fn(async () => { cut.abort(new Error('taken over')); return 'sha' })
     const checkouts = ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' }))
     writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
-    await expect(deliver(env, id, d, { signal: cut.signal })).rejects.toThrow('taken over')
+    await expect(deliver(PERSON, env, id, d, { signal: cut.signal })).rejects.toThrow('taken over')
     expect(d.commit).toHaveBeenCalledTimes(1)
     expect(loadSpec(env, id).record.state).toBe('building')
   })

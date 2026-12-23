@@ -35,7 +35,7 @@ function makeFetch(routes: Array<{ match: (url: string, method: string) => boole
 }
 
 function seedTicket(projectPath: string, id: number, title: string): void {
-  mutateStore(resolveTicketStoragePath(projectPath), (s) => {
+  mutateStore(null, resolveTicketStoragePath(projectPath), (s) => {
     s.tickets[String(id)] = {
       id,
       title,
@@ -274,7 +274,7 @@ describe('durable create outbox op (enqueuePromote)', () => {
   it('never pushes a spec held by an active or paused Intent (promote refuses, the outbox retries)', async () => {
     connect(db, 'p1')
     seedTicket(projectPath, 12, 'In Intent')
-    mutateStore(resolveTicketStoragePath(projectPath), (s) => {
+    mutateStore(null, resolveTicketStoragePath(projectPath), (s) => {
       s.tickets['12'].metadata.flow = { conversationId: 'c', flowId: 'f', worktreeId: 'f', startedAt: 't', state: 'active' }
     })
     const { impl, calls } = makeFetch([
@@ -290,14 +290,14 @@ describe('durable create outbox op (enqueuePromote)', () => {
     expect(getLinkByLocalId(db, 12)).toBeNull()
 
     // Once the Intent settles (delivered) the same op creates the issue.
-    mutateStore(resolveTicketStoragePath(projectPath), (s) => { s.tickets['12'].metadata.flow!.state = 'delivered' })
+    mutateStore(null, resolveTicketStoragePath(projectPath), (s) => { s.tickets['12'].metadata.flow!.state = 'delivered' })
     db.prepare('UPDATE jira_outbox SET next_attempt_at = NULL').run()
     await mgr.drainOnce()
     expect(getLinkByLocalId(db, 12)).toMatchObject({ jiraKey: 'PROJ-9' })
 
     // An op that never sees the Intent settle eventually dead-letters.
     seedTicket(projectPath, 13, 'Stuck in Intent')
-    mutateStore(resolveTicketStoragePath(projectPath), (s) => {
+    mutateStore(null, resolveTicketStoragePath(projectPath), (s) => {
       s.tickets['13'].metadata.flow = { conversationId: 'c', flowId: 'g', worktreeId: 'g', startedAt: 't', state: 'paused' }
     })
     mgr.enqueuePromote(13, 'flow:g:create')

@@ -154,7 +154,7 @@ function seedConnection(over: Partial<Parameters<typeof upsertConnection>[1]> = 
 /** Seed a Jira link + a local ticket in the store for a given local id. */
 function seedLinkedTicket(localId: number, jiraIssueId: string, status: Ticket['status'] = 'todo') {
   insertLinkWithId(db, { localId, jiraIssueId, jiraKey: `${JIRA_KEY}-${localId}`, jiraProjectId: JIRA_PROJECT_ID, deployment: 'cloud' })
-  mutateStore(resolveTicketStoragePath(projectPath), (store) => {
+  mutateStore(null, resolveTicketStoragePath(projectPath), (store) => {
     store.tickets[String(localId)] = {
       id: localId,
       title: `Ticket ${localId}`,

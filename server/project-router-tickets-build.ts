@@ -59,6 +59,7 @@ import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
+import { changeAuthor } from './caller'
 
 /** Who reviews: what the project set for its reviewer, else the provider and model of the conversation that builds, else the project's provider. */
 export function readReviewer(projectHome: string, conversation: { provider: string; model: string | null; reasoning_effort?: string | null } | undefined, projectProvider: string | undefined): ReviewerChoice {
@@ -268,7 +269,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !unreachable(mission) : unknown }
       const last = loadSpec(env, id).record.conversationId
       const engine = builderEngine(registry.desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
-      const started = await startBuild(env, id, mode, buildStartDeps(context, id, engine.provider), record => {
+      const started = await startBuild(changeAuthor(req), env, id, mode, buildStartDeps(context, id, engine.provider), record => {
         if (asked && canBuild(asked, true)) return asked
         if (record.conversationId && canBuild(record.conversationId)) return undefined
         // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
@@ -399,8 +400,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
     try {
-      const env = envOf(req), dependencies = deliverDeps(req, id)
-      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { onProgress: job.progress, signal: job.signal, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}) }), waitOf(body.waitMs))
+      const env = envOf(req), dependencies = deliverDeps(req, id), author = changeAuthor(req)
+      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(author, env, id, dependencies, { onProgress: job.progress, signal: job.signal, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}) }), waitOf(body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       outcome(req, id, false)
       const delivery = answer.value
@@ -426,7 +427,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       if ((loadSpec(env, id).record.mode ?? 'live') !== 'alone') throw new SpecRecordError('invalid-state', 'The person is here: ask them instead of stopping.')
       const asked = (req.body as { rule?: unknown } | undefined)?.rule
       const rule = asked === 'machine' || asked === 'keepTheBar' ? asked : 'personOnly'
-      const change = stop(env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
+      const change = stop(changeAuthor(req), env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
       announce(req, change)
       res.json({ stopped: true, stop: change.record.stop })
     } catch (error) { fail(res, error, 'stop') }
@@ -481,7 +482,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const change = await takeBackDelivery(envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), async prUrl => {
+      const change = await takeBackDelivery(changeAuthor(req), envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), async prUrl => {
         const closed = await defaultExec.run('gh', ['pr', 'close', prUrl], ctx(req).project.path)
         if (closed.code !== 0) throw new Error((closed.stderr || closed.stdout).trim().split('\n')[0] || `gh exited ${closed.code}`)
       }, takeBackInChain(envOf(req), id))

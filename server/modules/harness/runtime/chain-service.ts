@@ -15,6 +15,7 @@ import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
 import { onRail, railStanding, railStandingThere, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
+import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
 const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
 
@@ -171,7 +172,7 @@ export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecC
  * that has not been started, so the whole chain runs under the same ones. Nothing is written
  * unless every rule is valid and the chain can be launched.
  */
-export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?: Record<string, unknown>; engine?: unknown } = {}): { chain: SpecChain; changes: SpecChange[] } {
+export function launchChainByPerson(author: ChangeAuthor, env: BuildEnv, id: string, options: { rules?: Record<string, unknown>; engine?: unknown } = {}): { chain: SpecChain; changes: SpecChange[] } {
   const at = now(env)
   let chain = chainToChange(env, id)
   if (options.engine !== undefined) { const { find, taken } = world(env); chain = changeChain(chain, { engine: options.engine }, find, taken, at) }
@@ -193,7 +194,7 @@ export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?
     return value === null || value === undefined ? held !== undefined : JSON.stringify(held) !== JSON.stringify(value)
   })
   const changes = waiting.filter(({ record }) => moves(record).length > 0)
-    .map(({ record }) => changeSpec(env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
+    .map(({ record }) => changeSpec(author, env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
   return { chain: saveChain(env, launched), changes }
 }
 
@@ -218,7 +219,7 @@ export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
  * The person gives the chain up: every Spec of it not closed is discarded (their work stays on its branch) and the
  * chain is forgotten, so nothing of it is left on the rails. Refused while one of its Specs is being built: stop it first.
  */
-export function discardChain(env: BuildEnv, id: string): { chain: SpecChain; changes: SpecChange[] } {
+export function discardChain(author: ChangeAuthor, env: BuildEnv, id: string): { chain: SpecChain; changes: SpecChange[] } {
   const chain = chainToChange(env, id)
   const entries = chainRecords(env, chain)
   const building = entries.filter(entry => entry.record.state === 'building').map(entry => entry.record.id)
@@ -227,7 +228,7 @@ export function discardChain(env: BuildEnv, id: string): { chain: SpecChain; cha
   // All of them or none: one that another computer has is seen before the first is written.
   for (const { record } of given) refuseElsewhere(env.ownership, { spec: record.id })
   const changes = given
-    .map(entry => changeSpec(env, entry.record.id, (current, at) => discardSpec(current, at)))
+    .map(entry => changeSpec(author, env, entry.record.id, (current, at) => discardSpec(current, at)))
   forgetChain(env, id)
   return { chain, changes }
 }
