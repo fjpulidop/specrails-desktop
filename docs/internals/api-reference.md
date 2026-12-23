@@ -242,7 +242,7 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/recovery/use` | Let this computer in with `{ code }` |
 | POST | `/profiles` | Create a profile |
 | PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |
-| POST | `/profiles/:id/open/plan` | `{ folder }` → `{ plan }`: what opening it whole would do with each project (`link`, `clone`, `manual`). Nothing is done |
+| POST | `/profiles/:id/open/plan` | `{ folder }` → `{ plan }`: what opening it whole would do with each project (`link`, `clone`, `manual`; `candidates`: projects here of the same repository that may be it, for the person to say). Nothing is done |
 | POST | `/profiles/:id/open` | `{ folder }`: open here every project of the profile, one after another. Answers at once; `cloud.opening` says how it goes, and asked again it goes on with what is left (`opening`: another profile is being opened) |
 | POST | `/profiles/:id/open/close` | Stop after the one it is with, or forget a list that ended |
 | GET | `/profiles/:id/missing` | `{ missing }`: programs, agents, names of variables without a value and repositories that this computer lacks for its open projects. `?again=1` looks again |
@@ -268,8 +268,8 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 
 ### Missions (`/api/agent`)
 
-A conversation carries `elsewhere: { computerId, name, workingSince?, coming? }` while another computer of the person has it
-(see [cloud profiles](#cloud-profiles-apicloud)). Everything that would say something in it or change how its agent works then answers
+A conversation carries `elsewhere: { computerId, name, workingSince?, gone?, coming? }` while another computer of the person has it
+(see [cloud profiles](#cloud-profiles-apicloud)); with `gone` that computer is not being seen, and `workingSince` is only what it said last. Everything that would say something in it or change how its agent works then answers
 `409 { error: 'mission-elsewhere', code, detail, details: [computer], coming? }`: every route below that is not a GET, except
 its title and star, archive, unarchive, branch, trash and restore.
 
@@ -352,7 +352,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
-| POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }` |
+| POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted |
 | GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery |
 | POST | `/tickets/:id/build/decisions` | The agent records a decision |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion |

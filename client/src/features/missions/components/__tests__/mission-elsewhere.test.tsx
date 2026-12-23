@@ -141,7 +141,7 @@ describe('continue here', () => {
   })
 
   it('says what happens first when its agent is working there', async () => {
-    const asked = cloud()
+    const asked = cloud(undefined, minutesAgo(1))
     server.elsewhere = { ...office, workingSince: minutesAgo(3) }
     await open()
     expect(words()).toHaveTextContent('Working on Office for 3 min')
@@ -198,7 +198,7 @@ describe('continue here', () => {
 
 describe('losing it while it is open here', () => {
   it('gives way to who has it, keeps what was being written, and has it back later', async () => {
-    cloud()
+    cloud(undefined, minutesAgo(1))
     server.elsewhere = undefined
     await open()
     inputEditor(await screen.findByRole('textbox'), 'not sent yet')

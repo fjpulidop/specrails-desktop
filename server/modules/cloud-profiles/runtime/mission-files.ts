@@ -19,7 +19,7 @@ import { setMissionHome } from '../../agents/runtime/mission-home'
 import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mission-plan'
 import { documentName, type Json, type JsonObject, type LocalName, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { Computers, DocumentSource, SharedNames } from '../ports'
+import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { isObject } from './kept-values'
 import { lastActivity } from './mission-space'
 import { eachText } from './portable'
@@ -28,7 +28,7 @@ export interface MissionFilesDeps {
   /** The app's own database. */
   db: DbInstance
   projectId: string
-  computers: Computers
+  computers: ProjectComputers
   names: SharedNames
   /** Since when its agent is working here (ISO), or null. */
   working(conversationId: string): string | null
@@ -41,6 +41,8 @@ export interface MissionFilesDeps {
   lost(conversationId: string, computerId: string): void
   /** What came says that this computer has a mission that another one had. */
   taken(conversationId: string): void
+  /** What came has messages that another computer had said in a mission that is already here. Said once of each, however it changes later. */
+  late(conversationId: string, messageIds: string[]): void
   now?: () => number
 }
 
@@ -86,6 +88,8 @@ export function missionDeletedForGood(db: DbInstance, conversationId: string): v
 
 export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const { db, projectId, computers, names, working } = deps
+  /** The same, as the others are told it. */
+  const toldWorking = (id: string): string | null => computers.isLeaving?.() ? null : working(id)
   const now = deps.now ?? Date.now
   const ROW = 'id, title, provider, model, reasoning_effort AS effort, origin, origin_client AS client, archived_at AS archived, favorited_at AS favorited, deleted_at AS deleted, pinned_project_id AS project, home_computer AS home, home_working_since AS since, created_at AS created, updated_at AS updated'
   const oneRow = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE id = ?`), projectRows = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE pinned_project_id = ? ORDER BY updated_at DESC, id`)
@@ -171,7 +175,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     return runs ? { workedMs: worked, spentUsd: spent === null ? null : Math.round(spent * 1e6) / 1e6, turns } : undefined
   }
   function leaving(row: Row, before: MissionDocument | undefined, here: string): MissionDocument {
-    const elsewhere = isElsewhere(row), since = elsewhere ? row.since : working(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
+    const elsewhere = isElsewhere(row), since = elsewhere ? row.since : toldWorking(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
     // Each computer tells its own part. What this one told under another identity is in what it tells now.
     const mine = usedHere(row.id) ?? before?.usage?.[here], usage = { ...Object.fromEntries(Object.entries(before?.usage ?? {}).filter(([id]) => !computers.isHere(id))), ...(mine ? { [here]: mine } : {}) }
     return {
@@ -230,31 +234,30 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       for (const row of right) db.prepare('UPDATE agent_messages SET rowid = (SELECT MAX(rowid) + 1 FROM agent_messages) WHERE id = ?').run(row.id)
     }
   }
-  /** `onlyLost`: what is not here is put back, and the rest stays as it is. Whether anything of it changed. */
-  function enterMessages(id: string, messages: readonly MissionMessage[], onlyLost = false): boolean {
+  /** `onlyLost`: what is not here is put back, and the rest stays as it is. The ones that somebody said and were not here. */
+  function enterMessages(id: string, messages: readonly MissionMessage[], onlyLost = false): string[] {
     const mine = new Map(saidIn(id).map(message => [message.id, message])), coming = new Set(messages.map(message => message.id))
-    let changed = false, plan = false
+    const added: string[] = []
+    let plan = false
     const isPlan = (message: { role: string; content: string }): boolean => message.role === 'system' && message.content.includes(`"${MISSION_PLAN_KIND}"`)
     for (const message of messages) {
       const before = mine.get(message.id)
       if (onlyLost && (before || message.role === 'system')) continue
       const row = entering(id, message, before)
-      if (!before) insert.run({ ...row, mission: id })
-      else {
+      if (!before) { insert.run({ ...row, mission: id }); if (row.role !== 'system') added.push(row.id) } else {
         const { attachments: _files, delivery: _said, ...known } = before, isSaid = row.content !== before.content || row.role !== before.role
         if (sameContent(row as unknown as Json, known as unknown as Json)) continue
         if (isSaid) rewrite.run(row.role, row.content, row.id, id)
         const { role: _role, content: _content, ...rest } = row
         annotate.run({ ...rest, mission: id })
       }
-      changed = true
       plan ||= isPlan(message)
     }
     // What somebody said here and is not in it goes up in the next round. What the app wrote was taken back.
-    if (!onlyLost) for (const message of mine.values()) if (message.role === 'system' && !coming.has(message.id)) { db.prepare('DELETE FROM agent_messages WHERE id = ?').run(message.id); changed = true; plan ||= isPlan(message) }
+    if (!onlyLost) for (const message of mine.values()) if (message.role === 'system' && !coming.has(message.id)) { db.prepare('DELETE FROM agent_messages WHERE id = ?').run(message.id); plan ||= isPlan(message) }
     putInOrder(id, messages)
     if (plan) forgetMissionPlan(id)
-    return changed
+    return added
   }
   const enterMission = db.prepare(`INSERT INTO agent_conversations (id, title, provider, model, reasoning_effort, origin, origin_client, archived_at, favorited_at, pinned_project_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, provider = excluded.provider, model = excluded.model, reasoning_effort = excluded.reasoning_effort, origin = excluded.origin, origin_client = excluded.origin_client, archived_at = excluded.archived_at,
@@ -270,7 +273,9 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       if (before?.project && before.project !== projectId) noteGone(db, `${before.project}/${id}`)
       enterMission.run(id, document.title, document.provider, document.model, document.effort ?? null, document.origin === 'mcp' ? 'mcp' : null, document.originClient ?? null, isKept ? null : document.archivedAt ?? null, document.favoritedAt ?? null, projectId, document.createdAt, lastActivity(document))
       setMissionHome(db, id, here ? null : document.home, document.workingSince ?? null)
-      enterMessages(id, document.messages)
+      const added = enterMessages(id, document.messages)
+      // With the messages or not at all: nothing would say later that its agent has not heard them.
+      if (before && !wasElsewhere && here && added.length) deps.late(id, added)
     })()
     tell(id, !before || !!before.deleted)
     if (!before) return
@@ -310,7 +315,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const minuteOf = (since: string): number => Math.floor((now() - Date.parse(since)) / WORKING_EVERY_MS) || 0
   /** Its agent is working, that is known there, and something of this minute has gone up already. */
   function isHeld(id: string, there: string | undefined, before: () => Json | undefined): boolean {
-    const since = working(id)
+    const since = toldWorking(id)
     if (!since) { live.delete(id); return false }
     const minute = minuteOf(since), told = live.get(id)
     if (told?.since === since && told.minute === minute) return told.there !== there && asDocument(before())?.workingSince === since
@@ -342,7 +347,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       const ids = new Set([...all.keys(), ...[...versionsThere?.keys() ?? []].filter(local => local.startsWith('mission/')).map(idOf)])
       for (const id of settled.keys()) if (!ids.has(id)) { settled.delete(id); live.delete(id) }
       for (const id of ids) {
-        const local = nameOf(id), standing = `${here}|${working(id) ?? ''}|${all.get(id) ?? ''}`, version = versionsThere?.get(local), before = settled.get(id)
+        const local = nameOf(id), standing = `${here}|${toldWorking(id) ?? ''}|${all.get(id) ?? ''}`, version = versionsThere?.get(local), before = settled.get(id)
         // Without the versions of what the cloud has, whoever asks compares by itself.
         if (versionsThere && before?.here === standing && before.there === version) continue
         if (versionsThere && isHeld(id, version, () => there(local))) continue
@@ -359,7 +364,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     write(local, content) { if (content === null) remove(idOf(local)); else enter(idOf(local), content as unknown as MissionDocument) },
     fingerprint() {
       const here = computers.here()
-      return here ? [here, ...[...versions()].map(([id, version]) => { const since = working(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
+      return here ? [here, ...[...versions()].map(([id, version]) => { const since = toldWorking(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
     },
   }
 }

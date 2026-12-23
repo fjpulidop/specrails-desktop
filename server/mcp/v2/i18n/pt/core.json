@@ -127,6 +127,8 @@
   "hold.stopped_why.noProgress": "A mesma falha voltava uma e outra vez e nada avançava.",
   "hold.stopped_why.specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
   "hold.stopped_why.prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
+  "hold.stopped_why.missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
+  "hold.stopped_why.missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a.",
   "hold.chain.pr_closed": "A sua pull request foi fechada sem ser integrada: relance a cadeia para construir as suas Specs de novo noutra, ou descarte-a.",
   "offer.chain.discard": "Descartar a cadeia",
   "choice.chain.discard": "As Specs abertas são descartadas e a cadeia desaparece; o trabalho fica no ramo.",

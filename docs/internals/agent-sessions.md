@@ -106,7 +106,7 @@ Core 5.25 types a failed turn whose provider CLI could not reach its API
 projection's `turn.closed` and the runner's result); an older Core's turn is read by the
 CLI's words with the same rule ([provider-outage.ts](../../server/provider-outage.ts)). The
 mission waits for the network instead of ending the turn, holds queued input, and continues
-with an automatic note when the provider answers. Claude Code's own request retries appear in the journal as `provider.diagnostic`
+with an automatic note when the provider answers within 30 minutes; after that only the person continues it. Claude Code's own request retries appear in the journal as `provider.diagnostic`
 `provider.retrying`.
 
 MCP: each turn mints a capability and rewrites the conversation's capability

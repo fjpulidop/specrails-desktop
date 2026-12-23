@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { BuildEnv } from './build-service'
 import { createRailPorts, type RailPortDeps } from './rail-ports'
+import type { RailPorts } from './rail-supervisor'
 
 const env = {} as BuildEnv
 let clock = Date.parse('2026-12-19T10:00:00.000Z')
-const deps = (over: Partial<RailPortDeps> = {}): RailPortDeps => ({ projects: () => [{ projectId: 'p1', path: '/repo', env }], conversationProvider: id => id === 'gone' ? null : 'claude',
+const deps = (over: Partial<RailPortDeps> = {}): RailPortDeps => ({ projects: () => [{ projectId: 'p1', path: '/repo', env }], mission: id => id === 'gone' ? null : { provider: 'claude' },
   totals: () => ({ turns: 3, workedMs: 60_000, spentUsd: 1.5 }), busy: () => false, networkWaiting: () => false, quotaResumeAt: () => null, startTurn: vi.fn(), abort: vi.fn(),
   readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readPullRequest: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged') ? 'merged' as const : prUrl.endsWith('/closed') ? 'closed' as const : 'open' as const), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), delivering: () => false, now: () => new Date(clock), ...over })
 const delivered = (prUrl?: string): SpecRecord => ({ ...newIntent(1, '2026-12-19T09:00:00.000Z'), state: 'delivered', ...(prUrl ? { delivery: { prUrl, deliveredAt: '', commits: ['abc'] } } : {}) })
@@ -18,6 +19,21 @@ describe('the supervisor’s eyes and hands', () => {
     expect(createRailPorts(deps({ quotaResumeAt: () => '2026-12-19T12:00:00.000Z' })).conversation('c1', 'since')!.held).toBe('quota')
     // A limit that has already reset holds nothing.
     expect(createRailPorts(deps({ quotaResumeAt: () => '2026-12-19T08:00:00.000Z' })).conversation('c1', 'since')!.held).toBe('no')
+  })
+
+  it('says why nobody can go on in a mission, and nothing of one that is on its way here', () => {
+    const of = (mission: object): RailPorts => createRailPorts(deps({ mission: () => ({ provider: 'claude', ...mission }) }))
+    const tower = of({ elsewhere: { name: 'Tower' } })
+    expect([tower.conversation('c1', ''), tower.unattended!('c1')]).toEqual([undefined, { rule: 'missionElsewhere', reason: 'Its mission goes on in Tower, so nobody builds it here.' }])
+    expect(of({ elsewhere: { name: '' } }).unattended!('c1')!.reason).toContain('in another computer')
+    const coming = of({ elsewhere: { name: 'Laptop', coming: true } })
+    expect([coming.conversation('c1', ''), coming.unattended!('c1')]).toEqual([undefined, null])
+    // What an archived one is still saying counts.
+    const archived = of({ archivedAt: '2026-12-19T09:00:00.000Z' })
+    expect([archived.conversation('c1', ''), archived.unattended!('c1')]).toMatchObject([{ turnsEnded: 3 }, { rule: 'missionArchived', reason: 'Its mission was archived, so nobody goes on building it.' }])
+    expect(of({ archivedAt: 'x', deleted_at: 'x' }).unattended!('c1')).toMatchObject({ rule: 'missionArchived', reason: expect.stringContaining('deleted') })
+    expect(createRailPorts(deps()).unattended!('gone')).toMatchObject({ rule: 'missionArchived', reason: expect.stringContaining('deleted') })
+    expect(of({ archivedAt: null, deleted_at: null }).unattended!('c1')).toBeNull()
   })
 
   it('counts the time of a turn that is still running from when it was first seen', () => {

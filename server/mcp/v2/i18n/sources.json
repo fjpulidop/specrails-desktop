@@ -36,6 +36,8 @@
     "hold.stopped_why.budget": "specPanel:stop.why.budget",
     "hold.stopped_why.noProgress": "specPanel:stop.why.noProgress",
     "hold.stopped_why.specrailsFailure": "specPanel:stop.why.specrailsFailure",
-    "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed"
+    "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
+    "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
+    "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived"
   }
 }

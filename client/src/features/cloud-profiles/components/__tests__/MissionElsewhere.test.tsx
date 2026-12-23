@@ -34,7 +34,8 @@ describe('the mark in a list', () => {
   })
 
   it('says which computer, also when its name is not known, and keeps the place of the lamp', () => {
-    render(<><MissionElsewhereMark place={office} /><MissionElsewhereMark place={{ computerId: 'x', name: '', workingSince: ago(3) }} /></>)
+    cloud(ago(0))
+    render(<><MissionElsewhereMark place={office} /><MissionElsewhereMark place={{ ...office, name: '', workingSince: ago(3) }} /></>)
     const [still, working] = screen.getAllByTestId('mission-elsewhere')
     expect(still).toHaveAttribute('title', 'On Office')
     expect(still).toHaveTextContent('On Office')
@@ -42,6 +43,16 @@ describe('the mark in a list', () => {
     expect(still!.querySelector('[data-run-state]')).toBeNull()
     expect(working!.querySelector('[data-run-state="working"]')).not.toBeNull()
     expect(still!.children).toHaveLength(working!.children.length)
+  })
+
+  it('is lit only while that computer is being seen, without waiting for anything to be said', async () => {
+    cloud(ago(8))
+    render(<><MissionElsewhereMark place={{ ...office, workingSince: ago(20) }} /><MissionElsewhereMark place={{ computerId: 'removed', name: '', workingSince: ago(20) }} /></>)
+    const [there, removed] = screen.getAllByTestId('mission-elsewhere')
+    expect(there).toHaveAttribute('title', 'Working on Office')
+    expect([removed!.title, removed!.dataset.working, removed!.querySelector('[data-run-state]')]).toEqual(['On another computer', undefined, null])
+    await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60_000) })
+    expect([there!.title, there!.dataset.working, there!.querySelector('[data-run-state]')]).toEqual(['On Office', undefined, null])
   })
 })
 
@@ -54,6 +65,14 @@ describe('the strip in the mission', () => {
     expect(words()).toBe('Working on Office for 3 min')
     expect(screen.getByRole('status')).toHaveTextContent('Working on Office')
     expect(screen.getByRole('status').querySelector('.sr-only')).toHaveTextContent(/^Working on Office$/)
+  })
+
+  it.each([['has not been seen for a while', ago(60), 'office'], ['is not in the account any more', ago(0), 'removed']])('says no time and lights nothing when that computer %s', (_, seen, computerId) => {
+    cloud(seen)
+    strip({ computerId, name: 'Office', workingSince: ago(80) })
+    expect(words()).toBe('On Office')
+    expect(screen.getByRole('status')).toHaveTextContent(/^On OfficeOn Office$/)
+    expect(screen.getByRole('status').querySelector('[data-run-state]')).toBeNull()
   })
 
   it('goes on at once when that computer has not been seen for a while', async () => {
@@ -84,7 +103,11 @@ describe('the strip in the mission', () => {
     expect(onContinued).toHaveBeenCalledTimes(1)
   })
 
-  it.each([['it was seen a moment ago', ago(2), office, false], ['its agent is working, seen or not', ago(60), { ...office, workingSince: ago(80) }, true]])('asks first when %s', async (_, seen, place, interrupts) => {
+  it.each([
+    ['it was seen a moment ago', ago(2), office, false], ['its agent is working', ago(2), { ...office, workingSince: ago(80) }, true],
+    // Nobody can say that it goes on, so what is said is when that computer was last seen.
+    ['its agent was working when it was last seen', ago(60), { ...office, workingSince: ago(80) }, false],
+  ])('asks first when %s', async (_, seen, place, interrupts) => {
     const server = cloud(seen)
     const { onContinued } = strip(place)
     await goOn()
@@ -93,6 +116,7 @@ describe('the strip in the mission', () => {
     expect(screen.queryByTestId('continue-here-comes')).toBeNull()
     expect(dialog).toHaveTextContent('Office stops writing in it as soon as it finds out.')
     expect(/interrupted/.test(dialog.textContent!)).toBe(interrupts)
+    expect(/last seen about 1 hour ago/.test(dialog.textContent!)).toBe(seen === ago(60))
     expect(server.calls).toEqual([])
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
     expect(onContinued).toHaveBeenCalledTimes(1)

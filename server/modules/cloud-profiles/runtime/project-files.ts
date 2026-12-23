@@ -21,7 +21,7 @@ import { writeRailState, type RailState } from '../../harness/runtime/rail-super
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
-import type { SpecProgress } from '../../specs/domain/spec-progress'
+import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { deleteSpecChain, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
@@ -29,7 +29,7 @@ import { mutateStore, readStore, type Ticket, type TicketStore } from '../../spe
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { Computers, DocumentSource, ProjectFiles, SharedNames } from '../ports'
+import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames } from '../ports'
 import { isObject } from './kept-values'
 import { createPortablePaths, eachText, keepingLocal, portableText, type PortablePaths } from './portable'
 import { CONFIGURATION_KINDS, createProjectConfiguration, ifThere, type ConfigurationKind } from './project-configuration'
@@ -57,7 +57,7 @@ export interface ProjectFilesDeps {
   stopChecks: (item: Buildable) => void
   /** Who builds a chain the person chose nobody for (`BuildEnv`): the windows show it. */
   chainEngine?: BuildEnv['chainEngine']
-  computers?: Computers
+  computers?: ProjectComputers
   /** How the build of a Spec goes here. It changes when something happens, never with the clock: it is asked at every round, and what is different is published. Null: nothing is known of it. */
   progress?: (record: SpecRecord) => SpecProgress | null
   /** What of the project is not in its files. */
@@ -262,22 +262,30 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       tell(told => told.specs.add(id))
     }
   }
-  /** What this computer says now of a Spec whose checkouts are its own. One that another computer took is no longer its to tell. */
-  function ownProgress(id: number): SpecProgress | undefined {
-    const record = recordOf(id), workspace = record && deps.progress && deps.computers?.here() ? readObject(fileOf(id, 'workspace.json')) : undefined
-    const said = Array.isArray(workspace?.repositories) && !workspace.left ? deps.progress!(record as unknown as SpecRecord) : null
-    return said ? { ...said, ...(said.step ? { step: { ...said.step, text: leaving(id).text(said.step.text, 'text', '') } } : {}) } : undefined
+  /**
+   * What this computer says now of a Spec that it builds: its checkouts are its own, or it has the turn back and has not started it
+   * again. One that another computer took is no longer its to tell (undefined). Null: it is, and nothing is known of it any more.
+   */
+  function ownProgress(id: number): SpecProgress | null | undefined {
+    const { computers } = deps, record = recordOf(id), workspace = record && deps.progress && computers?.here() ? readObject(fileOf(id, 'workspace.json')) : undefined
+    if (!Array.isArray(workspace?.repositories) || (workspace.left && !computers!.hasTurn?.(id))) return undefined
+    const said = deps.progress!(record as unknown as SpecRecord)
+    if (!said) return null
+    if (computers!.isLeaving?.()) { const rail = readObject(fileOf(id, RAIL)); return leavingSaid(said, record!, !rail || rail.finished === true) }
+    return { ...said, ...(said.step ? { step: { ...said.step, text: leaving(id).text(said.step.text, 'text', '') } } : {}) }
   }
   /** What each computer that worked on it says of how it goes: here only the part of this one is written, and what the others said stays. */
   function progressOf(id: number, known: Json | undefined): SpecDocument['progress'] {
     const parts = isObject(known) && isObject(known.progress) ? known.progress as unknown as Record<string, SpecProgress> : undefined, isMine = (computer: string): boolean => !!deps.computers?.isHere(computer)
-    const over = !STARTED.has(stateOf(id)), isGoing = ({ workingSince, held, delivering, limitSpent, step }: SpecProgress): boolean => !!(workingSince || held || delivering || limitSpent || step)
+    const over = !STARTED.has(stateOf(id)), isStale = ([computer, part]: [string, SpecProgress]): boolean => isMine(computer) && isGoingOn(part)
     // Once it is over it is told one last time: what it took, and that nobody works on it.
-    const own = over && !Object.entries(parts ?? {}).some(([computer, part]) => isMine(computer) && isGoing(part)) ? undefined : ownProgress(id)
-    if (!own) return parts
+    const own = over && !Object.entries(parts ?? {}).some(isStale) ? undefined : ownProgress(id)
+    if (own === undefined || (!own && !parts)) return parts
+    // Its conversation is not here any more, so nothing goes on in it: what it did stays as it was told.
+    if (!own) return Object.fromEntries(Object.entries(parts!).map(entry => isStale(entry) ? [entry[0], whatItDid(entry[1])] : entry))
     // Signed in again it is another computer for the rest: what it said as the one before is in what it says now.
-    const others = Object.entries(parts ?? {}).filter(([computer]) => !isMine(computer)), { workedMs, spentUsd, turns } = own
-    return { ...Object.fromEntries(others), [deps.computers!.here()!]: over ? { workedMs, spentUsd, turns } : own }
+    const others = Object.entries(parts ?? {}).filter(([computer]) => !isMine(computer))
+    return { ...Object.fromEntries(others), [deps.computers!.here()!]: over ? whatItDid(own) : own }
   }
 
   function readSpec(id: number, known: Json | undefined): SpecDocument | undefined {
@@ -481,7 +489,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     revision() { ready(); return board().revision },
     fingerprint() {
       ready()
-      const specs = folders(), progress = specs.map(id => STARTED.has(recordOf(id)?.state) ? ownProgress(id) : undefined)
+      const specs = folders(), progress = specs.map(id => { const own = STARTED.has(recordOf(id)?.state) ? ownProgress(id) : undefined; return own === null ? 'unknown' : own })
       const versions = [ticketStorePath, trashPath, ...specs.flatMap(id => SPEC_FILES.map(name => fileOf(id, name))), ...chainIds().map(chainFile)].map(file => `${file}=${versionOf(file)}`)
       const links = db.prepare('SELECT COUNT(*) AS count, MAX(updated_at) AS at, SUM(tombstoned) AS gone FROM jira_links').get()
       return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links, progress]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')

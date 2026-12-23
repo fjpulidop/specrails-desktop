@@ -107,6 +107,20 @@ describe('the rails of a project', () => {
       expect(shown.querySelector('[data-run-state="working"]')).toBeNull()
     })
 
+    it('says what it did, with no step and no time that grows, when its computer is not in the account any more', async () => {
+      const workingSince = new Date(NOW - 125_000).toISOString()
+      cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt: null }, progress: { workedMs: 300_000, spentUsd: null, turns: 1 } }] })
+      // As it was read before that was known.
+      rails = [row({ workingSince, step, workedMs: 300_000 })]
+      render(<SpecRailsList projectId="p1" />)
+      const shown = await screen.findByTestId('spec-rail-row')
+      for (const words of ['Paused: no connection', 'On Studio', '5m 0s of 4h']) expect(shown).toHaveTextContent(words)
+      tick(3_000)
+      expect(shown).toHaveTextContent('5m 0s of 4h')
+      expect(shown).not.toHaveTextContent(/Step|Working|Last seen/)
+      expect(shown.querySelector('[data-run-state="working"]')).toBeNull()
+    })
+
     it('one that is over says so however long ago its computer was seen', async () => {
       there({ workedMs: 300_000, spentUsd: null, turns: 1 }, '2026-12-01T10:00:00.000Z')
       rails = [row({ standing: 'stopped', stop: { rule: 'budget', reason: '', at: '' } })]

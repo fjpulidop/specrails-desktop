@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settle, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { idOf } from '../__fixtures__/missions'
-import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
+import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { documentName, LIMITS, type CloudNotice } from '../domain/contract'
 import { inOrderOfNeed } from './documents'
 
@@ -85,7 +85,52 @@ describe('the missions of a project', () => {
   })
 })
 
+describe('a computer that stops taking part while its agent works in a mission', () => {
+  const M = idOf('m1'), SINCE = '2026-12-23T09:00:00.000Z'
+  const removed = async (): Promise<void> => { mac.db.prepare('DELETE FROM projects WHERE id = ?').run('atlas'); mac.projects.delete('atlas'); mac.cloud.projectGone('atlas'); await mac.cloud.sync().catch(() => undefined) }
+  const atWork = async (): Promise<void> => {
+    talk('m1', 3); mac.missions.working.set(M, SINCE); await settle(mac, pc)
+    expect(pc.missions.row(M)).toMatchObject({ home_working_since: SINCE })
+  }
+  it.each<[string, () => Promise<void>]>([
+    ['takes the project out of its cloud', () => mac.cloud.leave(atlas.cloudId)], ['removes it', removed], ['signs out', () => mac.cloud.signOut(false)],
+  ])('is not said to be working in it any more: it %s', async (name, leave) => {
+    await atWork(); await leave()
+    if (name !== 'signs out') await mac.cloud.sync()
+    await pc.cloud.sync()
+    expect(pc.missions.row(M)).toMatchObject({ home_working_since: null, home_computer: expect.any(String) })
+    server.requests.length = 0
+    if (name !== 'signs out') await mac.cloud.sync()
+    await pc.cloud.sync()
+    expect(server.requests.filter(request => !request.startsWith('GET'))).toEqual([])
+  })
+  it('also when it had no connection then, and another computer has changed it meanwhile', async () => {
+    await atWork()
+    server.offline = true; await removed(); server.offline = false
+    pc.missions.set(M, { title: 'Payments' }); await pc.cloud.sync(); await settle(mac, pc)
+    expect([pc.missions.row(M), status(mac), status(pc)]).toMatchObject([{ title: 'Payments', home_working_since: null }, { state: 'synced', pending: 0 }, { state: 'synced', pending: 0 }])
+  })
+})
+
 describe('a Specrails from before missions', () => {
+  it('said that they stay: who had shared a project with it is told once that they travel, before anything goes up', async () => {
+    const told = (computer: TestComputer): CloudNotice[] => computer.cloud.view().recent.filter(({ code }) => code === 'travels_more')
+    talk('m1', 3)
+    server.requests.length = 0
+    mac.cloud.start()
+    expect([told(mac), server.requests]).toEqual([[{ code: 'travels_more', at: expect.any(String), projectId: '' }], []])
+    await mac.cloud.stop(); mac.restart(); mac.cloud.start()
+    expect(told(mac)).toHaveLength(1)
+    await mac.cloud.stop()
+  })
+  it('was never there for who shares the first one now: the dialog said it', async () => {
+    const mini = testComputer('Mini', server), told = (): CloudNotice[] => mini.cloud.view().recent.filter(({ code }) => code === 'travels_more')
+    mini.cloud.start(); await mini.cloud.stop(); mini.restart()
+    await mini.signIn(); await letIn(mac, mini)
+    mini.addProject('shop'); await mini.cloud.share('shop', atlas.profile)
+    mini.restart(); mini.cloud.start(); await mini.cloud.stop()
+    expect(told()).toEqual([])
+  })
   /** What it leaves written: whatever it does not know, as it came and to be done. */
   const asItLeaves = (content: (plain: string) => string): void => {
     const rows = pc.db.prepare("SELECT name, content FROM cloud_documents WHERE name LIKE 'mission/%'").all() as Array<{ name: string; content: string }>

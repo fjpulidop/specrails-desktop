@@ -393,11 +393,11 @@ export class MissionCoreSessions {
     const own = this.missionSessionId(conversation.id)
     const sessions = listSessionCursors(this.deps.db, conversation.id).map((cursor) => cursor.coreSessionId)
       .filter((id) => (id === own || id.startsWith('flow:')) && !this.closedSessions.has(id))
+    this.releaseCapability(conversation.id, { force: true })
     if (!sessions.length) return
     for (const id of sessions) { this.closedSessions.add(id); this.contexts.delete(id) }
     if (sessions.includes(own)) renewMissionCoreSession(this.deps.db, conversation.id, conversation.provider)
     this.current.delete(conversation.id)
-    this.releaseCapability(conversation.id, { force: true })
     try {
       const client = await this.deps.registry.acquire(this.scopeOf(conversation))
       for (const sessionId of sessions) {

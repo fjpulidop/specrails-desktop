@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '../../../../test-utils'
+import { act, render, screen } from '../../../../test-utils'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specSummariesStore } from '../../lib/spec-summaries-store'
 import type { SpecSummary } from '../../lib/spec-record'
 import { SpecStateBadge, cardBoardStatus, cardSpecState } from '../SpecStateBadge'
@@ -24,6 +25,17 @@ describe('the state badge of a card', () => {
     globalThis.fetch = (async () => new Response(JSON.stringify({ records: items }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
     await specSummariesStore.ensure('test-project')
   }
+
+  it('is lit for one that another computer builds only while that computer is seen', async () => {
+    await load([summary({ id: 8, state: 'building', mode: 'alone' })])
+    const there = (lastSeenAt: string | null) => cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'test-project', item: { spec: 8 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt } }] })
+    there(new Date().toISOString())
+    render(<SpecStateBadge ticketId={8} status="in_progress" />)
+    const lamp = () => screen.getByTestId('spec-state-badge-8').getAttribute('data-run-state')
+    expect(lamp()).toBe('working')
+    for (const seen of [new Date(Date.now() - 20 * 60_000).toISOString(), null]) { act(() => there(seen)); expect(lamp()).toBe('queued') }
+    act(() => cloudStore.reset())
+  })
 
   it('names the rule that stopped a Spec, and says when one is on a rail', async () => {
     await load([summary({ id: 7, state: 'stopped', stop: { rule: 'budget', reason: 'r', at: '' } }), summary({ id: 8, state: 'building', mode: 'alone' }), summary({ id: 9, state: 'building', mode: 'live' })])

@@ -21,7 +21,7 @@ export function BuiltElsewhereMark({ build, step = false, short = false, narrow,
   if (!build) return null
   const label = t('elsewhere.mark', { computer: build.computer.name })
   // One that has not been seen for a while may not be there any more.
-  const at = seen ? undefined : build.progress?.step
+  const at = seen === null ? build.progress?.step : undefined
   const whole = [label, seen ? t('elsewhere.seen', { when: seen }) : at ? ts('rails.step', { ...at }) : ''].filter(Boolean).join(' · ')
   return (
     <span title={whole} data-testid="built-elsewhere" className={cn('inline-flex min-w-0 max-w-[14rem] items-center gap-1 text-caption text-muted-foreground', className)}>

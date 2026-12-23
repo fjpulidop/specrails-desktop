@@ -9,16 +9,18 @@ import { notifyError } from '../../../lib/notify-error'
 import { cn } from '../../../lib/utils'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
+import { useSeenPlace } from '../hooks/useLastSeen'
 import { cloudApi, type CloudError } from '../lib/cloud-api'
 import { comesWords, elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
 import type { ComesWithMission } from '../lib/types'
 
 /**
- * "On X", in a list of missions: only the icon, with the words for whoever points at it or listens. It says nothing of
- * for how long, so no list is drawn again because time passes, and the lamp has its place whether it is lit or not.
+ * "On X", in a list of missions: only the icon, with the words for whoever points at it or listens. It does not say for how
+ * long, so what is drawn again is only one that stops being seen, and the lamp has its place whether it is lit or not.
  */
-export function MissionElsewhereMark({ place, className }: { place: MissionPlace | null | undefined; className?: string }) {
+export function MissionElsewhereMark({ place: said, className }: { place: MissionPlace | null | undefined; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
+  const place = useSeenPlace(said)
   if (!place) return null
   const label = missionPlaceWords(t, place)
   return (
@@ -32,8 +34,8 @@ export function MissionElsewhereMark({ place, className }: { place: MissionPlace
 
 /**
  * In the place of the composer of a mission that another computer has: which one, and the way to go on with it here.
- * It asks first when that takes it from somebody's hands: its agent is working there, that computer is in use, or it is
- * building a Spec in it, which comes too and is named.
+ * It asks first when that takes it from somebody's hands: its agent was working there the last time that computer said
+ * something, that computer is in use, or it is building a Spec in it, which comes too and is named.
  */
 export function MissionElsewhereStrip({ missionId, place, lost = false, draftKept = false, onContinued, onRefused, children }: {
   missionId: string
@@ -55,10 +57,10 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const continued = useRef(false)
   // A refusal knows only its name.
   const computer = useCloud((cloud) => cloud.computers.find(({ id, name }) => (place.computerId ? id === place.computerId : !!name && name === place.name)))
-  const now = useNow(30_000, !!place.workingSince)
+  const seen = useSeenPlace(place), since = seen.workingSince, now = useNow(30_000, !!since)
   const gone = goneSince(computer?.lastSeenAt)
   const that = place.name || t('mission.that')
-  const said = missionPlaceWords(t, place)
+  const said = missionPlaceWords(t, seen)
   const note = place.coming ? [t('mission.comingNote'), draftKept && t('mission.draftKept')].filter(Boolean).join(' ') : [
     lost && t('mission.lost', { computer: that }),
     draftKept && t('mission.draftKept'),
@@ -94,8 +96,8 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
       <div className="min-w-[10rem] flex-1 space-y-0.5">
         {/* What is listened to does not say the time: it would be read again every minute. */}
         <p role="status" className="flex items-center gap-1.5 text-body text-foreground">
-          {place.workingSince && <RunStateDot state="working" />}
-          <span aria-hidden data-testid="mission-elsewhere-words">{place.workingSince ? missionPlaceWords(t, place, elapsedWords(place.workingSince, now)) : said}</span>
+          {since && <RunStateDot state="working" />}
+          <span aria-hidden data-testid="mission-elsewhere-words">{since ? missionPlaceWords(t, seen, elapsedWords(since, now)) : said}</span>
           <span className="sr-only">{said}</span>
         </p>
         {note && <p className="text-caption text-muted-foreground" data-testid="mission-elsewhere-note">{note}</p>}
@@ -107,7 +109,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
         {t('elsewhere.confirm')}
       </Button>
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
-        description={[t('mission.confirmStops', { computer: that }), place.workingSince && t('mission.confirmWorking')].filter(Boolean).join(' ')}
+        description={[t('mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
         confirmLabel={t('elsewhere.confirm')} onConfirm={() => goOn(true)}
         // The focus is of the composer from here on, not of what had it before the question.
         onCloseAutoFocus={(event) => { if (continued.current) event.preventDefault() }} testId="continue-here-dialog" confirmTestId="continue-here-confirm">

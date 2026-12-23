@@ -155,8 +155,8 @@ export function refusalWords(t: T, code: CloudErrorCode | 'unreachable', detail 
   // Behind these two comes a code of the cloud's server, which says nothing to a person.
   return [t(`errors.${code}`, { defaultValue: '' }), code === 'server' || code === 'refused' ? undefined : humanDetail(detail)].filter(Boolean).join(' ')
 }
-/** Why the person has to bring the repository of a project. */
-export const byHandWords = (t: T, project: CloudProjectView | undefined): string => project?.remote ? t('openAll.notGithub', { remote: project.remote }) : t('openAll.noRemote')
+/** Why a project is for the person: one that this computer already has may be it, or the app cannot bring its repository. */
+export const byHandWords = (t: T, project: CloudProjectView | undefined, candidates: readonly string[] = []): string => candidates.length ? t('openAll.candidates', { projects: candidates.join(', '), count: candidates.length }) : project?.remote ? t('openAll.notGithub', { remote: project.remote }) : t('openAll.noRemote')
 /** How the opening of a whole profile goes, in one line. */
 export function openingWords(t: T, { running, items }: OpeningView, profile: string): string {
   const done = items.filter(({ state }) => state === 'opened').length, left = items.length - done
@@ -173,6 +173,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
     case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
     case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
+    case 'travels_more': return t('notices.travelsMore')
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })

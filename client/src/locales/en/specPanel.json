@@ -251,7 +251,9 @@
       "noProgress": "No progress",
       "specrailsFailure": "Failure of Specrails",
       "person": "your own decision",
-      "prClosed": "Pull request closed"
+      "prClosed": "Pull request closed",
+      "missionElsewhere": "Its mission is on another computer",
+      "missionArchived": "Its mission is archived"
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
@@ -315,7 +317,9 @@
       "budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
       "noProgress": "The same failure kept coming back and nothing moved.",
       "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
-      "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it."
+      "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
+      "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch it again and a new mission builds it.",
+      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it."
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "Delivered and its checks pass: the rail is over.",
     "ended-budget": "Its limit ran out after the delivery: the rail is over and the delivery stands.",
     "ended-failure": "Specrails itself kept failing after the delivery: the rail is over and the delivery stands.",
+    "ended-mission": "The checks of the pull request fail, and its mission is not here or is archived, so nobody can put them right: the rail is over and the delivery stands.",
     "waiting-quota": "Waiting for the provider's usage limit to reset.",
     "waiting-network": "Waiting for the connection to come back.",
     "waiting-limit": "Waiting for a spending limit to reset or be raised.",

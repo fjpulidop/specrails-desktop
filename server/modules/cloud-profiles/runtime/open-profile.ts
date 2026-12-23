@@ -4,6 +4,9 @@
  * opened alone, so what goes wrong is of that one. Only without a session or a connection there is no point in going on:
  * it stops there, and asked again it goes on with what is left.
  *
+ * Nobody says here which project is which, so a project of this computer is only linked when there is no doubt (`twinOf`):
+ * what it has goes to the other computers, and nothing takes it apart again. With a doubt, it is for the person.
+ *
  * The list lives as long as the app: after a restart what was opened stays open, and the rest is again not open here.
  */
 import path from 'path'
@@ -19,45 +22,75 @@ export type OpenFrom = { projectId: string } | { path: string; others?: Reposito
 
 /** A project of the cloud, as it is known here now. */
 export interface CloudProject { id: string; name: string; /** Where it is open here. */ projectId: string | null; repositories: ProjectMeta['repositories'] }
+/** A project of this computer that is in no profile, with where its main repository comes from. */
+export interface LocalProject { projectId: string; name: string; remote: string | null }
 export interface OpeningPorts {
   /** The projects of a profile. Undefined: there is no such profile. */
   projects(profileId: string): CloudProject[] | undefined
-  /** The projects of this computer that are in no profile, with where their main repository comes from. */
-  locals(): Array<{ projectId: string; name: string; remote: string | null }>
-  /** It is the main folder of a project that is in a profile already. */
+  /** The ones of every profile that are not open here. */
+  unopened(): CloudProject[]
+  locals(): LocalProject[]
+  /** It is the main folder of a project of this computer, also when the folder is not there any more: opened from it, it would be that project. */
   isTaken(folder: string): boolean
   open(id: string, from: OpenFrom): Promise<string>
+  /** One could not be opened, and it is in no list that the person can see. */
+  notOpened(id: string, why: CloudErrorCode, detail: string): void
   folders: CloneFolders
   /** Something of the list is different. */
   changed(): void
 }
 
-interface Item { id: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; why?: CloudErrorCode; detail?: string }
+/** For the person: one of these projects of this computer may be it, by their names. With none, this app has nowhere to bring it from. */
+interface ByHand { candidates: string[] }
+interface Item { id: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; why?: CloudErrorCode; detail?: string; candidates?: string[] }
 interface Opening { profileId: string; folder: string; running: boolean; items: Item[] }
 
 /** Nothing else can be opened either. */
 const STOPS: ReadonlySet<CloudErrorCode> = new Set<CloudErrorCode>(['signed_out', 'waiting', 'offline'])
 
+const mainRemote = ({ repositories }: CloudProject): string | null => repositories.find(({ primary }) => primary)?.remote ?? null
+const isLike = (project: CloudProject, local: LocalProject): boolean => sameRemote(local.remote, mainRemote(project)) && local.name.toLowerCase() === project.name.toLowerCase()
+/**
+ * The project of this computer that a project of the cloud is without any doubt: of the same repository and with the same name, when
+ * nothing else is like that, here or there. A repository may have several projects, so being the only one of it here proves nothing.
+ */
+export function twinOf(project: CloudProject, locals: LocalProject[], unopened: CloudProject[]): LocalProject | undefined {
+  const [local, another] = locals.filter(one => isLike(project, one))
+  return local && !another && !unopened.some(other => other.id !== project.id && isLike(other, local)) ? local : undefined
+}
+/** The one with that name first: a repository may have been cloned more than once. */
+function folderOf(found: FoundRepository[], remote: string, name: string): FoundRepository | undefined {
+  const same = found.filter(repository => sameRemote(repository.remote, remote))
+  return same.find(({ path: folder }) => path.basename(folder) === name) ?? same[0]
+}
+
 export function createProfileOpener(ports: OpeningPorts) {
   const { folders } = ports
-  let list: Opening | null = null
+  let list: Opening | null = null, stopped = false
   /** Only one is opened at a time, also when a list is closed and another one begins. */
   let last: Promise<void> = Promise.resolve()
 
   const projectOf = (profileId: string, id: string): CloudProject | undefined => ports.projects(profileId)?.find(project => project.id === id)
   function placeOf(folder: string): string { try { return folders.check(folder) } catch (error) { throw new CloudError('folder', (error as Error).message) } }
 
-  /** Null: the person has to bring it. */
-  async function wayTo({ name, repositories }: CloudProject, folder: string): Promise<OpenFrom | null> {
-    const remote = repositories.find(({ primary }) => primary)?.remote
-    if (!remote) return null
-    const locals = ports.locals().filter(local => sameRemote(local.remote, remote)), local = locals.find(one => one.name === name) ?? locals[0]
-    if (local) return { projectId: local.projectId }
-    const found = await folders.repositories(folder), isOf = (wanted: string) => (repository: FoundRepository) => sameRemote(repository.remote, wanted)
-    const others = repositories.flatMap(repository => { const there = repository.primary || !repository.remote ? undefined : found.find(isOf(repository.remote)); return there ? [{ name: repository.name, path: there.path }] : [] })
-    const there = found.find(repository => isOf(remote)(repository) && !ports.isTaken(repository.path))
+  /** `given`: folders that are already for others of the same plan. */
+  async function wayTo(project: CloudProject, folder: string, given: ReadonlySet<string> = new Set()): Promise<OpenFrom | ByHand> {
+    const { name, repositories } = project, remote = mainRemote(project)
+    if (!remote) return { candidates: [] }
+    const locals = ports.locals().filter(local => sameRemote(local.remote, remote)), unopened = ports.unopened(), twin = twinOf(project, locals, unopened)
+    if (twin) return { projectId: twin.projectId }
+    // The ones that are another project of the cloud are not this one.
+    const candidates = locals.filter(local => !unopened.some(other => twinOf(other, locals, unopened) === local))
+    if (candidates.length) return { candidates: candidates.map(local => local.name) }
+    const found = await folders.repositories(folder), there = folderOf(found.filter(({ path: place }) => !ports.isTaken(place) && !given.has(place)), remote, name)
+    // Each folder is one of its repositories: two of them may come from the same place.
+    const left = found.filter(repository => repository !== there), others: RepositoryFolder[] = []
+    for (const repository of repositories) {
+      const other = repository.primary || !repository.remote ? undefined : folderOf(left, repository.remote, repository.name)
+      if (other) { left.splice(left.indexOf(other), 1); others.push({ name: repository.name, path: other.path }) }
+    }
     if (there) return { path: there.path, others }
-    return canClone(remote) ? { destination: folders.free(folder, path.posix.basename(remote)), others } : null
+    return canClone(remote) ? { destination: folders.free(folder, path.posix.basename(remote), ports.isTaken), others } : { candidates: [] }
   }
 
   async function openNext(profileId: string, folder: string, item: Item): Promise<void> {
@@ -67,17 +100,21 @@ export function createProfileOpener(ports: OpeningPorts) {
     item.state = 'opening'
     ports.changed()
     try {
-      const from = await wayTo(project, folder)
-      if (from && 'destination' in from) folders.make(folder)
-      if (from) await ports.open(item.id, from)
-      item.state = from ? 'opened' : 'manual'
+      const way = await wayTo(project, folder)
+      if ('candidates' in way) { Object.assign(item, { state: 'manual', candidates: way.candidates }); return }
+      if ('destination' in way) folders.make(folder)
+      await ports.open(item.id, way)
+      item.state = 'opened'
     } catch (error) {
       // Opened alone meanwhile, it is what was wanted; taken out of the cloud, there is nothing to say of it.
       const now = projectOf(profileId, item.id)
       if (!now || now.projectId) { item.state = 'opened'; return }
       const refusal = refusalOf(error)
       if (!refusal) console.error('[cloud-profiles] a project could not be opened:', error)
-      Object.assign(item, { state: 'failed', why: refusal?.code ?? 'server', detail: refusal?.detail ?? '' })
+      const why = refusal?.code ?? 'server', detail = refusal?.detail ?? ''
+      Object.assign(item, { state: 'failed', why, detail })
+      // The person closed the list and was told that this one would be finished. One that is in the next list is said there.
+      if (!stopped && !list?.items.some(({ id }) => id === item.id)) ports.notOpened(item.id, why, detail)
     }
   }
   async function run(mine: Opening): Promise<void> {
@@ -98,26 +135,31 @@ export function createProfileOpener(ports: OpeningPorts) {
   }
 
   return {
-    /** Null when there is no list, or its profile is gone. What was opened by any other way is opened; what left the cloud or this computer is not in it. */
+    /**
+     * Null when there is no list, its profile is gone, or it ended with everything open and the profile has more by now: what it said is over.
+     * What was opened by any other way is opened; what left the cloud or this computer is not in it.
+     */
     view(): OpeningView | null {
       const projects = list && ports.projects(list.profileId)
       if (!list || !projects) return null
-      const items = list.items.flatMap(({ id, state, why, detail }): OpeningView['items'] => {
+      const items = list.items.flatMap(({ id, state, why, detail, candidates }): OpeningView['items'] => {
         const project = projects.find(one => one.id === id)
         if (!project || (state === 'opened' && !project.projectId)) return []
         // While it is being opened there is something left to do with it: it is not opened until that ends.
         if (project.projectId && state !== 'opening') return [{ id, name: project.name, state: 'opened', projectId: project.projectId }]
-        return [{ id, name: project.name, state, ...(state === 'failed' ? { why, ...(detail ? { detail } : {}) } : {}) }]
+        return [{ id, name: project.name, state, ...(state === 'failed' ? { why, ...(detail ? { detail } : {}) } : {}), ...(state === 'manual' && candidates?.length ? { candidates } : {}) }]
       })
-      return items.length ? { profileId: list.profileId, folder: list.folder, running: list.running, items } : null
+      const isOver = !list.running && items.every(({ state }) => state === 'opened') && projects.some(({ projectId }) => !projectId)
+      return items.length && !isOver ? { profileId: list.profileId, folder: list.folder, running: list.running, items } : null
     },
     async plan(profileId: string, folder: string): Promise<OpeningPlan> {
       const projects = ports.projects(profileId), place = placeOf(folder)
       if (!projects) throw new CloudError('not_found')
-      const items: OpeningPlan['items'] = []
+      const items: OpeningPlan['items'] = [], given = new Set<string>()
       for (const project of projects.filter(({ projectId }) => !projectId)) {
-        const from = await wayTo(project, place)
-        items.push({ id: project.id, name: project.name, how: !from ? 'manual' : 'destination' in from ? 'clone' : 'link' })
+        const way = await wayTo(project, place, given)
+        if ('path' in way) given.add(way.path)
+        items.push({ id: project.id, name: project.name, how: 'candidates' in way ? 'manual' : 'destination' in way ? 'clone' : 'link', ...('candidates' in way && way.candidates.length ? { candidates: way.candidates } : {}) })
       }
       return { folder: place, items }
     },
@@ -142,6 +184,6 @@ export function createProfileOpener(ports: OpeningPorts) {
       list = null
       ports.changed()
     },
-    stop(): void { list = null },
+    stop(): void { stopped = true; list = null },
   }
 }

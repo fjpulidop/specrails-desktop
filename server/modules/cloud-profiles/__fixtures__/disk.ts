@@ -13,7 +13,7 @@ import { writeSpecWorkspace, type SpecWorkspace } from '../../harness/runtime/sp
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { mutateStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
-import type { Computers, ProjectFiles } from '../ports'
+import type { ProjectComputers, ProjectFiles } from '../ports'
 import { createProjectFiles, type ProjectFilesDeps } from '../runtime/project-files'
 import type { RepositoryPair } from '../runtime/repository-match'
 import type { MemoryProject, TestComputer } from './computers'
@@ -28,7 +28,7 @@ export interface Disk {
   /** What of the project is not in its files; read when it starts. */
   sources?: ProjectFilesDeps['sources']
   /** Which computer it is, and what it says of the Specs it builds. */
-  who: () => Computers; progress: ProjectFilesDeps['progress']
+  who: () => ProjectComputers; progress: ProjectFilesDeps['progress']
   /** The same computer after closing Specrails. */
   restart(): void
   ticket(id: number, change?: Partial<Ticket>): void
@@ -54,7 +54,7 @@ export function disk(scratch: string, name: string, repositories: Array<{ name: 
           self.repositories = self.repositories.map(repository => repository.id !== id ? repository : { ...repository, ...patch, workspacePaths: patch.workspacePaths === undefined ? repository.workspacePaths : patch.workspacePaths?.map(folder => path.resolve(repository.path, folder)) } as ProjectRepository)
         },
         ...(self.sources ? { sources: self.sources } : {}),
-        computers: { here: () => self.who().here(), isHere: id => self.who().isHere(id), nameOf: id => self.who().nameOf(id) }, progress: record => self.progress?.(record) ?? null,
+        computers: { here: () => self.who().here(), isHere: id => self.who().isHere(id), nameOf: id => self.who().nameOf(id), hasTurn: spec => self.who().hasTurn?.(spec) ?? false, isLeaving: () => self.who().isLeaving?.() ?? false }, progress: record => self.progress?.(record) ?? null,
         broadcast: message => { self.said.push(message) }, settingsChanged: keys => { self.changed.push(keys) }, stopChecks: item => { self.stopped.push(item) },
       })
       // What is not injected is found from the home of whoever runs it, and here there are several computers.

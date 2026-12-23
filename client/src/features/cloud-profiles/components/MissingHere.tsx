@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { openAppSettings, openProjectSettings } from '../../../lib/app-settings-events'
 import { openExternalUrl } from '../../../lib/tauri-shell'
+import { useCloud } from '../hooks/useCloud'
 import { cloudApi, CloudError } from '../lib/cloud-api'
 import { profileName, refusalWords } from '../lib/cloud-words'
 import type { MissingView, ProfileView } from '../lib/types'
@@ -32,14 +33,18 @@ export function MissingHere({ profileId, title = false, onLeave }: { profileId: 
   const [missing, setMissing] = useState<MissingView | null>(null)
   const [refusal, setRefusal] = useState<CloudError | null>(null)
   const [busy, setBusy] = useState(true)
-  const gone = useRef(false)
+  /** The projects of it that are open here. With one more, what was found before says nothing of it. */
+  const here = useCloud((cloud) => cloud.projects.filter((project) => project.profileId === profileId && project.projectId).map(({ projectId }) => projectId).join())
+  /** Only the last answer counts, and none when this is not there any more. */
+  const asked = useRef(0)
   const look = useCallback(async (again: boolean): Promise<void> => {
+    const mine = ++asked.current, isLast = (): boolean => mine === asked.current
     setBusy(true)
-    try { const found = (await cloudApi.missing(profileId, again)).missing; if (!gone.current) { setMissing(found); setRefusal(null) } }
-    catch (failure) { if (!gone.current) setRefusal(failure as CloudError) }
-    finally { if (!gone.current) setBusy(false) }
+    try { const found = (await cloudApi.missing(profileId, again)).missing; if (isLast()) { setMissing(found); setRefusal(null) } }
+    catch (failure) { if (isLast()) setRefusal(failure as CloudError) }
+    finally { if (isLast()) setBusy(false) }
   }, [profileId])
-  useEffect(() => { gone.current = false; void look(false); return () => { gone.current = true } }, [look])
+  useEffect(() => { setMissing(null); void look(false); return () => { asked.current++ } }, [look, here])
 
   const go = (place: string, open: () => void) => <Go words={t('missing.goTo', { place })} onClick={() => { open(); onLeave() }} />
   const { tools = [], providers = [], projects = [], unchecked } = missing ?? {}

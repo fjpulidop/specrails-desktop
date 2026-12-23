@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v2Catalog } from '../index'
 import { translator } from './lang'
 import { buildDecisionState, stateVersion, type DecisionEnv, type OfferDraft } from './decision-state'
+import { projectStopped } from './decision-sources'
 
 const env = (lang: 'en' | 'es' = 'en', confirmAboveUsd = 0.5): DecisionEnv => ({ translate: translator(lang), policyFor: v2Catalog().policyFor, confirmAboveUsd })
 const build: OfferDraft = { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/1', options: { op: 'start', mode: 'alone' } } } }
@@ -18,6 +19,12 @@ describe('buildDecisionState', () => {
     expect(state.offers[0]).not.toHaveProperty('external')
     expect(state.offers[1]).toMatchObject({ id: 'purge', tier: 'destructive', irreversible: true, needsConfirm: true })
     expect(state.hold?.reason).toBe('Parada: sin avances')
+  })
+
+  it('says in the language of the person why nobody goes on with a Spec whose mission is on another computer or archived, and what to do', () => {
+    const hold = (rule: string, lang: 'en' | 'es'): unknown => buildDecisionState(projectStopped('spec:shop/1', { rule, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ''), env(lang)).hold
+    expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lánzala de nuevo/) })
+    expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
   })
 
   it('decides needsConfirm for costly offers from their cost hint and the threshold', () => {

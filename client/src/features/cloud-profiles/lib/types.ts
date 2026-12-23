@@ -76,12 +76,15 @@ export interface BuildView {
   /** Of a Spec that another computer builds: what that one says of now, with what all of them have worked and spent in it. */
   progress?: SpecProgress
 }
-/** `manual`: this app cannot clone it, and the person opens its folder. `failed`: `why` and `detail` are the ones of opening it alone. */
-export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
+/**
+ * `manual`: this app cannot clone it, and the person opens its folder; or, with `candidates`, one of these projects of this computer may be it,
+ * and only the person knows. `failed`: `why` and `detail` are the ones of opening it alone.
+ */
+export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string; candidates?: string[] }
 /** All the projects of a profile are being opened here, or were a moment ago. */
 export interface OpeningView { profileId: string; folder: string; running: boolean; items: OpeningItem[] }
-/** What opening a whole profile would do with each project that is not open here. `manual`: only the person can bring its repository. */
-export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
+/** What opening a whole profile would do with each project that is not open here. `manual` and `candidates`: as in `OpeningItem`. */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual'; candidates?: string[] }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** `url`: where the person gets it. */
@@ -95,7 +98,7 @@ export interface MissingView {
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
-/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). */
+/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). `travels_more`: missions and spending did not travel when the projects were shared. */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
   | { code: 'taken'; item: Buildable; computer: string; kept?: number }
@@ -104,7 +107,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
-  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
+  | { code: 'travels_more' })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */

@@ -2,9 +2,9 @@ import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { LANGUAGE_IDS } from '../../../../lib/i18n'
-import { aboutWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import { aboutWords, byHandWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
 import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
-import { profile } from './cloud-fixtures'
+import { cloudProject, profile } from './cloud-fixtures'
 
 const t = i18n.getFixedT('en', 'cloudProfiles') as TFunction<'cloudProfiles'>
 const conflict = (over: Partial<ConflictView>): ConflictView => ({ id: 'x', projectId: 'p', about: { kind: 'spec', key: '12', title: 'Export' }, path: [], kept: null, other: null, inForce: 'here', canChoose: true, at: '', ...over })
@@ -115,6 +115,7 @@ describe('the cloud in the person’s words', () => {
     expect(noticeWords(t, { at, projectId: 'p', code: 'not_cloned', names: ['web', 'docs'] })).toMatch(/could not be cloned here: web, docs\. Once they are on this computer/)
     const out = (why: 'full' | 'too_large', name: string) => noticeWords(t, { at, projectId: '', code: 'missions_out', why, name })
     expect([out('full', 'Work'), out('too_large', 'Checkout')]).toEqual([expect.stringMatching(/^The missions of Work do not all fit/), expect.stringMatching(/^The mission “Checkout” is too big for the cloud/)])
+    expect(noticeWords(t, { at, projectId: '', code: 'travels_more' })).toMatch(/^The missions of the projects you share, .* now reach your other computers too\./)
     // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
     const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
     expect(notOpened('clone_failed', 'fatal: repository not found')).toBe('Shop could not be opened on this computer. The repository could not be cloned. fatal: repository not found')
@@ -123,6 +124,14 @@ describe('the cloud in the person’s words', () => {
     expect(say({ code: 'settings', kind: 'settings', names: ['settings', 'budgets', 'checks'] })).toBe(`Project settings: what was different here is now as in the cloud (${[i18n.t('commands:palette.settings.entries.projectBudget.label'), i18n.t('commands:palette.settings.entries.verificationCommands.label')].join(', ')}).`)
     expect(say({ code: 'settings', kind: 'instructions', names: ['text'] })).toBe('Project instructions: what was different here is now as in the cloud.')
     for (const why of Object.keys({ other_key: 1, removed: 1, unknown: 1 } satisfies Record<UntrustedView['why'], 1>)) expect(i18n.exists(`cloudProfiles:untrusted.${why}`), why).toBe(true)
+  })
+
+  it('says why a project of a whole profile is for the person', () => {
+    const at = (remote: string | null) => cloudProject('web', 'work', null, { name: 'Web', remote })
+    expect(byHandWords(t, at('gitlab.com/acme/web'))).toBe('It is at gitlab.com/acme/web, and Specrails only clones from GitHub.')
+    expect(byHandWords(t, at(null), [])).toBe('It has no address to clone it from.')
+    // One that may be here already is a question before it is a clone.
+    expect(byHandWords(t, at('github.com/acme/web'), ['Ops'])).toBe('On this computer, Ops is from the same repository. If it is the same project, open it with that one; if not, give it a copy of its own.')
   })
 
   it('has words for every state and every refusal, in every language, and never the code itself', async () => {
@@ -135,7 +144,7 @@ describe('the cloud in the person’s words', () => {
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
-      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.settings', 'notices.settingsNamed',
+      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.settings', 'notices.settingsNamed',
     ]
     const ofSpecs = ['cloudOffline', 'cloudNotReady', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {

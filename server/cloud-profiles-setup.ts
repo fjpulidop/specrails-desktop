@@ -53,8 +53,8 @@ export interface CloudProfilesSetup {
   watched: () => boolean
   envOf: (projectId: string) => BuildEnv | null
   handover: HandoverPorts
-  /** What the conversations do when another computer goes on with one of them, and when this one does. */
-  missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void }
+  /** What the conversations do when another computer goes on with one of them, when this one does, and when something that was said in the other one arrives after that. */
+  missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void; late: (conversationId: string, messageIds: string[]) => void }
   /** How the builds of this computer go: the other ones are told. */
   rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
   announce: (projectId: string, change: SpecChange) => void
@@ -160,7 +160,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
           sources: names => [
             spendOf(projectId),
             createMissionFiles({
-              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken,
+              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
               // A mission is of the app, not of the project that is open.
@@ -175,7 +175,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         return project ? { name: project.name, repositories: getProjectRepositories(project).map(({ id, name, path: folder, isPrimary }) => ({ id, name, remote: remoteOf(folder), primary: isPrimary })) } : null
       },
       at: folder => { const key = repositoryPathKey(canonicalRepositoryPath(folder)); return registry.listProjects().find(project => repositoryPathKey(canonicalRepositoryPath(project.path)) === key)?.id ?? null },
-      remoteOf,
+      // What is remembered of a folder may be from before its repository was in it.
+      remoteOf: folder => { remotes.delete(folder); return remoteOf(folder) },
       clone: clearingCutClones(settings, clone),
       register: async (folder, name, others, quiet) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}), ...(quiet ? { quiet } : {}) })).project as { id: string }).id),
     },

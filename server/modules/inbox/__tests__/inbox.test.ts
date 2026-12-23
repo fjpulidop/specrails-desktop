@@ -144,6 +144,26 @@ describe('inbox projection: Specs', () => {
   })
 })
 
+describe('inbox projection: what another computer builds', () => {
+  it('asks nothing here, and asks again once it is of this one', () => {
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(name => spec(name, 'alone')) as [number, number, number, number], live = spec('live', 'live')
+    for (const id of [a, d]) changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(env, live, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Payments', specs: [c], state: 'held', heldReason: 'The machine has no room for another build.', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const asked = (...away: Array<number | string>) => {
+      env = { ...env, ownership: { elsewhere: (item: { spec: number } | { chain: string }) => away.includes('spec' in item ? item.spec : item.chain) ? 'Tower' : null } as never }
+      return specItems().map(item => `${item.kind} ${item.subjectId}`).sort()
+    }
+    const all = [`amendment ${live}`, 'chain K1', 'chain K2', `stopped ${a}`, `stopped ${d}`].sort()
+    expect(asked()).toEqual(all)
+    // The chain is of here, and what it waits for is stopped there.
+    expect(asked(a, live)).toEqual(['chain K2', `stopped ${d}`])
+    expect(asked(a, 'K1', 'K2')).toEqual([`amendment ${live}`, `stopped ${d}`])
+    expect(asked()).toEqual(all)
+  })
+})
+
 describe('inbox projection: jira', () => {
   it('lists dead outbox ops and carries the retry subject', () => {
     const id = enqueueOutbox(db, { jiraIssueId: '10001', opType: 'transition', idempotencyKey: 'k1', payload: {} })

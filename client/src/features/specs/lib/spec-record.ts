@@ -31,8 +31,8 @@ export interface SpecRules {
 export type SpecRuleName = keyof SpecRules
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
-/** `prClosed`: its pull request was closed without being merged. */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed'; reason: string; at: string }
+/** `prClosed`: its pull request was closed without being merged. `missionElsewhere`, `missionArchived`: nobody can go on in the mission that builds it. */
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
 export interface SpecRecord {
@@ -87,7 +87,7 @@ export interface VerificationCheck { criterion?: string; kind: 'check' | 'propos
 interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
 
 export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
 /** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
 /** The step of its plan the agent of a Spec is on. */

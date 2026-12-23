@@ -61,7 +61,7 @@ function app({ on = true, warm = true } = {}) {
   if (warm) registry.loadAll()
   let service: CloudProfiles | null = null
   if (on) {
-    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) } }, rails: { conversation: () => undefined, delivering: () => false }, announce: () => {}, working: id => working.get(id) ?? null })
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) }, late: (id, messages) => { moved.push(['late', id, messages.join()]) } }, rails: { conversation: () => undefined, delivering: () => false }, announce: () => {}, working: id => working.get(id) ?? null })
     bindProjectOwnership(cloud.ownership)
     registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
   }
@@ -104,6 +104,23 @@ async function signIn({ http, cloud }: App): Promise<void> {
   const { url } = (await request(http).post('/api/cloud/sign-in')).body as { url: string }, { state, code } = server.signIn(url)
   expect((await request(http).get('/api/cloud/callback').query({ state, code })).text).toContain('Has entrado')
   expect(cloud.view().session).toBe('in')
+}
+/** A GitHub that is a folder of the test, with the real Git, and the app's own routes over it. */
+function realGit(here: App) {
+  const git = (folder: string, ...args: string[]) => execFileSync('git', ['-C', folder, '-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' })
+  const origin = path.join(home, 'origin'); fs.mkdirSync(origin); git(origin, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(origin, 'README.md'), 'Hello'); git(origin, 'add', '.'); git(origin, 'commit', '-qm', 'First')
+  const copy = (folder: string, name: string): void => { git(home, 'clone', '-q', origin, folder); git(folder, 'remote', 'set-url', 'origin', `https://github.com/acme/${name}.git`) }
+  const cloned: string[] = [], quiet: unknown[] = []
+  asked.mockImplementation(async (input, init) => {
+    const [, route] = /^http:\/\/127\.0\.0\.1:4200\/api(.*)$/.exec(String(input)) ?? []
+    if (!route) return server.fetch(input, init)
+    const body = JSON.parse(String(init!.body)) as { url: string; destination: string; path: string; name: string; quiet?: boolean }
+    if (route === '/projects') quiet.push(body.quiet)
+    if (route === '/projects') return Response.json({ project: here.registry.addProject({ id: body.name, slug: body.name, name: body.name, path: body.path }).project })
+    cloned.push(body.url); copy(body.destination, path.basename(body.url))
+    return Response.json({ path: body.destination })
+  })
+  return { copy, cloned, quiet }
 }
 /** The shop in a profile, and another computer that opened it from there. */
 async function shared(here: App): Promise<{ pc: TestComputer; profile: string; cloudId: string; pcProject: string }> {
@@ -149,7 +166,7 @@ describe('switched off, as it is unless somebody turns it on', () => {
     expect(source.split('setUpCloudProfiles(').length - 1).toBe(1)
     const behind = /\n {2}if \(isCloudProfilesEnabled\(\)\) \{\n([\s\S]*?)\n {2}\}\n/.exec(source)![1]!
     // Who may build each Spec is known before the supervisor starts, and rounds begin once every project is loaded.
-    for (const part of ['setUpCloudProfiles(', 'bindProjectOwnership(', 'onProjectRemoved(', 'whenWarm().then(() => cloudProfiles.start())']) expect(behind).toContain(part)
+    for (const part of ['setUpCloudProfiles(', 'bindProjectOwnership(', 'onProjectRemoved(', 'whenWarm().then(() => cloudProfiles.start())', 'holdRestoredWaits(cloudProfiles.isShared, inStep)']) expect(behind).toContain(part)
     expect(source.indexOf(behind)).toBeLessThan(source.indexOf('startRailSupervisor(railPorts'))
     expect(source.indexOf("app.get('/api/cloud/callback', requireLoopback")).toBeLessThan(source.indexOf("\napp.use('/api', requireAuth)"))
   })
@@ -187,6 +204,8 @@ describe('switched on', () => {
     working.delete(id); await here.cloud.sync(); await pc.cloud.sync(); said = []
     pc.missions.say(id, 'from-the-pc', 'And from here', { created_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await new Promise(done => setImmediate(done))
     expect(missionsOf(db).said(id)).toEqual(['It is slow', 'And from here'])
+    // Its agent has a session here that knows nothing of it.
+    expect(moved).toEqual([['late', id, 'from-the-pc']])
     expect(said.filter(({ type }) => type.startsWith('agent_conversation'))).toEqual([{ type: 'agent_conversation_changed', conversationId: id, timestamp: expect.any(String) }])
   })
   it('a mission is not put away from another computer while a Spec is being built in it here, nor from here while one is there', async () => {
@@ -272,6 +291,22 @@ describe('switched on', () => {
     await again.cloud.sync()
     expect([getAgentConversation(again.registry.desktopDb, mission)!.elsewhere, moved]).toEqual([undefined, [['taken', mission, null]]])
   })
+  it('when its first round has ended it is known who went on with a mission while the app was closed, or that nobody can be asked', async () => {
+    const first = app(), { pc } = await shared(first)
+    const mission = createAgentConversation(first.registry.desktopDb, { provider: 'claude', pinnedProjectId: 'shop' }).id
+    await first.cloud.sync(); await pc.cloud.sync(); await first.close()
+    await pc.cloud.continueMission(mission); await pc.cloud.sync()
+    asked.mockImplementation(async () => { throw new TypeError('fetch failed') })
+    const offline = app()
+    // Known before its first round: a wait of one of its missions is held from the start.
+    expect(offline.cloud.isShared('shop')).toBe(true)
+    await offline.cloud.start()
+    expect([homeOf(offline.registry, mission), moved]).toEqual([null, []])
+    await offline.close()
+    asked.mockImplementation((input, init) => server.fetch(input, init))
+    const again = app(); await again.cloud.start()
+    expect([homeOf(again.registry, mission), moved]).toEqual(['PC', [['lost', mission, 'PC']]])
+  })
   it('a mission of another computer whose project is removed from this one is of here', async () => {
     const here = app(); await shared(here)
     const { desktopDb } = here.registry, mission = createAgentConversation(desktopDb, { provider: 'claude', pinnedProjectId: 'shop' }).id
@@ -303,21 +338,9 @@ describe('switched on', () => {
     for (const name of ['api', 'notes']) { pc.addProject(name); await pc.cloud.share(name, profile) }
     pc.projects.get('notes')!.set('settings', { settings: { worktreeEnvPassthrough: ['NOTES_TOKEN'] } })
     await pc.cloud.sync(); await here.cloud.sync()
-    const git = (folder: string, ...args: string[]) => execFileSync('git', ['-C', folder, '-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' })
-    // Where they are cloned from, and one that the person had already cloned by hand under another name.
-    const origin = path.join(home, 'origin'); fs.mkdirSync(origin); git(origin, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(origin, 'README.md'), 'Hello'); git(origin, 'add', '.'); git(origin, 'commit', '-qm', 'First')
-    const copy = (folder: string, name: string): void => { git(home, 'clone', '-q', origin, folder); git(folder, 'remote', 'set-url', 'origin', `https://github.com/acme/${name}.git`) }
+    const { copy, cloned, quiet } = realGit(here)
+    // One that the person had already cloned by hand under another name.
     fs.mkdirSync(code); copy(path.join(code, 'my-notes'), 'notes'); fs.mkdirSync(path.join(code, 'api'))
-    const cloned: string[] = [], quiet: unknown[] = []
-    asked.mockImplementation(async (input, init) => {
-      const [, route] = /^http:\/\/127\.0\.0\.1:4200\/api(.*)$/.exec(String(input)) ?? []
-      if (!route) return server.fetch(input, init)
-      const body = JSON.parse(String(init!.body)) as { url: string; destination: string; path: string; name: string; quiet?: boolean }
-      if (route === '/projects') quiet.push(body.quiet)
-      if (route === '/projects') return Response.json({ project: here.registry.addProject({ id: body.name, slug: body.name, name: body.name, path: body.path }).project })
-      cloned.push(body.url); copy(body.destination, path.basename(body.url))
-      return Response.json({ path: body.destination })
-    })
     expect((await request(here.http).post(`/api/cloud/profiles/${profile}/open`).send({ folder: code })).status).toBe(200)
     await vi.waitFor(() => expect(here.cloud.view().opening!.running).toBe(false), { timeout: 10_000 })
     expect(here.cloud.view().opening!.items.map(({ name, state }) => [name, state]).sort()).toEqual([['api', 'opened'], ['notes', 'opened']])
@@ -328,6 +351,28 @@ describe('switched on', () => {
     // What this computer lacks is told by name.
     const missing = (await request(here.http).get(`/api/cloud/profiles/${profile}/missing`)).body.missing as MissingView
     expect(missing).toMatchObject({ tools: [{ id: 'gh', why: 'signed_out' }], providers: [{ id: 'claude', name: 'Claude Code', why: 'not_installed' }], projects: [{ projectId: 'notes', name: 'notes', variables: ['NOTES_TOKEN'], repositories: [] }] })
+  })
+
+  it('does not put a copy in the place of a project whose folder is gone, which would make it that one', async () => {
+    const here = app(), { pc, profile } = await shared(here), work = path.join(home, 'work'), { copy, cloned } = realGit(here)
+    pc.addProject('api'); await pc.cloud.share('api', profile); await here.cloud.sync()
+    copy(path.join(work, 'api'), 'api'); here.registry.addProject({ id: 'old-api', slug: 'old-api', name: 'old-api', path: path.join(work, 'api') }); addSpec(here, 'old-api', 7)
+    fs.rmSync(path.join(work, 'api'), { recursive: true, force: true })
+    await request(here.http).post(`/api/cloud/profiles/${profile}/open`).send({ folder: work })
+    await vi.waitFor(() => expect(here.cloud.view().opening!.running).toBe(false), { timeout: 10_000 })
+    expect(here.cloud.view().opening!.items).toEqual([expect.objectContaining({ name: 'api', state: 'opened', projectId: 'api' })])
+    expect([cloned, fs.readdirSync(work)]).toEqual([['https://github.com/acme/api'], ['api-2']])
+    await here.cloud.sync(); await pc.cloud.sync()
+    expect(pc.projects.get('api')!.names()).not.toContain('spec/7')
+  })
+  it('looks again at a folder that had no repository a moment ago', async () => {
+    const here = app(), { pc, profile } = await shared(here), folder = path.join(home, 'work', 'api'), { copy } = realGit(here)
+    pc.addProject('api'); const id = await pc.cloud.share('api', profile); await here.cloud.sync()
+    const opened = async () => { const { status, body } = await request(here.http).post(`/api/cloud/projects/${id}/open`).send({ path: folder }); return [status, body.error ?? body.projectId] }
+    expect(await opened()).toEqual([409, 'other_repository'])
+    // The person clones it by hand and tries again.
+    copy(folder, 'api')
+    expect(await opened()).toEqual([200, 'api'])
   })
 
   it('adds what was spent on another computer to the analytics, and tells it what was spent here', async () => {

@@ -33,9 +33,18 @@ describe('the folder for the copies', () => {
     for (const [folder, why] of [['code', /whole path/], [at('no', 'such'), /does not exist/], [at('file'), /not a folder/], [at('file', 'inside'), /not a folder|does not exist/]] as const) expect(() => folders.check(folder)).toThrow(why)
   })
   it('is never one of the system', () => {
-    const outside = createCloneFolders(folder => folder !== root)
-    expect(() => outside.check(root)).toThrow(/system/)
+    fs.mkdirSync(at('system'))
+    const outside = createCloneFolders(folder => folder !== at('system') && !folder.startsWith(at('system') + path.sep))
+    for (const folder of [at('system'), at('system', 'new')]) expect(() => outside.check(folder)).toThrow(/system/)
     expect(outside.check(at('new'))).toBe(at('new'))
+  })
+  it('may be the root of a drive: no project goes there, and each copy has its own folder in it', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    const safe = (...parts: string[]): boolean => isPathSafe(path.win32.join(...parts))
+    expect([safe('D:\\'), safe('D:\\', 'shop'), safe('C:\\Windows', 'shop'), safe('C:\\Program Files', 'shop')]).toEqual([false, true, false, false])
+    vi.restoreAllMocks()
+    // As that one: the folder itself is refused, and what is in it is not.
+    expect(createCloneFolders(folder => folder !== root).check(root)).toBe(root)
   })
   it.skipIf(process.platform === 'win32')('is read where a link leads, and has to be writable', () => {
     fs.mkdirSync(at('real')); fs.symlinkSync(at('real'), at('link'))
@@ -57,9 +66,12 @@ describe('the folder for the copies', () => {
     expect(await folders.repositories(at('nowhere'))).toEqual([])
   })
   it('gives a name that nothing has', () => {
-    expect(folders.free(root, 'shop')).toBe(at('shop'))
+    const nobody = (): boolean => false
+    expect(folders.free(root, 'shop', nobody)).toBe(at('shop'))
     fs.mkdirSync(at('shop')); fs.writeFileSync(at('shop-2'), '')
-    expect(folders.free(root, 'shop')).toBe(at('shop-3'))
+    expect(folders.free(root, 'shop', nobody)).toBe(at('shop-3'))
+    // Of a project of this computer whose folder is gone: what is put there would be that project.
+    expect(folders.free(root, 'shop', place => place === at('shop-3'))).toBe(at('shop-4'))
   })
 })
 
@@ -93,10 +105,10 @@ describe('a clone that was cut', () => {
   })
   it('is gone soon after the app starts again, so the next one has its own name', async () => {
     await cut(begun)
-    expect(createCloneFolders(() => true).free(root, 'shop')).toBe(at('shop-2'))
+    expect(createCloneFolders(() => true).free(root, 'shop', () => false)).toBe(at('shop-2'))
     clearingCutClones(settings, async (_remote, folder) => folder)
     await vi.waitFor(() => expect(kept.get('cloud_cloning')).toBe('[]'))
-    expect(createCloneFolders(() => true).free(root, 'shop')).toBe(at('shop'))
+    expect(createCloneFolders(() => true).free(root, 'shop', () => false)).toBe(at('shop'))
   })
   it('is not removed when it had finished after all, or when somebody has put anything else there', async () => {
     await cut(() => { repository('shop', `https://${REMOTE}.git`) })

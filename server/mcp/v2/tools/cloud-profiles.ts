@@ -200,9 +200,20 @@ function folderOf(ctx: V2CallContext, args: Args): string {
 /** What opening it would do. With nothing that this app can do by itself, that is said instead of asked. */
 async function wholeProfile(ctx: V2CallContext, args: Args): Promise<{ which: ProfileView; plan: OpeningPlan }> {
   const which = profile(ctx, await signedIn(ctx), args, true), plan = (await send(ctx, 'POST', `/profiles/${enc(which.id)}/open/plan`, { folder: folderOf(ctx, args) })).plan as OpeningPlan
-  if (plan.items.every((item) => item.how === 'manual')) throw new V2ToolError('conflict', ctx.v2.t(plan.items.length ? 'cloud.error.all_by_hand' : 'cloud.error.all_open', { profile: cloudName(which.name, which.id), projects: names(plan.items) }))
+  if (plan.items.every((item) => item.how === 'manual')) {
+    const { doubts, byHand } = forPerson(plan), profile = cloudName(which.name, which.id)
+    throw new V2ToolError('conflict', [...(byHand.length || !doubts.length ? [ctx.v2.t(byHand.length ? 'cloud.error.all_by_hand' : 'cloud.error.all_open', { profile, projects: names(byHand) })] : []), ...(doubts.length ? [ctx.v2.t('cloud.error.in_doubt', { projects: withCandidates(doubts) })] : [])].join(' '))
+  }
   return { which, plan }
 }
+/** What this app leaves to the person: the ones that may be a project of this computer already, and the ones it cannot clone. */
+function forPerson({ items }: OpeningPlan): { doubts: OpeningPlan['items']; byHand: OpeningPlan['items'] } {
+  const manual = items.filter((item) => item.how === 'manual')
+  return { doubts: manual.filter((item) => item.candidates?.length), byHand: manual.filter((item) => !item.candidates?.length) }
+}
+const candidatesOf = ({ candidates = [] }: { candidates?: string[] }): string => candidates.slice(0, 10).map((name) => cloudName(name, '?')).join(', ')
+/** Each one with the projects of this computer that may be it. */
+const withCandidates = (items: OpeningPlan['items']): string => [...items.slice(0, 10).map((item) => `${cloudName(item.name, item.id)}: ${candidatesOf(item)}`), ...(items.length > 10 ? [`+${items.length - 10}`] : [])].join('; ')
 /** The first ones by their name, and how many more there are. */
 const names = (items: ReadonlyArray<{ id: string; name: string }>): string => [...items.slice(0, 10).map((item) => cloudName(item.name, item.id)), ...(items.length > 10 ? [`+${items.length - 10}`] : [])].join(', ')
 
@@ -216,13 +227,13 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
 }
 
-interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string }
+interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null }
 /** A mission, and the computer that has it when it is not this one. */
 async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMission> {
-  await signedIn(ctx)
+  const { computers } = await signedIn(ctx)
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
-  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer') }
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -331,6 +342,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'unchained') return t('cloud.notice.unchained', { spec: notice.spec, chain: notice.chain })
   if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: whyNot(ctx, notice.why, notice.detail) })
   if (notice.code === 'missions_out') return t(notice.why === 'full' ? 'cloud.notice.missions_full' : 'cloud.notice.mission_too_large', { name: cloudName(notice.name, '?') })
+  if (notice.code === 'travels_more') return t('cloud.notice.travels_more')
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 
@@ -371,7 +383,7 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
     // The ones that are done are only counted: they are in `projects`.
     ...(cloud.opening ? { openingProfile: {
       profile: profileName(cloud, cloud.opening.profileId), folder: cloud.opening.folder, status: cloud.opening.running ? 'running' : 'ended', opened: cloud.opening.items.filter(isOpened).length,
-      ...some('projects', cloud.opening.items.filter((item) => !isOpened(item)), (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), state: item.state, ...(item.why ? { reason: whyNot(ctx, item.why, item.detail ?? '') } : {}) }), detail ? 50 : 10),
+      ...some('projects', cloud.opening.items.filter((item) => !isOpened(item)), (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), state: item.state, ...(item.why ? { reason: whyNot(ctx, item.why, item.detail ?? '') } : item.candidates?.length ? { reason: t('cloud.error.in_doubt', { projects: candidatesOf(item) }) } : {}) }), detail ? 50 : 10),
     } } : {}),
     ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt), ...progressLine({ progress: item.progress, ...goneSince(ctx, item.computer.lastSeenAt) }) }) }), detail ? 50 : 15),
     ...some('conflicts', cloud.conflicts, (item) => ({ id: item.id, about: conflictTitle(ctx, item), project: projectRef(item.projectId), path: pathOf(item, '.'), at: minute(item.at), inForce: { from: from(ctx, item.inForce), value: value(item.kept) }, ...(item.canChoose ? {} : { onlyRead: true }), other: { from: from(ctx, item.inForce === 'here' ? 'cloud' : 'here'), value: value(otherOf(item)) } }), detail ? 20 : 4),
@@ -517,9 +529,9 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said('path' in how ? 'open_path' : 'open_clone', { ...params, path: 'path' in how ? how.path : how.destination }, [project.id, how])
   }
   if (op === 'open_all') {
-    const { which, plan } = await wholeProfile(ctx, args), of = (how: OpeningPlan['items'][number]['how']) => plan.items.filter((item) => item.how === how)
-    const [clones, links, manual] = [of('clone'), of('link'), of('manual')], also = (key: string, items: typeof clones): string[] => items.length ? [t(`cloud.effect.${key}`, { count: items.length, projects: names(items), folder: plan.folder })] : []
-    return { effect: [t('cloud.effect.open_all', { profile: cloudName(which.name, which.id) }), ...also('open_all_clone', clones), ...also('open_all_link', links), ...also('open_all_manual', manual)].join(' '), refs: [], version: tag([op, which.id, plan]) }
+    const { which, plan } = await wholeProfile(ctx, args), of = (how: OpeningPlan['items'][number]['how']) => plan.items.filter((item) => item.how === how), { doubts, byHand } = forPerson(plan)
+    const also = (key: string, items: OpeningPlan['items'], projects = names(items)): string[] => items.length ? [t(`cloud.effect.${key}`, { count: items.length, projects, folder: plan.folder })] : []
+    return { effect: [t('cloud.effect.open_all', { profile: cloudName(which.name, which.id) }), ...also('open_all_clone', of('clone')), ...also('open_all_link', of('link')), ...also('open_all_doubt', doubts, withCandidates(doubts)), ...also('open_all_manual', byHand)].join(' '), refs: [], version: tag([op, which.id, plan]) }
   }
   if (op === 'leave') {
     const { row, project } = sharedProject(ctx, await signedIn(ctx), args)
@@ -538,10 +550,11 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said('take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
   }
   if (op === 'continue_mission') {
-    const { id, ref, title, there, computer } = await missionNamed(ctx, args), since = there?.workingSince
+    const { id, ref, title, there, computer, lastSeenAt } = await missionNamed(ctx, args), since = there?.workingSince
     const comes = there && !there.coming ? (await send(ctx, 'GET', `/missions/${enc(id)}/continue`)).comes as ComesWithMission[] : []
     const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
-    const working = [since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
+    // Of one that is not seen nobody knows whether its agent still works: it is asked all the same, with when it was last seen.
+    const working = [there?.gone ? goneSince(ctx, lastSeenAt).gone ?? '' : since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
     // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
     return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
   }
@@ -758,7 +771,7 @@ export const profilesAction: V2ActionDef = {
   tier: (args) => policyOf(args).tier,
   confirm: (args) => policyOf(args).confirm,
   ownYes: (ctx, args) => policyOf(args).own ? ctx.v2.t(opOf(args) === 'take_over' ? 'cloud.where.take_over' : 'cloud.where.profiles') : null,
-  doc: 'Cloud profiles: named groups of projects whose Specs, chains and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
+  doc: 'Cloud profiles: named groups of projects whose Specs, chains, missions and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
     + 'list (default; session, computers, profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in, a clone or the next project of open_all); '
     + 'use (options.profile: id or name, local or all: what the app shows); sync (now); create (name); rename (options.profile, name); delete (options.profile; its projects stay on every computer as local ones); '
     + 'share (project, options.profile); open (options.cloudProject from notOpened, and one of project: an own one, path: its folder, options.destination: a new folder to clone into); '

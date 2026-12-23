@@ -2,8 +2,8 @@ import type { NextFunction, Request, Response } from 'express'
 import type { DbInstance } from '../../../db'
 import { elsewhereText, MISSION_ELSEWHERE, missionHome, type MissionElsewhere } from '../../agents/runtime/mission-home'
 
-/** What is done from any computer with a mission that another one has: none of it says anything in it. A branch is a new mission, of this computer. */
-const ANYWHERE: ReadonlySet<string> = new Set(['POST /archive', 'POST /unarchive', 'POST /branch', 'POST /restore', 'DELETE /'])
+/** What is done from any computer with a mission that another one has: none of it says anything in it. A branch is a new mission, of this computer, and stopping it ends what still runs of it here (its route refuses it when nothing does). */
+const ANYWHERE: ReadonlySet<string> = new Set(['POST /abort', 'POST /archive', 'POST /unarchive', 'POST /branch', 'POST /restore', 'DELETE /'])
 const ANYWHERE_FIELDS: ReadonlySet<string> = new Set(['title', 'favorite'])
 
 /** `coming`: it is on its way to this computer, so it is enough to wait. */

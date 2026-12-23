@@ -222,13 +222,17 @@ export interface ConflictView {
 }
 /**
  * One of the projects of a profile that is being opened whole.
- * - `manual`: this app cannot clone it (it has no remote, or it is not on GitHub): the person opens its folder.
+ * - `manual`: this app cannot clone it (it has no remote, or it is not on GitHub): the person opens its folder. With `candidates`, projects
+ *   of this computer come from the same repository and nothing says whether one of them is this one (their names): only the person knows.
  * - `failed`: `why` and `detail` are the ones of opening it alone.
  */
-export interface OpeningItem { /** In the cloud. */ id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
+export interface OpeningItem { /** In the cloud. */ id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string; candidates?: string[] }
 export interface OpeningView { profileId: string; /** The folder where each copy gets its own. */ folder: string; running: boolean; items: OpeningItem[] }
-/** What opening a whole profile would do with each project that is not open here. Nothing is touched to know it. `manual`: only the person can bring its repository. */
-export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
+/**
+ * What opening a whole profile would do with each project that is not open here. Nothing is touched to know it. `link`: this computer has a
+ * project of that repository with that name, or a folder with its repository. `manual` and `candidates`: as in `OpeningItem`.
+ */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual'; candidates?: string[] }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** Programs every project needs (`git`, `gh`…), by their id in the setup prerequisites. */
@@ -275,7 +279,7 @@ export interface CloudView {
   active: string
   /** Which profile each project of this computer is in. A project not listed is local. */
   projects: CloudProjectView[]
-  /** All the projects of a profile are being opened here, or were a moment ago, until the person closes it. */
+  /** All the projects of a profile are being opened here, or were a moment ago, until the person closes it or, with all of them open, the profile has another one. */
   opening: OpeningView | null
   builds: BuildView[]
   conflicts: ConflictView[]
@@ -289,11 +293,13 @@ export interface CloudView {
  * - `settings`: they met the ones of the cloud for the first time, and these gave way (their names). `projectId` is empty for the app's own.
  * - `not_cloned`: the project was cloned here without these of its other repositories, which could not be.
  * - `unchained`: a Spec that was put in a chain here is already in another one, put there by another computer.
- * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes). `why` and
- *   `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
+ * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes), or had
+ *   closed the list it was in. `why` and `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
  * - `missions_out`: missions of this computer are not going up. `full`: the missions of a profile (`name`) have taken all their room, and the
  *   ones where nothing was said for longest stay out; `projectId` is empty. `too_large`: one of them (`name`) does not fit in a record.
  *   Everything else goes on as usual, so it is told once and it is not a problem of the profile.
+ * - `travels_more`: the projects were shared when a Specrails said that missions and spending stay on their computer, and now they travel.
+ *   Told once, before anything of it goes up. `projectId` is empty.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -303,7 +309,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
-  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
+  | { code: 'travels_more' })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
@@ -349,7 +356,7 @@ export interface ComesWithMission {
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can |
  * | `GET /missions/:id/continue` | | `{ comes: ComesWithMission[] }`: what that would bring besides the mission, as this computer knows it, for the person to know first |
  * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here |
- * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
+ * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned, when there is no doubt that it is that one |
  * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
  * | `GET /profiles/:id/missing` | `?again=1` | `{ missing: MissingView }`, with names of variables and never their values. `again`: nothing remembered is used |

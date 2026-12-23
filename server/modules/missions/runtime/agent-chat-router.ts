@@ -47,7 +47,7 @@ import { missionLiveElsewhere } from '../../agents/runtime/mission-home'
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
-import { missionElsewhereGate } from './mission-elsewhere-gate'
+import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
@@ -1098,7 +1098,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   })
 
   router.post('/conversations/:id/abort', (req: Request, res: Response) => {
-    const aborted = manager.abort(String(req.params.id))
+    const id = String(req.params.id), aborted = manager.abort(id)
+    // Nothing of it was running here: whoever wants it to stop has to know who has it.
+    const elsewhere = aborted ? undefined : getAgentConversation(desktopDb, id)?.elsewhere
+    if (elsewhere) { res.status(409).json(elsewhereRefusal(elsewhere)); return }
     res.json({ aborted })
   })
 

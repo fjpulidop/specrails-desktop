@@ -432,6 +432,24 @@ describe('putting a project in the cloud', () => {
     await pc.cloud.leave(id); pc.addProject('beta')
     expect([sync(pc).problem?.code, await pc.cloud.share('beta', profile), onPc.documents.size]).toEqual(['local', id, 0])
   })
+  it('is never put together with another project of the same repository', async () => {
+    const { profile } = await twoComputers(), remote = 'github.com/acme/all', named = (computer: TestComputer): Array<[string, string | null]> => computer.cloud.view().projects.filter(({ name }) => name !== 'atlas').map(({ name, projectId }) => [name, projectId])
+    mac.addProject('ops', remote).set('spec/1', spec(1, 'Of ops')); await mac.cloud.share('ops', profile)
+    await settle(mac, pc)
+    const web = pc.addProject('web', remote); web.set('spec/1', spec(1, 'Of the web'))
+    await pc.cloud.share('web', profile); await settle(pc, mac)
+    expect([named(pc).sort(), [...web.documents.keys()], title(web, 1)]).toEqual([[['ops', null], ['web', 'web']], ['spec/1'], 'Of the web'])
+    // The same one, by its name, whatever else there is of that repository.
+    pc.addProject('ops', remote).set('spec/2', spec(2, 'Of the ops of the PC')); await pc.cloud.share('ops', profile); await settle(pc, mac)
+    expect([named(pc).sort(), title(mac.projects.get('ops')!, 2), title(pc.projects.get('ops')!, 1)]).toEqual([[['ops', 'ops'], ['web', 'web']], 'Of the ops of the PC', 'Of ops'])
+  })
+  it('is two when two computers put two projects of a repository there at the same moment', async () => {
+    const { profile } = await twoComputers(), remote = 'github.com/acme/all'
+    mac.addProject('ops', remote); pc.addProject('web', remote)
+    const [ops, web] = await Promise.all([mac.cloud.share('ops', profile), pc.cloud.share('web', profile)])
+    await settle(mac, pc)
+    expect([ops === web, mac.cloud.view().projects.map(({ name }) => name).sort()]).toEqual([false, ['atlas', 'ops', 'web']])
+  })
   it('is one project when two computers do it at the same moment, and another one after taking it out', async () => {
     const { profile } = await twoComputers(), one = spec(1, 'One')
     const [onMac, onPc] = [mac, pc].map(computer => { const project = computer.addProject('beta'); project.set('spec/1', one); return project }) as [MemoryProject, MemoryProject]

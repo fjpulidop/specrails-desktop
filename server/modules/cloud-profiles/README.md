@@ -113,8 +113,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
   cut in between leaves it on one computer: the rounds finish what the cloud accepted, or still accepts (`settleMissions`),
   and what never got there is given up in the round that finds that the cloud has moved on, before anything is published
-  (`giveUpOnTheWay`). The person asks again if they still want it. The computer that loses it finds out in its next round. What it said until then is not lost: the
-  messages of both are kept.
+  (`giveUpOnTheWay`). The person asks again if they still want it. The computer that loses it finds out in its next round. What
+  it said until then is not lost: the messages of both are kept, and those that arrive when the mission already goes on here are
+  told to its agent (`late`).
 - **A Spec and its mission** go together as far as they can. `SpecDocument.mission` is the conversation of the Spec, linked
   on each computer once both are there. Whoever takes a Spec or a chain over continues its missions too, and whoever starts
   a Spec, the one of that Spec, unless the other computer builds something else in it, its agent is working in it (as far as
@@ -130,10 +131,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   its conversation (`specProgress` of `harness`), and the part changes only when something happens: a turn starts or
   ends, the step of the plan moves, it waits, it delivers. It says since when its agent works, never for how long, so
   the clock publishes nothing. `index.ts` asks for a round when one of those happens, at most every 4 s for a project
-  (`paced`). Whoever loses the turn leaves its part as it was published; a part of somebody this computer was in
-  the account before is this computer's. The others read it through `SpecOwnership.told`, and the window through
-  `CloudView.builds`; the windows are told that one Spec changed, not the board. A computer that has not been seen
-  for `GONE_AFTER_MS` counts for what it did, not for what it was doing.
+  (`paced`). Whoever loses the turn leaves its part as it was published, and with the turn back it is its to tell again,
+  also before the Spec is started here; a part of somebody this computer was in the account before is this computer's.
+  Whether it has the turn is asked of what is stored (`hasTurn`), never of `ownership`, which reads the files. The others
+  read it through `SpecOwnership.told`, and the window through `CloudView.builds`; the windows are told that one Spec
+  changed, not the board.
+- **Whose work goes on.** A computer that has not been seen for `GONE_AFTER_MS`, that is not in the account any more, or
+  that nobody has been asked about yet since the app started counts for what it did, not for what it was doing (one
+  `isGone` for Specs, chains and missions). When each one was seen is told by the server's clock and compared with this
+  one's: the session corrects it by what the server says of this very computer, when they are over two minutes apart.
+- **A computer that stops taking part says so first**: what it did stays told, a rail of its own waits for a connection,
+  and none of its missions has an agent working. Signing out, the last round says it (`isLeaving`). In a project that
+  is not open here any more (left, or removed) what is stored is put so and goes up from there (`atRest`), also without a
+  connection at that moment. The turns stay with it: whoever goes on with it takes it over.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.
@@ -145,13 +155,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   the repository. Of another server the person clones it and opens its folder. A secondary repository that cannot
   be cloned does not stop the project from opening: a notice says which (`not_cloned`).
 - **Opening a whole profile** goes through its projects that are not here, one at a time and without anybody
-  waiting: what this computer already has (one of its projects, or a folder directly in the chosen one) is linked,
-  what is on GitHub is cloned under a free name, and the rest is `manual`. Each one is opened as when it is opened alone,
+  waiting: what this computer already has is linked, what is on GitHub is cloned under a free name, and the rest is `manual`.
+  Nobody says which project is which, so one of this computer is linked only when there is no doubt: same repository and same
+  name (in either case of letters), and nothing else like that here or in the cloud. A repository may have several projects, so
+  its only project here may still be another one: then it is `manual` with `candidates`, their names, and the person says.
+  Putting a project of this computer in a profile follows the same rule: with a doubt it goes there as another project.
+  Without any of them, a folder directly in the chosen one that has the repository is opened as a new project: never the main
+  folder of a project of this computer, not even one that is not there any more, and each folder for one repository only.
+  Each one is opened as when it is opened alone,
   so a failure is of that one. Without a session or a connection it stops, and asked again it goes on with what is not
   open. Closing the list finishes the one it is with. Only one profile is opened at a time (`opening`). The list
   (`CloudView.opening`) changes with the state of a project, never with the percentage of a clone, and lives as long as
-  the app: after a restart what was opened stays open and the rest is not here. These projects are registered `quiet`:
-  no window goes to them.
+  the app: after a restart what was opened stays open and the rest is not here. One that ended with everything open is over
+  as soon as the profile has another project. These projects are registered `quiet`: no window goes to them.
 - **A clone that was cut** (the app was killed) would leave half a folder in the way. Where one is being made is written
   down first (`cloud_cloning`), and what is still half there is removed when the app starts again: only a folder that
   this app made and that has no index yet, which Git writes last.
@@ -170,6 +186,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   that computer is updated. The first version took everything under `project/` for something that it knew, so the kinds that
   came later have their names apart (`mission/<project>/…`, `spend/<project>/…`), here and in the cloud. A new kind goes in
   `APART` of the [contract](domain/contract.ts) too.
+  When something that the person was told that stays here begins to travel, who already shares a project is told once, before
+  it goes up (`travels_more`).
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
@@ -235,7 +253,7 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
   (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
-  when whoever asked is no longer there for the answer (`not_opened`).
+  when whoever asked is no longer there for the answer, or closed the list it was in (`not_opened`).
 - What nobody foresaw is answered `server`, with its message only in the log.
 - Identities are never written in a log. There is a recovery code only when whoever asked for it says it is
   kept (`POST /recovery/kept`): until then the same one is given again, also after a restart, and leaving the

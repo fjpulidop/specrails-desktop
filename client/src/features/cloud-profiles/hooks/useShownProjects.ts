@@ -48,7 +48,7 @@ export function useProjectFollowsProfile(): void {
     // Signed out there was no profile to show: the one that is back is the one of before, and nobody chose it now.
     const cameBack = session === 'in' && lastSession.current !== null && lastSession.current !== 'in'
     lastSession.current = session
-    const choseProfile = last.current !== shown && followed.current !== shown && !cameBack
+    const choseProfile = last.current !== shown && followed.current !== shown && !cameBack, isStart = last.current === null
     if (last.current !== shown) followed.current = null
     last.current = shown
     if (activeProjectId && isProjectShown(shown, inCloud, activeProjectId)) { leftWithout.current = false; return }
@@ -66,6 +66,8 @@ export function useProjectFollowsProfile(): void {
       return () => clearTimeout(timer)
     }
     // Home, with no project, is a place of its own: only a profile that had none is left for the next one's first.
+    // At the start it has to be said, or the app would open the first project of all of them and the profile would follow it.
+    if (isStart && !activeProjectId && shown !== 'all') { setActiveProjectId(null); return }
     if (!choseProfile || (!activeProjectId && !leftWithout.current)) return
     const first = shownProjects(projects, shown, inCloud)[0]?.id ?? null
     leftWithout.current = first === null

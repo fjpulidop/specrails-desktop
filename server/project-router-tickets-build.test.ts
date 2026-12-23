@@ -13,7 +13,7 @@ const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
 import { createProjectRouter } from './project-router'
-import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { setMissionHome } from './modules/agents/runtime/mission-home'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -419,6 +419,22 @@ describe('in a project the person\'s computers share', () => {
     expect([status, body.record.conversationId === stays, conversations()]).toEqual([200, false, before + 1])
     expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: 'Export', provider: 'claude' })
     expect(getAgentConversation(desktopDb, stays)!.elsewhere).toBeDefined()
+  })
+
+  it('launched again with its mission archived, in the trash or gone, it is built in a new one: nobody would answer in that one', async () => {
+    const id = await savedSpec(), first = (await started(id)).body.record.conversationId as string
+    archiveAgentConversation(desktopDb, first)
+    const second = (await started(id, { mode: 'alone', conversationId: first })).body.record.conversationId as string
+    expect(second).not.toBe(first)
+    archiveAgentConversation(desktopDb, second); softDeleteAgentConversation(desktopDb, second)
+    const third = (await started(id)).body.record.conversationId as string
+    expect([first, second]).not.toContain(third)
+    // Deleted for good, nothing is left of it either.
+    deleteAgentConversation(desktopDb, third)
+    expect([first, second, third]).not.toContain((await started(id)).body.record.conversationId)
+    // Restored, the first one is as good as any other.
+    unarchiveAgentConversation(desktopDb, first)
+    expect((await started(id, { mode: 'alone', conversationId: first })).body.record.conversationId).toBe(first)
   })
 
   it('answers a second press with what the first one started: one checkout, one conversation, one go-ahead', async () => {

@@ -71,6 +71,25 @@ describe('a Spec another computer builds', () => {
     expect(line).not.toHaveTextContent('Paused')
   })
 
+  it('of a computer that is not in the account any more says what it did, and that nobody works on it', async () => {
+    const gone = { ...elsewhere({ spec: 7 }), progress: { workedMs: 0, spentUsd: null, turns: 0, step } }
+    gone.computer.lastSeenAt = null
+    cloudStore.apply(building(gone))
+    const usage = { workedMs: 60_000, spentUsd: 0.5, turns: 1, turnLive: true, workingSince: new Date().toISOString(), held: 'no' as const, step, total: { workedMs: 3_720_000, spentUsd: 2, turns: 3 } }
+    let standing = standingOf(specRecord({ state: 'building', mode: 'alone' }), { usage, standing: 'working' })
+    fakeServer(() => standing)
+    render(<><SpecElsewhereMark specId={7} /><SpecPanel projectId="p1" specId={7} /></>)
+    // What the window read before that computer left is not said as what it does now.
+    const line = await screen.findByTestId('spec-panel-progress')
+    expect(line).toHaveTextContent(/^1h 2m\$2\.00$/)
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Paused: no connection')
+    for (const mark of screen.getAllByTestId('built-elsewhere')) expect(mark).toHaveAttribute('title', 'Being built on Office')
+    standing = standingOf(specRecord({ state: 'building', mode: 'live' }), { usage })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Being built')
+    expect(screen.getByTestId('spec-panel-state').dataset.runState ?? screen.getByTestId('spec-panel-state').querySelector('[data-run-state]')?.getAttribute('data-run-state')).toBe('queued')
+  })
+
   it('built here, its panel says its step, and what the limits count apart from what other computers did', async () => {
     const usage = { workedMs: 60_000, spentUsd: 0.5, turns: 1, turnLive: false, held: 'no' as const, step }
     let standing = standingOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'working', usage, workspace: { repositories: [] } })
@@ -138,6 +157,25 @@ describe('a Spec another computer builds', () => {
 })
 
 describe('a chain another computer builds', () => {
+  it('is not said to be working when that computer is not there, or says that its rail waits for it', () => {
+    const chain = (standing: 'working' | 'paused-network') => chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing })] })
+    fakeChainServer(() => [])
+    const pill = () => screen.getByTestId('chain-standing')
+    cloudStore.apply(building(elsewhere({ chain: 'K1' })))
+    const { rerender } = render(<ChainCard projectId="p1" chain={chain('working')} onOpenSpec={vi.fn()} />)
+    expect(pill()).toHaveTextContent('Working')
+    rerender(<ChainCard projectId="p1" chain={chain('paused-network')} onOpenSpec={vi.fn()} />)
+    expect(pill()).toHaveTextContent('Paused: no connection')
+    const gone = elsewhere({ chain: 'K1' }); gone.computer.lastSeenAt = null
+    act(() => cloudStore.apply(building(gone)))
+    rerender(<ChainCard projectId="p1" chain={chain('working')} onOpenSpec={vi.fn()} />)
+    expect(pill()).toHaveTextContent('Paused: no connection')
+    // Of this computer it is as the chain itself says.
+    act(() => cloudStore.apply(building()))
+    rerender(<ChainCard projectId="p1" chain={chain('paused-network')} onOpenSpec={vi.fn()} />)
+    expect(pill()).toHaveTextContent('Working')
+  })
+
   it('offers only to go on with it here', async () => {
     const chain = chainOf({ members: [member(11, 'saved'), member(12, 'saved')] })
     const { calls } = fakeChainServer(() => [chain], (call) => call.path.endsWith('/cloud/takeover') ? { body: { cloud: building() } } : undefined)

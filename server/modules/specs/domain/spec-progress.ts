@@ -20,6 +20,19 @@ export interface SpecProgress {
   step?: { number: number; of: number; text: string }
 }
 
+/** What a computer did, without what goes on: all there is to say of one that has stopped, or that nobody can see. */
+export const whatItDid = ({ workedMs, spentUsd, turns }: SpecProgress): SpecProgress => ({ workedMs, spentUsd, turns })
+/** Something goes on there. */
+export const isGoingOn = ({ workingSince, held, delivering, limitSpent, step }: SpecProgress): boolean => !!(workingSince || held || delivering || limitSpent || step)
+/**
+ * What a computer leaves said of a Spec that it builds when it stops taking part. A rail that is not over waits for the
+ * connection, as the one of a computer that nobody can see.
+ */
+export function leavingSaid(part: SpecProgress, { mode, state }: { mode?: unknown; state?: unknown }, railIsOver: boolean): SpecProgress {
+  const waits = mode === 'alone' && (state === 'building' || (state === 'delivered' && !railIsOver))
+  return { ...whatItDid(part), ...(waits ? { held: 'network' as const } : {}) }
+}
+
 export interface TotalProgress { workedMs: number; spentUsd: number | null; turns: number }
 /** What all of them make together. */
 export function totalProgress(parts: Iterable<Pick<SpecProgress, 'workedMs' | 'spentUsd' | 'turns'>>): TotalProgress {

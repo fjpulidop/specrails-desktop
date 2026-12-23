@@ -23,7 +23,7 @@ import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFil
 import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
-import type { CloudStore, OutboxBatch, StoredDocument, Writes } from './store'
+import type { CloudStore, OutboxBatch, StoredDocument, StoredProject, Writes } from './store'
 import { createHolders, createTurns, isAboutSession } from './turns'
 
 export interface SyncDeps {
@@ -82,7 +82,7 @@ export function createCloudSync(deps: SyncDeps) {
   const statuses = new Map<string, SyncStatus>()
   const last = new Map<string, Last>()
   const holders = createHolders(store, keys, deps.formerly ?? (() => []))
-  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere })
+  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere, isOurs: holders.isOurs })
   const { trouble, labelOf } = documents
   const space = createMissionSpace(store, sizeOf)
   /** By profile, the missions that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
@@ -189,7 +189,9 @@ export function createCloudSync(deps: SyncDeps) {
   /** What the cloud should have and does not. */
   async function outgoing(profileId: string, cipher: ProfileCipher): Promise<Outgoing[]> {
     const files = documents.readAll(profileId).filter(({ stored }) => !stored || stored.applied), names = new Set(files.map(document => document.name))
-    const all = [...files, ...store.owedDocuments(profileId).filter(document => !names.has(document.name)).map(stored => ({ name: stored.name, content: stored.content, stored }))]
+    // What another computer has by now waits for nothing here: it is as that one says.
+    const owed = store.owedDocuments(profileId).filter(document => !names.has(document.name) && holders.elsewhere(profileId, document.recordId) === null)
+    const all = [...files, ...owed.map(stored => ({ name: stored.name, content: stored.content, stored }))]
     const changed = all.filter(({ content, stored }) => stored ? stored.rev === 0 || stored.owed || !sameContent(content, stored.content) : content !== null)
     return Promise.all(changed.map(async document => ({ ...document, recordId: document.stored?.recordId ?? await cipher.id(document.name) })))
   }
@@ -226,7 +228,9 @@ export function createCloudSync(deps: SyncDeps) {
     store.transaction(() => {
       for (const { name, recordId, rev, content, writes } of batch.documents) {
         const place = parseDocumentName(name), before = store.document(profileId, name)
-        store.saveDocument(profileId, { ...before, name, recordId, rev: rev + 1, changedAt, content, applied: before ? before.applied : !place || !!store.project(place.cloudProjectId)?.projectId, owed: false, fresh: true, writes })
+        // Its project may have been closed here since it was written.
+        const quiet = documents.atRest(profileId, { name, recordId, content })
+        store.saveDocument(profileId, { ...before, name, recordId, rev: rev + 1, changedAt, content: quiet ?? content, applied: before ? before.applied : !place || !!store.project(place.cloudProjectId)?.projectId, owed: quiet !== null, fresh: true, writes })
       }
       store.clearOutbox(profileId)
     })
@@ -377,6 +381,13 @@ export function createCloudSync(deps: SyncDeps) {
       if (!profile || !before || before.again || profile.whole || profile.seq !== there.seq || profile.tag !== there.tag || store.outbox(profileId) || store.hasFresh(profileId)) return true
       return (before.standing !== '' && before.standing !== documents.standing(profileId)) || (before.stuck && Math.abs(now().getTime() - before.at) >= RETRY_MS)
     },
+    /** A project was removed from this computer: the cloud and the other computers keep it, and what this one was building in it. */
+    gone(project: StoredProject): void { store.transaction(() => { store.unapply(project.profileId, prefixesOf(project.id)); documents.rest(project) }) },
+    /** Asked of what is stored, and of nothing else: the files ask it while they are being read. */
+    hasTurn(projectId: string, spec: number): boolean {
+      const project = store.projectOf(projectId), record = project && store.recordOf(project.profileId, documentName(project.id, `spec/${spec}`))
+      return !!record && holders.isHere(project!.profileId, record.recordId)
+    },
     status: (profileId: string): SyncStatus | undefined => statuses.get(profileId),
     /** Without a connection: how much is waiting for one. */
     measure: (profileId: string): Promise<void> => inOrder(profileId, async () => { if (last.get(profileId)?.standing !== documents.standing(profileId)) await count(profileId) }),
@@ -443,7 +454,7 @@ export function createCloudSync(deps: SyncDeps) {
         if (!project) return
         documents.letGo(project)
         store.transaction(() => {
-          if (store.documents(profileId, ...prefixes).length) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); store.unapply(profileId, prefixes); return }
+          if (store.documents(profileId, ...prefixes).length) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); store.unapply(profileId, prefixes); documents.rest(project); return }
           // Nothing of it ever got to the cloud, so there is nothing to keep there.
           if (store.outbox(profileId)?.documents.some(({ name }) => prefixes.some(prefix => name.startsWith(prefix)))) store.clearOutbox(profileId)
           store.forgetProject(cloudProjectId)

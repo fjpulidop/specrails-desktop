@@ -17,8 +17,8 @@ export interface CloneFolders {
   make(folder: string): void
   /** The repositories directly in it. Neither the checkouts of another one nor half a clone are one. */
   repositories(folder: string): Promise<FoundRepository[]>
-  /** Where a copy with this name goes: another name when there is already something there. */
-  free(folder: string, name: string): string
+  /** Where a copy with this name goes: another name when there is already something there, or `isTaken` says that it is somebody's. */
+  free(folder: string, name: string, isTaken: (place: string) => boolean): string
 }
 
 const READ_TIMEOUT_MS = 3_000, AT_ONCE = 8
@@ -50,7 +50,8 @@ export function createCloneFolders(isPathSafe: (folder: string) => boolean): Clo
       try { real = fs.realpathSync(asked) } catch {
         try { real = path.join(fs.realpathSync(path.dirname(asked)), path.basename(asked)) } catch { throw new Error(`${path.dirname(asked)} does not exist.`) }
       }
-      if (!isPathSafe(real)) throw new Error('Cloning into system directories is not allowed.')
+      // The copies go in it, each in its own: the root of a drive is no place for a project, and it is one for their folder.
+      if (!isPathSafe(path.join(real, 'copy'))) throw new Error('Cloning into system directories is not allowed.')
       const there = fs.statSync(real, { throwIfNoEntry: false })
       if (there ? !there.isDirectory() : !fs.statSync(path.dirname(real)).isDirectory()) throw new Error(`${there ? real : path.dirname(real)} is not a folder.`)
       try { fs.accessSync(there ? real : path.dirname(real), fs.constants.W_OK) } catch { throw new Error(`Specrails cannot write in ${there ? real : path.dirname(real)}.`) }
@@ -70,8 +71,8 @@ export function createCloneFolders(isPathSafe: (folder: string) => boolean): Clo
       }))
       return found.filter(repository => repository !== null)
     },
-    free(folder, name) {
-      for (let time = 1; ; time++) { const place = path.join(folder, time === 1 ? name : `${name}-${time}`); if (!fs.existsSync(place)) return place }
+    free(folder, name, isTaken) {
+      for (let time = 1; ; time++) { const place = path.join(folder, time === 1 ? name : `${name}-${time}`); if (!fs.existsSync(place) && !isTaken(place)) return place }
     },
   }
 }

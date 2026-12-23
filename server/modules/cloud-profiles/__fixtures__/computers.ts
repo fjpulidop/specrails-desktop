@@ -9,7 +9,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { Computers, DocumentSource, MissionAway, ProjectFiles } from '../ports'
+import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
@@ -140,7 +140,7 @@ export interface TestComputer {
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** Which of the computers of the account it is, as its projects are told. */
-  who: Computers
+  who: ProjectComputers
   /** How wrong its clock is, in ms. */
   clock: number
   /** Whether it has a window open. */
@@ -148,7 +148,7 @@ export interface TestComputer {
   /** Runs before each of its requests leaves (`POST /v1/profiles`). */
   before: ((request: string) => Promise<void> | void) | null
   signIn(person?: string): Promise<string>
-  addProject(id: string, remote?: string | null): MemoryProject
+  addProject(id: string, remote?: string | null, folder?: string): MemoryProject
   restart(): void
 }
 const specsOf = (project: MemoryProject, item: Buildable): number[] => 'spec' in item ? [item.spec] : (project.documents.get(`chain/${item.chain}`) as { specs: number[] } | undefined)?.specs ?? []
@@ -171,7 +171,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const changing = (projectId: string, item: Buildable): number[] => specsOf(projects.get(projectId)!, item).filter(spec => 'spec' in item || !self.cloud.ownership(projectId).builds({ spec }))
   const start = (): CloudProfiles => {
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
-    const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), changed: () => { service?.changed() } })
+    const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
     const service: CloudProfiles = createCloudProfiles({
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
@@ -235,7 +235,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const self: TestComputer = {
     name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
-    addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
+    addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },
   }
   self.missions.building = id => [...projects].some(([projectId, project]) => [...project.documents].some(([name, content]) => { const { mission, record } = content as { mission?: string; record?: JsonObject }; return name.startsWith('spec/') && mission === id && record?.state === 'building' && self.cloud.ownership(projectId).builds({ spec: Number(name.slice(5)) }) }))

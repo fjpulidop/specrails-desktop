@@ -63,7 +63,13 @@ describe('the open project and the chosen profile', () => {
   })
   it('leaves Home alone', () => {
     const view = follow(cloud({ active: 'local' }), null)
+    // Said once at the start, so that the app does not look for a project to open.
+    expect(desktop.value.setActiveProjectId.mock.calls).toEqual([[null]])
     view.choose(cloud({ active: 'work' }))
+    expect(desktop.value.setActiveProjectId).toHaveBeenCalledTimes(1)
+  })
+  it('with all of them shown, a start is of the app', () => {
+    follow(cloud({ active: 'all' }), null)
     expect(desktop.value.setActiveProjectId).not.toHaveBeenCalled()
   })
   it('the profile follows a project opened from somewhere else, or moved to one', async () => {
