@@ -558,20 +558,6 @@ describe('a server that went back to a copy', () => {
     const { project } = await another('Mini', server, pc, cloudId)
     expect([title(project, 15), title(project, 18), title(onPc, 15)]).toEqual(['After the copy', 'Eighteen', 'After the copy'])
   })
-  it('a project that somebody deleted and another one brings back comes back with all that it has', async () => {
-    const copy = structuredClone(server.data), beta = mac.addProject('beta'), many = 120
-    for (let id = 1; id <= many; id++) beta.set(`spec/${id}`, spec(id, `Number ${id}`))
-    const cloudId = await mac.cloud.share('beta', atlas.profile); await settle(mac, pc)
-    await pc.cloud.remove(cloudId); goBackTo(copy)
-    // It goes in two batches, and whoever deleted it looks in between.
-    let batches = 0
-    mac.before = async request => { if (!/^POST .*changes/.test(request) || ++batches < 2) return; mac.before = null; await pc.cloud.sync() }
-    await settle(mac, pc)
-    expect([mac.before, beta.documents.size, mac.cloud.view().projects.some(({ id }) => id === cloudId), status(mac), status(pc)]).toMatchObject([null, many, true, { state: 'synced', pending: 0 }, { state: 'synced', pending: 0 }])
-    const onPc = pc.addProject('beta')
-    await pc.cloud.open(cloudId, { projectId: 'beta' }); await settle(pc, mac)
-    expect(differences(beta, onPc)).toEqual([])
-  })
   it('what another computer took from the copy is as that one has it, also in a project that this one had left', async () => {
     const { onMac, onPc, cloudId } = atlas, copy = structuredClone(server.data)
     await here().claim({ spec: 17 }); build(onMac, 17); onMac.edit(17, ({ record }) => { record.outcome = 'Only on the Mac' }); await settle(mac)

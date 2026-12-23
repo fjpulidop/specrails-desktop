@@ -231,9 +231,6 @@ export function createCloudStore(db: DbInstance) {
         ON CONFLICT (profile_id, name) DO UPDATE SET record_id = excluded.record_id, rev = excluded.rev, changed_at = excluded.changed_at, content = excluded.content, applied = excluded.applied, ground = excluded.ground, owed = excluded.owed, fresh = excluded.fresh, writes = excluded.writes`)
         .run(profileId, document.name, document.recordId, document.rev, document.changedAt, JSON.stringify(document.content), document.applied ? 1 : 0, document.applied || document.ground === undefined ? null : JSON.stringify(document.ground), document.owed ? 1 : 0, document.fresh ? 1 : 0, JSON.stringify(document.writes))
     },
-    /** As if they had never been known. */
-    forgetDocuments: (profileId: string, prefixes: string[]): void => { const under = beginning(prefixes); db.prepare(`DELETE FROM cloud_documents WHERE profile_id = ? AND ${under.sql}`).run(profileId, ...under.values) },
-
     // What is not used
     asides: (profileId: string): StoredAside[] => (db.prepare('SELECT * FROM cloud_aside WHERE profile_id = ?').all(profileId) as Array<{ record_id: string; rev: number; changed_at: number; why: StoredAside['why'] }>).map(row => ({ recordId: row.record_id, rev: row.rev, changedAt: row.changed_at, why: row.why })),
     aside: (profileId: string, recordId: string): StoredAside | undefined => { const row = db.prepare('SELECT * FROM cloud_aside WHERE profile_id = ? AND record_id = ?').get(profileId, recordId) as { rev: number; changed_at: number; why: StoredAside['why'] } | undefined; return row && { recordId, rev: row.rev, changedAt: row.changed_at, why: row.why } },
