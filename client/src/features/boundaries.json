@@ -294,6 +294,7 @@
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",
       "lib/bulk-report.ts",
+      "lib/spec-history.ts",
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",
       "lib/spec-record.ts",

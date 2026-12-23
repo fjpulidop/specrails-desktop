@@ -635,5 +635,87 @@
     "label": "仓库",
     "hint": "其工作会修改的仓库：由代理识别，由你修正。",
     "none": "尚未选择：在说明是哪些仓库之前无法构建。"
+  },
+  "history": {
+    "heading": "历史记录",
+    "empty": "自历史记录开始以来没有任何更改。",
+    "failed": "无法读取历史记录。",
+    "unexplained": "Spec 的内容与最后一次更改的结果不一致：它在 Specrails 之外或由旧版本更改过。",
+    "older_one": "更早的 {{count}} 次更改已不再保留。",
+    "older_other": "更早的 {{count}} 次更改已不再保留。",
+    "more": "更早的更改",
+    "current": "当前内容",
+    "forgotten": "其内容已被清除",
+    "here": "在这台电脑上",
+    "withFields": "{{what}}：{{fields}}",
+    "op": {
+      "baseline": "历史记录开始时的内容",
+      "outside": "在 Specrails 之外或由旧版本更改",
+      "merged": "合并了两台电脑的更改",
+      "created": "已创建",
+      "edited": "已编辑",
+      "amended": "标准已更改",
+      "saved": "已保存为 Spec",
+      "started": "开始构建",
+      "stopped": "已停止",
+      "delivered": "已交付",
+      "reviewed": "已审查",
+      "rules": "规则已更改",
+      "closed": "已关闭",
+      "discarded": "已丢弃",
+      "reopened": "已恢复",
+      "trashed": "已删除",
+      "restored": "已从删除中找回",
+      "brought_back": "回到较早的版本",
+      "cleared": "历史记录已清空"
+    },
+    "who": {
+      "person": "你",
+      "agent": "代理",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "通过 MCP",
+      "companion": "从你的手机",
+      "order": "由另一台电脑下达"
+    },
+    "look": "查看此版本",
+    "title": "{{when}} 的版本",
+    "then": "当时的内容",
+    "now": "现在的内容",
+    "same": "与现在的内容相同。",
+    "nothing": "无",
+    "way": {
+      "intent": "整个 Intent 会作为你的更改回到这个版本。",
+      "card": "Spec 会作为你的更改回到这个版本。",
+      "amendments": "只有标准会恢复，每一条都作为你的更改。已完成的工作及其证明保持不变。",
+      "new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。"
+    },
+    "stays": "不会恢复的内容：{{fields}}。",
+    "jira": "它的 Jira 议题也会更改：{{fields}}。",
+    "bringBack": "恢复此版本",
+    "makeNew": "创建新的 Intent",
+    "newInstead": "改为用它创建新的 Intent",
+    "made": "已用该版本创建 Intent #{{id}}。",
+    "done": "Spec 已回到该版本。",
+    "forget": {
+      "action": "清除此版本的内容",
+      "title": "清除它当时的内容？",
+      "body": "此版本的内容会被删除，内容相同的其他版本也一样。曾有过更改这件事会保留。你的其他电脑在连接时也会删除它，但无法触及它们已下载且不再更新的副本，或他人制作的副本。如果那是密码，请更换它。此操作无法撤销。"
+    },
+    "clear": {
+      "action": "清空历史记录",
+      "title": "清空全部历史记录？",
+      "body": "此 Spec 的所有更改和所有较早版本都会被删除。Spec 本身保持不变。你的其他电脑在连接时也会删除它们，但无法触及它们已下载且不再更新的副本，或他人制作的副本。此操作无法撤销。"
+    },
+    "refused": {
+      "unknown-version": "它当时的内容没有保留在这台电脑上。",
+      "nothing-to-bring-back": "Spec 的内容已经是这样了。",
+      "no-criteria-then": "那个版本没有标准，而已保存的 Spec 只能恢复标准。请用它创建新的 Intent。",
+      "changed-since": "你打开这里之后，Spec 又被更改了。请重新查看后再恢复。",
+      "being-built": "它正在构建中，代理不会得知这次更改。请先停止构建。",
+      "person-only": "只有你能在自己的电脑上执行此操作。"
+    }
   }
 }

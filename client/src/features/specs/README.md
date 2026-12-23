@@ -28,6 +28,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useTickets.ts](hooks/useTickets.ts)
 - [lib/bulk-actions.ts](lib/bulk-actions.ts)
 - [lib/bulk-report.ts](lib/bulk-report.ts)
+- [lib/spec-history.ts](lib/spec-history.ts)
 - [lib/spec-intent.ts](lib/spec-intent.ts)
 - [lib/spec-record-api.ts](lib/spec-record-api.ts)
 - [lib/spec-record.ts](lib/spec-record.ts)
@@ -79,6 +80,12 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   its rules ([`SpecRulesEditor`](components/spec-panel/SpecRulesEditor.tsx)); every Spec starts from the
   project's ([`ProjectSpecRulesSection`](components/spec-panel/ProjectSpecRulesSection.tsx), in project
   settings). Only the person changes rules: the agent has no path to them.
+- **History** ([`SpecHistory`](components/spec-panel/SpecHistory.tsx)): what changed, who did it, from where and on
+  which computer, at the end and closed. It is read only while it is open ([`useSpecHistory`](hooks/useSpecHistory.ts)).
+  A line whose text is kept opens [`SpecVersionDialog`](components/spec-panel/SpecVersionDialog.tsx): what the Spec said
+  then next to what it says now, and what the server says would come out of bringing it back, of making a new Intent
+  with it or of forgetting it. Where another computer has the Spec it is only read. Its words are in
+  [`spec-history-words.ts`](components/spec-panel/spec-history-words.ts): a code this version does not know is left out.
 - **Words.** The server answers in codes; [`spec-words.ts`](components/spec-panel/spec-words.ts) words them
   in the app's language (stop reasons, supervisor lines, limits).
 - **Actions** run one at a time ([`spec-actions.ts`](components/spec-panel/spec-actions.ts)); a refusal is
@@ -88,8 +95,9 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 
 - [`lib/spec-record.ts`](lib/spec-record.ts): the client mirror of the server's Spec record
   (`server/modules/specs/domain/spec-record.ts`) and what the screen derives from it. Pure.
+- [`lib/spec-history.ts`](lib/spec-history.ts): the same for its history. Pure.
 - [`lib/spec-record-api.ts`](lib/spec-record-api.ts) (`specApi`): every Spec call (`/tickets/:id/record/*`,
-  `/tickets/:id/build/*`, `/spec-records`, `/spec-rails`, `/spec-chains`, `/spec-rules`,
+  `/tickets/:id/history`, `/tickets/:id/build/*`, `/spec-records`, `/spec-rails`, `/spec-chains`, `/spec-rules`,
   `/conversations/:id/spec` and `/plan`). Answers are done, refused (`SpecRefusal`, with the reason and
   what the person can do) or a Specrails failure. Long work (deliver, verify, review) is polled with `untilDone`.
 - Shared stores, one read per Spec or project for every surface, kept current by `spec_record_updated` /

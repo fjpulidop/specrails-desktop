@@ -8,6 +8,7 @@ import { SpecChainError } from '../../../../server/modules/specs/domain/spec-cha
 import type { LocalTicket } from '../../types'
 import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { agentSession } from './agent-session'
+import { historyWorld } from './history-world'
 import { inboxNow } from './inbox-world'
 import { broadcast } from './live'
 import { jiraWorld } from './jira-world'
@@ -76,9 +77,9 @@ function receive(projectId: string, cards: LocalTicket[]): void {
     broadcast({ type: 'ticket_created', projectId, ticket: card })
   }
 }
-/** The agent writes an Intent down: a card appears in the project of its mission, and the panel in the mission. */
-function define(record: SpecRecord): void {
-  const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : undefined
+/** The agent writes an Intent down: a card appears in the project of its mission, and the panel in the mission. `home`: the project of one without a mission. */
+function define(record: SpecRecord, home?: string): void {
+  const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : home
   if (projectId) projectWorld.settle(record.id, projectId)
   const card = cardOf(record, { status: 'draft', repositoryIds: record.repositoryIds })
   scene = { ...scene!, tickets: [...scene!.tickets, card] }
@@ -145,6 +146,12 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['PUT', `${ticket}/record/repositories`, ([id], body) => recordView(specWorld.change(Number(id), (record, now) => setRepositories(record, (body.repositories as string[]) ?? [], now)))],
   ['PUT', `${ticket}/record/rules/([^/]+)`, ([id, rule], body) => recordView(specWorld.change(Number(id), (record, now) => setRule(record, rule!, body.value, now)))],
   ['POST', `${ticket}/record/amendments/([^/]+)/decide`, ([id, amendment], body) => recordView(specWorld.change(Number(id), (record, now) => decideAmendment(record, amendment!, body.accept === true, now)))],
+  ['GET', `${ticket}/history`, ([id]) => historyWorld.view(specOf(id!).id)],
+  ['GET', `${ticket}/history/([^/]+)`, ([id, change], _body, query) => historyWorld.preview(specOf(id!).id, change!, query.get('asNew') === '1')],
+  // A new Intent is a card of the project of the Spec it comes from.
+  ['POST', `${ticket}/history/([^/]+)/bring-back`, ([id, change], body) => historyWorld.bringBack(specOf(id!).id, change!, String(body.expect ?? ''), body.asNew === true, Math.max(...scene!.tickets.map(item => item.id), ...specWorld.all().map(item => item.id)) + 1, record => define(record, projectWorld.homeOf(Number(id))))],
+  ['POST', `${ticket}/history/([^/]+)/forget`, ([id, change]) => { historyWorld.forget(specOf(id!).id, change!); return { forgotten: true } }],
+  ['DELETE', `${ticket}/history`, ([id]) => { historyWorld.clear(specOf(id!).id); return { cleared: true } }],
 
   // ── Building and delivering ──
   ['POST', `${ticket}/build/start`, ([id], body) => {
@@ -337,10 +344,12 @@ export const demoServer = {
     specWorld.reset(next.records, demoSpecRules)
     buildWorld.reset(next.builds, { pace: scenePace, shared: chainWorld.shared, ...(next.past ? { past: next.past } : {}) })
     chainWorld.reset(next.chains ?? [], { pace: scenePace })
-    next.defines?.(define)
+    historyWorld.reset(next.records)
+    next.defines?.(record => define(record))
     agentSession.reset(next.session, { pace: scenePace, ...(next.language ? { language: next.language } : {}) })
     // Whatever changes a Spec, the open screens learn it as they do from the server.
     watching = specWorld.onChange(record => {
+      historyWorld.follow(record)
       broadcast({ type: 'spec_record_updated', projectId: projectWorld.homeOf(record.id), ticketId: record.id, summary: summarize(record) })
       const card = tickets().find(item => item.id === record.id)
       if (card) broadcast({ type: 'ticket_updated', projectId: projectWorld.homeOf(record.id), ticket: card })
@@ -357,7 +366,7 @@ export const demoServer = {
       const match = route.method === method ? route.pattern.exec(pathname) : null
       if (!match) continue
       try {
-        return { status: 200, body: await route.handler(match.slice(1).map(decodeURIComponent), body, searchParams) }
+        return { status: 200, body: await historyWorld.asPerson(() => route.handler(match.slice(1).map(decodeURIComponent), body, searchParams)) }
       } catch (error) {
         if (error instanceof SpecRecordError) return { status: 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }
         if (error instanceof SpecChainError) return { status: error.code.startsWith('unknown') ? 404 : 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }

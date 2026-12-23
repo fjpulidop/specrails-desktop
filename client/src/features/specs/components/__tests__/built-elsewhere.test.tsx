@@ -219,6 +219,18 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere-note')).toBeInTheDocument()
   })
 
+  it('shows its history, with nothing in it to press but what to read', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    const line = { id: 'one', at: '2026-12-20T10:00:00.000Z', actor: 'person', via: 'app', op: 'saved', changed: [], computer: { id: 'office', name: 'Office' }, kept: false, current: false }
+    fakeServer(() => standingOf(specRecord({ state: 'building' })), ({ path }) => path.includes('/history') ? { body: { changes: [line], total: 1, older: 0, unexplained: false, next: null } } : undefined)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    fireEvent.click(await screen.findByTestId('spec-history-toggle'))
+    expect(await screen.findByTestId('spec-history-line')).toHaveTextContent('Saved as a SpecYou · Office')
+    expect(screen.queryByTestId('spec-history-clear')).not.toBeInTheDocument()
+    act(() => cloudStore.apply(building()))
+    expect(screen.getByTestId('spec-history-clear')).toBeInTheDocument()
+  })
+
   it('an Intent is read as text, without its editor', async () => {
     cloudStore.apply(building(elsewhere({ spec: 7 })))
     fakeServer(() => standingOf(specRecord({ state: 'intent', savedAt: undefined })))

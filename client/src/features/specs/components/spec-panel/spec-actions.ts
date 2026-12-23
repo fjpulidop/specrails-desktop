@@ -6,6 +6,7 @@ import { formatUsd } from '../../../../lib/format-usd'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { ownershipWords } from '../../../cloud-profiles/lib/cloud-words'
 import { SpecRefusal, type SpentLimit } from '../../lib/spec-record-api'
+import { isBringBackRefusal } from './spec-history-words'
 
 /**
  * Runs the person's actions on a Spec one at a time. `busy` names the one in flight (its
@@ -42,6 +43,8 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
         // A Spec that does not say where it is built: which ones, in the person's words; they choose on the Spec.
         const specs = error.details.map((id) => `#${id}`).join(', ')
         notifyError(t('errors.refused'), { detail: specs ? t('errors.noRepository', { count: error.details.length, specs }) : t('errors.noGitRepository'), id: `spec-action:${name}`, duration: 12_000 })
+      } else if (error instanceof SpecRefusal && isBringBackRefusal(error.code)) {
+        notifyError(t('errors.refused'), { detail: t(`history.refused.${error.code}`), id: `spec-action:${name}`, duration: 12_000 })
       } else if (error instanceof SpecRefusal && shared !== null) {
         // The project is in a profile, shared with the person's other computers: what stands in the way, and how to get past it.
         const pullRequest = error.details[1]

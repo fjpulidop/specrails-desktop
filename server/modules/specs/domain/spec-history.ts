@@ -113,7 +113,7 @@ export function whatHappened(before: SpecRecord, after: SpecRecord): { op: SpecC
   if (after.state === 'delivered' && after.delivery?.deliveredAt !== before.delivery?.deliveredAt) return { op: 'delivered' }
   const rules = [...new Set([...Object.keys(before.rules), ...Object.keys(after.rules)])].filter(rule => canonical(before.rules[rule as never]) !== canonical(after.rules[rule as never]))
   if (rules.length) return { op: 'rules', changed: rules }
-  if (after.reviews.length > before.reviews.length) return { op: 'reviewed', ref: String(after.reviews.at(-1)!.round) }
+  if (after.reviews.length > before.reviews.length) return { op: 'reviewed', ref: String(after.reviews[after.reviews.length - 1]!.round) }
   const applied = after.amendments.filter(item => item.state === 'applied' && !before.amendments.some(known => known.id === item.id && known.state === 'applied'))
   return applied.length ? { op: 'amended', ref: applied.map(({ id }) => id).join(', ').slice(0, 80) } : null
 }
@@ -121,7 +121,7 @@ export function whatHappened(before: SpecRecord, after: SpecRecord): { op: SpecC
 /** Which of the entries of one computer stay when they are too many: how it began, how it was saved, and the newest. Oldest first, as given. */
 export function keptEntries<T extends Pick<SpecHistoryEntry, 'op'> & { defines: boolean }>(entries: readonly T[], limit: number): T[] {
   if (entries.length <= limit) return [...entries]
-  const first = entries.find(entry => entry.defines), saved = entries.filter(entry => entry.op === 'saved').at(-1)
+  const first = entries.find(entry => entry.defines), saved = entries.filter(entry => entry.op === 'saved').pop()
   const always = new Set([first, saved].filter(entry => entry !== undefined).slice(0, Math.max(0, limit - 1)))
   const newest = new Set(entries.filter(entry => !always.has(entry)).slice(-Math.max(1, limit - always.size)))
   return entries.filter(entry => always.has(entry) || newest.has(entry))
