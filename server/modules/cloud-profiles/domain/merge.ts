@@ -436,7 +436,7 @@ const said: Rule = (walk, path, place) => place.mine === undefined || place.thei
   : whole(walk, path, place)
 /** Nothing said in it is ever lost, wherever it was said, and nobody is asked: the computer that has it is the one the cloud says. */
 const mission: Rule = (walk, path, place) => {
-  const merged = eachField({ createdAt: original, home: value, workingSince: value, usage: eachField({}), messages: eachElement('messages', said) })(walk, path, place)
+  const merged = eachField({ createdAt: original, home: value, workingSince: value, asks: value, usage: eachField({}), messages: eachElement('messages', said) })(walk, path, place)
   // As they were said. What was said in the same second stays as it was already published.
   const messages = listOf(own(merged, 'messages')).map((message, at) => ({ message, at, when: String(own(message, 'at')) })).sort((a, b) => a.when < b.when ? -1 : a.when > b.when ? 1 : a.at - b.at).map(({ message }) => message)
   return { ...(merged as JsonObject), messages }

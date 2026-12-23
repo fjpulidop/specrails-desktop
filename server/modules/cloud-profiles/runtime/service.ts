@@ -13,13 +13,16 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
+import { createComputerDocuments } from './computer-documents'
 import { localOf, messageOf } from './documents'
+import { createOrderLedger } from './order-ledger'
+import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError, MoreComes } from './refusal'
@@ -69,6 +72,8 @@ export interface CloudProfilesDeps {
   /** What stops here when another computer takes it, and what is put in order when this one does. Of a chain, only what changed hands with it: until `taken` answers, `builds` is false for the Specs that were really taken. */
   handover: { lost(projectId: string, item: Buildable, computer: string): void; taken(projectId: string, item: Buildable, computer: string): void }
   missions: MissionHomes
+  /** What the app does for what is asked of this computer from another one, or from a phone. */
+  orders: OrderHost
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -102,6 +107,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const files = new Map<string, ProjectFiles>()
   /** Profiles in the middle of a round, and the ones that could not be reached in the last one. */
   const running = new Set<string>(), unreached = new Set<string>()
+  /** The ones that the round that goes on, or the last one, found news of and has not brought. */
+  let behind = new Set<string>()
   /** Nothing of the account could be asked, or something went wrong before getting to the profiles. */
   let away = false, failure: SyncProblem | undefined
   let started = false, stopped = false, refreshedAt: number | null = null, timer: NodeJS.Timeout | undefined, current: Promise<void> | null = null, queued: Promise<void> | null = null, shown = ''
@@ -147,6 +154,22 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     isGone,
     hasLeft,
     brought: giveUpOnTheWay,
+    computer: profileId => said.own(profileId),
+  })
+  const ledger = createOrderLedger(deps.db)
+  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving })
+  const orders = createOrders({
+    api: deps.api, session, store, ledger, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
+    read: (project, local) => { try { return filesOf(project.projectId).readOne(local, name => documentOf(project, name)) } catch { return undefined } },
+    there: (project, local) => documentOf(project, local),
+    mission: id => deps.missions.find(id),
+    inStep, isBehind: profileId => behind.has(profileId),
+    takeOver: (projectId, item, from) => takeOver(projectId, item, from),
+    missing: async project => {
+      const { tools, projects: [needs], unchecked } = await whatIsMissing(openedOf(project.profileId).filter(({ projectId }) => projectId === project.projectId), deps.equipment, false)
+      return { tools, variables: needs?.variables ?? [], repositories: needs?.repositories ?? [], ...(unchecked ? { unchecked } : {}) }
+    },
+    note, changed: announce, soon: () => soon(),
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
   const computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName, isGone } satisfies Computers & { isGone: typeof isGone }
@@ -156,7 +179,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
       savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
-    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isLeaving: () => leaving })
+    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isLeaving: () => leaving, carriesOrders: () => session.offers('orders') })
     files.set(projectId, known)
     return known
   }
@@ -177,10 +200,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
     if (account === id && before === here) return
     const former = account === id ? formerly() : []
-    if (account && account !== id) { sync.letGo(); store.clear(); settings.set(RECENT, '[]'); settleMissions() }
+    if (account && account !== id) { sync.letGo(); store.clear(); orders.clear(); settings.set(RECENT, '[]'); settleMissions() }
     settings.set(FORMER, JSON.stringify(former))
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
+    orders.signedInAgain()
     settings.set(COMPUTER, here)
   }
   /** Its projects go on here as local ones. */
@@ -210,18 +234,21 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   }
 
   type Standing = { id: string; seq: number; tag: string | null }
+  /** The mark of the mailbox when the profiles were asked about. Undefined: it is not known, and the mailbox is looked at. */
+  let mail: string | null | undefined
   /** One request is enough to know that nothing has changed. Null: it is time to look at everything, or something is different. */
   async function latest(): Promise<Standing[] | null> {
     // Whatever way the clock jumps, it is not waited for.
     if (!isIn() || refreshedAt === null || Math.abs(at() - refreshedAt) > REFRESH_MS || isPairing()) return null
     try {
-      const there = await deps.api.profiles(), known = store.profiles()
+      const there = await deps.api.profiles(mark => { mail = mark }), known = store.profiles()
       return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id)) ? there : null
     } catch (error) { if (error instanceof CloudRefusal) return null; throw error }
   }
   async function everything(): Promise<Standing[]> {
     // Before asking: what is done meanwhile asks for another one.
     refreshedAt = at()
+    mail = undefined
     try { await session.refresh() } catch (error) { refreshedAt = null; throw error }
     if (!isIn()) return []
     await noteProfiles()
@@ -233,12 +260,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     try {
       const there = await latest() ?? await everything()
       away = false; failure = undefined
+      behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
+      // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
+      if (isIn() && !leaving) await orders.attend(mail).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
       for (const profile of there) {
         if (stopped) return
         if (deps.profileName(profile.id) === null || !sync.needsRound(profile.id, profile)) continue
         running.add(profile.id)
         announce()
-        try { await sync.sync(profile.id); unreached.delete(profile.id) }
+        try { await sync.sync(profile.id); unreached.delete(profile.id); behind.delete(profile.id) }
         catch (error) {
           if (!isAway(error)) throw error
           unreached.add(profile.id)
@@ -274,9 +304,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     clearTimeout(timer)
     if (!started || stopped || state() === 'out') return
     const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
-    const wait = ms ?? (isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS)
+    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS)
     timer = setTimeout(() => { void run() }, wait)
-    unhurried = wait === IDLE_INTERVAL_MS
+    unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
   }
   const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
@@ -322,7 +352,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const place = parseDocumentName(store.nameOf(profile.id, id) ?? ''), projectId = place && store.project(place.cloudProjectId)?.projectId
       // One that this computer was given and never asked for is nobody's.
       if (!projectId || !place.key || !deviceId || sync.isGiven(profile.id, id)) return []
-      const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), said = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id)), progress = said && isGone(deviceId) ? whatItDid(said) : said
+      const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), said = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id)), progress = said && isGone(deviceId) ? { ...whatItDid(said), ...(said.asks ? { asks: said.asks } : {}) } : said
       return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here, lastSeenAt: computer?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
     }))
   }
@@ -332,10 +362,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     .map(({ id, name, why }) => ({ id, name, why }))
   function view(): CloudView {
     const inside = isIn(), account = session.view()
-    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
+    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
-    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), conflicts: open, recent: recent() }
+    return { enabled: true, ...account, computers: account.computers.map(computer => { const there = orders.there(computer.id); return there ? { ...computer, there } : computer }), untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), orders: orders.view(), conflicts: open, recent: recent() }
   }
 
   // ── What the person can do ───────────────────────────────────────────────────────────────
@@ -498,10 +528,17 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const isNext = !!chain && read<{ state?: string }>(`chain/${chain}`)?.state === 'running' && !isBegun(read<{ record?: { state?: string } }>(`spec/${item.spec}`)?.record?.state)
     return isNext ? [] : [item.spec]
   }
+  /** `from`: only while that computer has it. */
+  const takeOver = (projectId: string, item: Buildable, from?: string): Promise<void> => once(`take ${projectId} ${localOf(item)}`, async () => {
+    needIn()
+    if (!store.projectOf(projectId)) throw new CloudError('not_found')
+    await takeBuild(projectId, item, from)
+    await withItsMissions(projectId, project => takenWith(project, item), true)
+  }, from)
   const notBrought = (error: unknown): void => { console.warn('[cloud-profiles] a mission was not brought with its Spec:', messageOf(error)) }
   /** Another computer was building it, and this one goes on with it. */
-  async function takeBuild(projectId: string, item: Buildable): Promise<void> {
-    try { await sync.takeOver(projectId, item) } catch (error) {
+  async function takeBuild(projectId: string, item: Buildable, from?: string): Promise<void> {
+    try { await sync.takeOver(projectId, item, from) } catch (error) {
       needIn()
       if (error instanceof MoreComes) throw error
       if (isFree(projectId, item)) return
@@ -630,11 +667,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
     /** Until the first round has ended: from then on it is known what the other computers did, or that they cannot be asked. */
-    start(): Promise<void> { tellWhatIsNew(); started = true; return run() },
+    start(): Promise<void> { tellWhatIsNew(); orders.recover(); started = true; return run() },
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true
       opener.stop()
+      orders.stop()
       clearTimeout(timer)
       let limit: NodeJS.Timeout | undefined
       await Promise.race([current, new Promise(resolve => { limit = setTimeout(resolve, STOP_MS) })])
@@ -673,6 +711,19 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
     compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.compare))),
     approve: (id: string, letters: string): Promise<void> => done(() => session.approve(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.letters))),
+    /** What is asked between the computers of the person (`orders.ts`). */
+    orders: {
+      send: (request: OrderRequest): Promise<OrderView> => { needIn(); return orders.send(request).finally(announce) },
+      cancel: (id: string): Promise<OrderView> => { needIn(); return orders.cancel(id).finally(announce) },
+      one: (id: string): OrderView => { needIn(); return orders.one(id) },
+      page: (before?: string): { orders: OrderView[]; next: string | null } => { needIn(); return orders.page(before) },
+      asksOf: (id: string): { asks: MissionAsk[]; last: string | null } => { needIn(); return orders.asksOf(id) },
+      accept: (id: string, on: boolean): void => { needIn(); orders.accept(id, on); announce(); soon() },
+      /** Until nothing that came is in hand. */
+      idle: orders.idle,
+    },
+    /** The version of Specrails of another computer, as it said it last. Null: one from before it was said. */
+    versionOf: said.versionOf,
     renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
     removeComputer: (id: string): Promise<void> => done(() => session.removeDevice(id)),
     createRecovery: (): Promise<string> => done(() => { needIn(); return session.createRecovery() }),
@@ -754,12 +805,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (!conflict) return
       try { await sync.alone(profileOf(conflict.projectId) ?? '', () => conflicts.decide(id, keep, by)) } catch (error) { throw error instanceof NoPlace ? new CloudError('cannot_choose', error.message) : error }
     }),
-    takeOver: (projectId: string, item: Buildable): Promise<void> => once(`take ${projectId} ${localOf(item)}`, async () => {
-      needIn()
-      if (!store.projectOf(projectId)) throw new CloudError('not_found')
-      await takeBuild(projectId, item)
-      await withItsMissions(projectId, project => takenWith(project, item), true)
-    }),
+    takeOver,
     /** What going on here with that mission would bring besides it, as this computer knows it now. Nothing is asked of the network. */
     comesWithMission(id: string): ComesWithMission[] {
       needIn()

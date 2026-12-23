@@ -24,16 +24,16 @@ function delivered(): JsonObject {
   record = applyReview(record, { kind: 'full', candidateHash: 'tree-1', summary: 'Fine', findings: [{ about: 'criterion', ref: 'C1', text: 'No header', blocking: true, file: 'src/export.ts', line: 3 }] }, AT).record
   record = markDelivered(record, { branch: 'spec/7-export', prUrl: PR, prNumber: 7, commit: 'abc1234', pullRequests: [{ repositoryId: 'main', branch: 'spec/7-export', prUrl: PR }] }, AT)
   return {
-    uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' } } },
+    uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' }, asks: { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } } } },
     card: { id: 7, title: 'Export', description: null, status: 'on_review', priority: null, labels: ['ui'], assignee: null, prerequisites: [3], metadata: {}, comments: [{ id: 1, body: 'Go', created_at: AT, created_by: 'user' }], jira_url: null, is_epic: false, created_at: AT, updated_at: AT, created_by: 'user', source: 'manual' },
     record: record as unknown as JsonObject,
     rail: { started: true, finished: true, turnsSeen: 4, idleTurns: 0, told: {}, harnessFailures: 0, log: [{ at: AT, code: 'started' }], resolving: { reason: 'conflict', head: 'abc1234', at: AT } },
   }
 }
 const MISSION: JsonObject = {
-  title: null, provider: 'claude', model: null, createdAt: '2026-12-22 10:00:00', home: COMPUTER, usage: { [COMPUTER]: { workedMs: 1, spentUsd: null, turns: 1 } },
+  title: null, provider: 'claude', model: null, createdAt: '2026-12-22 10:00:00', home: COMPUTER, usage: { [COMPUTER]: { workedMs: 1, spentUsd: null, turns: 1 } }, asks: [{ card: 'b:options:0', options: ['Yes', 'No'], seen: 's' }, { card: 'b:workspace-plan:0', options: [], dismiss: true, seen: 's' }],
   messages: [
-    { id: 'a', role: 'user', content: 'Hello', at: '2026-12-22 10:00:00', delivery: 'interrupted', files: ['notes.txt'], refs: [{ kind: 'spec', id: '7', label: 'Export', token: '@spec' }] },
+    { id: 'a', role: 'user', content: 'Hello', at: '2026-12-22 10:00:00', byOrder: 'Office', delivery: 'interrupted', files: ['notes.txt'], refs: [{ kind: 'spec', id: '7', label: 'Export', token: '@spec' }] },
     { id: 'b', role: 'assistant', content: '', at: '2026-12-22 10:00:01', intent: [{ kind: 'workspace-plan', proposalIndex: 0, status: 'accepted', at: AT }] },
   ],
 }
@@ -89,6 +89,13 @@ describe('a document that is not what it says it is', () => {
     // It says where, for whoever looks for it in the log.
     expect(path.startsWith(said!) || said!.startsWith(path), said!).toBe(true)
   })
+  it.each<[string, Json | undefined]>([['asks', []], ['asks.build', 5], ['asks.changes', {}], ['asks.changes.0', 'A1'], ['asks.changes.0.seen', undefined], ['asks.delivery', 'word'], ['asks.delivery.waits', undefined], ['asks.delivery.seen', undefined], ['asks.delivery.findings', 'F1']])('what a build asks: %s = %j', (path, value) => {
+    expect(wrong('spec/7', having(delivered(), `progress.${COMPUTER}.${path}`, value))).toBe(`progress.${COMPUTER}.${path}`)
+  })
+  it.each<[Json, string | null]>([
+    [{ app: '4.2.0', accepts: [COMPUTER], projects: [PROJECT] }, null], [{ app: '4.2.0', accepts: [], projects: [], later: 1 }, null], [{ accepts: [], projects: [] }, 'app'], [{ app: '4', accepts: 'x', projects: [] }, 'accepts'],
+    [{ app: '4', accepts: [5], projects: [] }, 'accepts.0'], [{ app: '4', accepts: [] }, 'projects'], ['4.2.0', 'whole'], [[], 'whole'],
+  ])('what a computer says of itself: %j', (content, path) => { expect(wrongIn(`computer/${COMPUTER}`, content)).toBe(path) })
   it('whatever a record lacks or has instead, it can be read when it passes', () => {
     const facts = { preexisting: [], flaky: [], installed: [], changedRules: [], withOpenFindings: true, unreviewedChanges: true }, broken: string[] = []
     const autoCheck = { state: 'saved', pass: 1, maxPasses: 4, startedAt: AT, changes: [{ kind: 'accepted', pass: 0, text: 'It exports' }] }, stop = { rule: 'budget', reason: 'Time is up', at: AT }
@@ -111,6 +118,7 @@ describe('a document that is not what it says it is', () => {
   it.each<[string, Json | undefined]>([
     ['provider', undefined], ['home', 5], ['createdAt', 'yesterday'], ['title', 5], ['messages', undefined], ['messages', {}], ['messages.0', null], ['messages.0.role', 'tool'], ['messages.0.role', undefined], ['messages.0.content', ['x']], ['messages.0.id', undefined], ['messages.0.id', ''], ['messages.0.at', "'); DROP TABLE x"],
     ['messages.0.delivery', 'sent'], ['messages.0.files', 'x'], ['messages.0.refs', {}], ['messages.0.refs.0', 'x'], ['messages.0.refs.0.kind', undefined], ['messages.0.refs.0.metadata', 'x'], ['messages.1.intent', { kind: 'x' }], ['messages.1.intent.0.kind', undefined], ['messages.1.intent.0.proposalIndex', '0'], ['messages.1.intent.0.config', []], ['usage', []], [`usage.${COMPUTER}.turns`, 1.5],
+    ['messages.0.byOrder', 5], ['asks', {}], ['asks.0', 'x'], ['asks.0.card', undefined], ['asks.0.options', undefined], ['asks.0.options.0', 1], ['asks.0.seen', undefined], ['asks.1.dismiss', 'yes'],
   ])('a mission: %s = %j', (path, value) => { expect(wrong(`mission/${COMPUTER}`, having(MISSION, path, value))).toBe(path) })
   it.each<[string, Json | undefined]>([
     ['name', undefined], ['name', { x: 1 }], ['repositories', undefined], ['repositories.0', 'x'], ['repositories.0.id', undefined], ['repositories.0.primary', 'yes'], ['repositories.0.remote', undefined],

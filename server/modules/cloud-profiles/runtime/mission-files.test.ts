@@ -163,6 +163,38 @@ describe('what arrives', () => {
     expect(personWroteSince(pc.db, M, asked)).toBe(true)
   })
 
+  it('keeps where it was sent from, also when it comes back without it', () => {
+    const mac = side('mac'), pc = side('pc'), byOn = ({ db }: Side) => (db.prepare('SELECT by_order FROM agent_messages WHERE id = ?').get('a') as { by_order: string | null }).by_order
+    mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Yes, delete it', { by_order: 'PC', created_at: at(9) })
+    settle(mac, pc)
+    expect([there().messages[0]!.byOrder, byOn(pc)]).toEqual(['PC', 'PC'])
+    // Somebody writes the mission again without it: here it still is not what the person said in front of this computer.
+    const { byOrder: _gone, ...bare } = there().messages[0]!
+    cloud.set(LOCAL, { content: { ...there(), title: 'Again', messages: [bare] } as unknown as Json, rev: 9 }); mac.bring()
+    expect([mac.missions.row(M)!.title, byOn(mac), personWroteSince(mac.db, M, Date.parse('2026-12-22T10:00:01Z'))]).toEqual(['Again', 'PC', false])
+  })
+
+  it('has the cards that wait for the person where it is, only while they can be answered from elsewhere', () => {
+    const mac = side('mac'), pc = side('pc'), card = { card: 'b:options:0', options: ['Yes', 'No'], seen: 's' }
+    let carries = false, leaving = false
+    const names = undefined
+    mac.source = mac.missions.source('shop-mac', { here: () => 'mac', isHere: id => id === 'mac', nameOf: id => id, carriesOrders: () => carries, isLeaving: () => leaving }, names)
+    mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'b', 'Which?', { role: 'assistant' }); mac.missions.asks = () => [card]
+    // The cloud of today: nothing is said that nobody could answer.
+    const before = mac.source.fingerprint()
+    expect(documentOf(mac)).not.toHaveProperty('asks')
+    carries = true
+    expect(mac.source.fingerprint()).not.toBe(before)
+    settle(mac, pc)
+    expect(there().asks).toEqual([card])
+    // What waits there is not of the other one to change.
+    expect(documentOf(pc).asks).toEqual([card])
+    mac.missions.working.set(M, '2026-12-22T11:59:00.000Z')
+    expect(documentOf(mac)).not.toHaveProperty('asks')
+    mac.missions.working.clear(); leaving = true
+    expect(documentOf(mac)).not.toHaveProperty('asks')
+  })
+
   it('tells the windows once of each mission, however many of its messages changed', async () => {
     const pc = side('pc'), next = (): Promise<void> => new Promise(done => setImmediate(done))
     cloud.set(LOCAL, { content: mission('mac', [message('a', 'One'), message('b', 'Two')]), rev: 1 })

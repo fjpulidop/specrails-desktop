@@ -100,6 +100,8 @@ export interface ProjectComputers extends Computers {
   hasTurn?(spec: number): boolean
   /** This computer is about to go: it tells what it did, and that nothing goes on. */
   isLeaving?(): boolean
+  /** The cloud carries what is asked from one computer to another. Without it nothing is told of what can be asked. */
+  carriesOrders?(): boolean
 }
 /** One that this computer does not have, or not yet (`agents/runtime/mission-home.ts`). `coming`: it is being brought here, and what is published already says so. */
 export interface MissionAway { id: string; projectId: string | null; computerId: string; coming: boolean }

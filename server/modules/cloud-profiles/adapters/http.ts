@@ -7,7 +7,7 @@ import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
 import { CloudError, MoreComes, refusalOf } from '../runtime/refusal'
 import type { CloudProfiles } from '../runtime/service'
 
-const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
+const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [] }
 /** Never 401: that is this app's own token, and the window would start over. */
 const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
 

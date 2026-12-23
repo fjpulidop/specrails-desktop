@@ -103,7 +103,7 @@ const rail = object({ started: flag, told: anObject, harnessFailures: count, log
 })
 const spec = (key: string): Shape => object({ card: card(Number(key)) }, {
   uid: short, record: record(Number(key)), rail, texts: mapOf(text), mission: short, trashedAt: short,
-  progress: mapOf(object({}, { workedMs: amount, spentUsd: orNull(amount), turns: count, workingSince: short, held: short, delivering: flag, limitSpent: flag, step: object({ number: count, of: count, text }) })),
+  progress: mapOf(object({}, { workedMs: amount, spentUsd: orNull(amount), turns: count, workingSince: short, held: short, delivering: flag, limitSpent: flag, step: object({ number: count, of: count, text }), asks: object({}, { build: short, changes: listOf(object({ id: short, seen: short })), delivery: object({ waits: short, seen: short }, { findings: listOf(short) }) }) })),
 })
 const chain = (key: string): Shape => object({ id: that(value => value === key), specs: listOf(specNumber), state: oneOf('draft', 'running', 'held', 'done'), name: short, createdAt: short, updatedAt: short }, {
   engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, launchedAt: short, doneAt: short,
@@ -116,11 +116,11 @@ const decided = object({ kind: short, proposalIndex: count, status: short }, { a
 /** Something a message names. */
 const reference = object({ kind: short }, { id: text, label: text, token: text, scope: anObject, metadata: anObject })
 const message = object({ id: matching(/^[^\0-\x1f]{1,200}$/), role: oneOf('user', 'assistant', 'system'), content: text, at: moment }, {
-  delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts,
+  delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts, byOrder: short,
 })
 const used = object({ workedMs: amount, turns: count }, { spentUsd: orNull(amount) })
 const mission = object({ provider: short, createdAt: moment, home: short, messages: listOf(message) }, {
-  title: orNull(text), model: orNull(short), effort: short, origin: short, originClient: short, archivedAt: short, favoritedAt: short, workingSince: short, usage: mapOf(used),
+  title: orNull(text), model: orNull(short), effort: short, origin: short, originClient: short, archivedAt: short, favoritedAt: short, workingSince: short, usage: mapOf(used), asks: listOf(object({ card: short, seen: short, options: texts }, { dismiss: flag })),
 })
 
 // ── The rest ─────────────────────────────────────────────────────────────────────────────
@@ -133,6 +133,9 @@ const spend = object({ computer: short, ledgers: mapOf(object({ rows: listOf(obj
 })) }, { last: text })) })
 /** A history is gone through line by line by who keeps it (`specs/runtime/spec-history.ts`): one that is not right is left out there, and its Spec does not wait for it. */
 const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, mission: () => mission, meta: () => meta, settings: () => settings, rules: () => anObject, instructions: () => object({}, { text }), spend: () => spend, history: () => anObject, preferences: () => anObject }
+
+/** What a computer says of itself (`runtime/computer-documents.ts`). */
+const computer = object({ app: short, accepts: listOf(short), projects: listOf(short) })
 
 /** Deeper than anything the app writes, and far from where going through it would run out of stack. */
 const DEEPEST = 64
@@ -156,6 +159,6 @@ export function wrongIn(name: string, content: Json): string | null {
   if (content === null) return null
   const place = parseDocumentName(name), kind = place?.kind ?? (name === PREFERENCES_NAME ? 'preferences' : null)
   if (!isPlain(content) || (kind && kind !== 'mission' && Buffer.byteLength(JSON.stringify(content)) > LIMITS.recordBytes)) return 'whole'
-  const wrong = kind && SHAPES[kind](place?.key ?? '')(content)
+  const wrong = kind ? SHAPES[kind](place?.key ?? '')(content) : name.startsWith('computer/') ? computer(content) : null
   return wrong === '' ? 'whole' : wrong
 }

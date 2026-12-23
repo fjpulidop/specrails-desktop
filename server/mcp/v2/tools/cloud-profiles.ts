@@ -98,7 +98,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   not_found: list('What there is now.'), refused: list('How each profile stands.'), already_shared: list('Which profile each project is in.'),
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
-  not_compared: list('Which computers are compared with this one.'), not_yet: [], nothing_asked: list('What each computer waits for.'),
+  not_compared: list('Which computers are compared with this one.'), not_yet: [], too_many_orders: [], nothing_asked: list('What each computer waits for.'),
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
 }
 /** With none to choose from: what makes one, or waits for it. */
@@ -334,6 +334,8 @@ function conflictOf(ctx: V2CallContext, cloud: CloudView, args: Args): ConflictV
   if (!cloud.conflicts.length) throw new V2ToolError('not_found', ctx.v2.t('cloud.error.no_conflict'))
   throw new V2ToolError(id ? 'not_found' : 'invalid_input', ctx.v2.t(id ? 'cloud.error.unknown' : 'cloud.error.which', { field: 'options.conflict', value: clip(id ?? '', 80) }), { choices: cloud.conflicts.map((item) => ({ id: item.id, name: conflictTitle(ctx, item) })) })
 }
+/** `spec/15`, `chain/K1`, `mission/<id>`, in words. */
+const itemName = (ctx: V2CallContext, item: string, title: string): string => { const [kind, key] = item.split('/') as ['spec' | 'chain' | 'mission', string]; return conflictTitle(ctx, { about: { kind, key, title } }) }
 /** Where a profile is, as one sentence. */
 function standing(ctx: V2CallContext, { sync }: ProfileView): string {
   const t = ctx.v2.t
@@ -359,6 +361,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
     const names = notice.items.slice(0, NAMED).map((about) => conflictTitle(ctx, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('cloud.notice.and_more', { names, more }) : names
     return notice.computer ? t('cloud.notice.unusable_by', { computer: cloudName(notice.computer, '?'), items }) : t('cloud.notice.unusable', { items })
   }
+  if (notice.code === 'order') return t(notice.phone ? 'cloud.notice.order_phone' : 'cloud.notice.order', { computer: cloudName(notice.computer, '?'), what: t(`cloud.order.kind.${notice.kind}`), item: itemName(ctx, notice.about, notice.title) })
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 

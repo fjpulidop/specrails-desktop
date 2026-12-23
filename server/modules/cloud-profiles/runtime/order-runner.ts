@@ -30,6 +30,8 @@ export interface OrderRunnerDeps {
   look(order: Order): Looked
   /** Brings what the other computers have of it. */
   bring(order: Order): Promise<void>
+  /** The cloud has something of its profile that this computer has not read yet. */
+  isBehind(order: Order): boolean
   /** What it needs here, before it is taken: null when it is all there. Nothing changes. */
   prepare(order: Order, projectId: string, sender: OrderSender): Promise<OrderReply | null>
   run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply>
@@ -113,8 +115,8 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   async function carryOut(came: Came, order: Order, sender: OrderSender): Promise<void> {
     const { id } = came
     let why = refusalOf(id, order, sender), looked = why ? undefined : deps.look(order)
-    if (looked && isWrong(looked) && looked.again) {
-      // It may be that this computer has not heard the last thing yet.
+    // It may be that this computer has not heard the last thing yet.
+    if (looked && (isWrong(looked) ? looked.again : deps.isBehind(order))) {
       await deps.bring(order).catch(() => undefined)
       if (stopped) return
       why = refusalOf(id, order, sender)

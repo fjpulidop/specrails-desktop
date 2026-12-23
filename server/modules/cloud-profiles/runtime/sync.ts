@@ -21,6 +21,7 @@ import { FORMAT, LIMITS, documentName, parseDocumentName, prefixesOf, type Cloud
 import { isLeftAlone } from '../domain/left-alone'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
+import { isComputerDocument } from './computer-documents'
 import { breather, createDocuments, inOrderOfNeed, isAnother, isHistory, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
@@ -49,6 +50,8 @@ export interface SyncDeps {
   /** Who this computer was in the account before signing in again: what it was building is still its own. */
   formerly?: () => string[]
   profileName?: (profileId: string) => string | null
+  /** What this computer says of itself in a profile. */
+  computer?: (profileId: string) => Array<{ name: string; content: Json }>
   now?: () => Date
 }
 export interface SyncStatus { /** Documents that are different here and could be sent. */ pending: number; /** The first thing that is wrong: of the whole profile, or of one of its projects or documents. */ problem?: SyncProblem }
@@ -88,7 +91,7 @@ export function createCloudSync(deps: SyncDeps) {
   const statuses = new Map<string, SyncStatus>()
   const last = new Map<string, Last>()
   const holders = createHolders(store, keys, deps.formerly ?? (() => []))
-  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere, isStartedHere: holders.isStartedHere, isOurs: holders.isOurs })
+  const documents = createDocuments({ ...deps, computer: deps.computer ?? (() => []), now, elsewhere: holders.elsewhere, isHere: holders.isHere, isStartedHere: holders.isStartedHere, isOurs: holders.isOurs })
   const { trouble, labelOf } = documents
   const space = createMissionSpace(store, sizeOf)
   /** By profile, the missions and histories that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
@@ -189,7 +192,7 @@ export function createCloudSync(deps: SyncDeps) {
     // Written after the server went back, by a computer that did not know what this one did: they have nothing in common.
     if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
     // An older one than this computer knew. Where the files have the newer one, the older is the common ground, so what is here is published again.
-    const inFiles = before.applied && (!record.name.startsWith('trust/') || keys.trustDocuments().some(({ name }) => name === record.name))
+    const inFiles = before.applied && (!(record.name.startsWith('trust/') || isComputerDocument(record.name)) || documents.isWrittenHere(profileId, record.name))
     // Where they do not, and another computer has its turn, it cannot be published again: it is as that one has it.
     if (!inFiles && holders.elsewhere(profileId, arrived.recordId) !== null) return documents.arrive(profileId, record, coming, true)
     store.saveDocument(profileId, { ...before, rev, changedAt, content: inFiles ? record.content : before.content, writes, owed: !inFiles, fresh: true })

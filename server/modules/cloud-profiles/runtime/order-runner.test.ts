@@ -36,7 +36,7 @@ beforeEach(async () => {
     keys: { self: () => studio, compared: id => trusted.find(one => one.id === id) ?? null },
     ledger, now: () => clock,
     look: () => { steps.push('look'); return looks() },
-    bring: async () => { steps.push('bring') },
+    bring: async () => { steps.push('bring') }, isBehind: () => false,
     prepare: async () => { steps.push('prepare'); return null },
     run: async order => { steps.push('run'); ran.push(order); return comesOut(order) },
     recall: () => null,
@@ -270,6 +270,12 @@ describe('what it is about', () => {
     await attend(came)
     expect((await heard(came.id)).at(-1)).toMatchObject({ code: 'changed' })
     expect(ledger.find('in', came.id)).toMatchObject({ title: 'Export' })
+  })
+  it('is looked at with what the cloud has of it, when this computer has not read it yet', async () => {
+    deps.isBehind = () => true
+    deps.bring = async () => { looks = () => ({ why: 'elsewhere', again: true }) }
+    runner = createOrderRunner(deps)
+    expect(await said(order())).toMatchObject({ code: 'elsewhere' })
   })
   it('is looked at again after it is given: nothing begins with what changed meanwhile', async () => {
     const take = deps.api.takeOrder

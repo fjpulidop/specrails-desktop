@@ -8,6 +8,7 @@
  * document remembers the content it last had in common with the cloud, so both sides' changes
  * can be told apart and merged.
  */
+import type { OrderCheck, OrderKind } from './orders'
 import type { SpendSum } from '../../accounting/domain/spend-sum'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
@@ -99,6 +100,8 @@ export interface MissionMessage {
   delivery?: 'interrupted' | 'cancelled'
   turnOrigin?: 'user' | 'subagent' | 'system'
   surface?: 'mcp'
+  /** The person wrote it on that computer or phone, and sent it to the one that has the mission. */
+  byOrder?: string
   /** What was decided about the cards in it (`agent_messages.intent`). */
   intent?: Json
   /** What it named, of this project only, with its repositories by their shared id. */
@@ -106,6 +109,8 @@ export interface MissionMessage {
   /** The names of the files it had. The files stay on the computer they were attached on. */
   files?: string[]
 }
+/** A card of a mission that another computer can answer. What it would do out of Specrails is only answered where it is. */
+export interface MissionAsk { card: string; options: string[]; dismiss?: true; seen: string }
 /**
  * A mission as it travels. Its messages are only added, whoever writes them, so two computers that wrote apart keep all of them.
  * Never in it: the session of its provider, its sub-agents one by one, the files attached.
@@ -124,6 +129,8 @@ export interface MissionDocument {
   home: string
   /** Its agent is working there since. */
   workingSince?: string
+  /** The cards that wait for the person, while its agent does not work. `seen` comes back with the answer. With no `options` it can only be put away. */
+  asks?: MissionAsk[]
   usage?: { [computerId: string]: MissionUsage }
   messages: MissionMessage[]
 }
@@ -258,7 +265,42 @@ export interface ComputerView { id: string; name: string; platform: string; stat
   /** The person compared its letters on this computer. Of one that is in without it, `compare` has the ones to read on both. */
   compared?: true
   compare?: string
+  /** What it says of itself, only to be shown: its version, whether it accepts orders from this one, and the projects (their ids in the cloud) it has open. Absent: it says nothing, as one with an older version. */
+  there?: { app: string; accepts: boolean; projects: string[] }
 }
+/** What was asked between this computer and another one, or a phone. */
+export interface OrderView {
+  id: string
+  /** `out`: it went from here. */
+  direction: 'in' | 'out'
+  computer: { id: string; name: string }
+  /** Null: this version does not know what it was. */
+  kind: OrderKind | null
+  /** Null: that project is not open here. */
+  projectId: string | null
+  /** `spec/15`, `chain/K1`, `mission/<id>`. */
+  item: string | null
+  title: string
+  at: string
+  expiresAt: string
+  /** `sending`: it has not left this computer. `unknown`: whoever was at it was cut in the middle. */
+  state: 'sending' | 'waiting' | 'running' | 'done' | 'refused' | 'failed' | 'unknown' | 'expired' | 'cancelled'
+  /** Why not: a word of `ORDER_REFUSALS`, or the app's own of what was refused, with what the other computer said of it. */
+  code?: string
+  detail?: string
+  comes?: ComesWithMission[]
+  check?: OrderCheck
+}
+export interface OrdersView {
+  /** The cloud carries them. With one that does not yet, nothing can be asked. */
+  ready: boolean
+  /** The computers and phones that this one accepts orders from. */
+  from: string[]
+  /** The ones that went from here and go on, or ended a moment ago, newest first. */
+  sent: OrderView[]
+}
+/** What the person asks: what each kind says, as in `OrderSays` of `orders.ts`. What this computer can find out by itself (what was seen of what is about to start, who has it, which commands are accepted) is not asked of the client. */
+export interface OrderRequest { to: string; projectId: string; kind: OrderKind; item: string; seen?: string; engine?: { provider: string; model?: string; effort?: string }; change?: string; accept?: boolean; acceptFindings?: string[]; text?: string; card?: string; answer?: number | 'dismiss' }
 /**
  * A computer of the account that this one gives nothing to, and why.
  * - `other_key`: the server gives another key for it than the one it had. It has no honest reason to.
@@ -291,6 +333,7 @@ export interface CloudView {
   /** All the projects of a profile are being opened here, or were a moment ago, until the person closes it or, with all of them open, the profile has another one. */
   opening: OpeningView | null
   builds: BuildView[]
+  orders: OrdersView
   conflicts: ConflictView[]
   /** What happened by itself lately and the person should know, newest first. */
   recent: CloudNotice[]
@@ -311,6 +354,7 @@ export interface CloudView {
  *   Told once, before anything of it goes up. `projectId` is empty.
  * - `unusable`: what `computer` wrote in these has not a shape this version knows (`shapes.ts`). None of it was used, and what is here
  *   stays as it was. One of these for each computer and project, however many things it is about. `projectId` is empty for the app's own.
+ * - `order`: this computer began to do what the person asked from `computer`, another computer or a phone of theirs. `about`: as `OrderView.item`.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -322,7 +366,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
   | { code: 'travels_more' }
-  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string })
+  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string }
+  | { code: 'order'; computer: string; phone?: true; kind: OrderKind; about: string; title: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
@@ -355,6 +400,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /approvers/:id/confirm` | `{ letters }` | on the new computer: these are the letters the other one shows |
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
  * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
+ * | `PUT /computers/:id/orders` | `{ accept }` | whether this computer accepts orders from that one, or from that phone. Only from the window of this computer |
  * | `PATCH /computers/:id` | `{ name }` | |
  * | `DELETE /computers/:id` | | |
  * | `POST /recovery` | | `{ code }`: the same one until it is kept |
@@ -371,6 +417,11 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can. For a Spec that comes with its whole chain, nothing is taken: `more_comes`, with `{ comes: ComesWithMission[] }` beside the refusal; then `{ chain }` is what is asked for |
  * | `GET /missions/:id/continue` | | `{ comes: ComesWithMission[] }`: what that would bring besides the mission, as this computer knows it, for the person to know first |
  * | `POST /missions/:id/continue` | `{ told?: ToldToCome[] }` | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here. With something else in it than what the person was told, nothing is taken: `more_comes`, with `{ comes: ComesWithMission[] }` beside the refusal, and the computer that has it in `details` |
+ * | `GET /orders` | `?before=<createdAt>:<id>` | `{ orders: OrderView[], next: string or null }`: all of them, newest first, a page at a time |
+ * | `POST /orders` | `OrderRequest` | `{ order: OrderView }`, once it has left or without a connection. Only from the window or the person's own assistant |
+ * | `GET /orders/:id` | | `{ order: OrderView }` |
+ * | `POST /orders/:id/cancel` | | `{ order: OrderView }`: `running` when that computer had taken it already |
+ * | `GET /missions/:id/asks` | | `{ asks: MissionAsk[], last: string or null }`: of a mission that another computer has, what it asks the person and the last thing that was said in it, as this one knows it |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned, when there is no doubt that it is that one |
  * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
@@ -411,3 +462,5 @@ export type CloudErrorCode =
   | 'not_yet'
   /** What the person was looking at is not there any more, or that computer has not said how to answer it. */
   | 'nothing_asked'
+  /** That computer has as many orders waiting as the server keeps, or too many were sent in an hour. */
+  | 'too_many_orders'

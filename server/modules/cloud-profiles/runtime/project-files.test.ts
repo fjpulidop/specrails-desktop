@@ -813,6 +813,17 @@ describe('how a Spec goes on each computer', () => {
     // Its rail is not over: the others see that it waits for this computer.
     expect(partsOf(a, known)).toEqual({ bea: theirs, ana: { ...did, held: 'network' } })
   })
+  it('says what can be decided from another computer only when the cloud takes it there', () => {
+    const a = building('ana'), asks = { build: 's1' }, computers = a.who()
+    workspaceOf(a, 1); a.progress = () => ({ ...now, asks })
+    const before = a.files.fingerprint()
+    expect(partsOf(a)).toEqual({ ana: now })
+    a.who = () => ({ ...computers, carriesOrders: () => true })
+    expect([partsOf(a), a.files.fingerprint() === before]).toEqual([{ ana: { ...now, asks } }, false])
+    // Whoever leaves answers for nothing any more.
+    a.who = () => ({ ...computers, carriesOrders: () => true, isLeaving: () => true })
+    expect(partsOf(a)!.ana).not.toHaveProperty('asks')
+  })
   it('has one part of this computer, whoever it was before signing in again', () => {
     const a = building('ana'); workspaceOf(a, 1)
     a.who = () => ({ here: () => 'ana-2', isHere: id => id.startsWith('ana'), nameOf: id => id })
