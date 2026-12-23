@@ -14,6 +14,7 @@ const TEXT_ONLY = new Set(['echo', 'printf', 'cat', 'tee', 'head', 'tail', 'less
 const RUNS_CODE = /^(?:(?:ba|z|da|k|fi)?sh|node|deno|bun|tsx|python[\d.]*|ruby|perl|php|osascript)$/
 /** They do what they read, or send it: then the words of the ones before them count too. */
 const SENDS_INPUT = /^(?:nc|ncat|netcat|telnet|socat|openssl)$/
+const opensSocket = (command: SimpleCommand): boolean => command.redirects.some(({ text }) => text.startsWith('/dev/tcp/'))
 
 const headOf = (command: SimpleCommand): string => command.words[0]?.text ?? ''
 /** Its code, when the command runs some that is written in the command line itself. */
@@ -43,7 +44,7 @@ function isPrivate(text: string, script: string, ports: readonly number[]): bool
 
 /** Whether something in a command line would ask the app for one of the two. */
 export function asksPrivateApi(script: string, commands: readonly SimpleCommand[], ports: readonly number[]): boolean {
-  const all = commands.some(command => command.viaXargs || RUNS_CODE.test(headOf(command)) || SENDS_INPUT.test(headOf(command)))
+  const all = commands.some(command => command.viaXargs || RUNS_CODE.test(headOf(command)) || SENDS_INPUT.test(headOf(command)) || opensSocket(command))
   const asking = commands.filter(command => all || (headOf(command) && !TEXT_ONLY.has(headOf(command))))
   if (!asking.length) return false
   const texts = [...asking.flatMap(command => [...command.words, ...command.redirects].map(word => word.text)), ...asking.flatMap(command => command.input), ...commands.flatMap(command => command.assignments)]

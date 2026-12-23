@@ -27,6 +27,7 @@ only enforcement point that covers adapter-launched turns and Core sessions alik
 
 ## Deny list
 
+For the tools that run a command line (`Bash`, `Monitor`) and those that take a path.
 Implemented in `server/modules/agent-policy/domain/rules.ts`; the git rules come
 from [`server/git-guardrails.ts`](../../server/git-guardrails.ts), the same file the
 app's own push path (`pr-publisher`) uses — one rule set.
@@ -41,7 +42,7 @@ app's own push path (`pr-publisher`) uses — one rule set.
 | `gh-pr-merge` | `gh pr merge` |
 | `rm-outside-run` | `rm -r*`, `rimraf`, `npx rimraf`, `find … -delete`/`-exec rm`, `git clean -f` whose targets are not strictly inside the run directory or a temp dir (`os.tmpdir()`, `/tmp`, `/private/tmp`); targets that cannot be resolved (`$VAR`, `$(…)`, `xargs`) are denied; a trailing `/` follows a symlinked operand (warm `node_modules` links point at the base checkout) |
 | `machine-install` | Installing or changing a tool for the whole machine: `brew`/`apt-get`/`port`… install, upgrade or remove, `npm`/`pnpm`/`bun` with `-g`, `yarn global`, `cargo install`, `go install`, `gem install` without `--install-dir`, `pipx`, `pip install --user`/`--break-system-packages`, `rustup target/toolchain/component add`, `rustup default/update`, `corepack enable`, version managers (`nvm`, `asdf`, `mise`, `pyenv`…) installs, `dotnet tool -g`/`workload`, `xcode-select --install`. The deny reason tells the agent to report the exact install command instead. Workspace-local installs (`npm install`, a `.venv`, `npx --yes`, `bundle install`) are unaffected |
-| `secret-access` | any tool path or shell word resolving (lexically or through symlinks) into `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/Library/Keychains`, `/Library/Keychains`, or the Specrails secret store (`<home>/.specrails/{jira-secret.key,desktop.token,hub.token,mcp.token,cloud-identity.json*}`), also through a pattern (`~/.specrails/*.token`), by searching or copying `~/.specrails` whole, or named in the code of an interpreter (`node -e`, `python3 - <<EOF`); `security find-*-password`/`dump-keychain`/`export`/`unlock-keychain`; asking the app for `/api/token` or `/api/cloud` (below) |
+| `secret-access` | any tool path or shell word resolving (lexically or through symlinks) into `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/Library/Keychains`, `/Library/Keychains`, or the Specrails secret store (`<home>/.specrails/{jira-secret.key,desktop.token,hub.token,mcp.token,cloud-identity.json*}`), also through a pattern (`~/.specrails/*.token`), as what is sent (`curl -d @…`, `-T…`, `file://…`), by searching, copying, moving or linking `~/.specrails` whole, or named in the code of an interpreter (`node -e`, `python3 - <<EOF`); `security find-*-password`/`dump-keychain`/`export`/`unlock-keychain`; asking the app for `/api/token` or `/api/cloud` (below) |
 | `policy-tamper` | writes into `<home>/.specrails/agent-policy/` |
 | `policy-error` | fail-closed fallback, below |
 
@@ -68,7 +69,8 @@ which passes on what it is asked). An address with its port is ours only if the 
 One put together from pieces (`$BASE/api/token`, `{ port: 4200, path: '/api/token' }`)
 is ours when the command mentions a port of the app at all. Commands that only show,
 search or keep text (`grep`, `git commit`, `cat > file <<EOF`) ask nobody, unless
-something in the same line runs or sends what it reads (`| sh`, `| xargs curl`, `| nc`).
+something in the same line runs or sends what it reads (`| sh`, `| xargs curl`, `| nc`,
+`/dev/tcp/…`).
 
 ## Detached-process steering
 

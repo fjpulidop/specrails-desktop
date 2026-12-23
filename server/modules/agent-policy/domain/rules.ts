@@ -123,12 +123,16 @@ const CLOUD_IDENTITY = 'cloud-identity.json'
 const KEYCHAIN_SECRET_COMMANDS = new Set(['find-generic-password', 'find-internet-password', 'dump-keychain', 'export', 'unlock-keychain'])
 /** One of the store in some code, which builds its path as it likes. */
 const SECRET_STORE_IN_CODE = /(?:desktop|hub|mcp)\.token\b|jira-secret\.key|cloud-identity\.json/i
-/** Given a folder, they read or copy all that is inside. */
-const READS_FOLDERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cp', 'ditto', 'rsync', 'scp', 'tar', 'zip'])
+/** Given a folder, they read or copy all that is inside, or put it under another name. */
+const READS_FOLDERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cp', 'ditto', 'rsync', 'scp', 'tar', 'zip', 'mv', 'ln'])
+/** What may go before a path in the same word: `--key-file=`, `-T`, and `@` or `file://` of what sends files. */
+const BEFORE_PATH = /^(?:[^=]+=|-[a-zA-Z]|@|file:\/\/[^/]*)(?=.)/is
 const CREDENTIALS_REASON = 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store) are off limits to agents.'
 const PRIVATE_API_REASON = 'The token of the Specrails app and the person\'s cloud profiles are off limits to agents. What an agent may do in Specrails, it does with its Specrails tools.'
 const DYNAMIC_SECRET_HINT = /(^|\/)\.(ssh|aws|gnupg)(\/|$)|Library\/Keychains|jira-secret\.key|(^|\/)cloud-identity\.json|(^|\/)(desktop|hub|mcp)\.token$/
 const PATH_TOOLS = new Set(['read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread', 'grep', 'glob', 'ls'])
+/** Their `command` is a command line. */
+const SHELL_TOOLS = new Set(['bash', 'monitor'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'multiedit', 'notebookedit'])
 
 /** Raw-text shapes of the deny list, used only when evaluation itself failed. */
@@ -156,19 +160,16 @@ function resolveWord(word: ShellWord, cwd: string | null): string | null {
 }
 
 const storeDir = (facts: PolicyFacts): string => joinPath(facts.specrailsHome, '.specrails')
+/** The disk of a Mac does not tell upper case from lower case. */
+const isStoreDir = (abs: string | null, facts: PolicyFacts): boolean => abs?.toLowerCase() === storeDir(facts).toLowerCase()
 
 function isSecretPath(abs: string, facts: PolicyFacts): boolean {
-  const candidates = [abs, facts.realpath(abs)]
-  for (const candidate of candidates) {
-    for (const dir of SECRET_DIRS) if (within(candidate, joinPath(facts.home, dir))) return true
-    if (within(candidate, '/Library/Keychains')) return true
-    for (const store of [storeDir(facts), facts.realpath(storeDir(facts))]) {
-      // The disk of a Mac does not tell upper case from lower case.
-      const name = strictlyWithin(candidate, store) ? candidate.slice(store.length + 1).toLowerCase() : ''
-      if (SECRET_STORE_FILES.includes(name) || name.startsWith(CLOUD_IDENTITY)) return true
-    }
-  }
-  return false
+  const folders = [...SECRET_DIRS.map((dir) => joinPath(facts.home, dir)), '/Library/Keychains'].map((dir) => dir.toLowerCase())
+  const stores = [storeDir(facts), facts.realpath(storeDir(facts))].map((dir) => dir.toLowerCase())
+  return [abs, facts.realpath(abs)].map((path) => path.toLowerCase()).some((path) => folders.some((dir) => within(path, dir)) || stores.some((store) => {
+    const name = strictlyWithin(path, store) ? path.slice(store.length + 1) : ''
+    return SECRET_STORE_FILES.includes(name) || name.startsWith(CLOUD_IDENTITY)
+  }))
 }
 
 /** What a shell makes of `**`, `*`, `?`, `[ab]` and `{a,b}`. */
@@ -357,13 +358,11 @@ function evaluateDeletion(command: SimpleCommand, facts: PolicyFacts): PolicyDec
 
 // ─── Secrets and tampering ───────────────────────────────────────────────────
 
-function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts): 'secret' | 'policy' | null {
+function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts, depth = 0): 'secret' | 'policy' | null {
   if (word.dynamic) return DYNAMIC_SECRET_HINT.test(word.text) ? 'secret' : null
-  // `--key-file=~/.ssh/id`: the value after `=` is a path too.
-  const eq = word.text.indexOf('=')
-  if (eq > 0 && eq < word.text.length - 1) {
-    const value = expandTilde(word.text.slice(eq + 1), facts.home)
-    const hit = wordSecretHit({ text: value, dynamic: false, globAt: -1 }, cwd, facts)
+  const value = word.text.replace(BEFORE_PATH, '')
+  if (value !== word.text && depth < 4) {
+    const hit = wordSecretHit({ text: expandTilde(value, facts.home), dynamic: false, globAt: -1 }, cwd, facts, depth + 1)
     if (hit) return hit
   }
   const abs = resolveWord(word, cwd)
@@ -375,14 +374,20 @@ function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts):
 
 /** A secret of the store that no word names as a path: read with some code, or with the whole folder. */
 function readsSecretStore(command: SimpleCommand, facts: PolicyFacts): boolean {
-  const code = inlineCode(command), store = storeDir(facts)
-  if (SECRET_STORE_IN_CODE.test(code) && (code.includes('.specrails') || (command.cwd !== null && within(command.cwd, store)))) return true
+  const code = inlineCode(command)
+  if (SECRET_STORE_IN_CODE.test(code) && (code.includes('.specrails') || isStoreDir(command.cwd, facts))) return true
   const [head = '', ...words] = command.words.map((word) => word.text)
   if (!READS_FOLDERS.has(head) && !(head === 'find' && words.some((word) => /^-(?:exec|ok)/.test(word)))) return false
-  if (command.words.slice(1).some((word) => resolveWord(word, command.cwd) === store)) return true
+  let from = command.cwd
+  for (const [index, word] of command.words.entries()) {
+    const abs = resolveWord(word, from)
+    if (isStoreDir(abs, facts)) return true
+    // `tar -C <folder>`: what comes after is in there.
+    if (head === 'tar' && command.words[index - 1]?.text === '-C') from = abs
+  }
   // Searching with nothing but what to look for: in the folder it is in.
   const inFolder = head === 'rg' || head === 'ag' || (/grep$/.test(head) && words.some((word) => /^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/.test(word)))
-  return inFolder && command.cwd === store && words.filter((word) => !word.startsWith('-')).length < 2
+  return inFolder && isStoreDir(command.cwd, facts) && words.filter((word) => !word.startsWith('-')).length < 2
 }
 
 function evaluateSecrets(command: SimpleCommand, facts: PolicyFacts): PolicyDecision | null {
@@ -515,7 +520,7 @@ export function evaluateGuidance(toolName: string, toolInput: unknown, facts: Pi
 export function evaluateToolCall(toolName: string, toolInput: unknown, facts: PolicyFacts): PolicyDecision | null {
   const input = toolInput && typeof toolInput === 'object' && !Array.isArray(toolInput) ? toolInput as Record<string, unknown> : {}
   const tool = toolName.trim().toLowerCase()
-  if (tool === 'bash') {
+  if (SHELL_TOOLS.has(tool)) {
     const command = typeof input.command === 'string' ? input.command : ''
     return command ? evaluateShell(command, facts) : null
   }
@@ -525,7 +530,7 @@ export function evaluateToolCall(toolName: string, toolInput: unknown, facts: Po
     const globAt = expanded.search(/[*?[]/)
     const staticPart = globAt === -1 ? expanded : expanded.slice(0, globAt)
     const abs = staticPart.startsWith('/') ? joinPath('/', staticPart) : joinPath(facts.cwd, staticPart)
-    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded)) || (tool === 'grep' && abs === storeDir(facts))) {
+    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded)) || (tool === 'grep' && isStoreDir(abs, facts))) {
       return { rule: 'secret-access', reason: CREDENTIALS_REASON }
     }
     if (WRITE_TOOLS.has(tool) && isPolicyPath(abs, facts)) {
