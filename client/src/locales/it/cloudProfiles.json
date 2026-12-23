@@ -539,6 +539,7 @@
       "noProject": "Non ha aperto questo progetto.",
       "asking": "Chiediamo a {{computer}} cosa ha…",
       "noAnswer": "{{computer}} non ha risposto. Se la lanci, parte quando quel computer torna, entro la prossima ora.",
+      "gone": "Il computer che avevi scelto non c’è più. Scegli dove costruirla.",
       "again": "Chiedi di nuovo",
       "nothingMissing": "Ha tutto ciò che serve a questo progetto.",
       "lacks": "Lì manca: {{names}}.",

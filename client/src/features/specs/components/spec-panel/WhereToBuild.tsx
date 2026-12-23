@@ -26,6 +26,8 @@ export interface Where {
   others: Other[]
   /** The one that was chosen; null: this one. */
   computer: ComputerView | null
+  /** The one that was chosen is not there any more. It is not this one instead until the person says so. */
+  gone: boolean
   choose: (computerId: string | null) => void
   engine: Engine | null
   setEngine: (engine: Engine | null) => void
@@ -58,7 +60,7 @@ export function useWhere(projectId: string, item: string, open: boolean, { initi
   useEffect(() => { if (open) { setChosen(initial); setEngine(null) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const others = open ? computers.flatMap(({ id }) => { const one = only && only !== id ? null : askable({ computers, projects, orders: ordered }, id, projectId); return one ? [one] : [] }) : []
-  const place = others.find(({ computer }) => computer.id === chosen) ?? null, to = place && !place.why ? place.computer.id : null
+  const place = others.find(({ computer }) => computer.id === chosen) ?? null, gone = open && chosen !== null && !place, to = place && !place.why ? place.computer.id : null
   // It looks and changes nothing. Once nobody waits for the answer, it is taken back.
   const last = useRef<OrderView | null>(null)
   useEffect(() => {
@@ -73,8 +75,8 @@ export function useWhere(projectId: string, item: string, open: boolean, { initi
 
   const found = check?.state === 'done' ? check.check : undefined, kind = item.startsWith('chain/') ? 'chain.launch' : 'spec.start'
   return {
-    others, computer: place?.computer ?? null, choose: (id) => { setChosen(id); setEngine(null) }, engine, setEngine, check, refusal, askAgain: () => setRound((n) => n + 1), orders,
-    canLaunch: !place || (!place.why && !asked(kind) && (!found || (found.agents.length > 0 && found.item !== 'missing'))),
+    others, computer: place?.computer ?? null, gone, choose: (id) => { setChosen(id); setEngine(null) }, engine, setEngine, check, refusal, askAgain: () => setRound((n) => n + 1), orders,
+    canLaunch: !gone && (!place || (!place.why && !asked(kind) && (!found || (found.agents.length > 0 && found.item !== 'missing')))),
     busy: busy !== null,
     launch: async () => !!to && !!(await ask({ to, kind, ...(engine ? { engine } : {}) })),
   }
@@ -83,12 +85,12 @@ export function useWhere(projectId: string, item: string, open: boolean, { initi
 /** The choice, with what the other computer says of itself. `here` false: another one has it, and to build it here it is continued here. `holder`: who is building it now, so that it is said that it stops. */
 export function WhereToBuild({ where, here = true, holder }: { where: Where; here?: boolean; holder?: 'here' | { id: string; name: string } }) {
   const { t } = useTranslation('cloudProfiles')
-  const group = useId(), { others, computer, choose } = where
-  if (!others.length) return null
+  const group = useId(), { others, computer, gone, choose } = where
+  if (!others.length && !(gone && here)) return null
   const from = !computer || holder === undefined ? '' : holder === 'here' ? t('orders.where.begunHere') : holder.id !== computer.id ? t('orders.where.begun', { computer: holder.name }) : ''
   const row = (id: string | null, name: string, note: string, disabled = false): ReactNode => (
     <label key={id ?? 'here'} className={cn('flex items-start gap-2.5 rounded-control px-2 py-1.5', disabled ? 'opacity-70' : 'cursor-pointer hover:bg-muted')}>
-      <input type="radio" name={group} checked={(computer?.id ?? null) === id} disabled={disabled} onChange={() => choose(id)} aria-labelledby={`${group}-${id}-name`} aria-describedby={note ? `${group}-${id}` : undefined} data-testid={`where-${id ?? 'here'}`} className="mt-0.5 h-4 w-4 shrink-0 accent-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+      <input type="radio" name={group} checked={!gone && (computer?.id ?? null) === id} disabled={disabled} onChange={() => choose(id)} aria-labelledby={`${group}-${id}-name`} aria-describedby={note ? `${group}-${id}` : undefined} data-testid={`where-${id ?? 'here'}`} className="mt-0.5 h-4 w-4 shrink-0 accent-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <span className="min-w-0 flex-1">
         <span id={`${group}-${id}-name`} className="block break-words text-body text-foreground">{name}</span>
         {note && <span id={`${group}-${id}`} className="block break-words text-caption text-muted-foreground">{note}</span>}
@@ -100,8 +102,9 @@ export function WhereToBuild({ where, here = true, holder }: { where: Where; her
       <fieldset className="min-w-0">
         <legend className="mb-1 text-label text-foreground">{t('orders.where.title')}</legend>
         {here && row(null, t('orders.where.here'), '')}
-        {others.map(({ computer: one, why }) => { const gone = goneSince(one.lastSeenAt); return row(one.id, one.name, [gone ? t('computers.lastSeen', { when: sinceWords(gone) }) : t('orders.where.now'), why && t(`orders.where.${why}`)].filter(Boolean).join(' · '), why !== null) })}
+        {others.map(({ computer: one, why }) => { const since = goneSince(one.lastSeenAt); return row(one.id, one.name, [since ? t('computers.lastSeen', { when: sinceWords(since) }) : t('orders.where.now'), why && t(`orders.where.${why}`)].filter(Boolean).join(' · '), why !== null) })}
       </fieldset>
+      {gone && <p role="status" className="text-body text-accent-warning" data-testid="where-gone">{t('orders.where.gone')}</p>}
       {computer && (
         <div className="space-y-2 rounded-card border border-border bg-muted/40 px-3 py-2.5 text-body">
           <ThereSays where={where} computer={computer} isHolder={holder !== undefined && holder !== 'here' && holder.id === computer.id} />

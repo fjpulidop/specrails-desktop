@@ -539,6 +539,7 @@
       "noProject": "它没有打开这个项目。",
       "asking": "正在询问 {{computer}} 有什么…",
       "noAnswer": "{{computer}} 没有回应。如果你启动，它会在那台电脑一小时内恢复在线时开始。",
+      "gone": "你选择的电脑已不在了。请选择在哪里构建。",
       "again": "再问一次",
       "nothingMissing": "它具备这个项目所需的一切。",
       "lacks": "那里缺少：{{names}}。",

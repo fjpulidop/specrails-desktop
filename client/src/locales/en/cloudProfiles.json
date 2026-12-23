@@ -539,6 +539,7 @@
       "noProject": "It does not have this project open.",
       "asking": "Asking {{computer}} what it has…",
       "noAnswer": "{{computer}} has not answered. If you launch it, it starts when that computer is back, within the next hour.",
+      "gone": "The computer that you had chosen is no longer there. Choose where to build it.",
       "again": "Ask again",
       "nothingMissing": "It has everything this project needs.",
       "lacks": "Missing there: {{names}}.",
