@@ -11,7 +11,7 @@ export type Buildable = { spec: number } | { chain: string }
 export interface ComesWithMission { spec: number; title: string; chain?: { id: string; name: string } }
 
 /** `detail`: what it is about, its project first ("Shop #12", "Shop: …"), or only the server's words. */
-export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal'; detail?: string }
+export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal' | 'older_cloud'; detail?: string }
 export interface ProfileView {
   id: string
   /** Null while this computer cannot open it. */
@@ -151,6 +151,6 @@ export interface CloudView {
 
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'refused'
-  | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles'
+  | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles' | 'too_many_phones'
   | 'keys_unsupported' | 'no_key' | 'keys_busy' | 'only_key_there'
   | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'

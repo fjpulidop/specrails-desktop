@@ -19,7 +19,7 @@ export function syncWords(t: T, { sync: { state, pending } }: ProfileView): stri
 /** What is wrong, with the name of the project (and the number of the Spec or the chain) it is about when it is of one. `projects`: the names it may have. */
 export function problemWords(t: T, { code, detail = '' }: SyncProblem, projects: readonly string[]): string {
   const project = [...projects].sort((a, b) => b.length - a.length).find((name) => name && (detail === name || detail.startsWith(`${name} `) || detail.startsWith(`${name}:`)))
-  if (!project || code === 'format' || code === 'no_key' || code === 'waiting_key' || code === 'waiting_seal') return t(`problem.${code}`)
+  if (!project || code === 'format' || code === 'no_key' || code === 'waiting_key' || code === 'waiting_seal' || code === 'older_cloud') return t(`problem.${code}`)
   return t(`problem.named.${code}`, { name: `${project}${/^ (?:#\d+|K\d+)/.exec(detail.slice(project.length))?.[0] ?? ''}` })
 }
 export const profileName = (t: T, profile: ProfileView): string => profile.name ?? t('profiles.locked')

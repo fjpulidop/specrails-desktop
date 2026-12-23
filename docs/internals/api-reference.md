@@ -243,7 +243,7 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | GET | `/callback` | Where the browser comes back (loopback only, no bearer) |
 | POST | `/sign-out` | `{ force? }` |
 | POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
-| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }`. A phone only from this computer's own window or client: not from a phone, an agent or an order (`403`), as every row below marked "here" |
+| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }`. A phone only from this computer's own window or client: not from a phone, an agent or an order (`403`), as every row below marked "here". `too_many_phones`: the account has as many as it may |
 | POST | `/computers/:id/compare` | Here: `{ letters }` of one that is in already and that another computer let in (`computers[].compare`). Until then neither gives the other new keys |
 | PATCH/DELETE | `/computers/:id` | Rename or remove a computer or a phone. Removing changes the keys of the profiles and retires the recovery code, where the cloud can (`cloud.keys` is there). `only_key_there`: it is the only one that opens some profile |
 | POST | `/keys` | Here: other keys for every profile that this computer opens. `keys_unsupported`, `keys_busy` (others kept writing) |

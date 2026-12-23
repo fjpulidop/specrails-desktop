@@ -119,6 +119,23 @@ describe('a phone', () => {
     expect(screen.getByTestId('let-phone-in')).toBeInTheDocument()
   })
 
+  it('that another computer let in has its letters compared in the app, not in a window it does not have', async () => {
+    const server = section({ computers: [HERE, computer('old', 'Old phone', { phone: true, compare: 'KQXM-ABCD' })], keys: NO_KEYS }, { 'POST /computers/old/compare': { computers: [HERE, OLD] } })
+    await more('old', 'compare')
+    const dialog = await screen.findByTestId('compare-letters')
+    expect(dialog).toHaveTextContent('Open the app on Old phone')
+    expect(dialog).toHaveTextContent('the phone does not get the new ones')
+    expect(dialog).not.toHaveTextContent('Settings')
+    click('compare-letters-same')
+    await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/computers/old/compare', body: { letters: 'KQXM-ABCD' } }]))
+  })
+
+  it('more than fit is told with what to do', async () => {
+    section({ computers: [HERE, NEW], keys: NO_KEYS }, { 'POST /computers/new/approve': { status: 409, error: 'too_many_phones' } })
+    click('look-new'); fireEvent.click(await screen.findByTestId('let-phone-in-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('Remove one you no longer use'), expect.anything()))
+  })
+
   it('without its letters on screen cannot come in, and one that nobody recognizes goes', async () => {
     const server = section({ computers: [HERE, { ...NEW, letters: undefined }], keys: NO_KEYS })
     click('look-new')

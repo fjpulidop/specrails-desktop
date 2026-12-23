@@ -35,6 +35,7 @@
     "number": "Outro computador usou um dos números daqui para outra coisa, e o que está neste computador está em curso. Quando terminar ou for fechado, recebe outro número por si só.",
     "waiting_key": "As chaves deste perfil mudaram noutro computador, e este não recebeu as novas porque as letras dos dois nunca foram comparadas. Aqui nada sobe nem chega até as comparar ou mudar as chaves a partir daqui.",
     "waiting_seal": "Há algo neste perfil que foi escrito com chaves anteriores e nunca chegou a este computador. Espera por um dos seus computadores que o tenha. Se já nenhum o tiver, continue sem isso.",
+    "older_cloud": "A nuvem sabia mudar as chaves dos seus perfis e agora diz que não sabe. Nada sobe nem chega até voltar a saber, para que nenhum computador ou telefone que tenha retirado possa ler o que escreve. O que fizer fica neste computador.",
     "named": {
       "too_large": "{{name}} é grande demais para a nuvem. Fica neste computador; tudo o resto continua como sempre.",
       "full": "Este perfil está cheio e {{name}} não cabe. Fica neste computador até retirar algum projeto do perfil.",
@@ -97,7 +98,9 @@
     "with": "Comparar letras com {{computer}}…",
     "title": "Comparar as letras com {{computer}}",
     "body": "Em {{computer}}, abra Definições > Perfis e escolha comparar letras com este computador. Os dois têm de mostrar as mesmas.",
+    "bodyPhone": "Abra a app em {{computer}}: para este computador, tem de mostrar as mesmas letras.",
     "why": "Faz-se uma vez em cada um dos dois. Até lá, quando as chaves de um perfil mudam, nenhum as dá ao outro.",
+    "whyPhone": "Até lá, quando este computador mudar as chaves de um perfil, o telefone não recebe as novas.",
     "differ": "Se não forem as mesmas, não continue: alguém pode estar no meio. Retire {{computer}} da sua conta.",
     "later": "Agora não"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "O código está certo, mas o que a nuvem guarda para ele está danificado e já não abre nada. Deixe entrar este computador a partir de outro e crie depois um código novo.",
     "profile_exists": "Já tem um perfil com esse nome.",
     "too_many_profiles": "Não pode ter mais perfis. Elimine um para criar outro.",
+    "too_many_phones": "Esta conta já tem todos os telefones que pode ter. Retire um que já não use e tente de novo.",
     "already_shared": "Esse projeto já está num perfil.",
     "other_repository": "Essa pasta é de outro projeto. Tem de ser uma cópia deste repositório:",
     "clone_failed": "Não foi possível clonar o repositório.",

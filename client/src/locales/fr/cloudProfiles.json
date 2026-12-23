@@ -35,6 +35,7 @@
     "number": "Un autre ordinateur a utilisé l’un des numéros d’ici pour autre chose, et ce qui est sur cet ordinateur est en cours. Une fois terminé ou fermé, il reçoit un autre numéro tout seul.",
     "waiting_key": "Les clés de ce profil ont changé sur un autre ordinateur, et celui-ci n’a pas reçu les nouvelles parce que les lettres des deux n’ont jamais été comparées. Rien n’est envoyé ni reçu ici tant que vous ne les comparez pas ou ne changez pas les clés d’ici.",
     "waiting_seal": "Quelque chose dans ce profil a été écrit avec des clés précédentes et n’est jamais arrivé sur cet ordinateur. Il attend l’un de vos ordinateurs qui l’a. Si aucun ne l’a plus, continuez sans.",
+    "older_cloud": "Le cloud savait changer les clés de vos profils et dit maintenant qu’il ne le peut pas. Rien n’est envoyé ni reçu jusqu’à ce qu’il le puisse de nouveau, pour qu’aucun ordinateur ou téléphone que vous avez retiré ne puisse lire ce que vous écrivez. Ce que vous faites reste sur cet ordinateur.",
     "named": {
       "too_large": "{{name}} est trop gros pour le cloud. Il reste sur cet ordinateur ; tout le reste continue comme d’habitude.",
       "full": "Ce profil est plein et {{name}} n’y entre pas. Il reste sur cet ordinateur tant que vous ne retirez pas un projet du profil.",
@@ -96,8 +97,10 @@
     "action": "Comparer les lettres…",
     "with": "Comparer les lettres avec {{computer}}…",
     "title": "Comparer les lettres avec {{computer}}",
-    "body": "Sur {{computer}}, ouvrez Réglages > Profils et choisissez de comparer les lettres avec cet ordinateur. Les deux doivent afficher les mêmes.",
+    "body": "Sur {{computer}}, ouvrez Paramètres > Profils et choisissez de comparer les lettres avec cet ordinateur. Les deux doivent afficher les mêmes.",
+    "bodyPhone": "Ouvrez l’app sur {{computer}} : pour cet ordinateur, elle doit afficher les mêmes lettres.",
     "why": "Cela se fait une fois sur chacun des deux. D’ici là, quand les clés d’un profil changent, aucun ne les donne à l’autre.",
+    "whyPhone": "Jusque-là, quand cet ordinateur change les clés d’un profil, le téléphone ne reçoit pas les nouvelles.",
     "differ": "Si elles ne sont pas identiques, n’allez pas plus loin : quelqu’un pourrait s’être interposé. Retirez {{computer}} de votre compte.",
     "later": "Pas maintenant"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "Le code est correct, mais ce que le cloud garde pour lui est endommagé et il n’ouvre plus rien. Laissez entrer cet ordinateur depuis un autre, puis créez un nouveau code.",
     "profile_exists": "Vous avez déjà un profil avec ce nom.",
     "too_many_profiles": "Vous ne pouvez pas avoir plus de profils. Supprimez-en un pour en créer un autre.",
+    "too_many_phones": "Ce compte a déjà autant de téléphones qu’il peut en avoir. Retirez-en un que vous n’utilisez plus et réessayez.",
     "already_shared": "Ce projet est déjà dans un profil.",
     "other_repository": "Ce dossier est celui d’un autre projet. Il doit être une copie de ce dépôt :",
     "clone_failed": "Le dépôt n’a pas pu être cloné.",

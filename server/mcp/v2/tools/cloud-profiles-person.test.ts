@@ -235,6 +235,16 @@ describe('the keys of the profiles', () => {
     expect((await ask(plain, {})).data.computers).toContainEqual(expect.objectContaining({ id: 'p-1', phone: true }))
   })
 
+  it('the letters of a phone that is in already are read on it too, and nothing is said of a computer', async () => {
+    cloud.view = withPhone({ computers: [...signedInView().computers, { id: CID, name: 'Pocket', platform: 'android', state: 'approved', here: false, lastSeenAt: SEEN, phone: true, compare: 'WXYZ-1122' }, { id: 'p-1', name: 'Old phone', platform: 'ios', state: 'approved', here: false, lastSeenAt: SEEN, phone: true, compared: true }] })
+    form.replies = [{ type: 'WXYZ-1122' }, 'yes']
+    const { data, summary } = await ask(form.client, { op: 'compare', computer: 'Pocket' })
+    expect(form.asked[0]).toContain('Which letters does the phone «Pocket» show?')
+    expect(form.asked.at(-1)).toContain('when this computer changes keys, it gives it the new ones')
+    expect(summary).toContain('from now on this computer gives it the new keys')
+    expect(data).not.toHaveProperty('next')
+  })
+
   it('are not of a phone: it lets no phone in, compares nothing and changes nothing', async () => {
     const mobile = await connectFormClient(h, phoneSession('d1'))
     try {
@@ -391,7 +401,7 @@ describe('no dead end', () => {
   // That more comes with a mission is asked again: missions-elsewhere.test.ts.
   const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
-    profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true, opening: true,
+    profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, opening: true,
     disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'on the other computer', clone_failed: 'open it from its folder', keys_unsupported: 'does not know how to change the keys yet', keys_busy: true, no_key: true, only_key_there: true, folder: 'Name another one', numbers_taken: 'Finish or close them',
   }
   it.each(Object.entries(CODES))('%s says what comes next', async (code, next) => {
@@ -405,7 +415,7 @@ describe('no dead end', () => {
 
   it('has words of its own for every state and every refusal, in every language', () => {
     const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
-    const problems: Record<SyncProblem['code'], true> = { format: true, too_large: true, full: true, no_key: true, server: true, local: true, number: true, waiting_key: true, waiting_seal: true }
+    const problems: Record<SyncProblem['code'], true> = { format: true, too_large: true, full: true, no_key: true, server: true, local: true, number: true, waiting_key: true, waiting_seal: true, older_cloud: true }
     const states: Record<SyncState, true> = { synced: true, syncing: true, offline: true, attention: true }
     const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }

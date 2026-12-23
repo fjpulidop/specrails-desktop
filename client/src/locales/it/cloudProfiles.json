@@ -35,6 +35,7 @@
     "number": "Un altro computer ha usato uno dei numeri di qui per un’altra cosa, e quello che c’è su questo computer è in corso. Quando finisce o viene chiuso, riceve da solo un altro numero.",
     "waiting_key": "Le chiavi di questo profilo sono cambiate su un altro computer, e questo non ha ricevuto le nuove perché le lettere dei due non sono mai state confrontate. Qui non sale e non arriva nulla finché non le confronti o non cambi le chiavi da qui.",
     "waiting_seal": "Qualcosa in questo profilo è stato scritto con chiavi precedenti e non è mai arrivato su questo computer. Aspetta uno dei tuoi computer che ce l’ha. Se non ce l’ha più nessuno, vai avanti senza.",
+    "older_cloud": "Il cloud sapeva cambiare le chiavi dei tuoi profili e ora dice di non poterlo fare. Non sale e non arriva nulla finché non potrà di nuovo, così nessun computer o telefono che hai rimosso può leggere ciò che scrivi. Quello che fai resta su questo computer.",
     "named": {
       "too_large": "{{name}} è troppo grande per il cloud. Resta su questo computer; tutto il resto continua come sempre.",
       "full": "Questo profilo è pieno e {{name}} non ci sta. Resta su questo computer finché non togli un progetto dal profilo.",
@@ -97,7 +98,9 @@
     "with": "Confronta le lettere con {{computer}}…",
     "title": "Confronta le lettere con {{computer}}",
     "body": "Su {{computer}}, apri Impostazioni > Profili e scegli di confrontare le lettere con questo computer. Entrambi devono mostrare le stesse.",
+    "bodyPhone": "Apri l’app su {{computer}}: per questo computer deve mostrare le stesse lettere.",
     "why": "Si fa una volta su ciascuno dei due. Fino ad allora, quando cambiano le chiavi di un profilo, nessuno le dà all’altro.",
+    "whyPhone": "Fino ad allora, quando questo computer cambia le chiavi di un profilo, il telefono non riceve quelle nuove.",
     "differ": "Se non sono uguali, non proseguire: qualcuno potrebbe essersi messo in mezzo. Rimuovi {{computer}} dal tuo account.",
     "later": "Non ora"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "Il codice è giusto, ma ciò che il cloud conserva per esso è danneggiato e non apre più nulla. Fai entrare questo computer da un altro e poi crea un nuovo codice.",
     "profile_exists": "Hai già un profilo con quel nome.",
     "too_many_profiles": "Non puoi avere altri profili. Eliminane uno per crearne un altro.",
+    "too_many_phones": "Questo account ha già tutti i telefoni che può avere. Rimuovine uno che non usi più e riprova.",
     "already_shared": "Quel progetto è già in un profilo.",
     "other_repository": "Quella cartella è di un altro progetto. Deve essere una copia di questo repository:",
     "clone_failed": "Non è stato possibile clonare il repository.",

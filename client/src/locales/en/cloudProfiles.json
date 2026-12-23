@@ -35,6 +35,7 @@
     "number": "Another computer used one of the numbers here for something else, and the one on this computer is under way. When it is finished or closed, it gets another number by itself.",
     "waiting_key": "The keys of this profile changed on another computer, and this one was not given the new ones because their letters were never compared. Nothing goes up or arrives here until you compare them, or change the keys from here.",
     "waiting_seal": "Something in this profile was written with earlier keys and never reached this computer. It waits for one of your computers that has it. If none has it any more, go on without it.",
+    "older_cloud": "The cloud could change the keys of your profiles before, and now it says that it cannot. Nothing goes up or arrives until it can again, so that no computer or phone you removed can read what you write. What you do stays on this computer.",
     "named": {
       "too_large": "{{name}} is too big for the cloud. It stays on this computer; everything else goes on as usual.",
       "full": "This profile is full and {{name}} does not fit. It stays on this computer until you remove a project from the profile.",
@@ -97,7 +98,9 @@
     "with": "Compare letters with {{computer}}…",
     "title": "Compare the letters with {{computer}}",
     "body": "On {{computer}}, open Settings > Profiles and choose to compare letters with this computer. Both have to show the same ones.",
+    "bodyPhone": "Open the app on {{computer}}: for this computer, it has to show the same letters.",
     "why": "It is done once on each of the two. Until then, when the keys of a profile change, neither gives them to the other.",
+    "whyPhone": "Until then, when this computer changes the keys of a profile, the phone does not get the new ones.",
     "differ": "If they are not the same, do not go on: someone could be getting in the middle. Remove {{computer}} from your account.",
     "later": "Not now"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "The code is right, but what the cloud keeps for it is damaged and it no longer opens anything. Let this computer in from another one, and then create a new code.",
     "profile_exists": "You already have a profile with that name.",
     "too_many_profiles": "You cannot have more profiles. Delete one to create another.",
+    "too_many_phones": "This account already has as many phones as it can have. Remove one you no longer use and try again.",
     "already_shared": "That project is already in a profile.",
     "other_repository": "That folder is a different project. It has to be a copy of this repository:",
     "clone_failed": "The repository could not be cloned.",

@@ -35,6 +35,7 @@
     "number": "Otro ordenador usó uno de los números de aquí para otra cosa, y lo que hay en este ordenador está en marcha. Cuando se termine o se cierre, recibe otro número por sí solo.",
     "waiting_key": "Las claves de este perfil cambiaron en otro ordenador, y este no ha recibido las nuevas porque nunca se compararon las letras de los dos. Aquí no sube ni llega nada hasta que las compares o cambies las claves desde aquí.",
     "waiting_seal": "Hay algo en este perfil que se escribió con claves anteriores y que nunca llegó a este ordenador. Espera a uno de tus ordenadores que lo tenga. Si ya no lo tiene ninguno, sigue sin ello.",
+    "older_cloud": "La nube sabía cambiar las claves de tus perfiles y ahora dice que no sabe. No sube ni llega nada hasta que vuelva a saber, para que ningún ordenador ni teléfono que hayas quitado pueda leer lo que escribes. Lo que hagas se queda en este ordenador.",
     "named": {
       "too_large": "{{name}} es demasiado grande para la nube. Se queda en este ordenador; todo lo demás sigue como siempre.",
       "full": "Este perfil está lleno y {{name}} no cabe. Se queda en este ordenador hasta que quites algún proyecto del perfil.",
@@ -97,7 +98,9 @@
     "with": "Comparar letras con {{computer}}…",
     "title": "Comparar las letras con {{computer}}",
     "body": "En {{computer}}, abre Ajustes > Perfiles y elige comparar letras con este ordenador. Los dos tienen que mostrar las mismas.",
+    "bodyPhone": "Abre la app en {{computer}}: para este ordenador tiene que enseñar las mismas letras.",
     "why": "Se hace una vez en cada uno de los dos. Hasta entonces, cuando cambien las claves de un perfil, ninguno se las dará al otro.",
+    "whyPhone": "Hasta entonces, cuando este ordenador cambie las claves de un perfil, el teléfono no recibirá las nuevas.",
     "differ": "Si no son las mismas, no sigas: alguien podría estar en medio. Quita {{computer}} de tu cuenta.",
     "later": "Ahora no"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "El código es correcto, pero lo que la nube guarda para él está dañado y ya no abre nada. Deja entrar a este ordenador desde otro y después crea un código nuevo.",
     "profile_exists": "Ya tienes un perfil con ese nombre.",
     "too_many_profiles": "No puedes tener más perfiles. Borra uno para crear otro.",
+    "too_many_phones": "Esta cuenta ya tiene todos los teléfonos que puede tener. Quita uno que ya no uses e inténtalo de nuevo.",
     "already_shared": "Ese proyecto ya está en un perfil.",
     "other_repository": "Esa carpeta es de otro proyecto. Tiene que ser una copia de este repositorio:",
     "clone_failed": "No se ha podido clonar el repositorio.",

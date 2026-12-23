@@ -35,6 +35,7 @@
     "number": "Ein anderer Computer hat eine der Nummern hier für etwas anderes verwendet, und was auf diesem Computer liegt, läuft gerade. Sobald es fertig oder geschlossen ist, bekommt es von selbst eine andere Nummer.",
     "waiting_key": "Die Schlüssel dieses Profils wurden auf einem anderen Computer gewechselt, und dieser hier hat die neuen nicht bekommen, weil die Buchstaben der beiden nie verglichen wurden. Hier geht nichts hoch und kommt nichts an, bis du sie vergleichst oder die Schlüssel von hier aus wechselst.",
     "waiting_seal": "Etwas in diesem Profil wurde mit früheren Schlüsseln geschrieben und ist nie auf diesem Computer angekommen. Es wartet auf einen deiner Computer, der es hat. Wenn es keiner mehr hat, mach ohne es weiter.",
+    "older_cloud": "Die Cloud konnte die Schlüssel deiner Profile wechseln und sagt jetzt, dass sie es nicht kann. Bis sie es wieder kann, geht nichts hoch und kommt nichts an, damit kein Computer und kein Telefon, das du entfernt hast, mitlesen kann. Was du tust, bleibt auf diesem Computer.",
     "named": {
       "too_large": "{{name}} ist zu groß für die Cloud. Es bleibt auf diesem Computer; alles andere läuft weiter wie gewohnt.",
       "full": "Dieses Profil ist voll und {{name}} passt nicht hinein. Es bleibt auf diesem Computer, bis du ein Projekt aus dem Profil entfernst.",
@@ -97,7 +98,9 @@
     "with": "Buchstaben mit {{computer}} vergleichen…",
     "title": "Buchstaben mit {{computer}} vergleichen",
     "body": "Öffne auf {{computer}} Einstellungen > Profile und wähle dort, die Buchstaben mit diesem Computer zu vergleichen. Beide müssen dieselben zeigen.",
+    "bodyPhone": "Öffne die App auf {{computer}}: Für diesen Computer muss sie dieselben Buchstaben zeigen.",
     "why": "Das geschieht einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen neue Schlüssel, wenn sich die eines Profils ändern.",
+    "whyPhone": "Bis dahin bekommt das Telefon die neuen Schlüssel nicht, wenn dieser Computer die eines Profils wechselt.",
     "differ": "Wenn sie nicht gleich sind, mach nicht weiter: Jemand könnte sich dazwischengeschaltet haben. Entferne {{computer}} aus deinem Konto.",
     "later": "Nicht jetzt"
   },
@@ -479,6 +482,7 @@
     "recovery_damaged": "Der Code stimmt, aber was die Cloud dazu aufbewahrt, ist beschädigt, und er öffnet nichts mehr. Lass diesen Computer von einem anderen aus herein und erstelle danach einen neuen Code.",
     "profile_exists": "Du hast schon ein Profil mit diesem Namen.",
     "too_many_profiles": "Mehr Profile sind nicht möglich. Lösche eines, um ein anderes zu erstellen.",
+    "too_many_phones": "Dieses Konto hat schon so viele Telefone, wie es haben kann. Entferne eines, das du nicht mehr benutzt, und versuch es noch einmal.",
     "already_shared": "Dieses Projekt ist schon in einem Profil.",
     "other_repository": "Dieser Ordner gehört zu einem anderen Projekt. Er muss eine Kopie dieses Repositorys sein:",
     "clone_failed": "Das Repository konnte nicht geklont werden.",

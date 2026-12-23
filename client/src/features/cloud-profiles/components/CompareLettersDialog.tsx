@@ -11,7 +11,7 @@ import { Letters } from './Letters'
  * The letters of this computer and one that is in already, which another one let in. The person looks at both: until they have,
  * keys do not pass between the two. It is not a usual confirmation: there the answer has the focus, and here it takes looking.
  */
-export function CompareLettersDialog({ computer, onClose, onCompared }: { computer: Pick<ComputerView, 'id' | 'name' | 'compare'>; onClose: () => void; onCompared?: () => void }) {
+export function CompareLettersDialog({ computer, onClose, onCompared }: { computer: Pick<ComputerView, 'id' | 'name' | 'compare' | 'phone'>; onClose: () => void; onCompared?: () => void }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
   const letters = computer.compare
@@ -25,11 +25,11 @@ export function CompareLettersDialog({ computer, onClose, onCompared }: { comput
       <DialogContent size="confirm" data-testid="compare-letters">
         <DialogHeader>
           <DialogTitle>{t('compare.title', { computer: computer.name })}</DialogTitle>
-          <DialogDescription>{t('compare.body', { computer: computer.name })}</DialogDescription>
+          <DialogDescription>{t(computer.phone ? 'compare.bodyPhone' : 'compare.body', { computer: computer.name })}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-2">
           {letters && <Letters letters={letters} />}
-          <p className="text-body text-foreground">{t('compare.why')}</p>
+          <p className="text-body text-foreground">{t(computer.phone ? 'compare.whyPhone' : 'compare.why')}</p>
           <p className="text-body text-muted-foreground">{t('compare.differ', { computer: computer.name })}</p>
         </DialogBody>
         <DialogFooter>
