@@ -47,7 +47,7 @@ describe('a build that is asked of another computer', () => {
     expect(mac.cloud.orders.one(id)).toMatchObject({ direction: 'out', computer: { id: idOf(pc), name: 'PC' }, kind: 'spec.start', projectId: 'atlas', item: 'spec/15', title: 'Fifteen', state: 'waiting' })
     const done = await carry()
     expect(ended(done)).toBe('done')
-    expect(pc.host.calls).toEqual([{ from: 'Mac', route: `POST /projects/${encodeURIComponent(all.pcProject)}/tickets/15/build/start`, body: { mode: 'alone', engine: { provider: 'claude', model: 'opus' } } }])
+    expect(pc.host.calls).toEqual([{ from: idOf(mac), route: `POST /projects/${encodeURIComponent(all.pcProject)}/tickets/15/build/start`, body: { mode: 'alone', engine: { provider: 'claude', model: 'opus' } } }])
     expect(pc.host.preflights).toEqual([{ projectId: all.pcProject, item: { spec: 15 }, engine: { provider: 'claude', model: 'opus' } }])
     expect([kinds(pc), kinds(mac)]).toEqual([[['Mac', 'spec.start', 'spec/15', 'Fifteen']], []])
     expect(pc.cloud.orders.page().orders).toMatchObject([{ direction: 'in', computer: { name: 'Mac' }, state: 'done', title: 'Fifteen' }])
@@ -207,8 +207,14 @@ describe('a mission that another computer has', () => {
     return { ...all, last: mac.cloud.orders.asksOf(M).last! }
   }
   it('gets what the person writes, once, as an order of the other computer', async () => {
-    const { pc, ask, carry, last } = await talking(), id = await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Go on, please', seen: last })
-    expect([ended(await carry()), pc.host.calls]).toEqual(['done', [{ from: 'Mac', route: `POST /agent/conversations/${M}/send`, body: { text: 'Go on, please', queueId: id } }]])
+    const { pc, mac, ask, carry, last } = await talking(), id = await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Go on, please', seen: last })
+    expect([ended(await carry()), pc.host.calls]).toEqual(['done', [{ from: idOf(mac), route: `POST /agent/conversations/${M}/send`, body: { text: 'Go on, please', queueId: id } }]])
+  })
+  it('is told by which computer it was written also when the cloud says no name for it: a message without that would be of the person who is here', async () => {
+    const { pc, mac, ask, carry, last } = await talking(), compared = pc.session.compared
+    pc.session.compared = id => { const known = compared(id); return known && { ...known, name: '' } }
+    await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Yes, delete it', seen: last })
+    expect([ended(await carry()), pc.host.calls.map(({ from }) => from)]).toEqual(['done', [idOf(mac)]])
   })
   it('gets no message written before something that whoever wrote it had not seen', async () => {
     const { pc, ask, carry } = await talking()
@@ -443,6 +449,22 @@ describe('the rhythm', () => {
     const asked = server.requests.filter(request => request === 'GET /v1/profiles').length
     await pass(mac, 9)
     expect(server.requests.filter(request => request === 'GET /v1/profiles').length - asked).toBeGreaterThanOrEqual(3)
+    await mac.cloud.stop()
+  })
+  it('stays close for a moment once it is done, to bring what was done, and then is the one of always', async () => {
+    const { mac, pc, ask } = await pair(), profiles = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length
+    mac.watched = false
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    await pc.cloud.sync(); await pc.cloud.orders.idle()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    void mac.cloud.start(); await pass(mac, 2)
+    expect(ended(mac.cloud.view().orders.sent[0]!)).toBe('done')
+    const asked = profiles()
+    await pass(mac, 12)
+    const close = profiles() - asked
+    expect(close).toBeGreaterThanOrEqual(3)
+    await pass(mac, 30)
+    expect(profiles() - asked - close).toBeLessThanOrEqual(2)
     await mac.cloud.stop()
   })
 })

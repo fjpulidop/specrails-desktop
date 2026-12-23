@@ -25,7 +25,7 @@ import type { CloudStore, StoredProject } from './store'
 export interface OrderHost {
   /** Of Specrails. */
   version(): string
-  /** One of the app's own routes, for that computer or phone of the person. Throws when nobody answers, which says nothing of what was done. */
+  /** One of the app's own routes, for that computer or phone of the person, by its id: its name is what the cloud says, and may be none. Throws when nobody answers, which says nothing of what was done. */
   call(from: string, method: 'POST' | 'PATCH', route: string, body: object): Promise<{ status: number; body: unknown }>
   /** How the delivery under way of a Spec ends, or has just ended. */
   deliveryOf(projectId: string, spec: number): Promise<unknown> | undefined
@@ -76,6 +76,8 @@ export interface OrdersDeps {
 const SHOWN_MS = 10 * 60_000
 /** Somebody is in front of the screen, waiting for another computer: closely at first. */
 const CLOSELY_MS = 3_000, CLOSELY_FOR_MS = 2 * 60_000, AWAITED_MS = 10_000
+/** What was done there comes a moment after its answer, with everything else. */
+const ARRIVES_MS = 15_000
 /** Whoever sends an order here waits this long for it to be seen. */
 const ACCEPTING_MS = 15_000
 const PAGE = 100
@@ -176,7 +178,7 @@ export function createOrders(deps: OrdersDeps) {
     const card = order.kind === 'mission.card' ? cardOf(project, order) : undefined, isBuilding = (read(project, local) as { record?: { state?: string } } | null | undefined)?.record?.state === 'building'
     for (const { method, route, body } of callsOf(order, { id, projectId, isBuilding, ...(card ? { card } : {}) })) {
       let answer: { status: number; body: unknown }
-      try { answer = await host.call(sender.name, method, route, body) } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
+      try { answer = await host.call(sender.id, method, route, body) } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
       const no = answerOf(answer)
       if (no) return no
       if (order.kind !== 'spec.deliver') continue
@@ -279,6 +281,7 @@ export function createOrders(deps: OrdersDeps) {
   /** How long until the next look, at most. Null: nobody waits for one. */
   function rhythm(): number | null {
     if (!session.offers('orders')) return null
+    if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isRead(kind))) return CLOSELY_MS
     const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
     return last ? now() - last < CLOSELY_FOR_MS ? CLOSELY_MS : AWAITED_MS : runner.owes() ? SYNC_INTERVAL_MS : ledger.senders().length ? ACCEPTING_MS : null
   }

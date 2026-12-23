@@ -324,7 +324,7 @@ another one until its person says so on it.**
 - **Told on both sides.** Each order that was carried out is a notice here that names who sent it, and both computers keep for 90 days what was asked
   and how it ended (`GET /orders`), never what a message said.
 - **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved. One that waits for an answer looks
-  every 3 s for two minutes, and then every 10 s.
+  every 3 s for two minutes, and then every 10 s; once it is done, a few seconds more, until what was done has come.
 - **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.
 
 ## What never travels

@@ -78,7 +78,7 @@ export interface AgentMessage {
   turn_origin?: 'user' | 'subagent' | 'system'
   /** `mcp`: the person wrote it from an external MCP client (migration 42). */
   surface?: 'mcp'
-  /** The other computer, or the phone, where the person wrote it: it came as an order. */
+  /** The id of the other computer, or of the phone, where the person wrote it: it came as an order. */
   by_order?: string
   created_at: string
 }

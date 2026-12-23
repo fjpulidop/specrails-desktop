@@ -100,7 +100,7 @@ export interface MissionMessage {
   delivery?: 'interrupted' | 'cancelled'
   turnOrigin?: 'user' | 'subagent' | 'system'
   surface?: 'mcp'
-  /** The person wrote it on that computer or phone, and sent it to the one that has the mission. */
+  /** The person wrote it on that computer or phone (its id), and sent it to the one that has the mission. */
   byOrder?: string
   /** What was decided about the cards in it (`agent_messages.intent`). */
   intent?: Json
