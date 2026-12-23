@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useNow } from '../../../hooks/useNow'
 import { goneSince, sinceWords, type MissionPlace } from '../lib/cloud-words'
 import type { BuildView } from '../lib/types'
@@ -23,4 +24,14 @@ export function useSeenPlace<Place extends MissionPlace>(place: Place | null | u
   // A list has one of these for each mission: the clock is only of the ones where somebody works.
   const now = useNow(30_000, works)
   return works && (!at || goneSince(at, now)) ? { ...place!, workingSince: undefined } : place
+}
+
+/**
+ * Whether a computer is not in the account any more: what it had waits for the person here, as nobody answers there. One that is
+ * only asleep has not left, and nobody has until it could be asked who is in the account (then there are no computers). The answer
+ * is the same function until somebody comes in or leaves.
+ */
+export function useHasLeft(): (computerId: string) => boolean {
+  const ids = useCloud((cloud) => cloud.computers.map(({ id }) => id).join('\n'))
+  return useCallback((computerId) => ids !== '' && !ids.split('\n').includes(computerId), [ids])
 }

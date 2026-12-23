@@ -156,6 +156,11 @@ describe('AgentModeSpecsPane', () => {
     expect(specRowTone('building', { state: 'building', ...quiet }, { seen: '1 hour ago' })).toBeNull()
     expect(specRowTone('stopped', { state: 'stopped', ...quiet }, { seen: null })).toBeNull()
     expect(specRowTone('stopped', { state: 'stopped', ...quiet })).toBe('blocked')
+    // It is not in the account any more: nobody answers there, and nobody builds it either.
+    const left = { seen: '', left: true }
+    expect(specRowTone('stopped', { state: 'stopped', ...quiet }, left)).toBe('blocked')
+    expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 1 } }, left)).toBe('needs-input')
+    expect(specRowTone('building', { state: 'building', ...quiet }, left)).toBeNull()
     expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 2 } })).toBe('needs-input')
   })
 

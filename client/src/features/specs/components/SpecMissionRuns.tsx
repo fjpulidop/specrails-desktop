@@ -25,7 +25,7 @@ import { useIsStreaming } from '../../missions/hooks/useAgentLive'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
-import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
+import { useHasLeft, useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
 import { useCloud } from '../../cloud-profiles/hooks/useCloud'
 import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
@@ -158,9 +158,12 @@ export function useSpecConversationMode(conversationId: string | null, projectId
 }
 
 const buildsOf = (cloud: CloudView): BuildView[] => cloud.builds
-/** Conversations whose Spec waits for the person here (the mission list's attention dot), in every project whose Specs are known. */
+/**
+ * Conversations whose Spec waits for the person here (the mission list's attention dot), in every project whose Specs are known.
+ * One that another computer builds waits there, unless that computer is not in the account any more.
+ */
 export function useSpecRunAttention(conversations: readonly MissionConversationRef[]): ReadonlyMap<string, ReadonlySet<string>> {
-  const version = useSyncExternalStore(specSummariesStore.subscribeAll, specSummariesStore.version), builds = useCloud(buildsOf)
+  const version = useSyncExternalStore(specSummariesStore.subscribeAll, specSummariesStore.version), builds = useCloud(buildsOf), hasLeft = useHasLeft()
   const projects = useMemo(() => [...new Set(conversations.map((conversation) => conversation.pinned_project_id).filter((id): id is string => !!id))].sort().join('\n'), [conversations])
   useEffect(() => { for (const projectId of projects.split('\n').filter(Boolean)) void specSummariesStore.ensure(projectId) }, [projects])
   return useMemo(() => {
@@ -168,12 +171,14 @@ export function useSpecRunAttention(conversations: readonly MissionConversationR
     const listed = new Set(conversations.map((conversation) => conversation.id))
     for (const projectId of projects.split('\n').filter(Boolean)) {
       for (const summary of specSummariesStore.read(projectId).values()) {
-        if (summary.conversationId && listed.has(summary.conversationId) && summaryNeedsPerson(summary) && !builtElsewhere({ builds }, projectId, { spec: summary.id })) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
+        if (!summary.conversationId || !listed.has(summary.conversationId) || !summaryNeedsPerson(summary)) continue
+        const there = builtElsewhere({ builds }, projectId, { spec: summary.id })
+        if (!there || hasLeft(there.computer.id)) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
       }
     }
     return waiting
     // `version` moves whenever any summary does.
-  }, [conversations, projects, version, builds]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conversations, projects, version, builds, hasLeft]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export const SPEC_MISSION_EXTENSIONS: MissionExtensions = Object.freeze({

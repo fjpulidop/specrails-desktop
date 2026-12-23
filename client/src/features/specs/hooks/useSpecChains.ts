@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
+import { useCloud } from '../../cloud-profiles/hooks/useCloud'
 import { specChainsStore } from '../lib/spec-chains-store'
 import { chainOfSpec, type SpecChain } from '../lib/spec-record'
 import { isSpecRecordUpdated } from './useSpecSummaries'
@@ -30,7 +31,9 @@ export function useConversationPlan(projectId: string | null, conversationId: st
 
 /**
  * Keeps the chains current: mount it once per window. A chain says how each of its Specs
- * stands, so a change to a Spec of a project that has chains reads them again.
+ * stands, so a change to a Spec of a project that has chains reads them again. How one that
+ * another computer builds stands depends on whether that computer is seen, which is no change
+ * of the Spec: it is read again when what the cloud says of who builds what changes.
  */
 export function useSpecChainsSync(): void {
   const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
@@ -41,6 +44,12 @@ export function useSpecChainsSync(): void {
     })
     return () => unregisterHandler('spec-chains')
   }, [registerHandler, unregisterHandler])
+  const builds = useCloud((cloud) => cloud.builds)
+  useEffect(() => {
+    for (const projectId of new Set(builds.filter(({ computer }) => !computer.here).map((build) => build.projectId))) {
+      if (specChainsStore.any(projectId) || specChainsStore.loading(projectId)) void specChainsStore.reload(projectId)
+    }
+  }, [builds])
   // Frames sent while the connection was down are gone: read again what is held.
   const wasDown = useRef(false)
   useEffect(() => {

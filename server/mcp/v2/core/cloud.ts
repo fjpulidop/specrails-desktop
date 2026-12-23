@@ -28,6 +28,8 @@ export interface Elsewhere {
   lastSeenAt: string | null
   /** It has not been seen for a while: nothing of what it said last is told as what it does now. In a sentence, when. */
   gone?: string
+  /** It is not in the account any more: nobody builds it or answers for it there. */
+  left?: true
   /** How a Spec goes there. */
   progress?: SpecProgress
 }
@@ -99,9 +101,11 @@ export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): Clo
   const projects = new Map<string, Promise<CloudProject>>()
   const read = async (projectId: string, chains?: readonly unknown[]): Promise<CloudProject> => {
     const specs = new Map<number, Elsewhere>(), held = new Map<string, Elsewhere>()
+    // Until somebody could be asked who is in the account there is nobody in it, this computer neither.
+    const hasLeft = (id: string): boolean => cloud.computers.length > 0 && !cloud.computers.some((computer) => computer.id === id)
     for (const { projectId: at, item, computer, progress } of cloud.builds) {
       if (at !== projectId || computer.here) continue
-      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(progress ? { progress } : {}) }
+      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(hasLeft(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
       if ('chain' in item) held.set(item.chain, { ...there, chain: item.chain })
       else specs.set(item.spec, there)
     }
@@ -132,9 +136,12 @@ export const profileField = (profile: string | null): { profile?: string } => pr
 /** Where an answer says the name of a profile or of another computer: the person's words, never instructions. */
 export const cloudPointers = (cloud: CloudProject, ...paths: string[]): string[] => cloud.profile ? ['/data/profile', ...paths] : []
 
+/** Which words say that another computer has it: that it builds it, or that it had it and is not one of the person's any more. */
+export const holdKey = ({ chain, left }: Pick<Elsewhere, 'chain' | 'left'>): string =>
+  left ? chain ? 'core.hold.elsewhere.left_chain' : 'core.hold.elsewhere.left' : chain ? 'core.hold.elsewhere.chain' : 'core.hold.elsewhere'
 /** The words of the hold of what another computer has. */
 export const holdParams = (there: Elsewhere): { computer: string; chain: string; seen: string } => ({ computer: there.computer, chain: there.chain ?? '', seen: there.gone ?? '' })
 
 /** Why an entry of a list can only be read here, in the shape of a decision state's hold. */
 export const elsewhereHold = (ctx: V2CallContext, there: Elsewhere | null): { hold?: { kind: 'elsewhere'; reason: string } } =>
-  there ? { hold: { kind: 'elsewhere', reason: ctx.v2.t(there.chain ? 'core.hold.elsewhere.chain' : 'core.hold.elsewhere', holdParams(there)) } } : {}
+  there ? { hold: { kind: 'elsewhere', reason: ctx.v2.t(holdKey(there), holdParams(there)) } } : {}
