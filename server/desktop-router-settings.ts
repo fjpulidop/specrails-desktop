@@ -7,6 +7,7 @@
  * running agent sessions depend on notify the registry.
  */
 import { SessionRenewalSettingsError, parseSessionRenewalSetting, resolveSessionRenewal, type SessionRenewalOverride } from './shared/session-renewal-settings'
+import { LANGUAGE_ID_ALLOWLIST, THEME_ID_ALLOWLIST } from './shared/ui-preferences'
 import os from 'node:os'
 import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
@@ -36,17 +37,10 @@ import {
 import { ATTENTION_PREFS_KEY, AttentionPrefsValidationError, applyAttentionPrefsPatch, readAttentionPrefs } from './modules/inbox/attention-prefs'
 import type { WsMessage } from './types'
 
-// Theme allow-list. Mirror of THEME_IDS in `client/src/features/settings/lib/themes.ts` —
-// kept duplicated to avoid pulling client code into the server bundle.
-const THEME_ID_ALLOWLIST = new Set<string>(['system', 'graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
 const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'star-wars': 'galaxy',
   matrix: 'code-rain',
 }
-
-// Language allow-list. Mirror of LANGUAGE_IDS in `client/src/lib/i18n.ts` —
-// kept duplicated to avoid pulling client code into the server bundle.
-const LANGUAGE_ID_ALLOWLIST = new Set<string>(['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'])
 
 export function registerAppSettingsRoutes(router: Router, deps: { registry: ProjectRegistry; missionConnectors?: MissionConnectors; broadcast?: (msg: WsMessage) => void }): void {
   registerGeneralSettingsRoutes(router, deps.registry)

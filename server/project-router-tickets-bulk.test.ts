@@ -8,6 +8,8 @@ import { createProjectRouter } from './project-router'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import { mergedDescription, parseBulkPatch, patchedLabels } from './project-router-tickets-bulk'
 
 // POST /tickets/bulk: one operation over a selection, same validators and
@@ -156,5 +158,34 @@ describe('bulk helpers', () => {
 
   it('merges descriptions as sections', () => {
     expect(mergedDescription({ description: '' } as never, [{ id: 2, title: 'T', description: '' } as never])).toBe('## Merged from #2: T')
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); bindProjectOwnership(() => ownership) })
+  afterEach(() => { bindProjectOwnership(null) })
+
+  it('changes none of a selection that holds a spec another computer builds, and says which', async () => {
+    const [mine, theirs, trashed] = await seed([{}, {}, {}])
+    await bulk({ op: 'trash', ids: [trashed] })
+    for (const id of [theirs, trashed]) ownership.away.set(`#${id}`, 'MacBook')
+    const refusal = { error: 'built-elsewhere', details: [`#${theirs} MacBook`], elsewhere: [theirs] }
+    for (const body of [{ op: 'update', ids: [mine, theirs], patch: { status: 'done' } }, { op: 'trash', ids: [mine, theirs] }, { op: 'merge', targetId: mine, ids: [theirs] }, { op: 'merge', targetId: theirs, ids: [mine] }]) {
+      const answer = await bulk(body)
+      expect([answer.status, answer.body], body.op).toEqual([409, { ...refusal, detail: `being built on another computer, here they can only be read: #${theirs} (MacBook)` }])
+    }
+    for (const op of ['restore', 'purge']) expect((await bulk({ op, ids: [trashed] })).body).toMatchObject({ error: 'built-elsewhere', elsewhere: [trashed] })
+    expect([(await ticket(mine)).status, (await ticket(theirs)).status]).toEqual(['todo', 'todo'])
+  })
+
+  it('puts the rest of the board in order around it, and leaves what it depends on as it is', async () => {
+    const [first, theirs, last] = await seed([{}, {}, {}])
+    await request(app).patch(`/api/projects/proj-1/tickets/${theirs}`).send({ prerequisites: [last] })
+    ownership.away.set(`#${theirs}`, 'MacBook')
+    const ordered = await bulk({ op: 'reorder', ids: [last, theirs, first] })
+    expect(ordered.body).toMatchObject({ changed: [last, first], skipped: [{ id: theirs, reason: 'built-elsewhere' }] })
+    await bulk({ op: 'merge', targetId: first, ids: [last] })
+    expect((await ticket(theirs)).prerequisites).toEqual([last])
   })
 })

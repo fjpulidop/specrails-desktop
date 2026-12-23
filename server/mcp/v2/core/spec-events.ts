@@ -10,6 +10,7 @@ import type { JournalDraft } from '../../../modules/events-journal'
  *   (`blocked`, with the rule and why); a pending amendment is a `question`.
  *   Stopped, delivered, closed and discarded are settled: nothing more happens
  *   without the person.
+ *   So is an Intent whose Auto Check ended without saving it.
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -31,11 +32,13 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     const state = text(summary?.state)
     if (!summary || typeof id !== 'number' || !state) return []
     const stop = row(summary.stop)
+    // Auto Check ended without saving, and nothing changed since: the rest is the person's.
+    const unsettled = state === 'intent' && ['needs-you', 'failed'].includes(String(row(summary.autoCheck)?.state))
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
       hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : null,
-      attention: state === 'stopped' ? 'blocked' : pending ? 'question' : null,
+      attention: state === 'stopped' ? 'blocked' : pending || unsettled ? 'question' : null,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : null,
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,

@@ -12,10 +12,10 @@ import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { HarnessFailure, checkIntent, presentIntent, saveIntent, type IntentStanding, type ReaderDeps } from './modules/harness/runtime/intent-service'
-import { runPureModel } from './modules/harness/runtime/pure-model'
-import { getAgentConversation } from './modules/agents/runtime/agent-store'
-import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
+import { intentReaderDeps } from './intent-reader-deps'
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecRecordUpdatedMessage, TicketCreatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
@@ -27,7 +27,7 @@ import type { SpecChainUpdatedMessage } from './types'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)), repositories: () => buildableRepositoriesOf(ctx(req).project) })
+  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id), repositories: () => buildableRepositoriesOf(ctx(req).project) })
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
@@ -36,7 +36,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     res.status(500).json({ error: `Failed to ${what} the spec record` })
   }
   // `repositories`: the project's, in a project with several a Spec can be built in, so a screen can name and change them.
-  const view = (req: Request, record: SpecRecord, persisted: boolean) => ({ record, persisted, summary: summarizeSpec(record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
+  const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownAutoCheck(envOf(req), stored)) => ({ record, persisted, summary: summarizeSpec(record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
   const announce = (req: Request, record: SpecRecord, ticket: Ticket, revision: number, cardChanged: boolean): void => {
     const { broadcast, ticketWatcher, project } = ctx(req)
     const timestamp = new Date().toISOString()
@@ -59,18 +59,15 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const outcome = changeSpec(envOf(req), id, apply)
+      // The person's hand goes first: an Auto Check of this Intent stops where it is.
+      stopAutoCheck(envOf(req), id, 'edited')
       announce(req, outcome.record, outcome.ticket, outcome.revision, outcome.cardChanged)
       res.json(view(req, outcome.record, true))
     } catch (error) { fail(res, error, what) }
   }
   const text = (value: unknown): string => typeof value === 'string' ? value : ''
   /** The reader runs with the provider and model of the conversation that defines the Intent, or the project's. */
-  const readerDeps = (req: Request, record: SpecRecord): ReaderDeps => {
-    const { project } = ctx(req)
-    const conversation = record.conversationId ? getAgentConversation(registry.desktopDb, record.conversationId) : undefined
-    const provider = conversation?.provider ?? (project as { provider?: string }).provider ?? 'claude'
-    return { runModel: runPureModel, projectId: project.id, project: { slug: project.slug, path: project.path }, provider, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[provider] ?? 'sonnet' }
-  }
+  const readerDeps = (req: Request, record: SpecRecord): ReaderDeps => intentReaderDeps(registry.desktopDb, ctx(req).project, record)
   const standing = (req: Request, outcome: IntentStanding) => ({ ...view(req, outcome.record, true), missing: outcome.missing, marks: outcome.marks, read: outcome.read, ...(outcome.usage ? { usage: outcome.usage } : {}) })
   const actor = (value: unknown): 'agent' | 'person' => value === 'agent' ? 'agent' : 'person'
 
@@ -88,7 +85,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   })
   // GET /:projectId/spec-records: one summary per Spec that has a record.
   router.get('/:projectId/spec-records', (req: Request, res: Response) => {
-    try { res.json({ records: listSpecRecords(envOf(req).projectHome).map(summarizeSpec) }) } catch (error) { fail(res, error, 'list') }
+    try { res.json({ records: listSpecRecords(envOf(req).projectHome).map(record => summarizeSpec(shownAutoCheck(envOf(req), record))) }) } catch (error) { fail(res, error, 'list') }
   })
   // GET /:projectId/tickets/:id/record: the Spec of a card.
   router.get('/:projectId/tickets/:id/record', (req: Request, res: Response) => {
@@ -137,6 +134,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
         ? presentPlanStep(buildEnv, conversationId as string, step ?? 1, input, actor(by), plan)
         : presentIntent(envOf(req), { ...(typeof conversationId === 'string' && conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { id: spec as number } : {}) }, input, actor(by))
       const change = outcome.change!
+      if (!outcome.created) stopAutoCheck(envOf(req), change.record.id, 'edited')
       if (outcome.created) {
         ticketWatcher.notifyDesktopWrite(change.revision)
         const created: TicketCreatedMessage = { type: 'ticket_created', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp: new Date().toISOString() }
@@ -154,6 +152,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req)
+      refuseDuringAutoCheck(env, id)
       const outcome = await checkIntent(env, id, readerDeps(req, loadSpec(env, id).record))
       if (outcome.change) announce(req, outcome.change.record, outcome.change.ticket, outcome.change.revision, outcome.change.cardChanged)
       res.json(standing(req, outcome))
@@ -165,6 +164,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req)
+      refuseDuringAutoCheck(env, id)
       const outcome = await saveIntent(env, id, readerDeps(req, loadSpec(env, id).record))
       announce(req, outcome.change!.record, outcome.change!.ticket, outcome.change!.revision, outcome.change!.cardChanged)
       res.json({ ...standing(req, outcome), saved: true })
@@ -175,6 +175,28 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
       }
       fail(res, error, 'save')
     }
+  })
+  // POST /:projectId/tickets/:id/record/auto-check: the person has the readings settled for them, up to the save. It answers at
+  // once and goes on here; `record.autoCheck` says which reading it is on, and each step is told by `spec_record_updated`.
+  router.post('/:projectId/tickets/:id/record/auto-check', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req)
+      const started = startAutoCheck(env, id, readerDeps(req, loadSpec(env, id).record), step => announce(req, step.record, step.ticket, step.revision, step.cardChanged))
+      res.status(202).json(view(req, started.record, true))
+    } catch (error) { fail(res, error, 'auto-check') }
+  })
+  // POST /:projectId/tickets/:id/record/auto-check/stop: the person stops it. What it settled so far stays.
+  router.post('/:projectId/tickets/:id/record/auto-check/stop', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req)
+      await stopAutoCheck(env, id, 'person')
+      const { record, persisted } = loadSpec(env, id)
+      res.json(view(req, record, persisted))
+    } catch (error) { fail(res, error, 'stop the auto-check of') }
   })
   // POST /:projectId/tickets/:id/record/accept { ids? }: the person accepts the wording of criteria (all when omitted).
   router.post('/:projectId/tickets/:id/record/accept', (req: Request, res: Response) => {

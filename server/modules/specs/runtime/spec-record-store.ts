@@ -28,7 +28,8 @@ export function specVerificationDir(projectHome: string, id: number): string {
   return directory
 }
 
-function writeAtomic(file: string, text: string): void {
+/** Writes a file of the project's own home whole or not at all, for its owner only. */
+export function writeAtomic(file: string, text: string): void {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
   const temp = `${file}.${randomUUID()}.tmp`
   try { fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
@@ -123,7 +124,17 @@ export function listSpecChains(projectHome: string): SpecChain[] {
 }
 /** Forgets a chain. Its Specs are untouched. */
 export function deleteSpecChain(projectHome: string, id: string): void { fs.rmSync(chainFile(projectHome, id), { force: true }) }
-/** The id a new chain gets: one more than any that was ever written and is still there. */
+const reservedFile = (projectHome: string): string => path.join(specChainsRoot(projectHome), 'reserved')
+/** The highest chain that was ever here, or that another computer of the person gave: 0 when nobody has noted any. */
+export function reservedSpecChain(projectHome: string): number {
+  try { return Number(fs.readFileSync(reservedFile(projectHome), 'utf8')) || 0 } catch { return 0 }
+}
+/** Its id is not given again, even when the chain is gone: another computer may still know it by that name. */
+export function reserveSpecChain(projectHome: string, id: string): void {
+  const number = Number(id.slice(1))
+  if (number > reservedSpecChain(projectHome)) writeAtomic(reservedFile(projectHome), String(number))
+}
+/** The id a new chain gets: one more than any that is still there or was reserved. */
 export function nextSpecChainId(projectHome: string): string {
-  return `K${listSpecChains(projectHome).reduce((highest, chain) => Math.max(highest, Number(chain.id.slice(1))), 0) + 1}`
+  return `K${listSpecChains(projectHome).reduce((highest, chain) => Math.max(highest, Number(chain.id.slice(1))), reservedSpecChain(projectHome)) + 1}`
 }

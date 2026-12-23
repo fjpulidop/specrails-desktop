@@ -8,6 +8,14 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/intent-service.ts](runtime/intent-service.ts): presenting an Intent, having
   it read, and saving it as a Spec. A failure of Specrails itself (`HarnessFailure`)
   is retried once and never looks like a refusal.
+- [runtime/auto-check-service.ts](runtime/auto-check-service.ts): Auto Check, the readings
+  settled for the person up to the save. It runs here, one per Spec, and writes each step
+  in the record (`autoCheck`). A change that is not its own stops it. The rules of what it
+  settles are in [`../specs/domain/auto-check.ts`](../specs/domain/auto-check.ts).
+- [runtime/plan-auto-check-service.ts](runtime/plan-auto-check-service.ts): the same for a
+  whole plan, one Intent after another. One that needs the person is left and the next goes
+  on; the person, or a failure of Specrails, ends it. How far it is lives in memory
+  ([runtime/plan-auto-check-runs.ts](runtime/plan-auto-check-runs.ts)) and is shown with the chain.
 - [runtime/build-service.ts](runtime/build-service.ts): what the agent asks for while
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (the proof is run first; one that does not pass is
@@ -53,6 +61,9 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/start-build.ts](runtime/start-build.ts): building starts. One checkout per
   repository of the Spec, on one branch name; starting again goes on in the same
   checkouts and only changes who is present.
+- [runtime/ownership-handover.ts](runtime/ownership-handover.ts) and
+  [runtime/delivered-branch.ts](runtime/delivered-branch.ts): a Spec of a shared project
+  that passes from one computer to another (below).
 - [runtime/running-jobs.ts](runtime/running-jobs.ts): work that takes minutes behind a
   call that must answer soon. The call starts or joins the work and waits a bounded
   time: it gets the result, or is told it is still running and asks again.
@@ -74,7 +85,9 @@ and not the agent's, and the tools the agent calls to reach them.
   [runtime/chain-build.ts](runtime/chain-build.ts): chains of Specs. The first is the
   person's side (view, put together, launch, hold, dissolve); the second starts each
   Spec when the one before it has finished, on the branch the chain shares, ending in
-  one pull request. A Spec that stopped holds the ones behind it.
+  one pull request. A Spec that stopped holds the ones behind it. Once that pull request
+  is merged it takes nothing more: what comes after opens another one, from a branch name
+  the chain has not delivered on, whichever computer did.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
@@ -88,6 +101,28 @@ and not the agent's, and the tools the agent calls to reach them.
   reports it.
 - [runtime/pure-model.ts](runtime/pure-model.ts): one model call with no tools, the
   same way for every provider.
+
+## One computer at a time
+
+In a cloud profile a Spec, or a chain, is built only on the computer whose turn it is
+([`SpecOwnership`](../specs/domain/spec-ownership.ts)). In a project of this computer alone
+every question it is asked answers yes at once.
+
+- A start, a relaunch and the launch of a chain take the turn first, through `withTurn`,
+  which does one at a time per Spec and gives the turn back when the start fails. Never
+  call it for a Spec from inside its own turn: it would wait for itself.
+- Taking the turn may take seconds, and the Spec may come back changed or with another
+  number: what was read before is read again. The workspace is written last, so a start
+  that fails, or that loses the turn half-way, removes the checkouts it made.
+- What cannot be undone (a push, a merge, closing a pull request) confirms the turn right
+  before it, each time. What writes the record is refused by `changeSpec`.
+- Whoever waits for something between reading a Spec and writing it asks again after
+  waiting: the supervisor with `buildsHere`, an Intent being read with `refuseRenumbered`.
+- `left` in the workspace marks checkouts another computer has gone on without. Nobody
+  works in them until the Spec is started here again, which first brings them up to what
+  was delivered. What they held and was published nowhere stays in a branch `…-set-aside-…`.
+  The next Spec of a chain goes on in one only while what was delivered on top is not
+  merged; after that it gets a checkout of its own.
 
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 

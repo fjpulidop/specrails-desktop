@@ -5,21 +5,25 @@
  */
 import { useTranslation } from 'react-i18next'
 import { useRegisterPaletteSurface } from '../../../lib/palette-bridge'
+import { cloudNow } from '../../cloud-profiles/hooks/useCloud'
+import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import { jiraApi } from '../../integrations/lib/jira-api'
 import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, isJiraBackedTicket, moveJiraSpecToStatus } from '../../specs/lib/ticket-status-moves'
 import type { LocalTicket, TicketStatus } from '../../../types'
 import type { useTickets } from '../../specs/hooks/useTickets'
 
 export function useBoardPalette(args: {
+  projectId: string | null
   tickets: LocalTicket[]
   jiraConnected: boolean
   updateTicketStatus: ReturnType<typeof useTickets>['updateTicketStatus']
 }): void {
-  const { tickets, jiraConnected, updateTicketStatus } = args
+  const { projectId, tickets, jiraConnected, updateTicketStatus } = args
   const { t: tTickets } = useTranslation('tickets')
   const { t: tJira } = useTranslation('jira')
   useRegisterPaletteSurface('board', {
-    specs: () => tickets.filter((tk) => tk.status !== 'done' && tk.status !== 'cancelled').map((tk) => ({ id: tk.id, title: tk.title, status: tk.status })),
+    // One that another computer builds is not moved from here.
+    specs: () => tickets.filter((tk) => tk.status !== 'done' && tk.status !== 'cancelled' && !builtElsewhere(cloudNow(), projectId, { spec: tk.id })).map((tk) => ({ id: tk.id, title: tk.title, status: tk.status })),
     statusOptions: async (ticketId) => {
       const ticket = tickets.find((tk) => tk.id === ticketId)
       if (!ticket) return []

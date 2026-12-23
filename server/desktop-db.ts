@@ -1,3 +1,4 @@
+import { CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
@@ -1036,6 +1037,9 @@ function applyDesktopMigrations(db: DbInstance): void {
         if (!subagentColumns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} TEXT`)
       }
     },
+    // 53: cloud profiles (server/modules/cloud-profiles/runtime/store.ts): what this computer remembers
+    // of the profiles it shares with others. Empty, and unused, until the person signs in.
+    () => { db.exec(CLOUD_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

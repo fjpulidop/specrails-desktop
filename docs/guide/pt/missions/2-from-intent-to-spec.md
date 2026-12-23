@@ -38,6 +38,14 @@ Antes de ser guardado, o Specrails entrega o Intent a um leitor novo: outro mode
 
 Cada marca fica junto ao que afeta. Escolha **Usar a sugestão** ou **Adicionar como critério**, reescreva o texto pela sua mão, ou escolha **Está bem assim**. Uma marca que faz uma pergunta tem o seu próprio campo de resposta: escreva a sua resposta ou escolha **Deixe-o ao agente**. Em ambos os casos passa a ser uma das perguntas em aberto. O agente na conversa vê as mesmas marcas e pode ajudar a resolvê-las. **Verificar com um leitor novo** volta a lê-lo; depois da primeira leitura, só se lê o que mudou.
 
+## Deixar o Auto Check tratar disso
+
+O **Auto Check** resolve tudo por si, passagem após passagem, até guardar a Spec. Aceita os critérios, deixa todas as perguntas ao agente, usa as sugestões do leitor e faz com que se volte a ler o que mudou. O botão mostra a passagem em curso. Faz no máximo 4 passagens, e cada uma é uma chamada ao modelo da missão.
+
+Precisa de um título, um problema, um resultado e pelo menos um critério (e dos repositórios, se houver vários). **Parar** interrompe-o, e editar o Intent também; o que já tinha resolvido fica. Se algo não puder ser resolvido sem si, para e diz-lho. No fim lista os critérios que reescreveu ou acrescentou e as perguntas que deixou ao agente: veja-os antes de construir, porque ainda não os leu.
+
+Num plano com vários Intents, **Auto Check dos N** faz o mesmo com todos, por ordem, e guarda cada um. Se um precisar de si, deixa-o e segue para o próximo; **Parar** termina todo o percurso. Depois, cada linha diz o que foi resolvido nessa Spec. Nunca lança o plano.
+
 ## Guardá-lo
 
 **Antes de o poder guardar** lista o que falta: um título, um problema, um resultado, pelo menos um critério, critérios à espera da sua aceitação, perguntas nem respondidas nem deixadas ao agente, e marcas do leitor por resolver. Quando não faltar nada, **Guardar como Spec**.

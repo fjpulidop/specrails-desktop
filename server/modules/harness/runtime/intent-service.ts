@@ -8,7 +8,8 @@
  */
 import { createHash } from 'crypto'
 import { applyReaderPass, mechanicalProblems, openMarks, proposeIntent, readerScope, resolveRepositories, saveSpec, type IntentInput, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
-import { changeSpec, createIntentCard, intentOfConversation, loadSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
+import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt } from '../domain/intent-reader'
 import type { PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
@@ -83,6 +84,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
   if (record.state !== 'intent' || unreadable(record)) return standing(env, record)
   const scope = readerScope(record, hash)
   if (!scope.full && !scope.body && !scope.criteria.length) return standing(env, record)
+  refuseElsewhere(env.ownership, { spec: id })
   let usage: PureModelUsage | undefined
   let failure: unknown
   const note = (spent: PureModelUsage, startedAt: string, ok: boolean): void => {
@@ -116,7 +118,9 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
  * refusal (`SpecRecordError` with code `not-sufficient`) lists exactly what is missing.
  */
 export async function saveIntent(env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding & { saved: true }> {
+  const stillIt = refuseRenumbered(env, { spec: id })
   const checked = await checkIntent(env, id, deps)
+  stillIt()
   const change = changeSpec(env, id, (record, at) => saveSpec(record, at, env.repositories?.()))
   return { ...standing(env, change.record, { change, read: checked.read, ...(checked.usage ? { usage: checked.usage } : {}) }), saved: true }
 }

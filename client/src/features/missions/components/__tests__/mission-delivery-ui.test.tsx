@@ -37,7 +37,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     abortAgentTurn: vi.fn(async () => {}),
     getMcpStatus: vi.fn(async () => ({ enabled: true, running: true })),
     enableMcp: vi.fn(async () => {}),
-    getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.5', default: true }], supportsImageInput: true, customModelAliases: false, efforts: ['low', 'medium', 'high'] })),
+    getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.6', default: true }], supportsImageInput: true, customModelAliases: false, efforts: ['low', 'medium', 'high'] })),
     getMissionPlanReminder: vi.fn(),
     patchMissionPlanReminder: vi.fn(),
   }

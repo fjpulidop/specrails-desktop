@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { patchAgentConversation, type AgentConversation } from '../../lib/agent-api'
 import type { UiMode } from '../../../../context/UiModeContext'
 import type { useDesktop } from '../../../../hooks/useDesktop'
+import { useShownProjects } from '../../../cloud-profiles/hooks/useShownProjects'
 import type { AgentChatCore } from './useAgentChatCore'
 import type { useComposeDraft } from './useComposeDraft'
 
@@ -21,7 +22,8 @@ export function useConversationSettings(core: AgentChatCore, opts: {
 }) {
   const { secondaryWindow, editable, active, setActive, messagesRef, metadataVersion } = core
   const { fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft } = opts
-  const { draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort, setDraftPinnedProjectId } = draft
+  const { draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort, draftPinRef, setDraftPinnedProjectId } = draft
+  const { hidden } = useShownProjects()
 
   const patchActive = useCallback(async (patch: Parameters<typeof patchAgentConversation>[1]) => {
     if (!active || !editable(active.id)) return
@@ -88,7 +90,13 @@ export function useConversationSettings(core: AgentChatCore, opts: {
       pendingSelectionRef.current = false
       return
     }
-    if (secondaryWindow || fixedConversationId || uiMode !== 'agent' || !activeProjectId) return
+    if (secondaryWindow || fixedConversationId || uiMode !== 'agent') return
+    // The person chose a profile with no project open here: a mission not started yet is no longer about
+    // one that belongs to another profile.
+    if (!activeProjectId) {
+      if (!active && draftPinRef.current && hidden.has(draftPinRef.current)) setDraftPinnedProjectId(null)
+      return
+    }
     if (!active) {
       setDraftPinnedProjectId(activeProjectId)
       return
@@ -96,7 +104,7 @@ export function useConversationSettings(core: AgentChatCore, opts: {
     if (messagesRef.current.length > 0) return
     if (active.pinned_project_id === activeProjectId) return
     void patchActive({ pinnedProjectId: activeProjectId })
-  }, [activeProjectId, uiMode, active, patchActive, secondaryWindow, fixedConversationId])
+  }, [activeProjectId, uiMode, active, patchActive, secondaryWindow, fixedConversationId, hidden])
 
   const beginMissionSelection = useCallback(() => { pendingSelectionRef.current = true }, [])
 

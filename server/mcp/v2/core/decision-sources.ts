@@ -1,4 +1,5 @@
 import type { InboxItem } from '../../../modules/inbox'
+import type { Elsewhere } from './cloud'
 import type { HoldDraft, OfferDraft } from './decision-state'
 import type { Ref } from './refs'
 import { statusFromChain, type CanonicalStatus } from './status-map'
@@ -26,6 +27,22 @@ export interface Projected {
 
 const record = (ref: Ref, options?: Record<string, unknown>): OfferDraft['call'] => ({ tool: SPECS, args: { action: 'record', ref, ...(options ? { options } : {}) } })
 const open = (ref: Ref): OfferDraft => ({ id: 'open', labelKey: 'core.offer.spec.open', call: record(ref) })
+
+/**
+ * What another of the person's computers has, whatever its state: here it is only read, so nothing that would
+ * start, change or deliver it is offered, only taking it over. `spec`: the Spec a chain's own item is about.
+ */
+export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsewhere, spec: Ref | null = ref): Projected {
+  return {
+    status,
+    hold: { kind: 'elsewhere', ...(there.chain ? { code: 'chain' } : {}), params: { computer: there.computer, chain: there.chain ?? '' }, since: null },
+    offers: [
+      { id: 'take_over', labelKey: there.chain ? 'core.offer.chain.take_over' : 'core.offer.spec.take_over', labelParams: { computer: there.computer }, call: { tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'take_over' } } } },
+      ...(spec ? [open(spec)] : []),
+    ],
+    ...(spec ? { recommended: 'open' } : {}),
+  }
+}
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
 export function projectStopped(ref: Ref, stop: { rule: string; reason: string }, since: string): Projected {

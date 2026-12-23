@@ -22,10 +22,11 @@ budgets: [docs/internals/mcp-v2.md](../../../docs/internals/mcp-v2.md).
 | `core/text.ts` | shared value helpers (`present`, `asRecord`, `clip`, `clipDeep`) |
 | `core/untrusted.ts` | untrusted-content pointers, `neutralize`, `reveal`, `clipUntrusted` |
 | `core/loopback.ts` | loopback routes: `apiRow` (raw route errors), `api` (typed `V2ToolError`, a spent limit as `budget_exceeded`), `maybe` |
+| `core/cloud.ts`, `core/ownership-refusals.ts` | cloud profiles in every answer: the profile of a project and what another computer builds (nothing asked while the feature is off); the refusals of a change that meets one; how the words of another computer go inside a sentence (`inLine`, `strangerName`) |
 | `core/bus.ts` | bounded bus waits (`listen`, `waitMsOf`) |
 | `core/forecast.ts` | cost forecasts of a mission turn: `turnCostBand`/`turnCostFromLedger` |
 | `core/board.ts`, `core/spec-events.ts` | a project's Specs, rails and chains at a glance; Spec and chain moves into the event journal |
-| `tools/*.ts` | one file per tool; `spec-records.ts` is `specrails_specs(record)`; `mission.ts` and `mission-spec.ts` are `specrails_mission` |
+| `tools/*.ts` | one file per tool; `spec-records.ts` is `specrails_specs(record)`; `cloud-profiles.ts` is `specrails_projects(profiles)`; `mission.ts` and `mission-spec.ts` are `specrails_mission` |
 | `instructions.ts` | server instructions (≤ 600 tokens; `prompts.test.ts` checks every protocol rule is stated) |
 | `prompts.ts` | MCP prompts: start-my-day, review-waiting, why-stopped, build-alone, launch-chain, spend (choice-driven) |
 | `guide.ts` | v2 guide topics for `specrails_system(help, topic)` and `specrails://guide/{topic}` (an in-app agent gets the operator guide, `../guide.ts`) |

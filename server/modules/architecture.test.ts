@@ -28,6 +28,11 @@ const coreDependencies: Record<string, string[]> = {
   'power/ports.ts': ['./domain'],
   'power/application.ts': ['./domain', './ports'],
   'power/index.ts': ['./application', './domain', './ports', './registry'],
+  // Cloud profiles: what computers and the cloud say to each other, how two versions become one and how it is sealed.
+  'cloud-profiles/domain/contract.ts': ['../../specs/domain/spec-ownership'],
+  'cloud-profiles/domain/encryption.ts': [],
+  'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
+  'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
@@ -58,6 +63,7 @@ const coreDependencies: Record<string, string[]> = {
   'terminals/domain/app-urls.ts': [],
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
+  'terminals/domain/safe-command.ts': [],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
   'audit/domain.ts': [],
@@ -93,7 +99,10 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/intent.ts': [],
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
+  // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
+  'specs/domain/spec-ownership.ts': ['./spec-record'],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
+  'specs/domain/auto-check.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
   'specs/domain/spec-chain.ts': ['./spec-record'],
   // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.

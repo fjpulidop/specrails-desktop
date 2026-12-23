@@ -11,6 +11,7 @@ features. Keep imports focused on a subpath so importing a model does not eagerl
 load every UI component. Changes to this surface require updating the boundary manifest.
 
 - [components/SpecComparePicker.tsx](components/SpecComparePicker.tsx)
+- [components/SpecElsewhereMark.tsx](components/SpecElsewhereMark.tsx)
 - [components/SpecMissionRuns.tsx](components/SpecMissionRuns.tsx)
 - [components/SpecStateBadge.tsx](components/SpecStateBadge.tsx)
 - [components/SpecsBoard.tsx](components/SpecsBoard.tsx)
@@ -40,6 +41,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [analytics](../analytics/README.md)
 - [browser](../browser/README.md)
+- [cloud-profiles](../cloud-profiles/README.md)
 - [code](../code/README.md)
 - [integrations](../integrations/README.md)
 - [missions](../missions/README.md)
@@ -60,6 +62,10 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 [`TicketDetailModal`](components/TicketDetailModal.tsx), and under a conversation's plan
 ([`PlanPanel`](components/spec-chain/PlanPanel.tsx)).
 
+- **Auto Check** ([`AutoCheckReport`](components/spec-panel/AutoCheckReport.tsx)): the server settles every reading and saves;
+  the panel shows the pass it is on and, at the end, what it changed.
+  In a plan, a saved Intent stays in view and the next one is offered beside it; the panel never jumps to it.
+  A plan with several Intents has one for all of them ([`ChainCard`](components/spec-chain/ChainCard.tsx)): the card says which Spec and pass it is on, then what each one got.
 - **Intent** ([`IntentEditor`](components/spec-panel/IntentEditor.tsx)): the person corrects the text,
   accepts each criterion the agent worded and settles marks; saving makes it a Spec. After that,
   criteria change only by amendment, which the person accepts or refuses.

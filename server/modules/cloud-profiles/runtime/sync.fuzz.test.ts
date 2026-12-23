@@ -1,0 +1,545 @@
+/**
+ * A random life of two or three computers: at each step one of them does one thing, sometimes with trouble (a request is
+ * lost, the app is closed at any write, a write fails, somebody else does something meanwhile), and the server may go back to
+ * a copy at any moment. What has to be true is looked at after every step. Then everybody settles, and all of them are equal.
+ *
+ * Every text that is written carries a mark of its own (`~12~`). At any moment each mark is in the documents of somebody, or
+ * somebody who had it in front of them replaced it, or it was told in a conflict.
+ *
+ * A failure prints the shortest sequence that still fails. To look for more: `FUZZ_SEEDS=300 FUZZ_FROM=1000 FUZZ_STEPS=60`
+ * (a few hundred at a time: memory grows with them), and `FUZZ_WITHOUT=restore,leave` leaves out what is already known to fail.
+ */
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { LIMITS, documentName, type Json, type JsonObject, type LocalName } from '../domain/contract'
+import type { Buildable } from '../../specs/domain/spec-ownership'
+import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, closeSpec, discardSpec, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, restoreSpec, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { sameContent } from '../domain/merge'
+import { CloudUnreachable } from '../ports'
+import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { createCloudStore, type CloudStore } from './store'
+import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
+
+// Spelling the letters is slow on purpose, and here nobody reads them. Ids come from the seed, so that a run can be repeated.
+vi.mock('../domain/encryption', async original => ({ ...await original<object>(), pairingCode: async () => 'AAAA-AAAA' }))
+const ids = vi.hoisted(() => ({ next: () => Math.trunc(0) }))
+vi.mock('crypto', async original => ({ ...await original<object>(), randomUUID: () => `${ids.next().toString(16).padStart(8, '0')}-0000-4000-8000-${ids.next().toString(16).padStart(12, '0')}` }))
+
+const env = (name: string, otherwise: number): number => Number(process.env[name] ?? otherwise)
+const SEEDS = env('FUZZ_SEEDS', 30), FROM = env('FUZZ_FROM', 1), STEPS = env('FUZZ_STEPS', 40), WITHOUT = (process.env.FUZZ_WITHOUT ?? '').split(',')
+
+interface Random { int(below: number): number; chance(of: number): boolean; pick<T>(list: readonly T[]): T | undefined }
+function random(seed: number): Random {
+  let state = seed >>> 0
+  const next = (): number => { state = state + 0x6D2B79F5 | 0; let t = Math.imul(state ^ state >>> 15, 1 | state); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32 }
+  const int = (below: number): number => Math.floor(next() * below)
+  return { int, chance: of => next() < of, pick: list => list[int(list.length)] }
+}
+const marksIn = (value: unknown): string[] => JSON.stringify(value ?? null).match(/~\d+~/g) ?? []
+
+/** `lost`: the request does not arrive; `unanswered`: its answer does not. `closed`: the app is, at the n-th request; `cut`, at the n-th write; `fails`: only that write. `meanwhile`: somebody does something before the n-th request arrives. */
+type Trouble = { kind: 'lost' | 'unanswered' | 'closed' | 'cut' | 'fails'; at: number } | { kind: 'meanwhile'; at: number; step: Step }
+export interface Step { who: number; does: string; seed: number; trouble?: Trouble }
+interface Computer extends TestComputer { offline: boolean; dead: boolean; trouble: Trouble | null; /** Who it has been in the account. */ known: Set<string>; /** Projects whose files cannot be read now. */ broken: Set<string>; store: CloudStore }
+class Closed extends Error {}
+const atWrite = (trouble: Trouble | null): boolean => trouble?.kind === 'cut' || trouble?.kind === 'fails'
+/** Small, so that the limits are met. */
+const RECORD_BYTES = 20_000, BIG = 'x'.repeat(RECORD_BYTES)
+/** What an idle minute may ask for: who is in the account, and where each profile is. */
+const LIGHT = ['GET /v1/me', 'GET /v1/devices', 'GET /v1/profiles', 'GET /v1/envelopes/missing']
+
+/** The computers, and the account of what was written. */
+class World {
+  server: FakeCloud = startFakeCloud({ limits: { pageRecords: 6 } })
+  computers: Computer[] = []
+  problems: string[] = []
+  log: string[] = []
+  replaced = new Set<string>()
+  told = new Set<string>()
+  swapped = new Set<string>()
+  written = new Map<string, string>()
+  copies: Array<FakeCloud['data']> = []
+  profile = ''
+  erased = false
+  ending = false
+  wentBack = false
+  private clock = Date.parse('2026-12-01T10:00:00Z')
+  constructor(private readonly count: number) { vi.setSystemTime(this.clock) }
+
+  now(ms = 1): string { this.clock += ms; vi.setSystemTime(this.clock); return new Date(this.clock).toISOString() }
+  mark(what: string): string { const mark = `~${this.written.size + 1}~`; this.written.set(mark, what); return mark }
+  /** The person or an agent changes files: what is no longer there had been seen by whoever changed it. */
+  act<T>(computer: Computer, work: () => T): T {
+    const before = marksIn(contents(computer)), last = this.written.size
+    // What the app refused was never written.
+    try { return work() } catch (error) { for (const mark of [...this.written.keys()].slice(last)) this.replaced.add(mark); throw error } finally { const after = new Set(marksIn(contents(computer))); for (const mark of before) if (!after.has(mark)) this.replaced.add(mark) }
+  }
+  look(): void {
+    for (const computer of this.computers) {
+      const { cloud, name, store, identity } = computer, id = identity.read()?.device.id
+      if (id) computer.known.add(id)
+      for (const { about, path, kept, other } of cloud.view().conflicts) if (sameContent(kept, other) && !WITHOUT.includes('blind')) this.problems.push(`blind: ${name} is told that ${about.kind}/${about.key} ${path.join('/')} differs, with twice the same: ${JSON.stringify(kept)}`)
+      for (const conflict of store.conflicts()) for (const mark of marksIn(conflict)) this.told.add(mark)
+      // Of settings that had nothing in common, only which ones changed is told.
+      for (const notice of cloud.view().recent) if (notice.code === 'settings') for (const part of notice.names) this.swapped.add(`${notice.kind} ${part}`)
+    }
+    const present = new Set(this.computers.flatMap(computer => marksIn(contents(computer))))
+    for (const [mark, what] of this.written) if (!present.has(mark) && !this.replaced.has(mark) && !this.told.has(mark) && ![...this.swapped].some(part => what.startsWith(`${part} by`))) { this.problems.push(`lost: ${mark} ${what} (after ${this.ending ? 'the end began' : `step ${this.log.length}`})`); this.replaced.add(mark) }
+    this.turns()
+  }
+  /** Whoever knows how the server is now, with nothing fresh that it still has to see come back, does not believe that it has what the server says is somebody else's. */
+  private turns(): void {
+    for (const { cloud, store, projects, known, name } of this.computers) for (const { id, projectId, profileId } of cloud.view().projects) {
+      const there = this.server.data.profiles.get(profileId), here = store.profile(profileId)
+      if (!projectId || !there || there.seq !== here?.seq || there.tag !== here.tag || store.hasFresh(profileId)) continue
+      for (const item of itemsOf(projects.get(projectId)!)) {
+        const record = store.recordOf(profileId, documentName(id, key(item))), holder = record?.applied ? there.claims.get(record.recordId)?.device : null
+        if (holder && !known.has(holder) && cloud.ownership(projectId).builds(item)) this.problems.push(`believes: ${name} has ${key(item)}, and the server says that it is another's`)
+      }
+    }
+  }
+
+  async start(): Promise<void> {
+    const [first, ...others] = this.computers = ['Mac', 'PC', 'Mini'].slice(0, this.count).map(name => this.computer(name))
+    await first!.signIn()
+    this.profile = await first!.cloud.createProfile('Personal')
+    const project = first!.addProject('atlas')
+    for (const id of [1, 2, 3, 4]) project.set(`spec/${id}`, newSpec(this, id, id === 4 ? 'intent' : 'saved'))
+    project.set('chain/K1', newChain(this, 'K1', [2, 3]))
+    for (const name of SETTINGS) project.set(name, {})
+    const id = await first!.cloud.share('atlas', this.profile)
+    for (const other of others) { await other.signIn(); await letIn(first!, other); await other.cloud.open(id, { destination: `/${other.name}/atlas` }) }
+    await this.settle()
+  }
+  private computer(name: string): Computer {
+    const world = this, server = this.server
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const trouble = self.trouble && !atWrite(self.trouble) && self.trouble.at-- === 0 ? self.trouble : null
+      if (trouble) self.trouble = null
+      if (self.dead || self.offline || trouble?.kind === 'lost') throw new TypeError('fetch failed')
+      if (trouble?.kind === 'meanwhile') await world.step(trouble.step, true)
+      const answer = await server.fetch(input, init)
+      if (trouble?.kind === 'closed') self.dead = true
+      if (trouble?.kind === 'unanswered' || self.dead) throw new TypeError('fetch failed')
+      return answer
+    }
+    const self = Object.assign(testComputer(name, Object.assign(Object.create(server) as FakeCloud, { fetch })), { offline: false, dead: false, trouble: null, known: new Set<string>(), broken: new Set<string>() }) as Computer
+    /** Something is about to stay written, whatever happens next. */
+    const writes = (): void => {
+      const trouble = atWrite(self.trouble) && self.trouble!.at-- === 0 ? self.trouble : null
+      if (trouble) self.trouble = null
+      if (trouble?.kind === 'fails') throw new Error('the disk is full')
+      self.dead ||= trouble?.kind === 'cut'
+      if (self.dead) throw new Closed('the app was closed')
+    }
+    const before = <T extends object>(target: T, ...methods: Array<keyof T>): T => { for (const method of methods) { const real = (target[method] as (...input: unknown[]) => unknown).bind(target); target[method] = ((...input: unknown[]) => { writes(); return real(...input) }) as T[keyof T] } return target }
+    const prepare = self.db.prepare.bind(self.db), prepared = new WeakSet<object>()
+    self.db.prepare = ((sql: string) => { const statement = prepare(sql); if (/^\s*(INSERT|UPDATE|DELETE)/i.test(sql) && !prepared.has(statement)) prepared.add(before(statement, 'run')); return statement }) as typeof self.db.prepare
+    const add = self.projects.set.bind(self.projects)
+    self.projects.set = (id, project) => {
+      // As the app: when two computers put a Spec in two chains at once, the first of them counts.
+      project.chainOf = spec => chainsOf(project).find(chain => chain.specs.includes(spec))?.id ?? null
+      const revision = project.revision.bind(project)
+      project.revision = () => { if (self.broken.has(id)) throw new Error('its files cannot be read'); return revision() }
+      return add(id, before(project, 'write', 'rename'))
+    }
+    before(self.identity, 'write')
+    self.store = createCloudStore(self.db)
+    return self
+  }
+
+  async step({ who, does, seed, trouble }: Step, within = false): Promise<void> {
+    const computer = this.computers[who % this.computers.length]!, note = this.log.push(`${computer.name}: ${does}`) - 1
+    const say = (text: string): void => { this.log[note] += ` ${text}` }
+    this.now(1000)
+    if (trouble) { computer.trouble = structuredClone(trouble); say(`[${trouble.kind} at ${trouble.at}${trouble.kind === 'meanwhile' ? `: ${this.computers[trouble.step.who % this.computers.length]!.name} ${trouble.step.does}` : ''}]`) }
+    try { await DOES[does]![1](this, computer, random(seed), say) } catch (error) {
+      const code = (error as { code?: string }).code
+      if (code) say(`-> ${code}`)
+      else if (error instanceof CloudUnreachable || computer.dead) say('-> cut')
+      else if (/the disk is full/.test(String(error))) say('-> failed')
+      else this.problems.push(`error: ${does}: ${String(error)}`)
+    }
+    if (trouble) computer.trouble = null
+    if (computer.dead) { computer.dead = false; computer.restart(); say('(restarted)') }
+    this.look()
+    if (!within) await this.oneBuilder()
+  }
+  /** Who is told that it lost its turn finds out more by itself: until it has. */
+  async quiet(): Promise<void> { for (let still = 0, asked = 0; still < 4; still++) { await new Promise(resolve => setTimeout(resolve, 1)); if (asked !== this.server.requests.length) { asked = this.server.requests.length; still = 0 } } }
+  /** Two may believe it until they hear, but only one of them is let to deliver. */
+  async oneBuilder(): Promise<void> {
+    const builders = new Map<string, Array<() => Promise<unknown>>>()
+    for (const { cloud, projects, name, store } of this.computers) for (const { id, projectId, profileId } of cloud.view().projects) if (projectId) for (const item of itemsOf(projects.get(projectId)!)) {
+      const own = cloud.ownership(projectId)
+      // One with a name that the cloud uses for something else is only on its computer.
+      if (store.recordOf(profileId, documentName(id, key(item)))?.applied === false) continue
+      if (own.builds(item) && ('chain' in item || projects.get(projectId)!.checkouts.has(key(item)))) builders.set(`${id} ${key(item)}`, [...builders.get(`${id} ${key(item)}`) ?? [], () => own.confirm(item).then(() => name)])
+    }
+    for (const [item, all] of builders) {
+      if (all.length < 2) continue
+      const sure = (await Promise.allSettled(all.map(confirm => confirm()))).filter(answer => answer.status === 'fulfilled')
+      if (sure.length > 1) this.problems.push(`two builders: ${item}`)
+      await this.quiet()
+    }
+  }
+  async settle(times = 4): Promise<void> { for (let time = 0; time < times; time++) for (const computer of this.computers) { this.now(1000); await computer.cloud.sync(); this.look() } }
+
+  private endBuilds(computer: Computer): void {
+    for (const [projectId, project] of computer.projects) {
+      const own = computer.cloud.ownership(projectId), free = (item: Buildable): boolean => own.elsewhere(item) === null
+      for (const id of specsOf(project)) if (free({ spec: id }) && ['building', 'stopped', 'delivered'].includes(recordOf(project, id).state)) this.act(computer, () => editRecord(project, id, record => closeSpec(markDelivered(record, {}, this.now()), this.now())))
+      for (const { id, state } of chainsOf(project)) if (free({ chain: id }) && state !== 'draft' && state !== 'done') editChain(this, project, id, { state: 'done' })
+      project.checkouts.clear()
+    }
+  }
+  /** What is under way has somebody: who builds it, or could be asked for it because this project is not open there now, and who watches what is delivered. */
+  private abandoned(): void {
+    for (const { name, projects, store, cloud } of this.computers) for (const { id: cloudId, projectId, profileId } of cloud.view().projects) for (const id of projectId ? specsOf(projects.get(projectId)!) : []) {
+      const { state } = recordOf(projects.get(projectId!)!, id), record = store.recordOf(profileId, documentName(cloudId, `spec/${id}`))
+      // One with a number that the cloud uses for something else is only on its computer.
+      if ((state !== 'building' && state !== 'delivered') || record?.applied === false) continue
+      const holder = this.server.data.profiles.get(profileId)?.claims.get(record?.recordId ?? '')?.device, computer = this.computers.find(({ known }) => holder && known.has(holder))
+      if (state === 'delivered') { if (!computer) this.problems.push(`unwatched: ${name} sees spec/${id} delivered, and nobody has it`); continue }
+      // Taken out of the cloud in the middle of it, each computer has its own copy, and whoever shares it again has it all. A server that went back may give it to who had it before, or to nobody: there the person takes it, or goes on with it.
+      if (this.erased || this.wentBack) continue
+      const there = computer?.cloud.view().projects.find(project => project.id === cloudId)?.projectId
+      if (!computer || (there && !computer.projects.get(there)!.checkouts.has(`spec/${id}`))) this.problems.push(`nobody: ${name} sees spec/${id} building, and ${computer?.name ?? 'nobody'} has it`)
+    }
+  }
+  /** Whoever was told that it may start has the turn, unless it was taken from it and it has not heard. */
+  hasTurn(computer: Computer, projectId: string, item: Buildable): void {
+    const project = computer.cloud.view().projects.find(one => one.projectId === projectId), record = project && computer.store.recordOf(project.profileId, documentName(project.id, key(item)))
+    const there = record && this.server.data.profiles.get(project!.profileId)?.claims.get(record.recordId), here = record && computer.store.claim(project!.profileId, record.recordId)
+    if (record?.applied && !this.wentBack && !there?.device && there?.epoch === here?.epoch) this.problems.push(`turnless: ${computer.name} may start ${key(item)}, and nobody has its turn`)
+  }
+  private async openAll(): Promise<void> { for (const computer of this.computers) for (const { id, name, projectId } of computer.cloud.view().projects) if (!projectId) await openProject(computer, id, name) }
+  async finish(): Promise<void> {
+    this.ending = true
+    this.server.limits.profileRecords = FAKE_LIMITS.profileRecords
+    for (const computer of this.computers) { computer.offline = false; computer.broken.clear() }
+    await this.settle(2)
+    for (let left = 3; left-- && this.computers.some(({ cloud }) => cloud.view().session !== 'in');) for (const computer of this.computers) await signBackIn(this, computer)
+    for (const computer of this.computers) for (const project of computer.projects.values()) for (const id of specsOf(project)) if ((project.documents.get(`spec/${id}`) as SpecDoc).card.notes) this.act(computer, () => project.edit(id, ({ card }) => { delete card.notes }))
+    await this.settle(2)
+    await this.openAll()
+    // What had no room is tried again after a while.
+    this.now(61_000)
+    await this.settle()
+    this.abandoned()
+    // What is being built only its computer may change: whatever others had changed waits for it to end, and one build for another.
+    for (const computer of [...this.computers, ...this.computers]) { this.endBuilds(computer); await computer.cloud.sync() }
+    await this.openAll()
+    this.now(11 * 60_000)
+    await this.settle()
+    let asked: string[] = []
+    const silent = async (): Promise<boolean> => {
+      this.server.requests.length = 0
+      const writes = (): number => this.computers.flatMap(({ projects }) => [...projects.values()].map(project => project.writes.length)).reduce((sum, count) => sum + count, 0), before = writes()
+      this.now(60_000)
+      for (const computer of this.computers) await computer.cloud.sync()
+      asked = this.server.requests.map(request => request.replace(/[0-9a-f-]{36}.*?(?=\/|$)|[\w-]{40,}/g, '*'))
+      return before === writes() && asked.length <= 5 * this.computers.length && asked.every(request => LIGHT.includes(request))
+    }
+    let calm = await silent()
+    for (let more = 0; more < 6 && !calm; more++) calm = await silent()
+    if (!calm) this.problems.push(`traffic: it never ends: ${[...new Set(asked)].join(', ')}`)
+
+    const plain = (content: Json | undefined): Json | undefined => (content as JsonObject | undefined)?.card ? { ...content as JsonObject, uid: '' } : content
+    const seen = this.computers.map(({ name, cloud, projects, preferences }) => {
+      const { session, profiles: [profile], projects: listed } = cloud.view()
+      if (session !== 'in' || profile?.sync.pending || profile?.sync.problem) this.problems.push(`stuck: ${name} is ${session} ${JSON.stringify(profile?.sync)}`)
+      return { name, preferences, listed: listed.map(({ id, name }) => `${id} ${name}`).sort(), of: (id: string) => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.documents, ids: listed.map(({ id }) => id) }
+    })
+    for (const [at, one] of seen.entries()) for (const other of seen.slice(at + 1)) {
+      if (!sameContent(one.preferences, other.preferences)) this.problems.push(`differs: preferences ${JSON.stringify([one.preferences, other.preferences])}`)
+      if (!sameContent(one.listed, other.listed)) this.problems.push(`differs: projects ${JSON.stringify([one.listed, other.listed])}`)
+      for (const id of one.ids) {
+        const [here, there] = [one.of(id), other.of(id)]
+        if (here && there) for (const local of new Set([...here.keys(), ...there.keys()])) if (!sameContent(plain(here.get(local)), plain(there.get(local)))) this.problems.push(`differs: ${local}: ${one.name} ${difference(plain(here.get(local)), plain(there.get(local)))} ${other.name}`)
+      }
+    }
+    for (const { name, projects } of this.computers) for (const [id, { documents }] of projects) {
+      const placed = chainsOf(projects.get(id)!).flatMap(chain => chain.specs)
+      if (new Set(placed).size < placed.length) this.problems.push(`twice: ${name} has in ${id} a Spec in two chains: ${placed}`)
+      // One that was under way when it was given another number is two from then on: the one that was built and the one that was not.
+      const made = [...documents].filter(([local, content]) => local.startsWith('spec/') || (content as JsonObject | null)?.specs?.toString()).map(([local, content]) => [local, JSON.stringify((content as { card?: JsonObject }).card ? [(content as SpecDoc).card.created_at, (content as SpecDoc).card.title, (content as SpecDoc).card.status] : [(content as JsonObject).createdAt, (content as JsonObject).name, (content as JsonObject).specs])] as const)
+      for (const [local, at] of made) if (made.some(([other, when]) => other < local && when === at)) this.problems.push(`twice: ${name} has in ${id} the same thing again as ${local}`)
+    }
+    for (const { records } of this.server.data.profiles.values()) for (const { body } of records.values()) if (/"card"|"specs"|"name"/.test(Buffer.from(body, 'base64').toString('latin1'))) this.problems.push('clear: a record can be read')
+  }
+}
+const contents = ({ projects }: TestComputer): unknown[] => [...projects.values()].map(({ documents }) => [...documents])
+function difference(a: unknown, b: unknown, path = ''): string {
+  const objects = [a, b].every(side => typeof side === 'object' && side !== null)
+  if (objects) for (const name of new Set([...Object.keys(a as object), ...Object.keys(b as object)])) { const [x, y] = [a, b].map(side => (side as Record<string, unknown>)[name]); if (!sameContent(x as Json, y as Json)) return difference(x, y, `${path}/${name}`) }
+  return `${path} ${JSON.stringify(a)?.slice(0, 80)} / ${JSON.stringify(b)?.slice(0, 80)}`
+}
+
+// ── The things there are ───────────────────────────────────────────────────────────────────
+
+const SETTINGS = ['settings', 'rules', 'instructions']
+interface SpecDoc { [key: string]: Json; card: JsonObject }
+interface Chain { id: string; specs: number[]; state: string; name: string }
+const recordOf = (project: MemoryProject, id: number): SpecRecord => (project.documents.get(`spec/${id}`) as unknown as { record: SpecRecord }).record
+const trashed = (project: MemoryProject, id: number): boolean => !!(project.documents.get(`spec/${id}`) as JsonObject | undefined)?.trashedAt
+const specsOf = (project: MemoryProject): number[] => [...project.documents.keys()].filter(name => name.startsWith('spec/')).map(name => Number(name.slice(5))).sort((a, b) => a - b)
+const chainsOf = (project: MemoryProject): Chain[] => [...project.documents].filter(([name]) => name.startsWith('chain/')).map(([name, chain]) => ({ ...chain as unknown as Chain, id: name.slice(6) })).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
+const itemsOf = (project: MemoryProject): Buildable[] => [...specsOf(project).map(spec => ({ spec })), ...chainsOf(project).map(({ id }) => ({ chain: id }))]
+const key = (item: Buildable): LocalName => 'chain' in item ? `chain/${item.chain}` : `spec/${item.spec}`
+/** The card says what its record says. */
+function withRecord(document: SpecDoc, record: SpecRecord): SpecDoc {
+  return { ...document, record: JSON.parse(JSON.stringify(record)) as Json, card: { ...document.card, title: record.title, description: `${record.problem} ${record.outcome}`, status: boardStatus(record.state), updated_at: record.updatedAt } }
+}
+const read = (record: SpecRecord, at: string): SpecRecord => applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at)
+function newSpec(world: World, id: number, state: 'intent' | 'saved'): Json {
+  const at = world.now(), text = (what: string): string => `${what} ${world.mark(`${what} of new spec/${id}`)}`
+  let record = proposeIntent(newIntent(id, at), { title: text('Title'), problem: text('Problem'), outcome: text('Outcome'), criteria: [text('First'), text('Second')].map(line => ({ text: line })) }, 'agent', at)
+  if (state === 'saved') record = saveSpec(read(record, at), at)
+  return withRecord({ uid: '', card: { id, priority: null, labels: [], comments: [], created_at: at, updated_at: at } }, record)
+}
+function newChain(world: World, id: string, specs: number[]): Json { const at = world.now(); return { id, name: world.mark(`name of new chain/${id}`), specs, state: 'draft', createdAt: at, updatedAt: at } }
+
+const mine = (computer: Computer, r: Random): [projectId: string, project: MemoryProject] | undefined => r.pick([...computer.projects])
+/** Something of a project that no other computer is building. */
+function free<T>(computer: Computer, projectId: string, list: T[], item: (one: T) => Buildable): T[] { const own = computer.cloud.ownership(projectId); return list.filter(one => own.elsewhere(item(one)) === null) }
+const freeSpecs = (computer: Computer, [id, project]: [string, MemoryProject]): number[] => free(computer, id, specsOf(project), spec => ({ spec }))
+const freeChains = (computer: Computer, [id, project]: [string, MemoryProject]): Chain[] => free(computer, id, chainsOf(project), chain => ({ chain: chain.id }))
+const editRecord = (project: MemoryProject, id: number, change: (record: SpecRecord) => SpecRecord): void => project.set(`spec/${id}`, withRecord(project.documents.get(`spec/${id}`) as SpecDoc, change(recordOf(project, id))))
+const editChain = (world: World, project: MemoryProject, id: string, change: Partial<Chain>): void => project.set(`chain/${id}`, { ...project.documents.get(`chain/${id}`) as JsonObject, ...change as JsonObject, updatedAt: world.now() })
+const begun = (project: MemoryProject, id: number): boolean => ['building', 'stopped', 'delivered', 'closed'].includes(recordOf(project, id).state)
+
+/** A project of the computer that is already another one of the cloud stays so: two computers shared it at once. */
+async function openProject(computer: Computer, id: string, name: string): Promise<void> {
+  const local = [name, `${computer.name}-${name}`].find(known => computer.projects.has(known))
+  if (computer.cloud.view().projects.some(({ projectId }) => projectId !== null && projectId === local)) return
+  await computer.cloud.open(id, local ? { projectId: local } : { destination: `/${computer.name}/${name}` }).catch(error => { if (!(error as { code?: string }).code) throw error })
+}
+const isLetIn = ({ cloud, identity }: Computer, { devices }: FakeCloud['data']): boolean => cloud.view().session === 'in' && devices.get(identity.read()!.device.id)?.state === 'approved'
+async function signBackIn(world: World, computer: Computer): Promise<void> {
+  if (computer.cloud.view().session === 'out') await computer.signIn()
+  const other = world.computers.find(one => one !== computer && !one.offline && one.cloud.view().session === 'in')
+  if (computer.cloud.view().session !== 'waiting' || !other) return
+  await computer.cloud.sync(); await other.cloud.sync()
+  // It may be listed twice, when the answer to its first try was lost.
+  const id = computer.identity.read()!.device.id, letters = other.cloud.view().computers.find(one => one.id === id)?.letters, approver = computer.cloud.view().approvers.find(({ id: known }) => known === other.identity.read()!.device.id)
+  if (!letters || !approver) return
+  await computer.cloud.confirmApprover(approver.id, letters); await other.cloud.approve(id, letters); await computer.cloud.sync()
+}
+
+// ── What they do ───────────────────────────────────────────────────────────────────────────
+
+type Doing = (world: World, computer: Computer, r: Random, say: (text: string) => void) => unknown
+/** How often, and what. The ones that need no answer from anybody can also happen in the middle of another. */
+const DOES: Record<string, [often: number, work: Doing]> = {
+  sync: [22, (_, computer) => computer.cloud.sync()],
+  edit: [22, (world, computer, r, say) => {
+    const at = mine(computer, r), id = at && r.pick(freeSpecs(computer, at))
+    if (!id) return
+    const [, project] = at, where = `spec/${id}`, now = world.now(), { state } = recordOf(project, id), criterion = r.pick(recordOf(project, id).criteria.filter(item => !item.retiredBy))
+    const mark = (what: string): string => { say(`${where} ${what}`); return world.mark(`${what} of ${where} by ${computer.name}`) }
+    const onCard = (change: (card: JsonObject) => void): void => project.edit(id, ({ card }) => change(card)), onRecord = (change: (record: SpecRecord) => SpecRecord): void => editRecord(project, id, change)
+    world.act(computer, () => r.pick<() => void>([
+      () => onCard(card => { card.priority = mark('priority') }),
+      () => onCard(card => { card.assignee = mark('assignee') }),
+      () => onCard(card => { const labels = card.labels as string[]; if (labels.length && r.chance(.4)) labels.splice(r.int(labels.length), 1); else labels.push(mark('label')) }),
+      () => onCard(card => { const comments = card.comments as JsonObject[]; comments.push({ id: Math.max(0, ...comments.map(comment => comment.id as number)) + 1, text: mark('comment'), createdAt: now }) }),
+      ...state === 'intent' ? [
+        () => onRecord(record => proposeIntent(record, { [r.pick(['title', 'problem', 'outcome'])!]: mark('text') }, 'person', now)),
+        () => onRecord(record => proposeIntent(record, { criteria: [...record.criteria, { text: mark('new criterion') }] }, 'agent', now)),
+        () => onRecord(record => proposeIntent(record, { criteria: record.criteria.map(item => item === criterion ? { id: item.id, text: mark(`criterion ${item.id}`) } : item) }, 'person', now)),
+        () => onRecord(record => proposeIntent(record, { criteria: record.criteria.filter(item => item !== criterion) }, 'person', now)),
+        () => onRecord(record => proposeIntent(record, { openQuestions: [...record.openQuestions.map(item => r.chance(.5) ? { ...item, answer: mark('answer') } : item), { question: mark('question') }] }, 'agent', now)),
+        () => onRecord(record => proposeIntent(record, { constraints: [...record.constraints.slice(r.int(2)), mark('constraint')] }, 'person', now)),
+        () => onRecord(record => saveSpec(read(proposeIntent(record, { openQuestions: record.openQuestions.map(item => ({ ...item, answer: item.answer ?? mark('answer') })) }, 'person', now), now), now)),
+      ] : [
+        () => onRecord(record => amend(record, { change: 'changed', criterionId: criterion?.id, text: mark(`criterion ${criterion?.id}`), reason: mark('reason'), by: r.chance(.7) ? 'person' : 'agent' }, 'live', now).record),
+        () => onRecord(record => amend(record, { change: 'added', text: mark('new criterion'), reason: 'because', by: 'person' }, 'live', now).record),
+        () => onRecord(record => amend(record, { change: 'retired', criterionId: criterion?.id, reason: mark('reason'), by: 'person' }, 'live', now).record),
+        () => onRecord(record => recordDecision(record, { text: mark('decision'), reason: 'because', by: 'person' }, now).record),
+        () => onRecord(record => setRule(record, 'machine', { strict: true, allow: [mark('rule')] }, now)),
+      ],
+      () => onRecord(record => { say(`${where} discarded or back`); return record.state === 'discarded' ? restoreSpec(record, now) : begun(project, id) ? record : discardSpec(record, now) }),
+    ])!())
+  }],
+  create: [6, (world, computer, r, say) => { const at = mine(computer, r); if (at) { const id = at[1].highest.spec + 1; say(`spec/${id}`); at[1].set(`spec/${id}`, newSpec(world, id, r.chance(.4) ? 'intent' : 'saved')) } }],
+  // As the app: one more than any there ever was.
+  chain: [4, (world, computer, r, say) => {
+    const at = mine(computer, r)
+    if (!at) return
+    const [, project] = at, id = `K${project.highest.chain + 1}`, specs = freeSpecs(computer, at).filter(spec => !project.chainOf(spec) && !begun(project, spec) && !trashed(project, spec) && r.chance(.6))
+    say(`chain/${id} ${specs}`)
+    project.set(`chain/${id}`, newChain(world, id, specs))
+  }],
+  arrange: [6, (world, computer, r, say) => {
+    const at = mine(computer, r), chain = at && r.pick(freeChains(computer, at).filter(one => one.state !== 'done'))
+    if (!chain) return
+    const [, project] = at, first = chain.specs.filter(id => project.documents.has(`spec/${id}`) && begun(project, id)), rest = chain.specs.filter(id => !first.includes(id)), more = freeSpecs(computer, at).filter(id => !project.chainOf(id) && !begun(project, id) && !trashed(project, id) && recordOf(project, id).state === 'saved')
+    world.act(computer, () => r.pick([
+      () => { rest.splice(r.int(rest.length + 1), 0, ...rest.splice(r.int(rest.length + 1), 1)); editChain(world, project, chain.id, { specs: [...first, ...rest] }) },
+      () => { rest.splice(r.int(rest.length), 1); editChain(world, project, chain.id, { specs: [...first, ...rest] }) },
+      () => { rest.splice(r.int(rest.length + 1), 0, ...more.slice(0, 1)); editChain(world, project, chain.id, { specs: [...first, ...rest] }) },
+      () => editChain(world, project, chain.id, { name: world.mark(`name of chain/${chain.id} by ${computer.name}`) }),
+    ])!())
+    say(`chain/${chain.id} ${chainsOf(project).find(({ id }) => id === chain.id)!.specs}`)
+  }],
+  remove: [6, (world, computer, r, say) => {
+    const at = mine(computer, r)
+    if (!at) return
+    const [, project] = at, ids = freeSpecs(computer, at).filter(id => !['building', 'delivered'].includes(recordOf(project, id).state)), chain = r.pick(freeChains(computer, at).filter(one => one.state === 'draft' || one.state === 'done'))
+    if (chain && r.chance(.3)) { say(`chain/${chain.id}`); world.act(computer, () => project.set(`chain/${chain.id}`, null)); return }
+    const id = r.pick(ids)
+    if (!id) return
+    if (!trashed(project, id) || r.chance(.3)) { say(`spec/${id} to or from the trash`); project.edit(id, document => { if (document.trashedAt) delete document.trashedAt; else document.trashedAt = world.now() }); return }
+    say(`spec/${id} for good`)
+    world.act(computer, () => { const place = project.chainOf(id); if (place) editChain(world, project, place, { specs: chainsOf(project).find(one => one.id === place)!.specs.filter(spec => spec !== id) }); project.set(`spec/${id}`, null) })
+  }],
+  settings: [4, (world, computer, r, say) => {
+    const at = mine(computer, r), name = r.pick([...SETTINGS, 'preferences'])!
+    say(name)
+    if (name === 'preferences') { computer.preferences = { ...computer.preferences, [r.pick(['theme', 'language'])!]: r.int(1000) }; return }
+    const part = r.pick(['one', 'two'])!
+    if (at) world.act(computer, () => at[1].set(name, { ...at[1].documents.get(name) as JsonObject ?? {}, [part]: { value: world.mark(`${name} ${part} by ${computer.name}`) } }))
+  }],
+  start: [9, async (world, computer, r, say) => {
+    const at = mine(computer, r)
+    if (!at) return
+    const [projectId, project] = at, own = computer.cloud.ownership(projectId), chain = r.chance(.35) ? r.pick(chainsOf(project).filter(one => (one.state === 'draft' || one.state === 'held') && one.specs.length && one.specs.every(id => project.documents.has(`spec/${id}`) && recordOf(project, id).state !== 'intent'))) : undefined
+    const spec = r.pick(specsOf(project).filter(id => ['saved', 'stopped'].includes(recordOf(project, id).state) && !trashed(project, id) && chainsOf(project).find(one => one.specs.includes(id))?.state !== 'running')), item: Buildable | undefined = chain ? { chain: chain.id } : spec ? { spec } : undefined
+    if (!item) return
+    say(key(item))
+    const turn = await own.claim(item)
+    say('-> ok')
+    world.hasTurn(computer, projectId, item)
+    const ready = 'chain' in item ? ['draft', 'held'].includes(chainsOf(project).find(({ id }) => id === item.chain)?.state ?? '') : project.documents.has(`spec/${item.spec}`) && ['saved', 'stopped'].includes(recordOf(project, item.spec).state) && !trashed(project, item.spec)
+    if (!ready || r.chance(.15)) { say('(abandoned)'); turn.abandon(); return }
+    if ('chain' in item) world.act(computer, () => editChain(world, project, item.chain, { state: 'running' }))
+    else { project.checkouts.add(`spec/${item.spec}`); world.act(computer, () => editRecord(project, item.spec, record => startBuilding(record, 'alone', world.now()))) }
+  }],
+  // What its agents and their supervisor do with everything that is this computer's.
+  work: [14, async (world, computer, r, say) => {
+    for (const [projectId, project] of computer.projects) {
+      const own = computer.cloud.ownership(projectId)
+      for (const { id, specs } of chainsOf(project)) {
+        const chain = (): Chain | undefined => chainsOf(project).find(one => one.id === id), next = specs.filter(spec => project.documents.has(`spec/${spec}`)).find(spec => recordOf(project, spec).state !== 'closed' && recordOf(project, spec).state !== 'discarded')
+        if (chain()?.state !== 'running' || !own.builds({ chain: id }) || (next && recordOf(project, next).state !== 'saved')) continue
+        if (!next) { editChain(world, project, id, { state: 'done' }); continue }
+        await own.claim({ spec: next })
+        say(`next spec/${next}`)
+        project.checkouts.add(`spec/${next}`); world.act(computer, () => editRecord(project, next, record => startBuilding(record, 'alone', world.now())))
+      }
+      for (const id of specsOf(project)) {
+        const { state, criteria } = recordOf(project, id), now = world.now(), change = (what: string, work: (record: SpecRecord) => SpecRecord): void => { say(`spec/${id} ${what}`); world.act(computer, () => editRecord(project, id, work)) }
+        const mark = (what: string): string => world.mark(`${what} of spec/${id} by the agent on ${computer.name}`)
+        if (!project.checkouts.has(`spec/${id}`) || !own.builds({ spec: id })) continue
+        if (state === 'building') {
+          if (r.chance(.4)) change('decides', record => { const next = recordDecision(record, { text: mark('decision'), reason: 'because', by: 'agent' }, now).record, shown = r.pick(criteria.filter(item => !item.retiredBy)); return shown ? registerProof(next, { criterionId: shown.id, kind: 'evidence', artifact: mark('proof') }, now) : next })
+          else if (r.chance(.3)) change('stops', record => stopBuilding(record, { rule: 'person', reason: mark('stop') }, now))
+          else if (r.chance(.6)) { await own.confirm({ spec: id }).catch(async error => { await world.quiet(); throw error }); if (recordOf(project, id).state === 'building') change('delivers', record => markDelivered(record, { prUrl: mark('delivery') }, now)) }
+        } else if (state === 'delivered' && r.chance(.6)) { change('closes', record => closeSpec(record, now)); project.checkouts.delete(`spec/${id}`) }
+      }
+    }
+  }],
+  takeOver: [5, async (world, computer, r, say) => {
+    const at = mine(computer, r)
+    if (!at) return
+    const [projectId, project] = at, own = computer.cloud.ownership(projectId), item = r.pick(itemsOf(project).filter(one => own.elsewhere(one) !== null))
+    if (!item) return
+    say(key(item))
+    await computer.cloud.takeOver(projectId, item)
+    say('-> ok')
+  }],
+  leave: [3, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => projectId)); if (project) { say(project.name); await computer.cloud.leave(project.id) } }],
+  open: [6, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => !projectId)); if (project) { say(project.name); await openProject(computer, project.id, project.name) } }],
+  // With nobody left to let the others in, only the recovery code helps.
+  signOut: [2, async (world, computer, r) => { if (world.computers.some(other => other !== computer && isLetIn(other, world.server.data))) await computer.cloud.signOut(r.chance(.4)) }],
+  signIn: [6, async (world, computer) => { if (computer.cloud.view().session !== 'in') await signBackIn(world, computer) }],
+  second: [3, async (world, computer, _, say) => {
+    if (['beta', `${computer.name}-beta`].some(id => computer.projects.has(id))) return
+    const project = computer.addProject('beta')
+    for (const id of [1, 2]) project.set(`spec/${id}`, newSpec(world, id, 'saved'))
+    project.set('chain/K1', newChain(world, 'K1', [2, 1]))
+    for (const name of SETTINGS) project.set(name, {})
+    await computer.cloud.share('beta', world.profile)
+    say('-> ok')
+  }],
+  shareAgain: [3, async (world, computer, r, say) => { const id = r.pick([...computer.projects.keys()].filter(id => !computer.cloud.view().projects.some(({ projectId }) => projectId === id))); if (id) { say(id); await computer.cloud.share(id, world.profile) } }],
+  erase: [1, async (world, computer, r, say) => { const project = r.pick(computer.cloud.view().projects); if (project) { say(project.name); world.erased = true; await computer.cloud.remove(project.id) } }],
+  // More than what fits in a record, until somebody makes it shorter.
+  swell: [2, (world, computer, r, say) => {
+    const at = mine(computer, r), id = at && r.pick(freeSpecs(computer, at))
+    if (id) { say(`spec/${id}`); world.act(computer, () => at[1].edit(id, ({ card }) => { if (card.notes) delete card.notes; else card.notes = `${world.mark(`notes of spec/${id} by ${computer.name}`)} ${BIG}` })) }
+  }],
+  // A profile without room for anything new.
+  full: [1, world => { world.server.limits.profileRecords = world.server.data.profiles.get(world.profile)!.records.size }],
+  room: [2, world => { world.server.limits.profileRecords = FAKE_LIMITS.profileRecords }],
+  unreadable: [2, (_, computer, r, say) => { const at = mine(computer, r); if (at) { say(at[0]); if (!computer.broken.delete(at[0])) computer.broken.add(at[0]) } }],
+  resolve: [5, async (world, computer, r, say) => {
+    const conflict = r.pick(computer.cloud.view().conflicts)
+    if (!conflict) return
+    // Whoever chooses has it in front, however lately it came.
+    for (const mark of marksIn(computer.store.conflict(conflict.id))) world.told.add(mark)
+    const keep = r.pick(['in-force', 'other'] as const)!
+    say(`${conflict.about.kind}/${conflict.about.key} ${conflict.path.join('/')} ${keep}`)
+    const before = marksIn(contents(computer))
+    try { await computer.cloud.resolve(conflict.id, keep) } finally { const after = new Set(marksIn(contents(computer))); for (const mark of before) if (!after.has(mark)) world.replaced.add(mark) }
+  }],
+  restart: [3, (_, computer) => computer.restart()],
+  offline: [4, (_, computer) => { computer.offline = true }],
+  online: [6, (_, computer) => { computer.offline = false }],
+  wait: [3, (world, _computer, r) => world.now(r.pick([2, 11, 90])! * 60_000)],
+  copy: [3, world => { world.copies.push(structuredClone(world.server.data)) }],
+  // Of one where somebody is still let in.
+  restore: [3, (world, _computer, r, say) => {
+    const copy = r.pick(world.copies.filter(copy => world.computers.some(computer => isLetIn(computer, world.server.data) && isLetIn(computer, copy))))
+    if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
+  }],
+}
+const ALONE = ['edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve']
+
+// ── A run ──────────────────────────────────────────────────────────────────────────────────
+
+const often = Object.entries(DOES).filter(([name]) => !WITHOUT.includes(name)).flatMap(([name, [times]]) => Array<string>(times).fill(name))
+function plan(seed: number): { computers: number; steps: Step[] } {
+  const r = random(seed), computers = 2 + r.int(2), any = (): number => r.int(2 ** 31)
+  return { computers, steps: Array.from({ length: STEPS }, () => {
+    const step: Step = { who: r.int(computers), does: r.pick(often)!, seed: any() }, kind = r.pick(['lost', 'unanswered', 'closed', 'cut', 'cut', 'fails', 'meanwhile', 'meanwhile'] as const)!
+    if (!SLOW.includes(step.does) || !r.chance(.35) || WITHOUT.includes(kind)) return step
+    const who = r.int(computers)
+    return { ...step, trouble: kind === 'meanwhile' ? { kind, at: r.int(10), step: { who, does: r.pick(who === step.who ? ALONE : [...ALONE, 'sync', 'sync', 'start', 'work', 'takeOver', 'restore'])!, seed: any() } } : { kind, at: r.int(kind === 'cut' || kind === 'fails' ? 24 : 12) } }
+  }) }
+}
+export async function play(computers: number, steps: readonly Step[]): Promise<{ problems: string[]; log: string[] }> {
+  const source = random(7)
+  ids.next = () => source.int(2 ** 32)
+  // What the app writes in its log is a failure, unless it is what was done to it. On a copy from before a computer signed in, it is nobody.
+  const expected = (line: string): boolean => /the app was closed|the disk is full/.test(line) || (world.wentBack && line.endsWith('signed_out'))
+  const world = new World(computers), said = vi.spyOn(console, 'error').mockImplementation((...text: unknown[]) => { const line = text.join(' '); if (!expected(line)) world.problems.push(`error: ${line}`) })
+  try { await world.start(); for (const step of steps) await world.step(step); await world.finish() }
+  catch (error) { world.problems.push(`error: ${error instanceof SpecRecordError ? 'the simulation: ' : ''}${error instanceof Error ? error.stack : String(error)}`) } finally { said.mockRestore() }
+  return { problems: world.problems, log: world.log }
+}
+const kindOf = (problems: readonly string[]): string => problems.map(problem => problem.split(':')[0]).sort()[0] ?? ''
+/** The fewest steps that still fail in the same way. */
+export async function shorten(computers: number, steps: Step[], kind: string): Promise<Step[]> {
+  const fails = async (some: Step[]): Promise<boolean> => (await play(computers, some)).problems.some(problem => problem.startsWith(`${kind}:`))
+  for (let size = Math.ceil(steps.length / 2); size >= 1; size = size > 1 ? Math.ceil(size / 2) : 0) for (let at = 0; at < steps.length;) { const some = [...steps.slice(0, at), ...steps.slice(at + size)]; if (await fails(some)) steps = some; else at += size }
+  for (const [at, step] of steps.entries()) if (step.trouble) { const calm = steps.map((one, index) => index === at ? { ...one, trouble: undefined } : one); if (await fails(calm)) steps = calm }
+  return steps
+}
+
+beforeAll(() => { Object.assign(LIMITS, { recordBytes: RECORD_BYTES, batchRecords: 5 }); vi.useFakeTimers({ toFake: ['Date'] }); vi.spyOn(console, 'warn').mockImplementation(() => undefined) })
+afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+it(`agrees after anything that may happen, and nothing is lost in silence (${SEEDS} lives)`, async () => {
+  const failed: string[] = []
+  // The steps a failure printed, once more.
+  if (process.env.FUZZ_PLAY) { const { log, problems } = await play(env('FUZZ_COMPUTERS', 3), JSON.parse(process.env.FUZZ_PLAY) as Step[]); expect([...log, ...problems].join('\n')).toBe(''); return }
+  for (let seed = FROM; seed < FROM + SEEDS; seed++) {
+    const { computers, steps } = plan(seed), { problems } = await play(computers, steps)
+    if (!problems.length) continue
+    const short = await shorten(computers, steps, kindOf(problems)), again = await play(computers, short)
+    failed.push(`seed ${seed}, ${computers} computers\n${again.log.map(line => `  ${line}`).join('\n')}\n${again.problems.slice(0, 6).map(line => `  ! ${line}`).join('\n')}\n  ${JSON.stringify(short)}`)
+    if (failed.length >= env('FUZZ_STOP', 1)) break
+  }
+  expect(failed.join('\n\n')).toBe('')
+}, 3_600_000)

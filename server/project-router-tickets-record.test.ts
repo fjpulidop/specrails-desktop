@@ -11,6 +11,8 @@ import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 
 const runPureModel = vi.fn()
 vi.mock('./modules/harness/runtime/pure-model', () => ({ runPureModel: (...args: unknown[]) => runPureModel(...args) }))
@@ -275,5 +277,71 @@ describe('the Spec of a card', () => {
     expect(failed.status).toBe(502)
     expect(failed.body).toMatchObject({ error: 'specrails_failure' })
     expect(runPureModel).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs Auto Check up to the save, telling each step, and an edit stops it', async () => {
+    const id = await card()
+    const intent = { problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }], by: 'agent' }
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send(intent)
+    runPureModel.mockImplementation(async () => ({ text: '{"marks":[]}', model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }))
+    const started = await request(app).post(`${api}/tickets/${id}/record/auto-check`).send()
+    expect(started.status).toBe(202)
+    await vi.waitFor(() => expect(readSpecRecord(projectHome(), id)).toMatchObject({ state: 'saved', autoCheck: { state: 'saved', pass: 1 } }))
+    expect(broadcast.mock.calls.map(([message]) => message).filter(message => message.type === 'spec_record_updated' && message.summary.autoCheck?.state === 'running').at(-1).summary.autoCheck.pass).toBe(1)
+
+    const other = await card()
+    await request(app).put(`${api}/tickets/${other}/record/intent`).send(intent)
+    runPureModel.mockImplementation((asked: { signal: AbortSignal }) => new Promise((_, reject) => { asked.signal.addEventListener('abort', () => reject(new Error('aborted'))) }))
+    await request(app).post(`${api}/tickets/${other}/record/auto-check`).send()
+    expect((await request(app).post(`${api}/tickets/${other}/record/save`).send()).body.error).toBe('auto-checking')
+    expect((await request(app).get(`${api}/tickets/${other}/build/state`)).body.record.autoCheck.state).toBe('running')
+    await request(app).put(`${api}/tickets/${other}/record/intent`).send({ title: 'Mine' })
+    await vi.waitFor(() => expect(readSpecRecord(projectHome(), other)).toMatchObject({ state: 'intent', title: 'Mine', autoCheck: { state: 'stopped', reason: 'edited' } }))
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); bindProjectOwnership(() => ownership) })
+  afterEach(() => { bindProjectOwnership(null) })
+  async function savedCard(): Promise<number> {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    saveAsSpec(id)
+    return id
+  }
+
+  it('refuses what the person changes in a Spec or its card while another computer builds it, and reads it as ever', async () => {
+    const id = await savedCard(), deleted = await card()
+    await request(app).delete(`${api}/tickets/${deleted}`)
+    for (const held of [id, deleted]) ownership.away.set(`#${held}`, 'MacBook')
+    const refusal = (held: number) => [409, { error: 'built-elsewhere', detail: `Spec #${held} is being built on MacBook: here it can only be read.`, details: ['MacBook'] }]
+    const before = await ticket(id)
+    const asked = [
+      await request(app).patch(`${api}/tickets/${id}`).send({ title: 'Other' }),
+      await request(app).patch(`${api}/tickets/${id}`).send({ status: 'cancelled' }),
+      await request(app).delete(`${api}/tickets/${id}`),
+      await request(app).post(`${api}/tickets/${id}/record/discard`),
+    ]
+    for (const answer of asked) expect([answer.status, answer.body]).toEqual(refusal(id))
+    for (const answer of [await request(app).post(`${api}/tickets/${deleted}/restore`), await request(app).delete(`${api}/tickets/trash/${deleted}`)]) expect([answer.status, answer.body]).toEqual(refusal(deleted))
+    expect(await ticket(id)).toEqual(before)
+    expect((await request(app).get(`${api}/tickets/${id}/record`)).body.record.state).toBe('saved')
+    // A new Intent is always welcome.
+    expect((await request(app).post(`${api}/spec-intents`).send({ by: 'person', title: 'Another' })).status).toBe(201)
+  })
+
+  it('asks no reader about an Intent it cannot write', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ by: 'person', title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] })).body.record.id
+    ownership.away.set(`#${id}`, 'MacBook')
+    expect((await request(app).post(`${api}/tickets/${id}/record/save`)).body.error).toBe('built-elsewhere')
+    expect(runPureModel).not.toHaveBeenCalled()
+  })
+
+  it('has the other computers told as soon as a Spec moves', async () => {
+    const id = await savedCard()
+    ownership.asked = []
+    await request(app).post(`${api}/tickets/${id}/record/discard`)
+    expect(ownership.asked).toEqual(['publish'])
   })
 })

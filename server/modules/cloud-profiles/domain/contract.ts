@@ -1,0 +1,252 @@
+/**
+ * What the pieces of cloud profiles agree on: the documents that travel, their names, what
+ * is known of the cloud on this computer, and what every client (window, MCP) is shown.
+ *
+ * A **document** is the unit of sync: one Spec with its card, one chain, one group of
+ * settings. It travels sealed; its name never does. Local files stay the truth of this
+ * computer, and every document remembers the content it last had in common with the cloud,
+ * so both sides' changes can be told apart and merged.
+ */
+import type { Buildable } from '../../specs/domain/spec-ownership'
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+export type JsonObject = { [key: string]: Json }
+
+/** Raised only when an older Specrails could no longer write what is stored without damaging it. */
+export const FORMAT = 1
+export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024 } as const
+export const SYNC_INTERVAL_MS = 10_000
+
+// ── Documents ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * - `meta`: what the project is (`ProjectMeta`), so another computer can recognise or clone it.
+ * - `spec`: a card and its Spec (`SpecDocument`), named by number: the server then never lets two computers use the same one.
+ * - `chain`: a chain (`SpecChain`), named by its id.
+ * - `settings`, `rules`, `instructions`: the project's shareable configuration, one JSON object each.
+ * - `preferences`: the app's own (language, theme, agent defaults), kept in the account's oldest profile.
+ */
+export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'preferences'
+/** Inside its project: `spec/16`, `chain/K1`, `settings`. */
+export type LocalName = string
+export const PREFERENCES_NAME = 'app/preferences'
+export const documentName = (cloudProjectId: string, local: LocalName): string => `project/${cloudProjectId}/${local}`
+/** `null` for the records that are not a project's or that a newer Specrails wrote. */
+export function parseDocumentName(name: string): { cloudProjectId: string; local: LocalName; kind: DocumentKind; key?: string } | null {
+  const found = /^project\/([0-9a-f-]{36})\/(meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*))$/.exec(name)
+  if (!found) return null
+  const key = found[3] ?? found[4]
+  return { cloudProjectId: found[1]!, local: found[2]!, kind: found[2]!.split('/')[0] as DocumentKind, ...(key ? { key } : {}) }
+}
+
+export interface ProjectMeta {
+  name: string
+  repositories: Array<{ /** The same on every computer; each keeps which of its own repositories it is. */ id: string; name: string; /** Normalised, without credentials. Null when it has no remote. */ remote: string | null; primary: boolean }>
+}
+/** A Spec as it travels. Never in it: conversations (missions stay on their computer), attachments, paths. */
+export interface SpecDocument {
+  /** One per Spec, whatever its number. */
+  uid: string
+  /** The board card, or what the trash keeps of it. */
+  card: JsonObject
+  /** The Spec record; absent for a card from before criteria. */
+  record?: JsonObject
+  /** In the trash since. */
+  trashedAt?: string
+  /** What the supervisor knows of its rail, so other computers show where it stands. */
+  rail?: JsonObject
+  /** Texts kept beside the record that another computer needs (`delivery.md`, `legacy-description.md`). */
+  texts?: { [file: string]: string }
+}
+
+/** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */
+export interface SealedContent {
+  name: string
+  content: Json
+  /** By computer, the mark of the last thing it wrote that this comes from. A server that goes back to a copy uses its numbers again, so this travels sealed with it. */
+  writes?: { [deviceId: string]: number }
+}
+
+// ── Merging ────────────────────────────────────────────────────────────────────────────────
+
+/** Both sides changed the same thing. The document keeps one of them and the person may choose the other. */
+export interface MergeConflict {
+  /** Where: `['record', 'criteria', 'C3', 'text']`. Elements of a list are named by their id. Empty: the whole document (deleted on one side, changed on the other). */
+  path: string[]
+  kept: 'mine' | 'theirs'
+  base: Json | undefined
+  mine: Json | undefined
+  theirs: Json | undefined
+  /** The state of a Spec or a chain moves with everything that goes with it, from one side. This is all of it as the side that was not kept had it; it is told at the first that differs, and only to be read. */
+  together?: JsonObject
+  /** What the value that was not kept did somewhere else: the criterion of an amendment, the proof that a retired criterion loses. Choosing it brings them too. */
+  also?: MergeConflict[]
+  /** What the side that was not kept meant by the numbers (`C5`, `comments/3`) only it had given. They did not enter, so they may be something else's when it is chosen. */
+  given?: JsonObject
+}
+export interface MergeResult {
+  content: Json
+  conflicts: MergeConflict[]
+  /** Settings, rules, instructions or preferences that met without a common ground: the names of the first level whose value here gave way to the cloud's. Absent when none did. */
+  replaced?: string[]
+}
+
+// ── What clients are shown ─────────────────────────────────────────────────────────────────
+
+/** `offline`: the server cannot be reached. `attention`: something only the person can solve. */
+export type SyncState = 'synced' | 'syncing' | 'offline' | 'attention'
+/**
+ * `format`: the profile is from a newer Specrails (it is read, not written). `too_large`: a document does not fit.
+ * `full`: the profile is full. `no_key`: no computer the person trusts has given this one its key. `server`: the server answered something wrong.
+ * `local`: the files of this computer could not be read or written. `number`: another computer used that number for something else, and the one here is under way.
+ * `detail`: what it is about, its project first (`Shop #12`, `Shop: ENOENT…`), or only the word of whoever failed.
+ */
+export type SyncProblem = { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number'; detail?: string }
+export interface ProfileView {
+  id: string
+  /** Null while this computer has no key for it. */
+  name: string | null
+  sync: { state: SyncState; at: string | null; /** Documents changed here that the cloud does not have yet. */ pending: number; problem?: SyncProblem }
+}
+export interface CloudProjectView {
+  /** The same on every computer. */
+  id: string
+  profileId: string
+  name: string
+  /** The project of this computer it is; null: not opened here yet. */
+  projectId: string | null
+  /** What to clone, when its main repository has a remote. */
+  remote: string | null
+}
+export interface ConflictView {
+  id: string
+  /** The project of this computer, whether it is still in the cloud or not. Null: the app's own preferences. */
+  projectId: string | null
+  /** What it is about: the Spec's number, the chain, or the settings. */
+  about: { kind: DocumentKind; key?: string; title?: string }
+  /** Where they differ now. One that no longer differs anywhere is not shown, and is forgotten. */
+  path: string[]
+  /** What is in force now. It may have changed since they collided. */
+  kept: Json
+  /** What gave way. */
+  other: Json
+  /** The state of a Spec or a chain gave way with everything that goes with it: all of it as the other side had it (its pull request, why it stopped). */
+  together?: JsonObject
+  /** Which side stayed when they collided: `here` is what this computer had, `cloud` what came from another. */
+  inForce: 'here' | 'cloud'
+  /** False: `other` can only be read and copied. The state of a Spec moves with its own actions, and what is gone has no place to be put in. */
+  canChoose: boolean
+  at: string
+}
+/** Something is being built in a cloud project. */
+export interface BuildView { projectId: string; item: Buildable; computer: { id: string; name: string; here: boolean; lastSeenAt: string | null } }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; /** The letters to compare, for one that waits to be let in. */ letters?: string }
+/**
+ * A computer of the account that this one gives nothing to, and why.
+ * - `other_key`: the server gives another key for it than the one it had. It has no honest reason to.
+ * - `removed`: the person removed it and the server has it again, as after going back to a copy. It is being removed again.
+ * - `unknown`: it has been let in for a while and no computer that this one trusts has said so.
+ */
+export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
+export interface CloudView {
+  /** False: the feature is switched off, and nothing of it is shown. */
+  enabled: boolean
+  /** `waiting`: signed in, and another computer (or the recovery code) has to let this one in. */
+  session: 'out' | 'waiting' | 'in'
+  account: { name: string } | null
+  /** Why the last attempt to sign in did not work. `too_many_computers`: one has to be removed first, on another computer. */
+  signInError?: 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_computers' | 'failed' | 'signed_out'
+  computers: ComputerView[]
+  /** Only the ones the person should know about. They may be in `computers` too. */
+  untrusted: UntrustedView[]
+  /** While `waiting`: who can let this computer in, with the letters both screens must show. `confirmed`: done on this side. */
+  approvers: Array<{ id: string; name: string; letters: string; confirmed: boolean }>
+  /** While `waiting`: false only when the server says there is none. */
+  recovery: { exists: boolean }
+  profiles: ProfileView[]
+  /** `local`, `all` or the id of a profile. */
+  active: string
+  /** Which profile each project of this computer is in. A project not listed is local. */
+  projects: CloudProjectView[]
+  builds: BuildView[]
+  conflicts: ConflictView[]
+  /** What happened by itself lately and the person should know, newest first. */
+  recent: CloudNotice[]
+}
+/**
+ * - `renumbered`: another computer had already used the number.
+ * - `taken`: another computer took over what was being built here. `kept`: how many things that were only here are now conflicts.
+ * - `removed`: another computer took the project out of the cloud, or deleted its profile. Here it goes on as a local one. `computer` is empty when it is not known which.
+ * - `settings`: they met the ones of the cloud for the first time, and these gave way (their names). `projectId` is empty for the app's own.
+ * - `not_cloned`: the project was cloned here without these of its other repositories, which could not be.
+ * - `unchained`: a Spec that was put in a chain here is already in another one, put there by another computer.
+ * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes). `why` and
+ *   `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
+ */
+export type CloudNotice = { at: string; projectId: string } & (
+  | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
+  | { code: 'taken'; item: Buildable; computer: string; kept?: number }
+  | { code: 'removed'; computer: string }
+  | { code: 'settings'; kind: DocumentKind; names: string[] }
+  | { code: 'not_cloned'; names: string[] }
+  | { code: 'unchained'; spec: number; chain: string }
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
+
+/** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
+export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
+
+// ── What clients can ask ───────────────────────────────────────────────────────────────────
+
+/**
+ * Under `/api/cloud`. Every answer is `{ cloud: CloudView, ... }`; every refusal, `{ error: CloudErrorCode, detail }`.
+ * With the feature switched off all of them answer 404, except `GET /`, which says `enabled: false`.
+ * The same action asked again while it is under way is that one: both get its answer. With something else in it (another
+ * profile, another folder) it waits, and is then its own.
+ *
+ * | Route | Body | Also answers |
+ * | --- | --- | --- |
+ * | `GET /` | | |
+ * | `POST /sync` | | once it has finished |
+ * | `PUT /active` | `{ active }` | |
+ * | `POST /sign-in` | | `{ url }` to open in the browser |
+ * | `POST /sign-out` | `{ force? }` | |
+ * | `POST /approvers/:id/confirm` | `{ letters }` | on the new computer: these are the letters the other one shows |
+ * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
+ * | `PATCH /computers/:id` | `{ name }` | |
+ * | `DELETE /computers/:id` | | |
+ * | `POST /recovery` | | `{ code }`: the same one until it is kept |
+ * | `POST /recovery/kept` | `{ code }` | the person has it. Until then `CloudView.recovery` says that there is none |
+ * | `POST /recovery/use` | `{ code }` | |
+ * | `POST /profiles` | `{ name }` | `{ id }` |
+ * | `PATCH /profiles/:id` | `{ name }` | |
+ * | `DELETE /profiles/:id` | | its projects stay on each computer, as local ones. `built-elsewhere` while another one is building in it |
+ * | `POST /projects` | `{ projectId, profileId }` | `{ id }`: a local project of this computer goes to the cloud. What could not go up yet is in its profile's `sync` |
+ * | `POST /projects/:id/open` | `{ projectId }` or `{ path }` or `{ destination }` | an own project, a folder, or where to clone it: `{ projectId }`. With nobody left to answer, a failure is a notice (`not_opened`) |
+ * | `POST /projects/:id/leave` | | here it goes on as a local project; the cloud and the other computers keep it |
+ * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
+ * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |
+ * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more |
+ *
+ * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
+ * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`
+ * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, `/leave`, `/conflicts/:id`.
+ */
+export type CloudErrorCode =
+  | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'
+  /** The server refused who signs in, or what is asked (its own words, in `detail`). */
+  | 'not_invited' | 'refused'
+  /** The letters are not the ones this computer sees: somebody may be in the middle. */
+  | 'letters_differ'
+  /** It is the only computer that can open the profiles: without a recovery code they would be lost. */
+  | 'only_key' | 'no_recovery' | 'wrong_recovery_code'
+  /** The code is right, and what the server keeps for it opens nothing. */
+  | 'recovery_damaged'
+  | 'profile_exists' | 'too_many_profiles'
+  /** The project is already in a profile. */
+  | 'already_shared'
+  /** The folder is not the same project: `detail` says which repository was expected. */
+  | 'other_repository' | 'clone_failed' | 'folder'
+  /** Specs under way with a number the cloud uses for another one: they cannot be renumbered. */
+  | 'numbers_taken'
+  /** The other side of a conflict has no place to be put in: it can be read, copied and closed. */
+  | 'cannot_choose'

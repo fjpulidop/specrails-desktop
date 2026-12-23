@@ -349,22 +349,32 @@ transport. See [local agent runner](local-agent-runner.md).
 
 ### Claude Opus generation
 
-The `opus` catalog value selects Claude Opus 5.5 (`claude-opus-5-5`). Keep the
+The `opus` catalog value selects Claude Opus 5.6 (`claude-opus-5-6`). Keep the
 Claude adapter pin, selector labels, Core CLI executor and cost estimates aligned
 when advancing this alias. Concrete historical model IDs in usage events retain
 their existing estimates; provider-reported cost remains authoritative.
 
+The `sonnet` catalog value selects Claude Sonnet 5.6 (`claude-sonnet-5-6`).
+`claude-opus-5-5` and `claude-sonnet-5-5` are archived catalog entries: they run
+under their own id and `normaliseModel` leaves them alone.
+
+A catalog entry marked `archived: true` is an older version of its family. It
+stays selectable, and the pickers list it under "Archived", apart from the
+current versions. When a new version of a family arrives, mark the one it
+replaces in the adapter, `spec-models.ts` and `provider-models.ts`.
+
 The `fable` catalog value pins to Claude Fable 5.2 (`claude-fable-5-2`); `claude-fable-5-2`,
 `claude-fable-5-1` and `claude-fable-5` collapse back to `fable` in
-`normaliseModel`. Catalog labels read "Claude Sonnet 5.5 / Fable 5.2 / Opus 5.5 /
+`normaliseModel`. Catalog labels read "Claude Sonnet 5.6 / Fable 5.2 / Opus 5.6 /
 Haiku 5.5" in every mirror (adapter, `spec-models.ts`, `client/src/features/providers/lib/provider-models.ts`). Rate-card keys: alias keys carry the pinned generation,
-legacy ids (`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-sonnet-5`,
+legacy ids (`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-opus-5`,
+`claude-sonnet-5-5`, `claude-sonnet-5`,
 `claude-sonnet-4`, `claude-haiku-4-5`) keep their own card; Haiku 5.5 uses the
 `longContext` tier above 100,000 prompt tokens (input + cache reads + writes).
 
-Codex catalog (reviewed 2026-11-01): GPT-6.1 Sol (`gpt-6.1-sol`, default),
-GPT-6.1 Terra, GPT-6 Astra, GPT-6 Sol, GPT-6 Luna, then the legacy GPT-5.6
-family (kept so stored selections validate). Efforts: Sol 6.1 / Astra /
+Codex catalog: GPT-6.2 Sol (`gpt-6.2-sol`, default), GPT-6.1 Terra, GPT-6.3
+Astra and GPT-6 Luna, then the archived older Sol, Terra, Astra and Luna
+versions. Efforts: Sol 6.1 / Astra /
 GPT-5.6 Sol and Terra offer low..xhigh, max and ultra; GPT-6 Luna stops at max;
 GPT-6.1 Terra and GPT-6 Sol use the base low..xhigh set. A catalog entry may
 declare `minCliVersion` (Terra: 0.159.0), which is informational: the

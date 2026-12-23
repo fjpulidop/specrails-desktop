@@ -167,6 +167,15 @@ export const TOPIC_SETUP_AND_PROJECTS = `# Setup and projects
 - \`specrails_projects(repositories)\` and \`repository_add | repository_update |
   repository_remove\` manage a project's repositories; \`unregister\` removes a
   project from Specrails (destructive; the files stay).
+- \`specrails_projects(profiles)\` shows the cloud profiles: projects whose Specs
+  and settings stay in step between the person's computers. Call it before you
+  speak of them: with \`enabled: false\` they are switched off in this
+  Specrails, every project is only on this computer and Settings has no
+  Profiles, so offer nothing of this. With them on, a Spec or a chain
+  that another computer is building is only read here; the person decides
+  whether this one takes it over. Signing in, letting a computer in, putting a
+  project in a profile and the recovery code are the person's, in Settings ▸
+  Profiles.
 `
 
 export const TOPIC_SUPPORT_AND_CORE = `# Support

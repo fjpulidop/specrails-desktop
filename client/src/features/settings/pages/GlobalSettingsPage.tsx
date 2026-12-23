@@ -21,7 +21,7 @@ import { MobileAccessSection } from '../components/MobileAccessSection'
 import { McpSettingsSection } from '../components/McpSettingsSection'
 import { MissionConnectorsSection } from '../components/MissionConnectorsSection'
 import { FEATURE_MCP } from '../../../lib/feature-flags'
-import { Settings, Trash2, Zap, Plus, Bell, GraduationCap, Palette, Code2, RefreshCw, Smartphone, Bot, Cpu, FolderOpen, SlidersHorizontal, Webhook, Info, TerminalSquare, Sparkles, Gauge } from 'lucide-react'
+import { Settings, Trash2, Zap, Plus, Bell, GraduationCap, Palette, Code2, RefreshCw, Smartphone, Bot, Cloud, Cpu, FolderOpen, SlidersHorizontal, Webhook, Info, TerminalSquare, Sparkles, Gauge } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { Button } from '../../../components/ui/button'
 import { formatUsd } from '../../../lib/format-usd'
@@ -29,7 +29,7 @@ import { Input } from '../../../components/ui/input'
 import { Switch } from '../../../components/ui/switch'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { SettingsCard } from '../components/SettingsCard'
-import { SettingAnchor } from '../components/SettingAnchor'
+import { LiveSettingAnchor, SettingAnchor } from '../components/SettingAnchor'
 import { focusSettingAnchor } from '../lib/setting-anchor'
 import {
   Dialog,
@@ -44,6 +44,9 @@ import type { DesktopProject } from '../../../hooks/useDesktop'
 import { HelpHint } from '../../../components/HelpHint'
 import { APP_SETTINGS_HELP, type HelpTopicId } from '../../../lib/help-topics'
 import { AttentionSettingsSection } from '../components/AttentionSettingsSection'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
+import { ProfilesSection } from '../../cloud-profiles/components/ProfilesSection'
+import { useCloud, useCloudConnection } from '../../cloud-profiles/hooks/useCloud'
 
 import { notifyError } from '../../../lib/notify-error'
 import { useMountOnOpen } from '../../../hooks/useMountOnOpen'
@@ -164,6 +167,7 @@ const SETTINGS_GROUPS = [
     id: 'system',
     labelKey: 'desktop.navGroups.system',
     items: [
+      { id: 'profiles', icon: Cloud, labelKey: 'desktop.nav.profiles' },
       { id: 'projects', icon: FolderOpen, labelKey: 'desktop.nav.projects' },
       { id: 'advanced', icon: SlidersHorizontal, labelKey: 'desktop.nav.advanced' },
       { id: 'webhooks', icon: Webhook, labelKey: 'desktop.nav.webhooks' },
@@ -181,6 +185,8 @@ function amountValue(value: number | null | undefined): string {
 export default function SettingsDialog({ open, onClose, onOpenOnboarding, initialSection = 'appearance', initialSettingId }: SettingsDialogProps) {
   const { t } = useTranslation('settings')
   const { projects, removeProject } = useDesktop()
+  useCloudConnection()
+  const cloudProfiles = useCloud((cloud) => cloud.enabled)
   const [activeSection, setActiveSection] = useState<string>('appearance')
   useEffect(() => {
     if (open) setActiveSection(initialSection)
@@ -235,15 +241,17 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
     void loadWebhooks()
   }, [open, loadWebhooks])
 
-  useEffect(() => {
-    if (!open) return
+  const loadBudget = useCallback(() => {
     fetch('/api/budget')
       .then((r) => r.json())
       .then((data: { desktopDailyBudgetUsd?: number | null }) => {
         setDesktopDailyBudget(amountValue(data.desktopDailyBudgetUsd))
       })
       .catch(() => {})
-  }, [open])
+  }, [])
+  useEffect(() => { if (open) loadBudget() }, [open, loadBudget])
+  // Changed on another computer of the same person while this is open. The panes read their own again.
+  useDesktopMessage('desktop.settings_changed', ({ keys }) => { if (open && Array.isArray(keys) && keys.includes('desktop_daily_budget_usd')) loadBudget() })
 
   async function handleRemoveProject(id: string) {
     try {
@@ -360,7 +368,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                   {t(group.labelKey)}
                 </p>
                 {group.items.map((s) => {
-                  if (s.id === 'mcp' && !FEATURE_MCP) return null
+                  if ((s.id === 'mcp' && !FEATURE_MCP) || (s.id === 'profiles' && !cloudProfiles)) return null
                   const Icon = s.icon
                   const active = activeSection === s.id
                   return (
@@ -426,7 +434,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
 
             <div className={paneCls('specrailsAgents')}>
               <SettingAnchor id="providers"><ProviderConnectionsCard /></SettingAnchor>
-              <SettingAnchor id="subagentsApp"><GlobalSubagentsSection /></SettingAnchor>
+              <LiveSettingAnchor id="subagentsApp" shows={['agent_allow_subagents', 'agent_subagent_runtime']}><GlobalSubagentsSection /></LiveSettingAnchor>
               <SettingAnchor id="missionAgent"><MissionAgentSection /></SettingAnchor>
               <MissionConnectorsSection />
             </div>
@@ -434,7 +442,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
             {activeSection === 'subscriptionUsage' && <SubscriptionUsagePanel showDataDetails />}
 
             <div className={paneCls('code')}>
-              <SettingAnchor id="codeSection"><CodeSectionSettings /></SettingAnchor>
+              <LiveSettingAnchor id="codeSection" shows={['summary_language', 'summary_monthly_budget_usd']}><CodeSectionSettings /></LiveSettingAnchor>
             </div>
 
             <div className={paneCls('updates')}>
@@ -448,6 +456,8 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
             </div>
 
             {FEATURE_MCP && <div className={paneCls('mcp')}><McpSettingsSection /></div>}
+
+            {cloudProfiles && <div className={paneCls('profiles')}><SettingAnchor id="cloudProfiles"><ProfilesSection /></SettingAnchor></div>}
 
             <div className={paneCls('projects')}>
               <SettingsCard title={t('desktop.registeredProjects')} data-setting-id="registeredProjects">
@@ -489,9 +499,11 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                 </div>
               </SettingsCard>
 
-              <SettingsCard title={t('sessionRenewal.title')} data-setting-id="sessionRenewal">
-                <GlobalSessionRenewalSection />
-              </SettingsCard>
+              <LiveSettingAnchor id="sessionRenewal" shows={['session_renewal']}>
+                <SettingsCard title={t('sessionRenewal.title')}>
+                  <GlobalSessionRenewalSection />
+                </SettingsCard>
+              </LiveSettingAnchor>
 
             </div>
 
@@ -598,7 +610,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
             </div>
 
             <div className={paneCls('terminal')}>
-              <SettingAnchor id="terminalApp"><TerminalSettingsSection mode="desktop" /></SettingAnchor>
+              <LiveSettingAnchor id="terminalApp" shows={['terminal']}><TerminalSettingsSection mode="desktop" /></LiveSettingAnchor>
             </div>
 
             <div className={paneCls('notifications')}>

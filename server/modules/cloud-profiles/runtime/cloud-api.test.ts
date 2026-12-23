@@ -1,0 +1,384 @@
+import http from 'http'
+import type { AddressInfo } from 'net'
+import { createHash, randomBytes, randomUUID } from 'crypto'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type Past } from '../ports'
+import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { createCloudApi } from './cloud-api'
+
+const TOKEN = `srcloud_${'S'.repeat(43)}`
+const callback = 'http://127.0.0.1:4200/api/cloud/callback'
+const base64 = (length: number, fill = 1): string => Buffer.alloc(length, fill).toString('base64')
+/** How a request ended: `ok`, the server's word, or `unreachable`. */
+const outcome = (work: Promise<unknown>): Promise<string> => work.then(() => 'ok', error => error instanceof CloudRefusal ? error.code : error instanceof CloudUnreachable ? 'unreachable' : `unexpected ${String(error)}`)
+const failure = (work: Promise<unknown>): Promise<CloudRefusal & CloudUnreachable> => work.then(() => { throw new Error('it was accepted') }, error => error)
+const answering = (answer: () => Response | Promise<Response>, options: { token?: string; timeoutMs?: number } = {}): CloudApi =>
+  createCloudApi({ server: () => 'https://cloud.test/', token: () => options.token ?? TOKEN, fetch: (async () => answer()) as typeof fetch, ...(options.timeoutMs && { timeoutMs: options.timeoutMs }) })
+
+let server: http.Server | undefined
+afterEach(() => { server?.closeAllConnections(); server?.close(); server = undefined })
+async function listen(handler: http.RequestListener): Promise<string> {
+  server = http.createServer(handler).listen(0, '127.0.0.1')
+  await new Promise(resolve => server!.once('listening', resolve))
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+describe('what a request turns into', () => {
+  it('says who asks, and only to the server', async () => {
+    const seen: Array<{ url?: string; headers: http.IncomingHttpHeaders }> = []
+    const url = await listen((request, response) => {
+      seen.push({ url: request.url, headers: request.headers })
+      if (request.url === '/v1/me') { response.writeHead(302, { Location: '/elsewhere', 'Content-Type': 'application/json' }); response.end('{"account":{}}'); return }
+      response.setHeader('Content-Type', 'application/json')
+      const id = randomUUID()
+      response.end(JSON.stringify(request.url === '/v1/devices' ? { devices: [] } : { token: 'x', account: { id, name: 'ana' }, device: { id, state: 'approved' } }))
+    })
+    const api = createCloudApi({ server: () => url, token: () => TOKEN })
+    expect(await api.devices()).toEqual([])
+    expect(await outcome(api.me())).toBe('unreachable')
+    await api.token({ code: 'c', codeVerifier: 'v', redirectUri: callback, device: { name: 'Mac', platform: 'darwin', publicKey: 'k' } })
+    expect(seen.map(({ url, headers }) => [url, headers.authorization, headers['user-agent']])).toEqual([
+      ['/v1/devices', `Bearer ${TOKEN}`, 'specrails-desktop'], ['/v1/me', `Bearer ${TOKEN}`, 'specrails-desktop'], ['/v1/auth/token', undefined, 'specrails-desktop'],
+    ])
+  })
+
+  it('is not sent without a token', async () => {
+    const send = vi.fn()
+    const api = createCloudApi({ server: () => 'https://cloud.test', token: () => null, fetch: send })
+    expect(await failure(api.me())).toMatchObject({ name: 'CloudRefusal', status: 401, code: 'signed_out' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('is a refusal with its details when the server says no', async () => {
+    const api = answering(() => Response.json({ error: 'claimed', claims: [{ id: 'a', device: 'b', epoch: 2 }] }, { status: 409 }))
+    expect(await failure(api.acquire('p', 'a'))).toMatchObject({ name: 'CloudRefusal', status: 409, code: 'claimed', details: { claims: [{ id: 'a', device: 'b', epoch: 2 }] } })
+    expect(await outcome(answering(() => Response.json({ error: 'database_unavailable' }, { status: 503 })).me())).toBe('database_unavailable')
+  })
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ['no network', () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error('no'), { code: 'ENOTFOUND' }) }))],
+    ['the page of the host', () => new Response('<h1>Bad gateway</h1>', { status: 502 })],
+    ['the sign-in page of a hotel', () => new Response('<h1>Welcome</h1>', { status: 200, headers: { 'Content-Type': 'text/html' } })],
+    ['nothing at all', () => new Response(null, { status: 204 })],
+    ['the JSON of somebody else', () => Response.json({ message: 'hello' })],
+    ['a failure that is not the server\'s', () => Response.json({ message: 'no such app' }, { status: 404 })],
+    ['a list where there should be more', () => Response.json([])],
+    ['an answer cut in the middle', () => new Response(new ReadableStream({ start: stream => { stream.enqueue(new TextEncoder().encode('{"account"')); stream.error(new TypeError('terminated')) } }))],
+  ])('is no answer when there is %s', async (_, answer) => {
+    expect(await failure(answering(answer).me())).toMatchObject({ name: 'CloudUnreachable' })
+  })
+
+  it.each<[string, () => Response]>([
+    ['with nothing in it', () => new Response(null, { status: 200 })],
+    ['that is somebody else\'s', () => Response.json({ ok: true })],
+  ])('is not taken for done when there is an answer %s', async (_, answer) => {
+    const api = answering(answer)
+    for (const work of [api.approveDevice('a'), api.renameDevice('a', 'b'), api.putRecovery({ publicKey: 'k', sealedKey: 'k', proof: 'p', envelopes: [] }), api.putEnvelopes([]), api.updateProfile('p', {}), api.deleteProfile('p')]) expect(await outcome(work)).toBe('unreachable')
+  })
+
+  it('says where a profile was left, and takes only an answer that says where it is', async () => {
+    const asked: string[] = [], page = { seq: 3, tag: '0123456789abcdef', more: false, format: 1, records: [], claims: [] }
+    let answer: object = page
+    const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, fetch: (async url => { asked.push(String(url)); return Response.json(answer) }) as typeof fetch })
+    expect(await api.changes('p', 0)).toEqual(page)
+    await api.changes('p', 3, null)
+    await api.changes('p', 3, 'a&b')
+    await api.changes('p', 3, null, { since: 9, tag: 'a&b' })
+    expect(asked.map(url => url.split('/').pop())).toEqual(['changes?since=0', 'changes?since=3', 'changes?since=3&tag=a%26b', 'changes?since=3&past=9&tag=a%26b'])
+    answer = { ...page, tag: null, past: { since: 9, tag: page.tag }, more: true }
+    expect(await api.changes('p', 0)).toEqual(answer)
+    for (const wrong of [{ ...page, tag: null }, { ...page, tag: undefined }, { ...page, tag: 'not one' }]) { answer = wrong; expect(await outcome(api.changes('p', 0))).toBe('unreachable') }
+    const batch = { changeId: 'c', format: 1, epochs: {}, records: [] }
+    answer = { seq: 1, records: [], changedAt: 5 }
+    expect(await api.write('p', batch)).toEqual(answer)
+    answer = { seq: 1, records: [] }
+    expect(await outcome(api.write('p', batch))).toBe('unreachable')
+  })
+
+  it('says what was known with what is decided on it, and nothing when nothing was', async () => {
+    const sent: unknown[] = [], past = { since: 3, tag: '0123456789abcdef' }, claim = { id: 'k', device: null, epoch: 2 }
+    const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, fetch: (async (url, init) => { sent.push([String(url).split('/').pop(), JSON.parse(String(init!.body))]); return Response.json(/changes/.test(String(url)) ? { seq: 4, records: [], changedAt: 5 } : claim) }) as typeof fetch })
+    await api.write('p', { changeId: 'c', format: 1, past, epochs: {}, records: [] }); await api.takeover('p', 'k', 1, past); await api.release('p', 'k', 2, past); await api.release('p', 'k', 2)
+    expect(sent).toEqual([['changes', { changeId: 'c', format: 1, past, epochs: {}, records: [] }], ['takeover', { epoch: 1, past }], ['release', { epoch: 2, past }], ['release', { epoch: 2 }]])
+  })
+
+  it('is no refusal when it is not one of the server', async () => {
+    expect(await outcome(answering(() => Response.json({ error: 'Blocked by the policy of your company' }, { status: 403 })).me())).toBe('unreachable')
+  })
+
+  it('stops waiting, later for what moves megabytes', async () => {
+    // How long each one waits, and not how long it took: a busy computer is late for all of them.
+    const given = vi.spyOn(AbortSignal, 'timeout')
+    const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, timeoutMs: 5, fetch: ((_url, init) => new Promise((_, reject) => { init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)) })) as typeof fetch })
+    try {
+      const work = [api.me(), api.changes('p', 0), api.write('p', { changeId: 'c', format: 1, epochs: {}, records: [] })].map(failure)
+      expect(given.mock.calls).toEqual([[5], [15], [15]])
+      for (const error of await Promise.all(work)) expect(error).toMatchObject({ name: 'CloudUnreachable', cause: 'TimeoutError' })
+    } finally { given.mockRestore() }
+  })
+
+  it('never shows the token in what fails', async () => {
+    const broken = `${TOKEN}\n`
+    const errors = await Promise.all([
+      // The message of this one, as the platform writes it, quotes the header.
+      createCloudApi({ server: () => 'https://cloud.test', token: () => broken }).me(),
+      answering(() => { throw new Error(`failed: Bearer ${TOKEN}`) }).me(),
+      answering(() => new Response(`you sent ${TOKEN}`, { status: 500 })).me(),
+    ].map(failure))
+    for (const error of errors) {
+      expect(error.name).toBe('CloudUnreachable')
+      expect(`${error.stack} ${String(error.cause)} ${JSON.stringify(error)}`).not.toContain('SSSS')
+    }
+  })
+})
+
+/** A computer that only knows the protocol: what it sends is not encrypted. */
+async function join(cloud: FakeCloud, person = 'ana', name = 'Mac'): Promise<{ api: CloudApi; id: string; account: string; state: string }> {
+  let token: string | null = null
+  const api = createCloudApi({ server: () => cloud.url, token: () => token, fetch: cloud.fetch })
+  const codeVerifier = randomBytes(32).toString('base64url')
+  const address = `${cloud.url}/v1/auth/authorize?${new URLSearchParams({ redirect_uri: callback, state: 's'.repeat(20), code_challenge: createHash('sha256').update(codeVerifier).digest('base64url') })}`
+  const signedIn = await api.token({ code: cloud.signIn(address, person).code!, codeVerifier, redirectUri: callback, device: { name, platform: 'test', publicKey: base64(65) } })
+  token = signedIn.token
+  await api.me()
+  return { api, id: signedIn.device.id, account: signedIn.account.id, state: signedIn.device.state }
+}
+async function pair(cloud = startFakeCloud()) {
+  const mac = await join(cloud), profile = randomUUID()
+  await mac.api.createProfile({ id: profile, sealedName: base64(8), format: 1, sealedKey: base64(32) })
+  const pc = await join(cloud, 'ana', 'PC')
+  await mac.api.approveDevice(pc.id)
+  const write = (who: { api: CloudApi }, records: Array<[id: string, rev: number, body?: string, claim?: string | null]>, rest: { changeId?: string; epochs?: Record<string, number>; format?: number; past?: Past } = {}) =>
+    who.api.write(profile, { changeId: randomUUID(), format: 1, epochs: {}, ...rest, records: records.map(([id, rev, body = 'x', claim = null]) => ({ id, rev, body: Buffer.from(body).toString('base64'), claim })) })
+  return { cloud, mac, pc, profile, write }
+}
+
+describe('the server the tests of this repository talk to', () => {
+  it('trusts the first computer, and the rest wait until one lets them in', async () => {
+    const cloud = startFakeCloud(), mac = await join(cloud)
+    expect(mac.state).toBe('approved')
+    await mac.api.createProfile({ id: randomUUID(), sealedName: base64(8), format: 1, sealedKey: base64(32) })
+    const pc = await join(cloud)
+    expect(pc.state).toBe('pending')
+    expect((await pc.api.me()).approvers).toHaveLength(1)
+    for (const work of [pc.api.profiles(), pc.api.devices(), pc.api.removeDevice(mac.id), pc.api.approveDevice(pc.id), pc.api.missingEnvelopes()]) expect(await outcome(work)).toBe('device_pending')
+    await mac.api.approveDevice(pc.id)
+    expect(await pc.api.profiles()).toMatchObject([{ sealedKey: null, sealedBy: null, seq: 0 }])
+    expect(await mac.api.missingEnvelopes()).toMatchObject([{ recipientId: pc.id, kind: 'device' }])
+    const other = await (async () => { cloud.invited.add('eva'); return join(cloud, 'eva') })()
+    expect(await other.api.profiles()).toEqual([])
+    expect(await outcome(other.api.removeDevice(mac.id))).toBe('not_found')
+    cloud.invited.delete('ana')
+    expect(await outcome(mac.api.me())).toBe('not_invited')
+    cloud.pass(25 * 3_600_000)
+    expect(await outcome(other.api.me())).toBe('ok')
+  })
+
+  it('forgets a first computer whose token never arrived, and one nobody let in for a day', async () => {
+    const cloud = startFakeCloud()
+    cloud.failNext('after', { path: /token/ })
+    expect(await outcome(join(cloud))).toBe('unreachable')
+    const mac = await join(cloud)
+    expect(mac.state).toBe('approved')
+    const waiting = []
+    for (let index = 0; index < 6; index++) waiting.push(await join(cloud, 'ana', `x${index}`))
+    expect((await mac.api.devices()).map(device => device.name)).toEqual(['Mac', 'x1', 'x2', 'x3', 'x4', 'x5'])
+    cloud.pass(25 * 3_600_000)
+    expect(await outcome(waiting[5]!.api.me())).toBe('signed_out')
+    expect(await outcome(mac.api.approveDevice(waiting[5]!.id))).toBe('not_found')
+    expect((await mac.api.devices()).map(device => device.name)).toEqual(['Mac'])
+    await join(cloud, 'ana', 'PC')
+    expect([...cloud.data.devices.values()].map(device => device.name)).toEqual(['Mac', 'PC'])
+  })
+
+  it('writes a batch whole or not at all, and once', async () => {
+    const { mac, pc, profile, write } = await pair()
+    const first = await write(mac, [['a', 0], ['b', 0]], { changeId: 'same' })
+    expect(first).toEqual({ seq: 2, records: [{ id: 'a', rev: 1 }, { id: 'b', rev: 1 }], changedAt: expect.any(Number) })
+    expect((await mac.api.changes(profile, 0)).records.map(record => record.changedAt)).toEqual([first.changedAt, first.changedAt])
+    await write(pc, [['a', 1, 'two']])
+    expect(await write(mac, [['a', 0], ['b', 0]], { changeId: 'same' })).toEqual(first)
+    expect(await failure(write(mac, [['c', 0], ['a', 1]]))).toMatchObject({ code: 'stale', details: { records: [{ id: 'a', rev: 2 }] } })
+    expect((await mac.api.changes(profile, 2)).records).toMatchObject([{ id: 'a', rev: 2, seq: 3, device: pc.id }])
+    expect(await outcome(write(mac, [['a', 2], ['a', 2]]))).toBe('invalid_request')
+    await mac.api.updateProfile(profile, { format: 2 })
+    expect(await failure(write(pc, [['a', 2]]))).toMatchObject({ code: 'format_mismatch', details: { format: 2 } })
+    expect(await outcome(mac.api.updateProfile(profile, { format: 1 }))).toBe('format_mismatch')
+    expect(await failure(mac.api.changes(profile, 99))).toMatchObject({ code: 'rewound', details: { seq: 3 } })
+  })
+
+  it('gives the feed in pages, by number and by size, with the claims of each', async () => {
+    const { mac, profile, write } = await pair(startFakeCloud({ limits: { pageRecords: 3, pageBytes: 10 } }))
+    await write(mac, [['a', 0], ['b', 0]])
+    await mac.api.acquire(profile, 'k')
+    await write(mac, [['c', 0], ['d', 0, 'xxxxxxxx'], ['e', 0, 'xxxxxxxxxxxxxxxx']])
+    const pages = []
+    for (let since = 0, more = true; more;) { const page = await mac.api.changes(profile, since); pages.push([page.seq, page.records.map(record => record.id).join(''), page.claims.length, page.tag]); since = page.seq; more = page.more }
+    const [{ tag }] = await mac.api.profiles() as [{ tag: string }]
+    expect(pages).toEqual([[4, 'abc', 1, null], [5, 'd', 0, null], [6, 'e', 0, tag]])
+  })
+
+  it('says it also from one page to the next', async () => {
+    const { cloud, mac, profile, write } = await pair(startFakeCloud({ limits: { pageRecords: 2 } })), next = ({ seq, past }: { seq: number; past?: Past }) => mac.api.changes(profile, seq, null, past)
+    await write(mac, [['a', 0], ['b', 0], ['c', 0]])
+    const copy = structuredClone(cloud.data)
+    await write(mac, [['a', 1]])
+    const [{ seq, tag }] = await mac.api.profiles() as [{ seq: number; tag: string }], first = await mac.api.changes(profile, 0)
+    expect([first.records.map(({ id }) => id), first.past]).toEqual([['b', 'c'], { since: seq, tag }])
+    expect(await next(first)).toMatchObject({ records: [{ id: 'a', rev: 2 }], tag, more: false })
+    // What is written meanwhile is not going back.
+    await write(mac, [['d', 0]]); expect(await outcome(next(first))).toBe('ok')
+    Object.assign(cloud.data, structuredClone(copy))
+    expect(await outcome(next(first))).toBe('rewound')
+    await write(mac, [['e', 0], ['f', 0]]); expect(await outcome(next(first))).toBe('rewound')
+    expect(await outcome(mac.api.changes(profile, 3, null, { since: 2, tag }))).toBe('invalid_request')
+  })
+
+  it('says that it went back to a copy to whoever knew more, also once others have written past it', async () => {
+    const { cloud, mac, pc, profile, write } = await pair(startFakeCloud({ limits: { history: 3 } }))
+    const place = async (): Promise<{ seq: number; tag: string }> => { const [{ seq, tag }] = await pc.api.profiles() as [{ seq: number; tag: string }]; return { seq, tag } }
+    const asks = (since: number, tag?: string): Promise<string> => outcome(mac.api.changes(profile, since, tag))
+    await write(mac, [['a', 0]])
+    const copy = structuredClone(cloud.data), copied = await place()
+    const { changedAt } = await write(mac, [['b', 0]])
+    await mac.api.acquire(profile, 'k')
+    const known = await place()
+    expect(await asks(known.seq, known.tag)).toBe('ok')
+    Object.assign(cloud.data, structuredClone(copy))
+    expect(await place()).toEqual(copied)
+    expect(await asks(known.seq, known.tag)).toBe('rewound')
+    expect(await asks(copied.seq, copied.tag)).toBe('ok')
+    const later = await write(pc, [['c', 0], ['d', 0]])
+    expect(later.changedAt).toBeGreaterThan(changedAt)
+    expect(later.seq).toBe(known.seq)
+    expect(await failure(mac.api.changes(profile, known.seq, known.tag))).toMatchObject({ code: 'rewound', details: { seq: known.seq } })
+    // In the middle of a batch there is no tag.
+    expect(await asks(known.seq - 1, known.tag)).toBe('rewound')
+    expect([await asks(copied.seq, copied.tag), await asks(known.seq), await asks(0, known.tag)]).toEqual(['ok', 'ok', 'ok'])
+    await write(pc, [['e', 0], ['f', 0]])
+    // Too far back for anyone to tell.
+    expect([await asks(2, known.tag), await asks(1, known.tag)]).toEqual(['rewound', 'ok'])
+    // And the copy is good for another time.
+    expect(copy.profiles.get(profile)!.history.size).toBe(1)
+  })
+
+  it('does nothing that was decided on what it no longer has', async () => {
+    const { cloud, mac, pc, profile, write } = await pair(startFakeCloud({ limits: { history: 5 } }))
+    const known = async (): Promise<Past> => { const { seq, tag } = await mac.api.changes(profile, 0); return { since: seq, tag: tag! } }
+    const seen = (): string => JSON.stringify([[...cloud.data.profiles.get(profile)!.records.values()], [...cloud.data.profiles.get(profile)!.claims.values()], cloud.data.profiles.get(profile)!.seq])
+    await write(mac, [['a', 0]], { changeId: 'first', past: await known() }); await mac.api.acquire(profile, 'k')
+    const copy = structuredClone(cloud.data), copied = await known(), first = await write(mac, [['a', 0]], { changeId: 'first' })
+    await write(mac, [['a', 1]]); await mac.api.release(profile, 'k', 1); await mac.api.acquire(profile, 'k')
+    const lost = await known()
+    Object.assign(cloud.data, structuredClone(copy))
+    // Others give the same numbers again: to the document, to the turn and to the profile.
+    await write(pc, [['a', 1, 'theirs']]); await mac.api.release(profile, 'k', 1); await pc.api.acquire(profile, 'k')
+    const before = seen(), refused = { code: 'rewound', status: 409, details: { seq: lost.since } }
+    expect((await known()).since).toBe(lost.since)
+    expect(await failure(write(mac, [['a', 2, 'mine']], { past: lost }))).toMatchObject(refused)
+    expect(await failure(mac.api.takeover(profile, 'k', 2, lost))).toMatchObject(refused)
+    expect(await failure(pc.api.release(profile, 'k', 2, lost))).toMatchObject(refused)
+    // What it knew is said before what is wrong with the batch.
+    expect(await outcome(write(mac, [['a', 7]], { format: 9, past: lost }))).toBe('rewound')
+    expect(seen()).toBe(before)
+    // What was already done is answered as it was, and what is no longer possible is said as it is.
+    expect(await write(mac, [['a', 0]], { changeId: 'first', past: lost })).toEqual(first)
+    expect(await outcome(mac.api.takeover(profile, 'k', 1, lost))).toBe('claim_changed')
+    expect(await pc.api.takeover(profile, 'k', 1, lost)).toEqual({ id: 'k', device: pc.id, epoch: 2 })
+    expect(seen()).toBe(before)
+    // With a past it has, the same goes in.
+    expect(await outcome(write(mac, [['a', 2, 'mine']], { past: copied }))).toBe('ok')
+    expect(await mac.api.takeover(profile, 'k', 2, await known())).toMatchObject({ device: mac.id, epoch: 3 })
+    expect(await mac.api.release(profile, 'k', 3, await known())).toMatchObject({ device: null })
+  })
+
+  it('takes a past whole or not at all, and one that nobody can tell any more', async () => {
+    const { mac, profile, write } = await pair(startFakeCloud({ limits: { history: 2 } })), tag = '0123456789abcdef'
+    for (const past of [{ since: 1 }, { tag }, { since: 1, tag: 'x' }, { since: -1, tag }, null] as unknown as Past[]) {
+      expect(await outcome(write(mac, [['a', 0]], { past }))).toBe('invalid_request')
+      expect(await outcome(mac.api.takeover(profile, 'k', 1, past))).toBe('invalid_request')
+      expect(await outcome(mac.api.release(profile, 'k', 1, past))).toBe('invalid_request')
+    }
+    await write(mac, [['a', 0]], { past: { since: 0, tag } })
+    // Ahead of everything, and in the middle of a batch.
+    expect(await outcome(write(mac, [['b', 0]], { past: { since: 9, tag } }))).toBe('rewound')
+    await write(mac, [['b', 0], ['c', 0], ['d', 0]])
+    expect([await outcome(write(mac, [['e', 0]], { past: { since: 3, tag } })), await outcome(write(mac, [['e', 0]], { past: { since: 1, tag } }))]).toEqual(['rewound', 'ok'])
+  })
+
+  it('lets only the holder of a turn change what it covers', async () => {
+    const { mac, pc, profile, write } = await pair()
+    await write(mac, [['s', 0, 'x', 'k']])
+    expect(await mac.api.claim(profile, 'k')).toBeNull()
+    expect(await mac.api.acquire(profile, 'k')).toEqual({ id: 'k', device: mac.id, epoch: 1 })
+    expect(await mac.api.acquire(profile, 'k')).toEqual({ id: 'k', device: mac.id, epoch: 1 })
+    expect(await failure(pc.api.acquire(profile, 'k'))).toMatchObject({ code: 'claimed', details: { claims: [{ device: mac.id, epoch: 1 }] } })
+    expect(await outcome(write(pc, [['s', 1]]))).toBe('claimed')
+    expect(await outcome(write(mac, [['s', 1, 'y', 'k']]))).toBe('claimed')
+    await write(mac, [['s', 1, 'y', 'k']], { epochs: { k: 1 } })
+    expect(await pc.api.takeover(profile, 'k', 1)).toEqual({ id: 'k', device: pc.id, epoch: 2 })
+    expect(await pc.api.takeover(profile, 'k', 1)).toEqual({ id: 'k', device: pc.id, epoch: 2 })
+    expect(await outcome(mac.api.release(profile, 'k', 1))).toBe('claim_changed')
+    expect(await pc.api.release(profile, 'k', 2)).toEqual({ id: 'k', device: null, epoch: 2 })
+    // The turn is free again, and still not the one the Mac relied on.
+    expect(await outcome(write(mac, [['s', 2, 'z', 'k']], { epochs: { k: 1 } }))).toBe('claimed')
+    expect(await outcome(write(mac, [['z', 0]], { epochs: { never: 1 } }))).toBe('claimed')
+    await write(mac, [['s', 2, 'z', 'k']])
+    expect(await outcome(mac.api.takeover(profile, 'k', 2))).toBe('claim_changed')
+    expect((await mac.api.acquire(profile, 'k')).epoch).toBe(3)
+  })
+
+  it('never lets the only key of a profile go, and changes nothing when it refuses', async () => {
+    const { cloud, mac, pc, profile } = await pair()
+    expect(await failure(pc.api.removeDevice(mac.id))).toMatchObject({ code: 'only_key', details: { profiles: [profile] } })
+    expect(await outcome(mac.api.changes(profile, 0))).toBe('ok')
+    await mac.api.putEnvelopes([{ profileId: profile, recipientId: pc.id, keyVersion: 1, sealedKey: base64(40) }])
+    // One that is already there stays.
+    await mac.api.putEnvelopes([{ profileId: profile, recipientId: pc.id, keyVersion: 1, sealedKey: base64(50) }])
+    expect(await pc.api.profiles()).toMatchObject([{ sealedKey: base64(40), sealedBy: mac.id }])
+    expect(await failure(mac.api.putRecovery({ publicKey: base64(65), sealedKey: base64(99), proof: base64(32), envelopes: [] }))).toMatchObject({ code: 'envelopes_missing' })
+    await mac.api.putRecovery({ publicKey: base64(65, 9), sealedKey: base64(99), proof: base64(32), envelopes: [{ profileId: profile, sealedKey: base64(60) }] })
+    expect((await pc.api.me()).recovery).toEqual({ publicKey: base64(65, 9) })
+    // The code the Mac had set goes with it.
+    expect(await pc.api.removeDevice(mac.id)).toEqual({ recovery: false })
+    expect(await outcome(mac.api.me())).toBe('signed_out')
+    expect((await pc.api.devices()).map(device => device.state)).toEqual(['revoked', 'approved'])
+    expect(await outcome(pc.api.approveDevice(mac.id))).toBe('not_found')
+    expect(cloud.data.profiles.get(profile)!.envelopes.size).toBe(1)
+  })
+
+  it('opens to whoever proves the recovery code, and drops who fails five times', async () => {
+    const { cloud, mac, profile } = await pair()
+    await mac.api.putRecovery({ publicKey: base64(65), sealedKey: base64(99), proof: base64(32), envelopes: [{ profileId: profile, sealedKey: base64(60) }] })
+    const mini = await join(cloud)
+    expect(await outcome(mini.api.useRecovery(base64(32, 2)))).toBe('wrong_recovery_code')
+    expect(await mini.api.useRecovery(base64(32))).toEqual({ sealedKey: base64(99), envelopes: [{ profileId: profile, keyVersion: 1, sealedKey: base64(60) }] })
+    expect((await mini.api.me()).device.state).toBe('approved')
+    const thief = await join(cloud)
+    for (let attempt = 0; attempt < 5; attempt++) expect(await outcome(thief.api.useRecovery(base64(32, 2)))).toBe('wrong_recovery_code')
+    expect(await outcome(thief.api.useRecovery(base64(32)))).toBe('signed_out')
+  })
+
+  it('recognises a profile sent again by its key', async () => {
+    const { mac, profile } = await pair()
+    expect(await outcome(mac.api.createProfile({ id: profile, sealedName: base64(8), format: 1, sealedKey: base64(32) }))).toBe('ok')
+    expect(await outcome(mac.api.createProfile({ id: profile, sealedName: base64(8), format: 1, sealedKey: base64(33) }))).toBe('profile_exists')
+    await mac.api.deleteProfile(profile)
+    expect(await mac.api.profiles()).toEqual([])
+    expect(await outcome(mac.api.changes(profile, 0))).toBe('not_found')
+  })
+
+  it('fails like a network when it is told to', async () => {
+    const { cloud, mac, profile, write } = await pair()
+    cloud.failNext('before', { path: /POST .*changes/ })
+    expect(await outcome(write(mac, [['a', 0]]))).toBe('unreachable')
+    expect((await mac.api.changes(profile, 0)).seq).toBe(0)
+    cloud.failNext('after', { path: /POST .*changes/ })
+    expect(await outcome(write(mac, [['a', 0]]))).toBe('unreachable')
+    expect((await mac.api.changes(profile, 0)).seq).toBe(1)
+    cloud.offline = true
+    expect(await outcome(mac.api.me())).toBe('unreachable')
+    cloud.offline = false
+    expect(await outcome(mac.api.me())).toBe('ok')
+  })
+})

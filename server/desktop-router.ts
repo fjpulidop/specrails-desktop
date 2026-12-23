@@ -29,6 +29,8 @@ import { projectHomeDir } from './install-config-path'
 import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import type { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { registerWebhookRoutes } from './desktop-router-webhooks'
+import { registerCloudRoutes } from './modules/cloud-profiles/adapters/http'
+import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { registerDesktopUpdateRoutes } from './desktop-router-updates'
 import { registerQuotaRoutes } from './modules/provider-quota/adapters/http'
 import type { QuotaStore } from './modules/provider-quota/runtime/quota-store'
@@ -44,6 +46,8 @@ export function createDesktopRouter(
     quotaStore?: QuotaStore
     /** What is running right now: automatic Core updates switch only when nothing is. */
     coreAutoUpdate?: { busy: () => boolean }
+    /** Cloud profiles; null while the feature is switched off. */
+    cloudProfiles?: () => CloudProfiles | null
   } = {},
 ): Router {
   const router = Router()
@@ -74,6 +78,8 @@ export function createDesktopRouter(
     broadcast,
   })
   registerWebhookRoutes(router, { registry })
+  // Cloud profiles (modules/cloud-profiles): Specs and settings kept in step between the person's computers.
+  registerCloudRoutes(router, options.cloudProfiles ?? (() => null))
   registerRuntimeProviderRoutes(router, { broadcast })
   registerCoreUpdateRoutes(router, { registry, broadcast, autoUpdate: options.coreAutoUpdate })
   // Desktop app updates over HTTP (MCP): manifest check + relay to the window's updater.

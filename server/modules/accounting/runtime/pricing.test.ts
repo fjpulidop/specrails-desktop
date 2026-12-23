@@ -111,9 +111,9 @@ describe('estimateCostUsd', () => {
     expect(withCacheCreate).toBe(withoutCacheCreate)
   })
 
-  it('prices the GPT-5.6 family at the 2026-11-01 rate cards and never bills cache creation', () => {
-    // Sol: $4 in / $20 out / $0.40 cache-read per 1M. Codex reports no
-    // cache-creation tokens and OpenAI publishes no cache-write price, so a
+  it('prices the GPT-5.6 family at the 2026-12-22 rate cards and never bills cache creation', () => {
+    // Sol: $5 in / $30 out / $0.50 cache-read per 1M. The Codex adapter
+    // reports no cache-creation tokens and no write tier is modelled, so a
     // cache-create figure (if one ever arrived) is ignored.
     const sol = estimateCostUsd('codex', 'gpt-5.6-sol', {
       tokens_in: 250_000,
@@ -121,23 +121,22 @@ describe('estimateCostUsd', () => {
       tokens_cache_read: 100_000, // subset of tokens_in (OpenAI semantics)
       tokens_cache_create: 50_000,
     })
-    // fresh input 150k*$4 + cache-read 100k*$0.40 + out 25k*$20
-    expect(sol).toBeCloseTo(0.6 + 0.04 + 0.5, 6)
+    // fresh input 150k*$5 + cache-read 100k*$0.50 + out 25k*$30
+    expect(sol).toBeCloseTo(0.75 + 0.05 + 0.75, 6)
     // Luna: $0.20 / $1.20 — cheapest 5.6 tier still prices.
     const luna = estimateCostUsd('codex', 'gpt-5.6-luna', { tokens_in: 200_000 })
     expect(luna).toBeCloseTo(0.04, 6)
     expect(estimateCostUsd('codex', 'gpt-5.6-terra', { tokens_in: 200_000 })).toBeCloseTo(0.4, 6)
   })
 
-  it('prices the GPT-6 family at the 2026-11-01 standard-tier rate cards', () => {
+  it('prices the GPT-6 family at the 2026-12-22 standard-tier rate cards', () => {
     const cases: Array<[string, number, number]> = [
       // model, $/1M input, $/1M output
       ['gpt-6.1-sol', 2.0, 10.0],
       ['gpt-6.1-terra', 1.0, 5.0],
       ['gpt-6-astra', 10.0, 50.0],
-      // 6.2 and 6.3 Astra keep Astra's rates until reviewed.
-      ['gpt-6.2-astra', 10.0, 50.0],
-      ['gpt-6.3-astra', 10.0, 50.0],
+      ['gpt-6.2-astra', 8.0, 40.0],
+      ['gpt-6.3-astra', 8.0, 40.0],
       ['gpt-6-sol', 2.0, 10.0],
       ['gpt-6-luna', 0.1, 0.5],
     ]
@@ -146,6 +145,8 @@ describe('estimateCostUsd', () => {
     }
     // Cached input is a subset of tokens_in: Astra 100k of 200k cached at $1.00.
     expect(estimateCostUsd('codex', 'gpt-6-astra', { tokens_in: 200_000, tokens_cache_read: 100_000 })).toBeCloseTo(1.0 + 0.1, 6)
+    expect(estimateCostUsd('codex', 'gpt-6.3-astra', { tokens_in: 200_000, tokens_cache_read: 200_000 })).toBeCloseTo(0.08, 6)
+    expect(estimateCostUsd('codex', 'gpt-6.3-astra', { tokens_in: 300_000, tokens_out: 100_000 })).toBeCloseTo(4.8 + 6, 6)
     expect(estimateCostUsd('codex', 'gpt-6-sol', { tokens_in: 200_000, tokens_cache_read: 200_000 })).toBeCloseTo(0.04, 6)
   })
 
@@ -206,7 +207,7 @@ describe('estimateCostUsd', () => {
 
 describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantics (CRIT-1 / refuted-#3)', () => {
   it('bills tokens_cache_create at cacheWritePer1M (1.25x input) for claude', () => {
-    // Sonnet 5.5: input 2.00, output 10.00, cache_read 0.10, cache_write 2.50
+    // Sonnet 5.6: input 2.00, output 10.00, cache_read 0.10, cache_write 2.50
     const cost = estimateCostUsd('claude', 'sonnet', { tokens_cache_create: 1_000_000 })
     // Only cache-write tokens present → 1M * 2.50 / 1M = 2.50
     expect(cost).toBeCloseTo(2.5, 6)
@@ -244,25 +245,31 @@ describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantic
     const viaFull = estimateCostUsd('claude', 'claude-sonnet-4-6', { tokens_in: 1_000_000 })
     const viaAlias = estimateCostUsd('claude', 'sonnet', { tokens_in: 1_000_000 })
     expect(viaAlias).toBeCloseTo(2.0, 6)
+    expect(estimateCostUsd('claude', 'claude-sonnet-5-6', { tokens_in: 1_000_000 })).toBe(viaAlias)
     expect(estimateCostUsd('claude', 'claude-sonnet-5-5', { tokens_in: 1_000_000 })).toBe(viaAlias)
     expect(viaFull).toBeCloseTo(3.0, 6)
   })
 
-  it('prices the Claude lineup at the 2026-11-01 rate cards (legacy ids keep their own card)', () => {
+  it('prices the Claude lineup at the 2026-12-22 rate cards (legacy ids keep their own card)', () => {
     const cr = (m: string) => estimateCostUsd('claude', m, { tokens_cache_read: 1_000_000 })
-    expect(cr('fable')).toBeCloseTo(0.25, 6)
-    expect(cr('claude-fable-5-2')).toBeCloseTo(0.25, 6)
+    expect(cr('fable')).toBeCloseTo(0.2, 6)
+    expect(cr('claude-fable-5-2')).toBeCloseTo(0.2, 6)
     expect(cr('claude-fable-5-1')).toBeCloseTo(0.25, 6)
     expect(cr('claude-fable-5')).toBeCloseTo(1.0, 6)
+    expect(cr('claude-sonnet-5-6')).toBeCloseTo(0.1, 6)
     expect(cr('claude-sonnet-5-5')).toBeCloseTo(0.1, 6)
     expect(cr('claude-sonnet-5')).toBeCloseTo(0.2, 6)
+    expect(cr('claude-opus-5-6')).toBeCloseTo(0.2, 6)
     expect(cr('claude-opus-5-5')).toBeCloseTo(0.2, 6)
     expect(cr('claude-opus-5')).toBeCloseTo(0.5, 6)
     const io = (m: string) => estimateCostUsd('claude', m, { tokens_in: 1_000_000, tokens_out: 1_000_000 })
     expect(io('claude-sonnet-5')).toBeCloseTo(12, 6)
     expect(io('claude-sonnet-4-6')).toBeCloseTo(18, 6)
     expect(io('claude-haiku-4-5-20251001')).toBeCloseTo(6, 6)
-    expect(io('fable')).toBeCloseTo(60, 6)
+    expect(io('fable')).toBeCloseTo(48, 6)
+    expect(io('claude-fable-5-2')).toBeCloseTo(48, 6)
+    expect(io('claude-fable-5-1')).toBeCloseTo(60, 6)
+    expect(estimateCostUsd('claude', 'fable', { tokens_cache_create: 1_000_000 })).toBeCloseTo(10, 6)
   })
 
   it('bills Haiku 5.5 at the >100K-prompt tier, counting cached prompt tokens toward the threshold', () => {
@@ -309,8 +316,8 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
   })
 })
 
-describe('Opus 5.5 pricing', () => {
-  it.each(['opus', 'claude-opus-5-5'])('prices %s with independent cache rates', model => {
+describe('Opus 5.6 and 5.5 pricing', () => {
+  it.each(['opus', 'claude-opus-5-6', 'claude-opus-5-5'])('prices %s with independent cache rates', model => {
     expect(estimateCostUsd('claude', model, { tokens_in: 1_000_000, tokens_out: 1_000_000, tokens_cache_read: 1_000_000, tokens_cache_create: 1_000_000 })).toBeCloseTo(29.2)
   })
   it.each(['claude-opus-5', 'claude-opus-4-8'])('preserves historical estimates for %s', model => {

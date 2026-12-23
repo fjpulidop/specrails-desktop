@@ -5,6 +5,7 @@ let wsHandler: ((msg: unknown) => void) | null = null
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((_id: string, fn: (msg: unknown) => void) => { wsHandler = fn }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specChainsStore } from '../../../specs/lib/spec-chains-store'
 import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
 import { SpecRailsList } from '../SpecRailsList'
@@ -18,7 +19,7 @@ const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.p
 
 beforeEach(() => {
   rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
-  specChainsStore.reset()
+  specChainsStore.reset(); cloudStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
@@ -50,6 +51,35 @@ describe('the rails of a project', () => {
     expect(rows.map((item) => item.getAttribute('data-spec-id'))).toEqual(['9'])
     expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('2 rails')
     expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says who builds the ones of another computer, and does not count them among the places of this one', async () => {
+    const other = { id: 'd2', name: 'Studio', here: false }
+    cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: other }, { projectId: 'p2', item: { spec: 9 }, computer: other }, { projectId: 'p1', item: { spec: 9 }, computer: { ...other, here: true } }] })
+    rails = [row({ standing: 'queued', conversationId: undefined, last: undefined, workedMs: 0 }), row({ id: 9, title: 'Built here' })]
+    const onOpenSpec = vi.fn()
+    render(<SpecRailsList projectId="p1" onOpenSpec={onOpenSpec} />)
+    const [there, here] = await screen.findAllByTestId('spec-rail-row')
+    expect(there).toHaveTextContent('Being built on Studio')
+    expect(there).toHaveTextContent('1/4 shown')
+    for (const guess of ['Waiting', 'Not started', 'of 4h']) expect(there).not.toHaveTextContent(guess)
+    expect(here).toHaveAttribute('data-standing', 'working')
+    expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
+    fireEvent.click(there!)
+    expect(onOpenSpec).toHaveBeenCalledWith(7)
+  })
+
+  it('counts one that is built here although another computer moves its chain, and says how it goes', async () => {
+    const member = (id: number): SpecChain['members'][number] => ({ id, title: `Spec ${id}`, state: 'building', criteria: { total: 4, proven: 0 }, finished: false })
+    chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 2, done: 0, current: 7, createdAt: '', updatedAt: '', members: [member(7), member(8)] }]
+    rails = [row(), row({ id: 8 })]
+    const other = { id: 'd2', name: 'Studio', here: false }
+    cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { chain: 'K1' }, computer: other }, { projectId: 'p1', item: { spec: 8 }, computer: other }, { projectId: 'p1', item: { spec: 7 }, computer: { ...other, id: 'd1', here: true } }] })
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
+    const [here, there] = await screen.findAllByTestId('chain-member')
+    await waitFor(() => expect(here).toHaveTextContent('2m 5s'))
+    expect(there).not.toHaveTextContent('2m 5s')
   })
 
   it('says at the top why the rails wait while a spending limit is used up, with the waiting row paused and its line', async () => {

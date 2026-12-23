@@ -38,6 +38,14 @@ Before it is saved, Specrails gives the Intent to a fresh reader: another model 
 
 Each mark sits next to what it affects. **Use the suggestion**, **Add as a criterion**, rewrite it yourself, or choose **It is fine as it is**. A mark that asks a question has its own answer box: write your answer, or choose **Leave it to the agent**. Either way it becomes one of the open questions. The agent in the conversation sees the same marks and can help settle them. **Check with a fresh reader** reads it again; after the first reading, only what changed is read.
 
+## Let Auto Check do it
+
+**Auto Check** settles all of it for you, one pass after another, until the Spec is saved. It accepts the criteria, leaves every question to the agent, takes the reader's suggestions, and has what changed read again. The button shows the pass it is on. It makes at most 4 passes, and each one is a call to the mission's model.
+
+It needs a title, a problem, an outcome and at least one criterion (and the repositories, when there are several). **Stop** ends it, and so does editing the Intent; what it had settled stays. If something cannot be settled without you, it stops and says so. At the end it lists the criteria it reworded or added and the questions it left to the agent: look at them before you build, because you have not read them yet.
+
+In a plan with several Intents, **Auto Check all** does the same with every one, in order, and saves each. An Intent that needs you is left and it goes on with the next; **Stop** ends the whole walk. Each row then says what was settled in that Spec. It never launches the plan.
+
 ## Save it
 
 **Before it can be saved** lists what is missing: a title, a problem, an outcome, at least one criterion, criteria waiting for your acceptance, questions neither answered nor left to the agent, and reader's marks not settled. When nothing is missing, **Save as Spec**.

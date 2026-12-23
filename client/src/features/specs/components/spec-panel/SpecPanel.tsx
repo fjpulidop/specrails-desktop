@@ -24,12 +24,15 @@ import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
+import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { specApi } from '../../lib/spec-record-api'
 import { deliveryLinks, specRunState, type SpecStanding } from '../../lib/spec-record'
 import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
+import { AutoCheckReport } from './AutoCheckReport'
 import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
@@ -76,6 +79,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const [reason, setReason] = useState('')
   const [chaining, setChaining] = useState(false)
   const inChain = useChainOfSpec(projectId, record.id)
+  // Another computer builds it: here everything about it is read, and one line says why.
+  const elsewhere = useSpecBuiltElsewhere(projectId, record.id)
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
@@ -99,7 +104,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       started(conversation)
     })
   }
-  const more: OverflowActionItem[] = [
+  const more: OverflowActionItem[] = elsewhere ? [] : [
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
     ...(untouched && !inChain ? [{ id: 'chain', label: t('chain.add.action'), hint: t('chain.add.hint'), icon: <Link2 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setChaining(true), testId: 'spec-action-chain' }] : []),
     ...(untouched && inChain && inChain.chain.state !== 'done' ? [{ id: 'unchain', label: t('chain.takeOutAction'), hint: t('chain.takeOutHint'), icon: <Unlink className="h-3.5 w-3.5" aria-hidden />,
@@ -113,7 +118,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
     <div data-testid="spec-panel" data-spec-id={record.id} data-spec-state={record.state} data-spec-mode={record.mode} className={cn('@container/spec flex min-w-0 flex-col gap-4', className)}>
       <header className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5">
         <div className="min-w-0 flex-1">
-          {heading && record.state !== 'intent' && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
+          {heading && (record.state !== 'intent' || elsewhere) && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
             {heading && <span className="num font-mono">#{record.id}</span>}
             <RunStatePill state={specRunState(record.state, standing.standing)} label={standing.standing ? standingLabel(t, standing.standing) : stateLabel(t, record.state)} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
@@ -122,6 +127,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             )}
             {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
             <ChainChip projectId={projectId} specId={record.id} />
+            <BuiltElsewhereMark build={elsewhere} />
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -137,15 +143,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </div>
       </header>
 
-      <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />
+      {!elsewhere && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
       {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
-      {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
+      {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
       {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}
-      {record.state === 'delivered' && inChain && (inChain.chain.standing === 'done' && inChain.chain.prUrl
+      {record.state === 'delivered' && inChain && !elsewhere && (inChain.chain.standing === 'done' && inChain.chain.prUrl
         ? <MergeRow projectId={projectId} target={{ chain: inChain.chain.id }} chainName={inChain.chain.name} refreshKey={`${record.updatedAt}:${inChain.chain.members.map((member) => member.state).join()}`} onMerged={refresh} />
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
-      {record.state === 'intent' ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
+      {record.state === 'intent' && !elsewhere ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
         <>
           {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
@@ -154,24 +160,28 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               {record.delivery.unreviewedChanges && <li>{t('delivery.unreviewedChanges')}</li>}
             </ul>
           )}
+          {/* What was settled without the person comes first while nothing is built yet: it is their moment to look. */}
+          {record.state === 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
           <SpecTextSection record={record} />
-          <SpecRepositories projectId={projectId} record={record} onChanged={refresh} />
-          <CriteriaSection projectId={projectId} standing={standing} editable={record.state === 'saved' || record.state === 'building' || record.state === 'stopped'} onChanged={refresh} />
+          <SpecRepositories projectId={projectId} record={record} readOnly={!!elsewhere} onChanged={refresh} />
+          <CriteriaSection projectId={projectId} standing={standing} editable={!elsewhere && (record.state === 'saved' || record.state === 'building' || record.state === 'stopped')} onChanged={refresh} />
           <DeliveryGapsSection standing={standing} />
           <VerificationSection standing={standing} />
           <ReviewSection record={record} />
           <DecisionsSection record={record} />
+          {record.state !== 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
           {record.state !== 'closed' && record.state !== 'discarded' && <RulesSection standing={standing} />}
           <SupervisorSection standing={standing} />
         </>
       )}
 
-      {record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
+      {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} onTaken={refresh} /></footer>}
+      {!elsewhere && record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
         <footer className="border-t border-border pt-3" data-testid="spec-panel-chain-order">
           <p className="text-body text-muted-foreground">{t(`chain.${chainOrder.kind}`, chainOrder)}</p>
         </footer>
       )}
-      {record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
+      {!elsewhere && record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-build">
           <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('build.alone')}</Button>
@@ -180,7 +190,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           </RunPrimaryButton>
         </footer>
       )}
-      {(record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
+      {!elsewhere && (record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-mode-switch">
           <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{t(`mode.explain.${mode}`)}</p>
           {mode === 'alone'
@@ -188,7 +198,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             : <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-go-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('mode.goAlone')}</Button>}
         </footer>
       )}
-      {record.state === 'discarded' && (
+      {!elsewhere && record.state === 'discarded' && (
         <footer className="flex justify-end border-t border-border pt-3">
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-restore" onClick={() => void run('restore', () => specApi.restore(projectId, record.id))}>{t('actions.restore')}</Button>
         </footer>

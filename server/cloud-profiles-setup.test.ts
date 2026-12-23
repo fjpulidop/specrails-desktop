@@ -1,0 +1,230 @@
+import express from 'express'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import request from 'supertest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// The app calls its own routes with the token of whoever runs it: never the real one here.
+vi.mock('./auth', async original => ({ ...await original<typeof import('./auth')>(), loadOrGenerateToken: () => 'cloud-setup-test-token' }))
+import { setUpCloudProfiles } from './cloud-profiles-setup'
+import type { DbInstance } from './db'
+import { createDesktopRouter } from './desktop-router'
+import { isCloudProfilesEnabled } from './feature-flags'
+import { projectHomeDir } from './install-config-path'
+import { cloudCallback } from './modules/cloud-profiles/adapters/http'
+import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
+import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
+import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
+import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
+import { startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
+import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
+import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { mutateStore } from './modules/specs/runtime/ticket-store'
+import { TicketWatcher } from './modules/specs/runtime/ticket-watcher'
+import { resetProcessAdmissionForTests } from './process-admission'
+import { ProjectRegistry } from './project-registry'
+import type { WsMessage } from './types'
+import { resolveProjectTicketsPath } from './workspace-resolution'
+
+/** The app as `index.ts` puts it together, without its processes: real projects in a folder of the test, and the cloud in memory. */
+let home: string, server: FakeCloud, said: WsMessage[], asked: ReturnType<typeof vi.fn<typeof fetch>>, open: Array<() => Promise<void>>
+const identityFile = (): string => path.join(home, '.specrails', 'cloud-identity.json')
+const rowsIn = (db: DbInstance): number => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'cloud_%'").all() as Array<{ name: string }>).reduce((sum, { name }) => sum + (db.prepare(`SELECT COUNT(*) AS count FROM ${name}`).get() as { count: number }).count, 0)
+
+function envOf(registry: ProjectRegistry, projectId: string): BuildEnv | null {
+  const project = registry.getContext(projectId)?.project
+  return project ? { projectHome: projectHomeDir(project.slug), ticketStorePath: resolveProjectTicketsPath(project), ownership: ownershipOf(projectId) } as unknown as BuildEnv : null
+}
+/** One start of Specrails on this computer. `begin`: what `index.ts` does once every project is loaded. */
+function app({ on = true, warm = true } = {}) {
+  const broadcast = (message: WsMessage): void => { said.push(message) }
+  const registry = new ProjectRegistry(broadcast, path.join(home, 'desktop.sqlite'))
+  if (warm) registry.loadAll()
+  let service: CloudProfiles | null = null
+  if (on) {
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], announce: () => {} })
+    bindProjectOwnership(cloud.ownership)
+    registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
+  }
+  const http = express()
+  http.use(express.json())
+  http.get('/api/cloud/callback', (req, res) => { void cloudCallback(() => service, () => 'es')(req, res) })
+  http.use('/api', createDesktopRouter(registry, broadcast, undefined, { cloudProfiles: () => service }))
+  const close = async (): Promise<void> => { await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null); registry.desktopDb.close() }
+  open.push(close)
+  return { registry, http, cloud: service!, close: async () => { open.splice(open.indexOf(close), 1); await close() } }
+}
+type App = ReturnType<typeof app>
+/** A folder with a repository of GitHub. */
+function repository(id: string): string {
+  const folder = path.join(home, 'code', id)
+  fs.mkdirSync(path.join(folder, '.git', 'refs'), { recursive: true }); fs.mkdirSync(path.join(folder, '.git', 'objects'))
+  fs.writeFileSync(path.join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n'); fs.writeFileSync(path.join(folder, '.git', 'config'), `[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = git@github.com:acme/${id}.git\n`)
+  return folder
+}
+/** A project with one of them and one saved Spec. */
+function addShop({ registry }: App, id = 'shop'): void {
+  registry.addProject({ id, slug: id, name: id, path: repository(id) })
+  addSpec({ registry }, id, 1)
+}
+function addSpec({ registry }: Pick<App, 'registry'>, id: string, number: number): void {
+  const { ticketStorePath, projectHome } = envOf(registry, id)!
+  mutateStore(ticketStorePath, store => {
+    store.tickets[number] = { id: number, title: `Spec ${number}`, description: '', status: 'todo', priority: 'medium', labels: [], assignee: null, prerequisites: [], metadata: {}, created_at: AT, updated_at: AT, created_by: 'person', source: 'manual' } as never
+    store.next_id = Math.max(store.next_id, number + 1)
+  })
+  writeSpecRecord(projectHome, record(number))
+}
+const problemOf = (registry: ProjectRegistry, id: string, number: number): string | undefined => readSpecRecord(projectHomeDir(registry.getProjectRow(id)!.slug), number)?.problem
+async function signIn({ http, cloud }: App): Promise<void> {
+  const { url } = (await request(http).post('/api/cloud/sign-in')).body as { url: string }, { state, code } = server.signIn(url)
+  expect((await request(http).get('/api/cloud/callback').query({ state, code })).text).toContain('Has entrado')
+  expect(cloud.view().session).toBe('in')
+}
+/** The shop in a profile, and another computer that opened it from there. */
+async function shared(here: App): Promise<{ pc: TestComputer; profile: string; cloudId: string; pcProject: string }> {
+  addShop(here); await signIn(here)
+  const { body: { id: profile } } = await request(here.http).post('/api/cloud/profiles').send({ name: 'Personal' })
+  const { body: { id: cloudId } } = await request(here.http).post('/api/cloud/projects').send({ projectId: 'shop', profileId: profile })
+  const pc = testComputer('PC', server)
+  open.push(() => pc.cloud.stop())
+  await pc.signIn(); await letIn({ cloud: here.cloud, name: os.hostname().replace(/\.local$/, '') } as TestComputer, pc); await pc.cloud.sync()
+  const pcProject = await pc.cloud.open(cloudId, { destination: '/PC/shop' }); await pc.cloud.sync(); await here.cloud.sync()
+  return { pc, profile, cloudId, pcProject }
+}
+
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-setup-')); said = []; open = []
+  server = startFakeCloud()
+  asked = vi.fn<typeof fetch>((input, init) => server.fetch(input, init))
+  vi.stubGlobal('fetch', asked); vi.stubEnv('SPECRAILS_REGISTRY_HOME', home); vi.stubEnv('SPECRAILS_CLOUD_URL', server.url)
+  vi.spyOn(os, 'homedir').mockReturnValue(home); vi.spyOn(TicketWatcher.prototype, 'start').mockImplementation(() => {})
+})
+afterEach(async () => {
+  for (const close of open.splice(0)) await close()
+  vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); resetProcessAdmissionForTests()
+  fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('switched off, as it is unless somebody turns it on', () => {
+  it('nothing is made, asked or written, and every project is only here', async () => {
+    vi.stubEnv('SPECRAILS_CLOUD_URL', ''); vi.stubEnv('SPECRAILS_CLOUD_PROFILES', '')
+    expect(isCloudProfilesEnabled()).toBe(false)
+    const here = app({ on: false }); addShop(here)
+    expect((await request(here.http).get('/api/cloud')).body.cloud).toMatchObject({ enabled: false, session: 'out', active: 'local', projects: [] })
+    for (const [method, route] of [['post', 'sync'], ['put', 'active'], ['post', 'sign-in'], ['post', 'profiles'], ['post', 'projects'], ['post', 'takeover'], ['delete', 'projects/x']] as const) {
+      const answer = await request(here.http)[method](`/api/cloud/${route}`).send({})
+      expect([route, answer.status, answer.body.error]).toEqual([route, 404, 'disabled'])
+    }
+    expect((await request(here.http).get('/api/cloud/callback?code=a&state=b')).status).toBe(400)
+    expect(ownershipOf('shop')).toBe(LOCAL_OWNERSHIP)
+    expect([asked.mock.calls.length, fs.existsSync(identityFile()), rowsIn(here.registry.desktopDb), said.filter(({ type }) => type === 'desktop.cloud').length]).toEqual([0, false, 0, 0])
+  })
+  it('is set up in one place of the app, behind its switch', () => {
+    const source = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8')
+    expect(source.split('setUpCloudProfiles(').length - 1).toBe(1)
+    const behind = /\n {2}if \(isCloudProfilesEnabled\(\)\) \{\n([\s\S]*?)\n {2}\}\n/.exec(source)![1]!
+    // Who may build each Spec is known before the supervisor starts, and rounds begin once every project is loaded.
+    for (const part of ['setUpCloudProfiles(', 'bindProjectOwnership(', 'onProjectRemoved(', 'whenWarm().then(() => cloudProfiles.start())']) expect(behind).toContain(part)
+    expect(source.indexOf(behind)).toBeLessThan(source.indexOf('startRailSupervisor(railPorts'))
+    expect(source.indexOf("app.get('/api/cloud/callback', requireLoopback")).toBeLessThan(source.indexOf("\napp.use('/api', requireAuth)"))
+  })
+})
+
+describe('switched on', () => {
+  it('asks for nothing until somebody signs in', async () => {
+    const here = app(); addShop(here)
+    here.cloud.start(); await here.cloud.sync()
+    expect((await request(here.http).get('/api/cloud')).body.cloud).toMatchObject({ enabled: true, session: 'out' })
+    expect([asked.mock.calls.length, fs.existsSync(identityFile()), rowsIn(here.registry.desktopDb)]).toEqual([0, false, 0])
+    await ownershipOf('shop').claim({ spec: 1 })
+    expect(asked).not.toHaveBeenCalled()
+  })
+  it('keeps the files of a project in step with another computer, and tells the windows', async () => {
+    const here = app(), { pc, pcProject } = await shared(here), onPc = pc.projects.get(pcProject)!
+    expect(onPc.spec(1).record.problem).toBe('Slow checkout')
+    onPc.edit(1, document => { document.record.problem = 'Slow from the PC' }); await pc.cloud.sync(); said = []
+    await here.cloud.sync()
+    expect(problemOf(here.registry, 'shop', 1)).toBe('Slow from the PC')
+    expect(said.filter(message => 'projectId' in message).every(message => (message as { projectId: string }).projectId === 'shop')).toBe(true)
+    addSpec(here, 'shop', 2); await here.cloud.sync(); await pc.cloud.sync()
+    expect(onPc.spec(2).record.title).toBe('Spec 2')
+  })
+  it('goes on after a restart, also with a project that is not loaded yet', async () => {
+    const first = app(), { pc, pcProject } = await shared(first); await first.close()
+    pc.projects.get(pcProject)!.edit(1, document => { document.record.problem = 'While it was closed' }); await pc.cloud.sync()
+    const again = app({ warm: false }), warm = again.registry.startWarmup()
+    expect(again.registry.warmupStatus()).toEqual({ pending: 1, loaded: 0 })
+    // Known from what is written, before anything is asked.
+    expect(again.cloud.view()).toMatchObject({ session: 'in', projects: [{ projectId: 'shop' }] })
+    await again.cloud.sync(); await warm
+    expect(problemOf(again.registry, 'shop', 1)).toBe('While it was closed')
+  })
+  it('says which project cannot be loaded, and goes on with the others', async () => {
+    const first = app(), { pc, profile, pcProject } = await shared(first)
+    addShop(first, 'blog'); const { body: { id: blog } } = await request(first.http).post('/api/cloud/projects').send({ projectId: 'blog', profileId: profile })
+    await first.cloud.sync(); await pc.cloud.sync(); const pcBlog = await pc.cloud.open(blog, { destination: '/PC/blog' }); await pc.cloud.sync(); await first.close()
+    for (const [id, text] of [[pcProject, 'Shop from the PC'], [pcBlog, 'Blog from the PC']] as const) pc.projects.get(id)!.edit(1, document => { document.record.problem = text })
+    await pc.cloud.sync()
+    const jobs = path.join(projectHomeDir('blog'), 'jobs.sqlite'), aside = path.join(home, 'aside')
+    fs.mkdirSync(aside)
+    const files = ['', '-wal', '-shm'].map(part => jobs + part).filter(file => fs.existsSync(file)), move = (file: string): string => path.join(aside, path.basename(file))
+    for (const file of files) fs.renameSync(file, move(file))
+    fs.writeFileSync(jobs, 'this is not a database'); vi.spyOn(console, 'error').mockImplementation(() => {})
+    const again = app(); await again.cloud.sync()
+    expect(again.registry.getContext('blog')).toBeUndefined()
+    expect([problemOf(again.registry, 'shop', 1), problemOf(again.registry, 'blog', 1)]).toEqual(['Shop from the PC', 'Slow checkout'])
+    const { sync } = again.cloud.view().profiles[0]!
+    expect([sync.state, sync.problem?.code, sync.problem?.detail]).toEqual(['attention', 'local', expect.stringMatching(/^blog: /)])
+    await again.close(); fs.rmSync(jobs); for (const file of files) fs.renameSync(move(file), file)
+    const well = app(); await well.cloud.sync()
+    expect([well.cloud.view().profiles[0]!.sync.state, problemOf(well.registry, 'blog', 1)]).toEqual(['synced', 'Blog from the PC'])
+  })
+  it('a project removed from this computer stays in the cloud, on the others, and can be opened again', async () => {
+    const here = app(), { pc, cloudId, pcProject } = await shared(here)
+    // In the middle of a round too.
+    pc.projects.get(pcProject)!.edit(1, document => { document.record.problem = 'Meanwhile' }); await pc.cloud.sync()
+    const round = here.cloud.sync(); here.registry.removeProject('shop'); await round; await here.cloud.sync()
+    expect(here.cloud.view()).toMatchObject({ projects: [{ id: cloudId, projectId: null }], profiles: [{ sync: { state: 'synced' } }] })
+    await pc.cloud.sync()
+    expect([pc.cloud.view().projects[0]!.projectId, pc.projects.get(pcProject)!.spec(1).record.problem, pc.cloud.view().recent]).toEqual([pcProject, 'Meanwhile', []])
+    here.registry.addProject({ id: 'shop-2', slug: 'shop-2', name: 'shop', path: path.join(home, 'code', 'shop') })
+    expect((await request(here.http).post(`/api/cloud/projects/${cloudId}/open`).send({ projectId: 'shop-2' })).body).toMatchObject({ projectId: 'shop-2' })
+    await here.cloud.sync()
+    expect(problemOf(here.registry, 'shop-2', 1)).toBe('Meanwhile')
+  })
+  it('clones over https, and once over SSH when that cannot read the repository; what is wrong with the folder is said at once', async () => {
+    const here = app(), { pc, profile } = await shared(here), urls: string[] = []
+    pc.addProject('api'); const id = await pc.cloud.share('api', profile); await here.cloud.sync()
+    /** What the app's own routes answer to each clone, in order. */
+    let answers: Array<[number, object]> = []
+    asked.mockImplementation(async (input, init) => {
+      const [, route] = /^http:\/\/127\.0\.0\.1:4200\/api(.*)$/.exec(String(input)) ?? []
+      if (!route) return server.fetch(input, init)
+      const body = JSON.parse(String(init!.body)) as { url: string; path: string }
+      if (route === '/projects') return Response.json({ project: here.registry.addProject({ id: 'api', slug: 'api', name: 'api', path: body.path }).project })
+      urls.push(body.url); const [status, said] = answers.shift()!
+      return Response.json(said, { status })
+    })
+    const opened = async (...next: typeof answers) => { answers = next; urls.length = 0; const { status, body } = await request(here.http).post(`/api/cloud/projects/${id}/open`).send({ destination: path.join(home, 'code', 'api') }); return [status, body.detail ?? body.projectId, [...urls]] }
+    const unread: [number, object] = [502, { error: 'Clone failed.', code: 'clone_failed' }], https = 'https://github.com/acme/api', ssh = 'git@github.com:acme/api'
+    expect(await opened([409, { error: 'The destination already exists.', code: 'clone_destination_exists' }])).toEqual([502, 'The destination already exists.', [https]])
+    expect(await opened(unread, unread)).toEqual([502, 'Clone failed.', [https, ssh]])
+    expect(await opened(unread, [201, { path: repository('api') }])).toEqual([200, 'api', [https, ssh]])
+  })
+  it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
+    const first = app(), { pc, pcProject } = await shared(first); first.cloud.start()
+    addSpec(first, 'shop', 2)
+    let answer: () => void = () => {}, arrived: () => void = () => {}
+    const sent = new Promise<void>(resolve => { arrived = resolve })
+    asked.mockImplementation(async (input, init) => { const held = init?.method === 'POST' && String(input).endsWith('/changes'), said = await server.fetch(input, init); if (held) { arrived(); await new Promise<void>(resolve => { answer = resolve }) } return said })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {}), round = first.cloud.sync(); await sent
+    const closing = first.close(); answer(); await closing; await round
+    const requests = asked.mock.calls.length; await new Promise(resolve => setTimeout(resolve, 400))
+    expect([asked.mock.calls.length, errors.mock.calls]).toEqual([requests, []])
+    asked.mockImplementation((input, init) => server.fetch(input, init))
+    const again = app(); await again.cloud.sync(); await pc.cloud.sync(); await again.cloud.sync()
+    expect([pc.projects.get(pcProject)!.names().filter(name => name.startsWith('spec/')), again.cloud.view().profiles[0]!.sync.state]).toEqual([['spec/1', 'spec/2'], 'synced'])
+  })
+})

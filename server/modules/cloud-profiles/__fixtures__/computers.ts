@@ -1,0 +1,201 @@
+/**
+ * Whole computers for tests: the service, its session and its database, with the projects of each kept in memory.
+ * They talk to one fake cloud. `restart()` is the same computer after closing Specrails: only what is written is left.
+ */
+import { initDesktopDb, addProject } from '../../../desktop-db'
+import type { DbInstance } from '../../../db'
+import type { Buildable } from '../../specs/domain/spec-ownership'
+import { SpecRecordError } from '../../specs/domain/spec-record'
+import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
+import type { CriterionChange } from '../domain/merge'
+import type { ProjectFiles } from '../ports'
+import { createCloudApi } from '../runtime/cloud-api'
+import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
+import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
+import { createCloudSession } from '../runtime/session'
+import type { FakeCloud } from './fake-cloud'
+
+const CALLBACK = 'http://127.0.0.1:4200/api/cloud/callback'
+const copy = <T>(value: T): T => structuredClone(value)
+const STARTED = ['building', 'stopped', 'delivered'], OVER = ['closed', 'discarded']
+
+/** A project in memory. `documents` is what its files say, already without what never travels. */
+export class MemoryProject implements ProjectFiles {
+  documents = new Map<LocalName, Json>()
+  /** Specs and chains this computer has a checkout for. */
+  checkouts = new Set<LocalName>()
+  boardRevision = 1
+  highest = { spec: 0, chain: 0 }
+  writes: LocalName[] = []
+  /** Stops the app at the n-th write from now: before it is done. */
+  crashAtWrite: number | null = null
+  constructor(readonly name: string, readonly remote: string | null) {}
+
+  set(local: LocalName, content: Json): void {
+    this.boardRevision++
+    this.note(local)
+    if (content === null) this.documents.delete(local); else this.documents.set(local, copy(content))
+  }
+  /** Changes part of a Spec, as the person or an agent would. */
+  edit(number: number, change: (document: { uid: string; card: JsonObject; record: JsonObject; [key: string]: Json }) => void): void {
+    const document = copy(this.documents.get(`spec/${number}`)) as Parameters<typeof change>[0]
+    change(document)
+    this.set(`spec/${number}`, document)
+  }
+  spec(number: number): { uid: string; card: JsonObject; record: JsonObject } { return this.documents.get(`spec/${number}`) as ReturnType<MemoryProject['spec']> }
+  private note(local: LocalName): void { const [kind, key] = local.split('/'); if (kind === 'spec' || kind === 'chain') this.highest[kind] = Math.max(this.highest[kind], Number(key!.replace('K', ''))) }
+
+  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json> {
+    const meta: ProjectMeta = { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] }
+    return new Map([['meta', (known('meta') ?? meta) as Json], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const)])
+  }
+  readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined {
+    const content = this.documents.get(local)
+    return content === undefined ? undefined : local.startsWith('spec/') ? { ...copy(content) as JsonObject, uid: ((known(local) ?? {}) as { uid?: string }).uid ?? '' } : copy(content)
+  }
+  write(local: LocalName, content: Json): void {
+    if (this.crashAtWrite !== null && --this.crashAtWrite < 0) throw new Error('the app was closed')
+    this.writes.push(local)
+    if (local !== 'meta') this.set(local, content)
+  }
+  canRename(from: LocalName): boolean {
+    const content = this.documents.get(from) as { specs?: number[]; state?: string } | undefined
+    const idle = (local: LocalName): boolean => { const state = this.stateOf(Number(local.slice(5))); return OVER.includes(state) || (!STARTED.includes(state) && !this.checkouts.has(local)) }
+    return !!content && (from.startsWith('spec/') ? idle(from) : ['draft', 'done'].includes(content.state!) && content.specs!.every(id => idle(`spec/${id}`)))
+  }
+  rename(from: LocalName, to: LocalName): boolean {
+    if (!this.canRename(from)) return false
+    const content = copy(this.documents.get(from)) as JsonObject, [before, after] = [from, to].map(name => Number(name.split('/')[1])), { card, record } = content as { card?: JsonObject; record?: JsonObject }
+    if (from.startsWith('chain/')) content.id = to.slice(6)
+    for (const part of [card, record]) if (part?.id !== undefined) part.id = after!
+    this.set(from, null)
+    this.set(to, content)
+    if (this.checkouts.delete(from)) this.checkouts.add(to)
+    if (from.startsWith('spec/')) for (const [name, chain] of this.documents) if (name.startsWith('chain/')) (chain as { specs: number[] }).specs = (chain as { specs: number[] }).specs.map(id => id === before ? after! : id)
+    return true
+  }
+  names(): LocalName[] { return [...new Set([...this.documents.keys(), `spec/${this.highest.spec}`, `chain/K${this.highest.chain}`])].filter(name => !name.endsWith('/0') && !name.endsWith('/K0')) }
+  revision(): number { return this.boardRevision }
+  fingerprint(): string { return `${this.boardRevision}` }
+  private chains(): Array<{ id: string; specs: number[]; state: string }> { return [...this.documents].filter(([name]) => name.startsWith('chain/')).map(([name, chain]) => ({ ...(chain as unknown as { specs: number[]; state: string }), id: name.slice(6) })) }
+  chainOf(spec: number): string | null { return this.chains().find(chain => chain.specs.includes(spec))?.id ?? null }
+  private stateOf(spec: number): string { return String((this.documents.get(`spec/${spec}`) as { record?: { state?: string } } | undefined)?.record?.state) }
+  underWay(): Array<{ item: Buildable; here: boolean }> {
+    const started = (spec: number): boolean => STARTED.includes(this.stateOf(spec)), here = (spec: number): boolean => this.checkouts.has(`spec/${spec}`)
+    const moving = this.chains().filter(chain => chain.state === 'running' || chain.state === 'held'), next = moving.flatMap(chain => chain.specs)
+    const specs = [...this.documents.keys()].filter(name => name.startsWith('spec/')).map(name => Number(name.slice(5))).filter(spec => started(spec) || (next.includes(spec) && !OVER.includes(this.stateOf(spec))))
+    return [...this.chains().filter(chain => moving.some(({ id }) => id === chain.id) || chain.specs.some(started)).map(chain => ({ item: { chain: chain.id }, here: chain.specs.some(here) })), ...specs.map(spec => ({ item: { spec }, here: here(spec) }))]
+  }
+  earlierWork(item: Buildable): { number: number; prUrl?: string } | null {
+    const chain = this.chains().find(candidate => 'chain' in item ? candidate.id === item.chain : candidate.specs.includes(item.spec))
+    for (const spec of chain?.specs ?? []) {
+      if ('spec' in item ? spec === item.spec : ![...OVER, 'delivered'].includes(this.stateOf(spec))) return null
+      if (STARTED.includes(this.stateOf(spec)) && !this.checkouts.has(`spec/${spec}`)) return { number: spec }
+    }
+    return null
+  }
+}
+
+export interface TestComputer {
+  name: string
+  db: DbInstance
+  identity: IdentityStore
+  cloud: CloudProfiles
+  projects: Map<string, MemoryProject>
+  preferences: JsonObject
+  /** What stopped here because another computer took it, and what this one was told to put in order after taking it. */
+  lost: Array<{ projectId: string; item: Buildable; computer: string }>
+  took: Array<{ projectId: string; item: Buildable; computer: string }>
+  amended: Array<{ spec: number } & CriterionChange>
+  clones: string[]
+  /** Repositories it cannot clone. */
+  unreadable: string[]
+  /** What its windows were told, in order. */
+  shown: CloudView[]
+  /** How wrong its clock is, in ms. */
+  clock: number
+  /** Runs before each of its requests leaves (`POST /v1/profiles`). */
+  before: ((request: string) => Promise<void> | void) | null
+  signIn(person?: string): Promise<string>
+  addProject(id: string, remote?: string | null): MemoryProject
+  restart(): void
+}
+const specsOf = (project: MemoryProject, item: Buildable): number[] => 'spec' in item ? [item.spec] : (project.documents.get(`chain/${item.chain}`) as { specs: number[] } | undefined)?.specs ?? []
+/** `handover`: what the harness of the app does when something changes hands, for a computer whose projects are on the disk. */
+export function testComputer(name: string, server: FakeCloud, handover?: CloudProfilesDeps['handover']): TestComputer {
+  const db = initDesktopDb(':memory:'), identity = createMemoryIdentity(), settings = new Map<string, string>()
+  const projects = new Map<string, MemoryProject>(), folders = new Map<string, string>()
+  const pairs = new Map<string, RepositoryPairs>()
+  const add = (id: string, remote: string | null, folder: string): MemoryProject => {
+    addProject(db, { id, slug: id, name: id, path: folder })
+    folders.set(folder, id)
+    const project = new MemoryProject(id, remote)
+    projects.set(id, project)
+    return project
+  }
+  const changing = (projectId: string, item: Buildable): number[] => specsOf(projects.get(projectId)!, item).filter(spec => 'spec' in item || !self.cloud.ownership(projectId).builds({ spec }))
+  const start = (): CloudProfiles => {
+    const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
+    const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), changed: () => { service?.changed() } })
+    const service: CloudProfiles = createCloudProfiles({
+      db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => true, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
+      settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
+      projects: {
+        files: (id, repositories) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); return project },
+        ids: () => [...projects.keys()],
+        describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
+        at: folder => folders.get(folder) ?? null,
+        remoteOf: folder => /remote=(.*)$/.exec(folder)?.[1] ?? null,
+        clone: async (remote, destination) => { self.clones.push(remote); if (self.unreadable.includes(remote)) throw new Error('no access'); return `${destination}?remote=${remote}` },
+        register: async (folder, title) => { add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
+      },
+      preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
+      amend: (projectId, spec, change) => {
+        const { id, change: what, text } = change, isNew = what === 'added' || what === 'restored', project = projects.get(projectId)!
+        // As the app does (`specs/domain/spec-record.ts`).
+        if (project.spec(spec).record.state === 'closed') throw new SpecRecordError('invalid-state', 'This Spec is closed.')
+        self.amended.push({ spec, ...change })
+        project.edit(spec, ({ record }) => {
+          const criteria = record.criteria as JsonObject[], criterion = criteria.find(item => item.id === id)
+          if (isNew) criteria.push({ id: `C${criteria.length + 1}`, text, kind: change.kind ?? 'checkable', accepted: true, proposedBy: 'person' })
+          else if (criterion) Object.assign(criterion, what === 'retired' ? { retiredBy: 'A1' } : { text })
+        })
+      },
+      handover: {
+        // What the harness is asked for (`ownership-handover.ts`): the checkouts stay on the disk, and are no longer used. A Spec of a chain that this computer builds under its own turn stays as it is.
+        lost: (projectId, item, computer) => {
+          self.lost.push({ projectId, item, computer })
+          if (handover) return handover.lost(projectId, item, computer)
+          for (const spec of changing(projectId, item)) projects.get(projectId)!.checkouts.delete(`spec/${spec}`)
+        },
+        taken: (projectId, item, computer) => {
+          self.took.push({ projectId, item, computer })
+          if (handover) return handover.taken(projectId, item, computer)
+          const project = projects.get(projectId)!, chain = 'chain' in item ? project.documents.get(`chain/${item.chain}`) as JsonObject | undefined : undefined
+          for (const spec of changing(projectId, item).filter(spec => !self.cloud.ownership(projectId).elsewhere({ spec }))) {
+            project.checkouts.delete(`spec/${spec}`)
+            if (project.spec(spec)?.record?.state === 'building') project.edit(spec, document => { document.record.state = 'stopped' })
+          }
+          if (chain?.state === 'running') project.set(`chain/${chain.id}`, { ...chain, state: 'held' })
+        },
+      },
+    })
+    return service
+  }
+  const self: TestComputer = {
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
+    addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
+    restart() { void self.cloud.stop(); self.cloud = start() },
+  }
+  self.cloud = start()
+  return self
+}
+/** The person compares the letters on both screens and says yes on both. */
+export async function letIn(approver: TestComputer, newcomer: TestComputer): Promise<void> {
+  await approver.cloud.sync()
+  const waiting = approver.cloud.view().computers.find(computer => computer.state === 'pending')!
+  await newcomer.cloud.confirmApprover(newcomer.cloud.view().approvers.find(item => item.name === approver.name)!.id, waiting.letters!)
+  await approver.cloud.approve(waiting.id, waiting.letters!)
+  await newcomer.cloud.sync()
+}

@@ -1,0 +1,99 @@
+/** What the sync engine needs from the rest, and nothing more. */
+import type { ProfileCipher } from './domain/encryption'
+import type { Buildable } from '../specs/domain/spec-ownership'
+import type { Json, LocalName } from './domain/contract'
+
+/**
+ * What was known when something was decided: a number and the tag that came with it. A server that went back to a copy uses its
+ * numbers, revisions and epochs again, so without this it could take what is of another past for its own.
+ */
+export interface Past { since: number; tag: string }
+/** The server, one method per request. Refusals throw `CloudRefusal`; no answer, `CloudUnreachable`. */
+export interface CloudApi {
+  token(input: { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }): Promise<{ token: string; account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' } }>
+  me(): Promise<{ account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' }; recovery: { publicKey: string } | null; approvers?: Array<{ id: string; name: string; publicKey: string }> }>
+  devices(): Promise<Array<{ id: string; name: string; platform: string; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number }>>
+  renameDevice(id: string, name: string): Promise<void>
+  approveDevice(id: string): Promise<void>
+  /** `recovery: false`: there is no recovery code any more. */
+  removeDevice(id: string): Promise<{ recovery: boolean }>
+  missingEnvelopes(): Promise<Array<{ profileId: string; keyVersion: number; recipientId: string; kind: 'device' | 'recovery'; publicKey: string }>>
+  putEnvelopes(envelopes: Array<{ profileId: string; recipientId: string; keyVersion: number; sealedKey: string }>): Promise<void>
+  putRecovery(input: { publicKey: string; sealedKey: string; proof: string; envelopes: Array<{ profileId: string; sealedKey: string }> }): Promise<void>
+  useRecovery(proof: string): Promise<{ sealedKey: string; envelopes: Array<{ profileId: string; keyVersion: number; sealedKey: string }> }>
+  /** `tag` goes with `seq`: the same number with another tag is another past, of a server that went back to a copy. */
+  profiles(): Promise<Array<{ id: string; sealedName: string; format: number; keyVersion: number; seq: number; tag: string; role: string; sealedKey: string | null; sealedBy: string | null }>>
+  createProfile(input: { id: string; sealedName: string; format: number; sealedKey: string }): Promise<void>
+  updateProfile(id: string, input: { sealedName?: string; format?: number }): Promise<void>
+  deleteProfile(id: string): Promise<void>
+  /**
+   * What changed after `since`. With the tag that came with that number, a server that went back to a copy says so (`rewound`),
+   * even if it has gone past it again. Only the last page (`more: false`) has a tag, and it always does. The others say where the
+   * profile was, `past`: it goes with the request for the next one, so that all the pages of a reading are of the same past.
+   */
+  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
+  /**
+   * `changedAt`: the one its records have in `changes`, also when the same `changeId` is answered again. In one profile it only grows.
+   * On a server that no longer has that `past`, nothing is written: `rewound`.
+   */
+  write(profileId: string, batch: { changeId: string; format: number; past?: Past; epochs: Record<string, number>; records: Array<{ id: string; rev: number; body: string; claim: string | null }> }): Promise<{ seq: number; records: Array<{ id: string; rev: number }>; changedAt: number }>
+  claim(profileId: string, id: string): Promise<WireClaim | null>
+  acquire(profileId: string, id: string): Promise<WireClaim>
+  /** That epoch, as it was seen in that `past`. Both answer `rewound`, and change nothing, on a server that no longer has it. */
+  takeover(profileId: string, id: string, epoch: number, past?: Past): Promise<WireClaim>
+  release(profileId: string, id: string, epoch: number, past?: Past): Promise<WireClaim>
+}
+export interface WireClaim { id: string; device: string | null; epoch: number }
+/** The server answered no. `code` is its own word for why (`stale`, `claimed`, `signed_out`, `not_invited`…). */
+export class CloudRefusal extends Error {
+  constructor(readonly status: number, readonly code: string, readonly details: Record<string, unknown> = {}) { super(`Specrails Cloud: ${code}`); this.name = 'CloudRefusal' }
+}
+/** No answer, or one that is not the server's (a hotel's sign-in page, the host's error page). */
+export class CloudUnreachable extends Error { constructor(cause?: unknown) { super('Specrails Cloud cannot be reached', { cause }); this.name = 'CloudUnreachable' } }
+
+/** Who this computer is in the account, and the keys it holds. */
+export interface CloudKeys {
+  deviceId(): string | null
+  /** The profiles this computer can open. */
+  cipher(profileId: string): Promise<ProfileCipher | null>
+  /** The computers it trusts and the recovery key, as documents of every profile (`trust/<device>`, `trust/recovery`). */
+  trustDocuments(): Array<{ name: string; content: Json }>
+  /** One of those documents arrived, sealed by a computer that has the profile's key. */
+  learnTrust(name: string, content: Json): void
+}
+
+/** The files of one project of this computer, as documents. Synchronous: between reading and writing nothing else happens. */
+export interface ProjectFiles {
+  /**
+   * Every document as it should be in the cloud: shared repository ids, no conversations, no paths. `known` is what the
+   * cloud has of each: a Spec keeps the `uid` it has there (empty when it has none yet), and the project its name and the
+   * repositories other computers have.
+   */
+  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json>
+  /** The same for one of them; undefined when it is not here. */
+  readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined
+  /**
+   * Makes the local files be this content (`null`: deletes it), keeping what never travels, and tells the open windows.
+   * A number that was used, even by something deleted, is never given again. `meta` only says which repository is which.
+   */
+  write(local: LocalName, content: Json): void
+  /** A Spec or a chain that is not under way gets another name everywhere. False when it cannot. */
+  rename(from: LocalName, to: LocalName): boolean
+  /** Whether `rename` would do it: nothing is changed. */
+  canRename(from: LocalName): boolean
+  /** The numbers and chains in use here, whatever the cloud knows of them. */
+  names(): LocalName[]
+  /** The revision of the board's file. It only grows: a lower one means that the file was lost or replaced, not that its cards were deleted. */
+  revision(): number
+  /** Changes when any document may have changed. Cheap: it is asked every few seconds. */
+  fingerprint(): string
+  /** The chain a Spec is in, if any. */
+  chainOf(spec: number): string | null
+  /**
+   * What is under way: each Spec that was started and is not over, each chain with one of them or that was launched and is
+   * not done, and each Spec it still has to build. `here`: this computer has the checkout it is built in; of a chain, one of them.
+   */
+  underWay(): Array<{ item: Buildable; here: boolean }>
+  /** What another computer built before this in the same chain and is not merged yet: it cannot be continued from here. */
+  earlierWork(item: Buildable): { number: number; prUrl?: string } | null
+}

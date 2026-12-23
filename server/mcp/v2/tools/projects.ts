@@ -8,6 +8,8 @@ import { pageOf } from '../core/cursor'
 import { shortHash } from '../core/canonical'
 import { untrusted } from '../core/untrusted'
 import { normalizeLang } from '../core/lang'
+import { cloudOf, profileField } from '../core/cloud'
+import { profilesAction } from './cloud-profiles'
 import { apiCall } from '../../tools/types'
 import type { ProjectRow } from '../../../desktop-db'
 import { getProjectRepositories, type ProjectRepository } from '../../../project-repositories'
@@ -21,7 +23,7 @@ import { GithubUnavailableError } from '../../../modules/repository-access'
  * WP2 `specrails_projects` (app level): the registered projects, the session
  * default, adding / cloning / creating, repositories and the sample project.
  * Every write goes through the app's own route (loopback), so the validation
- * and broadcasts are the GUI's.
+ * and broadcasts are the GUI's. Cloud profiles (`profiles`) are in cloud-profiles.ts.
  */
 
 type Row = Record<string, unknown>
@@ -62,7 +64,7 @@ function repositoryView(row: ProjectRow, repository: ProjectRepository): Row {
 }
 
 /** The lean project line of a list. */
-function projectLine(ctx: V2CallContext, row: ProjectRow, defaultId: string | null, available: ReadonlySet<string>): Row {
+function projectLine(row: ProjectRow, defaultId: string | null, available: ReadonlySet<string>, profile: string | null): Row {
   const repositories = getProjectRepositories(row)
   return {
     ref: projectRef(row), id: row.id, slug: row.slug, name: row.name, path: row.path,
@@ -70,6 +72,7 @@ function projectLine(ctx: V2CallContext, row: ProjectRow, defaultId: string | nu
     ...(repositories.length > 1 ? { repositories: repositories.length } : {}),
     ...(available.has(row.id) ? {} : { loaded: false }),
     ...(row.id === defaultId ? { default: true } : {}),
+    ...profileField(profile),
   }
 }
 
@@ -154,7 +157,7 @@ function cloneRow(ctx: V2CallContext, id: string): JournalEvent {
 export const projectsTool = defineTool({
   name: 'specrails_projects',
   title: 'Projects',
-  description: 'Projects: list, select the session default, add, clone or create, repositories, sample project, machine prerequisites.',
+  description: 'Projects: list, select the session default, add, clone or create, repositories, cloud profiles (profiles: Specs in step between the person\'s computers), sample project, machine prerequisites.',
   owner: 'WP2',
   fields: {
     ...WRITE_FIELDS,
@@ -167,8 +170,8 @@ export const projectsTool = defineTool({
     list: {
       tier: 'read',
       doc: 'project (or options.query): fuzzy search by slug, name or path. Default limit 25.',
-      handler: (ctx, args) => {
-        const rows = ctx.v2.projects()
+      handler: async (ctx, args) => {
+        const rows = ctx.v2.projects(), cloud = await cloudOf(ctx)
         const query = (str(args.project) ?? str(optionsOf(args).query) ?? '').toLowerCase()
         const matching = query ? rows.filter((row) => [row.slug, row.name, row.path, row.id].some((value) => value.toLowerCase().includes(query))) : rows
         const defaultId = ctx.sessionState.activeProjectId
@@ -177,7 +180,7 @@ export const projectsTool = defineTool({
         const page = pageOf(ordered, { cursor: args.cursor, limit: args.limit, key: `p:${query}`, defaultLimit: 25 })
         let loaded = new Set<string>()
         try { loaded = new Set((ctx.registry.listContexts?.() ?? []).map((context) => context.project.id)) } catch { /* unknown: every row reads as loaded:false */ }
-        const items = page.items.map((row) => ctx.v2.view === 'detail' ? { ...projectView(ctx, row), loaded: loaded.has(row.id) } : projectLine(ctx, row, defaultId, loaded))
+        const items = page.items.map((row) => ctx.v2.view === 'detail' ? { ...projectView(ctx, row), loaded: loaded.has(row.id), ...profileField(cloud.profileOf(row.id)) } : projectLine(row, defaultId, loaded, cloud.profileOf(row.id)))
         const current = rows.find((row) => row.id === defaultId)
         const t = ctx.v2.t
         const queryText = query ? ` matching "${query}"` : ''
@@ -187,6 +190,7 @@ export const projectsTool = defineTool({
           summary: matching.length ? t('projects.summary.list', { count: matching.length, query: queryText, default: current ? current.slug : t('projects.summary.none') }) : t('projects.summary.list_empty', { query: queryText }),
           page: page.page, pageBase: page.base,
           ...(current ? { refs: { default: projectRef(current) } } : {}),
+          ...(items.some((item) => 'profile' in item) ? { untrusted: untrusted('/data/items/*/profile') } : {}),
         })
       },
     },
@@ -197,7 +201,7 @@ export const projectsTool = defineTool({
         const clone = parseRef(args.ref)
         if (clone?.kind === 'clone') return cloneView(ctx, clone.id, cloneRow(ctx, clone.id))
         const row = projectOf(ctx, args)
-        const data: Row = projectView(ctx, row)
+        const profile = (await cloudOf(ctx)).profileOf(row.id), data: Row = { ...projectView(ctx, row), ...profileField(profile) }
         const warnings: string[] = []
         if (ctx.v2.view === 'detail') {
           const settings = await readOptional(ctx, `${base(row)}/settings`)
@@ -209,6 +213,7 @@ export const projectsTool = defineTool({
           summary: t('projects.summary.get', { name: row.name, slug: row.slug, providers: row.providers.join(', '), repositories: getProjectRepositories(row).length, default: data.default ? t('projects.summary.is_default') : '' }),
           refs: { project: projectRef(row) },
           ...(warnings.length ? { warnings } : {}),
+          ...(profile ? { untrusted: untrusted('/data/profile') } : {}),
         })
       },
     },
@@ -408,9 +413,9 @@ export const projectsTool = defineTool({
       tier: 'destructive',
       confirm: 'irreversible',
       required: ['project'],
-      preview: (ctx, args) => {
-        const row = projectOf(ctx, args)
-        return { effect: ctx.v2.t('projects.effect.unregister', { name: row.name, path: row.path }), refs: [projectRef(row)], version: `u${shortHash({ id: row.id, path: row.path, repositories: getProjectRepositories(row).map((repository) => repository.id) })}` }
+      preview: async (ctx, args) => {
+        const row = projectOf(ctx, args), profile = (await cloudOf(ctx)).profileOf(row.id)
+        return { effect: ctx.v2.t('projects.effect.unregister', { name: row.name, path: row.path }) + (profile ? ` ${ctx.v2.t('cloud.effect.unregister_kept', { profile })}` : ''), refs: [projectRef(row)], version: `u${shortHash({ id: row.id, path: row.path, repositories: getProjectRepositories(row).map((repository) => repository.id), ...(profile ? { profile } : {}) })}` }
       },
       handler: async (ctx, args) => {
         const row = projectOf(ctx, args)
@@ -479,6 +484,7 @@ export const projectsTool = defineTool({
         }
       },
     },
+    profiles: profilesAction,
     prerequisites: {
       tier: 'read',
       doc: 'Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details; options.recheck probes again now (after installing a tool) instead of the last check (at most 10 min old).',

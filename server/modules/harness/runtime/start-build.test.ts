@@ -2,14 +2,16 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, discardSpec, restoreSpec, saveSpec } from '../../specs/domain/spec-record'
+import { OwnershipError } from '../../specs/domain/spec-ownership'
+import { acceptCriteria, applyReaderPass, discardSpec, markDelivered, restoreSpec, saveSpec, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
-import { readStore } from '../../specs/runtime/ticket-store'
+import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
-import { measureBaselineInBackground, personJoined, startBuild, type BuildStartDeps } from './start-build'
+import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 
 let root: string
 let env: BuildEnv
@@ -121,6 +123,34 @@ describe('starting to build a Spec', () => {
     await expect(startBuild(env, savedSpec(['web']), 'live', deps())).rejects.toMatchObject({ code: 'invalid-state' })
   })
 
+  it('starts a Spec once when it is asked twice at the same time: the second one finds what the first one did', async () => {
+    const id = savedSpec()
+    let cut: () => void = () => {}
+    const gate = new Promise<void>(resolve => { cut = resolve })
+    const d = deps({ prepare: vi.fn(async input => { await gate; return prepared(input.repositoryId) }) })
+    const opened: string[] = []
+    const open = (record: SpecRecord): string | undefined => { if (record.state === 'building') return undefined; opened.push('conv-new'); return 'conv-new' }
+    const both = [startBuild(env, id, 'live', d, open), startBuild(env, id, 'live', d, open)]
+    expect(takingTurn(env, { spec: id })).toBe(true)
+    cut()
+    const [first, second] = await Promise.all(both)
+    expect([first!.created, second!.created]).toEqual([true, false])
+    expect(second!.workspace).toEqual(first!.workspace)
+    expect(d.prepare).toHaveBeenCalledTimes(1)
+    expect(opened).toEqual(['conv-new'])
+    expect(second!.change.record.conversationId).toBe('conv-new')
+    expect(takingTurn(env, { spec: id })).toBe(false)
+  })
+
+  it('leaves nothing behind when the Spec was discarded while its checkouts were cut, nor opens a conversation', async () => {
+    const id = savedSpec(), open = vi.fn(() => 'conv-new')
+    const d = deps({ prepare: vi.fn(async input => { changeSpec(env, id, (record, at) => discardSpec(record, at)); return prepared(input.repositoryId) }) })
+    await expect(startBuild(env, id, 'alone', d, open)).rejects.toMatchObject({ code: 'invalid-state', message: 'The Spec is discarded.' })
+    expect(d.release).toHaveBeenCalledTimes(1)
+    expect(readSpecWorkspace(env.projectHome, id)).toBeUndefined()
+    expect(open).not.toHaveBeenCalled()
+  })
+
   it('keeps a baseline only when the content did not move while it was measured', async () => {
     const id = savedSpec()
     await startBuild(env, id, 'alone', deps())
@@ -171,5 +201,107 @@ describe('work that takes longer than a call', () => {
   it('hands a failure to whoever is waiting and forgets the work', async () => {
     await expect(startOrJoin('k2', async () => { throw new Error('boom') }, 1_000)).rejects.toThrow('boom')
     expect(runningJob('k2')).toBeUndefined()
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); env.ownership = ownership })
+
+  it('takes the turn before it cuts anything, and builds the Spec as it is by then', async () => {
+    const id = savedSpec()
+    ownership.free.add(`#${id}`)
+    // What the other computer had published: the Spec is now built in another repository.
+    ownership.onClaim = () => { changeSpec(env, id, record => ({ ...record, repositoryIds: ['api'] })) }
+    const d = deps({ prepare: vi.fn(async input => { ownership.asked.push(`prepare ${input.repositoryId}`); return prepared(input.repositoryId) }) })
+    await startBuild(env, id, 'alone', d, 'conv-1')
+    expect(ownership.asked.filter(line => line !== 'publish')).toEqual([`claim #${id}`, 'prepare api'])
+  })
+
+  it('refuses what needs no other computer before it asks for the turn, and what the turn brought after it', async () => {
+    const over = savedSpec()
+    changeSpec(env, over, (record, at) => discardSpec(record, at))
+    await expect(startBuild(env, over, 'alone', deps())).rejects.toMatchObject({ code: 'invalid-state' })
+    expect(ownership.asked).toEqual([])
+    const id = savedSpec(), d = deps()
+    ownership.onClaim = () => { changeSpec(env, id, (record, at) => discardSpec(record, at)) }
+    await expect(startBuild(env, id, 'alone', d)).rejects.toMatchObject({ code: 'invalid-state', message: 'The Spec is discarded.' })
+    expect(ownership.asked).toEqual([`claim #${id}`, `abandon #${id}`])
+    expect(d.prepare).not.toHaveBeenCalled()
+  })
+
+  it('gives the turn back when the build could not start, and starts nothing without one', async () => {
+    const id = savedSpec()
+    await expect(startBuild(env, id, 'alone', deps({ prepare: vi.fn(async () => { throw new Error('no space left') }) }))).rejects.toThrow('no space left')
+    expect(ownership.asked).toEqual([`claim #${id}`, `abandon #${id}`])
+    ownership.away.set(`#${id}`, 'MacBook')
+    const d = deps()
+    await expect(startBuild(env, id, 'alone', d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    expect(d.prepare).not.toHaveBeenCalled()
+  })
+
+  it('starts nothing when another computer took the Spec while its checkouts were being cut, and leaves none', async () => {
+    const id = savedSpec(['app', 'api']), open = vi.fn(() => 'conv-new')
+    const d = deps({ prepare: vi.fn(async input => { if (input.repositoryId === 'api') ownership.away.set(`#${id}`, 'MacBook'); return prepared(input.repositoryId) }) })
+    await expect(startBuild(env, id, 'alone', d, open)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    expect((d.release as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].repositoryId)).toEqual(['api', 'app'])
+    expect(readSpecWorkspace(env.projectHome, id)).toBeUndefined()
+    expect(open).not.toHaveBeenCalled()
+    expect(loadSpec(env, id).record.state).toBe('saved')
+    expect(ownership.asked).toContain(`abandon #${id}`)
+  })
+
+  it('leaves a checkout as another computer left it when that one took the Spec while it was mounted again', async () => {
+    const id = savedSpec()
+    const first = await startBuild(env, id, 'alone', deps(), 'conv-1')
+    const released = { ...first.workspace, released: { at: '2026-12-20T10:00:00.000Z' } }
+    writeSpecWorkspace(env.projectHome, id, released)
+    const d = deps({ remount: vi.fn(async input => { ownership.away.set(`#${id}`, 'MacBook'); writeSpecWorkspace(env.projectHome, id, { ...released, left: true }); return prepared(input.repositoryId, input.branch) }) })
+    await expect(startBuild(env, id, 'alone', d)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    expect(d.release).toHaveBeenCalledTimes(1)
+    expect(readSpecWorkspace(env.projectHome, id)).toEqual({ ...released, left: true })
+  })
+
+  it('never builds the Spec that took this number while the turn was asked for, however many times it was asked', async () => {
+    const id = savedSpec(), d = deps()
+    let refusedOnce = false
+    // The other computer had given the number to a Spec of its own: this one's moves to another, and says so once.
+    ownership.onClaim = () => {
+      if (refusedOnce) return
+      refusedOnce = true
+      changeSpec(env, id, record => ({ ...record, title: 'Theirs' }))
+      mutateStore(env.ticketStorePath, store => {
+        const mine = store.tickets[String(id)]!
+        store.tickets['99'] = { ...mine, id: 99 }
+        store.tickets[String(id)] = { ...mine, created_at: '2026-01-01T00:00:00.000Z' }
+      })
+      throw new OwnershipError('renumbered', 'It is now #99.', ['99'])
+    }
+    const both = await Promise.allSettled([startBuild(env, id, 'alone', d), startBuild(env, id, 'alone', d)])
+    expect(both).toMatchObject([1, 2].map(() => ({ status: 'rejected', reason: { code: 'renumbered', details: ['99'] } })))
+    expect(d.prepare).not.toHaveBeenCalled()
+    expect(loadSpec(env, id).record).toMatchObject({ title: 'Theirs', state: 'saved' })
+  })
+
+  it('goes on from what another computer delivered when nobody had the Spec, though its old checkout is still here', async () => {
+    const id = savedSpec()
+    const first = await startBuild(env, id, 'alone', deps(), 'conv-1')
+    // Discarded here, taken up, delivered and discarded again there, restored: nobody has it now.
+    changeSpec(env, id, (record, at) => ({ ...restoreSpec(discardSpec(markDelivered(record, { branch: 'spec/1-export', commit: 'sha-theirs' }, at), at), at) }))
+    ownership.free.add(`#${id}`)
+    const d = deps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork' })) })
+    expect((await startBuild(env, id, 'alone', d)).workspace).toEqual(first.workspace)
+    expect(d.bringDelivered).toHaveBeenCalledWith({ repositoryId: 'app', primary: true, branch: 'spec/1-export', commits: ['sha-theirs'], checkout: first.workspace.repositories[0] })
+    // It is this computer's now: starting it again only changes who is present.
+    await startBuild(env, id, 'live', d)
+    expect(d.bringDelivered).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the presence of a Spec another computer took as that one has it, when the person writes here', async () => {
+    const id = savedSpec()
+    await startBuild(env, id, 'alone', deps(), 'conv-1')
+    ownership.away.set(`#${id}`, 'MacBook')
+    expect(personJoined(env, 'conv-1')).toBeUndefined()
+    expect(loadSpec(env, id).record.mode).toBe('alone')
   })
 })

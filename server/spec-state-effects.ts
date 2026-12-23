@@ -1,7 +1,7 @@
 /**
  * What follows a Spec outside its own record when it changes state: the Jira issue it is
- * linked to, the webhooks that asked to be told, and, once it is over, the processes its
- * build left running (an app it started to check its work, a watcher). Bound to one project's context and
+ * linked to, the webhooks that asked to be told, the person's other computers, and, once it is over, the
+ * processes its build left running (an app it started to check its work, a watcher). Bound to one project's context and
  * handed to everything that changes a Spec (`SpecRecordsEnv.onStateMoved`), so a Spec that
  * is launched, delivered, closed or discarded from the screen, by its agent, by the
  * supervisor or through MCP has the same consequences.
@@ -11,6 +11,7 @@ import type { WebhookEvent } from './desktop-db'
 import type { JiraSyncManager } from './jira/jira-sync-manager'
 import type { SpecState } from './modules/specs/domain/spec-record'
 import type { SpecStateMove } from './modules/specs/runtime/spec-records'
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { WebhookManager } from './webhook-manager'
 import { buildFlowId } from './modules/harness/runtime/build-turns'
 import { stopBackgroundProcessesForFlow } from './transient-children'
@@ -52,6 +53,7 @@ stopProcesses: (flowId: string, projectId: string) => Promise<unknown> = stopBac
     context.jiraSyncManager.onSpecMoved(move.id, move.to, `spec:${move.id}:${move.at}`, { prUrl: move.record.delivery?.prUrl ?? null, from: move.from })
     const event = webhookEventOf(move.to)
     if (event && webhooks) webhooks.deliver(context.project.id, event, webhookData(move))
+    ownershipOf(context.project.id).publish()
     if (move.to === 'closed' || move.to === 'discarded') {
       void stopProcesses(buildFlowId({ id: move.id }), context.project.id).catch((error: unknown) => {
         console.warn(`[spec-state] the processes of Spec ${move.id} could not be stopped:`, error instanceof Error ? error.message : error)

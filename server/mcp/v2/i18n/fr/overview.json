@@ -14,5 +14,6 @@
   "summary.building": "{{count}} en construction",
   "summary.delivered": "{{count}} livrées",
   "summary.project_stopped": ", {{count}} arrêtées",
-  "summary.project_chains": " ; {{count}} chaînes"
+  "summary.project_chains": " ; {{count}} chaînes",
+  "next.cloud": "Trancher ce qui attend dans les profils cloud"
 }

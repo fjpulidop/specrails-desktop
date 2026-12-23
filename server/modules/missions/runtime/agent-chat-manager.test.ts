@@ -293,6 +293,20 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     expect(agentMcpMocks.removeCapabilityFile).toHaveBeenCalledWith(conv.id, expect.any(String))
   })
 
+  it('keeps what the agent says before and after a tool call as two paragraphs, live and saved', async () => {
+    const conv = createAgentConversation(db, { provider: 'claude' })
+    primeTurn([
+      assistantLine('Checking it.'),
+      JSON.stringify({ type: 'assistant', message: { id: 'm2', content: [{ type: 'tool_use', id: 'x', name: 'Read', input: {} }] } }),
+      assistantLine('**Cause:** a missing dependency.'),
+      resultLine({ session_id: 'sess-1' }),
+    ])
+    await mgr.sendMessage(conv.id, 'hi')
+    const said = 'Checking it.\n\n**Cause:** a missing dependency.'
+    expect(broadcastsOfType(broadcast, 'agent_stream').map((message) => message.delta).join('')).toBe(said)
+    expect(listAgentMessages(db, conv.id).find((message) => message.role === 'assistant')?.content).toBe(said)
+  })
+
   it('records a success row with native cost (estimated=0) and broadcasts spending.invalidated for a pinned project', async () => {
     const conv = createAgentConversation(db, { provider: 'claude', pinnedProjectId: 'proj-77' })
     primeTurn([

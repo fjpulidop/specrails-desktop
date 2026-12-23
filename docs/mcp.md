@@ -43,7 +43,7 @@ Code loads the four everyday ones up front (`overview`, `inbox`, `wait`,
 | `specrails_overview` | What needs you, what is being built, spend today; one project's Specs, rails and chains |
 | `specrails_inbox` | What waits for the person (`list`, `open`, `snooze`, `done`, `act` an offer) |
 | `specrails_wait` | Blocks until a Spec, a chain, a mission or a clone changes (`until`), or pages the journal (`events`) |
-| `specrails_projects` | Projects and their repositories: add, clone, select, reorder, samples |
+| `specrails_projects` | Projects and their repositories: add, clone, select, reorder, samples; cloud profiles (`profiles`) |
 | `specrails_specs` | The cards (list, get, search, create, edit, trash, attachments) and, with `record`, the Spec itself |
 | `specrails_missions` | Agent conversations: create, send, queue, cards, attachments, sub-agents, cost |
 | `specrails_insights` | Spend, analytics, subscription usage, provider quotas, what-if pricing, spend limits, machine resources |
@@ -68,6 +68,35 @@ of a project; `limits_set` changes them (through the `budget` settings
 section). While a limit is reached, no Spec is built alone and no chain
 launches: those calls answer `budget_exceeded` with the limit and what the
 person can do, and rails already working wait (`paused-limit`).
+
+**Cloud profiles.** They are switched off by default
+([how to turn them on](internals/configuration.md)); Settings ▸ Profiles only
+appears with them on. A project is only on this computer unless you sign in and
+put it in a cloud profile; its Specs, chains and settings then stay in step
+between your computers, end-to-end encrypted. `specrails_projects(profiles)`
+does with `options.op` everything Settings ▸ Profiles does: `list` (the
+default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
+`leave`, `remove`, `resolve`, `take_over`, `sign_in`, `sign_out`, `confirm`,
+`approve`, `rename_computer`, `remove_computer`, `recovery_create` and
+`recovery_use`. What stays with you:
+
+- **Your own yes.** `approve`, `confirm`, `recovery_create`, `recovery_use`,
+  `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
+  run only when you agree in a dialog of your client, never on the agent's word
+  that you did, whatever `mcp_confirm_in_client` says about the other
+  confirmations. A client that shows no dialogs tells you where to do it in
+  Specrails.
+- **Signing in** is yours: the agent gives you an address to open in the
+  browser of this computer.
+- **Letting a computer in.** Both show letters, and you type the ones you read
+  on the *other* one. The agent is never told the letters of this computer:
+  comparing them is what shows that nobody is in between.
+- **The recovery code** never enters the conversation. It is written to a new
+  private file you name, outside any project or repository, and read from one.
+- **One computer at a time builds a Spec or a chain.** What another one is
+  building says so, with its name, and can only be read here until you have it
+  taken over: that computer stops, and what it had not published stays there.
+- **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**
 
@@ -138,7 +167,9 @@ present (live or alone) governs the agent; see *Confirmations* below.
   see its own conversation's processes.
 - **Limits.** `specrails_missions(update)` cannot change the provider, model,
   effort or pin of a mission from an in-app agent, and the agent cannot change
-  a Spec or its rules through `specrails_specs(record)`.
+  a Spec or its rules through `specrails_specs(record)`. In cloud profiles it reads,
+  syncs, creates, names and shows them; the rest is the person's, and taking a Spec over
+  needs their yes.
 
 ### Resources
 
@@ -153,7 +184,7 @@ Read-only state is also exposed as MCP **resources**:
 
 Clients can `resources/subscribe` to any of them. The app's own events that
 change a resource (a Spec or a chain moving, card changes, the inbox, mission
-activity) send `notifications/resources/updated`, debounced to at most one per
+activity, the cloud profiles) send `notifications/resources/updated`, debounced to at most one per
 resource per second; high-volume stream frames never notify on their own.
 
 ## The four permission tiers

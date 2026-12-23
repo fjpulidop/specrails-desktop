@@ -11,11 +11,14 @@ import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chai
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { chainOfConversation, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
+import { startPlanAutoCheck, stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
+import { intentReaderDeps } from './intent-reader-deps'
+import { withTurn } from './modules/harness/runtime/start-build'
 import { answerMerge, buildEnvOf, mergePortsFor } from './project-router-tickets-build'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
 import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
-import { DEFAULT_WAIT_MS, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { DEFAULT_WAIT_MS, chainJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
@@ -83,18 +86,36 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   })
   // POST /:projectId/spec-chains/:chainId/launch { rules?: { <rule>: value }, engine? }: from here on each Spec starts when
   // the one before it has finished. `rules` are set on every Spec that has not started.
-  router.post('/:projectId/spec-chains/:chainId/launch', (req: Request, res: Response) => {
+  router.post('/:projectId/spec-chains/:chainId/launch', async (req: Request, res: Response) => {
     // Its Specs are built with nobody present: a chain is not launched while a spending limit is used up.
     const spent = ctx(req).dailyBudgetRejection?.()
     if (spent) { res.status(409).json(spent); return }
     try {
       const input = body(req)
       const rules = input.rules && typeof input.rules === 'object' && !Array.isArray(input.rules) ? input.rules as Record<string, unknown> : undefined
-      const launched = launchChainByPerson(envOf(req), chainId(req), { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) })
+      const env = envOf(req), id = chainId(req)
+      loadChain(env, id)
+      const launched = await withTurn(env, { chain: id }, () => launchChainByPerson(env, id, { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) }))
       for (const change of launched.changes) announceSpec(req, change)
       announce(req, launched.chain)
-      res.json({ chain: chainView(envOf(req), launched.chain) })
+      res.json({ chain: chainView(env, launched.chain) })
     } catch (error) { fail(res, error, 'launch') }
+  })
+  // POST /:projectId/spec-chains/:chainId/auto-check: the person has every Intent of the plan settled and saved for them, one
+  // after another. It answers at once and goes on here; `chain.autoCheck` says which one it is on. It never launches the chain.
+  router.post('/:projectId/spec-chains/:chainId/auto-check', (req: Request, res: Response) => {
+    // It reads many Intents with nobody present: not while a spending limit is used up.
+    const spent = ctx(req).dailyBudgetRejection?.()
+    if (spent) { res.status(409).json(spent); return }
+    try {
+      const env = envOf(req)
+      const { chain } = startPlanAutoCheck(env, chainId(req), { readerOf: record => intentReaderDeps(registry.desktopDb, ctx(req).project, record), onStep: change => announceSpec(req, change), onMove: moved => announce(req, moved) })
+      res.status(202).json({ chain: chainView(env, chain) })
+    } catch (error) { fail(res, error, 'auto-check') }
+  })
+  // POST /:projectId/spec-chains/:chainId/auto-check/stop: the person stops it. What it saved or settled stays.
+  router.post('/:projectId/spec-chains/:chainId/auto-check/stop', async (req: Request, res: Response) => {
+    try { const env = envOf(req); res.json({ chain: chainView(env, await stopPlanAutoCheck(env, chainId(req))) }) } catch (error) { fail(res, error, 'stop the auto-check of') }
   })
   // POST /:projectId/spec-chains/:chainId/hold: no further Spec starts until it is launched again.
   // GET /:projectId/spec-chains/:chainId/merge: once every Spec of it finished, whether its pull request can be merged now.
@@ -106,7 +127,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
     try {
       const env = envOf(req), id = chainId(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
       const wait = body(req).waitMs
-      const answer = await startOrJoin(`${ctx(req).project.id}:chain:${id}:merge`, () => mergeChain(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
+      const answer = await startOrJoin(`${chainJobs(ctx(req).project.id, id)}merge`, () => mergeChain(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announceSpec(req, change))
       announce(req, loadChain(env, id))

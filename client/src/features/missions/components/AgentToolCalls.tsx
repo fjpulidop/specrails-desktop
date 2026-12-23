@@ -28,8 +28,8 @@ export const DIFF_COLLAPSED_LINES = 12
 /** Live rows shown before the older ones fold into "N earlier tool calls". */
 const LIVE_VISIBLE_CALLS = 8
 
-const STATUS_STATE: Record<ToolCallStatus, RunState> = { running: 'working', done: 'done', error: 'failed', settled: 'stopped' }
-const STATUS_KEY: Record<ToolCallStatus, string> = { running: 'toolRow.status.running', done: 'toolRow.status.done', error: 'toolRow.status.failed', settled: 'toolRow.status.noResult' }
+const STATUS_STATE: Record<ToolCallStatus, RunState> = { running: 'working', done: 'done', asked: 'needs-input', error: 'failed', settled: 'stopped' }
+const STATUS_KEY: Record<ToolCallStatus, string> = { running: 'toolRow.status.running', done: 'toolRow.status.done', asked: 'toolRow.status.asked', error: 'toolRow.status.failed', settled: 'toolRow.status.noResult' }
 
 const MARKER: Record<ToolDiffLine['type'], string> = { add: '+', delete: '−', context: ' ' }
 const LINE_TONE: Record<ToolDiffLine['type'], string> = { add: 'bg-accent-success/10', delete: 'bg-destructive/10', context: '' }
@@ -227,6 +227,7 @@ export const AgentTurnToolsSummary = memo(function AgentTurnToolsSummary({ calls
         {totals.files > 0 && (
           <span className="shrink-0 tabular-nums"><span className="text-accent-success">+{totals.added}</span> <span className="text-destructive">−{totals.removed}</span></span>
         )}
+        {totals.asked > 0 && <span className="shrink-0">· {t('toolRow.summary.asked', { count: totals.asked })}</span>}
         {totals.errors > 0 && <span className="shrink-0 text-destructive">· {t('toolRow.summary.failed', { count: totals.errors })}</span>}
         {totals.durationMs !== null && totals.durationMs > 0 && <span className="shrink-0 tabular-nums">· {formatToolDuration(totals.durationMs)}</span>}
       </button>

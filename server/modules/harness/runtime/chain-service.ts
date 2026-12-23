@@ -5,10 +5,13 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, activeCriteria, discardSpec, repositoriesToName, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
-import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import { SpecRecordError, activeCriteria, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
+import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
+import { SpecNotFoundError, changeSpec, loadSpec, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
+import { shownAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
+import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
 import { onRail, railStanding, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
@@ -53,6 +56,8 @@ interface ChainMemberView {
    * request's checks are still watched is not done, and the chain does not go on until it is.
    */
   standing?: RailStanding
+  /** How its last Auto Check went, until it is built: the readings it made and how many things it settled of each kind. */
+  autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason']; settled: Partial<Record<AutoCheckChange['kind'], number>> }
 }
 /** A chain as it is shown: itself, how far it is, and each of its Specs. */
 export interface ChainView extends ChainProgress {
@@ -72,7 +77,17 @@ export interface ChainView extends ChainProgress {
   prUrl?: string
   /** Who builds its Specs: the agent the person chose, else the one of the mission that planned it, else the project's. */
   builtBy?: SpecChain['engine']
+  /** The Auto Check of the whole plan: the one that runs, or how the last one ended since Specrails opened. */
+  autoCheck?: PlanAutoCheck
   members: ChainMemberView[]
+}
+
+function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
+  const run = record.state === 'intent' || record.state === 'saved' ? shownAutoCheck(env, record).autoCheck : undefined
+  if (!run) return {}
+  const settled: Partial<Record<AutoCheckChange['kind'], number>> = {}
+  for (const { kind } of run.changes) settled[kind] = (settled[kind] ?? 0) + 1
+  return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}), settled } }
 }
 
 export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
@@ -81,11 +96,12 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
   const branch = entries.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
   const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
+  const autoCheck = planAutoCheckOf(env, chain.id)
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}),
     members: entries.map(({ record, member }) => {
       const criteria = activeCriteria(record)
       const place = chainPlace(chain, members, record.id)
@@ -95,7 +111,7 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
         // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
-        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}),
+        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}), ...memberAutoCheck(env, record),
       }
     }),
   }
@@ -125,14 +141,29 @@ function world(env: BuildEnv): { find: (id: number) => ChainMember | undefined; 
   }
 }
 
+/** A chain about to be changed: refused while another computer builds it. */
+function chainToChange(env: BuildEnv, id: string): SpecChain {
+  refuseElsewhere(env.ownership, { chain: id })
+  return loadChain(env, id)
+}
+/** Forgets a chain, and has the person's other computers told. */
+function forgetChain(env: BuildEnv, id: string): void {
+  deleteSpecChain(env.projectHome, id)
+  env.ownership?.publish()
+}
+
 export function createChain(env: BuildEnv, input: ChainInput): SpecChain {
   const { find, taken } = world(env)
-  return writeSpecChain(env.projectHome, newChain(nextSpecChainId(env.projectHome), input, find, taken, now(env)))
+  const chain = newChain(nextSpecChainId(env.projectHome), input, find, taken, now(env))
+  for (const spec of chain.specs) refuseElsewhere(env.ownership, { spec })
+  return saveChain(env, chain)
 }
 
 export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecChain {
-  const { find, taken } = world(env)
-  return writeSpecChain(env.projectHome, changeChain(loadChain(env, id), input, find, taken, now(env)))
+  const { find, taken } = world(env), before = chainToChange(env, id)
+  const chain = changeChain(before, input, find, taken, now(env))
+  for (const spec of chain.specs) if (!before.specs.includes(spec)) refuseElsewhere(env.ownership, { spec })
+  return saveChain(env, chain)
 }
 
 /**
@@ -142,7 +173,7 @@ export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecC
  */
 export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?: Record<string, unknown>; engine?: unknown } = {}): { chain: SpecChain; changes: SpecChange[] } {
   const at = now(env)
-  let chain = loadChain(env, id)
+  let chain = chainToChange(env, id)
   if (options.engine !== undefined) { const { find, taken } = world(env); chain = changeChain(chain, { engine: options.engine }, find, taken, at) }
   const entries = chainRecords(env, chain)
   const launched = launchChain(chain, entries.map(entry => entry.member), at)
@@ -163,7 +194,7 @@ export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?
   })
   const changes = waiting.filter(({ record }) => moves(record).length > 0)
     .map(({ record }) => changeSpec(env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
-  return { chain: writeSpecChain(env.projectHome, launched), changes }
+  return { chain: saveChain(env, launched), changes }
 }
 
 /** Why the person may not start this saved Spec by itself, when it is part of a chain that keeps another order; null when it may. */
@@ -176,11 +207,11 @@ export function chainStartRefusal(env: BuildEnv, specId: number): string | null 
 export function adoptChainOf(env: BuildEnv, specId: number): SpecChain | undefined {
   const chain = chainOf(env, specId)
   const adopted = chain ? adoptChain(chain, chainRecords(env, chain).map(entry => entry.member), now(env)) : null
-  return adopted ? writeSpecChain(env.projectHome, adopted) : undefined
+  return adopted ? saveChain(env, adopted) : undefined
 }
 
 export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
-  return writeSpecChain(env.projectHome, holdChain(loadChain(env, id), now(env)))
+  return saveChain(env, holdChain(chainToChange(env, id), now(env)))
 }
 
 /**
@@ -188,20 +219,23 @@ export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
  * chain is forgotten, so nothing of it is left on the rails. Refused while one of its Specs is being built: stop it first.
  */
 export function discardChain(env: BuildEnv, id: string): { chain: SpecChain; changes: SpecChange[] } {
-  const chain = loadChain(env, id)
+  const chain = chainToChange(env, id)
   const entries = chainRecords(env, chain)
   const building = entries.filter(entry => entry.record.state === 'building').map(entry => entry.record.id)
   if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(specId => `#${specId}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
-  const changes = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+  const given = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+  // All of them or none: one that another computer has is seen before the first is written.
+  for (const { record } of given) refuseElsewhere(env.ownership, { spec: record.id })
+  const changes = given
     .map(entry => changeSpec(env, entry.record.id, (current, at) => discardSpec(current, at)))
-  deleteSpecChain(env.projectHome, id)
+  forgetChain(env, id)
   return { chain, changes }
 }
 
 /** Forgets the chain. Its Specs stay as they are, each on its own from here on. */
 export function dissolveChain(env: BuildEnv, id: string): SpecChain {
-  const chain = loadChain(env, id)
+  const chain = chainToChange(env, id)
   if (chain.state === 'running') throw new SpecChainError('invalid-state', 'This chain is running: hold it before dissolving it')
-  deleteSpecChain(env.projectHome, id)
+  forgetChain(env, id)
   return chain
 }

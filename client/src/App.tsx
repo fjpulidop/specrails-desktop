@@ -58,6 +58,8 @@ const ReportProblemDialog = lazy(() => import('./features/diagnostics/components
 import { ProjectLayout } from './components/ProjectLayout'
 import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
 import { WelcomeScreen } from './components/WelcomeScreen'
+import { ProfileEmptyScreen } from './features/cloud-profiles/components/ProfileEmptyScreen'
+import { useShownProjects } from './features/cloud-profiles/hooks/useShownProjects'
 import { useMountOnOpen } from './hooks/useMountOnOpen'
 import { GuidedTour } from './features/onboarding/components/GuidedTour'
 import { SampleGuide } from './features/onboarding/components/SampleGuide'
@@ -253,6 +255,7 @@ export function useProjectRouteMemory(activeProjectId: string | null) {
 function DesktopApp() {
   const { t } = useTranslation('common')
   const { projects, activeProjectId, isLoading, isSwitchingProject, setActiveProjectId, refreshProjects } = useDesktop()
+  const { projects: shownProjects } = useShownProjects()
   const { cycleLeftMode, cycleRightMode } = useSidebarPin()
   const navigate = useNavigate()
   const location = useLocation()
@@ -422,7 +425,7 @@ function DesktopApp() {
     onToggleRightSidebar: cycleRightMode,
     onToggleInbox: inbox?.toggleInbox,
     onSwitchProject: (index) => {
-      const project = projects[index - 1]
+      const project = shownProjects[index - 1]
       if (project) setActiveProjectId(project.id)
     },
     onSwitchProjectPage: (index) => {
@@ -601,7 +604,7 @@ function DesktopApp() {
                 <Route path="/plugins" element={<PluginsPage />} />
                 {/* Project routes */}
                 {projects.length === 0 ? (
-                  <Route path="*" element={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />
+                  <Route path="*" element={<ProfileEmptyScreen otherwise={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />} />
                 ) : activeProject ? (
                   <Route element={
                     <ProjectErrorBoundary key={activeProject.id} projectName={activeProject.name}>
@@ -615,7 +618,7 @@ function DesktopApp() {
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
                 ) : (
-                  <Route path="*" element={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />
+                  <Route path="*" element={<ProfileEmptyScreen otherwise={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />} />
                 )}
               </Routes>
             </Suspense>

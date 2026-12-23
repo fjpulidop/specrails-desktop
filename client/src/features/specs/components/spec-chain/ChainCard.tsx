@@ -4,7 +4,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, ExternalLink, GitBranch, Loader2, Pause, Play, Unlink } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, GitBranch, Loader2, Pause, Play, Square, Unlink, WandSparkles } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { OverflowActions, type OverflowActionItem } from '../../../../components/ui/overflow-actions'
@@ -12,6 +12,8 @@ import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill
 import { requestOpenMission } from '../../../../lib/mission-events'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
+import { BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { useChainBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, specRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { useSpecAction } from '../spec-panel/spec-actions'
@@ -20,6 +22,8 @@ import { stateLabel, standingLabel, stopWords } from '../spec-panel/spec-words'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 import { MergeRow } from '../spec-merge/MergeRow'
 
+/** What Auto Check settled in each Spec, in the words of its report. */
+const SETTLED = ['reworded', 'added', 'delegated'] as const
 /** Work on it began at some point: it keeps its place in the chain. */
 const started = (member: ChainMember): boolean => member.state === 'building' || member.state === 'stopped' || member.state === 'delivered' || member.state === 'closed'
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
@@ -41,6 +45,8 @@ interface ChainCardProps {
 export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, rails, className }: ChainCardProps) {
   const { t } = useTranslation('specPanel')
   const { busy, run } = useSpecAction()
+  // Another computer builds it: nothing of it is changed from here.
+  const elsewhere = useChainBuiltElsewhere(projectId, chain.id)
   const [launching, setLaunching] = useState(false)
   const [confirm, setConfirm] = useState<'dissolve' | 'rename' | 'discard' | null>(null)
   // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
@@ -48,6 +54,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const [name, setName] = useState(chain.name)
   const order = chain.members.map((member) => member.id)
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
+  const walk = chain.autoCheck, walking = walk?.state === 'running'
+  const walked = walking ? chain.members.find((member) => member.id === walk.current) : undefined
   const stopped = chain.standing === 'stopped' ? chain.members.find((member) => member.id === chain.current) : undefined
 
   const reorder = (specs: number[]): void => { void run('order', () => specApi.changeChain(projectId, chain.id, { specs })) }
@@ -75,6 +83,18 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
         <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{chain.state === 'draft' ? t('chain.count', { count: chain.total }) : t('chain.progress', { done: chain.done, total: chain.total })}</span>
         {chain.prUrl && <button type="button" onClick={() => void openExternalUrl(chain.prUrl!)} data-testid="chain-pr" className={cn(QUIET, 'text-foreground')}><ExternalLink className="h-3 w-3" aria-hidden />{t('chain.pullRequest')}</button>}
+        {!elsewhere && <>
+        {/* One Intent has its own button: this one is for a plan with several to go through. */}
+        {chain.state === 'draft' && !walking && unsaved > 1 && (
+          <Button type="button" variant="outline" size="sm" disabled={busy !== null} title={t('chain.autoCheck.explain')} data-testid="chain-auto-check" onClick={() => void run('auto-check', () => specApi.autoCheckChain(projectId, chain.id))}>
+            {busy === 'auto-check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <WandSparkles className="mr-1.5 h-3 w-3" aria-hidden />}{t('chain.autoCheck.start', { count: unsaved })}
+          </Button>
+        )}
+        {walking && (
+          <Button type="button" variant="outline" size="sm" disabled={busy === 'stop-auto-check'} data-testid="chain-auto-check-stop" onClick={() => void run('stop-auto-check', () => specApi.stopAutoCheckChain(projectId, chain.id))}>
+            <Square className="mr-1.5 h-3 w-3" aria-hidden />{t('autoCheck.stop')}
+          </Button>
+        )}
         {chain.state === 'draft' && (
           <Button type="button" size="sm" disabled={busy !== null || chain.standing !== 'ready'} data-testid="chain-launch" onClick={() => setLaunching(true)}><Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('chain.launch')}</Button>
         )}
@@ -93,7 +113,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           </Button>
         )}
         {chain.state !== 'done' && chain.standing !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
+        </>}
       </header>
+      {elsewhere && <BuiltElsewhereNote build={elsewhere} className="px-3 pb-1.5" />}
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
@@ -104,14 +126,24 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           {chain.branch && <span className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{chain.branch}</span></span>}
         </p>
       )}
+      {walk && chain.state === 'draft' && (
+        <p role="status" className="flex min-w-0 items-baseline gap-1.5 px-3 pb-1.5 text-body text-foreground" data-testid="chain-auto-check-status" data-state={walk.state}>
+          {walking ? <Loader2 className="h-3 w-3 shrink-0 animate-spin self-center text-muted-foreground" aria-hidden /> : <WandSparkles className="h-3 w-3 shrink-0 self-center text-muted-foreground" aria-hidden />}
+          <span className="min-w-0 break-words">
+            {walking
+              ? [t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total }), walk.current !== undefined ? `#${walk.current}` : '', walked?.autoCheck?.state === 'running' ? t('chain.autoCheck.pass', { pass: Math.max(1, walked.autoCheck.pass), max: walked.autoCheck.maxPasses }) : ''].filter(Boolean).join(' · ')
+              : `${t(`chain.autoCheck.end.${walk.state}`)}${unsaved > 0 ? ` ${t('chain.autoCheck.left', { count: unsaved, specs: chain.members.filter((member) => member.state === 'intent').map((member) => `#${member.id}`).join(', ') })}` : ''}`}
+          </span>
+        </p>
+      )}
       {/* Every Spec finished: the pull request they share is the person's to merge, once GitHub lets it in. */}
-      {chain.standing === 'done' && chain.prUrl && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
+      {chain.standing === 'done' && chain.prUrl && !elsewhere && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
       {chain.members.length === 0 ? <p className="px-3 pb-2 text-caption text-muted-foreground">{t('chain.empty')}</p> : (
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {
             const stop = member.stop ? stopWords(t, member.stop) : null
             const rail = rails?.get(member.id)
-            const fixed = started(member) || chain.state === 'done'
+            const fixed = started(member) || chain.state === 'done' || !!elsewhere
             // Only what has not started moves, and never above what has.
             const canUp = !fixed && index > 0 && !started(chain.members[index - 1]!)
             const canDown = !fixed && index < chain.members.length - 1
@@ -136,6 +168,11 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                     {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
                     {rail && member.waitsFor === undefined ? <RailFacts rail={rail} lineBelow /> : <>
                       {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
+                      {chain.state === 'draft' && member.autoCheck && member.autoCheck.state !== 'running' && (
+                        <span className="min-w-0 break-words" data-testid="chain-member-auto-check">
+                          {[t('autoCheck.passes', { count: member.autoCheck.pass }), ...(member.state === 'intent' && (member.autoCheck.state === 'needs-you' || member.autoCheck.state === 'failed') ? [t('chain.autoCheck.needsYou')] : []), ...SETTLED.flatMap((kind) => member.autoCheck!.settled[kind] ? [t(`autoCheck.count.${kind}`, { count: member.autoCheck!.settled[kind] })] : [])].join(' · ')}
+                        </span>
+                      )}
                       {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
                     </>}
                   </span>

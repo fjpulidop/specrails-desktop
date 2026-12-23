@@ -51,7 +51,9 @@
   "model": {
     "label": "Modello",
     "loading": "Caricamento modelli…",
-    "unavailable": "Modelli non disponibili"
+    "unavailable": "Modelli non disponibili",
+    "main": "Principali",
+    "archived": "Archiviati"
   },
   "history": {
     "hint": "Cronologia prompt — scrivi per modificare, ↑↓ per navigare"
@@ -1011,6 +1013,7 @@
       "running": "In corso",
       "done": "Fatto",
       "failed": "Non riuscito",
+      "asked": "Ha chiesto il tuo consenso",
       "noResult": "Nessun risultato segnalato"
     },
     "mcp": "MCP",
@@ -1028,6 +1031,8 @@
       "tools_other": "Usati {{count}} strumenti",
       "files_one": "modificato {{count}} file",
       "files_other": "modificati {{count}} file",
+      "asked_one": "{{count}} ha chiesto il tuo consenso",
+      "asked_other": "{{count}} hanno chiesto il tuo consenso",
       "failed_one": "{{count}} non riuscito",
       "failed_other": "{{count}} non riusciti"
     },

@@ -328,6 +328,10 @@
         "projectSessionRenewal": {
           "label": "在计划步骤时开启新会话（项目）",
           "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目, 暂停, 恢复"
+        },
+        "cloudProfiles": {
+          "label": "云端配置档",
+          "keywords": "配置档, 云端, 账户, 登录, github, 电脑, 恢复码, 同步, 共享, sync"
         }
       }
     }

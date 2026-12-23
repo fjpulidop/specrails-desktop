@@ -14,6 +14,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
+- [cloud-profiles](../cloud-profiles/README.md)
 - [integrations](../integrations/README.md)
 - [rails](../rails/README.md)
 - [settings](../settings/README.md)
@@ -46,7 +47,7 @@ split by [DashboardSplitter](components/DashboardSplitter.tsx) (width per projec
   launched from its own panel or as part of a chain.
 - [useSpecDetailPlace](hooks/useSpecDetailPlace.ts) and [BoardSpecDetailModal](components/BoardSpecDetailModal.tsx):
   the spec modal as the `?spec=<id>` place; the page claims the modal host (`claimSpecHost`).
-- [useBoardPalette](hooks/useBoardPalette.ts): the `board` ⌘K surface (status moves through the same handlers).
+- [useBoardPalette](hooks/useBoardPalette.ts): the `board` ⌘K surface (status moves through the same handlers), without the Specs another computer builds.
 
 A rail row opens the Spec's conversation; one without a conversation opens the spec modal. Keep new board
 behaviour in the hook that owns that state instead of growing the page.

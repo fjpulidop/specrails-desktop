@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpecChainError } from '../../specs/domain/spec-chain'
 import { acceptCriteria, applyReaderPass, saveSpec } from '../../specs/domain/spec-record'
 import { changeSpec, intentOfConversation, loadSpec } from '../../specs/runtime/spec-records'
+import { readStore } from '../../specs/runtime/ticket-store'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { chainOfConversation, chainViews, launchChainByPerson, loadChain } from './chain-service'
 import { draftPlanOf, presentPlanStep } from './plan-service'
@@ -87,5 +89,19 @@ describe('a plan: one conversation, several Intents in order', () => {
     // Whoever shows the conversation's plan is shown the one being put together or built, not the oldest.
     expect(chainOfConversation(env, 'conv-1')?.id).toBe('K2')
     expect(loadSpec(env, first.record.id).record.state).toBe('saved')
+  })
+  it('leaves no card behind when another computer has the plan, or the Intent it would start from', () => {
+    const ownership = new FakeOwnership()
+    const first = presentPlanStep(env, 'conv-1', 1, intent('Export'), 'agent')
+    env.ownership = ownership
+    const cards = (): number => Object.keys(readStore(env.ticketStorePath).tickets).length
+    ownership.away.set(`#${first.record.id}`, 'MacBook')
+    expect(() => presentPlanStep(env, 'conv-1', 2, intent('Import'), 'agent')).toThrow('is being built on MacBook')
+    expect(cards()).toBe(1)
+    ownership.away.clear()
+    presentPlanStep(env, 'conv-1', 2, intent('Import'), 'agent')
+    ownership.away.set('K1', 'MacBook')
+    expect(() => presentPlanStep(env, 'conv-1', 3, intent('Reports'), 'agent')).toThrow('Chain K1 is being built on MacBook')
+    expect(cards()).toBe(2)
   })
 })

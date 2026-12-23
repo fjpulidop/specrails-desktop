@@ -13,7 +13,8 @@ import { untrusted, neutralize } from '../core/untrusted'
 import { approxTokens } from '../core/size-guard'
 import { shortHash } from '../core/canonical'
 import type { DecisionStateInput, OfferDraft } from '../core/decision-state'
-import { projectStopped } from '../core/decision-sources'
+import { projectElsewhere, projectStopped } from '../core/decision-sources'
+import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
 import { apiCall } from '../../tools/types'
 import { loadOrGenerateToken } from '../../../auth'
 import type { ProjectRow } from '../../../desktop-db'
@@ -112,6 +113,16 @@ function attachmentTarget(ctx: V2CallContext, args: Row): { row: ProjectRow; spe
 
 const attachmentRef = (row: ProjectRow, specId: number, id: string) => formatRef('attachment', `${specId}:${id}`, row.slug)
 
+const cloudProject = async (ctx: V2CallContext, row: ProjectRow): Promise<CloudProject> => (await cloudOf(ctx)).project(row.id)
+/** The name of the other computer, wherever a state says it. */
+const ELSEWHERE_STATE = ['/state/hold/reason', '/state/offers/*/effect'] as const
+
+/** The state a write answers with. */
+const freshState = async (ctx: V2CallContext, row: ProjectRow, ticket: Row, id: number) => {
+  const [spec, cloud] = await Promise.all([readSpecSummary(ctx, row, id), cloudProject(ctx, row)])
+  return ctx.v2.state(projectSpecState(row, ticket, spec, cloud.spec(id)))
+}
+
 async function readTicket(ctx: V2CallContext, row: ProjectRow, id: number): Promise<Row> {
   return asRecord(asRecord(await apiCall(ctx, 'GET', `${base(row)}/tickets/${id}`)).ticket)
 }
@@ -181,14 +192,16 @@ function fitting(items: readonly unknown[], budget: number): number {
  * discarded; a delivered one is closed; a discarded one restored. Every offer
  * is a `record` call, where the harness's rules apply again. A card with no
  * record yet reads as an Intent; without a summary it falls back to the board.
+ * One that another computer has (`there`) offers none of it: only taking it over.
  */
-export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null): DecisionStateInput {
+export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null, there: Elsewhere | null = null): DecisionStateInput {
   const ref = specRef(row, ticket.id as number)
   const summary = spec?.summary ?? {}
   const state = typeof summary.state === 'string' ? summary.state : null
   const record = (op?: string, extra: Row = {}): OfferDraft['call'] => ({ tool: 'specrails_specs', args: { action: 'record', ref, ...(op ? { options: { op, ...extra } } : {}) } })
   const open: OfferDraft = { id: 'open', labelKey: 'core.offer.spec.open', call: record() }
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length }
+  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length, ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
+  if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
   if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open], recommended: 'open', versionFacts }
   const stop = asRecord(summary.stop)
   if (state === 'stopped' && typeof stop.rule === 'string') {
@@ -199,8 +212,10 @@ export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: 
   let recommended: string | null = null
   switch (state) {
     case 'intent':
+      if (asRecord(summary.autoCheck).state === 'running') { offers.push({ id: 'stop_auto_check', labelKey: 'specs.offer.stop_auto_check', call: record('stop_auto_check') }); break }
       offers.push({ id: 'check', labelKey: 'specs.offer.check', call: record('check') })
       if (!asArray(summary.missing).length) { offers.push({ id: 'save', labelKey: 'specs.offer.save', call: record('save') }); recommended = 'save' } else recommended = 'check'
+      offers.push({ id: 'auto_check', labelKey: 'specs.offer.auto_check', call: record('auto_check') })
       break
     case 'saved':
       offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record('start', { mode: 'alone' }) })
@@ -273,8 +288,8 @@ async function listSpecs(ctx: V2CallContext, args: Row): Promise<unknown> {
   qs.set('offset', String(offset))
   const response = asRecord(await apiCall(ctx, 'GET', `${base(row)}/tickets?${qs.toString()}`))
   const tickets = asArray(response.tickets).map(asRecord)
-  const detail = ctx.v2.view === 'detail'
-  const all = tickets.map((ticket) => listItem(row, ticket, detail))
+  const detail = ctx.v2.view === 'detail', cloud = await cloudProject(ctx, row)
+  const all = tickets.map((ticket) => ({ ...listItem(row, ticket, detail), ...elsewhereHold(ctx, cloud.spec(Number(ticket.id))) }))
   const kept = fitting(all, detail ? DETAIL_BUDGET_TOKENS : LIST_BUDGET_TOKENS)
   const items = all.slice(0, kept)
   const matched = typeof response.matched === 'number' ? response.matched : items.length
@@ -285,12 +300,12 @@ async function listSpecs(ctx: V2CallContext, args: Row): Promise<unknown> {
   const summary = matched === 0
     ? ctx.v2.t(query || Object.keys(filter).length ? 'specs.summary.list_none' : 'specs.summary.list_empty', { project: row.name })
     : ctx.v2.t('specs.summary.list', { shown: items.length, from: offset + 1, matched, total: response.total as number, counts: countText || '-' })
-  return result({ items, ...(countText ? { statusCounts: counts } : {}) }, {
+  return result({ items, ...(countText ? { statusCounts: counts } : {}), ...profileField(cloud.profile) }, {
     summary,
     page: { cursor: more ? encodeCursor({ offset: end, path: '/items', key }) : null, total: matched, truncated: more },
     pageBase: { offset, key },
     ...(response.cursorStale === true ? { warnings: [ctx.v2.t('specs.warning.cursor_stale')] } : {}),
-    untrusted: untrusted('/data/items/*/title', '/data/items/*/summary'),
+    untrusted: untrusted('/data/items/*/title', '/data/items/*/summary', ...cloudPointers(cloud, '/data/items/*/hold/reason')),
   })
 }
 
@@ -315,9 +330,9 @@ async function searchSpecs(ctx: V2CallContext, args: Row): Promise<unknown> {
 
 async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { row, id, ref } = specTarget(ctx, args)
-  const [ticket, spec] = await Promise.all([readTicket(ctx, row, id), readSpecSummary(ctx, row, id)])
-  const description = textOf(ticket.description)
-  const state = ctx.v2.state(projectSpecState(row, ticket, spec))
+  const [ticket, spec, cloud] = await Promise.all([readTicket(ctx, row, id), readSpecSummary(ctx, row, id), cloudProject(ctx, row)])
+  const description = textOf(ticket.description), there = cloud.spec(id)
+  const state = ctx.v2.state(projectSpecState(row, ticket, spec, there))
   const criteria = criteriaOf(description)
   const sections = resolveFields(args, DETAIL_SECTIONS)
   const detail = ctx.v2.view === 'detail' || sections.length > 0
@@ -334,8 +349,9 @@ async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(asArray(ticket.nonGoals).length ? { nonGoals: ticket.nonGoals } : {}),
     source: sourceName(ticket),
     created: minute(ticket.created_at),
+    ...profileField(cloud.profile),
   }
-  const untrustedPaths = ['/data/title', '/data/summary', '/data/excerpt', '/data/body', '/data/criteria', '/data/intent', '/data/nonGoals', '/data/spec/title', '/data/spec/stop/reason']
+  const untrustedPaths = [...cloudPointers(cloud, ...(there ? ELSEWHERE_STATE : [])), '/data/title', '/data/summary', '/data/excerpt', '/data/body', '/data/criteria', '/data/intent', '/data/nonGoals', '/data/spec/title', '/data/spec/stop/reason']
   const section = async (name: string, read: () => Promise<unknown>) => {
     try { data[name] = await read() } catch (err) { warnings.push(ctx.v2.t('specs.warning.section_failed', { section: name, error: err instanceof Error ? clip(err.message, 160) : String(err) })) }
   }
@@ -405,7 +421,7 @@ async function updateSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
     previous[field === 'description' ? 'body' : field === 'short_summary' ? 'summary' : field] = before[field] ?? null
   }
   if (bulkPatch.addLabels || bulkPatch.removeLabels) previous.labels = before.labels
-  const state = ctx.v2.state(projectSpecState(row, ticket, await readSpecSummary(ctx, row, id)))
+  const state = await freshState(ctx, row, ticket, id)
   return result({ ...listItem(row, ticket, true), undo: { tool: 'specrails_specs', args: { action: 'update', ref, patch: previous } } }, {
     summary: ctx.v2.t('specs.summary.updated', { ref, status: state.label }),
     refs: { spec: ref },
@@ -516,7 +532,7 @@ async function createSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
   }))
   const ticket = asRecord(response.ticket)
   const ref = specRef(row, ticket.id as number)
-  const state = ctx.v2.state(projectSpecState(row, ticket, await readSpecSummary(ctx, row, ticket.id as number)))
+  const state = await freshState(ctx, row, ticket, ticket.id as number)
   return result(listItem(row, ticket, true), { summary: ctx.v2.t('specs.summary.created', { ref }), refs: { spec: ref }, state, untrusted: untrusted('/data/title', '/data/summary') })
 }
 
@@ -676,7 +692,7 @@ export const specsTool = defineTool({
         const response = asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/${id}/restore`))
         const ticket = asRecord(response.ticket)
         return result(listItem(row, ticket, true), writeSummary(ctx, response.alreadyLive ? 'specs.summary.restore_live' : 'specs.summary.restored', { ref },
-          { refs: { spec: ref }, state: ctx.v2.state(projectSpecState(row, ticket, await readSpecSummary(ctx, row, id))), untrusted: untrusted('/data/title', '/data/summary') }))
+          { refs: { spec: ref }, state: await freshState(ctx, row, ticket, id), untrusted: untrusted('/data/title', '/data/summary') }))
       },
     },
     trash: { tier: 'read', handler: trashList, doc: 'Recently deleted specs (newest first, paged) and their purge dates.' },

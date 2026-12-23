@@ -51,7 +51,9 @@
   "model": {
     "label": "Modelo",
     "loading": "Cargando modelos…",
-    "unavailable": "Modelos no disponibles"
+    "unavailable": "Modelos no disponibles",
+    "main": "Principales",
+    "archived": "Archivados"
   },
   "history": {
     "hint": "Explorando historial de prompts — escribe para editar, ↑↓ para navegar"
@@ -1011,6 +1013,7 @@
       "running": "En curso",
       "done": "Hecho",
       "failed": "Falló",
+      "asked": "Pidió tu permiso",
       "noResult": "Sin resultado informado"
     },
     "mcp": "MCP",
@@ -1028,6 +1031,8 @@
       "tools_other": "Usó {{count}} herramientas",
       "files_one": "editó {{count}} archivo",
       "files_other": "editó {{count}} archivos",
+      "asked_one": "{{count}} pidió tu permiso",
+      "asked_other": "{{count}} pidieron tu permiso",
       "failed_one": "{{count}} falló",
       "failed_other": "{{count}} fallaron"
     },

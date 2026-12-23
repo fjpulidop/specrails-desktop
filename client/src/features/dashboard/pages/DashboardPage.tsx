@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const dnd = useBoardDnd({ tickets, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, updateTicket, resetSortAfterManualReorder })
 
   // ⌘K "Move spec…": the same status move the cards make.
-  useBoardPalette({ tickets, jiraConnected: jira.connected, updateTicketStatus })
+  useBoardPalette({ projectId: activeProjectId, tickets, jiraConnected: jira.connected, updateTicketStatus })
 
   const dashboardContainerRef = useRef<HTMLDivElement | null>(null)
 
@@ -86,7 +86,10 @@ export default function DashboardPage() {
             onRetry={() => { void refetch() }}
             onTicketClick={setDetailTicket}
             onTicketDelete={(id) => {
-              const attemptDelete = (): void => { void Promise.resolve(deleteTicket(id)).then((ok) => { if (!ok) notifyError(t('errors.deleteFailed'), { retry: attemptDelete }) }) }
+              const attemptDelete = (): void => {
+                let refused = false
+                void Promise.resolve(deleteTicket(id, { refused: () => { refused = true } })).then((ok) => { if (!ok && !refused) notifyError(t('errors.deleteFailed'), { retry: attemptDelete }) })
+              }
               attemptDelete()
             }}
             onTicketStatusChange={(id, status) => { void updateTicketStatus(id, status) }}

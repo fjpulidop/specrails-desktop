@@ -363,9 +363,10 @@ describe('spec domain projections', () => {
   const offers = (summary: Record<string, unknown>) => projectSpecState(row, ticket(), spec(summary)).offers.map((o) => o.id)
 
   it('offers what each state of the Spec allows, validated against the catalog', () => {
-    expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'open'])
+    expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'auto_check', 'open'])
+    expect(offers({ state: 'intent', missing: [], autoCheck: { state: 'running' } })).toEqual(['stop_auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
-    expect(offers({ state: 'intent', missing: [] })).toEqual(['check', 'save', 'open'])
+    expect(offers({ state: 'intent', missing: [] })).toEqual(['check', 'save', 'auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: [] })).recommended).toBe('save')
     expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])

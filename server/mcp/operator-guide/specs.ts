@@ -41,7 +41,8 @@ make it concrete; you cannot change it, and there is no checkout yet.
    them, \`input.plan\` (a short name for the whole). The steps become a chain
    (topic \`chains\`). Do not split what fits in one Spec.
 8. **Saving** the Intent as a Spec, and starting its build, is the person's
-   act. Never build before that.
+   act. So is **Auto Check** in the Spec's panel, which settles every reading
+   for them and saves; an edit of yours while it runs stops it. Never build before that.
 
 Write the Intent in the person's language.
 `

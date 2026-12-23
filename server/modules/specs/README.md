@@ -54,6 +54,11 @@ live in [`../harness/`](../harness/): a model that sees nothing but the Intent m
 what cannot be observed, what no criterion covers and what it would have to guess.
 It reads everything once; afterwards only what changed.
 
+With `POST /tickets/:id/record/auto-check` the person has all of it settled for them
+([`domain/auto-check.ts`](domain/auto-check.ts)): criteria accepted, questions left to
+the agent, suggestions taken as written, read again while a wording is new, at most
+four times. `autoCheck` in the record keeps the count and every change it made.
+
 ### Chains
 
 [`domain/spec-chain.ts`](domain/spec-chain.ts) is pure: several saved Specs in order,

@@ -110,14 +110,14 @@ export const providersTool = defineTool({
     models: {
       tier: 'read',
       required: ['provider'],
-      doc: 'Models with their efforts and the built-in default model.',
+      doc: 'Models with their efforts and the built-in default model (archived: older versions).',
       handler: async (ctx, args) => {
         const id = String(args.provider)
         const catalog = await modelCatalog(ctx)
         const entry = catalog.find((c) => c.id === id)
         if (!entry) throw new V2ToolError('not_found', ctx.v2.t('providers.error.unknown_provider', { provider: id, providers: catalog.map((c) => c.id).join(', ') }))
         const efforts = rec(entry.effortsByModel)
-        const models = (Array.isArray(entry.models) ? entry.models as Values[] : []).map((m) => ({ value: m.value, label: m.label, ...(m.default ? { default: true } : {}), efforts: efforts[String(m.value)] ?? [] }))
+        const models = (Array.isArray(entry.models) ? entry.models as Values[] : []).map((m) => ({ value: m.value, label: m.label, ...(m.default ? { default: true } : {}), ...(m.archived ? { archived: true } : {}), efforts: efforts[String(m.value)] ?? [] }))
         const detail = ctx.v2.view === 'detail'
         return result({
           provider: id, name: entry.displayName ?? id, defaultModel: entry.defaultModel ?? null, supportsEffort: entry.supportsEffort === true,

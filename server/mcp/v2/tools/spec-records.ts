@@ -7,7 +7,7 @@
  * mission reaches a Spec through its own tools; it can read through these, and
  * every write is refused for it: above all the rules, which it must never set.
  */
-import { V2ToolError, result } from '../core/envelope'
+import { V2ToolError, result, type ResultMeta } from '../core/envelope'
 import { api } from '../core/loopback'
 import { asRecord, type Row } from '../core/text'
 import { optionsOf } from '../core/views'
@@ -17,6 +17,11 @@ import { formatRef, type Ref } from '../core/refs'
 import { shortHash } from '../core/canonical'
 import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
+import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
+import { projectElsewhere } from '../core/decision-sources'
+import { isOwnershipRefusal } from '../core/ownership-refusals'
+import { statusFromChain, statusFromSpecState } from '../core/status-map'
+import { untrusted } from '../core/untrusted'
 
 type Target = (ctx: V2CallContext, args: Row) => { row: ProjectRow; id: number; ref: Ref }
 const base = (row: ProjectRow): string => `/projects/${encodeURIComponent(row.id)}`
@@ -31,6 +36,13 @@ function personOnly(ctx: V2CallContext): void {
 function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed') {
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
   return result({ ref, record: body.record, persisted: body.persisted === true, summary, rules: body.rules, changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}) }, { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref } })
+}
+
+const cloudProject = async (ctx: V2CallContext, row: ProjectRow): Promise<CloudProject> => (await cloudOf(ctx)).project(row.id)
+/** A Spec another computer has carries its decision state: why it can only be read here, and taking it over. */
+function stateElsewhere(ctx: V2CallContext, ref: Ref, state: unknown, there: Elsewhere | null): Pick<ResultMeta, 'state'> {
+  if (!there) return {}
+  return { state: ctx.v2.state({ ...projectElsewhere(ref, statusFromSpecState(String(state ?? '')), there), versionFacts: { e: there.id, s: state ?? null } }) }
 }
 
 type Operation = { path: (args: Row) => string; method: 'POST' | 'PUT' | 'GET'; body: (args: Row) => unknown; /** `build`: the routes of building and delivering; they answer with their own shape. */ area?: 'build'; /** Anyone may ask, the agent of a mission included. */ open?: true }
@@ -66,6 +78,8 @@ export function specRecordActions(target: Target) {
     // The repositories the Spec is built in, by name or id: the person corrects what the agent found, before the work starts.
     repositories: { path: () => 'repositories', method: 'PUT', body: args => ({ repositories: optionsOf(args).repositories }) },
     check: { path: () => 'check', method: 'POST', body: () => ({}) },
+    auto_check: { path: () => 'auto-check', method: 'POST', body: () => ({}) },
+    stop_auto_check: { path: () => 'auto-check/stop', method: 'POST', body: () => ({}) },
     save: { path: () => 'save', method: 'POST', body: () => ({}) },
     discard: { path: () => 'discard', method: 'POST', body: () => ({}) },
     restore: { path: () => 'restore', method: 'POST', body: () => ({}) },
@@ -85,20 +99,23 @@ export function specRecordActions(target: Target) {
   const read = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     if (args.ref === undefined) return projectRules(ctx, args, false)
     const { row, id, ref } = target(ctx, args)
-    return view(ctx, ref, await api(ctx, 'GET', `${base(row)}/tickets/${id}/record`), 'specs.summary.record')
+    const [body, cloud] = await Promise.all([api(ctx, 'GET', `${base(row)}/tickets/${id}/record`), cloudProject(ctx, row)])
+    const shown = view(ctx, ref, body, 'specs.summary.record')
+    // What it says may have been written on another computer, not in front of this person.
+    return { ...shown, data: { ...shown.data, ...profileField(cloud.profile) }, untrusted: untrusted(...cloudPointers(cloud, '/data/record', '/data/summary/title', '/data/marks', '/state/hold/reason', '/state/offers/*/effect')), ...stateElsewhere(ctx, ref, asRecord(body.record).state, cloud.spec(id)) }
   }
   /** The Specs of the project that are being built with nobody present, one row each. Anyone may ask. */
   const rails = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     const row = ctx.v2.project(args)
-    const body = await api(ctx, 'GET', `${base(row)}/spec-rails`)
+    const [body, cloud] = await Promise.all([api(ctx, 'GET', `${base(row)}/spec-rails`), cloudProject(ctx, row)])
     const rows = Array.isArray(body.rails) ? body.rails as Row[] : []
     // While a spending limit of the project or the app is used up, no rail works: the app's own sentence says which.
     const limitSpent = typeof body.limitSpent === 'string' && body.limitSpent ? body.limitSpent : undefined
-    return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}) }, { summary: counted(ctx, 'specs.summary.rails', row, rows.length), ...(limitSpent ? { warnings: [limitSpent] } : {}) })
+    return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug), ...elsewhereHold(ctx, cloud.spec(Number(item.id))) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.rails', row, rows.length), ...(limitSpent ? { warnings: [limitSpent] } : {}), untrusted: untrusted(...cloudPointers(cloud, '/data/rails/*/title', '/data/rails/*/hold/reason')) })
   }
   /** One summary per Spec of the project that has a record; with options.conversation, only the Spec that mission is about. Anyone may ask. */
   const summaries = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
-    const row = ctx.v2.project(args)
+    const row = ctx.v2.project(args), cloud = await cloudProject(ctx, row)
     const conversation = optionsOf(args).conversation
     let rows: Row[]
     if (typeof conversation === 'string' && conversation) {
@@ -111,7 +128,7 @@ export function specRecordActions(target: Target) {
       const body = await api(ctx, 'GET', `${base(row)}/spec-records`)
       rows = Array.isArray(body.records) ? body.records as Row[] : []
     }
-    return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })) }, { summary: counted(ctx, 'specs.summary.records', row, rows.length) })
+    return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug), ...elsewhereHold(ctx, cloud.spec(Number(item.id))) })), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.records', row, rows.length), untrusted: untrusted(...cloudPointers(cloud, '/data/records/*/title', '/data/records/*/hold/reason')) })
   }
   // Chains: several saved Specs in order, launched at once and built one after another on one branch.
   /** `options.specs` as numbers: a spec ref (`spec:proj/7`, `#7`) or the number itself. */
@@ -129,7 +146,14 @@ export function specRecordActions(target: Target) {
     const rows = typeof conversation === 'string' && conversation
       ? [(await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/plan`)).chain].filter(Boolean) as Row[]
       : ((await api(ctx, 'GET', `${base(row)}/spec-chains`)).chains as Row[] | undefined) ?? []
-    return result({ chains: rows.map(chain => chainRow(row, chain)) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length) })
+    const cloud = await (await cloudOf(ctx)).project(row.id, conversation ? undefined : rows)
+    // A chain another computer has can only be taken over: its row carries that decision.
+    const elsewhere = (chain: Row): Row => {
+      const there = cloud.chain(String(chain.id))
+      if (!there) return {}
+      return { state: ctx.v2.state({ ...projectElsewhere(formatRef('chain', String(chain.id), row.slug), statusFromChain(String(chain.standing ?? '')), there, null), versionFacts: { e: there.id } }) }
+    }
+    return result({ chains: rows.map(chain => ({ ...chainRow(row, chain), ...elsewhere(chain) })), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length), untrusted: untrusted(...cloudPointers(cloud, '/data/chains/*/name', '/data/chains/*/members/*/title', '/data/chains/*/state/hold/reason', '/data/chains/*/state/offers/*/effect')) })
   }
   /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
   const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {
@@ -149,13 +173,14 @@ export function specRecordActions(target: Target) {
       return result({ dissolved: true, chain: options.chain }, { summary: ctx.v2.t('specs.summary.chain_dissolved', { chain: String(options.chain) }) })
     }
     const body = name === 'launch_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/launch`, { ...(options.rules !== undefined ? { rules: options.rules } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) })
+      : name === 'auto_check_chain' || name === 'stop_auto_check_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/auto-check${name === 'auto_check_chain' ? '' : '/stop'}`)
       : name === 'hold_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/hold`)
       : id ? await api(ctx, 'PUT', `${base(row)}/spec-chains/${id}`, sent)
       : await api(ctx, 'POST', `${base(row)}/spec-chains`, { ...sent, ...(typeof options.conversation === 'string' && options.conversation ? { conversationId: options.conversation } : {}) })
     const chain = chainRow(row, asRecord(body.chain))
     return result({ chain }, { summary: ctx.v2.t('specs.summary.chain', { chain: String(chain.name ?? chain.id), done: String(chain.done ?? 0), total: String(chain.total ?? 0) }) })
   }
-  const CHAIN_OPS = ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain', 'discard_chain']
+  const CHAIN_OPS = ['chain', 'auto_check_chain', 'stop_auto_check_chain', 'launch_chain', 'hold_chain', 'dissolve_chain', 'discard_chain']
   /** What a Spec (ref) or a chain (options.chain) delivered, and merging it: where the merge is read from and done. */
   const mergeTarget = (ctx: V2CallContext, args: Row): { path: string; about: Row; name: string } => {
     const chain = optionsOf(args).chain
@@ -217,7 +242,8 @@ export function specRecordActions(target: Target) {
     const { row, id, ref } = target(ctx, args)
     if (operation.area === 'build') {
       const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
-      return result({ ref, ...body }, { summary: ctx.v2.t(operation.method === 'GET' ? 'specs.summary.record' : 'specs.summary.record_changed', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }), refs: { spec: ref } })
+      const there = operation.method === 'GET' ? (await cloudProject(ctx, row)).spec(id) : null
+      return result({ ref, ...body }, { ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(there ? { untrusted: untrusted('/state/hold/reason', '/state/offers/*/effect') } : {}), summary: ctx.v2.t(operation.method === 'GET' ? 'specs.summary.record' : 'specs.summary.record_changed', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }), refs: { spec: ref } })
     }
     if (name === 'save') return save(ctx, row, id, ref)
     return view(ctx, ref, await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args)), 'specs.summary.record_changed')
@@ -230,7 +256,7 @@ export function specRecordActions(target: Target) {
     try {
       return view(ctx, ref, await api(ctx, 'POST', `${base(row)}/tickets/${id}/record/save`, {}), 'specs.summary.record_changed')
     } catch (error) {
-      if (!(error instanceof V2ToolError)) throw error
+      if (!(error instanceof V2ToolError) || isOwnershipRefusal(error)) throw error
       const state = await api(ctx, 'GET', `${base(row)}/tickets/${id}/build/state`).catch(() => null)
       const marks = (Array.isArray(asRecord(state?.record).marks) ? asRecord(state?.record).marks as unknown[] : []).map(asRecord).filter(mark => mark.state === 'open').map(mark => String(mark.id))
       if (!marks.length) throw error
@@ -241,13 +267,13 @@ export function specRecordActions(target: Target) {
   return {
     record: {
       tier: (args: Row) => optionsOf(args).op === undefined || ['state', 'rails', 'summaries', 'chains', 'merge_state'].includes(String(optionsOf(args).op)) ? 'read' as const : ['rule', 'take_back', 'merge', 'discard_chain'].includes(String(optionsOf(args).op)) ? 'destructive' as const
-        : ['start', 'verify', 'deliver', 'review', 'check', 'save', 'launch_chain', 'resolve'].includes(String(optionsOf(args).op)) ? 'ai-spawn' as const : 'write' as const,
+        : ['start', 'verify', 'deliver', 'review', 'check', 'auto_check', 'auto_check_chain', 'save', 'launch_chain', 'resolve'].includes(String(optionsOf(args).op)) ? 'ai-spawn' as const : 'write' as const,
       // Merging cannot be undone from here: always the person's confirmation, naming the pull requests.
       confirm: (args: Row) => optionsOf(args).op === 'merge' ? 'irreversible' as const : null,
       preview: mergePreview,
       handler: (ctx: V2CallContext, args: Row): Promise<unknown> => optionsOf(args).op === undefined ? read(ctx, args) : change(ctx, args),
       doc: 'The Spec of a card (ref): state (intent|saved|building|stopped|delivered|closed|discarded), criteria (C1…, checkable or for the person to judge), open questions, reader marks (M1…), decisions (D1…), amendments (A1…), proofs, review findings (R1…), the rules in force, and summary.missing (what an Intent lacks before it can be saved). persisted false: a card from before criteria, read as an Intent. Without ref: the rules every Spec of the project starts with. '
-        + 'To change it pass options.op; changes are the person\'s, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); item (one part of an Intent, the rest untouched: options.criterion C1 with text and/or kind, or remove true; options.text alone adds a criterion; options.question <position from 0> with answer, or delegated true); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); answer_mark (a mark that is a question: options.mark M1 with options.answer, or delegated true to leave it to the agent; it becomes an open question, settled); check (a fresh reader, who sees only the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess; after the first time it reads only what changed); save (the Intent becomes a Spec: it needs nothing missing and no mark left open, and reads first what was not read); repositories (options.repositories: the names of the repositories the work changes, in a project with several; the agent finds them while defining it, the person corrects them until the work starts); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added|changed|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine|keepTheBar|budget|personOnly|noProgress|specrailsFailure, options.value, omit it for the default; without ref it changes the project\'s rule). Building and delivering: state (anyone: the Spec, its checkout, the last verification and what stands between it and a delivery); start (options.mode live|alone, options.conversation: the Spec gets its checkout and is built, with the person present or alone; alone is refused with budget_exceeded while a spending limit is used up, error.budget.action says what the person can do); verify (options.only [criterion or check key]; a long one answers running: ask again); deliver (the gate: every criterion proved, verification, an independent review, then the commit, the push and a draft pull request written from the Spec; it answers delivered, or the step it stopped at and why; options.accept true is the person saying it goes out with findings that still block, when the reviews ran out); review (a new full review); take_back (options.reason: closes the pull request and leaves the Spec stopped); discard (the Spec is dropped, its work stays where it is), restore (a discarded Spec is taken up again) and close (a delivered Spec is over; one whose pull requests are merged closes by itself). Without ref, op summaries (anyone): one summary per Spec (state, mode, its mission, criteria counts, amendments pending, the stop, the delivery; options.conversation: only that mission\'s Spec); op rails (anyone): the Specs being built alone, one row each with standing (stopped|working|delivering|paused-quota|paused-network|paused-limit|queued|watching-ci|delivered; paused-limit: a spending limit of the project or the app is used up, data.limitSpent says which), the rule that stopped it, time worked, spend, its limits and the last thing the supervisor did. Writing in the conversation of a Spec that is built alone makes it live; start with mode alone hands it back. Chains (several saved Specs built one after another on one branch, ending in one pull request; each starts when the one before it is delivered and its checks pass; one that stops holds the rest), all without ref: op chains (anyone: every chain with its Specs, how far it is and its standing plan|ready|working|checks|stopped|held|done; options.conversation: the chain that mission planned); chain (options.name, options.specs [refs in order], options.engine {provider, model?, effort?}; with options.chain K1 it changes that one, and specs is its whole order); launch_chain (options.chain, options.rules {rule: value} set on every Spec not started; refused with budget_exceeded while a spending limit is used up); hold_chain (no further Spec starts; a chain whose pull request was closed without being merged is held this way, and launch_chain builds its stopped Specs again to a new pull request); dissolve_chain (the Specs stay); discard_chain (gives the chain up: its Specs not closed are discarded, their work stays on its branch, and the chain is gone; refused while one is being built); merge_state (read; a delivered Spec by ref, or options.chain once every Spec of it finished: state ready|waiting|merged|none, reason ready|checks-pending|checks-failing|conflict|needs-review|behind|blocked|checking|closed|unknown|not-delivered|no-pull-request|in-chain|chain-not-done, and each pull request); merge (the person merges it once merge_state is ready: each pull request at the head whose checks passed, a draft made ready first, by merge commit where the repository allows; the Specs then fully in are closed; always confirmed); resolve (the person asks the agent of the Spec, or of the last Spec of a chain, to put right what merge_state says holds it back when that is conflict, checks-failing or behind: one turn in its own conversation, the press being the yes to deliver again; merge_state then has resolving until the pull request moves on). Values: budget (the time and spend limit) {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean.',
+        + 'To change it pass options.op; changes are the person\'s, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); item (one part of an Intent, the rest untouched: options.criterion C1 with text and/or kind, or remove true; options.text alone adds a criterion; options.question <position from 0> with answer, or delegated true); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); answer_mark (a mark that is a question: options.mark M1 with options.answer, or delegated true to leave it to the agent; it becomes an open question, settled); check (a fresh reader, who sees only the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess; after the first time it reads only what changed); auto_check (the person has all of it settled for them, up to the save: criteria accepted, questions left to the agent, the reader\'s suggestions taken as written, read again until nothing is marked, at most 4 readings; it answers at once and goes on by itself: record.autoCheck says the reading it is on (pass, maxPasses), then state saved|needs-you|stopped|failed with its reason and every change it made; specrails_wait with for changed tells when; an edit stops it), stop_auto_check (what it settled stays); save (the Intent becomes a Spec: it needs nothing missing and no mark left open, and reads first what was not read); repositories (options.repositories: the names of the repositories the work changes, in a project with several; the agent finds them while defining it, the person corrects them until the work starts); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added|changed|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine|keepTheBar|budget|personOnly|noProgress|specrailsFailure, options.value, omit it for the default; without ref it changes the project\'s rule). Building and delivering: state (anyone: the Spec, its checkout, the last verification and what stands between it and a delivery); start (options.mode live|alone, options.conversation: the Spec gets its checkout and is built, with the person present or alone; alone is refused with budget_exceeded while a spending limit is used up, error.budget.action says what the person can do); verify (options.only [criterion or check key]; a long one answers running: ask again); deliver (the gate: every criterion proved, verification, an independent review, then the commit, the push and a draft pull request written from the Spec; it answers delivered, or the step it stopped at and why; options.accept true is the person saying it goes out with findings that still block, when the reviews ran out); review (a new full review); take_back (options.reason: closes the pull request and leaves the Spec stopped); discard (the Spec is dropped, its work stays where it is), restore (a discarded Spec is taken up again) and close (a delivered Spec is over; one whose pull requests are merged closes by itself). Without ref, op summaries (anyone): one summary per Spec (state, mode, its mission, criteria counts, amendments pending, the stop, the delivery; options.conversation: only that mission\'s Spec); op rails (anyone): the Specs being built alone, one row each with standing (stopped|working|delivering|paused-quota|paused-network|paused-limit|queued|watching-ci|delivered; paused-limit: a spending limit of the project or the app is used up, data.limitSpent says which), the rule that stopped it, time worked, spend, its limits and the last thing the supervisor did. Writing in the conversation of a Spec that is built alone makes it live; start with mode alone hands it back. Chains (several saved Specs built one after another on one branch, ending in one pull request; each starts when the one before it is delivered and its checks pass; one that stops holds the rest), all without ref: op chains (anyone: every chain with its Specs, how far it is and its standing plan|ready|working|checks|stopped|held|done; options.conversation: the chain that mission planned); chain (options.name, options.specs [refs in order], options.engine {provider, model?, effort?}; with options.chain K1 it changes that one, and specs is its whole order); auto_check_chain (options.chain: auto_check on every Intent of the plan, one after another; one that needs the person is left and it goes on; it answers at once: chain.autoCheck has state running|done|stopped|failed, current, done of total and left, the Specs still an Intent, and the autoCheck of each member what was settled; it never launches the chain; refused while a spending limit is used up), stop_auto_check_chain; launch_chain (options.chain, options.rules {rule: value} set on every Spec not started; refused with budget_exceeded while a spending limit is used up); hold_chain (no further Spec starts; a chain whose pull request was closed without being merged is held this way, and launch_chain builds its stopped Specs again to a new pull request); dissolve_chain (the Specs stay); discard_chain (gives the chain up: its Specs not closed are discarded, their work stays on its branch, and the chain is gone; refused while one is being built); merge_state (read; a delivered Spec by ref, or options.chain once every Spec of it finished: state ready|waiting|merged|none, reason ready|checks-pending|checks-failing|conflict|needs-review|behind|blocked|checking|closed|unknown|not-delivered|no-pull-request|in-chain|chain-not-done, and each pull request); merge (the person merges it once merge_state is ready: each pull request at the head whose checks passed, a draft made ready first, by merge commit where the repository allows; the Specs then fully in are closed; always confirmed); resolve (the person asks the agent of the Spec, or of the last Spec of a chain, to put right what merge_state says holds it back when that is conflict, checks-failing or behind: one turn in its own conversation, the press being the yes to deliver again; merge_state then has resolving until the pull request moves on). Values: budget (the time and spend limit) {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean. In a cloud profile, a Spec or a chain that another of the person\'s computers is building is only read here: its state says so (hold elsewhere) and offers taking it over (specrails_projects(profiles), op take_over); every change of it is refused.',
     },
   }
 }

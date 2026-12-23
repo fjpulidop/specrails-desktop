@@ -8,6 +8,7 @@
  * works exactly as before.
  */
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import type { IntentInput, SpecActor, SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecChains, listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { intentOfConversation } from '../../specs/runtime/spec-records'
@@ -44,11 +45,14 @@ export function presentPlanStep(env: BuildEnv, conversationId: string, step: unk
     }
     const first = ownSpec(env, conversationId)
     if (!first || step > 2) throw new SpecChainError('missing-field', first ? 'This plan has 1 step so far: present step 2 before any later one.' : 'Present step 1 first: this conversation has no Intent yet.')
+    // Refused before it has a card: the plan could not take it.
+    refuseElsewhere(env.ownership, { spec: first.id })
     const presented = presentIntent(env, {}, input, by)
     return { ...presented, chain: createChain(env, { name: name ?? (first.title || 'Plan'), specs: [first.id, presented.record.id], conversationId }), chainChanged: true }
   }
   if (step > draft.specs.length + 1) throw new SpecChainError('missing-field', `This plan has ${draft.specs.length} ${draft.specs.length === 1 ? 'step' : 'steps'} so far: present step ${draft.specs.length + 1} before any later one.`)
   const existing = draft.specs[step - 1]
+  if (existing === undefined || name !== undefined) refuseElsewhere(env.ownership, { chain: draft.id })
   const presented = existing !== undefined ? presentIntent(env, { id: existing }, input, by) : presentIntent(env, {}, input, by)
   const specs = existing !== undefined ? undefined : [...draft.specs, presented.record.id]
   if (specs === undefined && name === undefined) return { ...presented, chain: draft, chainChanged: false }

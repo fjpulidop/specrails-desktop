@@ -12,12 +12,13 @@
  */
 import { SpecRecordError, activeCriteria, markDelivered, nextReview, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { VerificationResult } from '../domain/verification'
 import { verify, type BuildEnv, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
-import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+import { checkoutsInUse, type SpecWorkspace } from './spec-workspace'
 
 type Checkout = SpecWorkspace['repositories'][number]
 export interface DeliverDeps {
@@ -31,6 +32,8 @@ export interface DeliverDeps {
   publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
   /** Later deliveries: push the new commits to the same pull request. */
   push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
+  /** Where a pull request stands on the host. Without it, or when it cannot be read, one that is known is taken as open. */
+  pullRequest?: (checkout: Checkout, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
   /** Best effort: bring the description of an open pull request up to date. */
   describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
   /** A Spec that shares its pull request with others (a chain): how that one is named, written and found. */
@@ -70,9 +73,10 @@ function factsOf(record: SpecRecord, verification: VerificationResult, flags: { 
  * the work goes out with findings that still block, when the reviews ran out.
  */
 export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; byPerson?: boolean; /** The agent passes on that the person, asked, said yes. */ personSaidYes?: boolean } = {}): Promise<DeliverOutcome> {
+  refuseElsewhere(env.ownership, { spec: id })
   let { record } = loadSpec(env, id)
   if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
-  const workspace = readSpecWorkspace(env.projectHome, id)
+  const workspace = checkoutsInUse(env.projectHome, id)
   if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
   const mode = record.mode ?? 'live'
 
@@ -105,7 +109,7 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     } else unreviewedChanges = true
   } else {
     options.onProgress?.('An independent reviewer is reading the work against the Spec.')
-    const reviewed = await reviewSpec(env, id, deps.review)
+    const reviewed = await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
     if (!reviewed.round.approved) {
       const left = nextReview(reviewed.change.record)
       if (left !== 'exhausted' || (mode === 'live' && !options.acceptOpenFindings)) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })
@@ -117,6 +121,8 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   // With the person present, opening a pull request is theirs to say.
   if (mode === 'live' && !options.byPerson && !options.personSaidYes && !options.acceptOpenFindings) return refused('confirmation', 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true })
 
+  // From here on the work leaves this computer: only while the Spec is still its own.
+  await env.ownership?.confirm({ spec: id })
   // The delivery itself. Specrails commits and pushes; the agent never does.
   options.onProgress?.('Committing and publishing.')
   const title = deliveryTitle(record)
@@ -127,6 +133,7 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> = []
   const commits: string[] = []
   for (const checkout of workspace.repositories) {
+    options.signal?.throwIfAborted()
     const committed = await deps.commit(checkout, `${title}\n\nSpec ${record.id}`)
     if (committed.error || !committed.clean) throw new HarnessFailure(`The work in ${checkout.name} could not be committed: ${committed.error ?? `these paths stayed out: ${committed.dirty.slice(0, 5).join(', ')}`}`)
     const head = await deps.head(checkout)
@@ -134,8 +141,13 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     // A repository with no remote has nowhere to publish: its delivery is the commit on its branch.
     if (deps.hasRemote && !(await deps.hasRemote(checkout))) { pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, local: true }); continue }
     const theirs = shared?.pullRequests.find(item => item.repositoryId === checkout.id)
-    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
-    if (known?.prUrl) {
+    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.branch === checkout.branch && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
+    // One that is already merged takes nothing more: what is pushed to its branch would never get in, and the Spec would look merged. It goes to a new one.
+    const standing = known?.prUrl ? await deps.pullRequest?.(checkout, known.prUrl).catch(() => 'unknown' as const) : undefined
+    // Asked again for each push: the commit's hooks, or the repository before this one, may have taken long enough for another computer to take the Spec.
+    await env.ownership?.confirm({ spec: id })
+    options.signal?.throwIfAborted()
+    if (known?.prUrl && standing !== 'merged' && standing !== 'closed') {
       const pushed = await deps.push(checkout)
       if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
       await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)
@@ -150,6 +162,7 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash: verification.candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
   const change = changeSpec(env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
   deps.keepSummary?.(summary)
+  env.ownership?.publish()
   return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges }
 }
 
@@ -167,8 +180,11 @@ export async function takeBackDelivery(env: BuildEnv, id: number, reason: string
   const { record } = loadSpec(env, id)
   if (record.state !== 'delivered' || !record.delivery) throw new SpecRecordError('invalid-state', 'This Spec has no delivery to take back.')
   if (!chain.allowed) throw new SpecRecordError('invalid-state', 'Later Specs of its chain were built on top of this delivery: only the last one delivered can be taken back.')
-  for (const pullRequest of record.delivery.pullRequests ?? (record.delivery.prUrl ? [{ repositoryId: '', branch: record.delivery.branch ?? '', prUrl: record.delivery.prUrl }] : [])) {
-    if (pullRequest.prUrl && !chain.keepPullRequests.has(pullRequest.prUrl)) await close(pullRequest.prUrl).catch(error => { throw new HarnessFailure(`The pull request ${pullRequest.prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
+  await env.ownership?.confirm({ spec: id })
+  const urls = (record.delivery.pullRequests ?? [{ prUrl: record.delivery.prUrl }]).flatMap(({ prUrl }) => prUrl && !chain.keepPullRequests.has(prUrl) ? [prUrl] : [])
+  for (const [index, prUrl] of urls.entries()) {
+    if (index) await env.ownership?.confirm({ spec: id })
+    await close(prUrl).catch(error => { throw new HarnessFailure(`The pull request ${prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
   }
   return changeSpec(env, id, (current, at) => undoDelivery(current, reason, at))
 }

@@ -117,6 +117,36 @@
       "repositories": "Sie sagt nicht, welche Repositorys ihre Arbeit ändert."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Akzeptiert die Kriterien, überlässt die Fragen dem Agenten, übernimmt die Vorschläge des Lesers und liest erneut, bis gespeichert werden kann. Dann speichert er.",
+    "running": "Auto Check · Durchgang {{pass}} von {{max}}",
+    "stop": "Stoppen",
+    "before": "Vorher",
+    "hint_one": "Ein neuer Leser liest ihn. Bisher {{count}} Punkt geklärt. Eine Änderung am Intent stoppt ihn.",
+    "hint_other": "Ein neuer Leser liest ihn. Bisher {{count}} Punkte geklärt. Eine Änderung am Intent stoppt ihn.",
+    "passes_one": "Auto Check · {{count}} Durchgang",
+    "passes_other": "Auto Check · {{count}} Durchgänge",
+    "end": {
+      "saved": "Er hat alles geklärt und die Spec gespeichert.",
+      "marks": "Er hat angehalten: Was noch markiert ist, musst du klären.",
+      "passes": "Er hat nach {{count}} Durchgängen angehalten: Der Leser hatte noch Vorschläge. Kläre sie selbst oder starte ihn erneut.",
+      "person": "Du hast ihn gestoppt. Was geklärt war, bleibt.",
+      "edited": "Er hat angehalten, weil der Intent geändert wurde. Was geklärt war, bleibt.",
+      "interrupted": "Er wurde beim Schließen von Specrails unterbrochen. Starte ihn erneut, um fortzufahren.",
+      "specrails": "Er hat angehalten, weil Specrails den Intent nicht lesen konnte. Das liegt nicht an dir."
+    },
+    "count": {
+      "reworded_one": "{{count}} Kriterium umformuliert",
+      "reworded_other": "{{count}} Kriterien umformuliert",
+      "added_one": "{{count}} Kriterium hinzugefügt",
+      "added_other": "{{count}} Kriterien hinzugefügt",
+      "delegated_one": "{{count}} Frage dem Agenten überlassen",
+      "delegated_other": "{{count}} Fragen dem Agenten überlassen",
+      "accepted_one": "{{count}} Kriterium akzeptiert",
+      "accepted_other": "{{count}} Kriterien akzeptiert"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} mit Nachweis",
     "kind": {
@@ -442,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} sagt nicht, in welchen Repositorys sie gebaut wird. Wähle sie in der Spec.",
     "noRepository_other": "{{specs}} sagen nicht, in welchen Repositorys sie gebaut werden. Wähle sie in jeder Spec.",
-    "noGitRepository": "Dieses Projekt hat kein Git-Repository, in dem gebaut werden kann."
+    "noGitRepository": "Dieses Projekt hat kein Git-Repository, in dem gebaut werden kann.",
+    "cloudOffline": "Keine Verbindung zur Cloud, und dieses Projekt braucht sie zum Starten. Versuche es, sobald sie wieder da ist.",
+    "cloudNotReady": "Die Cloud ist auf diesem Computer noch nicht aktuell. Versuche es gleich noch einmal.",
+    "builtElsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
+    "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
+    "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
+    "openPullRequest": "Pull Request öffnen"
   },
   "chain": {
     "label": "Kette",
@@ -466,6 +502,21 @@
     "stoppedAt": "#{{id}} hat angehalten. Die Specs dahinter warten, bis sie weitergeht.",
     "planHint_one": "{{count}} Intent ist noch nicht gespeichert.",
     "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
+    "nextIntent": "Nächster Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check für alle {{count}}",
+      "explain": "Geht alle Intents des Plans nacheinander durch und speichert jeden: Kriterien akzeptiert, Fragen dem Agenten überlassen, Vorschläge des Lesers übernommen. Den Plan startet er nicht.",
+      "running": "Auto Check · Spec {{position}} von {{total}}",
+      "pass": "Durchgang {{pass}} von {{max}}",
+      "needsYou": "Braucht dich",
+      "end": {
+        "done": "Auto Check ist den ganzen Plan durchgegangen.",
+        "stopped": "Du hast Auto Check gestoppt. Was gespeichert ist, bleibt.",
+        "failed": "Auto Check hat angehalten: Specrails konnte einen Intent nicht lesen. Das liegt nicht an dir."
+      },
+      "left_one": "{{count}} Intent bleibt für dich: {{specs}}.",
+      "left_other": "{{count}} Intents bleiben für dich: {{specs}}."
+    },
     "empty": "Diese Kette hat noch keine Spec.",
     "launch": "Starten…",
     "launchAgain": "Erneut starten",

@@ -76,6 +76,9 @@ export const specApi = {
   /** `rules`: set on every Spec of the chain that has not started. */
   /** `engine`: who builds its Specs (provider, model, effort); absent leaves it as it is. */
   launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>, engine?: { provider: string; model?: string; effort?: string }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', { ...(rules ? { rules } : {}), ...(engine ? { engine } : {}) })).chain,
+  /** Every Intent of the plan settled and saved, one after another. It answers at once and goes on in the server. */
+  autoCheckChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/auto-check`, 'POST')).chain,
+  stopAutoCheckChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/auto-check/stop`, 'POST')).chain,
   holdChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/hold`, 'POST')).chain,
   dissolveChain: (projectId: string, chainId: string) => call<{ dissolved: true }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'DELETE'),
   /** The person gives the chain up: its Specs not closed are discarded and the chain is gone. */
@@ -90,6 +93,9 @@ export const specApi = {
   /** A question of the reader: the person's answer, or left to the agent. */
   answerMark: (projectId: string, id: number, markId: string, answer: { answer: string } | { delegated: true }) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/answer`, 'POST', answer),
   check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
+  /** Has every reading settled for the person, up to the save. It answers at once and goes on in the server. */
+  autoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check`, 'POST'),
+  stopAutoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check/stop`, 'POST'),
   save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
   repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),

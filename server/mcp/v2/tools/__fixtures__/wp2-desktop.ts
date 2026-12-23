@@ -28,7 +28,8 @@ export interface FakeDesktop {
   close(): Promise<void>
 }
 
-export async function startDesktop(h: Harness): Promise<FakeDesktop> {
+/** `mount`: routes of the app served as they are, after the stubs (`cloud-stub.ts`). */
+export async function startDesktop(h: Harness, mount?: (registry: ProjectRegistry) => express.Router): Promise<FakeDesktop> {
   const dbs = new Map<string, DbInstance>()
   const contexts = new Map(listProjects(h.db).map((row) => {
     const db = initDb(':memory:')
@@ -59,6 +60,7 @@ export async function startDesktop(h: Harness): Promise<FakeDesktop> {
   router.get('/provider-quota', (_req, res) => { res.json({ providers: desktop.quota }) })
   router.get('/agent/active-turns', (_req, res) => { res.json({ turns: desktop.turns, sessions: [] }) })
   app.use('/api', router)
+  if (mount) app.use('/api', mount(registry))
   app.use((req, res) => { res.status(404).json({ error: `no stub for ${req.method} ${req.originalUrl}` }) })
   const fixture = await listenOnLoopback(app)
   h.ctx.desktopPort = fixture.port

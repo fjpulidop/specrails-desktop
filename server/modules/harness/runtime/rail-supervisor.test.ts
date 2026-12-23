@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, writeRailState, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
 
@@ -474,6 +475,19 @@ describe('closing what was merged', () => {
     expect(p.chainMoved).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves a chain that another computer has to that one, and goes on looking at the rest', async () => {
+    const mine = rail('conv-1'), next = rail('conv-2'), pr = 'https://example.test/pr/268', other = 'https://example.test/pr/269'
+    deliver(mine, [{ repositoryId: 'app', branch: 'feat/a', prUrl: pr }]); deliver(next, [{ repositoryId: 'app', branch: 'feat/b', prUrl: other }])
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Web', specs: [mine], state: 'running', createdAt: '', updatedAt: '', launchedAt: '' })
+    const ownership = new FakeOwnership()
+    env.ownership = ownership; ownership.away.set('K2', 'Mac A')
+    const p = { ...ports(), chainMoved: vi.fn() }
+    closedUrls = new Set([pr, other])
+    expect((await closeMergedSpecs(p)).map(item => item.id).sort()).toEqual([mine, next].sort())
+    expect(readSpecChain(env.projectHome, 'K2')!.state).toBe('running')
+    expect(p.chainMoved).not.toHaveBeenCalled()
+  })
+
   it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {
     const local = rail('conv-1'), unknown = rail('conv-2')
     deliver(local, [{ repositoryId: 'app', branch: 'spec/x', local: true }])
@@ -483,5 +497,97 @@ describe('closing what was merged', () => {
     expect(p.pullRequest).toHaveBeenCalledTimes(1)
     expect(loadSpec(env, local).record.state).toBe('delivered')
     expect(loadSpec(env, unknown).record.state).toBe('delivered')
+  })
+})
+
+describe('what a pass costs', () => {
+  it('reads nothing of the checkout of a rail that finished: it is only remembered as finished', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    writeRailState(env, id, { ...readRailState(env, id)!, finished: true })
+    const read = vi.spyOn(fs, 'readFileSync')
+    try {
+      await superviseRails(p)
+      expect(read.mock.calls.map(call => path.basename(String(call[0])))).not.toContain('workspace.json')
+    } finally { read.mockRestore() }
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership(); env.ownership = ownership })
+  const deliverTo = (id: number, url: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit: 'sha1' }, at)) }
+
+  it('pushes only the rails this computer builds, and another computer\'s take none of its places', async () => {
+    capacity = 1
+    const theirs = rail('conv-theirs', 'alone', '2026-12-18T09:00:00.000Z'), mine = rail('conv-mine')
+    const p = ports()
+    await superviseRails(p)
+    expect(talks.map(talk => talk.to)).toEqual(['conv-theirs'])
+    // It is another computer's now: the place it had is free, and nothing more is said to its agent here.
+    ownership.away.set(`#${theirs}`, 'MacBook')
+    conversations['conv-theirs'] = base({ turnsEnded: 5 })
+    expect((await superviseRails(p)).map(item => item.id)).toEqual([mine])
+    expect(talks.map(talk => talk.to)).toEqual(['conv-theirs', 'conv-mine'])
+  })
+
+  it('neither closes nor wakes what another computer delivered, nor what nobody has the turn of', async () => {
+    const theirs = rail('conv-1'), nobodys = rail('conv-2'), mine = rail('conv-3')
+    for (const [index, id] of [theirs, nobodys, mine].entries()) deliverTo(id, `https://example.test/pr/${index}`)
+    ownership.away.set(`#${theirs}`, 'MacBook'); ownership.free.add(`#${nobodys}`)
+    const p = ports()
+    clock = Date.now()
+    ciAnswer = { state: 'conflict', head: 'sha1' }
+    expect((await wakeConflictedDeliveries(p)).map(item => item.id)).toEqual([mine])
+    mergedUrls = new Set(['https://example.test/pr/0', 'https://example.test/pr/1', 'https://example.test/pr/2'])
+    expect((await closeMergedSpecs(p)).map(item => item.id)).toEqual([mine])
+    expect(p.pullRequest).toHaveBeenCalledTimes(1)
+  })
+  it('says and writes nothing of a Spec another computer took while it was being looked at, and goes on with the others', async () => {
+    const byContent = rail('conv-1', 'alone', '2026-12-18T07:00:00.000Z'), byChecks = rail('conv-2', 'alone', '2026-12-18T08:00:00.000Z'), byStop = rail('conv-3', 'alone', '2026-12-18T09:00:00.000Z'), mine = rail('conv-4')
+    capacity = 4
+    const p = ports()
+    await superviseRails(p)
+    deliverTo(byChecks, 'https://example.test/pr/2')
+    talks = []
+    const before = [byContent, byChecks, byStop].map(id => readRailState(env, id))
+    // Each is lost at another moment of the same pass: while its content is read, its checks are, its turn is cut.
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    env.verification.identify = vi.fn(async () => { ownership.away.set(`#${byContent}`, 'MacBook'); return content })
+    p.ci = vi.fn(async () => { ownership.away.set(`#${byChecks}`, 'MacBook'); return { state: 'failing' as const, head: 'sha1' } })
+    conversations['conv-3'] = base({ turnLive: true, workedMs: 24 * 60 * 60 * 1000 })
+    p.interrupt = vi.fn(async () => { ownership.away.set(`#${byStop}`, 'MacBook') })
+    changeSpec(env, byStop, (record, at) => setRule(record, 'budget', { minutes: 1, spendUsd: null }, at))
+    conversations['conv-4'] = base({ turnsEnded: 0 })
+    for (let pass = 0; pass < 3; pass++) await superviseRails(p)
+    expect(talks.filter(talk => talk.kind === 'say').map(talk => talk.to)).toEqual(['conv-4', 'conv-4', 'conv-4'].slice(0, talks.filter(talk => talk.kind === 'say').length))
+    expect([readRailState(env, byContent), readRailState(env, byChecks)]).toEqual(before.slice(0, 2))
+    expect(loadSpec(env, byStop).record.state).toBe('building')
+    expect(readRailState(env, mine)!.log.length).toBeGreaterThan(1)
+  })
+
+  it('leaves a delivery another computer took while GitHub was asked about it, and still settles the ones after it', async () => {
+    const lost = rail('conv-1'), mine = rail('conv-2')
+    deliverTo(lost, 'https://example.test/pr/1'); deliverTo(mine, 'https://example.test/pr/2')
+    mergedUrls = new Set(['https://example.test/pr/1', 'https://example.test/pr/2'])
+    clock = Date.now()
+    const p = ports(), ask = p.pullRequest
+    p.ci = vi.fn(async (_project, record) => { if (record.id === lost) ownership.away.set(`#${lost}`, 'MacBook'); return { state: 'conflict' as const, head: 'sha1' } })
+    expect((await wakeConflictedDeliveries(p)).map(item => item.id)).toEqual([mine])
+    expect(readRailState(env, lost)).toBeUndefined()
+    ownership.away.clear()
+    p.pullRequest = vi.fn(async (project, url) => { if (url.endsWith('/1')) ownership.away.set(`#${lost}`, 'MacBook'); return ask(project, url) })
+    expect((await closeMergedSpecs(p)).map(item => item.id)).toEqual([mine])
+    expect(loadSpec(env, lost).record.state).toBe('delivered')
+  })
+
+  it('does not write what the supervisor remembers of a Spec another computer has', async () => {
+    const id = rail('conv-1')
+    await superviseRails(ports())
+    const before = readRailState(env, id)
+    ownership.away.set(`#${id}`, 'MacBook')
+    noteHarnessOutcome(env, id, true); resetRailState(env, id)
+    expect(readRailState(env, id)).toEqual(before)
   })
 })

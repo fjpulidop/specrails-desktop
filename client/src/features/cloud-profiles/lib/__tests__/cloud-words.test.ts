@@ -1,0 +1,130 @@
+import i18n from 'i18next'
+import type { TFunction } from 'i18next'
+import { describe, expect, it } from 'vitest'
+import { LANGUAGE_IDS } from '../../../../lib/i18n'
+import { aboutWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
+import { profile } from './cloud-fixtures'
+
+const t = i18n.getFixedT('en', 'cloudProfiles') as TFunction<'cloudProfiles'>
+const conflict = (over: Partial<ConflictView>): ConflictView => ({ id: 'x', projectId: 'p', about: { kind: 'spec', key: '12', title: 'Export' }, path: [], kept: null, other: null, inForce: 'here', canChoose: true, at: '', ...over })
+
+describe('the cloud in the person’s words', () => {
+  it('says how up to date a profile is', () => {
+    expect(syncWords(t, profile('w', 'W'))).toBe('Up to date')
+    expect(syncWords(t, profile('w', 'W', { state: 'syncing', pending: 1 }))).toBe('Uploading 1 change')
+    expect(syncWords(t, profile('w', 'W', { state: 'offline', pending: 3 }))).toBe('No connection: 3 changes to upload')
+    expect(syncWords(t, profile('w', 'W', { state: 'offline' }))).toBe('No connection')
+    expect(syncWords(t, profile('w', 'W', { state: 'attention' }))).toBe('Needs your attention')
+  })
+
+  it('names what a clash is about, where in it, and each side', () => {
+    expect(aboutWords(t, conflict({}))).toBe('Spec #12 «Export»')
+    expect(aboutWords(t, conflict({ about: { kind: 'settings' } }))).toBe('Project settings')
+    expect(placeWords(t, conflict({ path: ['record', 'criteria', 'C3', 'text'] }))).toBe('Criterion C3 · Text')
+    expect(placeWords(t, conflict({ path: ['card', 'priority'] }))).toBe('Priority')
+    expect(placeWords(t, conflict({ path: ['somethingNew'] }))).toBe('somethingNew')
+    expect(placeWords(t, conflict({}))).toBe('All of it')
+    expect(valueWords(t, null)).toBe('Deleted')
+    expect(valueWords(t, { title: 'x' })).toBe('Kept, with changes')
+    expect(valueWords(t, ['a', 'b'], ['constraints'])).toBe('a\nb')
+    expect(valueWords(t, false, ['enabled'])).toBe('No')
+    expect(valueWords(t, '', ['text'])).toBe('Empty')
+    expect(valueWords(t, { id: 'C3', text: 'It is fast.' }, ['criteria', 'C3'])).toBe('It is fast.')
+  })
+
+  it('names a setting as Settings does, and its value without the signs of a file', () => {
+    const place = (kind: ConflictView['about']['kind'], ...path: string[]) => placeWords(t, conflict({ about: { kind }, path }))
+    expect(place('settings', 'settings', 'integrationBranch')).toBe('Integration branch')
+    expect(place('settings', 'budgets', 'day')).toBe(i18n.t('commands:palette.settings.entries.projectBudget.label'))
+    expect(place('preferences', 'ui_theme')).toBe('Appearance and theme')
+    expect(place('preferences', 'terminal.fontSize')).toBe(i18n.t('commands:palette.settings.entries.terminalProject.label'))
+    // One that has no name on screen is not shown by its stored one.
+    expect(place('settings', 'settings', 'somethingNew')).toBe('')
+    expect(valueWords(t, { mode: 'custom', servers: ['a', 'b'] }, ['settings', 'x'])).toBe('mode: custom\nservers: a, b')
+  })
+
+  it('says why something of a shared project cannot be done, and nothing about any other refusal', () => {
+    expect(ownershipWords(t, 'cloud-not-ready', [], '')).toMatch(/not up to date/)
+    expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
+    expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
+    expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
+  })
+
+  it('says what went with the state of a Spec or a chain as its own screen does', () => {
+    const delivery = { prUrl: 'https://example.test/pull/2', commits: ['c1'], deliveredAt: '2026-12-22T10:00:00Z', pullRequests: [{ repositoryId: 'api', branch: 'spec-12', local: true }] }
+    const clash = conflict({ path: ['record', 'delivery'], other: delivery, together: { state: 'delivered', delivery, mode: 'alone' }, canChoose: false })
+    expect(otherInFull(t, clash)).toBe('State: Delivered\nDelivery: https://example.test/pull/2\nspec-12\nHow it is built: On a rail')
+    expect(placeWords(t, clash)).toBe('Delivery')
+    expect(valueWords(t, 'stopped', ['record', 'state'])).toBe('Stopped')
+    expect(valueWords(t, 'running', ['state'], 'chain')).toBe('Working')
+    expect(valueWords(t, { rule: 'budget', reason: 'x', at: '' }, ['record', 'stop'])).toMatch(/is used up/)
+    expect(valueWords(t, { rule: 'other', reason: 'As it was said', at: '' }, ['record', 'stop'])).toBe('As it was said')
+    expect([valueWords(t, 'A2', ['record', 'criteria', 'C1', 'retiredBy']), valueWords(t, null, ['record', 'criteria', 'C1', 'retiredBy'])]).toEqual(['Retired', 'Active'])
+    // In the settings the same word is only a name.
+    expect(valueWords(t, 'custom', ['settings', 'mode'], 'settings')).toBe('custom')
+  })
+
+  it('gives the whole of what is gone as text to keep', () => {
+    const record = { id: 12, title: 'Export', problem: 'It is lost.', outcome: 'It is kept.', criteria: [{ id: 'C1', text: 'As a file.' }, { id: 'C2', text: 'In a second.' }], constraints: ['No server.'], outOfScope: [], proofs: [{ id: 'x' }] }
+    expect(otherInFull(t, conflict({ other: { uid: 'u', card: {}, record } }))).toBe('Title: Export\nProblem: It is lost.\nOutcome: It is kept.\nCriteria:\nC1. As a file.\nC2. In a second.\nConstraints: No server.')
+    expect(otherInFull(t, conflict({ other: { uid: 'u', card: { title: 'Old', description: 'Of before.' } } }))).toBe('Title: Old\nDescription: Of before.')
+    expect(otherInFull(t, conflict({ about: { kind: 'chain', key: 'K1' }, other: { id: 'K1', name: 'First', specs: [3, 4] } }))).toBe('Name: First\nSpecs in order:\n3\n4')
+    expect(otherInFull(t, conflict({ other: null }))).toBe('Deleted')
+  })
+
+  it('says what is wrong, and with what when it is of one project', () => {
+    const say = (problem: SyncProblem) => problemWords(t, problem, ['Shop', 'Shop: old'])
+    expect(say({ code: 'too_large', detail: 'Shop #12' })).toBe('Shop #12 is too big for the cloud. It stays on this computer; everything else goes on as usual.')
+    expect(say({ code: 'local', detail: 'Shop: ENOENT, no such file' })).toMatch(/^Some files of Shop could not/)
+    expect(say({ code: 'local', detail: 'Shop: old #3: EACCES' })).toMatch(/^Some files of Shop: old #3 could not/)
+    expect(say({ code: 'number', detail: 'Shop K2' })).toMatch(/the number of Shop K2/)
+    expect(say({ code: 'server', detail: 'internal' })).toMatch(/something unexpected/)
+    expect(say({ code: 'format' })).toMatch(/A newer version/)
+    for (const code of Object.keys({ format: 1, too_large: 1, full: 1, no_key: 1, server: 1, local: 1, number: 1 } satisfies Record<SyncProblem['code'], 1>)) expect(i18n.exists(`cloudProfiles:problem.${code}`), code).toBe(true)
+  })
+
+  it('tells what happened by itself', () => {
+    const at = '', say = (notice: Omit<Extract<CloudNotice, { code: 'taken' }>, 'at' | 'projectId'> | Omit<Extract<CloudNotice, { code: 'removed' }>, 'at' | 'projectId'> | Omit<Extract<CloudNotice, { code: 'settings' }>, 'at' | 'projectId'> | Omit<Extract<CloudNotice, { code: 'unchained' }>, 'at' | 'projectId'>) => noticeWords(t, { at, projectId: 'p', ...notice } as CloudNotice)
+    expect(say({ code: 'taken', item: { spec: 4 }, computer: 'Office' })).toBe('Spec #4 is now being built on Office. Here it stopped.')
+    expect(say({ code: 'taken', item: { spec: 4 }, computer: 'Office', kept: 2 })).toBe('Spec #4 is now being built on Office. Here it stopped. 2 changes that were only here wait for you to decide.')
+    expect(say({ code: 'removed', computer: 'Office' })).toBe('Office took this project out of the cloud. Here it goes on as a local project.')
+    expect(say({ code: 'removed', computer: '' })).toBe('This project is no longer in the cloud. Here it goes on as a local project.')
+    expect(say({ code: 'unchained', spec: 7, chain: 'K2' })).toMatch(/Spec #7 .* in the chain K2\./)
+    expect(noticeWords(t, { at, projectId: 'p', code: 'not_cloned', names: ['web', 'docs'] })).toMatch(/could not be cloned here: web, docs\. Once they are on this computer/)
+    // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
+    const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
+    expect(notOpened('clone_failed', 'fatal: repository not found')).toBe('Shop could not be opened on this computer. The repository could not be cloned. fatal: repository not found')
+    expect(notOpened('server', 'internal')).toBe('Shop could not be opened on this computer. The cloud could not do it. Try again in a while.')
+    // Only the names a person knows from Settings.
+    expect(say({ code: 'settings', kind: 'settings', names: ['settings', 'budgets', 'checks'] })).toBe(`Project settings: what was different here is now as in the cloud (${[i18n.t('commands:palette.settings.entries.projectBudget.label'), i18n.t('commands:palette.settings.entries.verificationCommands.label')].join(', ')}).`)
+    expect(say({ code: 'settings', kind: 'instructions', names: ['text'] })).toBe('Project instructions: what was different here is now as in the cloud.')
+    for (const why of Object.keys({ other_key: 1, removed: 1, unknown: 1 } satisfies Record<UntrustedView['why'], 1>)) expect(i18n.exists(`cloudProfiles:untrusted.${why}`), why).toBe(true)
+  })
+
+  it('has words for every state and every refusal, in every language, and never the code itself', async () => {
+    const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
+    const problems: Record<SyncProblem['code'], 'named' | 'whole'> = { format: 'whole', no_key: 'whole', too_large: 'named', full: 'named', server: 'named', local: 'named', number: 'named' }
+    const states: Record<ProfileView['sync']['state'], string> = { synced: 'synced', syncing: 'updating', offline: 'offline', attention: 'attention' }
+    const kinds: Record<ConflictView['about']['kind'], true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
+    const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
+    const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, unreachable: true }
+    const keys = [
+      ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
+      ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
+      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.settings', 'notices.settingsNamed',
+    ]
+    const ofSpecs = ['cloudOffline', 'cloudNotReady', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
+    const read = async (language: string, file: string): Promise<(key: string) => unknown> => {
+      const { default: words } = await import(`../../../../locales/${language}/${file}.json`) as { default: object }
+      return (key) => key.split('.').reduce<unknown>((part, name) => (part as Record<string, unknown> | undefined)?.[name], words)
+    }
+    for (const language of LANGUAGE_IDS) {
+      const [cloud, specs] = [await read(language, 'cloudProfiles'), await read(language, 'specPanel')]
+      for (const [of, key] of [...keys.map((key) => [cloud, key] as const), ...ofSpecs.map((key) => [specs, key] as const)]) {
+        const words = of(key)
+        expect(typeof words === 'string' && words.trim() !== '' && !/[a-z]_[a-z]/.test(words), `${language} ${key}: ${String(words)}`).toBe(true)
+      }
+    }
+  })
+})

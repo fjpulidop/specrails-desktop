@@ -117,6 +117,36 @@
       "repositories": "Non dice quali repository modifica il suo lavoro."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Accetta i criteri, lascia le domande all’agente, usa i suggerimenti del lettore e rilegge finché si può salvare. Poi salva.",
+    "running": "Auto Check · passata {{pass}} di {{max}}",
+    "stop": "Ferma",
+    "before": "Prima",
+    "hint_one": "Un lettore nuovo lo sta leggendo. {{count}} cosa risolta finora. Se modifichi l’Intent, si ferma.",
+    "hint_other": "Un lettore nuovo lo sta leggendo. {{count}} cose risolte finora. Se modifichi l’Intent, si ferma.",
+    "passes_one": "Auto Check · {{count}} passata",
+    "passes_other": "Auto Check · {{count}} passate",
+    "end": {
+      "saved": "Ha risolto tutto e salvato la Spec.",
+      "marks": "Si è fermato: ciò che resta segnalato tocca a te.",
+      "passes": "Si è fermato dopo {{count}} passate: il lettore aveva ancora suggerimenti. Risolvili tu o rilancialo.",
+      "person": "L’hai fermato. Ciò che aveva risolto resta.",
+      "edited": "Si è fermato perché l’Intent è stato modificato. Ciò che aveva risolto resta.",
+      "interrupted": "Si è interrotto alla chiusura di Specrails. Rilancialo per continuare.",
+      "specrails": "Si è fermato perché Specrails non è riuscito a leggere l’Intent. Non dipende da te."
+    },
+    "count": {
+      "reworded_one": "{{count}} criterio riscritto",
+      "reworded_other": "{{count}} criteri riscritti",
+      "added_one": "{{count}} criterio aggiunto",
+      "added_other": "{{count}} criteri aggiunti",
+      "delegated_one": "{{count}} domanda lasciata all’agente",
+      "delegated_other": "{{count}} domande lasciate all’agente",
+      "accepted_one": "{{count}} criterio accettato",
+      "accepted_other": "{{count}} criteri accettati"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} con prova",
     "kind": {
@@ -442,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} non dice in quali repository viene costruita. Li scelga nella Spec.",
     "noRepository_other": "{{specs}} non dicono in quali repository vengono costruite. Li scelga in ogni Spec.",
-    "noGitRepository": "Questo progetto non ha alcun repository Git in cui costruire."
+    "noGitRepository": "Questo progetto non ha alcun repository Git in cui costruire.",
+    "cloudOffline": "Non c’è connessione con il cloud e questo progetto ne ha bisogno per iniziare. Riprova quando torna.",
+    "cloudNotReady": "Il cloud non è ancora aggiornato su questo computer. Riprova tra un momento.",
+    "builtElsewhere": "È in costruzione su {{computer}}. Aprila per continuare qui.",
+    "renumbered": "Ora è la Spec #{{number}}: un altro computer aveva già usato quel numero.",
+    "earlierWorkElsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Integra la sua pull request e riprova.",
+    "openPullRequest": "Apri la pull request"
   },
   "chain": {
     "label": "Catena",
@@ -466,6 +502,21 @@
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
     "planHint_one": "{{count}} Intent non ancora salvato.",
     "planHint_other": "{{count}} Intents non ancora salvati.",
+    "nextIntent": "Intent successivo: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check di tutti e {{count}}",
+      "explain": "Passa per tutti gli Intent del piano, uno dopo l'altro, e salva ciascuno: criteri accettati, domande lasciate all'agente, suggerimenti del lettore applicati. Non avvia il piano.",
+      "running": "Auto Check · Spec {{position}} di {{total}}",
+      "pass": "passata {{pass}} di {{max}}",
+      "needsYou": "Ha bisogno di te",
+      "end": {
+        "done": "Auto Check ha percorso tutto il piano.",
+        "stopped": "Hai fermato Auto Check. Ciò che ha salvato resta.",
+        "failed": "Auto Check si è fermato: Specrails non è riuscito a leggere un Intent. Non dipende da te."
+      },
+      "left_one": "Resta {{count}} Intent per te: {{specs}}.",
+      "left_other": "Restano {{count}} Intent per te: {{specs}}."
+    },
     "empty": "Questa catena non ha ancora nessuna Spec.",
     "launch": "Lancia…",
     "launchAgain": "Lancia di nuovo",

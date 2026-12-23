@@ -37,7 +37,8 @@
       "effects": "Effects",
       "subscriptionUsage": "Subscription usage",
       "notifications": "Notifications",
-      "storage": "Storage"
+      "storage": "Storage",
+      "profiles": "Profiles"
     },
     "title": "Settings",
     "description": "Appearance, AI providers, updates and app-wide preferences.",

@@ -328,6 +328,10 @@
         "projectSessionRenewal": {
           "label": "Neue Sitzungen bei Planschritten (Projekt)",
           "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt, pause, fortsetzen"
+        },
+        "cloudProfiles": {
+          "label": "Cloud-Profile",
+          "keywords": "profile, cloud, konto, anmelden, github, computer, wiederherstellungscode, synchronisieren, teilen, sync"
         }
       }
     }
