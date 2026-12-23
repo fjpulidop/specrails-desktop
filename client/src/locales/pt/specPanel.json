@@ -640,7 +640,7 @@
     "heading": "Histórico",
     "empty": "Nada mudou desde que o histórico começa.",
     "failed": "Não foi possível ler o histórico.",
-    "unexplained": "A Spec não diz o que a última alteração deixou: foi alterada fora do Specrails ou por uma versão anterior.",
+    "unexplained": "O estado atual da Spec não vem de nenhuma destas alterações: foi alterada fora do Specrails, por uma versão anterior ou num computador cujo histórico não chegou aqui.",
     "older_one": "{{count}} alteração mais antiga já não é guardada.",
     "older_other": "{{count}} alterações mais antigas já não são guardadas.",
     "more": "Alterações anteriores",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Esquecer esta versão",
       "title": "Esquecer o que dizia?",
-      "body": "O que esta versão dizia é apagado, também onde outra dizia o mesmo. Fica registado que houve uma alteração. Os seus outros computadores apagam-no quando se ligam, mas isto não chega às cópias que já transferiram e nunca atualizam, nem às que alguém tenha feito. Se era uma palavra-passe, mude-a. Não é possível desfazer."
+      "body": "O que esta versão dizia é apagado, também onde outra dizia o mesmo. Fica registado que houve uma alteração, e a Spec fica como está. Os seus outros computadores apagam-no quando se ligam, mas isto não chega às cópias que já transferiram e nunca atualizam, nem às que alguém tenha feito. Se era uma palavra-passe, mude-a. Não é possível desfazer."
     },
     "clear": {
       "action": "Apagar o histórico",

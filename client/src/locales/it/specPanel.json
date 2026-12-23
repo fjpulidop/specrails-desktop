@@ -640,7 +640,7 @@
     "heading": "Cronologia",
     "empty": "Non è cambiato nulla da quando inizia la sua cronologia.",
     "failed": "Non è stato possibile leggere la cronologia.",
-    "unexplained": "La Spec non dice ciò che ha lasciato la sua ultima modifica: è stata cambiata fuori da Specrails o con una versione precedente.",
+    "unexplained": "Lo stato attuale della Spec non viene da nessuna di queste modifiche: è stata cambiata fuori da Specrails, con una versione precedente o su un computer la cui cronologia non è arrivata qui.",
     "older_one": "{{count}} modifica più vecchia non è più conservata.",
     "older_other": "{{count}} modifiche più vecchie non sono più conservate.",
     "more": "Modifiche precedenti",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Dimentica questa versione",
       "title": "Dimenticare ciò che diceva?",
-      "body": "Ciò che diceva questa versione viene cancellato, anche dove un’altra diceva lo stesso. Resta il fatto che ci fu una modifica. Gli altri tuoi computer lo cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Se era una password, cambiala. Non si può annullare."
+      "body": "Ciò che diceva questa versione viene cancellato, anche dove un’altra diceva lo stesso. Resta il fatto che ci fu una modifica, e la Spec resta com’è. Gli altri tuoi computer lo cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Se era una password, cambiala. Non si può annullare."
     },
     "clear": {
       "action": "Cancella la cronologia",

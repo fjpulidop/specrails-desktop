@@ -63,7 +63,7 @@ describe('reading it', () => {
     desktop.on('GET', new RegExp(`^${HISTORY}\\?`), { changes: [line('c1')], total: 1, older: 0, unexplained: true, next: null })
     const { envelope } = await record({ op: 'history' })
     expect(envelope.summary).toBe('1 change in the history of spec:shop-api/7.')
-    expect(JSON.stringify(envelope.warnings)).toContain('changed outside Specrails or by an older version')
+    expect(JSON.stringify(envelope.warnings)).toContain('on a computer whose history has not arrived here')
   })
 
   it('shows one version next to now, its text marked as data, and what bringing it back would do', async () => {

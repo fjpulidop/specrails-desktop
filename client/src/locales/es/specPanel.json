@@ -640,7 +640,7 @@
     "heading": "Historial",
     "empty": "No ha cambiado nada desde que empieza su historial.",
     "failed": "No se pudo leer el historial.",
-    "unexplained": "La Spec no dice lo que dejó su último cambio: se cambió fuera de Specrails o con una versión anterior.",
+    "unexplained": "Como está ahora la Spec no viene de ninguno de estos cambios: se cambió fuera de Specrails, con una versión anterior o en un ordenador cuyo historial no ha llegado aquí.",
     "older_one": "{{count}} cambio más antiguo ya no se conserva.",
     "older_other": "{{count}} cambios más antiguos ya no se conservan.",
     "more": "Cambios anteriores",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Olvidar esta versión",
       "title": "¿Olvidar lo que decía?",
-      "body": "Se borra lo que decía esta versión, también donde otra decía lo mismo. Queda que hubo un cambio. Tus otros ordenadores lo borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. Si era una contraseña, cámbiala. No se puede deshacer."
+      "body": "Se borra lo que decía esta versión, también donde otra decía lo mismo. Queda que hubo un cambio, y la Spec se queda como está. Tus otros ordenadores lo borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. Si era una contraseña, cámbiala. No se puede deshacer."
     },
     "clear": {
       "action": "Borrar el historial",

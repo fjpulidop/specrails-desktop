@@ -640,7 +640,7 @@
     "heading": "History",
     "empty": "Nothing has changed since its history began.",
     "failed": "The history could not be read.",
-    "unexplained": "The Spec does not say what its last change left: it was changed outside Specrails or by an older version.",
+    "unexplained": "How the Spec is now comes from none of these changes: it was changed outside Specrails, by an older version, or on a computer whose history has not arrived here.",
     "older_one": "{{count}} older change is not kept any more.",
     "older_other": "{{count}} older changes are not kept any more.",
     "more": "Earlier changes",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Forget this version",
       "title": "Forget what it said?",
-      "body": "What this version said is erased, also where another one said the same. That there was a change stays. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
+      "body": "What this version said is erased, also where another one said the same. That there was a change stays, and the Spec stays as it is. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
     },
     "clear": {
       "action": "Clear the history",

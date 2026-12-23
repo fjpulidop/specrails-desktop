@@ -640,7 +640,7 @@
     "heading": "Historique",
     "empty": "Rien n’a changé depuis le début de son historique.",
     "failed": "L’historique n’a pas pu être lu.",
-    "unexplained": "La Spec ne dit pas ce que sa dernière modification a laissé : elle a été modifiée hors de Specrails ou par une version plus ancienne.",
+    "unexplained": "L’état actuel de la Spec ne vient d’aucune de ces modifications : elle a été modifiée hors de Specrails, par une version plus ancienne ou sur un ordinateur dont l’historique n’est pas arrivé ici.",
     "older_one": "{{count}} modification plus ancienne n’est plus conservée.",
     "older_other": "{{count}} modifications plus anciennes ne sont plus conservées.",
     "more": "Modifications précédentes",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Oublier cette version",
       "title": "Oublier ce qu’elle disait ?",
-      "body": "Ce que disait cette version est effacé, y compris là où une autre disait la même chose. Le fait qu’il y ait eu une modification reste. Vos autres ordinateurs l’effacent quand ils se connectent, mais cela n’atteint pas les copies qu’ils ont déjà téléchargées et ne mettent jamais à jour, ni celles que quelqu’un a faites. Si c’était un mot de passe, changez-le. Cette action est irréversible."
+      "body": "Ce que disait cette version est effacé, y compris là où une autre disait la même chose. Le fait qu’il y ait eu une modification reste, et la Spec reste telle quelle. Vos autres ordinateurs l’effacent quand ils se connectent, mais cela n’atteint pas les copies qu’ils ont déjà téléchargées et ne mettent jamais à jour, ni celles que quelqu’un a faites. Si c’était un mot de passe, changez-le. Cette action est irréversible."
     },
     "clear": {
       "action": "Effacer l’historique",

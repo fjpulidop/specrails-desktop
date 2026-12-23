@@ -76,7 +76,7 @@ describe('the history of a Spec', () => {
     server(() => view([line({ op: 'baseline', changed: [] })], { unexplained: true, older: 3 }))
     show()
     await open()
-    expect(screen.getByTestId('spec-history-unexplained')).toHaveTextContent('changed outside Specrails or by an older version')
+    expect(screen.getByTestId('spec-history-unexplained')).toHaveTextContent('on a computer whose history has not arrived here')
     expect(screen.getByText('3 older changes are not kept any more.')).toBeInTheDocument()
     // One computer only: which one says nothing.
     expect(screen.queryByText(/this computer/)).not.toBeInTheDocument()

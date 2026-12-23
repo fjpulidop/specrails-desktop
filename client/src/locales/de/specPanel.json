@@ -640,7 +640,7 @@
     "heading": "Verlauf",
     "empty": "Seit Beginn des Verlaufs hat sich nichts geändert.",
     "failed": "Der Verlauf konnte nicht gelesen werden.",
-    "unexplained": "Die Spec sagt nicht, was die letzte Änderung hinterlassen hat: Sie wurde außerhalb von Specrails oder mit einer älteren Version geändert.",
+    "unexplained": "Der jetzige Stand der Spec stammt aus keiner dieser Änderungen: Sie wurde außerhalb von Specrails, mit einer älteren Version oder auf einem Computer geändert, dessen Verlauf hier nicht angekommen ist.",
     "older_one": "{{count}} ältere Änderung wird nicht mehr aufbewahrt.",
     "older_other": "{{count}} ältere Änderungen werden nicht mehr aufbewahrt.",
     "more": "Frühere Änderungen",
@@ -702,7 +702,7 @@
     "forget": {
       "action": "Diese Version vergessen",
       "title": "Ihren Inhalt vergessen?",
-      "body": "Was diese Version sagte, wird gelöscht, auch dort, wo eine andere dasselbe sagte. Dass es eine Änderung gab, bleibt. Deine anderen Computer löschen es, sobald sie sich verbinden; Kopien, die sie schon heruntergeladen haben und nie aktualisieren oder die jemand gemacht hat, erreicht das aber nicht. War es ein Passwort, ändere es. Das lässt sich nicht rückgängig machen."
+      "body": "Was diese Version sagte, wird gelöscht, auch dort, wo eine andere dasselbe sagte. Dass es eine Änderung gab, bleibt, und die Spec bleibt, wie sie ist. Deine anderen Computer löschen es, sobald sie sich verbinden; Kopien, die sie schon heruntergeladen haben und nie aktualisieren oder die jemand gemacht hat, erreicht das aber nicht. War es ein Passwort, ändere es. Das lässt sich nicht rückgängig machen."
     },
     "clear": {
       "action": "Verlauf löschen",
