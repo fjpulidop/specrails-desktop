@@ -632,7 +632,7 @@
     "closed": "{{prs}} was closed without being merged",
     "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
     "foreign": "{{prs}} is not of this project",
-    "foreignDetail": "Its address came with the Spec, and it is not of any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
+    "foreignDetail": "Its address came with the Spec, and the pull request is not of any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
   },
   "repositories": {
     "label": "Repositories",

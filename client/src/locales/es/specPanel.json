@@ -632,7 +632,7 @@
     "closed": "{{prs}} se cerró sin fusionar",
     "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas.",
     "foreign": "{{prs}} no es de este proyecto",
-    "foreignDetail": "Su dirección vino con la Spec y no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto."
+    "foreignDetail": "La dirección vino con la Spec y la pull request no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto."
   },
   "repositories": {
     "label": "Repositorios",

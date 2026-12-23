@@ -632,7 +632,7 @@
     "closed": "{{prs}} wurde ohne Merge geschlossen",
     "closedDetail": "Die Arbeit ist nicht eingeflossen. In wenigen Minuten werden die Specs gestoppt: Dann kannst Du sie erneut starten (ein neuer Pull Request) oder verwerfen.",
     "foreign": "{{prs}} gehört nicht zu diesem Projekt",
-    "foreignDetail": "Die Adresse kam mit der Spec und gehört zu keinem Repository dieses Projekts. Specrails liest, mergt und schließt ihn nicht. Falls er hierher gehört, füge sein Repository zum Projekt hinzu."
+    "foreignDetail": "Die Adresse kam mit der Spec, und der Pull Request gehört zu keinem Repository dieses Projekts. Specrails liest, mergt und schließt ihn nicht. Falls er hierher gehört, füge sein Repository zum Projekt hinzu."
   },
   "repositories": {
     "label": "Repositorys",
