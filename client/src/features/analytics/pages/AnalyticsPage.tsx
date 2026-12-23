@@ -493,7 +493,7 @@ export default function AnalyticsPage() {
       {/* How much */}
       <SpendingHero
         data={data} loading={loading} period={filters.period}
-        computers={own?.elsewhere && computers === 'all'
+        computers={own?.elsewhere && own.elsewhere.computers.length > 0 && computers === 'all'
           ? <SpendByComputer here={{ costUsd: own.summary.totalCostUsd, estimatedCostUsd: own.summary.totalEstimatedCostUsd ?? 0, count: own.summary.totalRuns, unpricedCount: own.summary.unpricedRuns ?? 0 }} elsewhere={own.elsewhere} />
           : own?.elsewhereLeftOut ? <p className="text-caption text-muted-foreground" data-testid="computers-left-out">{t('computers.leftOut')}</p> : undefined}
       />
@@ -517,7 +517,7 @@ export default function AnalyticsPage() {
       {/* Limits: plan meters or dollar caps, projection and what-if. `?panel=budget` (inbox, forecast) lands here. */}
       {activeProjectId && <div ref={budgetAnchor}><BudgetCard projectId={activeProjectId} onReady={onBudgetReady} refreshKey={own?.summary?.totalCostUsd ?? null} configuredProviders={installedProviders} /></div>}
 
-      {own?.elsewhere && computers === 'all' && <p className="text-caption text-muted-foreground" data-testid="computers-only-here">{t('computers.onlyHere')}</p>}
+      {own?.elsewhere?.computers.some(({ here }) => !here) && computers === 'all' && <p className="text-caption text-muted-foreground" data-testid="computers-only-here">{t('computers.onlyHere')}</p>}
 
       {/* Which specs */}
       <TopTicketsCrossSurface

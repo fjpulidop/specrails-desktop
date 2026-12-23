@@ -230,7 +230,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
           lines.push(`${csvEscape('(other / unmodeled)')},,${byModelRemainder}`)
         }
         // Everything above is of this computer; what the person's other ones spent is told apart, and adds to it.
-        if (data.elsewhere) {
+        if (data.elsewhere?.computers.length) {
           lines.push('', '# Other computers', 'computer,count,costUsd,estimatedCostUsd,tokens')
           for (const computer of data.elsewhere.computers) lines.push(`${csvEscape(computer.here ? '(this computer, earlier)' : computer.name || '(another computer)')},${computer.count},${computer.costUsd},${computer.estimatedCostUsd},${computer.tokens}`)
           lines.push('', '# Other computers by day', 'date,count,costUsd,estimatedCostUsd,tokens')

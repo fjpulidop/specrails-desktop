@@ -263,7 +263,7 @@ function registerBudgetRoutes(router: Router, registry: ProjectRegistry): void {
       budgetUtilizationPct,
       // Beside it, never in it: the limits are held against what this computer spends.
       ...limitsReach(projectIds()),
-      ...spentElsewhereOn(projectIds(), localDayOf(new Date())),
+      ...spentElsewhereOn(projectIds(), localDayOf(new Date()), true),
     })
   })
 

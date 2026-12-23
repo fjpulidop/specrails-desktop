@@ -134,7 +134,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | Method | Path | What |
 |---|---|---|
 | GET/PUT | `/settings` | App settings |
-| GET/PATCH | `/budget` | App-wide spending limits, and today's spending. `onlyThisComputer`: a project is shared, and what the other computers spend does not count towards them; `elsewhereToday`: what they spent today |
+| GET/PATCH | `/budget` | App-wide spending limits, and today's spending. `onlyThisComputer`: a project is shared, and what the other computers spend does not count towards them; `elsewhereToday`: what was spent today and is not in the ledgers of this computer (`hereBefore`: the part of it that this same computer spent, before a project was added again) |
 | GET | `/budget/caps` | Every app-wide limit with what has been spent against it (`onlyThisComputer` as in `/budget`) |
 | GET/PATCH | `/theme` | Theme |
 | GET/PATCH | `/language` | Interface language |
@@ -147,7 +147,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | GET/PATCH | `/attention-prefs` | Notifications: categories, sound, dock badge, muted projects |
 | GET/PATCH | `/interface` | Interface level and first-use reveals |
 | GET/PATCH | `/user-environment` | How the person's own Claude Code / Codex setup is carried into sessions |
-| GET | `/analytics?period=&from=&to=` | Spending across projects, of this computer. `elsewhere`, only when the person's other computers spent something: its totals, `today`, `computers`, `byDay`, `byCategory`, `byProject` |
+| GET | `/analytics?period=&from=&to=` | Spending across projects, of this computer. `elsewhere`, only when the person's other computers spent something: its totals, `today`, `computers`, `byDay`, `byCategory`, `byProject`. What this app still counts of a project that was added again (the missions it had) is not repeated there |
 
 ### Webhooks
 
@@ -378,7 +378,7 @@ answer "still running" when the work goes on; calling again joins it.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/spending` | Spending of the project (Analytics), of this computer. `elsewhere`, only when the person's other computers spent something in it: its totals, `prev`, `computers` (`name` empty: not in the account any more; `here`: this one, before it was set up again), `byDay`, `byCategory`, `byProvider`, `byModel`; `costUsd` has the estimated part in it. `elsewhereLeftOut`: they did, and it cannot be told with these filters (surface, status, minimum cost, Spec) |
+| GET | `/spending` | Spending of the project (Analytics), of this computer. `elsewhere`, only when the person's other computers spent something in it, in the period or in the one before: its totals, `prev`, `computers` (empty: only before; `name` empty: not in the account any more; `here`: this one, before it was set up again), `byDay`, `byCategory`, `byProvider`, `byModel`; `costUsd` has the estimated part in it. `elsewhereLeftOut`: they did, and it cannot be told with these filters (surface, status, minimum cost, Spec) |
 | GET | `/invocations` | Raw AI calls |
 | GET | `/tickets/:id/spending-summary` | Spending of one Spec |
 | GET | `/analytics/export?format=csv\|json&mode=summary\|raw` | Export of this computer; `summary` adds what the others spent, by computer and by day |

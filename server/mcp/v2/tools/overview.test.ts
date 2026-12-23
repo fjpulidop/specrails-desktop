@@ -118,6 +118,14 @@ describe('specrails_overview(app)', () => {
     expect(envelope.summary).toContain('5.75 USD spent today')
   })
 
+  it('what this same computer spent before the project was added again is spent here', async () => {
+    const spent = (costUsd: number, count: number) => ({ costUsd, estimatedCostUsd: 0, count, unpricedCount: 0, tokens: 0 })
+    const spend = async (elsewhereToday: object) => { route(/^\/budget$/, { costToday: 1.5, elsewhereToday }); return (await call(client, 'specrails_overview', { action: 'app' })).envelope.data.spend }
+    expect(await spend({ ...spent(4.25, 2), hereBefore: spent(3, 1) })).toEqual({ todayUsd: 5.75, todayHereUsd: 4.5 })
+    // Nobody else spent anything: there is nothing to tell apart.
+    expect(await spend({ ...spent(3, 1), hereBefore: spent(3, 1) })).toEqual({ todayUsd: 4.5 })
+  })
+
   it('is idle when nothing happens, and points at the projects', async () => {
     const { envelope } = await overview({ action: 'app', lang: 'en' })
     expect(envelope.data).toMatchObject({ mood: 'idle', needsYou: [], building: [], delivered: [], next: [{ call: { tool: 'specrails_projects', args: { action: 'list' } } }] })

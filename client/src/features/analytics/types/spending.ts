@@ -228,7 +228,7 @@ export interface SpendingResponse {
   /** Agent ledger (mission + Intent turns pinned to this project): summary and
    *  top conversations. Already counted in the totals above. */
   agentMissions?: AgentMissionSpending
-  /** What the person's other computers spent in this project in the same period; everything else is of this one. Absent when they spent nothing. */
+  /** What the person's other computers spent in this project in the same period; everything else is of this one. Absent when they spent nothing; with `computers` empty, they only did in the period before (`prev`). */
   elsewhere?: SpentElsewhere & { prev: Spent; byProvider: Array<Spent & { provider: string }>; byModel: Array<Spent & { provider: string; model: string }> }
   /** They did, and it cannot be told with these filters. */
   elsewhereLeftOut?: true

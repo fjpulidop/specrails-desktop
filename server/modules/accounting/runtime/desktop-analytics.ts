@@ -1,6 +1,6 @@
 import type { ProjectRegistry } from '../../../project-registry'
 import type { AnalyticsOpts } from '../../../types'
-import { localDayOf, localDayWindow } from '../../../util/local-day'
+import { isStartOfLocalDay, localDayOf, localDayWindow } from '../../../util/local-day'
 import type { DbInstance } from '../../../db'
 import { agentLedgerSurface } from './spending'
 import { buildCategoryBreakdown, type CategoryBreakdownEntry, type SurfaceSpendAggregate } from './spend-categories'
@@ -121,9 +121,8 @@ function buildWhere(bounds: DateBounds): { clause: string; params: unknown[] } {
 /** The whole days of a window, for what is told by days. A date-only bound is its day. */
 function daysWithin({ from, to }: DateBounds): DayWindow {
   const start = from?.includes('T') ? new Date(from) : null, end = to?.includes('T') ? new Date(to) : null
-  const isWhole = !start || start.getTime() === new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()
   return {
-    from: start ? localDayOf(isWhole ? start : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)) : from?.slice(0, 10) ?? '0000-01-01',
+    from: start ? localDayOf(isStartOfLocalDay(start) ? start : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)) : from?.slice(0, 10) ?? '0000-01-01',
     to: end ? localDayOf(new Date(end.getTime() - 1)) : to?.slice(0, 10) ?? '9999-12-31',
   }
 }

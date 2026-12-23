@@ -77,6 +77,19 @@ describe('the analytics of a project that several computers work on', () => {
     show()
     await userEvent.click(await screen.findByTestId('breakdown-toggle-implementation'))
     expect(screen.getByTestId('breakdown-elsewhere-implementation')).toHaveTextContent('This computer, before')
+    expect(screen.queryByTestId('computers-only-here')).not.toBeInTheDocument()
+  })
+
+  it('compares with what everybody spent before, also when nobody else spends now', async () => {
+    const none = { ...spent(0, 0), computers: [], byDay: [], byCategory: [], byProvider: [], byModel: [] }
+    answer = { ...mine, summary: { ...mine.summary, prevTotalCostUsd: 2, deltaPct: 100 }, elsewhere: { ...none, prev: spent(38) } }
+    show()
+    expect(await screen.findByTestId('hero-total')).toHaveTextContent('$4.00')
+    expect(screen.getByText(/^90% vs/)).toBeInTheDocument()
+    // Everything in the page is of this computer: there is nothing to tell apart, except in the comparison.
+    for (const id of ['spend-by-computer', 'computers-only-here', 'computers-left-out']) expect(screen.queryByTestId(id), id).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('computers-here'))
+    expect(screen.getByText(/^100% vs/)).toBeInTheDocument()
   })
 
   it('is the page of always when nobody else spent anything', async () => {

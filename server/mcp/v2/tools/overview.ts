@@ -131,8 +131,10 @@ async function appOverview(ctx: V2CallContext) {
     .map((view) => ({ provider: view.providerId, level: view.level, ...(view.usedPercent !== null ? { usedPercent: Math.round(view.usedPercent) } : {}), ...(view.rejectedUntil ? { until: view.rejectedUntil } : view.rejectedIndefinitely ? { until: null } : {}) }))
   // Of all the person's computers, as the app shows it, and how much is of this one when it is not all.
   const costHere = spendRead.ok && typeof spendRead.value.costToday === 'number' ? spendRead.value.costToday : null
-  const costElsewhere = spendRead.ok ? (spendRead.value.elsewhereToday as { costUsd?: number } | undefined)?.costUsd ?? 0 : 0
-  const costToday = costHere === null ? null : costHere + costElsewhere
+  const spentElsewhere = spendRead.ok ? spendRead.value.elsewhereToday as { costUsd?: number; hereBefore?: { costUsd?: number } } | undefined : undefined
+  // Spent here too, before the project was added again: its ledger is not here any more.
+  const costBefore = spentElsewhere?.hereBefore?.costUsd ?? 0, costOthers = (spentElsewhere?.costUsd ?? 0) - costBefore
+  const costToday = costHere === null ? null : costHere + costBefore + costOthers
 
   // Recommended next actions: the domain's recommended offer (or the first) of the most urgent items, runnable as is.
   const next: Row[] = []
@@ -159,7 +161,7 @@ async function appOverview(ctx: V2CallContext) {
     building: await Promise.all(building.slice(0, limit).map(line)),
     delivered: await Promise.all(delivered.slice(0, limit).map(line)),
     ...(conflicts || computers ? { cloud: { ...(conflicts ? { conflicts } : {}), ...(computers ? { computersToLetIn: computers } : {}) } } : {}),
-    spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(costHere !== null && costElsewhere > 0 ? { todayHereUsd: Math.round(costHere * 100) / 100 } : {}), ...(limitsReached.length ? { limitsReached } : {}) },
+    spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(costHere !== null && costOthers > 0 ? { todayHereUsd: Math.round((costHere + costBefore) * 100) / 100 } : {}), ...(limitsReached.length ? { limitsReached } : {}) },
     ...(quota.length ? { quota } : {}),
     ...(turns.length ? { missions: turns.slice(0, limit).map((turn) => formatRef('mission', String(turn.conversationId))) } : {}),
     next,
