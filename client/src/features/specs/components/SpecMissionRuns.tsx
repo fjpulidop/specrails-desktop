@@ -11,6 +11,8 @@
 //                 shows its attention dot.
 //   delivered   → calm while its pull request waits; running while a rail still
 //                 watches its checks.
+//   the mission is on another computer → calm, with that computer's mark: it runs
+//                 and waits for the person there, not here.
 // The panel is the Spec panel itself: person and agent look at the same record.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -21,6 +23,7 @@ import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
+import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
 import { useConversationPlan } from '../hooks/useSpecChains'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
@@ -32,6 +35,9 @@ import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
 const planRunKey = (chainId: string): string => `chain:${chainId}`
+
+/** What the entry of a mission that another computer has does not do here: run, wait for the person, open by itself. */
+const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false } as const satisfies Partial<MissionLiveRun>
 
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held
@@ -88,10 +94,14 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const plan = useConversationPlan(projectId, conversationId)
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
+  const elsewhere = active?.id === conversationId ? active?.elsewhere : undefined
   const buildable = useBuildableRepositories(projectId ?? '').length
   return useMemo((): readonly MissionLiveRun[] => {
     // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
-    if (plan && plan.state !== 'done' && projectId && conversationId) return [planRun(t, plan, projectId, conversationId)]
+    if (plan && plan.state !== 'done' && projectId && conversationId) {
+      const run = planRun(t, plan, projectId, conversationId)
+      return [elsewhere ? { ...run, ...CALM, meta: <><MissionElsewhereMark place={elsewhere} />{run.meta}</> } : run]
+    }
     if (!spec || !projectId) return []
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
     const known = standing && standing.record.id === spec.id ? standing : null
@@ -101,13 +111,13 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const building = summary.state === 'building'
     const watching = summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
     const tone: MissionLiveRunTone = tasks.length ? 'decision' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
-    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
+    const state: RunState = elsewhere ? specRunState(summary.state) : tasks[0] ? TASK_STATE[tasks[0].kind] : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
     const working = (building || watching) && (streaming || known?.usage?.turnLive === true || known?.delivering === true)
     return [{
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       tone, state, working,
-      headline: <span data-testid="spec-strip-headline">{headline(t, summary, known, tasks)}</span>,
+      headline: <span data-testid="spec-strip-headline">{headline(t, summary, known, elsewhere ? [] : tasks)}</span>,
       meta: meta(t, summary, known, buildable) || undefined,
       panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
@@ -116,8 +126,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       wantsPrimary: summary.state === 'saved',
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
+      ...(elsewhere ? { ...CALM, meta: <><MissionElsewhereMark place={elsewhere} />{meta(t, summary, known, buildable)}</> } : {}),
     }]
-  }, [spec, standing, plan, projectId, conversationId, streaming, buildable, t])
+  }, [spec, standing, plan, projectId, conversationId, streaming, elsewhere, buildable, t])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */

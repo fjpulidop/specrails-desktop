@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1472 source/build files. Nearby tests are linked where names
+Includes 1479 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -294,6 +294,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ConflictsCard.tsx](../../client/src/features/cloud-profiles/components/ConflictsCard.tsx)
 - [EntryCard.tsx](../../client/src/features/cloud-profiles/components/EntryCard.tsx)
 - [Letters.tsx](../../client/src/features/cloud-profiles/components/Letters.tsx)
+- [MissionElsewhere.tsx](../../client/src/features/cloud-profiles/components/MissionElsewhere.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionElsewhere.test.tsx)
 - [NameDialog.tsx](../../client/src/features/cloud-profiles/components/NameDialog.tsx)
 - [NoticesCard.tsx](../../client/src/features/cloud-profiles/components/NoticesCard.tsx)
 - [OpenProjectDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProjectDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProjectDialog.test.tsx)
@@ -561,6 +562,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useConversationSettings.ts](../../client/src/features/missions/context/agent-chat/useConversationSettings.ts)
 - [useFavoriteConversations.ts](../../client/src/features/missions/context/agent-chat/useFavoriteConversations.ts)
 - [useMissionAttention.ts](../../client/src/features/missions/context/agent-chat/useMissionAttention.ts)
+- [useSharedMissions.ts](../../client/src/features/missions/context/agent-chat/useSharedMissions.ts)
 - [useUnreadConversations.ts](../../client/src/features/missions/context/agent-chat/useUnreadConversations.ts)
 
 ## client/src/features/missions/hooks
@@ -568,6 +570,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
 - [useCopyFeedback.ts](../../client/src/features/missions/hooks/useCopyFeedback.ts)
+- [useForkMission.ts](../../client/src/features/missions/hooks/useForkMission.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
@@ -591,6 +594,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [message-intents.ts](../../client/src/features/missions/lib/message-intents.ts)
 - [mission-command-runs.ts](../../client/src/features/missions/lib/mission-command-runs.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
+- [mission-elsewhere.ts](../../client/src/features/missions/lib/mission-elsewhere.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-elsewhere.test.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
 - [mission-sessions.ts](../../client/src/features/missions/lib/mission-sessions.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-sessions.test.ts)
@@ -1488,6 +1492,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
+- [mission-home.ts](../../server/modules/agents/runtime/mission-home.ts)
 
 ## server/modules/audit
 
@@ -1547,6 +1552,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-files.ts](../../server/modules/cloud-profiles/runtime/project-files.ts) · [test](../../server/modules/cloud-profiles/runtime/project-files.test.ts)
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
+- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
@@ -1860,6 +1866,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
+- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime

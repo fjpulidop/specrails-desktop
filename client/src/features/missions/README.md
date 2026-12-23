@@ -36,6 +36,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useMissionReplyNotifications.ts](hooks/useMissionReplyNotifications.ts)
 - [hooks/useOpenMission.ts](hooks/useOpenMission.ts)
 - [lib/agent-api.ts](lib/agent-api.ts)
+- [lib/mission-elsewhere.ts](lib/mission-elsewhere.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
@@ -82,6 +83,31 @@ newer event.
 Selecting a mission ([`useOpenMission`](hooks/useOpenMission.ts)) moves the
 active project to the mission's pinned project when it is registered and
 differs ([`resolve-mission-project-switch.ts`](lib/resolve-mission-project-switch.ts)).
+
+### Missions of shared projects
+
+A mission of a project in a cloud profile is on every computer of the person, and one of them has
+it (`AgentConversation.elsewhere` says which, when it is not this one). There it is written; here it
+is read, renamed, archived, marked as favourite, deleted and forked.
+
+- **What arrives is not a reply.** `agent_conversation_changed` means that something of the mission
+  came from another computer or that it changed hands:
+  [`useSharedMissions`](context/agent-chat/useSharedMissions.ts) forgets what was kept of it and
+  reads it again, with the resync of the open mission and one read of the list for a burst. It never
+  marks unread or notifies. Rows that say the same stay the same objects (`keepingRows`), so nothing
+  of them is drawn again and the person stays where they were reading; a read that had left before
+  the change is repeated (`changeVersionsRef`).
+- **One seam for a mission that changes hands**: `setMissionPlace(id, elsewhere | null)`, after
+  "Continue here" and after any write refused with `409 mission-elsewhere`
+  ([`mission-elsewhere.ts`](lib/mission-elsewhere.ts)). The refusal is not told as a failure: the
+  strip that takes the place of the composer says who has it. A message that was refused goes back to
+  the draft, also when the same change of hands emptied the queue.
+- **Nothing of it runs or waits here**: it has the mark of its computer in the lists instead of the
+  lamp and the attention dot, "Active" leaves it out, and its Spec is a calm entry of the run strip.
+  In the transcript nothing that needs its session is offered (answers, going on after a limit or an
+  outage, sub-agents, a workspace plan, what is queued).
+- **Files stay where they were attached**: `remote_files` are their names, shown as chips that open
+  nothing.
 
 ## Live turn state and rendering performance
 
@@ -284,7 +310,8 @@ tree ([`mission-split-tree.ts`](lib/mission-split-tree.ts)), owned per window by
 - **Selection.** [`MissionSelectionMenu`](components/MissionSelectionMenu.tsx)
   offers, for selected transcript text, Ask about this, a new mission (from
   scratch or forked through that message, `branchAgentConversation`) and Add to
-  mission. A fork shows inherited cards disabled; they never join its run strip.
+  mission. The menus of a mission that another computer has fork it whole
+  ([`useForkMission`](hooks/useForkMission.ts)). A fork shows inherited cards disabled; they never join its run strip.
 - **Ask about this** ([`MissionAskDialog`](components/MissionAskDialog.tsx)) is a
   side conversation through `askAboutSelection`. Nothing is persisted; the
   mission's conversation and provider session are untouched.

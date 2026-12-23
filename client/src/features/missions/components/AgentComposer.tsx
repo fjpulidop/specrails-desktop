@@ -81,6 +81,8 @@ import { useMissionResourceHistory } from '../../background/hooks/useMissionReso
 import { BackgroundProcessesPanel } from '../../background/components/BackgroundProcessesPanel'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
+import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
+import { elsewhereOf } from '../lib/mission-elsewhere'
 import { backgroundProcessKey } from '../../background/lib/background-processes-api'
 import { useAvailableProviders } from '../../providers/hooks/useAvailableProviders'
 import { isPublicProvider, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
@@ -135,6 +137,7 @@ export function AgentComposer({
   hideProjectSelector = false,
   queueEditRequest,
   focusShortcut = false,
+  lost = false,
 }: {
   autoFocus?: boolean
   /** Kanban floating panel: its window header carries the project selector
@@ -144,13 +147,15 @@ export function AgentComposer({
   queueEditRequest?: { conversationId: string; queueId: string; revision: number }
   /** The Mission-mode dock: ⌘K (Ctrl+K) from elsewhere in its pane focuses this editor. */
   focusShortcut?: boolean
+  /** The mission was open here when another computer went on with it. */
+  lost?: boolean
 }) {
   const { t } = useTranslation('agent')
   const {
     active, messages, conversations, providersReady, draftPinnedProjectId,
     draftProvider, draftModel, draftEffort, setEffort,
     send, abort, setProvider, setModel, setPinnedProject, materializeDraftConversation,
-    editQueuedMessage, wasQueueConsumed,
+    editQueuedMessage, wasQueueConsumed, setMissionPlace,
   } = useAgentChat()
   const isStreaming = useIsStreaming()
   const [resourcesOpen, setResourcesOpen] = useState(false)
@@ -235,7 +240,7 @@ export function AgentComposer({
   useEffect(() => {
     if (uploading || submitting || inQueueEdit) return blockMissionTransfer(draftKey)
   }, [draftKey, uploading, submitting, inQueueEdit])
-  const blocked = Boolean(active?.archivedAt) || providersReady === false || (active ? !missionWindows.isEditable(active.id) : !!missionWindows.current)
+  const blocked = Boolean(active?.archivedAt) || Boolean(active?.elsewhere) || providersReady === false || (active ? !missionWindows.isEditable(active.id) : !!missionWindows.current)
   // Attachments upload to a conversation-keyed endpoint. On the EMPTY compose
   // screen we materialise the draft conversation just before the upload.
   const canAttach = !blocked && !inQueueEdit
@@ -475,7 +480,7 @@ export function AgentComposer({
   }
 
   const uploadFiles = async (files: File[]) => {
-    if (active?.archivedAt || files.length === 0) return
+    if (active?.archivedAt || active?.elsewhere || files.length === 0) return
     setUploading(true)
     let conversation = active
     if (!conversation) {
@@ -499,6 +504,8 @@ export function AgentComposer({
         const att = await uploadAgentAttachment(conversation.id, f)
         setAttachmentDraft(conversation.id, (prev) => [...prev, att])
       } catch (err) {
+        const elsewhere = elsewhereOf(err)
+        if (elsewhere) { setMissionPlace?.(conversation.id, elsewhere); break }
         notifyError(t('workspace.uploadFailed'), { detail: err instanceof Error ? err.message : undefined })
       }
     }
@@ -538,6 +545,14 @@ export function AgentComposer({
       editorRef.current?.setSelectionRange(caret, caret)
     })
   }
+  // Continued here: the editor is back, and it is where the person goes on.
+  const focusWhenHere = useRef(false)
+  const elsewhere = active?.elsewhere
+  useEffect(() => {
+    if (elsewhere || !focusWhenHere.current) return
+    focusWhenHere.current = false
+    focusEditorAt(input.length)
+  }, [elsewhere]) // eslint-disable-line react-hooks/exhaustive-deps
   const openPaletteMode = (mode: AgentPaletteMode): void => {
     if (inQueueEdit) return
     const trigger = triggerForMode(mode)
@@ -971,6 +986,15 @@ export function AgentComposer({
   }
 
   if (active?.archivedAt) return <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t('archive.readOnly')}</p>
+  if (active && elsewhere) return (
+    <div ref={rootRef} className="@container shrink-0">
+      <MissionElsewhereStrip missionId={active.id} place={elsewhere} lost={lost} draftKept={hasDraft || attached.length > 0}
+        onContinued={() => { focusWhenHere.current = true; setMissionPlace?.(active.id, null) }}
+        onRefused={(name) => setMissionPlace?.(active.id, { computerId: '', name: name || elsewhere.name })}>
+        <MissionPlanPill messages={messages} />
+      </MissionElsewhereStrip>
+    </div>
+  )
 
   return (
     <div ref={rootRef} className="@container shrink-0">

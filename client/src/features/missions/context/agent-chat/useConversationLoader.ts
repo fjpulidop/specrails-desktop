@@ -7,11 +7,13 @@
  * mission and the reconnect reconciliation of active turns.
  */
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { ApiResponseError } from '../../../../lib/api-response'
 import { FEATURE_AGENT_CHAT } from '../../../../lib/feature-flags'
 import { EMPTY_LIVE } from '../../lib/live-store'
 import { getAgentConversation, getAgentActiveTurns, type AgentConversation } from '../../lib/agent-api'
 import {
   cacheConversation,
+  keepingRows,
   mergeTranscriptRows,
   placeOptimisticRows,
   retainOptimisticRows,
@@ -29,10 +31,13 @@ export function useConversationLoader(core: AgentChatCore, opts: {
   const {
     secondaryWindow, active, setActive, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
     liveStore, patchLive, consumedQueueIdsRef, inputMessageIdsRef, withReceipt, withPendingReceipt, deliveredMessageIdsRef,
-    conversationEventVersionRef, archiveVersionsRef, conversationCacheRef, inflightConversationRef, transcriptEventsRef,
+    conversationEventVersionRef, archiveVersionsRef, changeVersionsRef, conversationCacheRef, inflightConversationRef, transcriptEventsRef,
     viewVersionRef, conversationLoadEpochRef, localTurnStartedAtRef,
   } = core
   const { fixedConversationId, clearUnread, setConversations } = opts
+  /** What of other computers the open mission already shows (see `changeVersionsRef`). */
+  const changeReadRef = useRef(new Map<string, number>())
+  const requestResyncRef = useRef<() => void>(() => {})
   const shownIdRef = useRef<string | null>(null)
   useEffect(() => { shownIdRef.current = null }, [active?.id])
 
@@ -43,13 +48,14 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     const pending = inflightConversationRef.current.get(id)
     if (pending) return pending
     const archiveVersion = archiveVersionsRef.current.get(id) ?? 0
+    const changeVersion = changeVersionsRef.current.get(id) ?? 0
     const promise = getAgentConversation(id)
       .then((snapshot) => {
-        if (archiveVersion === (archiveVersionsRef.current.get(id) ?? 0)) cacheConversation(conversationCacheRef.current, id, snapshot)
+        if (archiveVersion === (archiveVersionsRef.current.get(id) ?? 0) && changeVersion === (changeVersionsRef.current.get(id) ?? 0)) cacheConversation(conversationCacheRef.current, id, snapshot)
         return snapshot
       })
       .finally(() => { if (inflightConversationRef.current.get(id) === entry) inflightConversationRef.current.delete(id) })
-    const entry: InflightSnapshot = { promise, versionAtStart: conversationEventVersionRef.current.get(id) ?? 0, archiveVersion }
+    const entry: InflightSnapshot = { promise, versionAtStart: conversationEventVersionRef.current.get(id) ?? 0, archiveVersion, changeVersion }
     inflightConversationRef.current.set(id, entry)
     return entry
   }, [])
@@ -98,6 +104,7 @@ export function useConversationLoader(core: AgentChatCore, opts: {
         return
       }
       showConversation(id, fetched)
+      changeReadRef.current.set(id, request.changeVersion)
       if (eventVersion === (conversationEventVersionRef.current.get(id) ?? 0) && (pendingMessages !== undefined || live)) {
         patchLive(id, (previous) => ({
           ...previous,
@@ -105,6 +112,8 @@ export function useConversationLoader(core: AgentChatCore, opts: {
           queued: pendingMessages?.filter((item) => !consumedQueueIdsRef.current.has(item.queueId)).map((item) => withPendingReceipt(id, item)) ?? previous.queued,
         }))
       }
+      // Something came from another computer while this was on its way.
+      if (request.changeVersion !== (changeVersionsRef.current.get(id) ?? 0)) await revalidate()
     }
     if (cached && !signal && leaving?.id !== id) {
       // A revisit paints from its snapshot and resolves; the fresh read follows
@@ -126,27 +135,36 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     const version = viewVersionRef.current
     const eventVersion = conversationEventVersionRef.current.get(conversationId) ?? 0
     const metaVersion = metadataVersion.current.get(conversationId) ?? 0
+    const changeVersion = changeVersionsRef.current.get(conversationId) ?? 0
+    const changed = changeVersion !== (changeReadRef.current.get(conversationId) ?? 0)
     try {
       const fresh = await getAgentConversation(conversationId)
       if (activeIdRef.current !== conversationId || viewVersionRef.current !== version) return true
       if (metaVersion === (metadataVersion.current.get(conversationId) ?? 0)) {
-        setActive(current => current?.id === conversationId ? fresh.conversation : current)
-        setConversations(current => current.map(item => item.id === conversationId ? fresh.conversation : item))
+        setActive(current => current?.id === conversationId ? keepingRows([current], [fresh.conversation])[0]! : current)
+        setConversations(current => keepingRows(current, current.map(item => item.id === conversationId ? fresh.conversation : item)))
       }
       // The persisted transcript is authoritative (a system row updated while the socket was
       // down heals here), but never overwrite a newer event with the snapshot.
       if (eventVersion === (conversationEventVersionRef.current.get(conversationId) ?? 0)) {
         const persisted = mergeTranscriptRows(fresh.messages, transcriptEventsRef.current.get(conversationId) ?? []).map(withReceipt)
         for (const message of persisted) if (message.delivery_status === 'delivered' || message.delivery_status === 'interrupted') deliveredMessageIdsRef.current.add(message.id)
-        setMessages((current) => placeOptimisticRows(persisted, retainOptimisticRows(current, persisted, (queueId) => inputMessageIdsRef.current.get(`${conversationId}:q:${queueId}`))))
+        setMessages((current) => keepingRows(current, placeOptimisticRows(persisted, retainOptimisticRows(current, persisted, (queueId) => inputMessageIdsRef.current.get(`${conversationId}:q:${queueId}`)))))
         patchLive(conversationId, (previous) => ({
           ...previous,
           ...(fresh.live ? { isStreaming: fresh.live.isStreaming, streamingText: fresh.live.streamingText } : {}),
           queued: fresh.pendingMessages?.filter((item) => !consumedQueueIdsRef.current.has(item.queueId)).map((item) => withPendingReceipt(conversationId, item)) ?? previous.queued,
         }))
-      }
+        changeReadRef.current.set(conversationId, changeVersion)
+      } else if (changed) requestResyncRef.current()
       return true
-    } catch {
+    } catch (error) {
+      // Deleted on another computer while it was open here.
+      if (changed && error instanceof ApiResponseError && error.status === 404 && activeIdRef.current === conversationId) {
+        setActive(null)
+        setMessages([])
+        return true
+      }
       /* Advisory convergence path; the next focus or reconnect retries. */
       return false
     }
@@ -154,7 +172,8 @@ export function useConversationLoader(core: AgentChatCore, opts: {
 
   // Visibility, focus and system resume re-read the open mission, so a missed
   // broadcast never needs a reload.
-  useConversationResync({ enabled: FEATURE_AGENT_CHAT && active !== null, resync: resyncActiveConversation })
+  const requestResync = useConversationResync({ enabled: FEATURE_AGENT_CHAT && active !== null, resync: resyncActiveConversation })
+  requestResyncRef.current = requestResync
 
   const reconcileActiveTurns = useCallback(async (): Promise<void> => {
     try {
@@ -206,5 +225,5 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     }
   }, [liveStore])
 
-  return { prefetchConversation, loadConversation, resyncActiveConversation, reconcileActiveTurns }
+  return { prefetchConversation, loadConversation, resyncActiveConversation, requestResync, reconcileActiveTurns }
 }

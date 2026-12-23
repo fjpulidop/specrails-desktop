@@ -37,6 +37,8 @@ interface ConfirmDialogProps {
   confirmDisabled?: boolean
   /** Stack the footer at every width (primary on top): for four or more actions, which wrap unevenly in a row. */
   stackedFooter?: boolean
+  /** When it closes; `preventDefault()` when the focus belongs somewhere else than where it was. */
+  onCloseAutoFocus?: (event: Event) => void
   /** Stacking layer; defaults to the parent dialog's layer (see lib/layers). */
   layer?: DialogLayer
   /** data-testid on the panel / the confirm / the cancel button. */
@@ -65,6 +67,7 @@ export function ConfirmDialog({
   tone = 'destructive',
   confirmDisabled = false,
   stackedFooter = false,
+  onCloseAutoFocus,
   layer,
   testId,
   confirmTestId,
@@ -85,6 +88,7 @@ export function ConfirmDialog({
           e.preventDefault()
           confirmRef.current.focus()
         }}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

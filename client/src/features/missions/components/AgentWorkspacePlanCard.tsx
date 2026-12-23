@@ -33,7 +33,7 @@ import {
 
 type Phase = 'loading' | 'ready' | 'applying'
 
-export function AgentWorkspacePlanCard({ payload, index, messageId, conversationId, projectId, intents, isStreaming, onSend }: MissionFenceCardProps) {
+export function AgentWorkspacePlanCard({ payload, index, messageId, conversationId, projectId, intents, isStreaming, elsewhere, onSend }: MissionFenceCardProps) {
   const { t } = useTranslation('agent')
   const local = useLocalIntents()
   const decided = messageId ? intentFor(local, messageId, intents, index, 'workspace-plan') : null
@@ -41,6 +41,7 @@ export function AgentWorkspacePlanCard({ payload, index, messageId, conversation
     return <p className="my-1 rounded-lg border border-border/60 bg-surface/40 px-3 py-2 text-xs text-muted-foreground" data-testid="workspace-plan-unreadable">{t('workspacePlan.unreadable')}</p>
   }
   if (decided) return <WorkspacePlanStub intent={decided} />
+  if (elsewhere) return <p className="my-1 text-xs text-muted-foreground" data-testid="workspace-plan-elsewhere">{t('workspacePlan.elsewhere')}</p>
   if (!messageId || !conversationId) return null
   return <WorkspacePlanBody messageId={messageId} conversationId={conversationId} projectId={projectId} index={index} isStreaming={isStreaming} onSend={onSend} />
 }

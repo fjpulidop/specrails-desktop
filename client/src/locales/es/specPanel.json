@@ -478,7 +478,8 @@
     "builtElsewhere": "Se está construyendo en {{computer}}. Ábrela para seguir aquí.",
     "renumbered": "Ahora es la Spec #{{number}}: otro ordenador ya había usado ese número.",
     "earlierWorkElsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Integra su pull request y vuelve a intentarlo.",
-    "openPullRequest": "Abrir la pull request"
+    "openPullRequest": "Abrir la pull request",
+    "missionElsewhere": "La misión está ahora en {{computer}}. Ábrela para seguir aquí."
   },
   "chain": {
     "label": "Cadena",

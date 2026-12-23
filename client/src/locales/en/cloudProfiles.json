@@ -243,6 +243,21 @@
     "confirmChain": "{{computer}} stops building the whole chain as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
     "confirm": "Continue here"
   },
+  "mission": {
+    "other": "another computer",
+    "that": "That computer",
+    "on": "On {{computer}}",
+    "working": "Working on {{computer}}",
+    "workingFor": "Working on {{computer}} for {{time}}",
+    "lost": "{{computer}} has continued this mission.",
+    "draftKept": "What you were writing here is kept.",
+    "taken": "{{computer}} has continued this mission in the meantime.",
+    "confirmTitle": "Continue this mission here?",
+    "confirmStops": "{{computer}} stops writing in it as soon as it finds out.",
+    "confirmWorking": "Its agent is working there now, and it is interrupted.",
+    "confirmMemory": "Here the agent starts from the messages, not from its exact memory.",
+    "confirmFiles": "Changes that are not committed stay on that computer."
+  },
   "item": {
     "titled": "{{name}} «{{title}}»",
     "spec": "Spec #{{key}}",

@@ -54,6 +54,7 @@ import { NewSinceAwayDivider } from './NewSinceAwayDivider'
 import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionHome } from './MissionHome'
 import { notifyError } from '../../../lib/notify-error'
+import { parseTimestampMs } from '../../../lib/relative-time'
 
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
@@ -218,13 +219,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   } = useAgentChat()
   // Live turn state is read through its own subscriptions (hooks/useAgentLive):
   // a streamed token re-renders the tail below, never this component.
-  const isStreaming = useIsStreaming()
+  // Another computer has it: it is read here, and nothing of it runs or is answered here.
+  const elsewhere = !!active?.elsewhere
+  const wasHere = useRef(false)
+  if (active && !elsewhere) wasHere.current = true
+  const isStreaming = useIsStreaming() && !elsewhere
   const queuedMessages = useActiveQueued()
   // Opening a mission paints its header, composer and run strip first; the
   // transcript follows as an interruptible low-priority render (windowed to the
   // newest rows, then backfilled) so a long history never blocks the switch.
   const messages = useDeferredValue(committedMessages, NO_ROWS)
-  const home = variant === 'inline' && !!active && isUnstartedMission(active, committedMessages.length, isStreaming)
+  const home = variant === 'inline' && !!active && !elsewhere && isUnstartedMission(active, committedMessages.length, isStreaming)
   // Where the agent started writing while the person was away: the "New" line.
   const newSinceAway = useNewSinceAway(active?.id, messages, showsAsRow)
   const latestAssistantId = useMemo(() => {
@@ -237,13 +242,14 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const latestLostIds = useMemo(() => latestLostRowIds(messages), [messages])
   // provider-quota: only the newest usage-limit card, with nothing the person sent after it, offers actions.
   const latestUsageLimitId = useMemo(() => {
+    if (elsewhere) return null
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i]
       if (m.role === 'user') return null
       if (m.role === 'system' && parseUsageLimitRow(m.content)) return m.id
     }
     return null
-  }, [messages])
+  }, [messages, elsewhere])
   const [installedProviders, setInstalledProviders] = useState<string[]>([])
   useEffect(() => {
     if (!latestUsageLimitId) return
@@ -328,7 +334,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     writeComposerDraft(active.id, t('subagents.relaunchDraft', { description: node.description }), [])
   }
   const subagentCard = (nodes: AgentSubagent[], key: string) => active && nodes.length > 0 ? (
-    <AgentSubagentsCard key={key} conversationId={active.id} subagents={nodes} liveEvents={session?.liveEvents ?? {}} onStop={stopMissionAgents} onRelaunch={relaunchSubagent} />
+    <AgentSubagentsCard key={key} conversationId={active.id} subagents={nodes} liveEvents={session?.liveEvents ?? {}} onStop={elsewhere ? undefined : stopMissionAgents} onRelaunch={elsewhere ? undefined : relaunchSubagent} />
   ) : null
 
   // Stick-to-bottom: only auto-scroll while the user is already near the bottom.
@@ -441,10 +447,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   useEffect(onContentGrew, [onContentGrew, messages.length, queuedMessages.length, liveSubagentCards.length, session?.notices.length])
   // The person's own new message (sent, or queued behind a running turn) always brings the thread
   // to the bottom, even when they had scrolled up to read: they must see what they just said.
+  // What they wrote on another computer is not: it comes while they read, or right after they go on here.
   const ownRef = useRef<{ conversation?: string; last?: string | null; queued: number }>({ queued: 0 })
+  const hereSince = useRef(0)
+  const wasElsewhere = useRef(elsewhere)
+  useEffect(() => {
+    if (wasElsewhere.current && !elsewhere) hereSince.current = Date.now()
+    wasElsewhere.current = elsewhere
+  }, [elsewhere])
   useEffect(() => {
     const last = messages[messages.length - 1]
-    const own = last?.role === 'user' ? last.id : null
+    const own = last?.role === 'user' && !elsewhere && !(parseTimestampMs(last.created_at) < hereSince.current) ? last.id : null
     const seen = ownRef.current
     const sameConversation = seen.conversation === active?.id
     ownRef.current = { conversation: active?.id, last: own ?? (sameConversation ? seen.last : null), queued: queuedMessages.length }
@@ -457,7 +470,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     setUnseen(false)
     el.scrollTo?.({ top: el.scrollHeight, behavior: 'auto' })
     if (!el.scrollTo) el.scrollTop = el.scrollHeight
-  }, [messages, queuedMessages.length, active?.id])
+  }, [messages, queuedMessages.length, active?.id, elsewhere])
   const jumpToLatest = () => {
     const el = scrollRef.current
     if (!el) return
@@ -483,10 +496,10 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // chips) while the composer is empty — same gating as the chips themselves.
   const lastMessage = messages[messages.length - 1]
   const pickableOptions = useMemo(() => {
-    if (!lastMessage || lastMessage.source_message_id || lastMessage.role !== 'assistant') return null
+    if (elsewhere || !lastMessage || lastMessage.source_message_id || lastMessage.role !== 'assistant') return null
     const content = isLocalEngineId(active?.provider) ? promoteAgentProtocolFences(lastMessage.content) : lastMessage.content
     return extractAgentOptions(content).options ?? null
-  }, [lastMessage, active?.provider])
+  }, [lastMessage, active?.provider, elsewhere])
 
   // ⌥1–9 picks one of the agent's reply options when the composer is empty.
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -537,7 +550,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         if (mcpAction) return <AgentMcpActionLine key={m.id} row={mcpAction} />
         // The provider could not be reached: the card while the mission waits for the network.
         const networkLost = parseNetworkWaitRow(m.content)
-        if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} latest={latestLostIds.has(m.id)} />
+        if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} latest={!elsewhere && latestLostIds.has(m.id)} />
         // The mission healed or continued on its own: one quiet line, only when it happened.
         const health = parseMissionHealthRow(m.content)
         if (health) return <AgentMissionHealthLine key={m.id} row={health} />
@@ -563,7 +576,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
       // after an outage): a muted collapsible chip, never a bubble.
       if (automaticTurnKey(m)) return <AgentAutomaticTurn key={m.id} content={m.content} contextRefs={m.context_refs} />
       // Add project ▸ Talk it through in a mission: the app-written invitation is a welcome card.
-      if (isMissionOpening(m)) return <MissionOpeningCard key={m.id} waiting={i === messages.length - 1} />
+      if (isMissionOpening(m)) return <MissionOpeningCard key={m.id} waiting={!elsewhere && i === messages.length - 1} />
       const turnSubagents = m.role === 'assistant' ? subagentsForTurn(session, m.core_turn_id) : []
       const continuation = m.role === 'assistant' && (m.turn_origin === 'subagent' || m.turn_origin === 'system') ? m.turn_origin : null
       return (
@@ -580,7 +593,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           // Option chips are clickable only on the newest settled message: a
           // streaming turn suppresses them everywhere, except in a mode that
           // steers while busy, where a pick reaches the running turn.
-          isLast={(!isStreaming || !!conversationMode?.interruptWhileBusy) && i === messages.length - 1}
+          isLast={!elsewhere && (!isStreaming || !!conversationMode?.interruptWhileBusy) && i === messages.length - 1}
           isLatest={i === messages.length - 1}
           // Only the newest rows act on "a turn is in flight" (the cards of a message):
           // older rows keep a constant prop so a turn starting or ending does not
@@ -595,6 +608,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           viaMcp={m.surface === 'mcp'}
           conversationId={m.conversation_id}
           attachments={(m.attachment_ids ?? []).map((id) => attachmentById.get(id)).filter((att): att is AgentAttachment => !!att)}
+          remoteFiles={m.remote_files}
+          elsewhere={elsewhere}
         />
         {subagentCard(turnSubagents, `subagents:${m.id}`)}
         {(placement.afterMessage.get(m.id) ?? []).map((group, index) => subagentCard(group, `subagents:${m.id}:${index}`))}
@@ -681,16 +696,19 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           transition={{ duration: 0.35, ease: 'easeOut' }}
           role="log"
           aria-label={t('conversation.ariaLabel')}
-          // Virtualised rows mount while scrolling: those are not news. The polite status says the turn boundaries.
-          aria-live={virtualized ? 'off' : undefined}
+          // Virtualised rows mount while scrolling: those are not news, and neither is what is written on
+          // another computer. The polite status says the turn boundaries.
+          aria-live={virtualized || elsewhere ? 'off' : undefined}
           aria-relevant="additions"
           className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4"
         >
           {committedMessages.length === 0 && !isStreaming && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
               <MessagesSquare className="mb-2 h-8 w-8 text-accent-primary" />
+              {elsewhere ? <p className="max-w-[280px] text-sm">{t('conversation.emptyElsewhere')}</p> : <>
               <p className="text-sm font-medium text-muted-foreground">{emptyTitle}</p>
               <p className="mt-1 max-w-[280px] text-xs">{t('emptyHint')}</p>
+              </>}
             </div>
           )}
           {virtualized
@@ -706,11 +724,11 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
             renderedLastId={messages[messages.length - 1]?.id}
           />
           {subagentCard(liveSubagentCards, 'subagents:live')}
-          {session?.backgroundTurn && !isStreaming && <AgentBackgroundTurn turn={session.backgroundTurn} />}
-          {active && session && session.notices.length > 0 && (
+          {session?.backgroundTurn && !isStreaming && !elsewhere && <AgentBackgroundTurn turn={session.backgroundTurn} />}
+          {active && !elsewhere && session && session.notices.length > 0 && (
             <AgentSessionNotices notices={session.notices} onDismiss={(noticeId) => dismissNotice(active.id, noticeId)} />
           )}
-          {session?.deferredChanges && (
+          {session?.deferredChanges && !elsewhere && (
             <AgentDeferredChangeNotice onApplyNow={() => stopMissionAgents()} />
           )}
           {/* Messages parked behind the in-flight turn — dimmed user-style chips
@@ -776,14 +794,14 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               className="relative mx-auto w-full max-w-[960px]"
               data-testid="agent-composer-dock"
             >
-              <AgentComposer autoFocus={split.composerFocusId === active?.id} queueEditRequest={queueEditRequest} focusShortcut />
+              <AgentComposer autoFocus={split.composerFocusId === active?.id} queueEditRequest={queueEditRequest} focusShortcut lost={elsewhere && wasHere.current} />
             </motion.div>
           </div>
         ) : (
           <div className="relative shrink-0 border-t border-border/50 bg-surface/30 p-3" data-testid="agent-composer-dock">
             {/* Kanban floating panel: the project selector lives in the panel
                 HEADER (next to the Agent title), so the composer hides its own. */}
-            <AgentComposer autoFocus={split.composerFocusId === active?.id} hideProjectSelector queueEditRequest={queueEditRequest} />
+            <AgentComposer autoFocus={split.composerFocusId === active?.id} hideProjectSelector queueEditRequest={queueEditRequest} lost={elsewhere && wasHere.current} />
           </div>
         )}
         </>}

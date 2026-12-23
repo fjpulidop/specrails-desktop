@@ -90,6 +90,8 @@ import {
   type MissionSearchRow,
   type PaletteGroup,
 } from '../features/missions/lib/mission-search'
+import { MissionElsewhereMark } from '../features/cloud-profiles/components/MissionElsewhere'
+import { missionPlaceWords } from '../features/cloud-profiles/lib/cloud-words'
 import { absoluteTime, localizedRelativeTime } from '../lib/relative-time'
 import { RunStateDot } from './ui/run-state/run-state-dot'
 import { RunStateGlyph } from './ui/run-state/run-state-glyph'
@@ -198,6 +200,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const { t, i18n } = useTranslation('commands')
   const { t: tAgent } = useTranslation('agent')
   const { t: tSpecs } = useTranslation('specs')
+  const { t: tCloud } = useTranslation('cloudProfiles')
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   // CD6: a scope prefix (`#`, `@`, `/`, `f:`, `?`) turns into a chip; `search` then holds only the query.
@@ -634,7 +637,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
             value={`jump:${entry.key}`}
             onSelect={() => handleSelectJump(entry)}
             className={navItemClass}
-            aria-label={[title, stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
+            aria-label={[title, entry.elsewhere && missionPlaceWords(tCloud, entry.elsewhere), stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
             aria-keyshortcuts={chord.aria}
             data-testid={`palette-jump-${entry.kind}-${entry.id}`}
             data-run-state={entry.state ?? undefined}
@@ -643,6 +646,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
               ? <RunStateGlyph state={entry.state} size="md" />
               : <MessagesSquare className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{title}</span>
+            <MissionElsewhereMark place={entry.elsewhere} />
             {(stateLabel || projectName) && (
               <span className="min-w-0 shrink truncate text-caption text-muted-foreground" aria-hidden>
                 {[stateLabel, projectName].filter(Boolean).join(' · ')}
@@ -756,7 +760,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       <Command.Group key="missions" heading={t('palette.groups.missions')} data-testid="palette-group-missions">
         {missionRows.map((row) => {
           const { conversation } = row
-          const streaming = streamingConversationIds.has(conversation.id)
+          const streaming = !conversation.elsewhere && streamingConversationIds.has(conversation.id)
           const projectName = conversation.pinned_project_id
             ? projectNameById.get(conversation.pinned_project_id) ?? null
             : null
@@ -779,6 +783,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                       data-testid={`palette-mission-live-${conversation.id}`}
                     />
                   )}
+                  <MissionElsewhereMark place={conversation.elsewhere} />
                   <span
                     className="ml-auto shrink-0 text-caption tabular-nums text-muted-foreground"
                     title={absoluteTime(conversation.updated_at)}

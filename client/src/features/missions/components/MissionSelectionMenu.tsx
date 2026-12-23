@@ -195,7 +195,7 @@ function SelectionMenuContent({ children, showMissionRoute }: { children: ReactN
           <GitFork className="h-4 w-4 shrink-0" /><span>{t('selection.fork')}<span className="block text-xs text-muted-foreground">{t('selection.forkHint')}</span></span>
         </button>
       </div>}
-      <button type="button" role="menuitem" disabled={pending || !!active?.archivedAt || providersReady === false} className={itemClass} onClick={() => void act('send')}>
+      <button type="button" role="menuitem" disabled={pending || !!active?.archivedAt || !!active?.elsewhere || providersReady === false} className={itemClass} onClick={() => void act('send')}>
         <MessageSquarePlus className="h-4 w-4 shrink-0" />{t('selection.add')}
       </button>
     </div>, document.body)}

@@ -16,7 +16,9 @@ import {
   steerQueuedAgentMessage,
   removeQueuedAgentMessage,
   type AgentConversation,
+  type MissionElsewhere,
 } from '../../lib/agent-api'
+import { elsewhereOf } from '../../lib/mission-elsewhere'
 import { migrateNewMissionComposerDrafts } from '../../lib/agent-composer-drafts'
 import { latestReceipt, mergeTranscriptRows } from '../../lib/agent-chat-transcript'
 import { nextQueueSeq } from '../../lib/agent-chat-ws'
@@ -29,13 +31,14 @@ export function useAgentSending(core: AgentChatCore, opts: {
   draftConvRef: MutableRefObject<{ provider: string; model: string | null; effort: string | null }>
   reconcileActiveTurns: () => Promise<void>
   resyncActiveConversation: () => Promise<boolean>
+  setMissionPlace: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }) {
   const {
     editable, active, setActive, setMessages, activeIdRef, liveStore, patchLive,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
     conversationEventVersionRef, queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, localTurnStartedAtRef,
   } = core
-  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, resyncActiveConversation } = opts
+  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, resyncActiveConversation, setMissionPlace } = opts
 
   const materializeDraftConversation = useCallback(async (): Promise<AgentConversation> => {
     if (!editable(active?.id)) throw new Error('This mission is active in another window.')
@@ -69,7 +72,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
   }, [active])
 
   const send = useCallback(async (text: string, opts?: AgentSendOptions): Promise<{ accepted: boolean; conversationId?: string }> => {
-    if (!editable(active?.id) || active?.archivedAt) return { accepted: false }
+    if (!editable(active?.id) || active?.archivedAt || active?.elsewhere) return { accepted: false }
     const trimmed = text.trim()
     if (!trimmed) return { accepted: false }
     // EMPTY compose screen (no active conversation) ALWAYS starts a fresh
@@ -192,7 +195,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
       }
       return { accepted: true, conversationId: conv.id }
     } catch (e) {
-      if (consumedQueueIdsRef.current.has(queueId) || queueClearVersion !== (queueClearVersionRef.current.get(conv.id) ?? 0)) return { accepted: true, conversationId: conv.id }
+      // Another computer went on with it meanwhile: the text did not go, whatever else happened to the queue.
+      const elsewhere = elsewhereOf(e)
+      if (!elsewhere && (consumedQueueIdsRef.current.has(queueId) || queueClearVersion !== (queueClearVersionRef.current.get(conv.id) ?? 0))) return { accepted: true, conversationId: conv.id }
       localTurnStartedAtRef.current.delete(conv.id)
       // No agent_* WS event will arrive (the POST never spawned a turn) — reset
       // the optimistic state here, mirroring the agent_error handler.
@@ -202,7 +207,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
         patchLive(conv.id, (p) => ({ ...p, isStreaming: false, streamingText: '', liveTools: [] }))
         setMessages((current) => current.filter((message) => message.id !== userBubble.id))
       }
-      notifyError(i18n.t('agent:errors.sendFailed'), { detail: e instanceof Error ? e.message : undefined })
+      // What takes the place of the composer says which one: no other notice.
+      if (elsewhere) setMissionPlace(conv.id, elsewhere)
+      else notifyError(i18n.t('agent:errors.sendFailed'), { detail: e instanceof Error ? e.message : undefined })
       return { accepted: false, conversationId: conv.id }
     }
   }, [active, materializeDraftConversation, patchLive, liveStore, reconcileActiveTurns])
@@ -217,6 +224,8 @@ export function useAgentSending(core: AgentChatCore, opts: {
       // the provider stopped while it can still spend tokens and mutate state.
       patchLive(active.id, () => null)
     } catch (err) {
+      const elsewhere = elsewhereOf(err)
+      if (elsewhere) { setMissionPlace(active.id, elsewhere); return }
       notifyError(i18n.t('agent:errors.stopFailed'), { detail: err instanceof Error ? err.message : undefined })
     }
   }, [active, patchLive])

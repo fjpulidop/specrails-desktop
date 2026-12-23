@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 
 let wsHandlers: Map<string, (msg: unknown) => void>
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: (id: string, fn: (msg: unknown) => void) => { wsHandlers.set(id, fn) }, unregisterHandler: (id: string) => { wsHandlers.delete(id) }, connectionStatus: 'connected' }) }))
 let streaming = false
-vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1' } }) }))
+let elsewhere: { computerId: string; name: string; workingSince?: string } | undefined
+vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1', ...(elsewhere ? { elsewhere } : {}) } }) }))
 vi.mock('../../../missions/hooks/useAgentLive', () => ({ useIsStreaming: () => streaming }))
 vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
@@ -25,7 +26,7 @@ const say = (msg: unknown): void => { for (const handler of [...wsHandlers.value
 const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: current!.record.id, summary: current!.summary })
 
 beforeEach(() => {
-  wsHandlers = new Map(); current = null; streaming = false; chains = []
+  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -113,6 +114,16 @@ describe('the Spec of a conversation in its run strip', () => {
     current = standingOf(specRecord({ state: 'discarded' }))
     act(changed)
     await waitFor(() => expect(hook.result.current).toEqual([]))
+  })
+
+  it('is calm in a mission that another computer has: it runs and waits for the person there', async () => {
+    elsewhere = { computerId: 'tower', name: 'Tower', workingSince: '2026-12-23T10:00:00Z' }
+    const hook = await runsOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'budget', reason: 'r', at: '' } }))
+    await waitFor(() => expect(hook.result.current[0]!.state).toBe('blocked'))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false })
+    render(<>{hook.result.current[0]!.headline}{hook.result.current[0]!.meta}</>)
+    expect(screen.getByTestId('spec-strip-headline')).toHaveTextContent('Stopped')
+    expect(screen.getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
   })
 
   it('shows the branch of the Spec’s own checkout while it is built there', async () => {

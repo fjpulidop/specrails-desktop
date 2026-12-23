@@ -37,7 +37,8 @@
     "cancelDownload": "Not now",
     "loadFailed": "Could not load attachment",
     "loadError": "Could not load attachment: {{error}}",
-    "remove": "Remove {{name}}"
+    "remove": "Remove {{name}}",
+    "elsewhere": "{{name}}: this file is on the computer it was attached on"
   },
   "maximize": "Maximize",
   "restore": "Restore",
@@ -259,7 +260,8 @@
     "exportTranscriptFailed": "Could not export transcript",
     "delete": "Delete mission",
     "deleteConfirm": "Delete this mission? This cannot be undone.",
-    "deleteFailed": "Could not delete the mission"
+    "deleteFailed": "Could not delete the mission",
+    "fork": "Create a fork"
   },
   "emptyTitleCodeRain": "What should we build next?",
   "activity": {
@@ -567,7 +569,8 @@
     "ariaLabel": "Mission conversation",
     "agentWorking": "Agent is working…",
     "agentReplied": "Agent replied",
-    "newMessages": "New messages"
+    "newMessages": "New messages",
+    "emptyElsewhere": "No messages have arrived from there yet."
   },
   "message": {
     "you": "You",
@@ -866,7 +869,8 @@
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
     "replySpec": "Added to spec #{{id}}.",
     "creating": "Creating the repository…",
-    "newRepository": "New repository"
+    "newRepository": "New repository",
+    "elsewhere": "This plan is decided on the computer that has the mission."
   },
   "workspaceMission": {
     "opening": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",

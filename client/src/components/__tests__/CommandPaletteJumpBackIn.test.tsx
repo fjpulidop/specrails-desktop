@@ -293,4 +293,18 @@ describe('CommandPalette: Jump back in', () => {
     // Re-sorted: m-decision is the open project's newest.
     await waitFor(() => expect(jumpIds()[1]).toBe('palette-jump-mission-m-decision'))
   })
+
+  it('names the computer that has a mission, which neither runs nor waits here', async () => {
+    chat = { ...chat, conversations: chat.conversations.map((c) => (c.id === 'm-decision' ? { ...c, elsewhere: { computerId: 'tower', name: 'Tower', workingSince: minutesAgo(3) } } : c)) }
+    const user = userEvent.setup()
+    render(<CommandPalette />)
+    await openPalette(user)
+    const row = screen.getByTestId('palette-jump-mission-m-decision')
+    expect(row).not.toHaveAttribute('data-run-state')
+    expect(row).toHaveAccessibleName(/^Ship the pricing page, Working on Tower, /)
+    expect(within(row).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
+    // The same in what a search finds.
+    await user.type(screen.getByPlaceholderText(/search/i), 'pricing')
+    expect(within(await screen.findByTestId('palette-mission-m-decision')).getByTestId('mission-elsewhere')).toBeInTheDocument()
+  })
 })

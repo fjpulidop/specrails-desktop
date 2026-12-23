@@ -2,7 +2,7 @@
 
 import { formatDistanceToNow } from 'date-fns'
 import type { TFunction } from 'i18next'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
 import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
@@ -28,6 +28,28 @@ export const profileName = (t: T, profile: ProfileView): string => profile.name 
 export function sinceWords(at: string): string {
   const date = toDate(at)
   return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
+}
+
+/** A computer that has said nothing for this long is worth telling: it is why somebody would go on here. */
+const GONE_AFTER_MS = 10 * 60_000
+/** Since when a computer has said nothing, when it is that long. */
+export const goneSince = (lastSeenAt: string | null | undefined): string | null => (lastSeenAt && Date.now() - Date.parse(lastSeenAt) > GONE_AFTER_MS ? lastSeenAt : null)
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
+/** "3 min", in the app's language. Empty in the first minute. */
+export function elapsedWords(since: string, now: number): string {
+  const ms = now - (toDate(since)?.getTime() ?? now)
+  if (ms < MINUTE) return ''
+  const [unit, size] = ms < HOUR ? ['minute', MINUTE] as const : ms < DAY ? ['hour', HOUR] as const : ['day', DAY] as const
+  return new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'short' }).format(Math.floor(ms / size))
+}
+
+/** Another computer that has a mission. `name` is empty when it is not in the account any more, or nobody is signed in. */
+export interface MissionPlace { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string }
+/** "On Tower", "Working on Tower", "Working on Tower for 3 min". `time`: `elapsedWords`. */
+export function missionPlaceWords(t: T, { name, workingSince }: MissionPlace, time = ''): string {
+  const computer = name || t('mission.other')
+  return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }
 
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
@@ -149,6 +171,7 @@ const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(
   'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
+  'mission-elsewhere': { key: 'missionElsewhere', needs: 'computer' },
 }))
 /** One of them in plain words, or null for any other. `said`: the server's own, when it does not say who or which. */
 export function ownershipWords(t: TFunction<never>, code: string, [first = '']: readonly string[], said: string): string | null {
