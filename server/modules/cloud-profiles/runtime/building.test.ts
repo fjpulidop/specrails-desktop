@@ -545,7 +545,7 @@ describe('what a computer that is not in the account any more was building', () 
     await bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!); await bea.on.cloud.sync()
     // The chain is said by the Spec it is on: both come together.
     expect(said()).toEqual(['abandoned 1 ana', 'abandoned 3 ana'])
-    await bea.on.cloud.takeOver('shop', { spec: 1 })
+    await bea.on.cloud.takeOver('shop', { chain: 'K1' })
     expect(chainOn(bea).state).toBe('held')
     // Continued here, it waits as any other that the person has taken.
     expect(said()).toEqual(['abandoned 3 ana', 'chain K1', 'stopped 1'])
