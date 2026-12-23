@@ -100,7 +100,7 @@
   "notice.and_more": "{{names}} and {{more}} more",
   "not_trusted.other_key": "The cloud gives a different key for it than the one the person checked. That should not happen, and it is given nothing. Tell the person: they should remove it (op remove_computer) and, if it is theirs, sign in there again and let it in.",
   "not_trusted.removed": "The person removed it and the cloud has it again. It is given nothing and is being removed again: there is nothing to do.",
-  "not_trusted.unknown": "It is in the account and none of the person's other computers has said who let it in. It cannot read anything from this one. If they do not recognise it, they can remove it (op remove_computer).",
+  "not_trusted.unknown": "It is in the account and nobody has compared its letters on this computer, so this one gives it nothing. If the person recognises it, they compare the letters (op compare); if not, they should remove it (op remove_computer).",
   "word.spec": "Spec #{{spec}}",
   "word.chain": "Chain {{chain}}",
   "word.meta": "Project details",

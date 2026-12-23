@@ -37,6 +37,12 @@ export const cloudApi = {
   compare: (computerId: string, letters: string) => ask('POST', `/computers/${at(computerId)}/compare`, { letters }),
   renameComputer: (id: string, name: string) => ask('PATCH', `/computers/${at(id)}`, { name }),
   removeComputer: (id: string) => ask('DELETE', `/computers/${at(id)}`),
+  /** Other keys for every profile, or for one that waits for keys this computer was not given. */
+  changeKeys: (profileId?: string) => ask('POST', profileId ? `/profiles/${at(profileId)}/keys` : '/keys'),
+  /** Of what was written with earlier keys and never got here. */
+  goOnWithout: (profileId: string) => ask('POST', `/profiles/${at(profileId)}/go-on`),
+  /** What this computer has takes the place of what does not open. */
+  writeOver: (profileId: string) => ask('POST', `/profiles/${at(profileId)}/write-over`),
   createRecoveryCode: () => ask<{ code: string }>('POST', '/recovery'),
   /** The person has it. Until this is said there is no code, and asking for one gives the same. */
   recoveryCodeKept: (code: string) => ask('POST', '/recovery/kept', { code }),

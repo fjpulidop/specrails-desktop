@@ -168,7 +168,8 @@ Rules:
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
 | `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). It sends what its preview named |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
-| `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer the keys of every profile, or move the code that does |
+| `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer or a phone the keys of every profile, or move the code that does |
+| `projects(profiles)` compare, change_keys, go_on_without, write_over | write, risky, own yes, never from a phone | They say who gets the keys, or what is used without them |
 | `projects(profiles)` delete, remove, remove_computer, sign_out with `force`, take_over | destructive, irreversible, own yes | They reach every computer of the person, or stop another one's work |
 | `system(slots release)` | destructive, irreversible | Frees an execution slot or has Core reclaim what dead processes left |
 
@@ -444,6 +445,8 @@ tokens.
   letters, the recovery code, what goes in or out of a profile and what clashed are refused to it (`person` in `OPS`).
   `take_over` is not: it is an offer of the Spec, and its destructive tier already needs the person's own yes in a live
   mission and is refused while a Spec is built alone.
+- **Keys.** Before `remove_computer`, `change_keys` and `approve` of a phone the preview says what the window says: that the keys change, who is left without
+  them until letters are compared, who may stop because of an earlier version, and what happens to the recovery code. These, `compare`, `go_on_without` and `write_over` are done at the computer (`here` in `OPS`).
 - **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;

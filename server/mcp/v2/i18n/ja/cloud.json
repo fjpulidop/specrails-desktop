@@ -100,7 +100,7 @@
   "notice.and_more": "{{names}}、ほか {{more}} 件",
   "not_trusted.other_key": "本人が確認したものとは違う鍵がクラウドから届いています。本来は起こらないことで、何も渡しません。本人に伝えてください。外したほうがよく（op remove_computer）、自分のものならそこでもう一度サインインして許可します。",
   "not_trusted.removed": "本人が外したものがクラウドに戻っています。何も渡さず、もう一度外しています。何もする必要はありません。",
-  "not_trusted.unknown": "アカウントにありますが、誰が許可したのかを本人の他のコンピューターが伝えていません。このコンピューターからは何も読めません。心当たりがなければ外せます（op remove_computer）。",
+  "not_trusted.unknown": "アカウントにありますが、このコンピューターで文字を比べていないため、ここからは何も渡しません。本人に心当たりがあれば文字を比べ（op compare）、なければ外したほうがよいです（op remove_computer）。",
   "word.spec": "Spec #{{spec}}",
   "word.chain": "チェーン {{chain}}",
   "word.meta": "プロジェクトの情報",

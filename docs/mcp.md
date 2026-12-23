@@ -79,10 +79,12 @@ between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the
 default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
 `leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `sign_in`,
-`sign_out`, `confirm`, `approve`, `rename_computer`, `remove_computer`,
-`recovery_create` and `recovery_use`. What stays with you:
+`sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
+`change_keys`, `go_on_without`, `write_over`, `recovery_create` and
+`recovery_use`. What stays with you:
 
-- **Your own yes.** `approve`, `confirm`, `recovery_create`, `recovery_use`,
+- **Your own yes.** `approve`, `confirm`, `compare`, `change_keys`,
+  `go_on_without`, `write_over`, `recovery_create`, `recovery_use`,
   `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
   run only when you agree in a dialog of your client, never on the agent's word
   that you did, whatever `mcp_confirm_in_client` says about the other

@@ -20,6 +20,7 @@ export function RecoveryCard({ creating, onCreate }: { creating: boolean; onCrea
           {creating && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{t(recovery.exists ? 'recovery.replace' : 'recovery.create')}
         </Button>
       </div>
+      {recovery.renew && <p className="text-body text-accent-warning" data-testid="recovery-renew">{t('recovery.renew')}</p>}
       <ConfirmDialog open={replacing} onOpenChange={setReplacing} tone="default" title={t('recovery.replaceTitle')} description={t('recovery.replaceBody')} confirmLabel={t('recovery.replace')}
         onConfirm={() => { setReplacing(false); onCreate() }} testId="recovery-replace-dialog" confirmTestId="recovery-replace-confirm" />
     </SettingsCard>

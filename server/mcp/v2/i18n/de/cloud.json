@@ -100,7 +100,7 @@
   "notice.and_more": "{{names}} und {{more}} weitere",
   "not_trusted.other_key": "Die Cloud gibt für ihn einen anderen Schlüssel an als den, den die Person geprüft hat. Das sollte nicht vorkommen, und er bekommt nichts. Sag es der Person: Er sollte entfernt werden (op remove_computer), und wenn er ihr gehört, dort neu anmelden und ihn hereinlassen.",
   "not_trusted.removed": "Die Person hat ihn entfernt, und die Cloud hat ihn wieder. Er bekommt nichts und wird erneut entfernt: Es ist nichts zu tun.",
-  "not_trusted.unknown": "Er ist im Konto, und keiner der anderen Computer der Person hat gesagt, wer ihn hereingelassen hat. Von diesem kann er nichts lesen. Wenn sie ihn nicht kennt, kann sie ihn entfernen (op remove_computer).",
+  "not_trusted.unknown": "Der Eintrag ist im Konto, und niemand hat seine Buchstaben auf diesem Computer verglichen, also bekommt er von hier nichts. Kennt die Person ihn, vergleicht sie die Buchstaben (op compare); wenn nicht, sollte er entfernt werden (op remove_computer).",
   "word.spec": "Spec #{{spec}}",
   "word.chain": "Kette {{chain}}",
   "word.meta": "Projektdaten",

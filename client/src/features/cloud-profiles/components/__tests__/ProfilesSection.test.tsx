@@ -321,7 +321,7 @@ describe('Settings ▸ Profiles', () => {
 
   it('says which computer changed its key and lets the person remove it; the rest without alarm', async () => {
     const server = section(cloudView({ untrusted: [{ id: 'office', name: 'Office', why: 'other_key' }, { id: 'gone', name: 'Old', why: 'removed' }] }))
-    expect(screen.getByTestId('untrusted-office')).toHaveTextContent('a different key for this computer than the one you checked')
+    expect(screen.getByTestId('untrusted-office')).toHaveTextContent('a different key for it than the one you checked')
     expect(screen.getByTestId('untrusted-gone')).toHaveTextContent('You do not have to do anything.')
     expect(screen.queryByTestId('untrusted-remove-gone')).toBeNull()
     click('untrusted-remove-office')

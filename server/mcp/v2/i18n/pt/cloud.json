@@ -100,7 +100,7 @@
   "notice.and_more": "{{names}} e mais {{more}}",
   "not_trusted.other_key": "A nuvem dá para ele uma chave diferente da que a pessoa verificou. Não devia acontecer, e não lhe é dado nada. Diga à pessoa: convém retirá-lo (op remove_computer) e, se for dela, entrar outra vez a partir dele e deixá-lo passar.",
   "not_trusted.removed": "A pessoa retirou-o e a nuvem tem-no outra vez. Não lhe é dado nada e está a ser retirado de novo: não há nada a fazer.",
-  "not_trusted.unknown": "Está na conta e nenhum dos outros computadores da pessoa disse quem o deixou entrar. Não pode ler nada deste. Se não o reconhecer, pode retirá-lo (op remove_computer).",
+  "not_trusted.unknown": "Está na conta e ninguém comparou as letras dele neste computador, por isso este não lhe dá nada. Se a pessoa o reconhecer, compara as letras (op compare); se não, convém retirá-lo (op remove_computer).",
   "word.spec": "Spec #{{spec}}",
   "word.chain": "Cadeia {{chain}}",
   "word.meta": "Dados do projeto",

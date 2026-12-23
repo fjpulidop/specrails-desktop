@@ -33,6 +33,8 @@
     "server": "Die Cloud hat unerwartet geantwortet. Specrails versucht es weiter.",
     "local": "Einige Dateien dieses Computers konnten nicht gelesen oder geschrieben werden. Prüfe die Festplatte und den Projektordner.",
     "number": "Ein anderer Computer hat eine der Nummern hier für etwas anderes verwendet, und was auf diesem Computer liegt, läuft gerade. Sobald es fertig oder geschlossen ist, bekommt es von selbst eine andere Nummer.",
+    "waiting_key": "Die Schlüssel dieses Profils wurden auf einem anderen Computer gewechselt, und dieser hier hat die neuen nicht bekommen, weil die Buchstaben der beiden nie verglichen wurden. Hier geht nichts hoch und kommt nichts an, bis du sie vergleichst oder die Schlüssel von hier aus wechselst.",
+    "waiting_seal": "Etwas in diesem Profil wurde mit früheren Schlüsseln geschrieben und ist nie auf diesem Computer angekommen. Es wartet auf einen deiner Computer, der es hat. Wenn es keiner mehr hat, mach ohne es weiter.",
     "named": {
       "too_large": "{{name}} ist zu groß für die Cloud. Es bleibt auf diesem Computer; alles andere läuft weiter wie gewohnt.",
       "full": "Dieses Profil ist voll und {{name}} passt nicht hinein. Es bleibt auf diesem Computer, bis du ein Projekt aus dem Profil entfernst.",
@@ -44,7 +46,7 @@
   "account": {
     "title": "Cloud-Konto",
     "what": "Melde dich an, um von mehreren Computern aus an denselben Projekten zu arbeiten: Ihre Specs, Ketten, Missionen und Einstellungen kommen mit.",
-    "private": "Alles wird auf diesem Computer verschlüsselt, bevor es ihn verlässt, und nur deine Computer können es lesen. Auch deine App-Einstellungen (Design, Sprache, Limits) kommen mit. Ein Projekt, das du keinem Profil zuordnest, bleibt nur hier.",
+    "private": "Alles wird auf diesem Computer verschlüsselt, bevor es ihn verlässt, und nur die Computer und Telefone, die du hereinlässt, können es lesen. Auch deine App-Einstellungen (Design, Sprache, Limits) kommen mit. Ein Projekt, das du keinem Profil zuordnest, bleibt nur hier.",
     "signIn": "Mit GitHub anmelden",
     "openAgain": "Browser erneut öffnen",
     "waitingBrowser": "Schließe die Anmeldung im Browser ab",
@@ -88,7 +90,16 @@
     "body": "Er hat sich mit deinem Konto angemeldet. Wenn du ihn hereinlässt, kann er deine Profile lesen und ändern.",
     "noLetters": "Öffne Specrails auf diesem Computer, um die Buchstaben zu sehen.",
     "letIn": "Sie sind gleich: hereinlassen",
-    "refuse": "Ich kenne ihn nicht"
+    "refuse": "Kenne ich nicht"
+  },
+  "compare": {
+    "action": "Buchstaben vergleichen…",
+    "with": "Buchstaben mit {{computer}} vergleichen…",
+    "title": "Buchstaben mit {{computer}} vergleichen",
+    "body": "Öffne auf {{computer}} Einstellungen > Profile und wähle dort, die Buchstaben mit diesem Computer zu vergleichen. Beide müssen dieselben zeigen.",
+    "why": "Das geschieht einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen neue Schlüssel, wenn sich die eines Profils ändern.",
+    "differ": "Wenn sie nicht gleich sind, mach nicht weiter: Jemand könnte sich dazwischengeschaltet haben. Entferne {{computer}} aus deinem Konto.",
+    "later": "Nicht jetzt"
   },
   "computers": {
     "title": "Deine Computer",
@@ -100,13 +111,31 @@
     "remove": "Entfernen",
     "removeTitle": "{{computer}} entfernen?",
     "removeBody": "Er erhält keine Änderungen mehr und kann deine Profile nur wieder öffnen, wenn du ihn hereinlässt. Seine Projekte bleiben auf ihm.",
-    "removeCode": "Wurde der Wiederherstellungscode auf ihm erstellt, gilt er nicht mehr: Erstelle einen neuen."
+    "removeCode": "Der Wiederherstellungscode, den du aufbewahrst, gilt nicht mehr. Du bekommst gleich danach den neuen.",
+    "removeKeys": "Dorthin gelangen keine Änderungen mehr, und die Schlüssel deiner Profile ändern sich: Nichts, was ab jetzt geschrieben wird, lässt sich dort öffnen.",
+    "staysThere": "Was schon heruntergeladen wurde, bleibt dort, die Projekte ebenso.",
+    "sameKeys": "Die Schlüssel deiner Profile ändern sich nicht, weil diese Cloud das noch nicht kann: Wer eine Kopie der Schlüssel von dort hat und an die Daten der Cloud käme, könnte weiter mitlesen.",
+    "removeCodeOf": "Wurde der Wiederherstellungscode dort erstellt, gilt er nicht mehr, und du bekommst gleich danach einen neuen."
+  },
+  "phones": {
+    "card": "Deine Telefone",
+    "waitingTitle": "Ein Telefon möchte herein",
+    "waitingBody": "Es hat sich mit deinem Konto angemeldet.",
+    "look": "Hereinlassen…",
+    "title": "{{phone}} hereinlassen?",
+    "reads": "Es kann dann jedes Projekt und jede Mission aller deiner Profile lesen.",
+    "keys": "Seine Schlüssel können nur lesen. Deshalb wechseln Profile, die noch ihre ersten Schlüssel haben, diese jetzt und brauchen danach auf deinen Computern diese oder eine neuere Version von Specrails.",
+    "replaces": "Es ersetzt",
+    "replacesNone": "Keines",
+    "replacesHint": "Das andere wird entfernt, sobald dieses drin ist: Die Schlüssel ändern sich und, falls vorhanden, auch der Wiederherstellungscode.",
+    "noLetters": "Öffne die App auf diesem Telefon, um die Buchstaben zu sehen.",
+    "renameTitle": "Telefon umbenennen"
   },
   "untrusted": {
-    "title": "Computer, die du dir ansehen solltest",
-    "other_key": "Die Cloud gibt für diesen Computer einen anderen Schlüssel an als den, den du geprüft hast. Das sollte nicht vorkommen, und Specrails gibt ihm nichts. Entferne ihn; wenn er dir gehört, melde dich dort neu an und lass ihn herein.",
-    "removed": "Du hast diesen Computer entfernt und die Cloud hat ihn wieder. Specrails gibt ihm nichts und entfernt ihn erneut. Du musst nichts tun.",
-    "unknown": "Er ist in deinem Konto, und keiner deiner anderen Computer hat gesagt, wer ihn hereingelassen hat. Von hier kann er nichts lesen. Wenn du ihn nicht kennst, entferne ihn."
+    "title": "Computer und Telefone, die du prüfen solltest",
+    "other_key": "Die Cloud nennt dafür einen anderen Schlüssel als den, den du geprüft hast. Das sollte nicht passieren, und Specrails gibt dorthin nichts weiter. Entferne den Eintrag; ist es deins, melde dich dort neu an und lass es herein.",
+    "removed": "Du hast den Eintrag entfernt, und die Cloud führt ihn wieder. Specrails gibt dorthin nichts weiter und entfernt ihn erneut. Du musst nichts tun.",
+    "unknown": "Der Eintrag ist in deinem Konto, und niemand hat seine Buchstaben auf diesem Computer verglichen, also bekommt er von hier nichts. Gehört er zu dir, vergleiche sie; wenn du ihn nicht kennst, entferne ihn."
   },
   "recovery": {
     "title": "Wiederherstellungscode",
@@ -121,7 +150,40 @@
     "warning": "Er wird nur dieses eine Mal angezeigt, und niemand kann ihn für dich wiederherstellen. Bewahre ihn dort auf, wo deine Passwörter sind.",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "kept": "Ich habe ihn aufbewahrt"
+    "kept": "Ich habe ihn aufbewahrt",
+    "renew": "Ein entfernter Computer oder ein entferntes Telefon wusste etwas über diesen Code. Ersetze ihn durch einen neuen."
+  },
+  "keys": {
+    "card": "Schlüssel deiner Profile",
+    "cardBody": "Sie öffnen, was in der Cloud liegt. Sie ändern sich von selbst, wenn du einen Computer oder ein Telefon entfernst, damit sich dort nichts öffnen lässt, was danach geschrieben wird.",
+    "kept": "Ohne Schlüsselwechsel entfernt und könnten deshalb noch öffnen, was geschrieben wird: {{names}}. Wechsle jetzt die Schlüssel, um das zu beenden.",
+    "action": "Schlüssel jetzt wechseln…",
+    "title": "Schlüssel jetzt wechseln?",
+    "body": "Was ab jetzt geschrieben wird, öffnen nur die Computer und Telefone, deren Buchstaben du auf diesem Computer verglichen hast. Der Wiederherstellungscode gilt weiter.",
+    "oneTitle": "Schlüssel von {{profile}} wechseln?",
+    "oneBody": "Sie werden ausgehend von denen gewechselt, die dieser Computer hat. Was mit denen geschrieben wurde, die er nie bekommen hat, wartet auf einen Computer, der es hat.",
+    "confirm": "Schlüssel wechseln",
+    "changed": "Deine Profile haben jetzt neue Schlüssel.",
+    "changedOne": "{{profile}} hat jetzt neue Schlüssel.",
+    "without": "Ihre Buchstaben wurden auf diesem Computer nicht verglichen, also bekommen sie die neuen Schlüssel erst, wenn du sie vergleichst: {{names}}.",
+    "stops": "Sie haben vielleicht eine frühere Version von Specrails, die bei deinen Profilen anhält, bis du sie aktualisierst: {{names}}."
+  },
+  "goOn": {
+    "action": "Ohne es weitermachen…",
+    "title": "Ohne das Fehlende weitermachen?",
+    "body": "{{profile}} macht hier ohne das weiter, was mit früheren Schlüsseln geschrieben wurde und nie auf diesem Computer angekommen ist. Wird Specrails später auf einem Computer geöffnet, der es hat, kommt es dann an.",
+    "confirm": "Ohne es weitermachen"
+  },
+  "unopened": {
+    "body_one": "{{count}} Eintrag in der Cloud lässt sich nicht öffnen und wird hier nicht verwendet.",
+    "body_other": "{{count}} Einträge in der Cloud lassen sich nicht öffnen und werden hier nicht verwendet.",
+    "known_one": "Dieser Computer hat {{count}} davon so, wie er vorher war.",
+    "known_other": "Dieser Computer hat {{count}} davon so, wie sie vorher waren.",
+    "new": "Dieser Computer hatte nie etwas davon.",
+    "action": "Stand dieses Computers zurücklegen…",
+    "title": "Stand dieses Computers zurücklegen?",
+    "confirmBody": "Er tritt für alle deine Computer an die Stelle dessen, was sich in der Cloud nicht öffnen lässt. Hat ein anderer Computer etwas Neueres, sagt er es dir dort.",
+    "confirm": "Zurücklegen"
   },
   "profiles": {
     "locked": "Profil ohne Zugang",
@@ -305,7 +367,10 @@
     "travelsMore": "Die Missionen der Projekte, die du teilst, mit allem, was darin gesagt wurde, und wie viel jeder Computer pro Tag ausgibt, kommen jetzt auch auf deine anderen Computer. Bisher blieben sie auf diesem. Teilst du ein Projekt hier nicht mehr, verlässt ab dann nichts mehr davon diesen Computer.",
     "unusable": "Ein Teil dessen, was in der Cloud gespeichert ist, ist ungültig und wird hier nicht verwendet: {{items}}. Was auf diesem Computer war, bleibt, wie es war.",
     "unusableBy": "Ein Teil dessen, was {{computer}} in der Cloud gespeichert hat, ist ungültig und wird hier nicht verwendet: {{items}}. Was auf diesem Computer war, bleibt, wie es war.",
-    "andMore": "{{names}} und {{more}} weitere"
+    "andMore": "{{names}} und {{more}} weitere",
+    "unopened": "Ein Teil dessen, was die Cloud in {{profile}} hat, lässt sich nicht öffnen und wird hier nicht verwendet: {{items}}. Was auf diesem Computer war, bleibt, wie es war.",
+    "unopenedNew_one": "{{count}} Eintrag von {{profile}} lässt sich in der Cloud nicht öffnen und wird hier nicht verwendet. Dieser Computer hatte ihn nie.",
+    "unopenedNew_other": "{{count}} Einträge von {{profile}} lassen sich in der Cloud nicht öffnen und werden hier nicht verwendet. Dieser Computer hatte sie nie."
   },
   "elsewhere": {
     "mark": "Wird auf {{computer}} gebaut",
@@ -421,6 +486,10 @@
     "numbers_taken": "Einige laufende Specs haben Nummern, die ein anderer Computer schon vergeben hat. Beende oder schließe sie und versuche es noch einmal.",
     "cannot_choose": "Für diesen Text gibt es keinen Platz mehr. Du kannst ihn kopieren und die Änderung schließen.",
     "opening": "Auf diesem Computer wird gerade ein anderes Profil geöffnet. Versuche es danach erneut.",
-    "spec": "Diese Spec nimmt die Änderung gerade nicht an."
+    "spec": "Diese Spec nimmt die Änderung gerade nicht an.",
+    "keys_unsupported": "Diese Cloud kann die Schlüssel noch nicht wechseln.",
+    "no_key": "Dieser Computer hatte nie die Schlüssel dieses Profils. Vergleiche die Buchstaben mit einem Computer, der sie hat.",
+    "keys_busy": "Die Schlüssel konnten nicht gewechselt werden, weil deine anderen Computer währenddessen weitergeschrieben haben. Nichts ist verloren: Versuch es gleich noch einmal.",
+    "only_key_there": "Nur dort lässt sich eines deiner Profile öffnen, deshalb wurde nichts entfernt. Öffne Specrails dort, damit dieser Computer die Schlüssel bekommt, oder lösche das Profil, und versuch es noch einmal."
   }
 }

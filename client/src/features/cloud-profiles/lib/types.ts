@@ -11,7 +11,7 @@ export type Buildable = { spec: number } | { chain: string }
 export interface ComesWithMission { spec: number; title: string; chain?: { id: string; name: string } }
 
 /** `detail`: what it is about, its project first ("Shop #12", "Shop: …"), or only the server's words. */
-export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number'; detail?: string }
+export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal'; detail?: string }
 export interface ProfileView {
   id: string
   /** Null while this computer cannot open it. */
@@ -22,6 +22,8 @@ export interface ProfileView {
     /** Changes made here that are not in the cloud yet. */
     pending: number
     problem?: SyncProblem
+    /** What the cloud has and does not open. `known`: how many of them this computer has as they were before. */
+    unopened?: { count: number; known: number }
   }
 }
 export interface CloudProjectView {
@@ -95,8 +97,11 @@ export interface MissingView {
   /** Something could not be found out in time. */
   unchecked?: true
 }
-export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string; compared?: true; compare?: string }
-/** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
+/** `phone`: it reads, and builds nothing. `letters`: of one that waits to be let in. `compare`: of one that is in, and whose letters were not compared here. */
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string }
+/** Who the keys of the profiles are about. */
+export interface Named { id: string; name: string }
+/** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or its letters were not compared here. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
 /** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). `travels_more`: missions and spending did not travel when the projects were shared. `unusable`: what `computer` (empty when nobody knows which) wrote in these is not valid, and is not used here. */
 export type CloudNotice = { at: string; projectId: string } & (
@@ -109,7 +114,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
   | { code: 'travels_more' }
-  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string })
+  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string }
+  | { code: 'unopened'; name: string; count: number; items: Array<ConflictView['about']> })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */
@@ -124,7 +130,13 @@ export interface CloudView {
   /** Only the ones worth telling. */
   untrusted: UntrustedView[]
   approvers: Array<{ id: string; name: string; letters: string; confirmed: boolean }>
-  recovery: { exists: boolean }
+  /** `renew`: a computer that was removed knew something of this code, so another one is better. */
+  recovery: { exists: boolean; renew?: true }
+  /**
+   * Only when the cloud knows how to change the keys of the profiles. `kept`: removed without changing them. `without`: in the account, and not given
+   * new ones from here until their letters are compared. `stops`: may have an earlier Specrails, which stops at a profile whose keys change.
+   */
+  keys?: { kept: Named[]; without: Named[]; stops: Named[] }
   profiles: ProfileView[]
   /** `local`, `all` or the id of a profile. */
   active: string
@@ -140,4 +152,5 @@ export interface CloudView {
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'refused'
   | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles'
+  | 'keys_unsupported' | 'no_key' | 'keys_busy' | 'only_key_there'
   | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'

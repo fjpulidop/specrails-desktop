@@ -17,6 +17,7 @@ import { NameDialog } from './NameDialog'
 import { OpenProfileDialog } from './OpenProfileDialog'
 import { OpenProjectDialog } from './OpenProjectDialog'
 import { openingState } from './ProfileOpening'
+import { ProfileWays } from './ProfileWays'
 import { ShareProjectDialog } from './ShareProjectDialog'
 
 /** The profiles, one card each with its projects, and a new one. */
@@ -66,6 +67,7 @@ function ProfileCard({ profile }: { profile: ProfileView }) {
         { id: 'delete', label: t('profiles.delete'), destructive: true, onSelect: () => setOpen('delete'), testId: `profile-delete-${profile.id}` },
       ]} />}>
       {problem && <p role="status" className="text-body text-accent-warning" data-testid={`profile-problem-${profile.id}`}>{problemWords(t, problem, projects.map((project) => project.name))}</p>}
+      <ProfileWays profile={profile} />
       {projects.length ? (
         <ul className="divide-y divide-border">
           {projects.map((project) => {
