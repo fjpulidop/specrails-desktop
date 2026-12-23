@@ -398,7 +398,8 @@ function openingWords(ctx: V2CallContext, cloud: CloudView, { profileId, running
 function between(ctx: V2CallContext, { orders: { ready, from } }: CloudView, item: CloudView['computers'][number]): Row {
   if (item.here || item.state !== 'approved') return {}
   const why = whyNotAsked(item)
-  return { ...(item.there ? { version: inLine(item.there.app, 40) } : {}), ...(from.includes(item.id) ? { mayAskThisOne: true } : {}), ...(ready ? why ? { cannotBeAsked: ctx.v2.t(`cloud.order.where.${why}`) } : { canBeAsked: true } : {}) }
+  // A phone asks, and nothing is asked of it.
+  return { ...(item.there ? { version: inLine(item.there.app, 40) } : {}), ...(from.includes(item.id) ? { mayAskThisOne: true } : {}), ...(ready && !item.phone ? why ? { cannotBeAsked: ctx.v2.t(`cloud.order.where.${why}`) } : { canBeAsked: true } : {}) }
 }
 /** What the computer that builds it lets be decided from here (op order). */
 function canAsk(asks: SpecAsks | undefined): Row {

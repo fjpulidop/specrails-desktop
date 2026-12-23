@@ -15,9 +15,9 @@ export type WhyNotAsked = 'notCompared' | 'older' | 'notAccepting' | 'noProject'
 export function whyNotAsked({ compared, there }: Pick<ComputerView, 'compared' | 'there'>, cloudProjectId?: string): WhyNotAsked | null {
   return !compared ? 'notCompared' : !there ? 'older' : !there.accepts ? 'notAccepting' : cloudProjectId && !there.projects.includes(cloudProjectId) ? 'noProject' : null
 }
-/** A computer of the person that is not this one, with why it cannot be asked for something of a project, if it cannot. Null: there is no such computer, the project is in no profile, or the cloud carries no orders. */
+/** A computer of the person that is not this one, with why it cannot be asked for something of a project, if it cannot. Null: there is no such computer (a phone is none), the project is in no profile, or the cloud carries no orders. */
 export function askable({ computers, projects, orders }: Pick<CloudView, 'computers' | 'projects' | 'orders'>, computerId: string | undefined, projectId: string | null): { computer: ComputerView; why: WhyNotAsked | null } | null {
-  const computer = computers.find(({ id, here, state }) => id === computerId && !here && state === 'approved'), project = projects.find((one) => one.projectId === projectId)
+  const computer = computers.find(({ id, here, phone, state }) => id === computerId && !here && !phone && state === 'approved'), project = projects.find((one) => one.projectId === projectId)
   return orders.ready && computer && project ? { computer, why: whyNotAsked(computer, project.id) } : null
 }
 

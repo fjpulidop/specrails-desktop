@@ -111,7 +111,7 @@ export function cloudOrders(tools: CloudTools) {
     const { row, ref, item, title, there, read } = await about(ctx, args, cloud, kind), shared = cloud.projects.find(one => one.projectId === row.id)
     if (!shared) throw new V2ToolError('not_found', t('cloud.error.only_here', { project: row.name }))
     // What is being done there is asked of whoever does it; what begins, of the computer that the person names.
-    const others = cloud.computers.filter(one => !one.here && one.state === 'approved'), isToBegin = isLaunch(kind) || kind === 'check'
+    const others = cloud.computers.filter(one => !one.here && !one.phone && one.state === 'approved'), isToBegin = isLaunch(kind) || kind === 'check'
     if (!isToBegin && !there) throw new V2ToolError('conflict', t('cloud.error.order_here'))
     if (!isToBegin && there!.left) throw new V2ToolError('conflict', t(holdKey(there!), holdParams(there!)))
     const computer = named(ctx, isToBegin ? others : others.filter(one => one.id === there!.id), options.computer ?? (there && !there.left ? there.id : undefined)), name = cloudName(computer.name, computer.id), why = whyNotAsked(computer, shared.id)

@@ -29,7 +29,7 @@ export function WaitingPhonesCard({ onLook }: { onLook: (phone: ComputerView) =>
         {waiting.map((phone) => { const { id, name } = phone; return (
           <li key={id} className="flex flex-wrap items-center gap-2 py-2" data-testid={`waiting-${id}`}>
             <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <p className="min-w-0 flex-1 truncate text-label text-foreground">{name}</p>
+            <p className="min-w-[8rem] flex-1 break-words text-label text-foreground">{name}</p>
             <Button type="button" disabled={busy !== null} onClick={() => onLook(phone)} data-testid={`look-${id}`}>{t('phones.look')}</Button>
             <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void run(`refuse:${id}`, () => cloudApi.removeComputer(id))} data-testid={`refuse-${id}`}>{t('waiting.refuse')}</Button>
           </li>

@@ -159,6 +159,16 @@ describe('where a Spec is built', () => {
     expect(mini).toHaveAccessibleDescription('On now · It has not said whether it accepts orders. It may have an older version of Specrails.')
     expect(old).toHaveAccessibleDescription(/^Last seen .* · It does not have this project open\.$/)
   })
+  it('is never a phone', async () => {
+    const view = askableView(), office = view.computers[1]!, phone = { ...office, id: 'phone', name: 'iPhone', phone: true as const, there: undefined }
+    await launching({ ...view, computers: [...view.computers, phone, { ...phone, id: 'new', name: 'Tablet', compared: undefined, compare: 'ABCD-EFGH-JKMN-PQRS' }] })
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('data-testid'))).toEqual(['where-here', 'where-office'])
+  })
+  it('is not asked when the only other one is a phone', async () => {
+    const view = askableView()
+    await launching({ ...view, computers: [view.computers[0]!, { ...view.computers[1]!, id: 'phone', name: 'iPhone', phone: true }] })
+    expect(screen.queryByTestId('where-to-build')).toBeNull()
+  })
   it('on another one shows what that one says it has, saves the rules first and asks it with its own agent and model', async () => {
     const { orders, asked, ofProject, dialog } = await launching(askableView())
     fireEvent.click(screen.getByTestId('where-office'))

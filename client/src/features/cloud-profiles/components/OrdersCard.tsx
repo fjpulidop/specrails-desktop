@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Smartphone } from 'lucide-react'
+import { Laptop, Loader2, Smartphone } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { Switch } from '../../../components/ui/switch'
@@ -28,6 +28,7 @@ export function AcceptedMeans({ phone }: { phone?: boolean }) {
 function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; ready: boolean }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
+  const Icon = sender.phone ? Smartphone : Laptop
   const [asking, setAsking] = useState<'letters' | 'accept' | null>(null)
   const accept = async (): Promise<void> => { await run('accept', () => cloudApi.acceptOrders(sender.id, true)); setAsking(null) }
   const turn = (next: boolean): void => {
@@ -36,8 +37,8 @@ function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; rea
   }
   const words = on ? t('orders.on') : [t('orders.off'), !sender.compared && t('orders.needsLetters')].filter(Boolean).join(' ')
   return (
-    <li className="flex items-center gap-3 py-2" data-testid={`accepts-${sender.id}`}>
-      {sender.phone && <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" role="img" aria-label={t('phones.one')} />}
+    <li className="flex items-center gap-2 py-2" data-testid={`accepts-${sender.id}`}>
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" {...(sender.phone ? { role: 'img', 'aria-label': t('phones.one') } : { 'aria-hidden': true })} />
       <div className="min-w-0 flex-1">
         <p className="break-words text-label text-foreground">{sender.name}</p>
         <p className="text-caption text-muted-foreground">{words}</p>

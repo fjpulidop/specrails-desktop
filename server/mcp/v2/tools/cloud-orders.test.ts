@@ -263,6 +263,28 @@ describe('what was asked', () => {
   })
 })
 
+describe('a phone of the person', () => {
+  const PHONE = 'e0000000-0000-4000-8000-00000000000e'
+  const withPhone = (): CloudView => { const view = askableView(), tower = view.computers.find(({ id }) => id === BEA)!; return { ...view, computers: [...view.computers, { ...tower, id: PHONE, name: 'iPhone', phone: true }], orders: { ready: true, from: [PHONE], sent: [] } } }
+
+  it('builds nothing: it is not among the ones that can be asked, by its name either', async () => {
+    cloud.view = withPhone()
+    form.replies = ['yes']
+    // Without a name it is the only computer that there is.
+    expect((await ask(form.client, { op: 'order', kind: 'check' }, SPEC)).data).toMatchObject({ to: 'Tower' })
+    const { error } = await ask(form.client, { op: 'order', kind: 'spec.start', computer: 'iPhone' }, SPEC)
+    expect(error).toMatchObject({ code: 'not_found', choices: [{ id: BEA, name: 'Tower' }] })
+    expect(cloud.calls).toHaveLength(1)
+  })
+  it('the list says that it may ask this computer, and never that it can be asked', async () => {
+    cloud.view = withPhone()
+    const { data } = await ask(plain, { op: 'list' }), phone = data.computers.find((one: Row) => one.id === PHONE)
+    expect(phone).toMatchObject({ phone: true, mayAskThisOne: true })
+    expect(phone).not.toHaveProperty('canBeAsked')
+    expect(phone).not.toHaveProperty('cannotBeAsked')
+  })
+})
+
 describe('waiting for it', () => {
   beforeEach(() => { startEventJournal(h.db, h.ctx.eventBus) })
   afterEach(() => { stopEventJournal(h.db) })
