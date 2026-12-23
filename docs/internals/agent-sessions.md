@@ -144,8 +144,11 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   `turn_origin` `subagent`/`system` plus invocations with `origin`. User turns
   are settled by the mission manager.
 - A conversation can own more than one Core session: its own (id = the
-  conversation id) and, while it builds a Spec, the build session `flow:<id>`
-  ([build turns](../../server/modules/missions/README.md#build-turns)). Each is projected by its own
+  conversation id) and, while it builds a Spec, the build session
+  `flow:spec-<n>:<conversation>:<project>[:<generation>]` (one that an earlier
+  version started keeps its name, `flow:spec-<n>[:<generation>]`; whoever reads
+  these names looks only at how they begin, `flow:spec-<n>`)
+  ([build turns](../../server/modules/missions/README.md#building-a-spec-in-the-conversation)). Each is projected by its own
   `MissionSessionProjector`: the cursor is keyed by `(conversation_id,
   core_session_id)` and every sub-agent row records `core_session_id`
   (desktop migration 35). The build session's projector bills its continuation turns and
@@ -169,8 +172,8 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   generation's session id).
 - Continuation turns get a deterministic invocation id, so replay never records
   a turn twice. Ids of a build session include its session id
-  (`core-turn:<conversation>:flow:<flowId>:<turn>`,
-  `core-subagent:<conversation>:flow:<flowId>:<subagent>:<seq>`), so the two
+  (`core-turn:<conversation>:<build session>:<turn>`,
+  `core-subagent:<conversation>:<build session>:<subagent>:<seq>`), so the two
   sessions never collide; a rebuild replays every session of the conversation. `POST /api/agent/conversations/:id/session/rebuild` resets the
   derived rows and replays the journal silently (see the
   [API reference](api-reference.md)).

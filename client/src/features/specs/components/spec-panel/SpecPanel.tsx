@@ -41,7 +41,7 @@ import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
-import { conversationForSpec, openConversation } from './spec-conversation'
+import { openConversation, startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
 interface SpecPanelProps {
@@ -100,9 +100,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
   const startLive = (): void => {
     void run('live', async () => {
-      const conversation = await conversationForSpec(projectId, record, conversationId)
-      await specApi.start(projectId, record.id, 'live', conversation)
-      started(conversation)
+      started(await startInConversation(projectId, record, 'live', conversationId))
     })
   }
   const more: OverflowActionItem[] = elsewhere ? [] : [

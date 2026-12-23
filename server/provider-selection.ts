@@ -37,6 +37,11 @@ function detectedProviders(): CliProvider[] | null {
   return list as CliProvider[]
 }
 
+/** Whether agents of this provider can run on this computer. While nothing was detected yet, it is not said that they cannot. */
+export function isProviderUsable(id: string): boolean {
+  return detectedProviders()?.includes(id) ?? true
+}
+
 /**
  * The effective provider list for a project: the detected set when available,
  * else the row's `providers`, else the primary. Never empty.

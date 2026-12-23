@@ -204,6 +204,23 @@ describe('a saved Spec in the panel', () => {
     await waitFor(() => expect(opened).toEqual(['conv-new']))
   })
 
+  // A mission that was archived or that another computer has cannot build it: the server gives it a new one, and says which.
+  it.each([
+    ['built live', specRecord(), 'spec-build-live', false],
+    ['launched on a rail', specRecord(), 'spec-build-alone', true],
+    ['gone on with after a stop', specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'missionArchived', reason: 'Its mission was archived, so nobody goes on building it.', at: '' } }), 'spec-stopped-resume', false],
+  ])('opens the conversation that the server says builds it when it is %s, and not the one it asked for', async (_how, record, button, dialog) => {
+    const { calls } = await panel(standingOf(record), (call, now) => {
+      if (call.path !== '/tickets/7/build/start') return undefined
+      now.current = standingOf({ ...record, state: 'building', stop: undefined, conversationId: 'conv-2' })
+      return { body: { record: now.current.record, summary: now.current.summary, created: false } }
+    })
+    fireEvent.click(screen.getByTestId(button))
+    if (dialog) fireEvent.click(within(await screen.findByTestId('spec-launch-dialog')).getByTestId('spec-launch-confirm'))
+    await waitFor(() => expect(opened).toEqual(['conv-2']))
+    expect(calls.at(-1)!.body).toMatchObject({ conversationId: 'conv-1' })
+  })
+
   it('is launched on a rail with the rules the person sets, and only what they changed is written', async () => {
     const { calls } = await panel(standingOf(specRecord()), (call) => call.method === 'GET' && call.path === '/spec-rules' ? { body: { rules: standingOf(specRecord()).rules, changed: [], defaults: {} } } : undefined, 'conv-1')
     fireEvent.click(screen.getByTestId('spec-build-alone'))

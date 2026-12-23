@@ -32,6 +32,8 @@ export interface TurnsDeps {
   computerName: (deviceId: string) => string
   /** It has not been seen for a while (`GONE_AFTER_MS`). */
   isGone: (deviceId: string) => boolean
+  /** It is not in the account any more, which is not the same: one that is gone may be back. */
+  hasLeft: (deviceId: string) => boolean
   now: () => Date
   inOrder: <T>(profileId: string, work: () => Promise<T>) => Promise<T>
   /** Brings and publishes what there is, and refuses if that project or that document is not in step after it. */
@@ -284,9 +286,13 @@ export function createTurns(deps: TurnsDeps) {
     throw asked === local ? new OwnershipError('built-elsewhere', `${computer} is already building it.`, [computer]) : new OwnershipError('built-elsewhere', `${computer} is building Spec #${spec} of this chain.`, [computer, spec])
   }
 
+  /** The other computer that has something of a project of this one. */
+  function whoElseHas(projectId: string, item: Buildable): string | null { const turn = turnOf(projectId, item); return turn?.id ? elsewhere(turn.project.profileId, turn.id) : null }
+
   const ownership = {
     builds(projectId: string, item: Buildable): boolean { const turn = turnOf(projectId, item); return !turn || (!!turn.id && holders.isHere(turn.project.profileId, turn.id)) },
-    elsewhere(projectId: string, item: Buildable): string | null { const turn = turnOf(projectId, item), holder = turn?.id && elsewhere(turn.project.profileId, turn.id); return holder ? nameOf(holder) : null },
+    elsewhere(projectId: string, item: Buildable): string | null { const holder = whoElseHas(projectId, item); return holder ? nameOf(holder) : null },
+    abandoned(projectId: string, item: Buildable): boolean { const holder = whoElseHas(projectId, item); return !!holder && deps.hasLeft(holder) },
     told(projectId: string, spec: number): ToldOfSpec {
       const turn = turnOf(projectId, { spec })
       if (!turn?.id) return {}

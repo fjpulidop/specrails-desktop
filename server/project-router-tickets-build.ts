@@ -21,13 +21,14 @@ import { DEFAULT_WAIT_MS, runningJob, specJobs, startOrJoin } from './modules/ha
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
-import { adoptChainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
+import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { getDesktopSetting } from './desktop-db'
 import { specModelCallRecorder } from './spec-model-calls'
@@ -47,8 +48,10 @@ import { getAgentChatManager } from './modules/missions/runtime/agent-chat-regis
 import { getProjectRepositories } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
+import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
+import type { ChainEngine } from './modules/specs/domain/spec-chain'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import { projectHomeDir } from './install-config-path'
@@ -89,16 +92,26 @@ export function buildableRepositoriesOf(project: Parameters<typeof getProjectRep
   return getProjectRepositories(project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary }))
 }
 
-/**
- * Who builds the Specs of a chain the person chose nobody for: the agent of the mission that planned it,
- * as it is set now (its provider, model and effort), else the project's own provider.
- */
+/** The agent of a mission, as it is set now (its provider, model and effort). Nothing when the mission is gone. */
+function engineOf(desktopDb: Parameters<typeof getAgentConversation>[0], conversationId: string | undefined): ChainEngine | undefined {
+  const mission = conversationId ? getAgentConversation(desktopDb, conversationId) : undefined
+  return mission?.provider ? { provider: mission.provider, ...(mission.model ? { model: mission.model } : {}), ...(mission.reasoning_effort ? { effort: mission.reasoning_effort } : {}) } : undefined
+}
+
+/** Who builds the Specs of a chain the person chose nobody for: the agent of the mission that planned it, else the project's own provider. */
 export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversation>[0], project: { provider?: string }): NonNullable<BuildEnv['chainEngine']> {
-  return conversationId => {
-    const planner = conversationId ? getAgentConversation(desktopDb, conversationId) : undefined
-    if (planner?.provider) return { provider: planner.provider, ...(planner.model ? { model: planner.model } : {}), ...(planner.reasoning_effort ? { effort: planner.reasoning_effort } : {}) }
-    return project.provider ? { provider: project.provider } : undefined
-  }
+  return conversationId => engineOf(desktopDb, conversationId) ?? (project.provider ? { provider: project.provider } : undefined)
+}
+
+/**
+ * Who builds a Spec: the agent of the first of `missions` that is not gone, else the one that builds its chain, else the
+ * project's own provider. So a Spec whose mission cannot build it any more goes on with an agent like the one it had. The
+ * project's too when that provider cannot be used on this computer.
+ */
+function builderEngine(desktopDb: Parameters<typeof getAgentConversation>[0], env: BuildEnv, id: number, missions: Array<string | undefined>, project: { provider?: string }): ChainEngine {
+  const chain = chainOf(env, id), own = { provider: project.provider ?? 'claude' }
+  const engine = missions.reduce<ChainEngine | undefined>((found, mission) => found ?? engineOf(desktopDb, mission), undefined) ?? (chain ? chainEngineOf(env, chain) : undefined)
+  return engine && isProviderUsable(engine.provider) ? engine : own
 }
 
 function checkoutOf(prepared: Awaited<ReturnType<typeof prepareIsolatedWorktree>>, branch: string): Awaited<ReturnType<BuildStartDeps['prepare']>> {
@@ -135,6 +148,7 @@ export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktre
         return brought
       })
     },
+    leave: async ({ conversationId, flowId, coreSessionId }) => getAgentChatManager()?.leaveBuild(conversationId, { projectId: context.project.id, flowId, coreSessionId: coreSessionId(context.project.id) }),
   }
 }
 
@@ -166,7 +180,7 @@ export function mergePortsFor(cwd: string, desktopDb: DbInstance): ResolvePorts 
   return {
     ...prMergePorts(defaultExec, cwd),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
-    away: conversationId => !!getAgentConversation(desktopDb, conversationId)?.elsewhere,
+    away: conversationId => unreachable(getAgentConversation(desktopDb, conversationId)) !== null,
     say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
   }
 }
@@ -249,18 +263,19 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (spent) { res.status(409).json(spent); return }
     try {
       const context = ctx(req), env = envOf(req)
-      const projectProvider = (context.project as { provider?: string }).provider ?? 'claude'
       const asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
       // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
-      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !mission.elsewhere && !mission.archivedAt && !mission.deleted_at : unknown }
-      const provider = (asked ? getAgentConversation(registry.desktopDb, asked)?.provider : undefined) ?? projectProvider
-      const started = await startBuild(env, id, mode, buildStartDeps(context, id, provider), record => {
+      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !unreachable(mission) : unknown }
+      const last = loadSpec(env, id).record.conversationId
+      const engine = builderEngine(registry.desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
+      const started = await startBuild(env, id, mode, buildStartDeps(context, id, engine.provider), record => {
         if (asked && canBuild(asked, true)) return asked
         if (record.conversationId && canBuild(record.conversationId)) return undefined
         // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
         // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
-        // person opens to follow it. Without one, nothing would ever push its rail.
-        const conversation = createAgentConversation(registry.desktopDb, { provider: projectProvider, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
+        // person opens to follow it. Without one, nothing would ever push its rail. So is one whose
+        // mission cannot build it any more, by an agent set as that one's was.
+        const conversation = createAgentConversation(registry.desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
         getAgentChatManager()?.notifyConversationCreated(conversation.id)
         return conversation.id
       }, {

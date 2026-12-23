@@ -106,12 +106,17 @@ A conversation that builds a Spec reaches missions only through the injected
 `IntentTurnContext` port ([flow-turn-context.ts](runtime/flow-turn-context.ts),
 `AgentChatManager.setFlowTurnContext`, bound by the composition root to the
 harness's [build turns](../harness/runtime/build-turns.ts)); missions never
-import the harness. A build turn runs in its own Core session (`flow:<id>`)
+import the harness. A build turn runs in its own Core session (`flow:<id>`,
+then the conversation and its project, so that no other build of the app has that name)
 with the Spec's checkout as cwd and `FLOW_SESSION_BOUNDARY` (`permissions:
 'bypass'`, default tools); a checkout under the app's worktrees gets its leased
 port block (`PORT`, `SPECRAILS_RUN_PORT*`). Build turns never use a provider
 transport, never overwrite the mission's own provider session and are recorded
-with `surface: 'flow'`. A null port leaves mission turns unchanged.
+with `surface: 'flow'`. A null port leaves mission turns unchanged. When another
+mission goes on with the Spec, `leaveBuild` stops the turn that builds it here, if
+one runs, and closes that session; what the mission does elsewhere goes on. In
+memory every session is known by its conversation and its name
+(`missionSessionKey`), as its cursor is.
 
 **Live or alone** ([agent-tier.ts](runtime/agent-tier.ts)): every turn carries
 `mode`. `alone` is a build turn of a Spec built alone on a rail
@@ -251,7 +256,7 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
 - **`missionCaughtUp`**: something that the other computer had said arrives when the mission is here already and its session
   has begun. The next turn, whoever starts it, says it once at its head (`buildLateMessagesBlock`); the session goes on and no
   turn starts because of it. The ids wait in `desktop_settings['mission_late_messages:<id>']` until a turn that said them has
-  kept its session. A message that changes or arrives again later is not said twice.
+  kept its session, also when they arrive while the app closes. A message that changes or arrives again later is not said twice.
 - **`holdRestoredWaits`**: when the app starts, the network waits of the missions of a project in the cloud do not continue
   until the first round has ended, or has found out that there is no connection: another computer may have gone on with them.
 

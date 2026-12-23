@@ -54,7 +54,12 @@ and not the agent's, and the tools the agent calls to reach them.
   whose mission is on another computer, archived or deleted has nobody to talk to: it
   stops too (`missionElsewhere`, `missionArchived`) and leaves its place, once the turn that
   runs has ended. What such a rail had delivered stays delivered, and when its checks fail
-  it is over (`ended-mission`). Launched again, a new mission builds it.
+  it is over (`ended-mission`). Launched again, a new mission builds it, with the provider,
+  model and effort of the one it had (else its chain's, else the project's provider, which
+  also takes over when that one cannot be used on this computer). `unreachable`
+  ([runtime/rail-ports.ts](runtime/rail-ports.ts)) says of any mission whether somebody can
+  be spoken to in it: the same rule decides whether an agent is offered to put a pull
+  request right before a merge.
 - [runtime/rail-supervisor.ts](runtime/rail-supervisor.ts): the same, running. One pass
   over every rail through ports (the conversation, the checks of a pull request). What
   it knows between passes and one line per thing it did are in the Spec's folder
@@ -64,7 +69,9 @@ and not the agent's, and the tools the agent calls to reach them.
   built through a temporary index: the working tree and its index are not touched.
 - [runtime/start-build.ts](runtime/start-build.ts): building starts. One checkout per
   repository of the Spec, on one branch name; starting again goes on in the same
-  checkouts and only changes who is present.
+  checkouts and only changes who is present, or which conversation builds. When that one
+  changes, the session of the one before is closed (`leave`), its running turn stopped
+  first, before the start answers: two agents never stay open on one checkout.
 - [runtime/ownership-handover.ts](runtime/ownership-handover.ts) and
   [runtime/delivered-branch.ts](runtime/delivered-branch.ts): a Spec of a shared project
   that passes from one computer to another (below).
@@ -78,7 +85,13 @@ and not the agent's, and the tools the agent calls to reach them.
   for every provider; the guarantees are in the tools and the supervisor, not here.
 - [runtime/build-turns.ts](runtime/build-turns.ts): how a conversation's turns run once
   its Spec is being built: in a session of their own, with the Spec's checkout as
-  directory and permission to write in it.
+  directory and permission to write in it. The session belongs to the conversation:
+  `build-session.json` in the Spec's folder says whose it is, which one (`generation`) and
+  what it was already told, and its name says the Spec, the conversation and the project
+  (`flow:spec-<n>:<conversation>:<project>[:<generation>]`), so it is unique in the whole
+  app. A state with no conversation is from an earlier version: it is the session of the
+  conversation that builds the Spec, and goes on as `flow:spec-<n>[:<generation>]` until
+  another one builds it or the session is renewed.
 - [runtime/rail-ports.ts](runtime/rail-ports.ts): the supervisor's ports in the running
   app (`createRailPorts`) and its timer (`startRailSupervisor`).
 - [runtime/rail-view.ts](runtime/rail-view.ts): the rails as the person sees them, one

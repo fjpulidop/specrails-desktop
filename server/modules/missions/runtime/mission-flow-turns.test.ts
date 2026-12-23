@@ -958,4 +958,133 @@ describe('Intent turns in missions', () => {
       expect(listSubagents(db, conversation.id)).toHaveLength(2)
     })
   })
+
+  describe('a Spec that is built in one mission at a time', () => {
+    let hosts: Record<string, FakeCoreHost>
+    let builds: Record<string, IntentTurn | null>
+    /** Ends a held turn when it is stopped, or its session closed, as Core does. */
+    const answersStops = (core: FakeCoreHost): FakeCoreHost => {
+      const request = core.request.bind(core)
+      core.request = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+        const sessionId = String(params.sessionId ?? ''), journal = core.journals.get(sessionId) ?? []
+        const started = journal.filter(({ event }) => event.type === 'turn.started').at(-1)?.event as { turnId: string } | undefined
+        const open = started && !journal.some(({ event }) => event.type === 'turn.completed' && event.turnId === started.turnId)
+        const answer = await request<T>(method, params)
+        if (open && (method === 'session.interrupt' || method === 'session.close')) core.emit(sessionId, [{ type: 'turn.completed', turnId: started.turnId, status: 'stopped', text: 'partial', usage } as Body])
+        return answer
+      }
+      return core
+    }
+    /** The app over the two projects, each with its own Core; again: after a restart. */
+    const open = (): void => {
+      manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
+      const registry = new SessionHostRegistry({ launcher: { launch: async (scope) => hosts[scope]! }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+      coreSessions = new MissionCoreSessions({ db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }),
+        projectKey: (id) => ({ p1: 'shop', p2: 'notes' })[id] ?? null, revokeCapability: revokeAgentCapability, subagentPolicy: () => 'disabled' })
+      manager.setCoreSessions(coreSessions)
+      manager.setFlowTurnContext({ forConversation: (id) => builds[id] ?? null })
+    }
+    const mission = (projectId = 'p1') => createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: projectId })
+    const building = (coreSessionId: string, spec = 1): IntentTurn => ({ ...flowTurn(), flowId: `spec-${spec}`, coreSessionId })
+    const said = (conversationId: string) => (db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY rowid").all(conversationId) as Array<{ content: string }>).map(({ content }) => content)
+    const methods = (core: FakeCoreHost, sessionId: string) => core.requests.filter((request) => request.params.sessionId === sessionId && request.method !== 'session.send').map((request) => request.method)
+    beforeEach(async () => {
+      await manager.shutdown()
+      addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
+      addProject(db, { id: 'p2', slug: 'notes', name: 'Notes', path: '/repos/notes' })
+      hosts = { shop: answersStops(new FakeCoreHost()), notes: answersStops(new FakeCoreHost()) }
+      builds = {}
+      open()
+    })
+
+    it('follows two builds that an earlier version called the same, by the number of their Specs in two projects', async () => {
+      const shop = mission('p1'), notes = mission('p2')
+      addAgentMessage(db, { conversationId: notes.id, role: 'user', content: 'Notes have colours' })
+      builds = { [shop.id]: building('flow:spec-1'), [notes.id]: building('flow:spec-1') }
+      await manager.sendMessage(shop.id, 'build the basket')
+      await manager.sendMessage(notes.id, 'build the notes')
+      await waitFor(() => doneCount() === 2)
+      // The second one is told what was said before, as the first one was.
+      expect(String((hosts.notes!.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)).toContain('Notes have colours')
+      // A turn its agent starts by itself: seen, and stopped, in its own mission.
+      hosts.notes!.emit('flow:spec-1', [{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] } as Body, { type: 'turn.output', turnId: 'own', channel: 'text', delta: 'The colours' } as Body])
+      await waitFor(() => manager.isBusy(notes.id))
+      expect(manager.isBusy(shop.id)).toBe(false)
+      manager.abort(notes.id)
+      await waitFor(() => !manager.isBusy(notes.id))
+      expect(methods(hosts.notes!, 'flow:spec-1')).toContain('session.interrupt')
+      expect(methods(hosts.shop!, 'flow:spec-1')).not.toContain('session.interrupt')
+      expect([said(shop.id).length, said(notes.id).length]).toEqual([1, 2])
+      expect(db.prepare('SELECT COUNT(*) AS n FROM agent_invocations WHERE conversation_id = ?').get(notes.id)).toEqual({ n: 2 })
+      // One of them goes on in another computer: the other keeps its session.
+      manager.missionLost(shop.id)
+      await waitFor(() => hosts.shop!.closed.has('flow:spec-1'))
+      expect(hosts.notes!.closed.size).toBe(0)
+      await manager.sendMessage(notes.id, 'and the icons')
+      await waitFor(() => doneCount() === 3)
+      expect(hosts.notes!.requests.filter((request) => request.method === 'session.send').map((request) => request.params.sessionId)).toEqual(['flow:spec-1', 'flow:spec-1'])
+    })
+
+    it('ends the turn of the mission that built it, keeps what it had said, and closes its session', async () => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      hosts.shop!.holdTurn = true
+      void manager.sendMessage(first.id, 'build the basket')
+      await waitFor(() => hosts.shop!.journals.get('flow:spec-1:a')?.some(({ event }) => event.type === 'turn.output') ?? false)
+      builds = {}
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      // Told to stop before it is closed: Core says how the turn ended.
+      expect(methods(hosts.shop!, 'flow:spec-1:a').slice(-2)).toEqual(['session.interrupt', 'session.close'])
+      expect(manager.isStreaming(first.id)).toBe(false)
+      await waitFor(() => !manager.isBusy(first.id))
+      expect(said(first.id)).toEqual(['partial'])
+      expect(broadcasts.filter((message) => message.type === 'agent_error')).toEqual([])
+      // The mission goes on in its own session.
+      hosts.shop!.holdTurn = false
+      await manager.sendMessage(first.id, 'how did it go?')
+      expect(hosts.shop!.requests.filter((request) => request.method === 'session.send').at(-1)!.params.sessionId).toBe(first.id)
+    })
+
+    it('ends a turn its agent started by itself there too', async () => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      await manager.sendMessage(first.id, 'build the basket')
+      hosts.shop!.emit('flow:spec-1:a', [{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] } as Body, { type: 'turn.output', turnId: 'own', channel: 'text', delta: 'More' } as Body])
+      await waitFor(() => manager.isBusy(first.id))
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      await waitFor(() => !manager.isBusy(first.id))
+      expect(hosts.shop!.closed.has('flow:spec-1:a')).toBe(true)
+    })
+
+    it.each([
+      ['in its own session', null],
+      ['in another Spec', 'flow:spec-2:a'],
+    ])('cuts nothing that the mission does meanwhile %s', async (_where, other) => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      await manager.sendMessage(first.id, 'build the basket')
+      builds = { [first.id]: other ? building(other, 2) : null }
+      hosts.shop!.holdTurn = true
+      void manager.sendMessage(first.id, 'and what about invoices?')
+      const running = other ?? first.id
+      await waitFor(() => hosts.shop!.journals.get(running)?.some(({ event }) => event.type === 'turn.output') ?? false)
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      expect([...hosts.shop!.closed]).toEqual(['flow:spec-1:a'])
+      expect(manager.isBusy(first.id)).toBe(true)
+      expect(hosts.shop!.requests.some((request) => request.method === 'session.interrupt')).toBe(false)
+      manager.abort(first.id)
+      await waitFor(() => !manager.isBusy(first.id))
+    })
+
+    it('closes the session of a mission that built it before the app was restarted, also when the mission is gone', async () => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1') }
+      await manager.sendMessage(first.id, 'build the basket')
+      await manager.shutdown()
+      db.prepare('DELETE FROM agent_conversations WHERE id = ?').run(first.id)
+      open()
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1' })
+      expect([[...hosts.shop!.closed], [...hosts.notes!.closed]]).toEqual([['flow:spec-1'], []])
+    })
+  })
 })

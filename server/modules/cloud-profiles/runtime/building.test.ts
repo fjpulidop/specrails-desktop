@@ -15,7 +15,8 @@ import { writeRailState, type ConversationFacts } from '../../harness/runtime/ra
 import { railRows, specProgress } from '../../harness/runtime/rail-view'
 import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
 import { startBuild, withTurn } from '../../harness/runtime/start-build'
-import { closeSpec, markDelivered } from '../../specs/domain/spec-record'
+import { specInboxItems } from '../../inbox/adapters/spec-source'
+import { closeSpec, markDelivered, stopBuilding } from '../../specs/domain/spec-record'
 import { readSpecChain, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { code, settle } from '../__fixtures__/atlas'
@@ -53,7 +54,7 @@ function builder(name: string): Builder {
       projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }),
       verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') },
       // Asked each time: closing Specrails makes another service.
-      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec) },
+      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), abandoned: item => on.cloud.ownership('shop').abandoned!(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec) },
     },
     deps: {
       repositories: () => [{ id: real.repositories[0]!.id, name: 'shop', isPrimary: true }],
@@ -496,5 +497,41 @@ describe('how a Spec goes on the computer that builds it', () => {
     expect(said()).toEqual([{ workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }])
     const before = asked(); turn(ana, 30, 3); await both()
     expect(asked()).toBe(before)
+  })
+})
+
+describe('what waits for the person on the computer that builds it', () => {
+  const asked = ({ env }: Builder) => specInboxItems({ project: { id: 'shop', name: 'Shop' }, env, facts: null }, '2026-12-23T10:00:00.000Z').map(item => `${item.kind} ${item.subjectId} ${item.version}`).sort()
+  const minutes = (count: number): number => count * 60_000
+  const stop = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => stopBuilding(spec, { rule: 'budget', reason: 'Out of time.' }, at)) }
+  /** Both of ana's: Spec 3 by itself, and the chain, which waits on its first Spec with another one behind. */
+  beforeEach(async () => {
+    expect([await ana.launch(), await ana.pass(), await ana.start(3)]).toEqual(['ok', [1], 'ok'])
+    stop(ana, 1); stop(ana, 3); await both()
+  })
+
+  it('is asked here once that computer is not in the account any more, and is the same after going on with it here', async () => {
+    const there = asked(ana)
+    expect(there.map(item => item.split(' ').slice(0, 2).join(' '))).toEqual(['chain K1', 'stopped 1', 'stopped 3'])
+    expect(asked(bea)).toEqual([])
+    await bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!); await bea.on.cloud.sync()
+    expect([asked(bea), bea.env.ownership!.elsewhere({ spec: 3 })]).toEqual([there, 'ana'])
+    // Nothing new is told, nor is one missing: what waited is what goes on waiting.
+    for (const item of [{ spec: 3 }, { chain: 'K1' }]) { await bea.on.cloud.takeOver('shop', item); expect(asked(bea)).toEqual(there) }
+    expect([chainOn(bea).state, bea.env.ownership!.elsewhere({ spec: 1 })]).toEqual(['held', null])
+  })
+  it('is asked here too when that computer signed out by itself', async () => {
+    await ana.on.cloud.signOut(false); await bea.on.cloud.sync()
+    expect(asked(bea)).toEqual(asked(ana))
+  })
+  it('is asked only there while that computer is asleep, and while nobody could be asked who is in the account', async () => {
+    const time = (count: number): void => { server.pass(minutes(count)); ana.on.clock += minutes(count); bea.on.clock += minutes(count) }
+    time(20); await bea.on.cloud.sync()
+    expect([bea.env.ownership!.told!(3).gone, asked(bea)]).toEqual([true, []])
+    await bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!)
+    server.offline = true; bea.on.restart(); await bea.on.cloud.sync().catch(() => undefined)
+    expect([bea.env.ownership!.elsewhere({ spec: 3 }), asked(bea)]).toEqual(['ana', []])
+    server.offline = false; await bea.on.cloud.sync()
+    expect(asked(bea)).toHaveLength(3)
   })
 })

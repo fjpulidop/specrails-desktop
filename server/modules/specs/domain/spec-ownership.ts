@@ -27,6 +27,12 @@ export interface SpecOwnership {
   /** The name of the other computer that has it: here it can only be read. Null when it can be changed. Answered without the network. */
   elsewhere(item: Buildable): string | null
   /**
+   * The other computer that has it is not in the account any more: nobody goes on with it or decides anything of it there, so
+   * what it asks is asked here. One that is only asleep has not gone, and nobody has until it could be asked who is in the
+   * account. Answered without the network.
+   */
+  abandoned?(item: Buildable): boolean
+  /**
    * Before a build starts or a chain is launched: publishes what is pending, takes the turn and brings the latest.
    * Refuses with `OwnershipError`. `abandon`: the start failed after all, so nobody has to wait for this computer.
    */

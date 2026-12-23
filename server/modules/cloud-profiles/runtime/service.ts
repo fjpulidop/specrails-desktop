@@ -120,6 +120,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt
     return !seen || at() - Date.parse(seen) > GONE_AFTER_MS
   }
+  /** It is not in the account any more. There is nobody in the list until somebody could be asked, and then nobody is known to have left. */
+  function hasLeft(deviceId: string): boolean {
+    const { computers } = session.view()
+    return computers.length > 0 && !computers.some(({ id }) => id === deviceId)
+  }
   /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
   function state(): CloudView['session'] { const { session: where } = session.view(); if (where !== 'out') noteWhoWeAre(); return where }
   const isIn = (): boolean => state() === 'in'
@@ -133,6 +138,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computerName: session.computerName,
     profileName: deps.profileName,
     isGone,
+    hasLeft,
     brought: giveUpOnTheWay,
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
@@ -595,6 +601,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return {
       builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
+      abandoned: item => shared() && sync.abandoned(projectId, item),
       claim: item => {
         if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, project => startedWith(project, item), false); return turn }).finally(() => { announce(); soon() })
         sync.startApart(projectId, item)

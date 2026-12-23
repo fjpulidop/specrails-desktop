@@ -62,6 +62,8 @@ export const specChainsStore = {
   },
   /** Whether a project has any chain: a project with none is not asked again for every Spec that changes. */
   any(projectId: string): boolean { return entry(projectId).chains.length > 0 },
+  /** A read of them is on its way: what it brings may be from before what has just changed. */
+  loading(projectId: string): boolean { return entry(projectId).loading !== null },
   loadedProjects(): string[] { return [...entries].filter(([, value]) => value.loaded).map(([projectId]) => projectId) },
   /** Tests start from nothing. */
   reset(): void { entries.clear() },

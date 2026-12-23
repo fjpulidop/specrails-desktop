@@ -117,6 +117,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
   no step, nothing pulses and no time runs. The same in the lists of missions: the lamp goes out by itself.
 - What another computer builds waits for the person there: here it opens no panel, lights no attention mark and notifies
   no question (`SpecMissionRuns`, `AgentModeSpecsPane`, `useSpecNotifications`). That it was delivered is news everywhere.
+  Of a computer that is not in the account any more it waits here: the inbox lists it, and the lists mark it (`useHasLeft`).
 - What is open follows what arrives from another computer, except what the person has touched,
   and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and

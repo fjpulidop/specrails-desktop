@@ -19,6 +19,8 @@ let answers: string[]
 const git = (...args: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' })
 const write = (file: string, content: string): void => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), content) }
 
+/** The sessions that were ever opened: like Core, it never opens one of them again, closed or not. */
+let used: Set<string>
 /** A session host whose agent answers each prompt with the next entry of `answers`. */
 function host(): AgentSessionHost {
   let listener: PumpListener | undefined, sink: ProjectionSink | undefined
@@ -26,7 +28,12 @@ function host(): AgentSessionHost {
     acquire: vi.fn(async () => ({ initialize: { drivers: [{ id: 'claude', displayName: 'Claude', capabilities: { toolFiltering: true } }, { id: 'codex', displayName: 'Codex', capabilities: { toolFiltering: false } }] as never },
       onEvent: () => () => {}, onLagged: () => () => {}, onClose: () => () => {}, close: async () => {},
       request: async (method: string, params: Record<string, unknown> = {}) => {
-        if (method === 'session.open') prompts.push({ system: String(params.systemPrompt), prompt: '', policy: params.policy, sessionId: String(params.sessionId), cwd: String(params.cwd) })
+        if (method === 'session.open') {
+          const name = String(params.sessionId)
+          if (used.has(name)) throw new Error(`Session ${name} already exists; use resume`)
+          used.add(name)
+          prompts.push({ system: String(params.systemPrompt), prompt: '', policy: params.policy, sessionId: String(params.sessionId), cwd: String(params.cwd) })
+        }
         if (method === 'session.send') {
           prompts.at(-1)!.prompt = String((params.input as { text: string }).text)
           const text = answers.shift() ?? '{"summary":"Fine.","findings":[]}'
@@ -56,7 +63,7 @@ beforeEach(() => {
   let content = 0
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => `hash-${fs.readdirSync(path.join(repo, 'src')).length}-${content++ > 99 ? 'x' : fs.statSync(path.join(repo, 'src')).mtimeMs}`) } }
-  prompts = []; answers = []
+  prompts = []; used = new Set(); answers = []
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -69,7 +76,7 @@ describe('reviewing a Spec’s work', () => {
     expect(outcome.round).toMatchObject({ round: 1, kind: 'full', approved: false, reviewer: 'claude/opus' })
     expect(outcome.change.record.findings.map(finding => [finding.id, finding.blocking, finding.state])).toEqual([['R1', true, 'open'], ['R2', false, 'open']])
     const sent = prompts[0]!
-    expect(sent).toMatchObject({ sessionId: `review:${id}:1`, cwd: repo, policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'read-only' } } })
+    expect(sent).toMatchObject({ sessionId: expect.stringMatching(new RegExp(`^review:${id}:1:`)), cwd: repo, policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'read-only' } } })
     expect(sent.system).toContain('This is the full review.')
     expect(sent.prompt).toContain('- C1: There is an Export button.')
     expect(sent.prompt).toContain('Changed files:\n- src/export.ts (added)\n- src/list.test.ts')
@@ -148,11 +155,14 @@ describe('reviewing a Spec’s work', () => {
     answers = ['It all looks good to me!', '{"summary":"ok","findings":[]}']
     const outcome = await reviewSpec(env, id, deps())
     expect(outcome.round.approved).toBe(true)
-    expect(prompts.map(prompt => prompt.sessionId)).toEqual([`review:${id}:1`, `review:${id}:1:2`])
+    expect(new Set(prompts.map(prompt => prompt.sessionId)).size).toBe(2)
     answers = ['nope', 'still nope']
     await expect(reviewSpec(env, id, deps())).rejects.toBeInstanceOf(HarnessFailure)
     // A failed review is not a round: nothing was written.
     expect(loadSpec(env, id).record.reviews).toHaveLength(1)
+    // Nor is it the end of that round: once the reviewer can answer, it is done.
+    expect((await reviewSpec(env, id, deps())).round.approved).toBe(true)
+    expect(loadSpec(env, id).record.reviews).toHaveLength(2)
   })
 
   it('tells the accounts of every call the reviewer made', async () => {

@@ -189,7 +189,16 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(hook.result.current.size).toBe(1))
     expect([...hook.result.current.get('conv-1')!]).toEqual(['spec:7'])
     // Another computer builds it: it is asked there, until it is of this one again.
-    const there = (here: boolean) => ({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here, lastSeenAt: new Date().toISOString() } }] })
+    const there = (here: boolean, computers: string[] = ['d1', 'd2'], lastSeenAt: string | null = new Date().toISOString()) => ({ enabled: true, session: 'in', computers: computers.map((id) => ({ id })), builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here, lastSeenAt } }] })
+    act(() => cloudStore.apply(there(false)))
+    expect(hook.result.current.size).toBe(0)
+    // Asleep for a day, or with nobody asked yet who is in the account, it is still asked there; once it is known to have left, here.
+    act(() => cloudStore.apply(there(false, ['d1', 'd2'], '2026-12-01T10:00:00Z')))
+    expect(hook.result.current.size).toBe(0)
+    act(() => cloudStore.apply(there(false, [], null)))
+    expect(hook.result.current.size).toBe(0)
+    act(() => cloudStore.apply(there(false, ['d1'], null)))
+    expect([...hook.result.current.keys()]).toEqual(['conv-1'])
     act(() => cloudStore.apply(there(false)))
     expect(hook.result.current.size).toBe(0)
     act(() => cloudStore.apply(there(true)))

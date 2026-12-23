@@ -99,7 +99,7 @@ import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessio
 import { missionBilled } from '../../accounting/runtime/mission-cost'
 import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
 import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
-import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
+import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, missionSessionKey, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
@@ -191,7 +191,7 @@ export class AgentChatManager {
   private _agentAudit: ((projectId: string) => Pick<AgentAuditRecorder, 'record'> | null) | null = null
   /** Intent mode port (null = no Intent: every turn is a normal mission turn). */
   private _flowTurns: IntentTurnContext | null = null
-  /** Intent Core sessions that already received the conversation history. */
+  /** Intent Core sessions that already received the conversation history (these two by `missionSessionKey`). */
   private readonly _briefedFlowSessions = new Set<string>()
   /**
    * Intent Core sessions Core seeds itself (`freshSeed`): the next Desktop turn adds what the old
@@ -199,6 +199,8 @@ export class AgentChatManager {
    * request (`until`, inclusive; undefined while it is pending).
    */
   private readonly _freshCatchUp = new Map<string, { from: string | null; until?: string | null }>()
+  /** The Spec the running turn builds, and when it has settled (`leaveBuild` waits for it). */
+  private readonly _buildTurns = new Map<string, { projectId: string | null; flowId: string; settled: Promise<void>; settle: () => void }>()
   /** The project snapshot each conversation's provider session last received (a turn repeats it only when it changed; docs/internals/prompt-caching.md). */
   private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
@@ -336,11 +338,12 @@ export class AgentChatManager {
         // The mission's own session renewed in place: its context is gone, so is the conversation's
         // snapshot (as a renewal that opens a new session clears it). An Intent's session keeps its own.
         if (outcome === 'applied' && !coreSessionId.startsWith('flow:') && !this._disposed) this._clearContextUsage(conversationId)
-        const catchUp = this._freshCatchUp.get(coreSessionId)
+        const session = missionSessionKey(conversationId, coreSessionId)
+        const catchUp = this._freshCatchUp.get(session)
         // Applied: what the old session said ends here (the fresh session's own turns follow).
         if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._lastMessageId(conversationId)
         // Never applied (superseded, dropped): Core's seed may reach no turn, so Desktop seeds its next turn itself.
-        if (outcome !== 'applied' && this._freshCatchUp.delete(coreSessionId)) this._briefedFlowSessions.delete(coreSessionId)
+        if (outcome !== 'applied' && this._freshCatchUp.delete(session)) this._briefedFlowSessions.delete(session)
         if (this._disposed) return
         try { this._renewal?.freshOutcome(conversationId, coreSessionId, outcome) } catch { /* renewal is best-effort */ }
       },
@@ -639,6 +642,25 @@ export class AgentChatManager {
       console.warn(`[agent-chat] Intent session renewal failed (${conversation.id}):`, error)
       return null
     }
+  }
+
+  /**
+   * Another mission builds this Spec from now on. The session this one built it in takes no more turns, so that two agents
+   * never work in one checkout; a turn that runs in it stops as if the person had stopped it, with what it had said kept. What
+   * the mission does elsewhere (in its own session, in another Spec) goes on. Settles once the session is closed; the
+   * mission may be gone, and the session one this process never used. Never throws.
+   */
+  async leaveBuild(conversationId: string, build: { projectId: string; flowId: string; coreSessionId: string }): Promise<void> {
+    if (this._disposed || !this._coreSessions) return
+    const turn = this._buildTurns.get(conversationId)
+    if (turn && turn.flowId === build.flowId && turn.projectId === build.projectId) {
+      this.abort(conversationId)
+      // Core still has to say how it ended. One that does not end is ended by closing its session.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([turn.settled, new Promise<void>((resolve) => { timer = setTimeout(resolve, LEAVE_BUILD_WAIT_MS); timer.unref?.() })])
+      clearTimeout(timer)
+    }
+    await this._coreSessions.closeFlowSession({ id: conversationId, pinned_project_id: build.projectId }, build.coreSessionId, 'built_by_another_mission')
   }
 
   /** True while the conversation runs in Intent (mid-turn input interrupts). */
@@ -1261,10 +1283,10 @@ export class AgentChatManager {
       let toSession: string | null = null
       let freshApplied = true
       if (request.target === 'intent' && inPlace) {
-        const sessionId = current!.coreSessionId
+        const sessionId = current!.coreSessionId, session = missionSessionKey(conversationId, sessionId)
         // The seed of the fresh session: this handoff and what came after the point it covers
         // (everything Core journaled so far is projected first: a turn that just ended is in it).
-        await this._coreSessions!.settleProjection(sessionId)
+        await this._coreSessions!.settleProjection(conversationId, sessionId)
         const seedMessages = decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
           .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
         const update = await this._coreSessions!.freshProviderSession(fresh, sessionId, { seed: buildSessionSeedBlock(seedMessages, { handoff: true }) })
@@ -1277,20 +1299,20 @@ export class AgentChatManager {
           // result included): Desktop's turns carry none. A turn that ended in the old session after
           // the seed was written (Core deferred the request until it ended, or it ended in between)
           // reaches the fresh session with the next Desktop turn.
-          this._briefedFlowSessions.add(sessionId)
+          this._briefedFlowSessions.add(session)
           const from = seedMessages.at(-1)?.id ?? null
-          if (update.outcome === 'deferred') this._freshCatchUp.set(sessionId, { from })
+          if (update.outcome === 'deferred') this._freshCatchUp.set(session, { from })
           else {
-            await this._coreSessions!.settleProjection(sessionId)
+            await this._coreSessions!.settleProjection(conversationId, sessionId)
             const until = this._lastMessageId(conversationId)
-            if (until && until !== from) this._freshCatchUp.set(sessionId, { from, until })
-            else this._freshCatchUp.delete(sessionId)
+            if (until && until !== from) this._freshCatchUp.set(session, { from, until })
+            else this._freshCatchUp.delete(session)
           }
         } else {
           // No seed to give Core (defensive): the next Desktop turn carries it. Core holds every send
           // while the request is pending, so that turn is the fresh session's first.
-          this._briefedFlowSessions.delete(sessionId)
-          this._freshCatchUp.delete(sessionId)
+          this._briefedFlowSessions.delete(session)
+          this._freshCatchUp.delete(session)
         }
         freshApplied = update.outcome === 'applied'
         toSession = sessionId
@@ -1351,6 +1373,8 @@ export class AgentChatManager {
     } finally {
       this._settleLifecycle(conversation.id, this._abortedTurns.has(conversation.id) ? 'aborted' : 'terminal')
       this._streamingText.delete(conversation.id)
+      this._buildTurns.get(conversation.id)?.settle()
+      this._buildTurns.delete(conversation.id)
     }
   }
 
@@ -1370,9 +1394,14 @@ export class AgentChatManager {
       this._emitError(conversationId, 'Intent needs Core agent sessions; this turn was not started.', { code: 'flow_sessions_unavailable', provider: adapter.id })
       return
     }
+    if (flowTurn) {
+      let settle!: () => void
+      const settled = new Promise<void>((resolve) => { settle = resolve })
+      this._buildTurns.set(conversationId, { projectId: conversation.pinned_project_id ?? null, flowId: flowTurn.flowId, settled, settle })
+    }
     // Never send to a closed Intent session or one another provider opened: a new
     // session takes the turn (seeded with the conversation history below).
-    if (flowTurn && this._coreSessions && !this._coreSessions.flowSessionUsable(flowTurn.coreSessionId, adapter.id)) {
+    if (flowTurn && this._coreSessions && !this._coreSessions.flowSessionUsable(conversationId, flowTurn.coreSessionId, adapter.id)) {
       flowTurn = await this._renewFlowTurn(conversation, flowTurn, 'flow_session_renewed') ?? flowTurn
     }
     // Resolve a model that is VALID for this provider. A stale model from another
@@ -1454,7 +1483,7 @@ export class AgentChatManager {
       ? buildMovedMissionSeed(seedMessages, movedBudget)
       : buildSessionSeedBlock(late.length ? seedMessages.filter((message) => !isLate(message)) : seedMessages, { handoff: !!flowTurn })
     // Core seeded this session itself after a deferral: what the old session added after the seed.
-    const catchUp = flowTurn ? this._freshCatchUp.get(flowTurn.coreSessionId) : undefined
+    const catchUp = flowTurn ? this._freshCatchUp.get(missionSessionKey(conversationId, flowTurn.coreSessionId)) : undefined
     const catchUpBlock = catchUp
       ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), catchUp.from, catchUp.until)
       : ''
@@ -1551,12 +1580,12 @@ export class AgentChatManager {
     const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null): string => {
       // An Intent session receives the conversation history once (its own Core
       // session journals the rest); a mission turn includes it when fresh.
-      const withHistory = flowTurn ? !this._briefedFlowSessions.has(flowTurn.coreSessionId) : !useResume
+      const withHistory = flowTurn ? !this._briefedFlowSessions.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : !useResume
       // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
       // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
       // A renewal in place (Core `freshSeed`) counts as fresh until its catch-up is consumed; once Core
       // applies it the measured context is cleared too, so the snapshot goes in full either way.
-      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._freshCatchUp.has(flowTurn.coreSessionId) : false)
+      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._freshCatchUp.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : false)
       const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
       const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
       snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
@@ -2283,10 +2312,10 @@ export class AgentChatManager {
         return
       }
 
-      if (flowTurn) this._briefedFlowSessions.add(flowTurn.coreSessionId)
+      if (flowTurn) this._briefedFlowSessions.add(missionSessionKey(conversationId, flowTurn.coreSessionId))
       if (this._sessionEpochs.get(conversationId) === sessionEpoch) toldOfElsewhere()
       // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
-      if (flowTurn) this._freshCatchUp.delete(flowTurn.coreSessionId)
+      if (flowTurn) this._freshCatchUp.delete(missionSessionKey(conversationId, flowTurn.coreSessionId))
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {
         void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId).catch((error: unknown) =>
           console.warn(`[agent-chat] Intent return briefing not cleared (${conversationId}): ${error instanceof Error ? error.message : String(error)}`))
@@ -2926,7 +2955,7 @@ export class AgentChatManager {
         else if (outcome === 'settled') this._recordHeal(conversationId, 'settled-turn', `The agent session had finished, but the mission still showed it working for over ${Math.round(STUCK_AFTER_MS / 1000)} s; Specrails released it.`)
         else if (outcome === 'stranded') {
           // If Core runs it after all, its reply is projected like the agent's own turn (never lost).
-          if (probe) this._coreSessions?.detachInput(probe.coreSessionId, probe.inputId)
+          if (probe) this._coreSessions?.detachInput(conversationId, probe.coreSessionId, probe.inputId)
           this._recordHeal(conversationId, 'released-stranded', 'The agent session held the message without starting it; Specrails released the mission.')
         }
         // A settled turn drains the queue itself.
@@ -3058,9 +3087,10 @@ export class AgentChatManager {
   /**
    * Something that another computer had said in a mission that is already here has just arrived. The person reads it in its
    * place by date and its session knows nothing of it: the next turn, whoever starts it, says it once. It starts none.
+   * Also while the app closes: the message is already kept, and the turn that says it comes after the next start.
    */
   missionCaughtUp(conversationId: string, messageIds: readonly string[]): void {
-    if (this._disposed || !getAgentConversation(this._db, conversationId)) return
+    if (!getAgentConversation(this._db, conversationId)) return
     this._setLateMessages(conversationId, [...new Set([...this._lateMessages(conversationId), ...messageIds])])
   }
 
@@ -3312,6 +3342,8 @@ const NOT_SENT: CoreInvocationResult = { code: null, timedOut: false, spawnFaile
 const CAME_FROM_ELSEWHERE = 'mission_from_elsewhere:'
 /** The setting with the messages of another computer that arrived after the session here had begun, until a turn has said them. */
 const LATE_MESSAGES = 'mission_late_messages:'
+/** How long a stopped turn may take to settle before the session of a build that another mission took is closed anyway. */
+const LEAVE_BUILD_WAIT_MS = 15_000
 
 /** A quiet system row: what the delivery supervisor healed in a mission. */
 export const MISSION_HEALED_KIND = 'mission-healed'
