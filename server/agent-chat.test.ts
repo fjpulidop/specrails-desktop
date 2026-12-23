@@ -622,7 +622,7 @@ describe('mission queue action routes', () => {
         status(status: number) { result.status = status; return response },
         json(value: unknown) { result.body = value; return response },
       }
-      layer!.route.stack.at(-1)!.handle({ params, body }, response, (error?: unknown) => { if (error) throw error })
+      layer!.route.stack.at(-1)!.handle({ params, body, headers: {} }, response, (error?: unknown) => { if (error) throw error })
       return result
     }
     return { db, id: conversation.id, invoke }

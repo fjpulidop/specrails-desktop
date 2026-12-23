@@ -1055,7 +1055,11 @@ function applyDesktopMigrations(db: DbInstance): void {
     () => { addAskedToClaims(db) },
     // 56: what was asked between this computer and the others of the person, and whom it accepts orders from
     // (server/modules/cloud-profiles/runtime/order-ledger.ts). Nobody, until the person says so.
-    () => { db.exec(ORDERS_SCHEMA) },
+    // `agent_messages.by_order`: the computer or the phone the person wrote it on, when it came as an order. Column-guarded.
+    () => {
+      db.exec(ORDERS_SCHEMA)
+      if (!(db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]).some(column => column.name === 'by_order')) db.exec('ALTER TABLE agent_messages ADD COLUMN by_order TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

@@ -16,6 +16,7 @@ import {
 } from '../../../providers'
 import { defaultMachineProvider } from '../../../provider-selection'
 import { isCodeExplorerEnabled } from '../../../feature-flags'
+import { callerOf } from '../../../caller'
 import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
@@ -950,6 +951,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
     // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
     const byAgent = body.byAgent === true
+    // The mark says it, never the body: the person wrote it in front of another computer, or of a phone.
+    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined
     // The app's (or MCP session's) language: the agent writes its intent card in it.
     const language = normalizeAppLanguage(body.language) ?? undefined
     // Fire-and-forget: the turn streams over WS.
@@ -959,7 +962,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const queued = manager.isBusy(conversation.id)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, ...(byOrder ? { byOrder } : {}) }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -976,8 +979,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      // They are not present here: a build that goes on alone still does.
+      if (!byOrder) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
@@ -1098,7 +1102,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   })
 
   router.post('/conversations/:id/abort', (req: Request, res: Response) => {
-    const id = String(req.params.id), aborted = manager.abort(id)
+    // `keepQueue`: what the person wrote after that goes on.
+    const id = String(req.params.id), aborted = manager.abort(id, { keepQueue: (req.body as { keepQueue?: unknown } | undefined)?.keepQueue === true })
     // Nothing of it was running here: whoever wants it to stop has to know who has it.
     const elsewhere = aborted ? undefined : getAgentConversation(desktopDb, id)?.elsewhere
     if (elsewhere) { res.status(409).json(elsewhereRefusal(elsewhere)); return }

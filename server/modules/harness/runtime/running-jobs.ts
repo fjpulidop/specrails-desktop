@@ -12,8 +12,17 @@ const jobs = new Map<string, RunningJob<unknown>>()
 
 export const DEFAULT_WAIT_MS = 45_000
 const MAX_WAIT_MS = 280_000
+/** How long the end of a work is remembered for whoever was told that it was going on. */
+const ENDED_KEPT_MS = 60_000
+const ended = new Map<string, Promise<unknown>>()
 
 export function runningJob(key: string): RunningJob<unknown> | undefined { return jobs.get(key) }
+/** How the work under `key` ends, or has just ended. Whoever only waits for it asks here: asking for the work again may start another one. */
+export function endOfJob(key: string): Promise<unknown> | undefined { return jobs.get(key)?.promise ?? ended.get(key) }
+function noteEnd(key: string, promise: Promise<unknown>): void {
+  ended.set(key, promise)
+  setTimeout(() => { if (ended.get(key) === promise) ended.delete(key) }, ENDED_KEPT_MS).unref()
+}
 /** What the keys of the work on a Spec, or on a chain as a whole, start with. */
 export const specJobs = (projectId: string, id: number): string => `${projectId}:${id}:`
 export const chainJobs = (projectId: string, chainId: string): string => `${projectId}:chain:${chainId}:`
@@ -27,7 +36,7 @@ export async function startOrJoin<T>(key: string, work: (job: { progress: (line:
   let job = jobs.get(key) as RunningJob<T> | undefined
   if (!job) {
     const created: RunningJob<T> = { key, startedAt: Date.now(), lastLine: '', promise: undefined as unknown as Promise<T>, controller: new AbortController() }
-    created.promise = Promise.resolve().then(() => work({ progress: line => { created.lastLine = line.slice(0, 300) }, signal: created.controller.signal })).finally(() => { if (jobs.get(key) === created) jobs.delete(key) })
+    created.promise = Promise.resolve().then(() => work({ progress: line => { created.lastLine = line.slice(0, 300) }, signal: created.controller.signal })).finally(() => { if (jobs.get(key) === created) { jobs.delete(key); noteEnd(key, created.promise) } })
     // Whoever is not waiting when it fails must not turn it into an unhandled rejection.
     created.promise.catch(() => undefined)
     jobs.set(key, created as RunningJob<unknown>)

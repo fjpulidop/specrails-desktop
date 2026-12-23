@@ -151,6 +151,8 @@ interface AgentTurnOptions {
   surface?: 'mcp'
   /** Sent by another mission's in-app agent (`specrails_missions(send)`), not by the person: it never counts as the person's yes. */
   byAgent?: boolean
+  /** The person wrote it on this other computer, or phone, of theirs: it never counts as their yes to something destructive. */
+  byOrder?: string
   /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
   language?: string
 }
@@ -997,6 +999,7 @@ export class AgentChatManager {
         contextRefs: options.contextRefs ?? [],
         attachmentIds: options.attachmentIds ?? [],
         deliveryMode: options.deliveryMode ?? 'queue',
+        ...(options.byOrder ? { byOrder: options.byOrder } : {}),
         ...(options.interrupt ? { interrupt: true } : {}),
         position: pending.length,
         timestamp: new Date().toISOString(),
@@ -1017,11 +1020,11 @@ export class AgentChatManager {
    * references within 10 s, not yet removed), or null. A retry with an already
    * known queue id is not a repeat: admission handles it idempotently.
    */
-  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs'> = {}): string | null {
+  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs' | 'byOrder'> = {}): string | null {
     if (this._disposed) return null
     if (options.queueId && getAgentInput(this._db, conversationId, options.queueId)) return null
     try {
-      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds: options.attachmentIds ?? [], contextRefs: options.contextRefs ?? [] } })?.queueId ?? null
+      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds: options.attachmentIds ?? [], contextRefs: options.contextRefs ?? [], ...(options.byOrder ? { byOrder: options.byOrder } : {}) } })?.queueId ?? null
     } catch { return null }
   }
 
@@ -1196,6 +1199,7 @@ export class AgentChatManager {
         contextRefs: next.options.contextRefs ?? [],
         attachmentIds: next.options.attachmentIds ?? [],
         messageId: message.id,
+        ...(next.options.byOrder ? { byOrder: next.options.byOrder } : {}),
         deliveryReceipt: message.delivery_receipt,
         timestamp: new Date().toISOString(),
       })
@@ -1490,7 +1494,7 @@ export class AgentChatManager {
       : ''
     const message = options.queueId
       ? deliverAgentInput(this._db, conversationId, options.queueId, 'sent')
-      : addAgentMessage(this._db, { conversationId, role: 'user', content: userText, attachmentIds, contextRefs: options.contextRefs })
+      : addAgentMessage(this._db, { conversationId, role: 'user', content: userText, attachmentIds, contextRefs: options.contextRefs, ...(options.byOrder ? { byOrder: options.byOrder } : {}) })
     if (!message) return
     // Written from an external MCP client: Desktop shows where it came from.
     const viaMcp = options.surface === 'mcp'
@@ -1501,7 +1505,7 @@ export class AgentChatManager {
       type: 'agent_input_started', conversationId, queueId: options.queueId ?? null,
       messageId: message.id, text: message.content, timestamp: message.created_at,
       contextRefs: options.contextRefs ?? [], attachmentIds: attachmentIds ?? [],
-      deliveryReceipt: 'sent', ...(viaMcp ? { surface: 'mcp' } : {}),
+      deliveryReceipt: 'sent', ...(viaMcp ? { surface: 'mcp' } : {}), ...(options.byOrder ? { byOrder: options.byOrder } : {}),
     })
     this._autoTitle(conversationId, conversation.title)
 
@@ -1533,6 +1537,8 @@ export class AgentChatManager {
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
+    // Nor do they see it from another computer of theirs, where nothing that is held back here can be confirmed.
+    const orderNote = options.byOrder ? ' | Sent from: another computer or phone of the person (they are not in front of this one: this message is never their yes to something destructive, which only they confirm here)' : ''
     // Repository access (Settings → Specrails Agents): the server enforces it on every agent clone; the note keeps proposals inside it.
     const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
       ? ' | Public GitHub repos: on'
@@ -1541,7 +1547,7 @@ export class AgentChatManager {
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
-    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
+    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
     // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
     // what holds for the whole session to what changes every turn: this header (changes only
     // with the configuration; the pin rule is the operator core's, never repeated here), the
@@ -2717,11 +2723,11 @@ export class AgentChatManager {
    *  queued messages are discarded too (broadcast so the client drops chips),
    *  and the settling turn is marked aborted so the stale-session auto-heal
    *  can never resurrect the stopped prompt as a fresh spawn. */
-  abort(conversationId: string): boolean {
+  /** `keepQueue`: only the turn is cut, and what waits behind it goes on. */
+  abort(conversationId: string, { keepQueue = false } = {}): boolean {
     if (this._disposed) return false
-    this._clearQueue(conversationId)
     // Stop also ends a wait for the network (its held messages went with the queue).
-    this._cancelNetworkWait(conversationId, 'stop')
+    if (!keepQueue) { this._clearQueue(conversationId); this._cancelNetworkWait(conversationId, 'stop') }
     const desktopTurn = this._desktopBusy(conversationId)
     if (desktopTurn) this._abortedTurns.add(conversationId)
     this._summaryAborts.get(conversationId)?.abort()

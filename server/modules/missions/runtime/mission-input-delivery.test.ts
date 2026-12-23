@@ -343,6 +343,18 @@ describe('mission input delivery', () => {
     expect(manager.pendingMessages(conversation.id)).toEqual([])
   })
 
+  it('goes on with what waits behind the turn when only the turn is stopped', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later', byOrder: 'pc' })
+    expect(manager.pendingMessages(conversation.id)).toEqual([expect.objectContaining({ queueId: 'q-later' })])
+    expect(manager.abort(conversation.id, { keepQueue: true })).toBe(true)
+    await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
+    expect(getAgentInput(db, conversation.id, 'q-later')?.status).not.toBe('cancelled')
+  })
+
   it('makes identical text within seconds idempotent: the existing queueId, never a second input', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)

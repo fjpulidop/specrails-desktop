@@ -71,9 +71,11 @@ function factsOf(record: SpecRecord, verification: VerificationResult, flags: { 
  * present, the agent's own request stops once everything passes and waits for their
  * word before anything is published; `personSaidYes` is the agent passing on that they gave it
  * when asked. `acceptOpenFindings` is the person's word that
- * the work goes out with findings that still block, when the reviews ran out.
+ * the work goes out with findings that still block, when the reviews ran out. `acceptFindings` is that word of whoever
+ * is not in front of this computer: only for the findings they were shown, however the Spec is built. One that is not
+ * among them blocks, also when a review of now has just found it.
  */
-export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; byPerson?: boolean; /** The agent passes on that the person, asked, said yes. */ personSaidYes?: boolean } = {}): Promise<DeliverOutcome> {
+export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; acceptFindings?: readonly string[]; byPerson?: boolean; /** The agent passes on that the person, asked, said yes. */ personSaidYes?: boolean } = {}): Promise<DeliverOutcome> {
   refuseElsewhere(env.ownership, { spec: id })
   let { record } = loadSpec(env, id)
   if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
@@ -99,15 +101,18 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   let withOpenFindings = false, unreviewedChanges = false
   const last = record.reviews[record.reviews.length - 1]
   const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
+  /** The person lets out what blocks now. */
+  const isLetOut = (): boolean => options.acceptFindings ? blocking().every(({ id: finding }) => options.acceptFindings!.includes(finding)) : options.acceptOpenFindings === true
+  const isPersons = mode === 'live' || options.acceptFindings !== undefined
   // A review made before the branch took its base in read other work: this content was not reviewed.
   const moved = baseMovedSinceReview(env, id, record.reviews.length)
   if (last && last.candidateHash === verification.candidateHash && !moved) {
-    if (blocking().length && !options.acceptOpenFindings) return refused('review', 'The review of this same content left findings that block. Nothing changed since.', { findings: blocking() })
+    if (blocking().length && !isLetOut()) return refused('review', 'The review of this same content left findings that block. Nothing changed since.', { findings: blocking() })
     withOpenFindings = blocking().length > 0
   } else if (nextReview(record) === 'exhausted' && !moved) {
     // One full review and two checks were made. What is still open is not argued further.
     if (blocking().length) {
-      if (mode === 'live' && !options.acceptOpenFindings) return refused('review', 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.', { findings: blocking(), forPerson: true })
+      if (isPersons && !isLetOut()) return refused('review', 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.', { findings: blocking(), forPerson: true })
       withOpenFindings = true
     } else unreviewedChanges = true
   } else {
@@ -115,7 +120,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     const reviewed = await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
     if (!reviewed.round.approved) {
       const left = nextReview(reviewed.change.record)
-      if (left !== 'exhausted' || (mode === 'live' && !options.acceptOpenFindings)) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })
+      if (left !== 'exhausted' || (isPersons && !isLetOut())) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })
       withOpenFindings = true
     }
   }

@@ -62,6 +62,12 @@ export function onlyPersonHere(req: Request, res: Response, next: NextFunction):
   else res.status(403).json({ error: 'person-only', detail: 'Only the person, at this computer, decides this.' })
 }
 
+/** For what the person decides wherever they are: also from their phone, or from another of their computers. */
+export function onlyPerson(req: Request, res: Response, next: NextFunction): void {
+  if (!['agent', 'app'].includes(callerOf(req).kind)) next()
+  else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this.' })
+}
+
 /** Who a request changes a Spec for, in its history. What the body says of who worded it (`by`) is another thing. */
 export function changeAuthor(req: Pick<Request, 'headers'>): ChangeAuthor {
   switch (callerOf(req).kind) {

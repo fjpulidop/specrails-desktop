@@ -38,6 +38,8 @@ import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/ha
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
+import { callerMark } from './caller'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import { PERSON } from './modules/specs/domain/spec-history'
@@ -71,6 +73,7 @@ const result = (checks: Array<Record<string, unknown>>, over: Record<string, unk
   return { apiVersion: 1, status: failing ? 'failed' : 'passed', deliverable: !failing, reused: false, scoped: false, candidateHash: 'hash-1', planHash: 'p', receiptId: 'r', completedAt: NOW, checks,
     counts: { passed: checks.filter(item => item.class === 'passed').length, new: checks.filter(item => item.class === 'new').length, preexisting: checks.filter(item => item.class === 'preexisting').length, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
 }
+const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
 /** A saved Spec, ready to be built. */
 async function savedSpec(): Promise<number> {
   const id = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })).body.record.id as number
@@ -255,6 +258,60 @@ describe('building a Spec', () => {
     expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body).toMatchObject({ error: 'specrails_failure' })
   })
 
+  it('tells the windows how a delivery ended also when nobody waits for its answer, and what it was let out with', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    let end: (value: unknown) => void = () => undefined
+    deliverMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+    const answer = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ byPerson: true, acceptFindings: ['R1'], waitMs: 0 })
+    expect([answer.status, answer.body.running]).toEqual([202, true])
+    expect(deliverMock.mock.calls[0]![4]).toMatchObject({ byPerson: true, acceptFindings: ['R1'] })
+    const promise = endOfJob(`${specJobs('proj-1', id)}deliver`)!
+    broadcast.mockClear()
+    end({ delivered: true, change: { record: loadSpec(envNow(), id).record, cardChanged: false }, pullRequests: [], summary: '', withOpenFindings: true, unreviewedChanges: false })
+    expect(await promise).toMatchObject({ delivered: true })
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id }))
+    // It has ended, and whoever was told that it goes on still finds how, without starting another one.
+    expect(await endOfJob(`${specJobs('proj-1', id)}deliver`)).toMatchObject({ delivered: true })
+    expect(deliverMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('stopped by the person', () => {
+    const stopIt = (id: number) => request(app).post(`${api}/tickets/${id}/build/stop-by-person`)
+
+    it('says so in its record first, and then cuts what was running for it and the turn of its agent', async () => {
+      const seen: string[] = [], id = await savedSpec(), abort = vi.fn((_: string) => { seen.push(loadSpec(envNow(), id).record.state) })
+      setAgentChatManager({ abort, startAutomaticTurn: vi.fn(async () => 'started'), notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+      try {
+        for (const mode of ['live', 'alone']) {
+          await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode, conversationId: 'conv-1' })
+          deliverMock.mockImplementationOnce((...[, , , , { signal }]: unknown[] & { 4: { signal: AbortSignal } }) => new Promise((_, reject) => signal.addEventListener('abort', () => { seen.push(loadSpec(envNow(), id).record.state); reject(signal.reason) })))
+          const delivery = request(app).post(`${api}/tickets/${id}/build/deliver`).send({}).then(answer => answer)
+          await vi.waitFor(() => expect(runningJob(`${specJobs('proj-1', id)}deliver`)).toBeDefined())
+          await vi.waitFor(() => expect(deliverMock).toHaveBeenCalled())
+          const stopped = await stopIt(id)
+          expect(stopped.body.record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'The person stopped the build.' } })
+          expect((await delivery).status).toBe(409)
+          expect(seen.splice(0)).toEqual(['stopped', 'stopped'])
+          expect(abort).toHaveBeenLastCalledWith('conv-1')
+          deliverMock.mockClear()
+        }
+        // It is stopped already: there is nothing to stop, and nobody is cut.
+        abort.mockClear()
+        expect((await stopIt(id)).status).toBe(409)
+        expect(abort).not.toHaveBeenCalled()
+      } finally { setAgentChatManager(null) }
+    })
+
+    it('never by an agent, nor by the app itself', async () => {
+      const id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+      for (const caller of [{ kind: 'agent', mission: 'conv-1' }, { kind: 'app' }] as const) expect((await stopIt(id).set(callerMark(caller))).body).toMatchObject({ error: 'person-only' })
+      expect(loadSpec(envNow(), id).record.state).toBe('building')
+      for (const caller of [{ kind: 'order', device: 'd1' }] as const) expect((await stopIt(id).set(callerMark(caller))).status).toBe(200)
+    })
+  })
+
   it('lists the Specs that are built alone, and tells what each has worked and spent', async () => {
     const id = await savedSpec()
     expect((await request(app).get(`${api}/spec-rails`)).body).toEqual({ rails: [], capacity: 2 })
@@ -317,7 +374,6 @@ describe('in a project the person\'s computers share', () => {
   afterEach(() => { bindProjectOwnership(null) })
   const started = (id: number, body: Record<string, unknown> = { mode: 'alone' }) => request(app).post(`${api}/tickets/${id}/build/start`).send(body)
   const conversations = (): number => (desktopDb.prepare('SELECT COUNT(*) AS n FROM agent_conversations').get() as { n: number }).n
-  const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
   /** A Spec no conversation defined: starting it opens one. */
   async function orphan(): Promise<number> {
     const id = await savedSpec()
@@ -484,6 +540,24 @@ describe('in a project the person\'s computers share', () => {
       archiveAgentConversation(desktopDb, first)
       setDetectedProvidersSupplier(() => ['claude'])
       expect(engineOf(await builder(id))).toEqual({ provider: 'claude', model: null, reasoningEffort: null })
+    })
+
+    it('alone, in another conversation when the agent of its mission is not on this computer: nobody is there to see that it does not work', async () => {
+      const id = await savedSpec(), first = await builder(id, { mode: 'live', conversationId: mission() })
+      setDetectedProvidersSupplier(() => ['claude'])
+      expect(await builder(id, { mode: 'live' })).toBe(first)
+      const second = await builder(id)
+      expect([second === first, engineOf(second)]).toEqual([false, { provider: 'claude', model: null, reasoningEffort: null }])
+    })
+
+    it('alone, by the agent the person chose, in a conversation of its own unless it is the one it had', async () => {
+      const id = await savedSpec(), first = await builder(id, { mode: 'alone', conversationId: mission() }), engine = { provider: 'codex', model: 'gpt-6-sol', effort: 'high' }
+      expect(await builder(id, { mode: 'alone', engine })).toBe(first)
+      const second = await builder(id, { mode: 'alone', engine: { provider: 'claude', model: 'opus' } })
+      expect([second === first, engineOf(second)]).toEqual([false, { provider: 'claude', model: 'opus', reasoningEffort: null }])
+      // With the person in front, they choose it in the mission.
+      expect(await builder(id, { mode: 'live', engine })).toBe(second)
+      expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', engine: 'codex' })).status).toBeGreaterThanOrEqual(400)
     })
   })
 

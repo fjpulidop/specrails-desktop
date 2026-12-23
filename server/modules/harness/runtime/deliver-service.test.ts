@@ -7,7 +7,7 @@ const reviewMock = vi.fn()
 let baseMoved = false
 vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), baseMovedSinceReview: () => baseMoved }))
 
-import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
@@ -209,6 +209,28 @@ describe('delivering a Spec', () => {
     expect(live.d.commit).not.toHaveBeenCalled()
     // The person says it goes out as it is.
     expect(await deliver(PERSON, env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
+  })
+
+  it('with the findings the person was shown, goes out only while no other one blocks, also after a review of now and however it is built', async () => {
+    for (const mode of ['live', 'alone'] as const) {
+      content = 'h1'
+      env.projectHome = path.join(root, `home-shown-${mode}`); env.ticketStorePath = path.join(root, 'project', '.specrails', `shown-${mode}.json`)
+      const id = building(mode), d = deps(), go = (...acceptFindings: string[]) => deliver(PERSON, env, id, d, { byPerson: true, acceptFindings })
+      reviews = [{ findings: [blocking] }, { findings: [{ ...blocking, text: 'Another one.' }] }, { findings: [] }]
+      // Reviewed for the first time: what it finds was not among what they saw.
+      expect(await go(), mode).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }] })
+      expect(await go(), mode).toMatchObject({ delivered: false, step: 'review' })
+      content = 'h2'
+      const again = await go('R1')
+      expect(again, mode).toMatchObject({ delivered: false, step: 'review' })
+      content = 'h3'
+      await go('R1')
+      const open = openFindings(loadSpec(env, id).record, true).map(finding => finding.id)
+      expect(open.length, mode).toBeGreaterThan(1)
+      expect(await go('R1'), mode).toMatchObject({ delivered: false, step: 'review' })
+      expect(d.commit).not.toHaveBeenCalled()
+      expect(await go(...open), mode).toMatchObject({ delivered: true, withOpenFindings: true })
+    }
   })
 
   it('after a delivery with findings still open, looks once more at what was put right, and the delivery says the truth', async () => {
