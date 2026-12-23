@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1531 source/build files. Nearby tests are linked where names
+Includes 1560 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -28,6 +28,39 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [test-setup.ts](../../client/src/test-setup.ts)
 - [test-utils.tsx](../../client/src/test-utils.tsx)
 - [types.ts](../../client/src/types.ts)
+
+## client/src/companion-cloud
+
+- [answers.ts](../../client/src/companion-cloud/answers.ts) · [test](../../client/src/companion-cloud/__tests__/answers.test.ts)
+- [cloud.ts](../../client/src/companion-cloud/cloud.ts) · [test](../../client/src/companion-cloud/__tests__/cloud.test.ts)
+- [copy.ts](../../client/src/companion-cloud/copy.ts)
+- [door.ts](../../client/src/companion-cloud/door.ts) · [test](../../client/src/companion-cloud/__tests__/door.test.ts)
+- [frames.ts](../../client/src/companion-cloud/frames.ts)
+- [index.ts](../../client/src/companion-cloud/index.ts)
+- [keep.ts](../../client/src/companion-cloud/keep.ts) · [test](../../client/src/companion-cloud/__tests__/keep.test.ts)
+- [looks.ts](../../client/src/companion-cloud/looks.ts) · [test](../../client/src/companion-cloud/__tests__/looks.test.ts)
+- [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
+- [session.ts](../../client/src/companion-cloud/session.ts)
+- [unseal.ts](../../client/src/companion-cloud/unseal.ts)
+
+## client/src/companion-cloud/desk
+
+- [computers.ts](../../client/src/companion-cloud/desk/computers.ts)
+- [desk.ts](../../client/src/companion-cloud/desk/desk.ts)
+- [files.ts](../../client/src/companion-cloud/desk/files.ts)
+- [missions.ts](../../client/src/companion-cloud/desk/missions.ts)
+- [projects.ts](../../client/src/companion-cloud/desk/projects.ts)
+- [routes.ts](../../client/src/companion-cloud/desk/routes.ts)
+- [spend.ts](../../client/src/companion-cloud/desk/spend.ts)
+
+## client/src/companion-cloud/stand-ins
+
+- [databases.ts](../../client/src/companion-cloud/stand-ins/databases.ts)
+- [features.ts](../../client/src/companion-cloud/stand-ins/features.ts)
+- [internal-api.ts](../../client/src/companion-cloud/stand-ins/internal-api.ts)
+- [machine.ts](../../client/src/companion-cloud/stand-ins/machine.ts)
+- [node-fs.ts](../../client/src/companion-cloud/stand-ins/node-fs.ts)
+- [node-os.ts](../../client/src/companion-cloud/stand-ins/node-os.ts)
 
 ## client/src/components
 
@@ -129,20 +162,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/demo-mode/companion
 
 - [door.ts](../../client/src/demo-mode/companion/door.ts)
-- [node-globals.ts](../../client/src/demo-mode/companion/node-globals.ts)
 - [protocol.ts](../../client/src/demo-mode/companion/protocol.ts)
 
 ## client/src/demo-mode/companion/stand-ins
 
 - [databases.ts](../../client/src/demo-mode/companion/stand-ins/databases.ts)
-- [event-bus.ts](../../client/src/demo-mode/companion/stand-ins/event-bus.ts)
-- [express.ts](../../client/src/demo-mode/companion/stand-ins/express.ts)
 - [features.ts](../../client/src/demo-mode/companion/stand-ins/features.ts)
 - [machine.ts](../../client/src/demo-mode/companion/stand-ins/machine.ts)
-- [node-crypto.ts](../../client/src/demo-mode/companion/stand-ins/node-crypto.ts)
-- [node-path.ts](../../client/src/demo-mode/companion/stand-ins/node-path.ts)
-- [node-perf-hooks.ts](../../client/src/demo-mode/companion/stand-ins/node-perf-hooks.ts)
-- [node-string-decoder.ts](../../client/src/demo-mode/companion/stand-ins/node-string-decoder.ts)
 - [node-system.ts](../../client/src/demo-mode/companion/stand-ins/node-system.ts)
 
 ## client/src/demo-mode/world
@@ -1060,6 +1086,20 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [native-notify.ts](../../client/src/lib/attention/native-notify.ts) · [test](../../client/src/lib/attention/__tests__/native-notify.test.ts)
 - [window-focus.ts](../../client/src/lib/attention/window-focus.ts)
 
+## client/src/server-in-page
+
+- [node-globals.ts](../../client/src/server-in-page/node-globals.ts)
+- [tools.ts](../../client/src/server-in-page/tools.ts)
+
+## client/src/server-in-page/stand-ins
+
+- [event-bus.ts](../../client/src/server-in-page/stand-ins/event-bus.ts)
+- [express.ts](../../client/src/server-in-page/stand-ins/express.ts)
+- [node-crypto.ts](../../client/src/server-in-page/stand-ins/node-crypto.ts)
+- [node-path.ts](../../client/src/server-in-page/stand-ins/node-path.ts)
+- [node-perf-hooks.ts](../../client/src/server-in-page/stand-ins/node-perf-hooks.ts)
+- [node-string-decoder.ts](../../client/src/server-in-page/stand-ins/node-string-decoder.ts)
+
 ## local-runner/src
 
 - [argv.ts](../../local-runner/src/argv.ts)
@@ -1089,6 +1129,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [audit-server-modules.mjs](../../scripts/audit-server-modules.mjs)
 - [audit-source.mjs](../../scripts/audit-source.mjs)
 - [build-browse-tool.mjs](../../scripts/build-browse-tool.mjs)
+- [build-companion-cloud.mjs](../../scripts/build-companion-cloud.mjs) · [test](../../scripts/build-companion-cloud.test.mjs)
 - [build-local-runner.mjs](../../scripts/build-local-runner.mjs)
 - [build-mcp-bridge.mjs](../../scripts/build-mcp-bridge.mjs)
 - [build-policy-hook.mjs](../../scripts/build-policy-hook.mjs)
@@ -1438,6 +1479,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [result-event.ts](../../server/modules/accounting/runtime/result-event.ts) · [test](../../server/modules/accounting/runtime/result-event.test.ts)
 - [session-cost.ts](../../server/modules/accounting/runtime/session-cost.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)
+- [spend-periods.ts](../../server/modules/accounting/runtime/spend-periods.ts)
 - [spend-sums.ts](../../server/modules/accounting/runtime/spend-sums.ts) · [test](../../server/modules/accounting/runtime/spend-sums.test.ts)
 - [spending.ts](../../server/modules/accounting/runtime/spending.ts) · [test](../../server/modules/accounting/runtime/spending.test.ts)
 - [spent-elsewhere.ts](../../server/modules/accounting/runtime/spent-elsewhere.ts) · [test](../../server/modules/accounting/runtime/spent-elsewhere.test.ts)
@@ -1601,6 +1643,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
+- [spend-between.ts](../../server/modules/cloud-profiles/runtime/spend-between.ts) · [test](../../server/modules/cloud-profiles/runtime/spend-between.test.ts)
 - [spend-files.ts](../../server/modules/cloud-profiles/runtime/spend-files.ts) · [test](../../server/modules/cloud-profiles/runtime/spend-files.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
 - [sync.ts](../../server/modules/cloud-profiles/runtime/sync.ts) · [test](../../server/modules/cloud-profiles/runtime/sync.test.ts)
@@ -1932,6 +1975,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)
 - [spec-search.ts](../../server/modules/specs/runtime/spec-search.ts) · [test](../../server/modules/specs/runtime/spec-search.test.ts)
 - [spec-title.ts](../../server/modules/specs/runtime/spec-title.ts) · [test](../../server/modules/specs/runtime/spec-title.test.ts)
+- [ticket-list.ts](../../server/modules/specs/runtime/ticket-list.ts) · [test](../../server/modules/specs/runtime/ticket-list.test.ts)
 - [ticket-store.ts](../../server/modules/specs/runtime/ticket-store.ts) · [test](../../server/modules/specs/runtime/ticket-store.test.ts)
 - [ticket-trash-service.ts](../../server/modules/specs/runtime/ticket-trash-service.ts)
 - [ticket-trash.ts](../../server/modules/specs/runtime/ticket-trash.ts) · [test](../../server/modules/specs/runtime/ticket-trash.test.ts)

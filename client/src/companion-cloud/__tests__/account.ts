@@ -1,0 +1,136 @@
+/**
+ * An account of the cloud, in memory: the server as a phone finds it (`docs/clients.md` there), and the computers that seal what is in
+ * it with the same functions as Desktop. The server can lie: each test changes what it needs in what is here.
+ */
+import { gzipSync } from 'node:zlib'
+import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, profileCipher, sealProfileKeys, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
+import type { Json } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { LAPTOP, NOW, STUDIO } from './documents'
+
+const base64 = (bytes: Uint8Array): string => btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), character => character.charCodeAt(0))
+class Refusal extends Error { constructor(readonly status: number, readonly code: string) { super(code) } }
+
+export interface Computer { id: string; name: string; platform: string; keys: KeyPair; state: 'approved' | 'revoked'; seenAt: number }
+interface Phone { id: string; name: string; token: string; publicKey: string; state: 'pending' | 'approved' }
+interface Row { rev: number; seq: number; keyVersion: number; body: string; changedAt: number }
+export interface Profile {
+  id: string; name: string; keys: ProfileKeys; format: number; seq: number; tags: Map<number, string>
+  records: Map<string, Row>; claims: Map<string, { device: string | null; seq: number }>; envelopes: Map<string, { sealedKey: string; sealedBy: string }>
+  /** What each record comes from, by its name: each writing adds one. */
+  writes: Map<string, Record<string, number>>
+}
+export const PROFILE_ID = '99999999-9999-4999-8999-999999999999', SERVER = 'https://cloud.example'
+
+export async function createAccount({ page = 1000 }: { page?: number } = {}) {
+  const account = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Ana' }
+  const computers = new Map<string, Computer>(), phones: Phone[] = [], profiles = new Map<string, Profile>(), codes = new Map<string, { challenge: string; redirectUri: string }>()
+  const requests: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown }> = []
+  let clock = NOW, tags = 0, isDown = false, answering: ((path: string, answer: unknown) => unknown) | null = null
+  for (const [id, name, platform] of [[STUDIO, 'Studio', 'darwin'], [LAPTOP, 'Laptop', 'win32']] as const) computers.set(id, { id, name, platform, keys: await createKeyPair(), state: 'approved', seenAt: NOW - 1000 })
+
+  function advance(profile: Profile): number { profile.seq++; profile.tags.set(profile.seq, `t${++tags}`); return profile.seq }
+  async function seal(profile: Profile, name: string, content: Json, by: string): Promise<void> {
+    const cipher = await profileCipher(profile.id, profile.keys), id = await cipher.id(name), before = profile.records.get(id), rev = (before?.rev ?? 0) + 1
+    const writes = { ...profile.writes.get(name) }
+    writes[by] = (writes[by] ?? 0) + 1
+    profile.writes.set(name, writes)
+    const plain = JSON.stringify({ name, content, writes })
+    // A long mission goes compressed (`cloud-profiles/runtime/sealed.ts`).
+    const text = name.startsWith('mission/') && content && plain.length > 1500 ? JSON.stringify({ name, writes, content: { gz: gzipSync(JSON.stringify(content)).toString('base64') } }) : plain
+    profile.records.set(id, { rev, seq: advance(profile), keyVersion: profile.keys.version, body: base64(await cipher.seal(id, rev, new TextEncoder().encode(text))), changedAt: ++clock })
+  }
+
+  const world = {
+    account, computers, phones, profiles, requests, codes,
+    phone: (): Phone => phones.at(-1)!,
+    /** The server does not answer. */
+    down(down = true): void { isDown = down },
+    /** Another thing instead of what it would answer. */
+    lie(lying: ((path: string, answer: unknown) => unknown) | null): void { answering = lying },
+
+    /** With the key already changed once: before that, a phone is given nothing. */
+    async profile(name: string, documents: Record<string, Json>, { id = PROFILE_ID, version = 2 }: { id?: string; version?: number } = {}): Promise<Profile> {
+      const first = await firstKeys(id, createProfileKey()), profile: Profile = { id, name, keys: version > 1 ? nextKeys(first, version) : first, format: version > 1 ? 2 : 1, seq: 0, tags: new Map([[0, `t${++tags}`]]), records: new Map(), claims: new Map(), envelopes: new Map(), writes: new Map() }
+      profiles.set(id, profile)
+      for (const [document, content] of Object.entries(documents)) await seal(profile, document, content, STUDIO)
+      return profile
+    },
+    write: (profile: Profile, name: string, content: Json, by = STUDIO): Promise<void> => seal(profile, name, content, by),
+    async turn(profile: Profile, name: string, device: string | null): Promise<void> { profile.claims.set(await (await profileCipher(profile.id, profile.keys)).id(name), { device, seq: advance(profile) }) },
+    /** Every key that a phone may have, sealed by a computer. */
+    async give(profile: Profile, by = STUDIO): Promise<void> {
+      const { id, publicKey } = world.phone()
+      profile.envelopes.set(id, { sealedBy: by, sealedKey: base64(await sealProfileKeys(profile.keys, computers.get(by)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'phone' }, profile.id)) })
+    },
+    /** As when a computer is removed: a new key, and nothing sealed with it yet. Answers how to seal everything again. */
+    async newKey(profile: Profile): Promise<() => Promise<void>> {
+      const old = await profileCipher(profile.id, profile.keys)
+      profile.keys = nextKeys(profile.keys, profile.keys.version + 1); profile.envelopes.clear()
+      const next = await profileCipher(profile.id, profile.keys)
+      return async () => {
+        for (const [id, record] of profile.records) {
+          const plain = await old.open(id, record.rev, bytes(record.body), record.keyVersion), rev = record.rev + 1
+          profile.records.set(id, { ...record, rev, seq: advance(profile), keyVersion: profile.keys.version, body: base64(await next.seal(id, rev, plain)), changedAt: ++clock })
+        }
+      }
+    },
+    /** What the person reads on the computer when this phone asks to enter, or once both are in. */
+    entering: (computer = STUDIO): Promise<string> => enteringLetters({ publicKey: computers.get(computer)!.keys.publicKey }, { publicKey: bytes(world.phone().publicKey), kind: 'phone' }, account.id),
+    between: (computer: string): Promise<string> => lettersBetween({ publicKey: computers.get(computer)!.keys.publicKey, kind: 'computer' }, { publicKey: bytes(world.phone().publicKey), kind: 'phone' }, account.id),
+    /** The person says yes on a computer, which gives the keys. */
+    async letIn(by = STUDIO): Promise<void> { world.phone().state = 'approved'; for (const profile of profiles.values()) if (profile.keys.version > 1) await world.give(profile, by) },
+
+    /** What the browser brings back after signing in at `address`. */
+    signedIn(address: string): string {
+      const query = new URL(address).searchParams, code = `code-${codes.size}`
+      codes.set(code, { challenge: query.get('code_challenge')!, redirectUri: query.get('redirect_uri')! })
+      return `#code=${code}&state=${query.get('state')}`
+    },
+    fetch: (async (address: string, init: RequestInit = {}) => {
+      const url = new URL(address), path = url.pathname.replace(/^\/v1/, ''), method = init.method ?? 'GET', headers = init.headers as Record<string, string>, body = init.body ? JSON.parse(String(init.body)) as Record<string, never> : undefined
+      requests.push({ method, path: path + url.search, headers, body })
+      if (isDown) throw new TypeError('Failed to fetch')
+      const reply = (status: number, answer: unknown): Response => new Response(answer === undefined ? null : JSON.stringify(answer), { status })
+      try { const answer = await handle(method, path, url.searchParams, headers, body), said = answering ? answering(path, answer) : answer; return method === 'DELETE' ? reply(200, said ?? {}) : reply(method === 'POST' ? 201 : 200, said) } catch (error) {
+        if (!(error instanceof Refusal)) throw error
+        return reply(error.status, { error: error.code })
+      }
+    }) as unknown as typeof fetch,
+  }
+
+  async function handle(method: string, path: string, query: URLSearchParams, headers: Record<string, string>, body: Record<string, never> | undefined): Promise<unknown> {
+    if (method === 'POST' && path === '/auth/token') {
+      const { code, codeVerifier, redirectUri, device } = body as unknown as { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }, asked = codes.get(code)
+      codes.delete(code)
+      const challenge = base64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+      if (!asked || asked.challenge !== challenge || asked.redirectUri !== redirectUri) throw new Refusal(400, 'invalid_code')
+      phones.push({ id: crypto.randomUUID(), name: device.name, token: `token-${phones.length}`, publicKey: device.publicKey, state: 'pending' })
+      return { token: world.phone().token, account, device: { id: world.phone().id, state: 'pending' } }
+    }
+    const phone = phones.find(({ token }) => headers.Authorization === `Bearer ${token}`)
+    if (!phone) throw new Refusal(401, 'signed_out')
+    if (path === '/me' && method === 'GET') return {
+      account, device: { id: phone.id, state: phone.state, kind: 'phone' }, features: ['orders', 'keys', 'phones'], recovery: null,
+      ...(phone.state === 'pending' ? { approvers: [...computers.values()].filter(({ state }) => state === 'approved').map(({ id, name, keys }) => ({ id, name, publicKey: base64(keys.publicKey) })) } : {}),
+    }
+    if (method === 'DELETE' && path === `/devices/${phone.id}`) { phones.splice(phones.indexOf(phone), 1); return undefined }
+    if (phone.state !== 'approved') throw new Refusal(403, 'device_pending')
+    if (method !== 'GET') throw new Refusal(403, 'computers_only')
+    if (path === '/devices') return { devices: [...[...computers.values()].map(({ keys, ...computer }) => ({ ...computer, kind: 'computer', publicKey: base64(keys.publicKey) })), ...phones.map(({ id, name, publicKey, state }) => ({ id, name, publicKey, state, kind: 'phone', platform: 'web', seenAt: clock }))] }
+    if (path === '/profiles') return { mail: 0, profiles: await Promise.all([...profiles.values()].map(async ({ id, name, keys, format, seq, tags: known, envelopes }) => ({
+      id, format, keyVersion: keys.version, keyId: await keyId(id, keys), seq, tag: known.get(seq), role: 'owner', sealedName: base64(await (await profileCipher(id, keys)).sealName(name)), sealedKey: null, sealedBy: null, ...envelopes.get(phone.id),
+    }))) }
+    const profile = profiles.get(/^\/profiles\/([^/]+)\/changes$/.exec(path)?.[1] ?? '')
+    if (!profile) throw new Refusal(404, 'not_found')
+    const since = Number(query.get('since')), past = Number(query.get('past') ?? since), tag = query.get('tag')
+    if (past > profile.seq || (tag && profile.tags.get(past) !== tag)) throw new Refusal(409, 'rewound')
+    const later = [...profile.records].map(([id, record]) => ({ id, ...record })).filter(({ seq }) => seq > since).sort((a, b) => a.seq - b.seq), records = later.slice(0, page), more = later.length > page, until = more ? records.at(-1)!.seq : profile.seq
+    return {
+      seq: until, more, ...(more ? { tag: null, past: { since: profile.seq, tag: profile.tags.get(profile.seq) } } : { tag: profile.tags.get(profile.seq) }), format: profile.format, keyVersion: profile.keys.version, keyId: await keyId(profile.id, profile.keys),
+      records, claims: [...profile.claims].filter(([, { seq }]) => seq > since && seq <= until).map(([id, { device }]) => ({ id, device, epoch: 1 })),
+    }
+  }
+  return world
+}
+export type Account = Awaited<ReturnType<typeof createAccount>>

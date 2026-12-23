@@ -1,0 +1,213 @@
+/**
+ * Who this phone is in the account, and which computers it believes.
+ *
+ * A computer is believed only because the person read the same letters there and here. The server lists the
+ * computers and their keys, and nothing else is taken from it: the key a computer has the first time it is
+ * seen is the one that counts, and the key of a profile is good only if a compared computer sealed it.
+ */
+import { base64url, createLockedKeyPair, enteringLetters, keyId, lettersBetween, openProfileKeys, phoneCipher, type ProfileCipher } from '../../../server/modules/cloud-profiles/domain/encryption'
+import { CloudRefusal } from '../../../server/modules/cloud-profiles/ports'
+import type { Cloud, Credentials, Listed, ListedProfile } from './cloud'
+import type { Identity, Keep } from './keep'
+
+/** How long the browser may take to come back from signing in. */
+const ATTEMPT_MS = 10 * 60_000
+/** The list of computers is asked for this often, or at once when something is of one that is not in it. */
+const COMPUTERS_MS = 60_000
+
+export type SignInError = 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_phones' | 'failed' | 'signed_out'
+export interface Approver { id: string; name: string; letters: string; confirmed: boolean }
+export interface KnownComputer { id: string; name: string; platform: string; lastSeenAt: string; compared: boolean; letters?: string }
+export type PhoneCipher = Pick<ProfileCipher, 'version' | 'id' | 'open' | 'openName'>
+/** What opens a profile, and which key it is. */
+export interface OpenProfile { cipher: PhoneCipher; keyId: string }
+
+const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), character => character.charCodeAt(0))
+const base64 = (some: Uint8Array): string => btoa(Array.from(some, byte => String.fromCharCode(byte)).join(''))
+const secret = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)))
+const refusedWith = (error: unknown, ...codes: string[]): boolean => error instanceof CloudRefusal && codes.includes(error.code)
+
+export interface SessionDeps {
+  keep: Keep
+  cloud: Cloud
+  redirectUri: string
+  device: { name: string; platform: string }
+  now?: () => number
+}
+export function createSession({ keep, cloud, redirectUri, device, now = Date.now }: SessionDeps) {
+  let own: Identity | undefined
+  /** The server has said since this page opened that it is in. */
+  let asked = false
+  let error: SignInError | undefined
+  /** The computers of the account, as the server listed them the last time. */
+  let computers: Listed[] = [], waitingFor: Array<{ id: string; name: string }> = [], computersAt = -Infinity
+  const spelled = new Map<string, Promise<string>>()
+  const open = new Map<string, OpenProfile>()
+
+  const credentials = (): Credentials => ({ token: own!.token, device: own!.device })
+  /** The letters take a while on purpose: each pair is spelled once. */
+  function letters(kind: 'entering' | 'between', computer: string): Promise<string> | undefined {
+    const theirs = own?.seen[computer]
+    if (!own || !theirs) return undefined
+    const { publicKey, account } = own, name = `${kind} ${base64(publicKey)} ${theirs}`
+    if (!spelled.has(name)) {
+      const phone = { publicKey, kind: 'phone' as const }
+      spelled.set(name, kind === 'entering' ? enteringLetters({ publicKey: bytes(theirs) }, phone, account.id) : lettersBetween(phone, { publicKey: bytes(theirs), kind: 'computer' }, account.id))
+    }
+    return spelled.get(name)
+  }
+  const isCompared = (id: string): boolean => !!own?.compared.includes(id) && !own.gone.includes(id)
+  /** It may read: the server let it in, and it believes some computer. */
+  const isIn = (): boolean => !!own?.entered && own.compared.some(isCompared)
+
+  const known = (): KnownComputer[] => own?.entered ? computers.map(({ id, name, platform, seenAt }) => ({ id, name, platform, lastSeenAt: new Date(seenAt).toISOString(), compared: isCompared(id) })) : []
+
+  function forget(): void { own = undefined; asked = false; computers = []; waitingFor = []; computersAt = -Infinity; open.clear(); spelled.clear() }
+  async function change(changing: (identity: Identity) => Identity): Promise<void> {
+    const after = await keep.change(own!.device, changing)
+    if (after) own = after
+    else await load()
+  }
+  /** Somebody new, or nobody any more, in another tab. */
+  async function load(): Promise<void> {
+    const found = await keep.identity(), known = found?.server === cloud.server ? found : undefined
+    if (known?.device !== own?.device) forget()
+    own = known
+  }
+  /** A key counts from the first time it is seen, whoever says it. */
+  async function meet(some: ReadonlyArray<{ id: string; publicKey: string }>, letsIn: boolean): Promise<void> {
+    const fresh = some.filter(({ id }) => !own!.seen[id]), asked = letsIn ? some.filter(({ id }) => !own!.approvers.includes(id)) : []
+    if (fresh.length || asked.length) await change(identity => ({ ...identity, seen: { ...Object.fromEntries(fresh.map(({ id, publicKey }) => [id, publicKey])), ...identity.seen }, approvers: [...new Set([...identity.approvers, ...asked.map(({ id }) => id)])] }))
+  }
+  async function meetComputers(): Promise<void> {
+    // Another phone lets nobody in and gives no keys. Older servers say no kind, and have no phones.
+    const listed = (await cloud.devices(credentials())).filter(({ kind, id }) => kind !== 'phone' && id !== own?.device && !own?.gone.includes(id))
+    if (!own) return
+    computers = listed.filter(({ state }) => state === 'approved')
+    computersAt = now()
+    await meet(computers, false)
+    // One that was compared and is not in the account any more was removed, or left: whoever has it now is not believed again.
+    const left = own?.compared.filter(id => !own!.gone.includes(id) && !computers.some(computer => computer.id === id)) ?? []
+    if (!left.length) return
+    await change(identity => ({ ...identity, gone: [...new Set([...identity.gone, ...left])] }))
+    open.clear()
+  }
+
+  return {
+    load,
+    identity: (): Identity | undefined => own,
+    credentials,
+    isIn,
+    error: (): SignInError | undefined => error,
+    forget,
+
+    async beginSignIn(): Promise<string> {
+      const verifier = secret(), state = secret()
+      await keep.begin({ state, verifier, server: cloud.server, redirectUri, expiresAt: now() + ATTEMPT_MS }, now())
+      const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
+      return cloud.signInAddress({ redirectUri, state, challenge })
+    },
+    /** What the browser brought back. Any page can send it here: an answer to something that did not leave from this browser changes nothing. */
+    async finishSignIn(answer: string): Promise<'none' | 'done' | 'failed'> {
+      const said = new URLSearchParams(answer.replace(/^[#?]/, '')), state = said.get('state'), code = said.get('code'), refusal = said.get('error')
+      if (!state || (!code && !refusal)) return 'none'
+      const attempt = await keep.take(state)
+      if (!attempt || attempt.server !== cloud.server) return 'none'
+      const fail = (why: SignInError): 'failed' => { error = why; return 'failed' }
+      await load()
+      // Signed in meanwhile in another tab: a second identity would take the place of the only key there is.
+      if (own) return 'done'
+      if (attempt.expiresAt < now()) return fail('failed')
+      if (!code) return fail(refusal === 'access_denied' || refusal === 'not_invited' || refusal === 'github_unavailable' ? refusal : 'failed')
+      try {
+        const { publicKey, privateKey } = await createLockedKeyPair()
+        const given = await cloud.token({ code, codeVerifier: attempt.verifier, redirectUri: attempt.redirectUri, device: { ...device, publicKey: base64(publicKey) } })
+        await keep.enter({ server: cloud.server, token: given.token, account: given.account, device: given.device.id, publicKey, privateKey, entered: given.device.state === 'approved', seen: {}, approvers: [], compared: [], gone: [], versions: {} })
+      } catch (why) { return fail(refusedWith(why, 'too_many_devices', 'too_many_phones') ? 'too_many_phones' : 'failed') }
+      error = undefined
+      await load()
+      return 'done'
+    },
+
+    /** Asks the server who it is, and which computers there are. False: it is not in. */
+    async meetServer(): Promise<boolean> {
+      if (!own) return false
+      if (!own.entered || !asked) {
+        const me = await cloud.me(credentials())
+        if (!own) return false
+        const entered = me.device.state === 'approved'
+        asked = entered
+        if (own.entered !== entered) await change(identity => ({ ...identity, entered }))
+        if (!own) return false
+        // Of the ones that are gone, none lets it in.
+        waitingFor = (me.approvers ?? []).filter(({ id }) => !own!.gone.includes(id))
+        await meet((me.approvers ?? []).filter(({ id }) => !own!.gone.includes(id)), true)
+      }
+      if (own?.entered && now() - computersAt >= COMPUTERS_MS) await meetComputers()
+      return isIn()
+    },
+    /** The server says that it is not in any more, or not yet. */
+    isOut(): void { asked = false },
+    /** The server does not know it, or somebody removed it. */
+    async signedOut(why?: SignInError): Promise<void> {
+      const was = own?.device
+      forget()
+      error = why
+      if (was) await keep.wipe(was)
+    },
+
+    /** The profiles say that these were taken out of the account: the server may go on listing them. True: one of them was still believed. */
+    async removed(ids: readonly string[]): Promise<boolean> {
+      const fresh = ids.filter(id => own && !own.gone.includes(id)), wasBelieved = fresh.some(isCompared)
+      if (!fresh.length) return false
+      await change(identity => ({ ...identity, gone: [...new Set([...identity.gone, ...fresh])] }))
+      computers = computers.filter(({ id }) => !fresh.includes(id))
+      open.clear()
+      return wasBelieved
+    },
+
+    /** What opens a profile with what the server gives now, or null while no computer that is believed has given it. */
+    async opens(profile: ListedProfile): Promise<OpenProfile | null> {
+      const { id, sealedKey, sealedBy, keyVersion } = profile, held = open.get(id)
+      if (held && held.keyId === profile.keyId && held.cipher.version === keyVersion) return held
+      open.delete(id)
+      if (!own || !sealedKey || !sealedBy || !profile.keyId) return null
+      // One that was let in after the last time the list was asked for.
+      if (!own.seen[sealedBy] && now() - computersAt > 1000) await meetComputers()
+      if (!own || !isCompared(sealedBy) || keyVersion < (own.versions[id] ?? 0)) return null
+      try {
+        const keys = await openProfileKeys(bytes(sealedKey), { publicKey: own.publicKey, privateKey: own.privateKey, recipientId: own.device, kind: 'phone' }, { publicKey: bytes(own.seen[sealedBy]!) }, id, keyVersion)
+        if (await keyId(id, keys) !== profile.keyId) return null
+        const opened = { cipher: await phoneCipher(id, keys), keyId: profile.keyId }
+        if (own.versions[id] !== keyVersion) await change(identity => ({ ...identity, versions: { ...identity.versions, [id]: Math.max(keyVersion, identity.versions[id] ?? 0) } }))
+        open.set(id, opened)
+        return opened
+      } catch { return null }
+    },
+
+    /** The person says that they read these letters on that computer. */
+    async confirm(computer: string, read: string): Promise<'done' | 'letters_differ' | 'not_found'> {
+      if (!own || !own.seen[computer] || own.gone.includes(computer) || ![...waitingFor, ...computers].some(({ id }) => id === computer)) return 'not_found'
+      const same = await Promise.all([letters('entering', computer), letters('between', computer)])
+      if (!own || !same.includes(read.trim().toUpperCase())) return 'letters_differ'
+      await change(identity => identity.compared.includes(computer) ? identity : { ...identity, compared: [...identity.compared, computer] })
+      return isCompared(computer) ? 'done' : 'not_found'
+    },
+
+    async approvers(): Promise<Approver[]> {
+      if (!own || isIn()) return []
+      const { approvers, entered } = own, there = entered ? computers : waitingFor
+      // The ones that could let it in show the letters of that moment, also once one of them did. The others, the ones of two that are in.
+      return Promise.all(there.map(async ({ id, name }) => ({ id, name, letters: await letters(approvers.includes(id) ? 'entering' : 'between', id) ?? '', confirmed: isCompared(id) })))
+    },
+    async computers(): Promise<KnownComputer[]> {
+      return Promise.all(known().map(async computer => {
+        const between = computer.compared ? undefined : await letters('between', computer.id)
+        return between ? { ...computer, letters: between } : computer
+      }))
+    },
+    /** The computers of the account, without the letters: those take a while. */
+    known,
+  }
+}
+export type Session = ReturnType<typeof createSession>

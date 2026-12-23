@@ -1,0 +1,167 @@
+/**
+ * What stays in this browser when the page is closed (IndexedDB): who this phone is, and the records of the
+ * profiles as they came, sealed. What opens them is never written.
+ *
+ * Several tabs share it. Nobody writes over what it did not read: a copy has a mark that changes with each
+ * writing, and whoever comes with an old one is told so. Who the phone is says whose copy it is: after
+ * signing out in one tab, another one that was still reading writes nothing.
+ */
+import type { Past } from '../../../server/modules/cloud-profiles/ports'
+
+const NAME = 'specrails-cloud', VERSION = 1
+
+/** This phone in the account. */
+export interface Identity {
+  server: string
+  token: string
+  account: { id: string; name: string }
+  /** The id it has in the account. */
+  device: string
+  publicKey: Uint8Array<ArrayBuffer>
+  /** It can be used, never read. */
+  privateKey: CryptoKey
+  /** The server had let it in, the last time it was asked. */
+  entered: boolean
+  /** By computer, the key it had the first time it was seen here (base64). Another one that the server gives later is not believed. */
+  seen: Record<string, string>
+  /** The ones that could let it in while it waited: the person compares with them the letters of that moment. */
+  approvers: string[]
+  /** The person read the same letters there and here. */
+  compared: string[]
+  /** They were compared and left the account: nothing of them is believed again. */
+  gone: string[]
+  /** By profile, the highest version of its key that was ever held. */
+  versions: Record<string, number>
+}
+/** A sign-in that left for the browser's page and has not come back. */
+export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }
+
+/** Where a record is in its profile. */
+export interface Position { rev: number; changedAt: number }
+/** A record as the server gave it. */
+export interface SealedRecord extends Position {
+  id: string
+  keyVersion: number
+  body: string
+  /** The server went back to a copy and has an older one, or none (`rev: 0`): this one, which is newer, stays, and what comes is compared with that. */
+  there?: Position
+}
+/** Whose turn it is, by the id of what is built. */
+export type Turns = Record<string, string>
+/** How far a profile is read. */
+export interface Cursor {
+  /** Which key opens everything in the copy. */
+  keyId: string
+  since: number
+  /** Where the profile was when that was read. */
+  past: Past | null
+  /** It has been read whole at least once. */
+  whole: boolean
+  /** The server went back to a copy, and everything is being read again. */
+  back?: true
+  turns: Turns
+  /** The records that came and do not open, by id. */
+  aside: string[]
+}
+export interface Copy { mark: string; cursor: Cursor; records: SealedRecord[] }
+
+const asked = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error ?? new Error('IndexedDB'))
+})
+
+/** `onNewer`: a newer version of this page took its place in another tab, and this one can keep nothing more. */
+export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => void = () => undefined) {
+  const opening = factory.open(NAME, VERSION)
+  opening.onupgradeneeded = () => {
+    const { result } = opening
+    result.createObjectStore('own')
+    result.createObjectStore('attempts', { keyPath: 'state' })
+    result.createObjectStore('copies')
+    result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+  }
+  const db = await asked(opening)
+  // It cannot go on while this one holds it.
+  db.onversionchange = () => { db.close(); onNewer() }
+
+  type Stores = 'own' | 'attempts' | 'copies' | 'records'
+  /** All of it or nothing. What `work` returns is good once everything is written. */
+  async function step<T>(stores: Stores[], mode: IDBTransactionMode, work: (store: (name: Stores) => IDBObjectStore) => Promise<T>): Promise<T> {
+    const transaction = db.transaction(stores, mode)
+    const finished = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB'))
+    })
+    finished.catch(() => undefined)
+    let result: T
+    try { result = await work(name => transaction.objectStore(name)) }
+    catch (error) { try { transaction.abort() } catch { /* it had already failed by itself */ } throw transaction.error ?? error }
+    await finished
+    return result
+  }
+  const ofProfile = (profile: string): IDBKeyRange => IDBKeyRange.bound([profile], [profile, []])
+  const identityIn = (own: IDBObjectStore): Promise<Identity | undefined> => asked(own.get('identity') as IDBRequest<Identity | undefined>)
+
+  return {
+    identity: (): Promise<Identity | undefined> => step(['own'], 'readonly', store => identityIn(store('own'))),
+    /** A new one, with nothing of whoever was here before. */
+    enter: (identity: Identity): Promise<void> => step(['own', 'copies', 'records'], 'readwrite', async store => {
+      store('copies').clear(); store('records').clear()
+      await asked(store('own').put(identity, 'identity'))
+    }),
+    /** Changes what is known by the one that is signed in now. Undefined: it is not `device` any more. */
+    change: (device: string, change: (identity: Identity) => Identity): Promise<Identity | undefined> => step(['own'], 'readwrite', async store => {
+      const before = await identityIn(store('own'))
+      if (before?.device !== device) return undefined
+      const after = change(before)
+      await asked(store('own').put(after, 'identity'))
+      return after
+    }),
+    /** `device`: only if it is still that one. */
+    wipe: (device?: string): Promise<void> => step(['own', 'attempts', 'copies', 'records'], 'readwrite', async store => {
+      if (device !== undefined && (await identityIn(store('own')))?.device !== device) return
+      for (const name of ['own', 'attempts', 'copies', 'records'] as const) await asked(store(name).clear())
+    }),
+
+    begin: (attempt: Attempt, now: number): Promise<void> => step(['attempts'], 'readwrite', async store => {
+      for (const { state, expiresAt } of await asked(store('attempts').getAll() as IDBRequest<Attempt[]>)) if (expiresAt < now) store('attempts').delete(state)
+      await asked(store('attempts').add(attempt))
+    }),
+    /** It is only good once, whoever asks for it. */
+    take: (state: string): Promise<Attempt | undefined> => step(['attempts'], 'readwrite', async store => {
+      const attempt = await asked(store('attempts').get(state) as IDBRequest<Attempt | undefined>)
+      if (attempt) await asked(store('attempts').delete(state))
+      return attempt
+    }),
+
+    mark: (profile: string): Promise<string | undefined> => step(['copies'], 'readonly', async store => (await asked(store('copies').get(profile) as IDBRequest<Omit<Copy, 'records'> | undefined>))?.mark),
+    copy: (profile: string): Promise<Copy | undefined> => step(['copies', 'records'], 'readonly', async store => {
+      const [copy, records] = await Promise.all([asked(store('copies').get(profile) as IDBRequest<Omit<Copy, 'records'> | undefined>), asked(store('records').getAll(ofProfile(profile)) as IDBRequest<SealedRecord[]>)])
+      return copy && { ...copy, records }
+    }),
+    /**
+     * Records and how far they go, in one step. `from`: the mark of the copy they were read for; null for the first ones that its
+     * key opens. False: another tab went on meanwhile, or signed out, and nothing was written.
+     */
+    save: (device: string, profile: string, from: string | null, { mark, cursor }: Omit<Copy, 'records'>, records: readonly SealedRecord[], moved: ReadonlyArray<{ id: string; there: Position }> = []): Promise<boolean> => step(['own', 'copies', 'records'], 'readwrite', async store => {
+      const [identity, before] = await Promise.all([identityIn(store('own')), asked(store('copies').get(profile) as IDBRequest<Omit<Copy, 'records'> | undefined>)])
+      if (identity?.device !== device || (from === null ? before?.cursor.keyId === cursor.keyId : before?.mark !== from)) return false
+      if (from === null) store('records').delete(ofProfile(profile))
+      for (const { id, rev, keyVersion, body, changedAt } of records) store('records').put({ profile, id, rev, keyVersion, body, changedAt })
+      for (const { id, there } of moved) {
+        const record = await asked(store('records').get([profile, id]) as IDBRequest<SealedRecord | undefined>)
+        if (record) store('records').put({ ...record, there })
+      }
+      await asked(store('copies').put({ mark, cursor }, profile))
+      return true
+    }),
+    /** Of a profile that is not in the account any more, or a copy that is broken. */
+    drop: (profile: string): Promise<void> => step(['copies', 'records'], 'readwrite', async store => {
+      store('records').delete(ofProfile(profile))
+      await asked(store('copies').delete(profile))
+    }),
+    copies: (): Promise<string[]> => step(['copies'], 'readonly', async store => (await asked(store('copies').getAllKeys())).map(String)),
+    close: (): void => db.close(),
+  }
+}
+export type Keep = Awaited<ReturnType<typeof openKeep>>

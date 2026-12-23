@@ -1,0 +1,306 @@
+import { gzipSync } from 'node:zlib'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { documentName, type Json, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
+import type { Copy, SealedRecord } from '../keep'
+import type { PhoneCipher } from '../session'
+import { unseal, unzipped } from '../unseal'
+import { createAccount, PROFILE_ID, type Account } from './account'
+import { ATLAS, atlas, BRISA, brisa, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
+import { createIndexedDb } from './indexed-db'
+import { letIn, openPhone, readingPhone, type Phone } from './phone'
+
+const SPEC = documentName(ATLAS, 'spec/6')
+const renamed = (title: string): Json => { const spec = atlas()[SPEC] as { card: JsonObject; record: JsonObject }; return { ...spec, card: { ...spec.card, title }, record: { ...spec.record, title } } as Json }
+const titleOf = async (phone: Phone, ref = 'spec:atlas/6'): Promise<string | undefined> => ((await phone.tool('specs', { action: 'get', ref })).json as { data?: { title?: string } }).data?.title
+const changesOf = (account: Account): string[] => account.requests.filter(({ path }) => path.includes('/changes')).map(({ path }) => path.split('?')[1]!)
+const warningsOf = async (phone: Phone): Promise<unknown> => ((await phone.tool('projects', { action: 'list' })).json as { warnings?: string[] }).warnings
+afterEach(() => { vi.restoreAllMocks() })
+
+describe('bringing what is new', () => {
+  it('goes page by page, and asks only for what came after', async () => {
+    const { phone, account, profile } = await readingPhone(atlas(), { page: 7 }), pages = changesOf(account), size = Object.keys(atlas()).length
+    expect(pages).toHaveLength(Math.ceil(size / 7))
+    // All the pages are of the same past.
+    expect(pages.map(page => new URLSearchParams(page).get('past'))).toEqual([null, ...Array(pages.length - 1).fill(String(size))])
+    account.requests.length = 0
+    await phone.door.refresh()
+    expect(changesOf(account)).toEqual([])
+    await account.write(profile, SPEC, renamed('Guests'))
+    await phone.door.refresh()
+    expect(changesOf(account)).toEqual([`since=${size}&tag=${profile.tags.get(size)}`])
+    expect(await titleOf(phone)).toBe('Guests')
+  })
+
+  it('says what changed as a paired Desktop does, and nothing when nothing did', async () => {
+    const { phone, account, profile } = await readingPhone({ ...atlas(), ...brisa() })
+    // The first time, that the projects are there says it all.
+    expect(phone.frames).toEqual([{ type: 'hub.projects' }])
+    const news = async (change: () => Promise<void>): Promise<unknown[]> => { phone.frames.length = 0; await change(); await phone.door.refresh(); return [...phone.frames] }
+    expect(await news(async () => undefined)).toEqual([])
+    expect(await news(() => account.write(profile, SPEC, renamed('Guests')))).toEqual([{ type: 'ticket_updated', projectId: ATLAS }, { type: 'spec_record_updated', projectId: ATLAS }])
+    expect(await news(() => account.write(profile, documentName(ATLAS, 'chain/K1'), atlas()[documentName(ATLAS, 'chain/K1')]!))).toEqual([{ type: 'spec_chain_updated', projectId: ATLAS }])
+    expect(await news(() => account.write(profile, documentName(ATLAS, `mission/${LOGIN_MISSION}`), atlas()[documentName(ATLAS, `mission/${LOGIN_MISSION}`)]!))).toEqual([{ type: 'mission.updated', projectId: ATLAS, conversationId: LOGIN_MISSION, event: 'agent_done' }])
+    expect(await news(() => account.write(profile, documentName(ATLAS, 'rules'), {}))).toEqual([{ type: 'spec_record_updated', projectId: ATLAS }])
+    expect(await news(() => account.write(profile, documentName(BRISA, 'meta'), { ...brisa()[documentName(BRISA, 'meta')] as JsonObject, name: 'Breeze' }))).toEqual([{ type: 'hub.projects' }])
+    // Somebody else has its turn now: it is another thing, though its record is the same.
+    expect(await news(() => account.turn(profile, SPEC, LAPTOP))).toEqual([{ type: 'ticket_updated', projectId: ATLAS }, { type: 'spec_record_updated', projectId: ATLAS }])
+    expect(await phone.tool('specs', { action: 'get', ref: 'spec:atlas/6' })).toMatchObject({ json: { state: { hold: { kind: 'elsewhere', reason: expect.stringContaining('Laptop') as string } } } })
+    // What a computer erases is not there any more.
+    expect(await news(async () => { for (const local of ['spec/1', 'meta']) await account.write(profile, documentName(BRISA, local), null) })).toContainEqual({ type: 'hub.projects' })
+    expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ json: { data: { total: 1 } } })
+  })
+
+  it('keeps the records as they came, and nothing that can be read', async () => {
+    const { phone, profile } = await readingPhone(atlas()), records = phone.db.rows('records') as SealedRecord[]
+    expect(records.map(({ id, body, rev }) => [id, body, rev]).sort()).toEqual([...profile.records].map(([id, { body, rev }]) => [id, body, rev]).sort())
+    const everything = JSON.stringify(['own', 'attempts', 'copies', 'records'].map(name => phone.db.rows(name)))
+    for (const word of ['Atlas', 'login', 'Login', 'Work', 'repo-app', 'example/atlas']) expect(everything).not.toContain(word)
+  })
+
+  it('goes on from what it kept when the page opens again', async () => {
+    const { phone, account, profile } = await readingPhone(atlas()), size = profile.seq
+    phone.door.close()
+    await account.write(profile, SPEC, renamed('Guests'))
+    account.requests.length = 0
+    const again = await openPhone(account, { db: phone.db })
+    await again.door.refresh()
+    expect(changesOf(account)).toEqual([`since=${size}&tag=${profile.tags.get(size)}`])
+    expect([again.state().reading, await titleOf(again), await titleOf(again, 'spec:atlas/5')]).toEqual(['ready', 'Guests', 'Login page'])
+  })
+
+  it('goes on showing what it had while nobody answers', async () => {
+    let now = NOW
+    const account = await createAccount(), phone = await openPhone(account, { now: () => now })
+    await account.profile('Work', atlas())
+    await letIn(account, phone)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    account.down(); now += 30_000
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ reading: 'ready', offline: true, syncedAt: new Date(NOW).toISOString() })
+    expect(await titleOf(phone)).toBe('Invitations')
+    account.down(false)
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ offline: false, syncedAt: new Date(now).toISOString() })
+  })
+
+  it('uses what came before the server stopped answering', async () => {
+    const { phone, account, profile } = await readingPhone(atlas(), { page: 1 })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await account.write(profile, SPEC, renamed('Guests'))
+    await account.write(profile, documentName(ATLAS, 'spec/7'), atlas()[documentName(ATLAS, 'spec/7')]!)
+    let pages = 0
+    account.lie((path, answer) => { if (path.endsWith('/changes') && ++pages === 2) throw new TypeError('cut'); return answer })
+    await phone.door.refresh()
+    expect(phone.state().offline).toBe(true)
+    expect(await titleOf(phone)).toBe('Guests')
+    expect(phone.frames).toContainEqual({ type: 'ticket_updated', projectId: ATLAS })
+  })
+})
+
+describe('a key that changes', () => {
+  it('waits while the computers seal everything again, and then reads it all from the beginning', async () => {
+    let now = NOW
+    const account = await createAccount({ page: 5 }), profile = await account.profile('Work', atlas()), phone = await openPhone(account, { now: () => now })
+    await letIn(account, phone)
+    const sealAgain = await account.newKey(profile), old = (phone.db.rows('copies') as Copy[])[0]!.cursor.keyId
+    await phone.door.refresh()
+    // Nobody has given it the new one.
+    expect(phone.state()).toMatchObject({ reading: 'preparing', profiles: [] })
+    await account.give(profile)
+    account.requests.length = 0
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ reading: 'preparing', profiles: [{ reading: 'preparing' }] })
+    expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ status: 409 })
+    // What the old one opens is not kept.
+    expect(phone.db.rows('records')).toEqual([])
+    expect(changesOf(account)).toEqual(['since=0'])
+    await sealAgain()
+    now += 60_000
+    await phone.door.refresh()
+    expect(phone.state().reading).toBe('ready')
+    expect((phone.db.rows('copies') as Copy[])[0]!.cursor.keyId).not.toBe(old)
+    expect(new Set((phone.db.rows('records') as SealedRecord[]).map(({ keyVersion }) => keyVersion))).toEqual(new Set([3]))
+    expect(await titleOf(phone)).toBe('Invitations')
+  })
+
+  it('shows what is of the other profiles meanwhile, and says that something is missing', async () => {
+    const account = await createAccount(), work = await account.profile('Work', atlas())
+    await account.profile('Home', brisa(), { id: '88888888-0000-4000-8000-000000000000' })
+    const phone = await openPhone(account)
+    await letIn(account, phone)
+    expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ json: { data: { items: [{ name: 'Atlas', profile: { name: 'Work' } }, { name: 'Brisa', profile: { name: 'Home' } }] } } })
+    expect(await warningsOf(phone)).toBeUndefined()
+    await account.newKey(work)
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ reading: 'ready', profiles: [{ name: 'Home' }] })
+    expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ json: { data: { total: 1 }, warnings: ['partial: 1 profile is still being prepared'] } })
+  })
+
+  it('forgets a profile that is not in the account any more', async () => {
+    const { phone, account } = await readingPhone(atlas())
+    account.profiles.delete(PROFILE_ID)
+    await phone.door.refresh()
+    expect([phone.db.rows('copies'), phone.db.rows('records')]).toEqual([[], []])
+    // There is none: that is known, and it is not the same as not knowing.
+    expect(phone.state()).toMatchObject({ reading: 'ready', profiles: [] })
+    expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ status: 200, json: { data: { total: 0 } } })
+    expect(phone.frames.at(-2)).toEqual({ type: 'hub.projects' })
+  })
+
+  it('says that the app is too old for a profile, and reads it', async () => {
+    const { phone, profile } = await readingPhone(atlas())
+    expect(phone.state()).not.toHaveProperty('needsUpdate')
+    profile.format = 3
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ needsUpdate: true, reading: 'ready' })
+  })
+})
+
+describe('a server that cannot be trusted', () => {
+  it('goes back to a copy, and what is known here is not lost', async () => {
+    const { phone, account, profile } = await readingPhone(atlas()), before = { seq: profile.seq, tags: new Map(profile.tags), records: new Map(profile.records) }
+    await account.write(profile, SPEC, renamed('Guests'))
+    await phone.door.refresh()
+    // An older one of everything, which then goes on with something else under the same numbers.
+    Object.assign(profile, before)
+    await account.write(profile, documentName(ATLAS, 'spec/7'), atlas()[documentName(ATLAS, 'spec/7')]!, LAPTOP)
+    await account.write(profile, documentName(ATLAS, 'meta'), { ...atlas()[documentName(ATLAS, 'meta')] as JsonObject, name: 'Atlas 2' })
+    await phone.door.refresh()
+    expect(await titleOf(phone, 'spec:atlas-2/6')).toBe('Guests')
+    account.requests.length = 0
+    await phone.door.refresh()
+    expect(changesOf(account)).toEqual([])
+  })
+
+  it('gives an old record as if it were the last one, and it is not taken', async () => {
+    const { phone, account, profile } = await readingPhone(atlas()), [id, old] = [...profile.records].find(([, { seq }]) => seq === Object.keys(atlas()).indexOf(SPEC) + 1)!
+    await account.write(profile, SPEC, renamed('Guests'))
+    await phone.door.refresh()
+    expect(await titleOf(phone)).toBe('Guests')
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    // It says when it was written too, and can say anything: what each one comes from is sealed in it.
+    for (const changedAt of [old.changedAt, NOW * 2]) {
+      profile.records.set(id, { ...old, changedAt, seq: ++profile.seq })
+      profile.tags.set(profile.seq, `another${changedAt}`)
+      account.requests.length = 0
+      await phone.door.refresh()
+      // From where it was, and then everything again to compare.
+      expect(changesOf(account)).toEqual([expect.stringContaining('tag='), 'since=0'])
+      expect([phone.state().offline, await titleOf(phone)]).toEqual([false, 'Guests'])
+    }
+  })
+
+  it('changes a record, or puts it in the place of another, and it is left aside and said', async () => {
+    const account = await createAccount(), profile = await account.profile('Work', atlas()), [one, two] = [...profile.records.entries()].slice(-2)
+    profile.records.set(one![0], { ...one![1], body: two![1].body, rev: two![1].rev })
+    const phone = await openPhone(account)
+    await letIn(account, phone)
+    expect(phone.state().reading).toBe('ready')
+    expect(await warningsOf(phone)).toEqual(['partial: 1 thing of the profiles cannot be read'])
+  })
+
+  it.each([
+    ['a Spec without a card', documentName(ATLAS, 'spec/6'), { card: 'none' }], ['a project whose name is not one', documentName(BRISA, 'meta'), { name: { toString: 'x' }, repositories: [] }],
+    ['a mission whose messages are not a list', documentName(ATLAS, `mission/${LOGIN_MISSION}`), { title: 'x', messages: 'none' }],
+  ])('and a computer that writes %s does not break the rest', async (_what, name, content) => {
+    const { phone } = await readingPhone({ ...atlas(), ...brisa(), [name]: content })
+    expect(phone.state().reading).toBe('ready')
+    expect(await titleOf(phone, 'spec:atlas/7')).toBe('Roles')
+    expect(await warningsOf(phone)).toEqual(['partial: 1 thing of the profiles cannot be read'])
+  })
+
+  it('is given nothing under a name that is not of its place', async () => {
+    const said = (name: string): PhoneCipher => ({ version: 2, open: async () => new TextEncoder().encode(JSON.stringify({ name, content: {} })), id: async (of: string) => `id of ${of}`, openName: async () => '' }) as unknown as PhoneCipher
+    const record = { id: 'id of one', rev: 1, body: '', keyVersion: 2 }
+    expect(await unseal(said('one'), record)).toMatchObject({ name: 'one' })
+    await expect(unseal(said('two'), record)).rejects.toThrow('not what it says')
+  })
+
+  it('never fills the memory with what is compressed', async () => {
+    const bomb = new Uint8Array(gzipSync('0'.repeat(5_000_000)))
+    expect(bomb.length).toBeLessThan(10_000)
+    await expect(unzipped(bomb, 1_000_000)).rejects.toThrow('longer than anything')
+    expect((await unzipped(bomb)).length).toBe(5_000_000)
+  })
+
+  it('goes round without an end, and it stops asking', async () => {
+    const { phone, account, profile } = await readingPhone(atlas(), { page: 5 })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await account.write(profile, SPEC, renamed('Guests'))
+    account.lie((path, answer) => path.endsWith('/changes') ? { ...answer as object, more: true, tag: null, past: { since: profile.seq, tag: 'x' }, records: [], seq: profile.seq - 1 } : answer)
+    account.requests.length = 0
+    await phone.door.refresh()
+    expect(changesOf(account).length).toBeLessThan(3)
+    expect(phone.state().reading).toBe('ready')
+    expect(await warningsOf(phone)).toEqual(['partial: 1 profile could not be brought up to date'])
+  })
+})
+
+describe('the browser', () => {
+  it('has no room, and everything can be read all the same', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const db = createIndexedDb()
+    db.noMoreRoom()
+    const { phone, account, profile } = await readingPhone(atlas(), { db, page: 5 })
+    expect([phone.state().reading, await titleOf(phone)]).toEqual(['ready', 'Invitations'])
+    expect([db.rows('records'), db.rows('copies')]).toEqual([[], []])
+    await account.write(profile, SPEC, renamed('Guests'))
+    account.requests.length = 0
+    await phone.door.refresh()
+    // What is in the memory is not asked for again.
+    expect(changesOf(account)).toHaveLength(1)
+    expect(await titleOf(phone)).toBe('Guests')
+  })
+
+  it('has two tabs that read at the same time, and neither breaks the copy of the other', async () => {
+    const { phone, account, profile } = await readingPhone(atlas(), { page: 3 }), other = await openPhone(account, { db: phone.db })
+    for (const title of ['One', 'Two', 'Three', 'Four']) {
+      await account.write(profile, SPEC, renamed(title))
+      await account.write(profile, documentName(ATLAS, 'spec/7'), atlas()[documentName(ATLAS, 'spec/7')]!)
+      await Promise.all([phone.door.refresh(), other.door.refresh()])
+      expect([await titleOf(phone), await titleOf(other)]).toEqual([title, title])
+    }
+    const records = phone.db.rows('records') as SealedRecord[], [copy] = phone.db.rows('copies') as Copy[]
+    expect(records.map(({ id, body }) => [id, body]).sort()).toEqual([...profile.records].map(([id, { body }]) => [id, body]).sort())
+    expect(copy!.cursor).toMatchObject({ since: profile.seq, whole: true })
+  })
+
+  it('throws away a copy that is broken, and reads it again', async () => {
+    const { phone, account } = await readingPhone(atlas())
+    phone.door.close();
+    (phone.db.rows('records') as SealedRecord[])[0]!.body = btoa('something else')
+    const again = await openPhone(account, { db: phone.db })
+    account.requests.length = 0
+    await again.door.refresh()
+    expect(changesOf(account)).toEqual(['since=0'])
+    expect([again.state().reading, await titleOf(again)]).toEqual(['ready', 'Invitations'])
+  })
+
+  it('lets a newer version of the page in, and says that this one is old', async () => {
+    const { phone } = await readingPhone(atlas())
+    phone.db.factory.open('specrails-cloud', 2)
+    await vi.waitFor(() => expect(phone.state().needsUpdate).toBe(true))
+  })
+
+  it('writes nothing of what was coming when the person signs out', async () => {
+    const { phone, account, profile } = await readingPhone(atlas(), { page: 1 })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    for (const title of ['One', 'Two']) { await account.write(profile, SPEC, renamed(title)); await account.write(profile, documentName(ATLAS, 'spec/7'), renamed(title)) }
+    let out: Promise<void> | undefined
+    account.lie((path, answer) => { if (path.endsWith('/changes')) out ??= phone.door.signOut(); return answer })
+    await phone.door.refresh()
+    await out
+    await phone.door.refresh()
+    expect(['own', 'copies', 'records'].map(name => phone.db.rows(name))).toEqual([[], [], []])
+    expect(phone.state()).toMatchObject({ session: 'out', reading: 'nothing' })
+    expect(phone.state()).not.toHaveProperty('error')
+  })
+
+  it('of a computer that says who builds what, only the last one counts', async () => {
+    const { phone, account, profile } = await readingPhone(atlas())
+    await account.turn(profile, SPEC, STUDIO)
+    await account.turn(profile, SPEC, null)
+    await phone.door.refresh()
+    expect((await phone.tool('specs', { action: 'get', ref: 'spec:atlas/6' })).json).not.toHaveProperty('state.hold')
+  })
+})

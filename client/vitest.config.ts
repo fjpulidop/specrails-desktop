@@ -20,7 +20,7 @@ export default defineConfig({
       {
         extends: true,
         plugins: [serverInThePage(CLOUD_PAGE)],
-        test: { name: 'companion-cloud', include: ['src/companion-cloud/**/*.test.ts', 'src/server-in-page/**/*.test.ts'], environment: 'node' },
+        test: { name: 'companion-cloud', include: ['src/companion-cloud/**/*.test.ts', 'src/server-in-page/**/*.test.ts'], environment: './vitest.page-environment.ts' },
       },
     ],
     coverage: {
@@ -40,7 +40,6 @@ export default defineConfig({
         // desktop-demo-only build: loaded by demo-entry.tsx into dist-demo/, never
         // compiled into the production client bundle.
         'src/demo-mode/**',
-        'src/server-in-page/**',
         // Agents section (profiles + Studio + pickers). Heavy Dialog/editor
         // UI backed by real fetch flows; the logic is covered server-side in
         // profile-manager.test.ts / profiles-router.test.ts / rails-store.test.ts.

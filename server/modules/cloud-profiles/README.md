@@ -45,6 +45,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Composition | [cloud-profiles-setup.ts](../../cloud-profiles-setup.ts), started in [index.ts](../../index.ts) |
 | Jira, which neither changes nor is told about what another computer builds | [jira-sync-manager.ts](../../jira/jira-sync-manager.ts) |
 | Window | [client feature](../../../client/src/features/cloud-profiles/) |
+| Reading the profiles from a phone, without a computer | [companion-cloud](../../../client/src/companion-cloud/README.md), which runs [domain/](domain/) and the MCP tools in Companion's page: what changes here in a document, its shape or its encryption changes there too, and Companion needs a new build |
 | MCP v2 parity | `specrails_projects`, action `profiles` ([cloud.ts](../../mcp/v2/core/cloud.ts)) |
 
 ## How it works

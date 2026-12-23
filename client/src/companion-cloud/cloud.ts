@@ -1,0 +1,105 @@
+/**
+ * The cloud server, as a phone asks it. Everything that leaves this page goes through `send`, which only knows
+ * the requests of `LEAVES`: whatever is built on top, nothing else gets out. An answer goes in only if it has the
+ * shape of one, and no longer than one can be.
+ */
+import { z } from 'zod'
+import { CloudRefusal, CloudUnreachable, type Past } from '../../../server/modules/cloud-profiles/ports'
+
+const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
+/** Of the longest answer: a page of records is 5 MB, and one record may be 2 MB alone. */
+const LONGEST_BYTES = 32 * 1024 * 1024
+
+const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+/** What a phone that reads says to the server. `self`: only of itself. */
+const LEAVES: ReadonlyArray<{ method: string; path: RegExp; self?: true }> = [
+  { method: 'POST', path: /^\/auth\/token$/ },
+  { method: 'GET', path: /^\/(?:me|devices|profiles)$/ },
+  { method: 'GET', path: new RegExp(`^/profiles/${ID}/changes\\?since=\\d{1,16}(?:&past=\\d{1,16})?(?:&tag=[A-Za-z0-9_-]{1,64})?$`) },
+  { method: 'DELETE', path: new RegExp(`^/devices/(${ID})$`), self: true },
+]
+
+const Id = z.guid(), Key = z.base64().min(1).max(4096), Name = z.string().max(1000), Count = z.int().min(0), Time = Count.max(8.64e15), Tag = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+/** Which key it is. Absent on a server from before keys changed. */
+const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullish()
+const State = z.enum(['pending', 'approved']), Account = z.object({ id: Id, name: Name })
+const Answers = {
+  token: z.object({ token: z.string().min(1).max(4096), account: Account, device: z.object({ id: Id, state: State }) }),
+  me: z.object({ account: Account, device: z.object({ id: Id, state: State }), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).max(100).optional() }),
+  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: Name, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), seenAt: Time, kind: z.enum(['computer', 'phone']).optional() })).max(1000) }),
+  profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: z.base64().min(1).max(100_000), format: Count, keyVersion: Count, keyId: KeyId, seq: Count, tag: Tag, sealedKey: Key.nullable(), sealedBy: Id.nullable() })).max(1000) }),
+  changes: z.object({
+    seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), keyId: KeyId,
+    records: z.array(z.object({ id: z.string().max(100), rev: Count, seq: Count, keyVersion: Count, body: z.string(), changedAt: Time })),
+    claims: z.array(z.object({ id: z.string().max(100), device: Id.nullable() })),
+  }).refine(page => page.more ? page.past : page.tag !== null),
+}
+export type Listed = z.infer<typeof Answers.devices>['devices'][number]
+export type ListedProfile = z.infer<typeof Answers.profiles>['profiles'][number]
+export type Page = z.infer<typeof Answers.changes>
+
+async function textOf(answer: Response): Promise<string> {
+  const reader = answer.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  for (let length = 0; ;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    length += value.length
+    if (length > LONGEST_BYTES) { await reader.cancel(); throw new CloudUnreachable('an answer that does not end') }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+export interface Credentials { token: string; device: string }
+export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalThis), timeoutMs = TIMEOUT_MS }: { server: string; fetch?: typeof fetch; timeoutMs?: number }) {
+  const base = `${server.replace(/\/+$/, '')}/v1`
+
+  async function send<T>(expected: z.ZodType<T>, method: string, path: string, { who, body, slow }: { who?: Credentials; body?: unknown; slow?: true } = {}): Promise<T> {
+    const allowed = LEAVES.find(leaves => leaves.method === method && leaves.path.test(path))
+    if (!allowed || (allowed.self && allowed.path.exec(path)![1] !== who?.device)) throw new Error('Nothing like that leaves this page')
+    let status: number, text: string
+    try {
+      const answer = await ask(base + path, {
+        method, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+        // The token is for this server only: it is never carried to wherever a redirect points.
+        redirect: 'error',
+        signal: AbortSignal.timeout(slow ? timeoutMs * SLOW_TIMES : timeoutMs),
+        headers: { ...(who && { Authorization: `Bearer ${who.token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      })
+      status = answer.status
+      text = await textOf(answer)
+    } catch (error) {
+      if (error instanceof CloudUnreachable) throw error
+      // Only its name: the message of a malformed header quotes the header, and the token with it.
+      throw new CloudUnreachable((error as Error)?.name)
+    }
+    let answer: unknown
+    try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
+    const refusal = (answer as { error?: unknown } | null)?.error
+    // Its words are single ones: a sentence is a proxy on the way.
+    if (status >= 400 && typeof refusal === 'string' && /^[a-z_]{1,40}$/.test(refusal)) throw new CloudRefusal(status, refusal)
+    const read = expected.safeParse(answer)
+    if (status < 200 || status >= 300 || !read.success) throw new CloudUnreachable(`HTTP ${status}, not an answer of Specrails Cloud`)
+    return read.data
+  }
+
+  return {
+    server,
+    /** Where the browser goes to sign in. */
+    signInAddress: (query: { redirectUri: string; state: string; challenge: string }): string =>
+      `${base}/auth/authorize?${new URLSearchParams({ redirect_uri: query.redirectUri, state: query.state, code_challenge: query.challenge })}`,
+    token: (body: { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }) => send(Answers.token, 'POST', '/auth/token', { body }),
+    me: (who: Credentials) => send(Answers.me, 'GET', '/me', { who }),
+    devices: async (who: Credentials) => (await send(Answers.devices, 'GET', '/devices', { who })).devices,
+    profiles: async (who: Credentials) => (await send(Answers.profiles, 'GET', '/profiles', { who })).profiles,
+    /** What came after `since`. `past`: where the profile was when that was read; the server refuses it (`rewound`) if it is no longer there. */
+    changes: (who: Credentials, profile: string, since: number, past: Past | null) =>
+      send(Answers.changes, 'GET', `/profiles/${profile}/changes?since=${since}${past ? `${past.since === since ? '' : `&past=${past.since}`}&tag=${past.tag}` : ''}`, { who, slow: true }),
+    /** This phone leaves the account. */
+    leave: async (who: Credentials): Promise<void> => { await send(z.unknown(), 'DELETE', `/devices/${who.device}`, { who }) },
+  }
+}
+export type Cloud = ReturnType<typeof createCloud>
