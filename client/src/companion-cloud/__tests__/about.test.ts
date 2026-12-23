@@ -142,6 +142,10 @@ describe('a mission', () => {
     expect(await world({ documents: works }).kinds(`mission/${PLAN_MISSION}`)).toEqual(['mission.send', 'mission.stop'])
     expect(await world().kinds(`mission/${RESET_MISSION}`)).toEqual(['mission.send'])
   })
+  it('that is archived is only read, as on its computer', async () => {
+    const archived = (all: Record<string, Json>): void => { asking(missionAsk('m2:options:0', ['Yes']))(all); Object.assign(contentOf<MissionDocument>(all, `mission/${LOGIN_MISSION}`), { archivedAt: at(-1), workingSince: at(-2) }) }
+    expect(await world({ documents: archived }).of(`mission/${LOGIN_MISSION}`)).toMatchObject({ at: { id: LAPTOP }, can: [] })
+  })
   it('of a computer that left has nobody to ask', async () => {
     expect(await world().of(`mission/${OLD_MISSION}`)).toMatchObject({ at: null, can: [] })
   })

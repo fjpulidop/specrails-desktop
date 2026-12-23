@@ -105,8 +105,10 @@ export function createAbout({ desk, session }: AboutDeps) {
     return state === 'held' || (state === 'draft' && standing === 'ready') || (state === 'running' && standing !== 'done' && hasLeft) ? [{ kind: 'chain.launch', seen: await seenOf(thing, 'chain.launch'), ...fromOf(thing) }] : []
   }
   async function ofMission({ project, item, held }: Thing, isAskable: boolean): Promise<Can[]> {
-    if (!isAskable) return []
-    const id = item.slice('mission/'.length), { workingSince, asks = [], home } = project.missions.get(id)!.content, messages = (await project.copy.mission(held) as MissionDocument | null)?.messages ?? [], last = messages.at(-1)?.id, can: Can[] = []
+    const id = item.slice('mission/'.length), { workingSince, asks = [], home, archivedAt } = project.missions.get(id)!.content
+    // One that was put away is only read, on its computer too.
+    if (!isAskable || archivedAt) return []
+    const messages = (await project.copy.mission(held) as MissionDocument | null)?.messages ?? [], last = messages.at(-1)?.id, can: Can[] = []
     if (last) can.push({ kind: 'mission.send', seen: last })
     for (const { card, options, dismiss, seen } of asks) {
       const message = card.split(':')[0]!

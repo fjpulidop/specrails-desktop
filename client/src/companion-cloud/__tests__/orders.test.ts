@@ -167,6 +167,15 @@ describe('what is not asked', () => {
     expect(await phone.ask('POST', `/v1/orders/${LAPTOP}/cancel`)).toEqual({ status: 404, json: { error: 'not_there' } })
     nothingLeft(world)
   })
+  it('is a delivery over fewer findings than the person was shown, also when one is said twice', async () => {
+    const all = documents(), document = all[named('spec/2')] as unknown as SpecDocument, record = document.record as unknown as SpecRecord
+    record.findings = [record.findings[0]!, { ...record.findings[0]!, id: 'R2' }]
+    document.progress = { [STUDIO]: { workedMs: 1, spentUsd: null, turns: 1, asks: specAsks(record, { waits: 'findings', findings: ['R1', 'R2'], content: 'c' }) } }
+    const world = await asking({ all }), { phone } = world, deliver = await offer(phone, 'spec/2', 'spec.deliver')
+    for (const acceptFindings of [['R1'], ['R1', 'R1'], ['R1', 'R2', 'R3']]) expect(await post(phone, { ...deliver, acceptFindings })).toMatchObject({ status: 400, json: { error: 'bad_order' } })
+    nothingLeft(world)
+    expect((await post(phone, { ...deliver, acceptFindings: ['R2', 'R1'] })).status).toBe(200)
+  })
   it('is the same thing twice: of two taps, one leaves', async () => {
     const { account, phone } = await asking(), body = await offer(phone, SPEC, 'spec.discard')
     const both = await Promise.all([post(phone, body), post(phone, body)])
@@ -244,6 +253,8 @@ describe('one that was leaving', () => {
     account.down(false)
     await phone.door.refresh()
     expect(phone.frames.at(-1)).toMatchObject({ order: { id: order.id, state: 'failed', code: 'not_sent' } })
+    // What the app shows as `detail` are the words of a computer, and no computer has said any.
+    expect((phone.frames.at(-1) as { order: OrderShown }).order).not.toHaveProperty('detail')
     account.mail.clear()
     await phone.door.refresh()
     expect(sentBy(account)).toHaveLength(2)
@@ -283,6 +294,64 @@ describe('one that was leaving', () => {
     account.requests.length = 0
     await phone.door.refresh()
     expect(account.requests.map(({ path }) => path)).toEqual(['/profiles'])
+  })
+  it('is not looked for any more once the server says that it was taken back, also when that answer was lost', async () => {
+    const { account, phone, order } = await cut({ arrives: true })
+    account.down()
+    await phone.ask('POST', `/v1/orders/${order.id}/cancel`)
+    account.down(false); account.lie((path, answer) => { if (path === `/orders/${order.id}`) throw new TypeError('Failed to fetch'); return answer })
+    await phone.door.refresh()
+    expect([account.mail.get(order.id)!.state, phone.state().offline]).toEqual(['cancelled', true])
+    account.lie(null)
+    await phone.door.refresh()
+    account.requests.length = 0
+    await phone.door.refresh()
+    expect(account.requests.map(({ path }) => path)).toEqual(['/profiles'])
+    expect((await orderOf(phone, order.id)).state).toBe('cancelled')
+  })
+  it('from two tabs is one, whatever the server says to each of them', async () => {
+    const { account, phone } = await asking(), other = await openPhone(account, { db: phone.db }), body = await offer(phone, SPEC, 'spec.discard'), sending = account.fetch
+    await other.door.refresh()
+    // It is full for the first one that asks, and there is room a moment later: the answer of that one comes the last.
+    const way: { opens?: () => void } = {}, isOpen = new Promise<void>(resolve => { way.opens = resolve })
+    let isFirst = true
+    account.fetch = (async (address: string, init?: RequestInit) => {
+      if (init?.method !== 'POST' || !isFirst) return sending(address, init)
+      isFirst = false
+      await isOpen
+      return new Response(JSON.stringify({ error: 'too_many_orders' }), { status: 429 })
+    }) as typeof fetch
+    const first = await openPhone(account, { db: phone.db })
+    await first.door.refresh()
+    const posted = post(first, body)
+    await vi.waitFor(() => expect(rowsOf(phone)).toHaveLength(1))
+    await other.door.refresh()
+    expect(account.mail.size).toBe(1)
+    way.opens!()
+    // It is there: the person is not told that nothing was asked.
+    expect(await posted).toMatchObject({ status: 200, json: { order: { state: 'waiting' } } })
+    expect(rowsOf(phone)).toMatchObject([{ state: 'waiting' }])
+  })
+  it('and arrived after another tab was told no, is taken back', async () => {
+    const { account, phone } = await asking(), other = await openPhone(account, { db: phone.db }), body = await offer(phone, SPEC, 'spec.discard'), sending = account.fetch, way: { opens?: () => void } = {}, isOpen = new Promise<void>(resolve => { way.opens = resolve })
+    await other.door.refresh()
+    let asked = 0
+    account.fetch = (async (address: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return sending(address, init)
+      if (asked++ === 0) { await vi.waitFor(() => expect(asked).toBe(2)); return new Response(JSON.stringify({ error: 'too_many_orders' }), { status: 429 }) }
+      await isOpen
+      return sending(address, init)
+    }) as typeof fetch
+    const [first, second] = [await openPhone(account, { db: phone.db }), await openPhone(account, { db: phone.db })]
+    for (const tab of [first, second]) await tab.door.refresh()
+    const posted = post(first, body)
+    await vi.waitFor(() => expect(rowsOf(phone)).toHaveLength(1))
+    const looked = second.door.refresh()
+    expect(await posted).toMatchObject({ status: 429 })
+    way.opens!()
+    await looked
+    expect([...account.mail.values()].map(({ state }) => state)).toEqual(['cancelled'])
+    expect((await second.ask('GET', '/v1/orders')).json).toEqual({ orders: [] })
   })
   it('does not go to a computer that is not believed any more', async () => {
     const { account, phone, order, clock } = await cut()
@@ -415,6 +484,22 @@ describe('meanwhile', () => {
   })
 })
 
+describe('a computer that says that it came too late', () => {
+  it('to a phone for which it is still in time has another time: that is what is said', async () => {
+    const { account, phone, clock } = await asking()
+    clock.now -= 7 * HOUR
+    const slow = await ordered(phone)
+    await account.answer(slow.id, reply('refused', { code: 'expired' }))
+    await phone.door.refresh()
+    expect(await orderOf(phone, slow.id)).toMatchObject({ state: 'refused', code: 'clock' })
+    const late = await ordered(phone, 'chain/K1', 'chain.hold')
+    await account.answer(late.id, reply('refused', { code: 'expired' }))
+    clock.now += HOUR + 1
+    await phone.door.refresh()
+    expect(await orderOf(phone, late.id)).toMatchObject({ state: 'refused', code: 'expired' })
+  })
+})
+
 describe('taking one back', () => {
   it('is only while nobody has taken it', async () => {
     const { account, phone } = await asking(), first = await ordered(phone), second = await ordered(phone, 'chain/K1', 'chain.hold')
@@ -465,6 +550,20 @@ describe('what the app is told', () => {
     await again.door.refresh()
     expect([again.state().reading, moves(again), (await orderOf(again, id)).state]).toEqual(['ready', [], 'done'])
   })
+  it('is also what is heard after a first look that could not ask about the orders', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { account, phone } = await asking(), { id } = await ordered(phone)
+    phone.door.close()
+    account.lie((path, answer) => { if (path === '/orders') throw new TypeError('Failed to fetch'); return answer })
+    const again = await openPhone(account, { db: phone.db })
+    await again.door.refresh()
+    // The app asks for them as soon as it can read.
+    expect([again.state().reading, (await orderOf(again, id)).state]).toEqual(['ready', 'waiting'])
+    account.lie(null)
+    await account.answer(id, reply('done'))
+    await again.door.refresh()
+    expect(moves(again)).toEqual(['done'])
+  })
   it('is also that a computer takes orders now: what is open is looked at again', async () => {
     const { phone, me, write } = await asking()
     await write(`computer/${LAPTOP}`, { app: '4.2.0', accepts: [me], projects: [ATLAS] })
@@ -486,6 +585,33 @@ describe('in another tab', () => {
     // And this one hears of it with its next look.
     await phone.door.refresh()
     expect(moves(phone)).toEqual(['waiting', 'done'])
+  })
+})
+
+describe('what a computer says in its own words', () => {
+  it('is read in every tab, whichever heard of it first', async () => {
+    const { account, phone } = await asking(), other = await openPhone(account, { db: phone.db }), { id } = await ordered(phone)
+    await account.answer(id, reply('running', { detail: 'It has begun' }))
+    for (const tab of [phone, other]) { await tab.door.refresh(); expect(await orderOf(tab, id)).toMatchObject({ state: 'running', detail: 'It has begun' }) }
+    await account.answer(id, reply('failed', { code: 'failed', detail: 'The disk is full' }))
+    await phone.door.refresh()
+    await other.door.refresh()
+    expect((other.frames.at(-1) as { order: OrderShown }).order).toMatchObject({ state: 'failed', detail: 'The disk is full' })
+    // And then nobody asks about it again.
+    account.requests.length = 0
+    for (const tab of [phone, other]) await tab.door.refresh()
+    expect(account.requests.map(({ path }) => path)).toEqual(['/profiles', '/profiles'])
+  })
+  it('is not said of what came after it, nor asked for again and again when the server has it no more', async () => {
+    const { account, phone } = await asking(), other = await openPhone(account, { db: phone.db }), { id } = await ordered(phone)
+    await account.answer(id, reply('running', { detail: 'It has begun' }))
+    for (const tab of [phone, other]) await tab.door.refresh()
+    await account.answer(id, reply('done'))
+    await phone.door.refresh()
+    account.mail.clear(); account.requests.length = 0
+    for (let n = 0; n < 3; n++) await other.door.refresh()
+    expect((await orderOf(other, id))).not.toHaveProperty('detail')
+    expect(account.requests.filter(({ path }) => path.startsWith('/orders'))).toHaveLength(1)
   })
 })
 
@@ -523,6 +649,20 @@ describe('what stays in the browser', () => {
     expect((await aboutOf(phone, MISSION)).orders.length).toBeLessThan(50)
     expect(account.mail.size).toBe(56)
   })
+})
+
+it('what only looks is not among what was asked, nor takes its place', async () => {
+  const { account, phone, clock } = await asking(), { id } = await ordered(phone)
+  await account.answer(id, reply('done'))
+  await phone.door.refresh()
+  for (let n = 0; n < 55; n++) {
+    clock.now += 1000
+    const check = (await post(phone, { to: STUDIO, project: ATLAS, item: SPEC, kind: 'check' })).json.order
+    await phone.ask('POST', `/v1/orders/${check.id}/cancel`)
+  }
+  expect(((await phone.ask('GET', '/v1/orders')).json as { orders: OrderShown[] }).orders).toMatchObject([{ id, state: 'done' }])
+  expect((await aboutOf(phone, SPEC)).orders).toMatchObject([{ id }])
+  expect(rowsOf(phone)).toHaveLength(51)
 })
 
 describe('who this phone is', () => {

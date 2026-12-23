@@ -8,7 +8,7 @@
  * signing out in one tab, another one that was still reading writes nothing.
  */
 import type { OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
-import type { OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
+import { isRead, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
 import type { Past } from '../../../server/modules/cloud-profiles/ports'
 
 const NAME = 'specrails-cloud', VERSION = 2
@@ -234,16 +234,23 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       if (!await isStill(device, store('own'))) return false
       await asked(store('orders').add(order))
       const all = (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst)
-      for (const old of all.slice(ORDERS_KEPT)) if (isOver(old)) await asked(store('orders').delete(old.id))
+      // What only looks is not to push out what was asked.
+      for (const looks of [true, false]) for (const old of all.filter(({ kind }) => isRead(kind) === looks).slice(ORDERS_KEPT)) if (isOver(old)) await asked(store('orders').delete(old.id))
       return true
     }),
-    /** `change` is given the order as it is then, whatever another tab did with it, and answers how it is now; null: the same. Undefined: nothing was changed. */
+    /** `change` is given the order as it is then, whatever another tab did with it, and answers how it is now; null: the same. Undefined: there is none. */
     changeOrder: (device: string, id: string, change: (order: KeptOrder) => KeptOrder | null): Promise<KeptOrder | undefined> => step(['own', 'orders'], 'readwrite', async store => {
       const before = await isStill(device, store('own')) ? await asked(store('orders').get(id) as IDBRequest<KeptOrder | undefined>) : undefined, after = before && change(before)
       if (after) await asked(store('orders').put(after))
-      return after ?? undefined
+      return after ?? before
     }),
-    dropOrder: (device: string, id: string): Promise<void> => step(['own', 'orders'], 'readwrite', async store => { if (await isStill(device, store('own'))) await asked(store('orders').delete(id)) }),
+    /** One that never got there. What another tab made of it meanwhile stays, and is answered. */
+    dropOrder: (device: string, id: string): Promise<KeptOrder | undefined> => step(['own', 'orders'], 'readwrite', async store => {
+      const there = await isStill(device, store('own')) ? await asked(store('orders').get(id) as IDBRequest<KeptOrder | undefined>) : undefined
+      if (there?.state !== 'sending') return there
+      await asked(store('orders').delete(id))
+      return undefined
+    }),
     /** The last ones first. None when it is not `device` any more. */
     orders: (device: string): Promise<KeptOrder[]> => step(['own', 'orders'], 'readonly', async store => await isStill(device, store('own')) ? (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst) : []),
 

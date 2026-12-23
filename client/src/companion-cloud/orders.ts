@@ -9,7 +9,7 @@
 import { z } from 'zod'
 import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
 import { ORDER_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
-import { LEAST_MS, afterHearing, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
+import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
@@ -44,10 +44,10 @@ const Asked = z.object({
 type Asked = z.infer<typeof Asked>
 
 /** Nothing was asked. */
-class No extends Error { constructor(readonly status: number, readonly code: string, readonly detail?: string) { super(code) } }
-const changed = (): No => new No(409, 'changed'), badOrder = (detail?: string): No => new No(400, 'bad_order', detail), notHere = (): No => new No(409, 'not_available')
+class No extends Error { constructor(readonly status: number, readonly code: string) { super(code) } }
+const changed = (): No => new No(409, 'changed'), badOrder = (): No => new No(400, 'bad_order'), notHere = (): No => new No(409, 'not_available')
 const WHY: Record<WhyNotAsked, string> = { notCompared: 'not_compared', older: 'not_accepted', notAccepting: 'not_accepted', noProject: 'project_closed' }
-const isSameSet = (some: readonly string[], others: readonly string[]): boolean => some.length === others.length && some.every(one => others.includes(one))
+const isSameSet = (some: readonly string[], others: readonly string[]): boolean => some.every(one => others.includes(one)) && others.every(one => some.includes(one))
 /** The person can only say one of the things that they were offered. */
 function isOffered(can: Can, { acceptFindings = [], answer, accept }: Asked): boolean {
   if (can.kind === 'spec.answer') return accept !== undefined
@@ -73,14 +73,14 @@ export interface OrdersDeps {
   now: () => number
 }
 export function createOrders({ keep, cloud, session, about, isReady, isOffline, tell, look, soon, now }: OrdersDeps) {
-  /** What the computers said of them. */
-  let said = new Map<string, OrderReply>()
+  /** The last thing that its computer said of each one, by its number. Null: the server has it no more, or says that there will be none. */
+  let said = new Map<string, { n: number; reply: OrderReply | null }>()
   /** What was offered to the person, and how the document was: of the ones that left from this page since it opened. */
   let offered = new Map<string, Pick<Before, 'key' | 'rev'>>()
   /** What the app knows of each one. Null: nothing yet, and it will ask for them. */
   let told: Map<string, string> | null = null
   /** `since`: what the server has already said. */
-  let since = 0, isLooked = false, isHeard = false, answeredAt = -Infinity
+  let since = 0, isHeard = false, answeredAt = -Infinity
   /** As they were the last time somebody looked. */
   let last: readonly KeptOrder[] = []
   const leaving = new Map<string, Promise<boolean>>()
@@ -88,10 +88,13 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
   const isOpen = ({ state }: Pick<KeptOrder, 'state'>): boolean => OPEN.includes(state)
   /** Somebody may still say something of it that is not known. */
   const isAwaited = (order: KeptOrder): boolean => isOpen(order) || (!hasEnded(order) && (order.state !== 'cancelled' || !!order.isUnsure) && now() < order.expiresAt + LATE_MS)
+  /** Its computer said something that this page has not heard: it was closed, or another tab asked first. */
+  const isUnheard = ({ id, replies }: KeptOrder): boolean => (said.get(id)?.n ?? 0) < replies
+  const wordsOf = ({ id, replies }: KeptOrder): OrderReply | null => { const last = said.get(id); return last?.n === replies ? last.reply : null }
   const rows = async (): Promise<KeptOrder[]> => { const own = session.identity(); return own ? keep.orders(own.device) : [] }
 
-  function shown({ id, to, kind, project, item, at, expiresAt, state, code }: KeptOrder): OrderShown {
-    const { detail, comes, check } = said.get(id) ?? {}
+  function shown(order: KeptOrder): OrderShown {
+    const { id, to, kind, project, item, at, expiresAt, state, code } = order, { detail, comes, check } = wordsOf(order) ?? {}
     return { id, to: { id: to, name: about.known(to)?.name ?? '' }, kind, project, item, title: about.find(project, item)?.title ?? '', at: new Date(at).toISOString(), expiresAt: new Date(expiresAt).toISOString(), state, ...(code ? { code } : {}), ...(detail ? { detail } : {}), ...(comes ? { comes } : {}), ...(check ? { check } : {}) }
   }
   let telling: Promise<void> = Promise.resolve()
@@ -102,7 +105,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       if (!isReady()) return
       const isFirst = told === null, known = told ??= new Map()
       for (const order of [...last].reverse()) {
-        const mark = JSON.stringify([order.state, order.code, order.replies, said.has(order.id)])
+        const mark = JSON.stringify([order.state, order.code, order.replies, !!wordsOf(order)])
         if (known.get(order.id) === mark) continue
         known.set(order.id, mark)
         if (!isFirst) tell(shown(order))
@@ -110,20 +113,22 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     })
   }
 
-  /** `by` is given the order as it is then: somebody else may have moved it meanwhile. Nothing of it has to leave any more. */
-  async function become(device: string, id: string, by: (order: KeptOrder) => Change | null, isUnsure = false): Promise<void> {
-    let change: Change | null = null
+  /** `by` is given the order as it is then: somebody else may have moved it meanwhile. Nothing of it has to leave any more. Answers how it is now; undefined: there is none. */
+  async function become(device: string, id: string, by: (order: KeptOrder) => Change | null, isUnsure = false): Promise<KeptOrder | undefined> {
+    const moved: { change?: Change } = {}
     const after = await keep.changeOrder(device, id, order => {
-      const { body: _sealed, code, isUnsure: _wasUnsure, ...rest } = order
-      change = by(order)
+      const { body: _sealed, code, isUnsure: _wasUnsure, ...rest } = order, change = by(order)
       if (!change) return null
+      moved.change = change
       const { state, reply, replies = order.replies } = change, why = reply === undefined ? code : reply?.code
       return { ...rest, state, replies, changedAt: now(), ...(why ? { code: why } : {}), ...(isUnsure ? { isUnsure: true as const } : {}) }
     })
-    const { reply } = (change ?? {}) as Partial<Change>
-    if (!after || session.identity()?.device !== device) return
-    if (reply) said.set(id, reply); else if (reply === null) said.delete(id)
-    if (hasEnded(after) && !isRead(after.kind)) answeredAt = now()
+    if (after && moved.change && session.identity()?.device === device) {
+      const { reply } = moved.change
+      if (reply !== undefined) said.set(id, { n: after.replies, reply })
+      if (hasEnded(after) && !isRead(after.kind)) answeredAt = now()
+    }
+    return after
   }
 
   // ── What goes ────────────────────────────────────────────────────────────────────────────
@@ -144,7 +149,9 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       throw error
     }
     // Taken back meanwhile, or taken: what the mailbox says of it comes with the next look.
-    await become(device, id, order => order.state === 'sending' ? { state: state === 'cancelled' ? 'cancelled' : 'waiting' } : null)
+    const kept = await become(device, id, order => order.state === 'sending' ? { state: state === 'cancelled' ? 'cancelled' : 'waiting' } : null)
+    // The server had said no to another tab, and the person was told that nothing was asked.
+    if (!kept && session.identity()?.device === device) await cloud.cancelOrder(session.credentials(), id)
     return true
   }
 
@@ -178,7 +185,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     const sealing = orderOf(says, place, seq, now())
     let content: Uint8Array
     try { content = writeOrder(sealing) } catch { throw badOrder() }
-    if (content.length > ORDER_BYTES) throw badOrder('It is too long.')
+    if (content.length > ORDER_BYTES) throw badOrder()
     const body = base64(await sealOrder(content, own, peer, { accountId: own.accountId, orderId: id }))
     const order: KeptOrder = { id, to, kind, ...place, item, seq, at: sealing.at, expiresAt: sealing.expiresAt, state: 'sending', replies: 0, body, changedAt: sealing.at }
     if (!await keep.addOrder(device, order, one => !isAwaited(one))) throw notHere()
@@ -194,10 +201,13 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     const { device, order } = await inTurn(() => write(read.data))
     try { await post(device, order) } catch (error) {
       if (!(error instanceof CloudRefusal)) throw error
-      // The server does not have it, and the person is told now: there is nothing to follow, unless it was told meanwhile that it was leaving.
-      if (told?.has(order.id)) { await become(device, order.id, () => notSent('failed', error.code)); await news() } else await keep.dropOrder(device, order.id)
+      // The person is told now, and there is nothing to follow, unless it was told meanwhile that it was leaving.
+      const isTold = told?.has(order.id), left = isTold ? await become(device, order.id, ({ state }) => state === 'sending' ? notSent('failed') : null) : await keep.dropOrder(device, order.id)
+      // Another tab got it there.
+      if (left && left.state !== 'failed') return after(order.id)
+      if (isTold) await news()
       if (error.status === 429) throw new No(429, 'too_many_orders')
-      if (error.status !== 404) throw badOrder(error.code)
+      if (error.status !== 404) throw badOrder()
       // That computer is not in the account any more.
       session.meetAgain(); look()
       throw changed()
@@ -248,7 +258,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       if (!session.peer(order.to)) { await become(device, id, () => notSent('failed')); continue }
       try { if (!await post(device, order)) return } catch (error) {
         if (!(error instanceof CloudRefusal)) throw error
-        await become(device, id, ({ state }) => state === 'sending' ? notSent('failed', error.code) : null)
+        await become(device, id, ({ state }) => state === 'sending' ? notSent('failed') : null)
       }
     }
   }
@@ -259,20 +269,22 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     if (reply !== null) {
       const from = session.peer(to)
       heard = null
-      try { if (from) { const { n, content } = await openReply(bytesOf(reply), own, from, { accountId: own.accountId, orderId: id }); heard = { n, reply: readReply(content) } } } catch { /* it is not of that computer, or not about this */ }
+      try { if (from) { const { n, content } = await openReply(bytesOf(reply), own, from, { accountId: own.accountId, orderId: id }), says = readReply(content); heard = { n, reply: says && asOfHere(says, before.expiresAt, now()) } } } catch { /* it is not of that computer, or not about this */ }
     }
-    // Its words were only in the memory of a page that was closed.
-    if (heard?.reply && heard.n === before.replies && heard.reply.state === before.state && session.identity()?.device === device) said.set(id, heard.reply)
-    let isThere = false, raise: OrderReply | null = null
-    await become(device, id, order => {
+    const found: { isThere?: boolean; news?: OrderReply; known?: OrderReply } = {}
+    const after = await become(device, id, order => {
       const change = afterHearing(order, { state, ...(heard === undefined ? {} : { said: heard }) })
-      isThere = change === 'take back'
-      if (change === 'take back') return null
-      raise = change?.replies ? change.reply ?? null : null
-      return change
+      if (change === 'take back') { found.isThere = true; return null }
+      if (change?.replies && change.reply) found.news = change.reply
+      if (!change && heard?.reply && heard.n === order.replies && heard.reply.state === order.state) found.known = heard.reply
+      // It was cancelled there and that was not known: nobody looks for it any more.
+      return change ?? (state === 'cancelled' && order.isUnsure ? { state: order.state } : null)
     })
+    const { isThere, news: next, known } = found
     if (isThere) await takeBack(device, id)
-    if (raise) await keep.number(device, number => seqAfter(number, raise!))
+    if (next) await keep.number(device, number => seqAfter(number, next))
+    // Only the words were missing: they are never written down.
+    if (known && after && session.identity()?.device === device) said.set(id, { n: after.replies, reply: known })
   }
   /** Without the server, all that is known is that it is late for what had not left. Of one that carries orders no more, nothing else will come. */
   async function lapse(): Promise<void> {
@@ -291,7 +303,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     if (session.carries() !== 'now') return lapse()
     await flush(device)
     const mine = await keep.orders(device)
-    if (mine.some(isAwaited) || (mine.length && !isLooked)) {
+    if (mine.some(order => isAwaited(order) || isUnheard(order))) {
       for (let after: number | undefined; ;) {
         const page = await cloud.orders(session.credentials(), since, after), from = after ?? since
         for (const one of page.sent) await hear(device, one)
@@ -300,8 +312,9 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
         if (page.since <= from) throw new CloudUnreachable('the orders do not go on')
         after = page.since
       }
+      // The server does not have it any more: it is not asked for again.
+      for (const { id, replies } of mine.filter(isUnheard)) said.set(id, { n: replies, reply: null })
     }
-    isLooked = true
     for (const { id } of (await keep.orders(device)).filter(isOpen)) await become(device, id, order => overdue(order, now()))
     isHeard = true
     await news()
@@ -314,10 +327,10 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       if (!isItem(item)) throw badOrder()
       const thing = about.find(project, item)
       if (!thing) throw new No(404, 'not_there')
-      const recent = (order: KeptOrder): boolean => order.project === project && order.item === item && (isOpen(order) || now() - order.changedAt < TOLD_MS)
+      const recent = (order: KeptOrder): boolean => order.project === project && order.item === item && !isRead(order.kind) && (isOpen(order) || now() - order.changedAt < TOLD_MS)
       return { ...await about.about(thing, await beforeOf(thing)), orders: (await rows()).filter(recent).map(shown) }
     }
-    if (method === 'GET' && !act) return what ? { order: await one(what) } : { orders: (await rows()).slice(0, 50).map(shown) }
+    if (method === 'GET' && !act) return what ? { order: await one(what) } : { orders: (await rows()).filter(({ kind }) => !isRead(kind)).slice(0, 50).map(shown) }
     if (method === 'POST' && !what) return { order: await send(body) }
     if (method === 'POST' && act) return { order: await cancel(what!) }
     throw notHere()
@@ -328,7 +341,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     /** What the app asks of all this, by its call. */
     async answer(asked: string, query: URLSearchParams, body: unknown): Promise<Reply> {
       try { return { status: 200, json: await route(asked, query, body) } } catch (error) {
-        if (error instanceof No) return { status: error.status, json: { error: error.code, ...(error.detail ? { detail: error.detail } : {}) } }
+        if (error instanceof No) return { status: error.status, json: { error: error.code } }
         console.error('[cloud] what was asked about the orders failed:', error)
         return { status: 500, json: { error: 'internal' } }
       }
@@ -340,7 +353,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       return last.some(({ state }) => state === 'waiting' || state === 'running') ? AWAITED_MS : null
     },
     /** This phone is somebody else, or nobody. */
-    forget(): void { said = new Map(); offered = new Map(); told = null; since = 0; isLooked = false; isHeard = false; answeredAt = -Infinity; last = [] },
+    forget(): void { said = new Map(); offered = new Map(); told = null; since = 0; isHeard = false; answeredAt = -Infinity; last = [] },
   }
 }
 export type Orders = ReturnType<typeof createOrders>

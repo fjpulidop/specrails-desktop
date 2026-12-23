@@ -25,8 +25,6 @@ import { bytesOf } from './unseal'
 export const CONTRACT = 1
 /** The format of a profile whose key can change. A higher one is of a newer Specrails. */
 const NEWEST_FORMAT = FORMAT + 1
-/** What a frame of the app may be long: it asks, and sends nothing. */
-const LONGEST_FRAME = 256 * 1024
 
 export interface Options {
   server: string
@@ -270,7 +268,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       if (closed) return
       looks.used()
       let frame: unknown = null
-      try { frame = text.length <= LONGEST_FRAME ? JSON.parse(text) : null } catch { /* it is not one */ }
+      try { frame = JSON.parse(text) } catch { /* it is not one */ }
       if (isObject(frame)) void receive(frame)
     },
     async signOut() {

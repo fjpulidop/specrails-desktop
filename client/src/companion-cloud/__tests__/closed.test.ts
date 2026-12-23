@@ -63,7 +63,7 @@ describe('a door whose tools only read', () => {
     } } })
   })
 
-  it.each([['a frame that is not one', 'not json'], ['a list', '[]'], ['a type that nobody knows', '{"type":"other"}'], ['one that is too long', JSON.stringify({ type: 'rpc', id: 'long', method: 'GET', path: '/v1/capabilities', body: 'x'.repeat(300_000) })]])('takes no notice of %s', async (_what, frame) => {
+  it.each([['a frame that is not one', 'not json'], ['a list', '[]'], ['a type that nobody knows', '{"type":"other"}']])('takes no notice of %s', async (_what, frame) => {
     const before = phone.frames.length
     phone.door.send(frame)
     phone.door.send('{"type":"subscribe","topics":["inbox"],"projects":[]}')
@@ -71,6 +71,12 @@ describe('a door whose tools only read', () => {
     phone.door.send('{"type":"ping","t":7}')
     await vi.waitFor(() => expect(phone.frames).toHaveLength(before + 1))
     expect(phone.frames.at(-1)).toEqual({ type: 'pong', t: 7 })
+  })
+
+  it('answers whoever asks, however long what they ask is', async () => {
+    const text = 'x'.repeat(300_000)
+    expect(await phone.ask('POST', '/v1/orders', { to: STUDIO, project: ATLAS, item: `mission/${LOGIN_MISSION}`, kind: 'mission.send', seen: 'm2', text })).toMatchObject({ status: expect.any(Number), json: { error: expect.any(String) } })
+    expect(await phone.ask('GET', `/v1/${text}`)).toMatchObject({ status: 409, json: { error: { code: 'not_available' } } })
   })
 
   it('takes a body that is not one for an empty one', async () => {

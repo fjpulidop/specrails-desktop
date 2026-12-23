@@ -19,7 +19,7 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 - The orders have their own calls, answered here and not by a tool: `GET /v1/orders/about?project=&item=` (what can be asked of a Spec,
   a chain or a mission, of whom, and what was asked), `POST /v1/orders`, `GET /v1/orders`, `GET /v1/orders/<id>` and
   `POST /v1/orders/<id>/cancel`. Each time one moves there is a frame `cloud.order`. What can be asked is announced in
-  `features.orders`, and a refusal is `{ error }` with one word.
+  `features.orders`, and a refusal is `{ error }` with one word. A `check` only looks: it has its answer by its id and is in no list.
 - What this source does not know is answered 409 `not_available`, never empty, and is not in the capabilities. An
   answer that lacks a part says which one in `warnings` (`partial: …`). The app looks for the ones of `missing` in
   [door.ts](door.ts) by their words.
@@ -58,7 +58,8 @@ No tool changes anything from here.
   sealing again is no change, so the server does not tell it.
 - An order is only sealed to a computer whose letters were compared on this phone, with the key it had then. An answer counts only if
   it opens with that key, is about that very order and comes after what was known. The server alone can say little of an order: that it was not
-  taken in time, or that it was taken and nobody says anything.
+  taken in time, or that it was taken and nobody says anything. What a computer says in its own words is only in memory: each tab reads it from
+  the sealed answer, and `detail` never has a word of the server.
 - What is asked is what was offered and is still so, with the `seen` that was offered, and never which commands may run: a phone has not
   read them. One that asks twice for the same thing asks once.
 - An order is written down before it leaves, sealed once and with its number, which goes up in every tab. What was leaving when
