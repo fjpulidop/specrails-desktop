@@ -10,8 +10,10 @@ export interface MissionElsewhere {
   computerId: string
   /** Empty when that computer is not in the account any more, or nobody is signed in. */
   name: string
-  /** Its agent is working there since. */
+  /** Its agent is working there since, as that computer said last. */
   workingSince?: string
+  /** Beside it: that computer has not been seen for a while, so nobody can say that it still works. */
+  gone?: true
   /** It is being brought here: this computer asked for it, and the cloud has not taken note yet. The computer named is this one. */
   coming?: true
 }
@@ -19,6 +21,8 @@ export interface MissionHomes {
   /** Also under the identity this computer had before signing in again. */
   isHere(computerId: string): boolean
   nameOf(computerId: string): string
+  /** It has not been seen for a while, or is not in the account any more. */
+  isGone?(computerId: string): boolean
 }
 const NOBODY: MissionHomes = { isHere: () => false, nameOf: () => '' }
 let homes: MissionHomes | 'all-here' = NOBODY
@@ -32,7 +36,7 @@ export function bindMissionHomes(bound: MissionHomes | 'all-here' | null): void 
 export function missionElsewhere(row: { home_computer?: string | null; home_working_since?: string | null }): MissionElsewhere | undefined {
   const { home_computer: computerId, home_working_since: since } = row
   if (!computerId || homes === 'all-here') return undefined
-  return { computerId, name: homes.nameOf(computerId), ...(homes.isHere(computerId) ? { coming: true as const } : since ? { workingSince: since } : {}) }
+  return { computerId, name: homes.nameOf(computerId), ...(homes.isHere(computerId) ? { coming: true as const } : since ? { workingSince: since, ...(homes.isGone?.(computerId) ? { gone: true as const } : {}) } : {}) }
 }
 /**
  * `null`: this computer has it; one that is being taken stays so until `settleMissionHome`. It is not activity of the mission: its

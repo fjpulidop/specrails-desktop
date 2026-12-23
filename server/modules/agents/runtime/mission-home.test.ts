@@ -42,6 +42,16 @@ describe('which computer has a mission', () => {
     expect([setMissionHome(db, mission, null), elsewhere()?.coming]).toEqual([false, true])
     expect([settleMissionHome(db, mission), settleMissionHome(db, mission), elsewhere()]).toEqual([true, false, undefined])
   })
+  it('whose computer nobody sees says so beside what it was doing, and nothing of one that was not working', () => {
+    let gone = false
+    bindMissionHomes({ isHere: id => id === 'laptop', nameOf: () => 'Tower', isGone: () => gone })
+    setMissionHome(db, mission, 'tower', SINCE)
+    expect(elsewhere()).toEqual({ computerId: 'tower', name: 'Tower', workingSince: SINCE })
+    gone = true
+    expect(elsewhere()).toEqual({ computerId: 'tower', name: 'Tower', workingSince: SINCE, gone: true })
+    setMissionHome(db, mission, 'tower')
+    expect(elsewhere()).toEqual({ computerId: 'tower', name: 'Tower' })
+  })
   it('one in the trash is of nobody who asks for it, and still frees itself with the others', () => {
     setMissionHome(db, mission, 'tower')
     db.prepare('UPDATE agent_conversations SET deleted_at = ? WHERE id = ?').run(SINCE, mission)

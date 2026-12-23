@@ -20,6 +20,13 @@ describe('what a change of a Spec is worth telling the person', () => {
     expect(specAttention(summary({ state: 'stopped' }), summary({ state: 'stopped', stop: { rule: 'budget', reason: 'r', at: 't' } }), 'p1', 'Shop')).toBeNull()
   })
 
+  it('asks nothing of one that another computer builds, and tells that it is delivered', () => {
+    const tell = (next: SpecSummary) => specAttention(summary(), next, 'p1', 'Shop', true)
+    expect(tell(summary({ state: 'stopped', stop: { rule: 'budget', reason: 'r', at: 't' } }))).toBeNull()
+    expect(tell(summary({ amendments: { applied: 0, pending: 1 } }))).toBeNull()
+    expect(tell(summary({ state: 'delivered' }))).toMatchObject({ category: 'done' })
+  })
+
   it('tells a delivery only when a rail made it, and an amendment when one more waits for an answer', () => {
     expect(specAttention(summary(), summary({ state: 'delivered' }), 'p1', '')).toMatchObject({ category: 'done', title: 'Delivered', body: 'Export customers' })
     expect(specAttention(summary({ mode: 'live' }), summary({ state: 'delivered', mode: 'live' }), 'p1', 'Shop')).toBeNull()

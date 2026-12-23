@@ -71,6 +71,13 @@ export interface Computers {
   /** Empty when it is not in the account any more. */
   nameOf(computerId: string): string
 }
+/** The same, for the files of one project: what only the rounds know of it. Absent where there are none. */
+export interface ProjectComputers extends Computers {
+  /** This computer has the turn of that Spec, as it last heard. It reads what is stored and nothing of the files: they ask it while they are being read. */
+  hasTurn?(spec: number): boolean
+  /** This computer is about to go: it tells what it did, and that nothing goes on. */
+  isLeaving?(): boolean
+}
 /** One that this computer does not have, or not yet (`agents/runtime/mission-home.ts`). `coming`: it is being brought here, and what is published already says so. */
 export interface MissionAway { id: string; projectId: string | null; computerId: string; coming: boolean }
 /** Which computer has each mission, as this one knows it. */

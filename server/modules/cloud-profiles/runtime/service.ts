@@ -11,10 +11,10 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
-import { progressOn } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, prefixesOf, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectFiles } from '../ports'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
@@ -45,7 +45,7 @@ export interface CloudProfilesDeps {
     /** Every project of this computer, in a profile or not. */
     ids(): string[]
     /** The files of a project of this computer. Throws when it is not loaded. */
-    files(projectId: string, repositories: RepositoryPairs, computers: Computers): ProjectFiles
+    files(projectId: string, repositories: RepositoryPairs, computers: ProjectComputers): ProjectFiles
     /** Its main folder and its repositories' remotes, normalised. */
     describe(projectId: string): { name: string; repositories: Array<{ id: string; name: string; remote: string | null; primary: boolean }> } | null
     /** The project whose main folder this is, if any. */
@@ -115,6 +115,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return !last || session.copiedFrom().includes(last) ? [] : [...new Set([...list(FORMER), last])]
   }
   const isOurs = (deviceId: string): boolean => deviceId === session.deviceId() || formerly().includes(deviceId)
+  /** What it said last is not taken for what it does now. One that is not in the account any more, or that nobody has been asked about yet, is not seen either. */
+  function isGone(deviceId: string): boolean {
+    const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt
+    return !seen || at() - Date.parse(seen) > GONE_AFTER_MS
+  }
   /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
   function state(): CloudView['session'] { const { session: where } = session.view(); if (where !== 'out') noteWhoWeAre(); return where }
   const isIn = (): boolean => state() === 'in'
@@ -127,15 +132,17 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     notice: noteOnce,
     computerName: session.computerName,
     profileName: deps.profileName,
-    isGone: deviceId => { const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt; return !!seen && at() - Date.parse(seen) > GONE_AFTER_MS },
+    isGone,
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
-  const computers: Computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName }
+  const computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName, isGone } satisfies Computers & { isGone: typeof isGone }
+  /** The person is signing out: the last round says that nothing goes on here. */
+  let leaving = false
   function filesOf(projectId: string): ProjectFiles {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
       savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
-    }, computers)
+    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isLeaving: () => leaving })
     files.set(projectId, known)
     return known
   }
@@ -300,7 +307,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return store.profiles().flatMap(profile => store.claims(profile.id).flatMap(({ id, deviceId }) => {
       const place = parseDocumentName(store.nameOf(profile.id, id) ?? ''), projectId = place && store.project(place.cloudProjectId)?.projectId
       if (!projectId || !place.key || !deviceId) return []
-      const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), progress = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id))
+      const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), said = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id)), progress = said && isGone(deviceId) ? whatItDid(said) : said
       return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here, lastSeenAt: computer?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
     }))
   }
@@ -570,7 +577,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** A project was removed from this computer: the cloud and the other computers keep it. */
     projectGone(projectId: string): void {
       files.delete(projectId)
-      for (const project of store.projects()) if (!project.projectId || project.projectId === projectId) store.unapply(project.profileId, prefixesOf(project.id))
+      for (const project of store.projects()) if (!project.projectId || project.projectId === projectId) sync.gone(project)
       soon()
     },
     setActive(active: string): void {
@@ -591,8 +598,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     },
     signOut: (force: boolean): Promise<void> => once(`sign out ${force}`, async () => {
       // What is not up yet goes up first, when it can.
-      if (isIn() && !away) await run()
-      await session.signOut({ force })
+      try { if (isIn() && !away) { leaving = true; await run() } await session.signOut({ force }) } finally { leaving = false }
     }),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
     approve: (id: string, letters: string): Promise<void> => done(() => session.approve(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.letters))),

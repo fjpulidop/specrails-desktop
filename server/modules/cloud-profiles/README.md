@@ -123,10 +123,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   its conversation (`specProgress` of `harness`), and the part changes only when something happens: a turn starts or
   ends, the step of the plan moves, it waits, it delivers. It says since when its agent works, never for how long, so
   the clock publishes nothing. `index.ts` asks for a round when one of those happens, at most every 4 s for a project
-  (`paced`). Whoever loses the turn leaves its part as it was published; a part of somebody this computer was in
-  the account before is this computer's. The others read it through `SpecOwnership.told`, and the window through
-  `CloudView.builds`; the windows are told that one Spec changed, not the board. A computer that has not been seen
-  for `GONE_AFTER_MS` counts for what it did, not for what it was doing.
+  (`paced`). Whoever loses the turn leaves its part as it was published, and with the turn back it is its to tell again,
+  also before the Spec is started here; a part of somebody this computer was in the account before is this computer's.
+  Whether it has the turn is asked of what is stored (`hasTurn`), never of `ownership`, which reads the files. The others
+  read it through `SpecOwnership.told`, and the window through `CloudView.builds`; the windows are told that one Spec
+  changed, not the board.
+- **Whose work goes on.** A computer that has not been seen for `GONE_AFTER_MS`, that is not in the account any more, or
+  that nobody has been asked about yet since the app started counts for what it did, not for what it was doing (one
+  `isGone` for Specs, chains and missions). When each one was seen is told by the server's clock and compared with this
+  one's: the session corrects it by what the server says of this very computer, when they are over two minutes apart.
+- **A computer that stops taking part says so first**: what it did stays told, a rail of its own waits for a connection,
+  and none of its missions has an agent working. Signing out, the last round says it (`isLeaving`). In a project that
+  is not open here any more (left, or removed) what is stored is put so and goes up from there (`atRest`), also without a
+  connection at that moment. The turns stay with it: whoever goes on with it takes it over.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.

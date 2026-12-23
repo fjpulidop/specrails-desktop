@@ -3,6 +3,8 @@ import { RunStatePill } from '../../../components/ui/run-state/run-state-pill'
 import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
 import type { TicketStatus } from '../../../types'
+import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
+import { useSpecTurnElsewhere } from '../hooks/useBuiltElsewhere'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { specRunState, type SpecState, type SpecSummary } from '../lib/spec-record'
 
@@ -23,8 +25,10 @@ export function cardBoardStatus(status: TicketStatus, summary: Pick<SpecSummary,
 /** Where a card's Spec stands, as a state lamp with its words: a stopped one names the rule that stopped it. */
 export function SpecStateBadge({ ticketId, status, className }: { ticketId: number; status: TicketStatus; className?: string }) {
   const { t } = useTranslation('specPanel')
-  const summary = useSpecSummaries(getActiveProjectId()).get(ticketId)
+  const projectId = getActiveProjectId(), summary = useSpecSummaries(projectId).get(ticketId)
+  const seen = useLastSeen(useSpecTurnElsewhere(projectId, ticketId))
   const state = cardSpecState(status, summary)
   const label = state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : state === 'building' && summary?.mode === 'alone' ? t('board.onRail') : t(`state.${state}`)
-  return <RunStatePill state={specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
+  // It is lit only while the computer that builds it is seen.
+  return <RunStatePill state={state === 'building' && seen !== null ? 'queued' : specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
 }

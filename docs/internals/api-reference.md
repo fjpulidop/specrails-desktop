@@ -267,8 +267,8 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 
 ### Missions (`/api/agent`)
 
-A conversation carries `elsewhere: { computerId, name, workingSince?, coming? }` while another computer of the person has it
-(see [cloud profiles](#cloud-profiles-apicloud)). Everything that would say something in it or change how its agent works then answers
+A conversation carries `elsewhere: { computerId, name, workingSince?, gone?, coming? }` while another computer of the person has it
+(see [cloud profiles](#cloud-profiles-apicloud)); with `gone` that computer is not being seen, and `workingSince` is only what it said last. Everything that would say something in it or change how its agent works then answers
 `409 { error: 'mission-elsewhere', code, detail, details: [computer], coming? }`: every route below that is not a GET, except
 its title and star, archive, unarchive, branch, trash and restore.
 

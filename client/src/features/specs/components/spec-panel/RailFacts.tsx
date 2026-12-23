@@ -15,15 +15,16 @@ import { limitWords, logLine, stepWords, stopWords } from './spec-words'
 /**
  * `lineBelow`: the line of words takes a row of its own, under the numbers, where the row already holds a pill and would cut it short.
  * Elsewhere the numbers go under it, all together, before it is cut to nothing.
+ * `unseen`: nobody sees the computer that builds it, so only what it did is said.
  */
-export function RailFacts({ rail, lineBelow = false }: { rail: RailRow; lineBelow?: boolean }) {
+export function RailFacts({ rail, lineBelow = false, unseen = false }: { rail: RailRow; lineBelow?: boolean; unseen?: boolean }) {
   const { t } = useTranslation('specPanel')
   const stop = rail.stop ? stopWords(t, rail.stop) : null
   // While it is paused what it waits for says more than its step.
-  const line = stop ? `${stop.headline}. ${stop.detail}` : rail.step && !rail.standing.startsWith('paused') ? stepWords(t, rail.step) : rail.last ? `${logLine(t, rail.last)} · ${localizedRelativeTime(rail.last.at)}` : t('rails.notStarted')
+  const line = stop ? `${stop.headline}. ${stop.detail}` : rail.step && !unseen && !rail.standing.startsWith('paused') ? stepWords(t, rail.step) : rail.last ? `${logLine(t, rail.last)} · ${localizedRelativeTime(rail.last.at)}` : t('rails.notStarted')
   // What several computers did in it is told whole: its limits count only what the one that has it did, and its panel says that.
   const { workedMs, spentUsd } = rail.total ?? rail
-  const worked = formatElapsed(useWorkedMs(workedMs, !!rail.workingSince))
+  const worked = formatElapsed(useWorkedMs(workedMs, !unseen && !!rail.workingSince))
   return (
     <>
       <span className={cn('min-w-0 flex-1 truncate', lineBelow ? 'order-last basis-full' : 'basis-24')} title={line} data-testid="spec-rail-line">{line}</span>

@@ -788,8 +788,27 @@ describe('how a Spec goes on each computer', () => {
     expect(partsOf(a, known)).toEqual({ bea: theirs, ana: now })
     workspaceOf(a, 1, { left: true })
     expect(partsOf(a, known)).toEqual(known.progress)
-    a.progress = () => null; workspaceOf(a, 1)
+  })
+  it('is told again by the one that has the turn back, before it starts it, and that is seen in the fingerprint', () => {
+    const a = building('ana'), known = { progress: { bea: theirs, ana: { ...now, turns: 0 } } }, computers = a.who()
+    let turn = false
+    a.who = () => ({ ...computers, hasTurn: spec => turn && spec === 1 })
+    workspaceOf(a, 1, { left: true })
+    const lost = a.files.fingerprint()
     expect(partsOf(a, known)).toEqual(known.progress)
+    turn = true
+    const back = a.files.fingerprint()
+    expect([partsOf(a, known), back === lost, a.files.fingerprint() === back]).toEqual([{ bea: theirs, ana: now }, false, true])
+  })
+  it('is only what it did once nothing is known of its conversation, or while this computer is leaving', () => {
+    const a = building('ana'), did = { workedMs: 60_000, spentUsd: 1, turns: 1 }, known = { progress: { bea: theirs, ana: now } }, computers = a.who()
+    workspaceOf(a, 1); const before = a.files.fingerprint()
+    a.progress = () => null
+    const unknown = a.files.fingerprint()
+    expect([partsOf(a, known), partsOf(a), unknown === before, a.files.fingerprint() === unknown]).toEqual([{ bea: theirs, ana: did }, undefined, false, true])
+    a.progress = () => now; a.who = () => ({ ...computers, isLeaving: () => true })
+    // Its rail is not over: the others see that it waits for this computer.
+    expect(partsOf(a, known)).toEqual({ bea: theirs, ana: { ...did, held: 'network' } })
   })
   it('has one part of this computer, whoever it was before signing in again', () => {
     const a = building('ana'); workspaceOf(a, 1)

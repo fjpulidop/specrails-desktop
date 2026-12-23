@@ -418,7 +418,7 @@ tokens.
   in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
   `earlier-work-elsewhere`), each with its next call.
 - **A mission that another computer has** carries `elsewhere` (`computer`, `workingSince`, `coming`) in `missions` list, get and
-  search. Its state has the hold `elsewhere` and the offer `continue_here` (`projects(profiles)`, op `continue_mission`), and none
+  search; `workingSince` only while that computer is being seen. Its state has the hold `elsewhere` and the offer `continue_here` (`projects(profiles)`, op `continue_mission`), and none
   of its cards waits here. Everything that would write in it is refused with `mission-elsewhere`, worded in
   `core/ownership-refusals.ts` with that op as its next call (op `sync` while it is on its way). The journal of an
   external client goes on in its log mission. The op is the person's: the agent of a mission cannot run it.

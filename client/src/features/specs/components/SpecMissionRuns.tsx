@@ -13,6 +13,7 @@
 //                 watches its checks.
 //   the mission is on another computer → calm, with that computer's mark: it runs
 //                 and waits for the person there, not here.
+//   another computer builds the Spec or the chain → calm too: it is decided there.
 // The panel is the Spec panel itself: person and agent look at the same record.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -25,7 +26,10 @@ import type { MissionConversationMode, MissionConversationRef, MissionConversati
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
 import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
-import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
+import { useCloud } from '../../cloud-profiles/hooks/useCloud'
+import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
+import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
+import { useChainBuiltElsewhere, useSpecBuiltElsewhere, useSpecTurnElsewhere } from '../hooks/useBuiltElsewhere'
 import { useConversationPlan } from '../hooks/useSpecChains'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
@@ -44,21 +48,22 @@ const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: 
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held
  * together by a chain. While it is a plan the panel is where each step is corrected and
- * saved; once launched it says how far the chain is.
+ * saved; once launched it says how far the chain is. `there`: another computer builds it, and when that one was last seen.
+ * `asksThere`: what the chain waits for is decided on another computer.
  */
-function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string): MissionLiveRun {
+function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, there: { mark: string; seen: string | null } | null, asksThere: boolean): MissionLiveRun {
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const draft = chain.state === 'draft'
-  const waits = chainNeedsPerson(chain)
+  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined
-  const tone: MissionLiveRunTone = waits ? 'decision' : chain.standing === 'working' || chain.standing === 'checks' ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const tone: MissionLiveRunTone = there ? 'info' : waits ? 'decision' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     tone,
-    state: draft && unsaved > 0 ? 'review' : chainRunState(chain.standing),
-    working: chain.standing === 'working',
-    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${t(`chain.standing.${chain.standing}`)}`}</span>,
+    state: draft && unsaved > 0 ? 'review' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
+    working: chain.standing === 'working' && (!there || there.seen === null),
+    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
     meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total }) : draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, and whenever the chain waits for the person.
@@ -97,6 +102,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const built = useSpecBuiltElsewhere(spec ? projectId : null, spec?.id ?? 0), seen = useLastSeen(built)
   const { t: tc } = useTranslation('cloudProfiles')
   const plan = useConversationPlan(projectId, conversationId)
+  // The same of its chain, which may also wait for a Spec that another computer has by itself.
+  const planBuilt = useChainBuiltElsewhere(projectId ?? '', plan?.id ?? ''), planSeen = useLastSeen(planBuilt)
+  const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0) !== null
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
   // Another computer has the mission: it is only read here.
@@ -105,7 +113,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   return useMemo((): readonly MissionLiveRun[] => {
     // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
     if (plan && plan.state !== 'done' && projectId && conversationId) {
-      const run = planRun(t, plan, projectId, conversationId)
+      const run = planRun(t, plan, projectId, conversationId, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen }, !!planBuilt || waitsThere)
       return [place ? { ...run, ...CALM, meta: <><MissionElsewhereMark place={place} />{run.meta}</> } : run]
     }
     if (!spec || !projectId) return []
@@ -118,8 +126,8 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const watching = summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
     const tone: MissionLiveRunTone = built ? 'info' : tasks.length ? 'decision' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind]
-      : seen && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
-    const working = (building || watching) && !seen && ((streaming && !built) || known?.usage?.turnLive === true || known?.delivering === true)
+      : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
+    const working = (building || watching) && seen === null && ((streaming && !built) || known?.usage?.turnLive === true || known?.delivering === true)
     return [{
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
@@ -135,7 +143,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
       ...(place ? { ...CALM, meta: <><MissionElsewhereMark place={place} />{meta(t, summary, known, buildable)}</> } : {}),
     }]
-  }, [spec, standing, built, seen, plan, projectId, conversationId, streaming, place, buildable, t, tc])
+  }, [spec, standing, built, seen, plan, planBuilt, planSeen, waitsThere, projectId, conversationId, streaming, place, buildable, t, tc])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */
@@ -149,9 +157,10 @@ export function useSpecConversationMode(conversationId: string | null, projectId
   return useMemo(() => branch ? { attributes: { 'data-spec-build': 'true' }, gitBranch: { branch, label: t('strip.branchLabel') }, interruptWhileBusy: true } : null, [branch, t])
 }
 
-/** Conversations whose Spec waits for the person (the mission list's attention dot), in every project whose Specs are known. */
+const buildsOf = (cloud: CloudView): BuildView[] => cloud.builds
+/** Conversations whose Spec waits for the person here (the mission list's attention dot), in every project whose Specs are known. */
 export function useSpecRunAttention(conversations: readonly MissionConversationRef[]): ReadonlyMap<string, ReadonlySet<string>> {
-  const version = useSyncExternalStore(specSummariesStore.subscribeAll, specSummariesStore.version)
+  const version = useSyncExternalStore(specSummariesStore.subscribeAll, specSummariesStore.version), builds = useCloud(buildsOf)
   const projects = useMemo(() => [...new Set(conversations.map((conversation) => conversation.pinned_project_id).filter((id): id is string => !!id))].sort().join('\n'), [conversations])
   useEffect(() => { for (const projectId of projects.split('\n').filter(Boolean)) void specSummariesStore.ensure(projectId) }, [projects])
   return useMemo(() => {
@@ -159,12 +168,12 @@ export function useSpecRunAttention(conversations: readonly MissionConversationR
     const listed = new Set(conversations.map((conversation) => conversation.id))
     for (const projectId of projects.split('\n').filter(Boolean)) {
       for (const summary of specSummariesStore.read(projectId).values()) {
-        if (summary.conversationId && listed.has(summary.conversationId) && summaryNeedsPerson(summary)) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
+        if (summary.conversationId && listed.has(summary.conversationId) && summaryNeedsPerson(summary) && !builtElsewhere({ builds }, projectId, { spec: summary.id })) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
       }
     }
     return waiting
     // `version` moves whenever any summary does.
-  }, [conversations, projects, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conversations, projects, version, builds]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export const SPEC_MISSION_EXTENSIONS: MissionExtensions = Object.freeze({

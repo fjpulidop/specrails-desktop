@@ -35,6 +35,9 @@ every item is projected from state other capabilities already persist, one proje
   stopped (`mission_network_wait:<id>` in mode `manual`), action `open-mission`
   with a `network-wait` card. Archived and deleted missions never count.
 
+What another computer builds, a Spec or a chain, is decided there and is no item here. Who builds it is asked
+only of what would be listed (`ownership.elsewhere`).
+
 ## Invariants
 
 - Project isolation: a source is bound to ONE project's state and the collector drops

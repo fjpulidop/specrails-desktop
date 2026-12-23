@@ -151,6 +151,10 @@ describe('AgentModeSpecsPane', () => {
     expect(specRowTone('delivered', { state: 'delivered', ...quiet })).toBeNull()
     expect(specRowTone('closed', undefined)).toBeNull()
     expect(specRowTone('building', { state: 'building', ...quiet })).toBe('working')
+    // Another computer builds it: it works while that one is seen, and what it asks is asked there.
+    expect(specRowTone('building', { state: 'building', ...quiet }, { seen: null })).toBe('working')
+    expect(specRowTone('building', { state: 'building', ...quiet }, { seen: '1 hour ago' })).toBeNull()
+    expect(specRowTone('stopped', { state: 'stopped', ...quiet }, { seen: null })).toBeNull()
     expect(specRowTone('stopped', { state: 'stopped', ...quiet })).toBe('blocked')
     expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 2 } })).toBe('needs-input')
   })

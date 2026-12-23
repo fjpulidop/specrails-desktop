@@ -227,13 +227,13 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
 }
 
-interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string }
+interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null }
 /** A mission, and the computer that has it when it is not this one. */
 async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMission> {
-  await signedIn(ctx)
+  const { computers } = await signedIn(ctx)
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
-  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer') }
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -550,8 +550,9 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said('take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
   }
   if (op === 'continue_mission') {
-    const { id, ref, title, there, computer } = await missionNamed(ctx, args), since = there?.workingSince
-    const working = since ? t('cloud.effect.mission_working', { since: minute(since)! }) : ''
+    const { id, ref, title, there, computer, lastSeenAt } = await missionNamed(ctx, args), since = there?.workingSince
+    // Of one that is not seen nobody knows whether its agent still works: it is asked all the same, with when it was last seen.
+    const working = there?.gone ? goneSince(ctx, lastSeenAt).gone ?? '' : since ? t('cloud.effect.mission_working', { since: minute(since)! }) : ''
     // A message more there does not void the yes; that its agent started to work, or that a third computer has it, does.
     return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since], [ref]), ...(since ? {} : { nothingToAsk: true as const }) }
   }

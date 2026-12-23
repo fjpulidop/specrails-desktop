@@ -19,7 +19,7 @@ import { setMissionHome } from '../../agents/runtime/mission-home'
 import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mission-plan'
 import { documentName, type Json, type JsonObject, type LocalName, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { Computers, DocumentSource, SharedNames } from '../ports'
+import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { isObject } from './kept-values'
 import { lastActivity } from './mission-space'
 import { eachText } from './portable'
@@ -28,7 +28,7 @@ export interface MissionFilesDeps {
   /** The app's own database. */
   db: DbInstance
   projectId: string
-  computers: Computers
+  computers: ProjectComputers
   names: SharedNames
   /** Since when its agent is working here (ISO), or null. */
   working(conversationId: string): string | null
@@ -84,6 +84,8 @@ export function missionDeletedForGood(db: DbInstance, conversationId: string): v
 
 export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const { db, projectId, computers, names, working } = deps
+  /** The same, as the others are told it. */
+  const toldWorking = (id: string): string | null => computers.isLeaving?.() ? null : working(id)
   const now = deps.now ?? Date.now
   const ROW = 'id, title, provider, model, reasoning_effort AS effort, origin, origin_client AS client, archived_at AS archived, favorited_at AS favorited, deleted_at AS deleted, pinned_project_id AS project, home_computer AS home, home_working_since AS since, created_at AS created, updated_at AS updated'
   const oneRow = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE id = ?`), projectRows = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE pinned_project_id = ? ORDER BY updated_at DESC, id`)
@@ -168,7 +170,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     return runs ? { workedMs: worked, spentUsd: spent === null ? null : Math.round(spent * 1e6) / 1e6, turns } : undefined
   }
   function leaving(row: Row, before: MissionDocument | undefined, here: string): MissionDocument {
-    const elsewhere = isElsewhere(row), since = elsewhere ? row.since : working(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
+    const elsewhere = isElsewhere(row), since = elsewhere ? row.since : toldWorking(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
     // Each computer tells its own part. What this one told under another identity is in what it tells now.
     const mine = usedHere(row.id) ?? before?.usage?.[here], usage = { ...Object.fromEntries(Object.entries(before?.usage ?? {}).filter(([id]) => !computers.isHere(id))), ...(mine ? { [here]: mine } : {}) }
     return {
@@ -303,7 +305,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const minuteOf = (since: string): number => Math.floor((now() - Date.parse(since)) / WORKING_EVERY_MS) || 0
   /** Its agent is working, that is known there, and something of this minute has gone up already. */
   function isHeld(id: string, there: string | undefined, before: () => Json | undefined): boolean {
-    const since = working(id)
+    const since = toldWorking(id)
     if (!since) { live.delete(id); return false }
     const minute = minuteOf(since), told = live.get(id)
     if (told?.since === since && told.minute === minute) return told.there !== there && asDocument(before())?.workingSince === since
@@ -335,7 +337,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       const ids = new Set([...all.keys(), ...[...versionsThere?.keys() ?? []].filter(local => local.startsWith('mission/')).map(idOf)])
       for (const id of settled.keys()) if (!ids.has(id)) { settled.delete(id); live.delete(id) }
       for (const id of ids) {
-        const local = nameOf(id), standing = `${here}|${working(id) ?? ''}|${all.get(id) ?? ''}`, version = versionsThere?.get(local), before = settled.get(id)
+        const local = nameOf(id), standing = `${here}|${toldWorking(id) ?? ''}|${all.get(id) ?? ''}`, version = versionsThere?.get(local), before = settled.get(id)
         // Without the versions of what the cloud has, whoever asks compares by itself.
         if (versionsThere && before?.here === standing && before.there === version) continue
         if (versionsThere && isHeld(id, version, () => there(local))) continue
@@ -352,7 +354,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     write(local, content) { if (content === null) remove(idOf(local)); else enter(idOf(local), content as unknown as MissionDocument) },
     fingerprint() {
       const here = computers.here()
-      return here ? [here, ...[...versions()].map(([id, version]) => { const since = working(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
+      return here ? [here, ...[...versions()].map(([id, version]) => { const since = toldWorking(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
     },
   }
 }

@@ -44,7 +44,7 @@ function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView 
         </span>
         <span className={cn('flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground', elsewhere ? 'items-center' : 'items-baseline')}>
           {elsewhere && <BuiltElsewhereMark build={elsewhere} short={known} className="max-w-none flex-1 basis-20" />}
-          {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
+          {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} unseen={seen !== null} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
         </span>
       </button>
     </li>

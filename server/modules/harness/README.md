@@ -130,7 +130,9 @@ every question it is asked answers yes at once.
   limits of a Spec count the first: whoever goes on with it on another computer has the
   whole limit again.
 - How it goes on another computer is what that one says (`SpecOwnership.told`), and never
-  what is known here of a conversation, a delivery or a spending limit of this one.
+  what is known here of a conversation, a delivery or a spending limit of this one. One
+  whose computer is not being seen waits for the connection (`railStandingThere`): it
+  neither works nor follows its pull request.
 
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 

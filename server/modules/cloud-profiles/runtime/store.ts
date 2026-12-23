@@ -187,6 +187,8 @@ export function createCloudStore(db: DbInstance) {
     /** How many records the missions of a profile are, deleted ones too, and how long what they say is, before it is sealed. */
     missionsThere: (profileId: string): { records: number; length: number } => db.prepare("SELECT COUNT(*) AS records, COALESCE(SUM(octet_length(content)), 0) AS length FROM cloud_documents WHERE profile_id = ? AND name LIKE 'mission/%'").get(profileId) as { records: number; length: number },
     freshDocuments: (profileId: string): Array<{ recordId: string; changedAt: number }> => (db.prepare('SELECT record_id, changed_at FROM cloud_documents WHERE profile_id = ? AND fresh = 1').all(profileId) as Array<{ record_id: string; changed_at: number }>).map(row => ({ recordId: row.record_id, changedAt: row.changed_at })),
+    /** The missions whose name starts so that say that an agent is working in them. */
+    workingMissions: (profileId: string, prefix: string): StoredDocument[] => (db.prepare("SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? AND json_extract(content, '$.workingSince') IS NOT NULL").all(profileId, prefix.length, prefix) as DocumentRow[]).map(asDocument),
     owedDocuments: (profileId: string): StoredDocument[] => (db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND owed = 1 ORDER BY name').all(profileId) as DocumentRow[]).map(asDocument),
     /** The ones of a project that name one of its Specs by its number. */
     documentsNaming: (profileId: string, prefix: string, spec: number): StoredDocument[] => (db.prepare(`SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? AND applied = 1 AND content <> 'null' AND (
