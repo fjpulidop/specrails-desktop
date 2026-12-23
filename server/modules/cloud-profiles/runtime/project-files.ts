@@ -87,7 +87,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const sources = deps.sources?.({ sharedOf: id => sharedOf(id), localOf: id => localOf(id), portable: text => portable(text) }) ?? []
   const sourceOf = (kind: string): DocumentSource | undefined => sources.find(({ kinds }) => (kinds as readonly string[]).includes(kind))
   const trashPath = trashPathFor(ticketStorePath)
-  const env = { projectHome, ticketStorePath, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as BuildEnv
+  const commands = createProjectCommands({ db, project: deps.project, projectHome })
+  const env = { projectHome, ticketStorePath, commands, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as Partial<BuildEnv> as BuildEnv
   const renaming = createProjectRename(deps)
 
   // ── Reading each file once ───────────────────────────────────────────────────────────────
@@ -197,7 +198,6 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     settle(known)
   }
 
-  const commands = createProjectCommands({ db, project: deps.project, projectHome })
   const configuration = createProjectConfiguration({
     ...deps, commands, sharedOf, localOf, portable: (text, from) => portable(text, from),
     instructionsChanged: () => deps.broadcast({ type: 'project.agent_instructions_changed' }),

@@ -511,10 +511,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   let linking: Promise<unknown> = Promise.resolve()
   /** Which project is which is decided by one action at a time. */
   function inTurn<T>(work: () => Promise<T>): Promise<T> { const mine = linking.then(work, work); linking = mine.catch(() => undefined); return mine }
-  /** A project of this computer becomes one that is already in the cloud. */
-  async function link(id: string, projectId: string): Promise<void> {
+  /** A project of this computer becomes one that is already in the cloud. `accepts`: the person asked to open that one, and with it what it runs. */
+  async function link(id: string, projectId: string, accepts: boolean): Promise<void> {
     if (store.projectOf(projectId) || store.project(id)?.projectId) throw new CloudError('already_shared')
-    try { await orLater(sync.open(id, projectId), () => store.projectOf(projectId)?.id === id) }
+    try { await orLater(sync.open(id, projectId, accepts), () => store.projectOf(projectId)?.id === id) }
     catch (error) { throw error instanceof NumbersTaken ? new CloudError('numbers_taken', error.message) : error instanceof ProjectGone ? new CloudError('not_found') : error }
   }
   /** The same for two computers that put their copy of a project in the same profile at once: it is one. One that was taken out of the cloud leaves its id used. */
@@ -568,7 +568,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       sameRepository(meta, mainOf(local.repositories)?.remote)
       projectId = from.projectId
     } else projectId = 'path' in from ? await addFolder(meta, from.path, from.others ?? [], quiet) : await cloneInto(meta, from.destination, from.others ?? [], quiet)
-    await inTurn(() => link(id, projectId))
+    await inTurn(() => link(id, projectId, true))
     return projectId
   }, JSON.stringify(from))
   /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
@@ -704,7 +704,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         if (store.projectOf(projectId)) throw new CloudError('already_shared')
         const unopened = store.projects().filter(project => project.profileId === profileId && !project.projectId).map(toOpen), here = locals()
         const twin = unopened.find(project => twinOf(project, here, unopened)?.projectId === projectId)
-        if (twin) { await link(twin.id, projectId); return twin.id }
+        if (twin) { await link(twin.id, projectId, false); return twin.id }
         const id = newId(profileId, mainOf(local.repositories)?.remote, local.name)
         store.saveProject({ id, profileId, projectId, adopt: true })
         return id

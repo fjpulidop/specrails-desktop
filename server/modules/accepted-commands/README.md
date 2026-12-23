@@ -17,7 +17,7 @@ them. What was written elsewhere runs here once the person has accepted it here.
   limit are not in it. The values of variables are not either, since they do not travel, but for those a phone writes.
 - **What is accepted by itself**: what the person writes on this computer, or the agent that builds here registers as a
   proof; all that was here the first time anybody asks (`ready`, also before anything enters from the cloud); what a project
-  has when it is opened from the cloud.
+  has when the person opens it from the cloud. Sharing one of this computer that turns out to be there already accepts nothing.
 - **What the person accepts**: the checks that wait, in the settings of the project, all of the list that is shown
   (`acceptWaiting` takes the id of that very list, so one that has just changed is not accepted unread); and the commands
   that a launch would use, in its dialog ([launch-commands.ts](../harness/runtime/launch-commands.ts)).
@@ -26,8 +26,8 @@ them. What was written elsewhere runs here once the person has accepted it here.
   other computers. So nobody puts back an older list for not having accepted the newer one. A list that brings
   nothing to accept (one that only takes a check away) is used at once.
 - **A proof that is not accepted** does not run, neither in a verification nor in what is measured before the work starts,
-  and its criterion is not proved. The delivery says so (`notAccepted` in its gap), and the agent that builds here
-  can register its own.
+  and its criterion counts as unproven here (`unprovenCriteria`), wherever that is said. The delivery says why (`notAccepted`
+  in its gap), and the agent that builds here can register its own.
 - **A phone never accepts.** What it writes waits as if it came from another computer.
 
 `commandHashes({ settings, specs })` lists what building some Specs would run, from their documents as they travel, and

@@ -14,7 +14,7 @@ import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 
 interface Computer { on: TestComputer; disk: Disk; commands: ProjectCommands; runs(): string[]; shows(): string[]; write(...checks: string[][]): void }
 const realHome = process.env.SPECRAILS_REGISTRY_HOME
-let scratch: string, server: FakeCloud, ana: Computer, bea: Computer, all: Computer[], cloudId: string
+let scratch: string, server: FakeCloud, ana: Computer, bea: Computer, all: Computer[], cloudId: string, profile: string
 
 const said = (checks: ProjectChecks): string[] => [...checks.verification, ...(checks.setup ?? [])].map(({ command, args }) => [command, ...args].join(' '))
 function computer(name: string, repositories?: Parameters<typeof disk>[2]): Computer {
@@ -37,7 +37,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined)
   scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'commands-elsewhere-')); server = startFakeCloud(); all = []; ana = computer('ana')
   ana.disk.ticket(1); writeSpecRecord(ana.disk.projectHome, record(1)); ana.write(['npm', 'test'])
-  await ana.on.signIn(); cloudId = await ana.on.cloud.share('shop', await ana.on.cloud.createProfile('Work'))
+  await ana.on.signIn(); profile = await ana.on.cloud.createProfile('Work'); cloudId = await ana.on.cloud.share('shop', profile)
   bea = computer('bea'); await comesIn(bea); await everybody()
 })
 afterEach(() => { for (const { on } of all) on.cloud.stop(); vi.restoreAllMocks(); if (realHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME; else process.env.SPECRAILS_REGISTRY_HOME = realHome; fs.rmSync(scratch, { recursive: true, force: true }) })
@@ -51,6 +51,15 @@ describe('the checks of a project', () => {
     expect(bea.commands.waiting()).toMatchObject({ from: { computer: 'ana' } })
     // Its windows are told, so that the person sees it.
     expect(bea.disk.changed.at(-1)).toEqual(['checks'])
+  })
+
+  it('wait too when the person only shares their own copy of a project that was already there', async () => {
+    const eva = computer('eva')
+    eva.write(['npm', 'run', 'eva'])
+    await eva.on.signIn(); await letIn(ana.on, eva.on)
+    expect(await eva.on.cloud.share('shop', profile)).toBe(cloudId)
+    await everybody()
+    expect([eva.runs(), eva.shows(), eva.commands.waiting()?.from]).toEqual([['npm run eva'], ['npm test'], { computer: 'ana' }])
   })
 
   it('go round three computers, one with an older version, without anybody putting back their own', async () => {

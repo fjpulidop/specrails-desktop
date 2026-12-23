@@ -173,14 +173,14 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   rest of its profile, and the other profiles, go on.
 - **A document that is not what it says it is** (a list that is not a list, a branch that Git would take for an option, no end)
   is not used: that it opens only says that a computer of the account sealed it. None of it is written down, the person is told once
-  (`unusable`, one notice for each computer and project, which grows), and the rest goes on. What this computer and the cloud had in
+  (`unusable`, one notice for each computer and project, which grows up to a hundred names), and the rest goes on. What this computer and the cloud had in
   common goes on being that over the new revision, so it is not published over it by itself, what is changed here is, and a
   later good one enters as always. Of a Spec, a chain or a mission that was never here, its number is taken. Fields, kinds and
   labels that are not known are fine: they are of a newer version. A new field on which something is decided goes in
   [shapes.ts](domain/shapes.ts) too, accepting what is already in the cloud.
 - **Commands** of a project (its checks, and the proofs of its Specs) run on the computer. The ones there are when a project is
-  opened from the cloud are accepted with it; what another computer writes later
-  [waits to be accepted here](../accepted-commands/README.md), and goes on travelling as it was written.
+  opened from the cloud are accepted with it; what another computer writes later, or had there when this one shared its own
+  copy, [waits to be accepted here](../accepted-commands/README.md), and goes on travelling as it was written.
 - **What the person asks** is done when it is written down here: sharing answers done and the rounds
   take the rest, which the view says is pending. The same action asked twice at once is one; one that says
   something else (another profile, another folder) waits for it. Something that was already done, here or on

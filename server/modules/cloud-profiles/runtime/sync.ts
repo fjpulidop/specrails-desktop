@@ -408,8 +408,8 @@ export function createCloudSync(deps: SyncDeps) {
     /** Runs `work` when no round of the profile is running. */
     alone: <T>(profileId: string, work: () => Promise<T> | T): Promise<T> => inOrder(profileId, async () => work()),
 
-    /** A project of this computer becomes one that was already in the cloud: everything the cloud has of it is merged into its files. */
-    async open(cloudProjectId: string, projectId: string): Promise<SyncStatus> {
+    /** A project of this computer becomes one that was already in the cloud: everything the cloud has of it is merged into its files. `accepts`: the person asked to open it, and with it what it runs. */
+    async open(cloudProjectId: string, projectId: string, accepts: boolean): Promise<SyncStatus> {
       const profileId = store.project(cloudProjectId)?.profileId
       if (!profileId) throw new ProjectGone()
       return inOrder(profileId, async () => {
@@ -431,7 +431,7 @@ export function createCloudSync(deps: SyncDeps) {
           })
           if (taken.length) throw new NumbersTaken(taken)
           // Opening it is accepting what it runs, as it is now: what another computer writes in it later waits to be accepted here.
-          source.acceptCommands(new Map(store.documents(profileId, documentName(cloudProjectId, '')).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place && content !== null ? [[place.local, content] as const] : [] })))
+          if (accepts) source.acceptCommands(new Map(store.documents(profileId, documentName(cloudProjectId, '')).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place && content !== null ? [[place.local, content] as const] : [] })))
         } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }
         return settle(profileId)
       })
