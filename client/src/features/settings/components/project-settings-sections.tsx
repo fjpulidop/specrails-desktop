@@ -1,5 +1,7 @@
-import type { ComponentType } from 'react'
+import { useRef, useState, type ComponentType } from 'react'
 import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, ScrollText, type LucideIcon } from 'lucide-react'
+import { useDesktop } from '../../../hooks/useDesktop'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
 import { SettingAnchor } from './SettingAnchor'
 import { ProjectSubagentsSection } from './SubagentsSettingsSection'
 import { ProjectSessionRenewalSection } from './SessionRenewalSettingsSection'
@@ -76,8 +78,35 @@ export const PROJECT_PANE_ANCHORS: ReadonlyMap<ComponentType, string> = new Map<
   [RecentlyDeletedSection, 'recentlyDeleted'],
 ])
 
-/** A pane wrapped in its ⌘K anchor. */
+/** What of `project.settings_changed` each pane shows. The instructions have a message of their own. */
+const PANE_SETTINGS: ReadonlyMap<ComponentType, readonly string[]> = new Map<ComponentType, readonly string[]>([
+  [ProjectRepositoriesSection, ['repositories']],
+  [AgentRuntimeSettingsSection, ['checks']],
+  [ProjectSubagentsSection, ['allowSubagents', 'subagentRuntime']],
+  [ProjectSessionRenewalSection, ['sessionRenewal']],
+  [ProjectIntegrationBranchSection, ['integrationBranch']],
+  [ProjectWorktreeEnvSection, ['worktreeEnvPassthrough']],
+  [ProjectEnvFilesSection, ['worktreeEnvFiles']],
+  [ProjectAgentEnvModeSection, ['agentEnvMode']],
+  [ProjectBudgetSection, ['budgets']],
+  [ProjectAgentAuditSection, ['agentAuditRetentionDays']],
+  [ProjectSpecRulesSection, ['rules']],
+  [ProjectTerminalSection, ['terminal']],
+])
+
+/**
+ * A pane wrapped in its ⌘K anchor. What changes on another computer of the person while it is open
+ * is read again, unless they have already used the pane: what they are writing is never replaced.
+ */
 export function ProjectSettingsPane({ Pane }: { Pane: ComponentType }) {
   const anchor = PROJECT_PANE_ANCHORS.get(Pane)
-  return anchor ? <SettingAnchor id={anchor}><Pane /></SettingAnchor> : <Pane />
+  const { activeProjectId } = useDesktop()
+  const [reading, setReading] = useState(0)
+  /** The project it was used for. */
+  const usedIn = useRef<string | null>(null)
+  useDesktopMessage('project.settings_changed', ({ projectId, keys }) => {
+    if (projectId === activeProjectId && usedIn.current !== activeProjectId && Array.isArray(keys) && PANE_SETTINGS.get(Pane)?.some((key) => keys.includes(key))) setReading((times) => times + 1)
+  })
+  const markUsed = (): void => { usedIn.current = activeProjectId }
+  return anchor ? <SettingAnchor id={anchor} onClickCapture={markUsed} onFocusCapture={markUsed}><Pane key={reading} /></SettingAnchor> : <Pane />
 }

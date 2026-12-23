@@ -10,6 +10,7 @@ vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewM
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './deliver-service'
 import { HarnessFailure } from './harness-failure'
@@ -264,5 +265,77 @@ describe('delivering a Spec', () => {
     expect(undone.record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'Wrong branch.' } })
     expect(undone.record.delivery).toBeUndefined()
     await expect(takeBackDelivery(env, id, 'again', close)).rejects.toMatchObject({ code: 'invalid-state' })
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership() })
+  const traced = (): DeliverDeps => {
+    const plain = deps()
+    return { ...plain, commit: vi.fn(async () => { ownership.asked.push('commit'); return { committed: true, clean: true, dirty: [] } }), publish: vi.fn(async () => { ownership.asked.push('push'); return { state: 'pr-created' as const, prUrl: 'https://example.test/pr/1' } }), keepSummary: () => { ownership.asked.push('summary') } }
+  }
+
+  it('makes sure the Spec is still this computer\'s right before anything leaves it, and tells the others once it is out', async () => {
+    const id = building()
+    env.ownership = ownership
+    expect(await deliver(env, id, traced())).toMatchObject({ delivered: true })
+    // Asked again once it is committed: its hooks may have taken minutes.
+    expect(ownership.asked).toEqual([`confirm #${id}`, 'commit', `confirm #${id}`, 'push', 'summary', 'publish'])
+  })
+
+  it('pushes nothing more once another computer takes it in the middle of a long delivery', async () => {
+    const id = building(), d = traced()
+    const checkouts = ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' }))
+    writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
+    env.ownership = ownership
+    d.commit = vi.fn(async checkout => { if (checkout.id === 'api') ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }; return { committed: true, clean: true, dirty: [] } })
+    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    expect((d.publish as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].id)).toEqual(['app'])
+    expect(loadSpec(env, id).record.state).toBe('building')
+  })
+
+  it('commits and pushes nothing when it was taken over meanwhile', async () => {
+    const id = building(), d = traced()
+    env.ownership = ownership
+    ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
+    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    expect(d.commit).not.toHaveBeenCalled()
+    // Known to be another's from the start: not even verified.
+    const verify = env.verification.verify as ReturnType<typeof vi.fn>
+    verify.mockClear()
+    await expect(deliver(env, id, d)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('closes no pull request of a delivery another computer has', async () => {
+    const id = building()
+    await deliver(env, id, deps())
+    env.ownership = ownership
+    ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
+    const close = vi.fn(async () => undefined)
+    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('closes no further pull request of a delivery another computer takes while it is taken back', async () => {
+    const id = building()
+    const checkouts = ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' }))
+    writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
+    await deliver(env, id, deps({ publish: vi.fn(async checkout => ({ state: 'pr-created' as const, prUrl: `https://example.test/${checkout.id}` })) }))
+    env.ownership = ownership
+    const close = vi.fn(async () => { ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') } })
+    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    expect(close.mock.calls).toEqual([['https://example.test/app']])
+  })
+
+  it('stops where it is when it is cut', async () => {
+    const id = building(), d = deps(), cut = new AbortController()
+    d.head = vi.fn(async () => { cut.abort(new Error('taken over')); return 'sha' })
+    const checkouts = ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' }))
+    writeSpecWorkspace(env.projectHome, id, { repositories: checkouts, createdAt: NOW })
+    await expect(deliver(env, id, d, { signal: cut.signal })).rejects.toThrow('taken over')
+    expect(d.commit).toHaveBeenCalledTimes(1)
+    expect(loadSpec(env, id).record.state).toBe('building')
   })
 })

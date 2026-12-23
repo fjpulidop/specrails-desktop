@@ -472,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} 没有说明在哪些仓库中构建。请在该 Spec 中选择。",
     "noRepository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
-    "noGitRepository": "此项目没有可用于构建的 Git 仓库。"
+    "noGitRepository": "此项目没有可用于构建的 Git 仓库。",
+    "cloudOffline": "没有与云端的连接，而这个项目需要它才能开始。请在恢复后再试。",
+    "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",
+    "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
+    "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
+    "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
+    "openPullRequest": "打开拉取请求"
   },
   "chain": {
     "label": "链",

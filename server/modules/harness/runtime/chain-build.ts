@@ -13,15 +13,16 @@ import fs from 'fs'
 import path from 'path'
 import { adoptChain, chainStep, finishChain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecRecord } from '../../specs/domain/spec-record'
+import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
-import { listSpecChains, readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
-import type { SpecChange } from '../../specs/runtime/spec-records'
+import { listSpecChains, readSpecChain, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
+import { buildsHere, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { chainEngineOf, chainOf, chainRecords } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
 import { resetRailState } from './rail-supervisor'
-import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
-import { measureBaselineInBackground, mountAgain, startBuild, type BuildStartDeps } from './start-build'
+import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+import { cutCheckouts, cutEach, measureBaselineInBackground, mountAgain, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 
 type Checkout = SpecWorkspace['repositories'][number]
 
@@ -36,13 +37,18 @@ export interface ChainStartDeps extends BuildStartDeps {
   /** A name for the branch the chain's Specs share, one that no branch has yet. */
   branchFor: (chain: SpecChain) => Promise<string>
   /** A new conversation for the agent that builds this Spec. */
-  openConversation: (record: SpecRecord, engine: ChainEngine | undefined) => string | Promise<string>
+  openConversation: (record: SpecRecord, engine: ChainEngine | undefined) => string
 }
 
 /** The checkout the chain works in so far: the one of the last Spec of it that was started before `specId`, and that Spec. */
 function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { owner: number; workspace: SpecWorkspace } | undefined {
   const before = chain.specs.slice(0, Math.max(0, chain.specs.indexOf(specId)))
-  for (const id of before.reverse()) { const workspace = readSpecWorkspace(env.projectHome, id); if (workspace) return { owner: id, workspace } }
+  for (const id of before.reverse()) {
+    const workspace = readSpecWorkspace(env.projectHome, id)
+    if (workspace) return { owner: id, workspace }
+    // Another computer delivered it, and it is merged by now (the turn is refused until then): a fresh checkout has it, the ones before do not.
+    if (readSpecRecord(env.projectHome, id)?.delivery) return undefined
+  }
   return undefined
 }
 
@@ -52,12 +58,14 @@ function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { own
  * (a Spec that stopped and was discarded leaves its work there) is first moved to a branch
  * of its own: it is never lost, and never becomes part of the next Spec.
  */
-export async function startChainMember(env: BuildEnv, chain: SpecChain, record: SpecRecord, deps: ChainStartDeps): Promise<{ change: SpecChange; setAside: string[] }> {
+export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: SpecRecord, deps: ChainStartDeps): Promise<{ change: SpecChange; setAside: string[] }> {
   const setAside: string[] = []
-  let options: { branch?: string } = {}
-  if (!readSpecWorkspace(env.projectHome, record.id)) {
-    const found = sharedWorkspace(env, chain, record.id)
-    if (found) {
+  // Who builds it: the agent the person chose for the chain, else the mission's that planned it, else the project's.
+  const started = await startBuild(env, listed.id, 'alone', deps, record => deps.openConversation(record, chainEngineOf(env, chain)), {
+    cut: async record => {
+      // Already delivered, from another computer: it goes on from its own branch, not from where the ones before it left theirs.
+      const found = record.delivery ? undefined : sharedWorkspace(env, chain, record.id)
+      if (!found) return cutCheckouts(record, deps, await deps.branchFor(chain))
       // Taken off the disk once every Spec of an earlier run of the chain was over: mounted again where it was.
       const shared = await mountAgain(env, found.owner, found.workspace, deps)
       const repositories: Checkout[] = []
@@ -67,27 +75,15 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, record: 
         repositories.push({ ...repository, baseSha: await deps.head(repository.path) })
       }
       // A repository this Spec names and the chain has not touched yet joins the shared checkout, on the chain's branch.
-      const known = new Set(repositories.map(repository => repository.id))
-      for (const wanted of record.repositoryIds ?? []) {
-        if (known.has(wanted)) continue
-        const found = deps.repositories().find(repository => repository.id === wanted)
-        if (!found) continue
-        const prepared = await deps.prepare({ repositoryId: found.id, primary: found.isPrimary, branch: repositories[0].branch })
-        const baseSha = prepared.baseSha ?? prepared.initialSha
-        if (!baseSha) throw new Error(`The commit ${found.name} starts from could not be read.`)
-        repositories.push({ id: found.id, name: found.name, path: prepared.worktreePath, baseSha, branch: prepared.branch, ...(prepared.integrationBranch ? { baseBranch: prepared.integrationBranch } : {}), ...(prepared.excludes?.length ? { excludes: prepared.excludes } : {}) })
-      }
-      writeSpecWorkspace(env.projectHome, record.id, { createdAt: env.now?.() ?? new Date().toISOString(), repositories })
-    } else {
-      options = { branch: await deps.branchFor(chain) }
-    }
-  }
-  // Who builds it: the agent the person chose for the chain, else the mission's that planned it, else the project's.
-  const conversationId = await deps.openConversation(record, chainEngineOf(env, chain))
-  const started = await startBuild(env, record.id, 'alone', deps, conversationId, options)
-  resetRailState(env, record.id)
+      const all = deps.repositories()
+      const joining = (record.repositoryIds ?? []).filter(id => !repositories.some(repository => repository.id === id)).flatMap(id => all.find(repository => repository.id === id) ?? [])
+      const joined = await cutEach(joining, target => deps.prepare({ ...target, branch: repositories[0].branch }), deps)
+      return { repositories: [...repositories, ...joined.repositories], undo: joined.undo }
+    },
+  })
+  resetRailState(env, listed.id)
   // What the checks say before this Spec changes anything: the ground it starts from.
-  void measureBaselineInBackground(env, record.id)
+  void measureBaselineInBackground(env, listed.id)
   return { change: started.change, setAside }
 }
 
@@ -105,19 +101,20 @@ export interface ChainPorts {
 /**
  * One pass over every launched chain: starts the Spec whose turn it is, or finishes the
  * chain when none is left. A Spec that cannot be started holds the chain, with the reason:
- * launching it again tries once more.
+ * launching it again tries once more. A chain another computer builds is that one's to move.
  */
 export async function superviseChains(ports: ChainPorts): Promise<Array<{ projectId: string; chainId: string; step: ChainStep }>> {
   const done: Array<{ projectId: string; chainId: string; step: ChainStep }> = []
   for (const { projectId, env } of ports.projects()) {
     for (const found of listSpecChains(env.projectHome)) {
+      if (!buildsHere(env, { chain: found.id })) continue
       // A chain not launched whose first Spec the person started by itself runs from here on: its plan is under way.
       const adopted = found.state === 'draft' ? adoptChain(found, chainRecords(env, found).map(entry => entry.member), ports.now().toISOString()) : null
-      if (adopted) ports.moved(projectId, writeSpecChain(env.projectHome, adopted))
+      if (adopted) ports.moved(projectId, saveChain(env, adopted))
       let listed = adopted ?? found
       // A chain that says it is done while a Spec of it was stopped by its closed pull request waits for the person instead.
       if (listed.state === 'done' && chainRecords(env, listed).some(entry => entry.member.prClosed)) {
-        listed = writeSpecChain(env.projectHome, holdForClosedPullRequest(listed, ports.now().toISOString()))
+        listed = saveChain(env, holdForClosedPullRequest(listed, ports.now().toISOString()))
         ports.moved(projectId, listed)
       }
       if (listed.state !== 'running') continue
@@ -127,13 +124,16 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
       // Written against what is on disk now: the person may have changed the chain while this pass ran.
       const write = (change: (current: SpecChain) => SpecChain): void => {
         const current = readSpecChain(env.projectHome, listed.id)
-        if (!current || current.state !== 'running') return
-        ports.moved(projectId, writeSpecChain(env.projectHome, change(current)))
+        if (!current || current.state !== 'running' || !buildsHere(env, { chain: current.id })) return
+        ports.moved(projectId, saveChain(env, change(current)))
       }
+      // The person is starting it by itself, or launched the chain twice: the next pass finds it being built.
+      if (step.kind === 'start' && takingTurn(env, { spec: step.id })) continue
       if (step.kind === 'start') {
         const record = entries.find(entry => entry.record.id === step.id)!.record
         try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
-        catch (error) { write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
+        // Without a connection its turn cannot be asked for: nothing for the person to settle, the next pass tries again.
+        catch (error) { if (!(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))
       }
@@ -161,7 +161,9 @@ function readDeliverySummary(env: BuildEnv, id: number): string | undefined {
 export function sharedDelivery(env: BuildEnv, record: SpecRecord): SharedDelivery | undefined {
   const chain = chainOf(env, record.id)
   if (!chain) return undefined
-  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'discarded')
+  // Begun on another computer, a chain goes on here on another branch once that part is merged: what it delivers from then on is another pull request.
+  const branch = readSpecWorkspace(env.projectHome, record.id)?.repositories[0]?.branch
+  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'discarded' && (!branch || member.delivery.branch === branch))
   const pullRequests = new Map<string, string>()
   for (const member of others) for (const entry of member.delivery?.pullRequests ?? []) if (entry.prUrl) pullRequests.set(entry.repositoryId, entry.prUrl)
   const part = (member: SpecRecord, text: string): string => `## #${member.id} ${deliveryTitle(member)}\n\n${text.trim()}`

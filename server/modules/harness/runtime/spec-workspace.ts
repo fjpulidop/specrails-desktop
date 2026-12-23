@@ -11,7 +11,7 @@ import { OVERLAY_MANIFEST, readOverlayManifest } from '../../../worktree-overlay
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
-export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
+export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; /** Another computer took the Spec after these checkouts were cut: they may lack what it delivered, so nobody works in them until the Spec is started here again. */ left?: true; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
 
 /**
  * The paths of a checkout that are not the work: what Specrails put there for the work to run (linked
@@ -44,6 +44,11 @@ const workspaceFile = (projectHome: string, id: number): string => path.join(spe
 export function readSpecWorkspace(projectHome: string, id: number): SpecWorkspace | undefined {
   const value = readJson<SpecWorkspace>(workspaceFile(projectHome, id))
   return value && Array.isArray(value.repositories) && value.repositories.length ? value : undefined
+}
+/** The checkouts a Spec is worked in now: none while they are as this computer left them when another one took it. */
+export function checkoutsInUse(projectHome: string, id: number): SpecWorkspace | undefined {
+  const workspace = readSpecWorkspace(projectHome, id)
+  return workspace?.left ? undefined : workspace
 }
 export function writeSpecWorkspace(projectHome: string, id: number, workspace: SpecWorkspace): void { writeJson(workspaceFile(projectHome, id), workspace) }
 

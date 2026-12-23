@@ -16,7 +16,8 @@ import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { cardMoveFollows, followCard, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
-import { createRepositoryScope, requireTicketIdParam } from './project-router-tickets-shared'
+import { createRepositoryScope, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
 /** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
@@ -221,11 +222,12 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
         res.status(400).json({ error: 'acceptanceCriteria must be an array of strings' }); return
       }
     }
+    if (refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
       const filePath = ticketPath(req)
       // A card whose Spec has a record follows that Spec. A move by hand either means something for
       // the Spec (discard, close, restore), and then the Spec moves the card, or it is refused.
-      const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)) }
+      const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) }
       let specFollows = false
       if (status !== undefined) {
         try { specFollows = cardMoveFollows(specEnv, Number(ticketId), status) } catch (error) {
@@ -331,7 +333,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
   // delete (a spec delete has never written to Jira).
   router.delete('/:projectId/tickets/:id', (req: Request, res: Response) => {
     const ticketId = requireTicketIdParam(req, res)
-    if (ticketId === null) return
+    if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
       const result = softDeleteTicket(ticketPath(req), Number(ticketId))
       if (!result) {

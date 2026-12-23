@@ -77,9 +77,9 @@ type AskExtra = Pick<ToolHandlerExtra, 'signal'> & { sendRequest?: (request: { m
  * Asks the person through the client's own dialog (MCP `elicitation/create`, form mode) while the call is
  * open, so a confirmation costs no extra model turn. Only an explicit accept with the box ticked is a yes;
  * a decline is the person's no; anything else (no dialog: headless clients cancel, an error, a timeout) is
- * null and the call falls back to the token flow. Never throws.
+ * null and the call falls back to the token flow. `forPerson` is said there and never in an answer. Never throws.
  */
-export async function askPerson(extra: unknown, t: Translate, preview: Pick<Preview, 'effect'>): Promise<'accept' | 'decline' | null> {
+export async function askPerson(extra: unknown, t: Translate, preview: Pick<Preview, 'effect'>, forPerson?: string): Promise<'accept' | 'decline' | null> {
   const send = (extra as AskExtra | undefined)?.sendRequest
   if (typeof send !== 'function') return null
   try {
@@ -87,7 +87,7 @@ export async function askPerson(extra: unknown, t: Translate, preview: Pick<Prev
       method: 'elicitation/create',
       params: {
         mode: 'form',
-        message: t('core.confirm.ask', { effect: preview.effect }),
+        message: t('core.confirm.ask', { effect: forPerson ? `${preview.effect} ${forPerson}` : preview.effect }),
         requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: t('core.confirm.ask_field') } }, required: ['confirm'] },
       },
     }, ElicitResultSchema, { signal: (extra as AskExtra).signal, timeout: ASK_PERSON_TIMEOUT_MS })

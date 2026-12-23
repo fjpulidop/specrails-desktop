@@ -14,7 +14,9 @@
 //     { op: 'merge',   targetId, ids }      fold specs into the target, then trash them
 //     { op: 'reorder', ids }                execution order = position in ids
 //   Optional `expected: { "<id>": "<updated_at>" }` refuses the whole call with
-//   409 `stale` when a spec changed since the caller read it.
+//   409 `stale` when a spec changed since the caller read it. Specs another computer of the
+//   person is building refuse the whole call with 409 `built-elsewhere`, named; `reorder` leaves
+//   those where they are instead, so the rest of the board can still be put in order.
 
 import type { Request, Response } from 'express'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
@@ -23,6 +25,7 @@ import { finalizeTrashedTicket } from './modules/specs/runtime/ticket-trash-serv
 import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 
 const BULK_MAX_IDS = 200
 const BULK_OPS = ['update', 'trash', 'restore', 'purge', 'merge', 'reorder'] as const
@@ -135,6 +138,12 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
   const deleted = (req: Request, id: number) => {
     const msg: TicketDeletedMessage = { type: 'ticket_deleted', ticketId: id, projectId: ctx(req).project.id, timestamp: new Date().toISOString() }
     ctx(req).broadcast(msg)
+  }
+
+  const elsewhere = (req: Request, id: number) => ownershipOf(ctx(req).project.id).elsewhere({ spec: id })
+  const refuseElsewhereIn = (req: Request, ids: readonly number[]) => {
+    const held = ids.flatMap((id) => { const computer = elsewhere(req, id); return computer ? [{ id, computer }] : [] })
+    if (held.length) throw new BulkInputError('built-elsewhere', `being built on another computer, here they can only be read: ${held.map(({ id, computer }) => `#${id} (${computer})`).join(', ')}`, 409, { details: held.map(({ id, computer }) => `#${id} ${computer}`), elsewhere: held.map(({ id }) => id) })
   }
 
   function applyUpdate(req: Request, items: Array<{ id: number; patch: BulkPatch }>, expected: unknown) {
@@ -268,7 +277,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       target.updated_at = now
       // Specs that depended on a merged spec now depend on the target.
       for (const other of Object.values(s.tickets)) {
-        if (other.id === targetId || merged.has(other.id) || !other.prerequisites.some((id) => merged.has(id))) continue
+        if (other.id === targetId || merged.has(other.id) || elsewhere(req, other.id) || !other.prerequisites.some((id) => merged.has(id))) continue
         other.prerequisites = [...new Set(other.prerequisites.map((id) => merged.has(id) ? targetId : id))].filter((id) => id !== other.id)
         other.updated_at = now
         touched.push(other)
@@ -291,6 +300,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       ids.forEach((id, index) => {
         const ticket = s.tickets[String(id)]
         if (!ticket) { skipped.push({ id, reason: 'not_found' }); return }
+        if (elsewhere(req, id)) { skipped.push({ id, reason: 'built-elsewhere' }); return }
         if (ticket.execution_order === index + 1) { skipped.push({ id, reason: 'unchanged' }); return }
         previous[String(id)] = { executionOrder: ticket.execution_order }
         ticket.execution_order = index + 1
@@ -306,6 +316,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/tickets/bulk', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const op = body.op
+    const selection = (): number[] => { const ids = parseIds(body.ids); refuseElsewhereIn(req, ids); return ids }
     try {
       if (typeof op !== 'string' || !(BULK_OPS as readonly string[]).includes(op)) throw new BulkInputError('invalid_op', `op must be one of: ${BULK_OPS.join(', ')}`)
       switch (op as BulkOp) {
@@ -320,16 +331,18 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
             const patch = parseBulkPatch(body.patch)
             items = parseIds(body.ids).map((id) => ({ id, patch }))
           }
+          refuseElsewhereIn(req, items.map((item) => item.id))
           const out = applyUpdate(req, items, body.expected)
           res.json({ op, changed: out.changed, skipped: out.skipped, previous: out.previous, tickets: out.tickets, revision: out.revision })
           return
         }
-        case 'trash': { res.json({ op, ...applyTrash(req, parseIds(body.ids), body.expected), restorable: true }); return }
-        case 'restore': { res.json({ op, ...applyRestore(req, parseIds(body.ids)) }); return }
-        case 'purge': { res.json({ op, ...await applyPurge(req, parseIds(body.ids)) }); return }
+        case 'trash': { res.json({ op, ...applyTrash(req, selection(), body.expected), restorable: true }); return }
+        case 'restore': { res.json({ op, ...applyRestore(req, selection()) }); return }
+        case 'purge': { res.json({ op, ...await applyPurge(req, selection()) }); return }
         case 'merge': {
           if (!Number.isInteger(body.targetId) || (body.targetId as number) <= 0) throw new BulkInputError('invalid_ids', 'targetId must be a spec id')
-          const out = applyMerge(req, body.targetId as number, parseIds(body.ids), body.expected)
+          refuseElsewhereIn(req, [body.targetId as number])
+          const out = applyMerge(req, body.targetId as number, selection(), body.expected)
           res.json({ op, ...out })
           return
         }

@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-elsewhere-test-token' }))
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { createDesktopRouter } from '../../../desktop-router'
+import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
+import type { InboxItem } from '../../../modules/inbox'
+import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-ownership'
+import { createHarness, call, type Harness } from '../__fixtures__/harness'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
+import { registerV2Surface } from '../index'
+import { buildOnTower, CID, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
+import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
+
+// What another of the person's computers builds, as every read of Specs, chains, rails, the inbox and the
+// overview shows it: a hold in plain words with its name, nothing that would start, change or deliver it, and
+// taking it over. And the refusals of a change that meets one.
+
+let h: Harness
+let desktop: FakeDesktop
+let client: Client
+let cloud: CloudStub
+
+const AT = '2026-12-21T08:00:00.000Z'
+const ticket = (id: number, title: string) => ({ id, title, status: 'in_progress', priority: 'medium', labels: [], description: 'Body', created_at: AT, updated_at: AT })
+const summaryOf = (id: number, state = 'building') => ({ id, title: `Spec ${id}`, state, mode: 'alone', criteria: { total: 2 }, ...(state === 'stopped' ? { stop: { rule: 'budget', reason: 'Out of time.', at: AT } } : {}) })
+const chain = { id: 'K1', name: 'Milestone 1', state: 'working', standing: 'working', launchedAt: AT, members: [{ id: 9, title: 'Spec 9', state: 'building' }, { id: 10, title: 'Spec 10', state: 'saved' }] }
+const stoppedItem = (specId: number, over: Partial<InboxItem> = {}): InboxItem => ({
+  id: `p1:stopped:${specId}`, projectId: 'p1', projectName: 'Shop API', kind: 'stopped', title: `Spec ${specId}`, detail: 'Out of time.', at: AT, version: 'v1',
+  action: 'open-spec', subjectId: String(specId), conversationId: null, specId, stop: { rule: 'budget', reason: 'Out of time.' }, ...over,
+} as InboxItem)
+
+beforeEach(async () => {
+  vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
+  cloud = createCloudStub(CloudError, signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ chain: 'K1' })] }))
+  h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
+  desktop = await startDesktop(h, (registry) => createDesktopRouter(registry, vi.fn(), undefined, { cloudProfiles: () => cloud.service }))
+  for (const id of [7, 8, 9]) {
+    desktop.on('GET', `/projects/p1/tickets/${id}`, { ticket: ticket(id, `Spec ${id}`) })
+    desktop.on('GET', `/projects/p1/tickets/${id}/record`, { record: { id, state: 'stopped', title: `Spec ${id}` }, persisted: true, summary: summaryOf(id, 'stopped') })
+    desktop.on('GET', `/projects/p1/tickets/${id}/build/state`, { record: { id, state: 'building' } })
+  }
+  desktop.on('GET', /^\/projects\/p1\/tickets\?/, { tickets: [7, 8, 9].map((id) => ticket(id, `Spec ${id}`)), matched: 3, total: 3, statusCounts: { in_progress: 3 } })
+  desktop.on('GET', '/projects/p1/spec-records', { records: [7, 8, 9].map((id) => summaryOf(id)) })
+  desktop.on('GET', '/projects/p1/spec-rails', { rails: [7, 8, 9].map((id) => ({ id, title: `Spec ${id}`, standing: 'working', criteria: { proven: 0, total: 2 } })), capacity: 2 })
+  desktop.on('GET', '/projects/p1/spec-chains', { chains: [chain, { ...chain, id: 'K2', name: 'Other', members: [{ id: 8, title: 'Spec 8', state: 'saved' }] }] })
+  desktop.on('GET', '/inbox', { items: [stoppedItem(7), stoppedItem(8), { ...stoppedItem(9), id: 'p1:chain:K1', kind: 'chain', subjectId: 'K1', specId: 9, stop: undefined, chain: { id: 'K1', name: 'Milestone 1' }, action: 'open-chain' }], projects: [], generatedAt: AT })
+  registerV2Surface(h.server, h.ctx, { inApp: false })
+  client = await h.connect()
+})
+afterEach(async () => { await client.close(); await desktop.close(); vi.unstubAllEnvs() })
+
+const specs = (args: Record<string, unknown>) => call(client, 'specrails_specs', args)
+const cloudReads = () => desktop.calls.filter((item) => item.path === '/cloud').length
+const HOLD = 'Tower, another of the person\'s computers, is building it: here it can only be read.'
+const CHAIN_HOLD = 'Tower, another of the person\'s computers, is building the whole chain K1: here it can only be read.'
+const offers = (envelope: Record<string, any>): string[] => envelope.state.offers.map((offer: { id: string }) => offer.id)
+
+describe('a Spec that another computer builds', () => {
+  it('says so with that computer\'s name, and offers only opening it and taking it over', async () => {
+    const { envelope } = await specs({ action: 'get', ref: 'spec:shop-api/7' })
+    expect(envelope.state).toMatchObject({ status: 'needs_you', hold: { kind: 'elsewhere', reason: HOLD }, recommended: 'open' })
+    expect(offers(envelope)).toEqual(['open', 'take_over'])
+    expect(envelope.state.offers[1]).toMatchObject({
+      label: 'Continue on this computer', effect: 'Tower stops building it; what it had not published stays there.',
+      call: { tool: 'specrails_projects', args: { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } } },
+    })
+    expect(envelope.data.profile).toBe('Work')
+    for (const field of ['/state/hold/reason', '/data/profile']) expect((envelope.untrusted as string[]).some((pattern) => matchesPointer(pattern, field)), field).toBe(true)
+    expect(cloudReads()).toBe(1)
+  })
+
+  it('one of a chain is held with its chain; one that nobody else has is as always, with its profile', async () => {
+    const member = await specs({ action: 'get', ref: 'spec:shop-api/9' })
+    expect(member.envelope.state.hold).toMatchObject({ kind: 'elsewhere', reason: CHAIN_HOLD })
+    const own = await specs({ action: 'get', ref: 'spec:shop-api/8' })
+    expect(own.envelope.state.hold.kind).toBe('stopped')
+    expect(offers(own.envelope)).not.toContain('take_over')
+    expect(own.envelope.data.profile).toBe('Work')
+  })
+
+  it('its record and where it stands carry the same state; the lists say it row by row, with one read of the cloud each', async () => {
+    for (const options of [undefined, { op: 'state' }]) {
+      const { envelope } = await specs({ action: 'record', ref: 'spec:shop-api/7', ...(options ? { options } : {}) })
+      expect(envelope.state).toMatchObject({ hold: { kind: 'elsewhere', reason: HOLD } })
+    }
+    const before = cloudReads()
+    const holds = (rows: Array<{ ref: string; hold?: { reason: string } }>) => Object.fromEntries(rows.map((row) => [row.ref, row.hold?.reason]))
+    const expected = { 'spec:shop-api/7': HOLD, 'spec:shop-api/8': undefined, 'spec:shop-api/9': CHAIN_HOLD }
+    expect(holds((await specs({ action: 'list', project: 'shop-api' })).envelope.data.items)).toEqual(expected)
+    expect(holds((await specs({ action: 'record', project: 'shop-api', options: { op: 'summaries' } })).envelope.data.records)).toEqual(expected)
+    expect(holds((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails)).toEqual(expected)
+    expect(cloudReads() - before).toBe(3)
+  })
+
+  it('a chain says it once, and its members are asked only when somebody else has one', async () => {
+    const { envelope } = await specs({ action: 'record', project: 'shop-api', options: { op: 'chains' } })
+    expect(envelope.data.chains.map((item: { state: { hold: { reason: string } | null } }) => item.state.hold?.reason)).toEqual([CHAIN_HOLD, undefined])
+    expect(envelope.data.chains[0].state.offers).toMatchObject([{ id: 'take_over', label: 'Continue the chain here', call: { args: { ref: 'chain:shop-api/K1', options: { op: 'take_over' } } } }])
+    expect(desktop.calls.filter((item) => item.path === '/projects/p1/spec-chains')).toHaveLength(1)
+    desktop.calls.length = 0
+    cloud.view = signedInView({ builds: [buildOnTower({ spec: 7 })] })
+    await specs({ action: 'list', project: 'shop-api' })
+    expect(desktop.calls.filter((item) => item.path === '/projects/p1/spec-chains')).toHaveLength(0)
+  })
+
+  it('what this computer builds is never held by itself, nor what is built in another project', async () => {
+    cloud.view = signedInView({ builds: [{ ...buildOnTower({ spec: 7 }), computer: { id: CID, name: 'Laptop', here: true, lastSeenAt: null } }, { ...buildOnTower({ spec: 8 }), projectId: 'p2' }] })
+    for (const id of [7, 8]) expect((await specs({ action: 'get', ref: `spec:shop-api/${id}` })).envelope.state.hold.kind).toBe('stopped')
+  })
+
+  it('costs nothing with the feature off, and a read goes on when the cloud view fails', async () => {
+    cloud.service.view = () => { throw new Error('broken') }
+    expect((await specs({ action: 'get', ref: 'spec:shop-api/7' })).envelope).toMatchObject({ ok: true, state: { hold: { kind: 'stopped' } } })
+    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'false')
+    desktop.calls.length = 0
+    const { envelope } = await specs({ action: 'get', ref: 'spec:shop-api/7' })
+    expect(envelope.data).not.toHaveProperty('profile')
+    expect(envelope.state.hold.kind).toBe('stopped')
+    expect(cloudReads()).toBe(0)
+  })
+
+  it('says it in the language of the person', async () => {
+    expect((await specs({ action: 'get', ref: 'spec:shop-api/7', lang: 'es' })).envelope.state.hold.reason).toBe('La está construyendo Tower, otro ordenador de la persona: aquí solo se puede leer.')
+  })
+})
+
+describe('the inbox and the overview', () => {
+  it('an item of what another computer builds says so and offers taking it over instead of its own decisions', async () => {
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list' })
+    const items = Object.fromEntries(envelope.data.items.map((item: { ref: string }) => [item.ref, item])) as Record<string, any>
+    expect(items['inbox:p1:stopped:7']).toMatchObject({ why: HOLD })
+    expect(items['inbox:p1:stopped:7'].choices).toEqual([{ id: 'take_over', label: 'Continue on this computer', effect: 'Tower stops building it; what it had not published stays there.' }])
+    expect(items['inbox:p1:chain:K1'].why).toBe(CHAIN_HOLD)
+    expect(JSON.stringify(items['inbox:p1:stopped:8'])).not.toContain('take_over')
+    const opened = await call(client, 'specrails_inbox', { action: 'open', ref: 'inbox:p1:stopped:7' })
+    expect(opened.envelope.state).toMatchObject({ hold: { kind: 'elsewhere', reason: HOLD } })
+  })
+
+  it('taking over from the inbox asks as the action itself does', async () => {
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'act', ref: 'inbox:p1:stopped:7', offerId: 'take_over' })
+    expect(envelope.error).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person\'s own yes does this'), preview: { effect: expect.stringContaining('what it had not uploaded yet stays there for the person to decide') } })
+    expect(cloud.calls).toEqual([])
+  })
+
+  it('the board and the briefing say the profile, and the app what waits in the cloud profiles', async () => {
+    const project = await call(client, 'specrails_overview', { action: 'project', project: 'shop-api' })
+    expect(project.envelope.data.profile).toBe('Work')
+    expect(project.envelope.data.rails.map((item: { hold?: { reason: string } }) => item.hold?.reason)).toEqual([HOLD, undefined, CHAIN_HOLD])
+    cloud.view = signedInView({ computers: [...signedInView().computers, { id: CID, name: 'Old Mac', platform: 'darwin', state: 'pending', here: false, lastSeenAt: AT, letters: 'WXYZ-1122' }] })
+    const app = await call(client, 'specrails_overview', { action: 'app' })
+    expect(app.envelope.data.cloud).toEqual({ computersToLetIn: 1 })
+    expect(app.envelope.data.next.at(-1)).toEqual({ label: 'Decide what waits in the cloud profiles', call: { tool: 'specrails_projects', args: { action: 'profiles' } } })
+    expect(JSON.stringify(app.envelope)).not.toContain('WXYZ')
+    cloud.view = signedInView()
+    expect((await call(client, 'specrails_overview', { action: 'app' })).envelope.data).not.toHaveProperty('cloud')
+  })
+})
+
+describe('a change that meets another computer', () => {
+  const refuse = (code: OwnershipErrorCode, details: string[] = [], detail = 'server words') => desktop.on('POST', /^\/projects\/p1\/(tickets\/7\/(build\/start|record\/save)|spec-chains\/K1\/launch)$/, (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(409).json({ error: code, detail, details }) })
+  const start = (args: Record<string, unknown> = {}) => specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'start', mode: 'alone' }, ...args })
+
+  it('is refused in words, with the name and what the person can do', async () => {
+    refuse('built-elsewhere', ['Tower'])
+    const { envelope } = await start()
+    expect(envelope.error).toMatchObject({
+      code: 'conflict', backendCode: 'built-elsewhere', message: expect.stringMatching(/^Tower is building it, and only one of the person's computers at a time does/),
+      next: [{ tool: 'specrails_projects', args: { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } } }, { args: { options: { op: 'list' } } }],
+    })
+    expect((await start({ lang: 'de' })).envelope.error.message).toContain('Tower baut daran')
+  })
+
+  it('no connection, and a profile not up to date, lead to syncing; nothing is worked around', async () => {
+    refuse('cloud-offline')
+    expect((await start()).envelope.error).toMatchObject({ code: 'provider_unavailable', message: expect.stringContaining('look for no way around it'), next: [{ args: { action: 'profiles', options: { op: 'sync' } } }] })
+    refuse('cloud-not-ready', [], 'This Spec is not in the cloud yet.')
+    expect((await start()).envelope.error).toMatchObject({ code: 'conflict', reason: 'This Spec is not in the cloud yet.', next: [{ args: { options: { op: 'sync' } } }] })
+  })
+
+  it('a number that changed gives the same call with the new one', async () => {
+    refuse('renumbered', ['12'])
+    expect((await start()).envelope.error).toMatchObject({ message: expect.stringContaining('it is now 12'), next: [{ tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop-api/12', options: { op: 'start', mode: 'alone' } } }] })
+    refuse('renumbered', ['K4'])
+    const launched = await specs({ action: 'record', project: 'shop-api', options: { op: 'launch_chain', chain: 'K1' } })
+    expect(launched.envelope.error.next).toMatchObject([{ args: { options: { op: 'launch_chain', chain: 'K4' } } }])
+  })
+
+  it('earlier work that another computer built says what has to be merged first', async () => {
+    refuse('earlier-work-elsewhere', ['6', 'https://github.com/acme/shop-api/pull/3'])
+    expect((await start()).envelope.error).toMatchObject({ message: expect.stringContaining('Spec #6, which goes before it, was built on another computer and is not merged yet (https://github.com/acme/shop-api/pull/3)'), next: [{ tool: 'specrails_specs', args: { ref: 'spec:shop-api/6', options: { op: 'merge_state' } } }] })
+  })
+
+  it('saving says it too, instead of an Intent that lacks something', async () => {
+    refuse('built-elsewhere', ['Tower'])
+    expect((await specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'save' } })).envelope.error.backendCode).toBe('built-elsewhere')
+  })
+})

@@ -1,0 +1,70 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useDesktop, type DesktopProject } from '../../../hooks/useDesktop'
+import { cloudApi } from '../lib/cloud-api'
+import { isProjectShown, profileOfProject, shownProfile, shownProjects, unopenedProjects } from '../lib/profile-projects'
+import type { CloudProjectView, CloudView } from '../lib/types'
+import { useCloud } from './useCloud'
+
+const NONE: ReadonlySet<string> = new Set()
+const inProfiles = (cloud: CloudView): CloudProjectView[] => cloud.projects
+
+interface ShownProjects {
+  /** The projects of the chosen profile: the very list of the app while the feature is off or everything is shown. */
+  projects: DesktopProject[]
+  /** The rest. Their missions are hidden with them. */
+  hidden: ReadonlySet<string>
+  /** In the cloud and not on this computer yet. */
+  unopened: CloudProjectView[]
+}
+
+/** What the lists of projects show. The app itself keeps knowing them all (`useDesktop`). */
+export function useShownProjects(): ShownProjects {
+  const { projects } = useDesktop()
+  const profile = useCloud(shownProfile), inCloud = useCloud(inProfiles)
+  return useMemo(() => {
+    const shown = shownProjects(projects, profile, inCloud)
+    return { projects: shown, hidden: shown === projects ? NONE : new Set(projects.filter((project) => !shown.includes(project)).map(({ id }) => id)), unopened: unopenedProjects(projects, profile, inCloud) }
+  }, [projects, profile, inCloud])
+}
+
+/** A project that has just been opened from the cloud appears a moment before it is in its profile. */
+const LINKED_WITHIN_MS = 4_000
+
+/**
+ * Keeps the open project and the chosen profile together. The person chooses a profile: its
+ * first project opens, or none. The open project goes elsewhere by any other way (a
+ * notification, the inbox, it was just put in a profile): the profile follows it.
+ */
+export function useProjectFollowsProfile(): void {
+  const { projects, activeProjectId, setActiveProjectId, isLoading } = useDesktop()
+  const enabled = useCloud((cloud) => cloud.enabled), shown = useCloud(shownProfile), inCloud = useCloud(inProfiles)
+  const last = useRef<string | null>(null)
+  // The profile this asked for itself, following the project: its arrival is not the person choosing one.
+  const followed = useRef<string | null>(null)
+  const leftWithout = useRef(false)
+  useEffect(() => {
+    if (!enabled || isLoading) return
+    const choseProfile = last.current !== shown && followed.current !== shown
+    if (last.current !== shown) followed.current = null
+    last.current = shown
+    if (activeProjectId && isProjectShown(shown, inCloud, activeProjectId)) { leftWithout.current = false; return }
+    if (activeProjectId && !choseProfile) {
+      const profile = profileOfProject(inCloud, activeProjectId)
+      // Asked once: an answer that changes nothing is not a reason to ask again.
+      if (followed.current === profile) return
+      const follow = (): void => {
+        followed.current = profile
+        // Refused, the list stays as it was; the project is open all the same.
+        void cloudApi.setActive(profile).catch(() => { if (followed.current === profile) followed.current = null })
+      }
+      if (profile !== 'local' || !unopenedProjects(projects, shown, inCloud).length) { follow(); return }
+      const timer = setTimeout(follow, LINKED_WITHIN_MS)
+      return () => clearTimeout(timer)
+    }
+    // Home, with no project, is a place of its own: only a profile that had none is left for the next one's first.
+    if (!choseProfile || (!activeProjectId && !leftWithout.current)) return
+    const first = shownProjects(projects, shown, inCloud)[0]?.id ?? null
+    leftWithout.current = first === null
+    setActiveProjectId(first)
+  }, [enabled, shown, inCloud, projects, activeProjectId, isLoading, setActiveProjectId])
+}

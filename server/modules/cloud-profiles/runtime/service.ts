@@ -1,0 +1,530 @@
+/**
+ * Cloud profiles as the rest of Specrails sees them: what the person can do, what is shown,
+ * and who may build what. It keeps the account (`session.ts`) and every profile (`sync.ts`)
+ * in step with the server, one round after another, for as long as somebody is signed in.
+ *
+ * Signed out, or while no other computer has let this one in, every project behaves as one
+ * that is only on this computer for what the person does. What was known of the cloud is kept,
+ * so that signing in again to the same account merges instead of starting from nothing.
+ */
+import path from 'path'
+import { createHash, randomUUID } from 'crypto'
+import type { DbInstance } from '../../../db'
+import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
+import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
+import type { CriterionChange } from '../domain/merge'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type ProjectFiles } from '../ports'
+import { NoPlace, createConflicts } from './conflicts'
+import { localOf, messageOf } from './documents'
+import { matchRepositories } from './repository-match'
+import type { CloudSession } from './session'
+import { createCloudStore, type StoredProject } from './store'
+import { NumbersTaken, ProjectGone, createCloudSync } from './sync'
+import { asOwnership, isAboutSession } from './turns'
+
+/** An action that could not be done, in a word the window and MCP can explain. */
+export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '') { super(detail || code); this.name = 'CloudError' } }
+
+/** Which repository of this computer each one of the cloud is. */
+export interface RepositoryPairs { pairs(): Array<{ sharedId: string; localId: string }>; savePairs(pairs: Array<{ sharedId: string; localId: string }>): void }
+
+export interface CloudProfilesDeps {
+  db: DbInstance
+  api: CloudApi
+  session: CloudSession
+  /** Also without a connection. Null while this computer has no key for it. */
+  profileName(id: string): string | null
+  /** Where the browser comes back to after signing in. */
+  redirectUri: string
+  settings: { get(key: string): string | undefined; set(key: string, value: string): void }
+  projects: {
+    /** Every project of this computer, in a profile or not. */
+    ids(): string[]
+    /** The files of a project of this computer. Throws when it is not loaded. */
+    files(projectId: string, repositories: RepositoryPairs): ProjectFiles
+    /** Its main folder and its repositories' remotes, normalised. */
+    describe(projectId: string): { name: string; repositories: Array<{ id: string; name: string; remote: string | null; primary: boolean }> } | null
+    /** The project whose main folder this is, if any. */
+    at(folder: string): string | null
+    remoteOf(folder: string): string | null
+    /** Both through the app's own routes, with their checks. They throw with the reason in the message. */
+    clone(remote: string, destination: string): Promise<string>
+    register(folder: string, name: string, others: Array<{ path: string; name: string }>): Promise<string>
+  }
+  preferences: { read(): JsonObject; write(content: JsonObject): void }
+  /** The person changes a criterion of a saved Spec, as an amendment. Throws when the app does not take it. */
+  amend(projectId: string, spec: number, change: CriterionChange): void
+  /** What stops here when another computer takes it, and what is put in order when this one does. Of a chain, only what changed hands with it: until `taken` answers, `builds` is false for the Specs that were really taken. */
+  handover: { lost(projectId: string, item: Buildable, computer: string): void; taken(projectId: string, item: Buildable, computer: string): void }
+  /** Somebody is looking: changes are looked for more often. */
+  watched(): boolean
+  changed(view: CloudView): void
+  now?: () => Date
+}
+export type CloudProfiles = ReturnType<typeof createCloudProfiles>
+
+const ACTIVE = 'cloud_active', RECENT = 'cloud_recent', ACCOUNT = 'cloud_account', COMPUTER = 'cloud_computer', FORMER = 'cloud_former_computers'
+const RECENT_KEPT = 100
+/** Nobody is looking and nothing is being built: often enough for when they come back. */
+const IDLE_INTERVAL_MS = 60_000
+/** Two people-facing screens are waiting for each other: the letters, the approval. Not for ever: a computer may be forgotten there. */
+const PAIRING_INTERVAL_MS = 3_000, PAIRING_MS = 10 * 60_000
+const SOON_MS = 300
+/** How often who is in the account is asked again. What is in the profiles is asked at every round. */
+const REFRESH_MS = 60_000
+/** A computer that another one has just let in is not known here until it says so. Only when it lasts there is something to tell. */
+const UNKNOWN_MS = 10 * 60_000
+/** Closing does not wait for a server that does not answer: a round can be cut anywhere. */
+const STOP_MS = 3_000
+
+/** The server cannot be reached, or cannot attend to anybody now. */
+const isAway = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && error.status >= 500) || (error instanceof OwnershipError && error.code === 'cloud-offline')
+/** Its main repository. */
+const mainOf = <T extends { primary: boolean }>(repositories: readonly T[] | undefined): T | undefined => repositories?.find(repository => repository.primary)
+
+export function createCloudProfiles(deps: CloudProfilesDeps) {
+  const { session, projects, settings } = deps
+  const now = deps.now ?? (() => new Date()), at = (): number => now().getTime()
+  const store = createCloudStore(deps.db)
+  const files = new Map<string, ProjectFiles>()
+  /** Profiles in the middle of a round, and the ones that could not be reached in the last one. */
+  const running = new Set<string>(), unreached = new Set<string>()
+  /** Nothing of the account could be asked, or something went wrong before getting to the profiles. */
+  let away = false, failure: SyncProblem | undefined
+  let started = false, stopped = false, refreshedAt: number | null = null, timer: NodeJS.Timeout | undefined, current: Promise<void> | null = null, queued: Promise<void> | null = null, shown = ''
+
+  const list = (key: string): string[] => { try { const value: unknown = JSON.parse(settings.get(key) ?? '[]'); return Array.isArray(value) ? value as string[] : [] } catch { return [] } }
+  const recent = (): CloudNotice[] => list(RECENT) as unknown as CloudNotice[]
+  const note = (notice: CloudNotice): void => settings.set(RECENT, JSON.stringify([notice, ...recent()].slice(0, RECENT_KEPT)))
+  /** Who this computer was in the account before signing in again. Not what came with the files of another computer: that one may be working. */
+  function formerly(): string[] {
+    const last = settings.get(COMPUTER)
+    return !last || session.copiedFrom().includes(last) ? [] : [...new Set([...list(FORMER), last])]
+  }
+  const isOurs = (deviceId: string): boolean => deviceId === session.deviceId() || formerly().includes(deviceId)
+  /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
+  function state(): CloudView['session'] { const { session: where } = session.view(); if (where !== 'out') noteWhoWeAre(); return where }
+  const isIn = (): boolean => state() === 'in'
+  const sync = createCloudSync({
+    api: deps.api, store, keys: session, preferences: deps.preferences, now, formerly,
+    files: projectId => filesOf(projectId),
+    taken: (projectId, item, computer) => { try { deps.handover.lost(projectId, item, computer) } catch (error) { console.error('[cloud-profiles] stopping what another computer took failed:', error) } },
+    // Signed out meanwhile, nobody can say what was already this computer's (see `ownership`): it waits until it is signed in again.
+    tookOver: (projectId, item, computer) => { needIn(); deps.handover.taken(projectId, item, computer) },
+    notice: note,
+    computerName: session.computerName,
+  })
+  const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
+  function filesOf(projectId: string): ProjectFiles {
+    const known = files.get(projectId) ?? projects.files(projectId, {
+      pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
+      savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
+    })
+    files.set(projectId, known)
+    return known
+  }
+
+  // ── Keeping in step ──────────────────────────────────────────────────────────────────────
+
+  /** Signing in again gives this computer another identity; another person's account is another cloud. */
+  function noteWhoWeAre(): void {
+    const id = session.accountId(), here = session.deviceId()
+    if (!id || !here) return
+    const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
+    if (account === id && before === here) return
+    const former = account === id ? formerly() : []
+    if (account && account !== id) { store.clear(); settings.set(RECENT, '[]') }
+    settings.set(FORMER, JSON.stringify(former))
+    settings.set(ACCOUNT, id)
+    sync.signedInAgain()
+    settings.set(COMPUTER, here)
+  }
+  /** Its projects go on here as local ones. */
+  async function forget(profileId: string, tell: boolean): Promise<void> {
+    for (const { id, projectId } of store.projects().filter(project => project.profileId === profileId)) if (projectId) {
+      await sync.leave(id)
+      if (tell) note({ code: 'removed', at: now().toISOString(), projectId, computer: '' })
+    }
+    store.forgetProfile(profileId)
+  }
+  /** The ones the person deletes from here. */
+  const deleting = new Set<string>()
+  async function noteProfiles(): Promise<void> {
+    const there = session.profiles()
+    store.transaction(() => { for (const { id, position, format } of there) store.saveProfile({ id, position, format }) })
+    for (const { id } of store.profiles()) if (!there.some(profile => profile.id === id)) await forget(id, !deleting.has(id))
+  }
+
+  /** Since when each one waits to be let in, this one too. */
+  const waiting = new Map<string, number>()
+  function isPairing(): boolean {
+    const { session: state, computers } = session.view(), ids = state === 'waiting' ? [session.deviceId() ?? ''] : computers.filter(computer => computer.state === 'pending').map(computer => computer.id)
+    for (const id of waiting.keys()) if (!ids.includes(id)) waiting.delete(id)
+    for (const id of ids) if (!waiting.has(id)) waiting.set(id, at())
+    return [...waiting.values()].some(since => Math.abs(at() - since) < PAIRING_MS)
+  }
+
+  type Standing = { id: string; seq: number; tag: string | null }
+  /** One request is enough to know that nothing has changed. Null: it is time to look at everything, or something is different. */
+  async function latest(): Promise<Standing[] | null> {
+    // Whatever way the clock jumps, it is not waited for.
+    if (!isIn() || refreshedAt === null || Math.abs(at() - refreshedAt) > REFRESH_MS || isPairing()) return null
+    try {
+      const there = await deps.api.profiles(), known = store.profiles()
+      return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id)) ? there : null
+    } catch (error) { if (error instanceof CloudRefusal) return null; throw error }
+  }
+  async function everything(): Promise<Standing[]> {
+    // Before asking: what is done meanwhile asks for another one.
+    refreshedAt = at()
+    try { await session.refresh() } catch (error) { refreshedAt = null; throw error }
+    if (!isIn()) return []
+    await noteProfiles()
+    return session.profiles()
+  }
+  /** Never fails. What goes wrong with a profile is of that profile; only no connection and who this computer is are everybody's. */
+  async function round(): Promise<void> {
+    if (state() === 'out') return
+    try {
+      const there = await latest() ?? await everything()
+      away = false; failure = undefined
+      for (const profile of there) {
+        if (stopped) return
+        if (deps.profileName(profile.id) === null || !sync.needsRound(profile.id, profile)) continue
+        running.add(profile.id)
+        announce()
+        try { await sync.sync(profile.id); unreached.delete(profile.id) }
+        catch (error) {
+          if (!isAway(error)) throw error
+          unreached.add(profile.id)
+          await sync.measure(profile.id)
+        } finally { running.delete(profile.id) }
+      }
+    } catch (error) {
+      if (stopped) return
+      if (!(error instanceof CloudUnreachable)) console.error('[cloud-profiles] a round failed:', messageOf(error))
+      if (isAway(error)) {
+        away = true
+        for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id)
+      } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
+      else failure = error instanceof CloudRefusal ? { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
+      return
+    } finally { announce() }
+    conflicts.forgetSettled()
+  }
+  /** Rounds never overlap. Asking for one while another runs gives one more after it, shared by everybody who asked meanwhile. */
+  function run(): Promise<void> {
+    if (!current) {
+      clearTimeout(timer)
+      // Closed in the middle, the database is not there any more.
+      current = round().catch(error => { if (!stopped) console.error('[cloud-profiles] a round failed:', error) }).finally(() => { current = null; schedule() })
+      return current
+    }
+    queued ??= current.then(() => { queued = null; return run() })
+    return queued
+  }
+  function schedule(ms?: number): void {
+    clearTimeout(timer)
+    if (!started || stopped || state() === 'out') return
+    const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
+    timer = setTimeout(() => { void run() }, ms ?? (isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS))
+    timer.unref()
+  }
+  const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
+
+  /** That a round found nothing new is not news, nor that this computer was seen; of the others, every ten minutes. */
+  const newsOf = (view: CloudView): string => JSON.stringify({ ...view, profiles: view.profiles.map(({ sync: { at: _, ...sync }, ...profile }) => ({ ...profile, sync })) }, function (this: { here?: boolean }, key, value: unknown) {
+    return key !== 'lastSeenAt' || typeof value !== 'string' ? value : this.here ? undefined : value.slice(0, 'YYYY-MM-DDTHH:M'.length)
+  })
+  /** Whoever is looking is told, if there is something to tell. What was done stays done if they cannot be. */
+  function announce(): void {
+    if (stopped) return
+    try {
+      const next = view(), news = newsOf(next)
+      if (news === shown) return
+      deps.changed(next)
+      shown = news
+    } catch (error) { console.error('[cloud-profiles] what changed could not be told:', error) }
+  }
+
+  // ── What is shown ────────────────────────────────────────────────────────────────────────
+
+  const metaOf = (project: StoredProject): ProjectMeta | null => (store.document(project.profileId, documentName(project.id, 'meta'))?.content ?? null) as ProjectMeta | null
+  /** Of a project that is only here now, none. */
+  const profileOf = (projectId: string | null): string | undefined => projectId === null ? store.profiles()[0]?.id : store.projectOf(projectId)?.profileId
+  function profileViews(open: ConflictView[]): ProfileView[] {
+    return store.profiles().map(profile => {
+      const { id } = profile, status = sync.status(id), pending = status?.pending ?? 0, name = deps.profileName(id), problem = name === null ? { code: 'no_key' as const } : status?.problem ?? failure
+      const state = away || unreached.has(id) ? 'offline' : problem || open.some(({ projectId }) => profileOf(projectId) === id) ? 'attention'
+        // What has just changed here is not in the cloud until a round has taken it.
+        : running.has(id) || pending || sync.needsRound(id, profile) ? 'syncing' : 'synced'
+      return { id, name, sync: { state, at: profile.syncedAt, pending, ...(problem ? { problem } : {}) } }
+    })
+  }
+  function projectViews(): CloudProjectView[] {
+    return store.projects().map(project => {
+      const meta = metaOf(project)
+      return { id: project.id, profileId: project.profileId, projectId: project.projectId, remote: mainOf(meta?.repositories)?.remote ?? null, name: meta?.name ?? (project.projectId && projects.describe(project.projectId)?.name) ?? '' }
+    })
+  }
+  function builds(): CloudView['builds'] {
+    const { computers } = session.view()
+    return store.profiles().flatMap(profile => store.claims(profile.id).flatMap(({ id, deviceId }) => {
+      const place = parseDocumentName(store.nameOf(profile.id, id) ?? ''), projectId = place && store.project(place.cloudProjectId)?.projectId
+      if (!projectId || !place.key || !deviceId) return []
+      const computer = computers.find(item => item.id === deviceId)
+      return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here: isOurs(deviceId), lastSeenAt: computer?.lastSeenAt ?? null } }]
+    }))
+  }
+  /** One that nobody has vouched for is only worth saying when it lasts, and when there is something it could have wanted. */
+  const untrusted = (profiles: ProfileView[]): CloudView['untrusted'] => session.untrusted()
+    .filter(({ why, since }) => why !== 'unknown' || (Math.abs(at() - Date.parse(since)) >= UNKNOWN_MS && profiles.some(({ name }) => name !== null)))
+    .map(({ id, name, why }) => ({ id, name, why }))
+  function view(): CloudView {
+    const inside = isIn(), account = session.view()
+    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], builds: [], conflicts: [], recent: [] }
+    // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
+    const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
+    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), builds: builds(), conflicts: open, recent: recent() }
+  }
+
+  // ── What the person can do ───────────────────────────────────────────────────────────────
+
+  /** Letters typed by hand are the same whatever their case and spaces. */
+  const asShown = (typed: string, shown: string | undefined): string => { const plain = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'); return shown && plain(typed) === plain(shown) ? shown : typed }
+  const needIn = (): void => { const where = state(); if (where !== 'in') throw new CloudError(where === 'waiting' ? 'waiting' : 'signed_out') }
+  async function done<T>(work: () => Promise<T> | T): Promise<T> {
+    try { return await work() } catch (error) { away ||= isAway(error); throw error } finally { refreshedAt = null; announce(); soon() }
+  }
+  const asked = new Map<string, { how: string; answer: Promise<unknown> }>()
+  /**
+   * Asked again while it is under way, from another window or with a second click, it is the same action: both get its answer.
+   * Asked in another way (`how`: another profile, another folder), it waits, and then it is seen what it finds.
+   */
+  function once<T>(action: string, work: () => Promise<T>, how = ''): Promise<T> {
+    const before = asked.get(action)
+    if (before) { const again = (): Promise<T> => once(action, work, how); return before.how === how ? before.answer as Promise<T> : before.answer.then(again, again) }
+    const answer = done(work).finally(() => asked.delete(action))
+    asked.set(action, { how, answer })
+    return answer
+  }
+  /** Let in just now, its profiles come with the answer and not a round later. */
+  async function letIn(work: Promise<void>): Promise<void> { await work; await noteNewcomer() }
+  async function noteNewcomer(): Promise<void> { if (isIn() && session.profiles().length) await noteProfiles() }
+  /** Written down here it is done, and the rounds take to the server what does not get there now: the view says what is pending. */
+  async function orLater(work: Promise<unknown>, isDone: () => boolean): Promise<void> {
+    try { await work } catch (error) { if (!isAboutSession(error) || !isDone()) throw error; away ||= isAway(error) }
+  }
+  /** Brings a profile up to date before deciding on it, and says why when it cannot. */
+  async function inStep(profileId: string, cloudProjectId?: string): Promise<void> {
+    const problem = await sync.upToDate(profileId, cloudProjectId)
+    // One word for what it is: what the server could not do is not a no.
+    if (problem) throw problem.detail === 'not_found' ? new CloudError('not_found') : problem.code === 'server' ? new CloudError('server', problem.detail) : new CloudError('refused', problem.code)
+  }
+
+  /** Nobody else has it: the other computer left it meanwhile, or this one has already taken it. It goes on here, which is what was asked. */
+  function isFree(projectId: string, item: Buildable): boolean {
+    const project = store.projectOf(projectId), local = localOf(item)
+    // Another computer took it out of the cloud meanwhile, or deleted it.
+    if (!project) throw new CloudError('not_found')
+    if (sync.problemOf(project.profileId, project.id, local)) return false
+    const document = store.document(project.profileId, documentName(project.id, local)), claim = document && store.claim(project.profileId, document.recordId)
+    if (!document?.content) throw new CloudError('not_found')
+    return !claim || (claim.takenFrom === null && (claim.deviceId === null || isOurs(claim.deviceId)))
+  }
+
+  let linking: Promise<unknown> = Promise.resolve()
+  /** Which project is which is decided by one action at a time. */
+  function inTurn<T>(work: () => Promise<T>): Promise<T> { const mine = linking.then(work, work); linking = mine.catch(() => undefined); return mine }
+  /** A project of this computer becomes one that is already in the cloud. */
+  async function link(id: string, projectId: string): Promise<void> {
+    if (store.projectOf(projectId) || store.project(id)?.projectId) throw new CloudError('already_shared')
+    try { await orLater(sync.open(id, projectId), () => store.projectOf(projectId)?.id === id) }
+    catch (error) { throw error instanceof NumbersTaken ? new CloudError('numbers_taken', error.message) : error instanceof ProjectGone ? new CloudError('not_found') : error }
+  }
+  /** The same for two computers that put their copy of a repository in the same profile at once: it is one project. One that was taken out of the cloud leaves its id used. */
+  function newId(profileId: string, remote: string | null | undefined): string {
+    if (!remote) return randomUUID()
+    for (let time = 0; ; time++) {
+      const hash = createHash('sha256').update(`${profileId} ${remote} ${time}`).digest('hex'), id = [hash.slice(0, 8), hash.slice(8, 12), `8${hash.slice(13, 16)}`, `8${hash.slice(17, 20)}`, hash.slice(20, 32)].join('-')
+      if (!store.project(id) && !store.recordOf(profileId, documentName(id, 'meta'))) return id
+    }
+  }
+  function sameRepository(meta: ProjectMeta | null, remote: string | null | undefined): void {
+    const expected = mainOf(meta?.repositories)?.remote
+    if (expected && (!remote || !matchRepositories([{ id: 'a', name: 'a', remote: expected, primary: false }], [{ id: 'b', name: 'b', remote, primary: false }], []).length)) throw new CloudError('other_repository', expected)
+  }
+  async function addFolder(meta: ProjectMeta | null, folder: string, others: Array<{ path: string; name: string }> = []): Promise<string> {
+    sameRepository(meta, projects.remoteOf(folder))
+    try { return projects.at(folder) ?? await projects.register(folder, meta?.name || path.basename(folder), others) } catch (error) { throw new CloudError('folder', messageOf(error)) }
+  }
+  async function cloneInto(meta: ProjectMeta | null, destination: string): Promise<string> {
+    const main = mainOf(meta?.repositories)
+    if (!main?.remote) throw new CloudError('clone_failed', 'This project has no remote repository to clone.')
+    let folder: string
+    try { folder = await projects.clone(main.remote, destination) } catch (error) { throw new CloudError('clone_failed', messageOf(error)) }
+    // Its other repositories go beside it. One that cannot be cloned now can be added to the project later, and is recognised then.
+    const others: Array<{ path: string; name: string }> = []
+    for (const repository of meta!.repositories) {
+      if (repository.primary || !repository.remote) continue
+      try { others.push({ name: repository.name, path: await projects.clone(repository.remote, path.join(path.dirname(folder), path.basename(repository.remote))) }) }
+      catch (error) { console.warn(`[cloud-profiles] ${repository.name} was not cloned:`, messageOf(error)) }
+    }
+    return addFolder(meta, folder, others)
+  }
+
+  /**
+   * Who may work on what in a project. A project that is in no profile is only on this computer. Signed out, it is too for
+   * what the person does; by itself this computer does nothing with what another one had (`buildsApart`).
+   */
+  function ownership(projectId: string): SpecOwnership {
+    const shared = (): boolean => isIn() && store.projectOf(projectId) !== undefined
+    return {
+      builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
+      elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
+      claim: item => { if (shared()) return sync.claim(projectId, item).finally(() => { announce(); soon() }); sync.startApart(projectId, item); return LOCAL_OWNERSHIP.claim(item) },
+      confirm: item => shared() ? sync.confirm(projectId, item) : LOCAL_OWNERSHIP.confirm(item),
+      publish: () => { if (shared()) soon() },
+    }
+  }
+
+  return {
+    view,
+    /** Something the view is made of may be different: whoever is looking is told. */
+    changed: announce,
+    start(): void { started = true; void run() },
+    /** After it, nothing of a round is left to write. */
+    async stop(): Promise<void> {
+      stopped = true
+      clearTimeout(timer)
+      let limit: NodeJS.Timeout | undefined
+      await Promise.race([current, new Promise(resolve => { limit = setTimeout(resolve, STOP_MS) })])
+      clearTimeout(limit)
+    },
+    /** Everything up to date, now. */
+    sync: async (): Promise<void> => { refreshedAt = null; await run() },
+    /** A project was removed from this computer: the cloud and the other computers keep it. */
+    projectGone(projectId: string): void {
+      files.delete(projectId)
+      for (const project of store.projects()) if (!project.projectId || project.projectId === projectId) store.unapply(project.profileId, `project/${project.id}/`)
+      soon()
+    },
+    setActive(active: string): void {
+      if (active !== 'local' && active !== 'all') { needIn(); if (!store.profile(active)) throw new CloudError('not_found') }
+      settings.set(ACTIVE, active)
+      announce()
+    },
+
+    signIn: (): { url: string } => session.beginSignIn(deps.redirectUri),
+    /** The browser is back. */
+    signedIn: async (answer: { code?: string; state?: string; error?: string }): Promise<'in' | 'waiting' | 'failed'> => {
+      const result = await session.finishSignIn(answer)
+      if (result === 'in') await noteNewcomer()
+      refreshedAt = null
+      announce()
+      if (result !== 'failed') schedule(0)
+      return result
+    },
+    signOut: (force: boolean): Promise<void> => once(`sign out ${force}`, async () => {
+      // What is not up yet goes up first, when it can.
+      if (isIn() && !away) await run()
+      await session.signOut({ force })
+    }),
+    confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
+    approve: (id: string, letters: string): Promise<void> => done(() => session.approve(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.letters))),
+    renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
+    removeComputer: (id: string): Promise<void> => done(() => session.removeDevice(id)),
+    createRecovery: (): Promise<string> => done(() => { needIn(); return session.createRecovery() }),
+    useRecovery: (code: string): Promise<void> => done(() => letIn(session.useRecovery(code))),
+
+    createProfile: (name: string): Promise<string> => done(async () => { needIn(); const id = await session.createProfile(name); await noteProfiles(); return id }),
+    renameProfile: (id: string, name: string): Promise<void> => done(() => { needIn(); return session.renameProfile(id, name) }),
+    deleteProfile: (id: string): Promise<void> => once(`delete ${id}`, async () => {
+      needIn()
+      if (!store.profile(id)) throw new CloudError('not_found')
+      // Who is building in it now. One that cannot be read can still be deleted.
+      await sync.sync(id)
+      const holder = store.claims(id).find(({ deviceId }) => deviceId !== null && !isOurs(deviceId))?.deviceId
+      if (holder) { const computer = session.computerName(holder); throw new OwnershipError('built-elsewhere', `${computer || 'Another computer'} is building something of this profile.`, [computer]) }
+      deleting.add(id)
+      await session.deleteProfile(id)
+      await forget(id, false)
+    }),
+
+    /** A local project goes to a profile. When another computer already put it there, it becomes that one. */
+    share: (projectId: string, profileId: string): Promise<string> => once(`share ${projectId}`, async () => {
+      needIn()
+      const local = projects.describe(projectId)
+      if (!local || !store.profile(profileId)) throw new CloudError('not_found')
+      if (store.projectOf(projectId)) throw new CloudError('already_shared')
+      await inStep(profileId)
+      const id = await inTurn(async () => {
+        if (store.projectOf(projectId)) throw new CloudError('already_shared')
+        const remote = mainOf(local.repositories)?.remote, twin = remote ? store.projects().find(project => project.profileId === profileId && !project.projectId && mainOf(metaOf(project)?.repositories)?.remote === remote) : undefined
+        if (twin) { await link(twin.id, projectId); return twin.id }
+        const id = newId(profileId, remote)
+        store.saveProject({ id, profileId, projectId, adopt: true })
+        return id
+      })
+      announce()
+      await orLater(sync.sync(profileId), () => true)
+      return id
+    }, profileId),
+    open: (id: string, from: { projectId: string } | { path: string } | { destination: string }): Promise<string> => once(`open ${id}`, async () => {
+      needIn()
+      const project = store.project(id)
+      if (!project) throw new CloudError('not_found')
+      if (project.projectId || ('projectId' in from && store.projectOf(from.projectId))) throw new CloudError('already_shared')
+      await inStep(project.profileId, id)
+      // Before any folder is touched: another computer may have taken it out of the cloud.
+      if (!store.project(id)) throw new CloudError('not_found')
+      const meta = metaOf(project)
+      let projectId: string
+      if ('projectId' in from) {
+        const local = projects.describe(from.projectId)
+        if (!local) throw new CloudError('not_found')
+        sameRepository(meta, mainOf(local.repositories)?.remote)
+        projectId = from.projectId
+      } else projectId = 'path' in from ? await addFolder(meta, from.path) : await cloneInto(meta, from.destination)
+      await inTurn(() => link(id, projectId))
+      return projectId
+    }, JSON.stringify(from)),
+    /** What is no longer in the cloud is already left. */
+    leave: (id: string): Promise<void> => once(`leave ${id}`, async () => {
+      needIn()
+      const project = store.project(id)
+      if (!project) return
+      if (!away) await sync.sync(project.profileId).catch(() => undefined)
+      await sync.leave(id)
+    }),
+    remove: (id: string): Promise<void> => once(`remove ${id}`, async () => {
+      needIn()
+      const profileId = store.project(id)?.profileId
+      try { await orLater(sync.erase(id), () => !store.project(id)) } catch (error) {
+        needIn()
+        // It went with its whole profile, which the server no longer has.
+        if (profileId && sync.problemOf(profileId)?.detail !== 'not_found') throw error
+      }
+    }),
+
+    /** The conflict is read when its turn comes: one that was already settled needs nothing more. */
+    resolve: (id: string, keep: 'in-force' | 'other'): Promise<void> => done(async () => {
+      needIn()
+      const conflict = store.conflict(id)
+      if (!conflict) return
+      try { await sync.alone(profileOf(conflict.projectId) ?? '', () => conflicts.decide(id, keep)) } catch (error) { throw error instanceof NoPlace ? new CloudError('cannot_choose', error.message) : error }
+    }),
+    takeOver: (projectId: string, item: Buildable): Promise<void> => once(`take ${projectId} ${localOf(item)}`, async () => {
+      needIn()
+      if (!store.projectOf(projectId)) throw new CloudError('not_found')
+      try { await sync.takeOver(projectId, item) } catch (error) {
+        needIn()
+        if (isFree(projectId, item)) return
+        // Before asking for its turn it brings what there is: without a connection, both are refused in the same words.
+        throw error instanceof CloudUnreachable ? asOwnership(error) : error
+      }
+    }),
+
+    ownership,
+  }
+}

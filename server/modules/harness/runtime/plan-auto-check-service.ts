@@ -7,6 +7,7 @@
  * which the next Intent would meet too. It never launches the chain.
  */
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { startAutoCheck, stopAutoCheck } from './auto-check-service'
@@ -31,6 +32,7 @@ interface PlanAutoCheckPorts {
 
 /** Starts it and answers at once; asked again while it runs, it goes on as it was. `done` never rejects. */
 export function startPlanAutoCheck(env: BuildEnv, chainId: string, ports: PlanAutoCheckPorts): { chain: SpecChain; done: Promise<void> } {
+  refuseElsewhere(env.ownership, { chain: chainId })
   const chain = loadChain(env, chainId), key = keyOf(env, chainId), current = walks.get(key)
   if (current) return { chain, done: current.done }
   const intents = intentsOf(env, chain)

@@ -472,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} does not say which repositories it is built in. Choose them on the Spec.",
     "noRepository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
-    "noGitRepository": "This project has no Git repository to build in."
+    "noGitRepository": "This project has no Git repository to build in.",
+    "cloudOffline": "There is no connection with the cloud, and this project needs it to start. Try again when it is back.",
+    "cloudNotReady": "The cloud is not up to date on this computer yet. Try again in a moment.",
+    "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
+    "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
+    "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
+    "openPullRequest": "Open the pull request"
   },
   "chain": {
     "label": "Chain",

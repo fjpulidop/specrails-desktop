@@ -1,0 +1,105 @@
+/**
+ * The cloud server over HTTPS: one method per request, and two ways to fail (`ports.ts`). It decides nothing and repeats
+ * nothing: whoever asks knows what can be sent twice. An answer goes in only if it is what the server says it answers:
+ * part of it is written down next to the keys, or used as the name of something.
+ */
+import { z } from 'zod'
+import { CloudRefusal, CloudUnreachable, type CloudApi } from '../ports'
+
+/** Writing and reading pages of changes move megabytes: they are given three times as long. */
+const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
+
+const Id = z.guid(), Key = z.base64().min(1), Name = z.string(), Count = z.int().min(0), Time = Count.max(8.64e15), Tag = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+const Account = z.object({ id: Id, name: Name }), Device = z.object({ id: Id, state: z.enum(['pending', 'approved']) }), Claim = z.object({ id: z.string(), device: Id.nullable(), epoch: Count })
+const Answers = {
+  token: z.object({ token: z.string().min(1), account: Account, device: Device }),
+  me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional() }),
+  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time })) }),
+  removed: z.object({ recovery: z.boolean() }),
+  missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),
+  recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, sealedKey: Key })) }),
+  profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
+  created: z.object({ id: Id }),
+  changes: z.object({ seq: Count, tag: Tag.nullable(), more: z.boolean(), format: Count, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
+    .refine(page => page.more || page.tag !== null),
+  written: z.object({ seq: Count, records: z.array(z.object({ id: z.string(), rev: Count })), changedAt: Time }),
+}
+
+export interface CloudApiOptions {
+  server: () => string
+  token: () => string | null
+  fetch?: typeof fetch
+  timeoutMs?: number
+}
+interface Request { body?: unknown; slow?: boolean; anonymous?: boolean }
+
+export function createCloudApi({ server, token, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS }: CloudApiOptions): CloudApi {
+  async function exchange(method: string, path: string, { body, slow, anonymous }: Request): Promise<{ status: number; answer: unknown }> {
+    const bearer = anonymous ? null : token()
+    if (!anonymous && !bearer) throw new CloudRefusal(401, 'signed_out')
+    let status: number, text: string
+    try {
+      const answer = await send(`${server().replace(/\/+$/, '')}/v1${path}`, {
+        method,
+        // The token is for this server only: it is never carried to wherever a redirect points.
+        redirect: 'manual',
+        signal: AbortSignal.timeout(slow ? timeoutMs * SLOW_TIMES : timeoutMs),
+        headers: { Accept: 'application/json', 'User-Agent': 'specrails-desktop', ...(bearer && { Authorization: `Bearer ${bearer}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      })
+      status = answer.status
+      text = await answer.text()
+    } catch (error) {
+      // Only its name: the message of a malformed header quotes the header, and the token with it.
+      const { name, cause } = error as Error & { cause?: { code?: unknown } }
+      throw new CloudUnreachable(typeof cause?.code === 'string' ? cause.code : name)
+    }
+    if (status === 204) return { status, answer: undefined }
+    let answer: unknown
+    try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
+    const { error, ...details } = (answer !== null && typeof answer === 'object' ? answer : {}) as Record<string, unknown>
+    // Its words are single ones: a sentence is a proxy on the way.
+    if (status >= 400 && typeof error === 'string' && /^[a-z_]{1,40}$/.test(error)) throw new CloudRefusal(status, error, details)
+    return { status, answer }
+  }
+  const notOurs = (status: number): CloudUnreachable => new CloudUnreachable(`HTTP ${status}, not an answer of Specrails Cloud`)
+  async function ask<T>(expected: z.ZodType<T>, method: string, path: string, request: Request = {}): Promise<T> {
+    const { status, answer } = await exchange(method, path, request), read = expected.safeParse(answer)
+    if (status < 200 || status >= 300 || !read.success) throw notOurs(status)
+    return read.data
+  }
+  /** Something with nothing to answer. Done is only what the server says is done, with its own 204. */
+  async function tell(method: string, path: string, body?: unknown): Promise<void> {
+    const { status } = await exchange(method, path, { body })
+    if (status !== 204) throw notOurs(status)
+  }
+  const device = (id: string): string => `/devices/${encodeURIComponent(id)}`
+  const profile = (id: string): string => `/profiles/${encodeURIComponent(id)}`
+  const claim = (profileId: string, id: string): string => `${profile(profileId)}/claims/${encodeURIComponent(id)}`
+
+  return {
+    token: input => ask(Answers.token, 'POST', '/auth/token', { body: input, anonymous: true }),
+    me: () => ask(Answers.me, 'GET', '/me'),
+    devices: async () => (await ask(Answers.devices, 'GET', '/devices')).devices,
+    renameDevice: (id, name) => tell('PATCH', device(id), { name }),
+    approveDevice: id => tell('POST', `${device(id)}/approve`),
+    removeDevice: id => ask(Answers.removed, 'DELETE', device(id)),
+    missingEnvelopes: async () => (await ask(Answers.missing, 'GET', '/envelopes/missing')).missing,
+    putEnvelopes: envelopes => tell('PUT', '/envelopes', { envelopes }),
+    putRecovery: input => tell('PUT', '/recovery', input),
+    useRecovery: proof => ask(Answers.recovery, 'POST', '/recovery/use', { body: { proof } }),
+    profiles: async () => (await ask(Answers.profiles, 'GET', '/profiles')).profiles,
+    createProfile: async input => { await ask(Answers.created, 'POST', '/profiles', { body: input }) },
+    updateProfile: (id, input) => tell('PATCH', profile(id), input),
+    deleteProfile: id => tell('DELETE', profile(id)),
+    changes: (profileId, since, tag) => ask(Answers.changes, 'GET', `${profile(profileId)}/changes?since=${since}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`, { slow: true }),
+    write: (profileId, batch) => ask(Answers.written, 'POST', `${profile(profileId)}/changes`, { body: batch, slow: true }),
+    async claim(profileId, id) {
+      try { return await ask(Claim, 'GET', claim(profileId, id)) }
+      catch (error) { if (error instanceof CloudRefusal && error.status === 404 && error.code === 'not_found') return null; throw error }
+    },
+    acquire: (profileId, id) => ask(Claim, 'POST', `${claim(profileId, id)}/acquire`),
+    takeover: (profileId, id, epoch, past) => ask(Claim, 'POST', `${claim(profileId, id)}/takeover`, { body: { epoch, past } }),
+    release: (profileId, id, epoch, past) => ask(Claim, 'POST', `${claim(profileId, id)}/release`, { body: { epoch, past } }),
+  }
+}

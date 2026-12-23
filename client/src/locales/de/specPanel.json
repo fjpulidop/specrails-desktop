@@ -472,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} sagt nicht, in welchen Repositorys sie gebaut wird. Wähle sie in der Spec.",
     "noRepository_other": "{{specs}} sagen nicht, in welchen Repositorys sie gebaut werden. Wähle sie in jeder Spec.",
-    "noGitRepository": "Dieses Projekt hat kein Git-Repository, in dem gebaut werden kann."
+    "noGitRepository": "Dieses Projekt hat kein Git-Repository, in dem gebaut werden kann.",
+    "cloudOffline": "Keine Verbindung zur Cloud, und dieses Projekt braucht sie zum Starten. Versuche es, sobald sie wieder da ist.",
+    "cloudNotReady": "Die Cloud ist auf diesem Computer noch nicht aktuell. Versuche es gleich noch einmal.",
+    "builtElsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
+    "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
+    "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
+    "openPullRequest": "Pull Request öffnen"
   },
   "chain": {
     "label": "Kette",

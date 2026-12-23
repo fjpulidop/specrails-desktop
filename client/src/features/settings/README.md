@@ -14,6 +14,7 @@ These are the explicit entry points consumed by application composition or other
 features. Keep imports focused on a subpath so importing a model does not eagerly
 load every UI component. Changes to this surface require updating the boundary manifest.
 
+- [components/SettingsCard.tsx](components/SettingsCard.tsx)
 - [components/theme-effects/Starfield.tsx](components/theme-effects/Starfield.tsx)
 - [components/theme-effects/ThemeEffectLayer.tsx](components/theme-effects/ThemeEffectLayer.tsx)
 - [context/LanguageContext.tsx](context/LanguageContext.tsx)
@@ -30,6 +31,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
+- [cloud-profiles](../cloud-profiles/README.md)
 - [diagnostics](../diagnostics/README.md)
 - [integrations](../integrations/README.md)
 - [missions](../missions/README.md)

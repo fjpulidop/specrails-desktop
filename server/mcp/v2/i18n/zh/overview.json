@@ -14,5 +14,6 @@
   "summary.building": "{{count}} 个正在构建",
   "summary.delivered": "{{count}} 个已交付",
   "summary.project_stopped": "，{{count}} 个已停止",
-  "summary.project_chains": "；{{count}} 条链"
+  "summary.project_chains": "；{{count}} 条链",
+  "next.cloud": "决定云端配置档中等待处理的事项"
 }

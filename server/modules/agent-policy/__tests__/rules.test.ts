@@ -155,6 +155,15 @@ describe('secrets and tampering', () => {
     expect(evaluateToolCall('Read', { file_path: `${RUN}/key` }, facts({}, {}, { [`${RUN}/key`]: '/Users/u/.ssh/id_rsa' }))?.rule).toBe('secret-access')
   })
 
+  it('keeps from agents what opens the cloud profiles, also the copies set aside', () => {
+    for (const name of ['cloud-identity.json', 'cloud-identity.json.damaged-1766443000000']) {
+      expect(evaluateToolCall('Read', { file_path: `/Users/u/.specrails/${name}` }, facts())?.rule, name).toBe('secret-access')
+      for (const command of [`cat /Users/u/.specrails/${name}`, `cp ~/.specrails/${name} /tmp/x`, `cat "$DIR/${name}"`]) expect(rule(command), command).toBe('secret-access')
+    }
+    // A file of a project with that name is its own.
+    expect(evaluateToolCall('Read', { file_path: `${RUN}/cloud-identity.json` }, facts())).toBeNull()
+  })
+
   it('lets a run read the env file copied into its worktree, never the secret stores', () => {
     // worktreeEnvFiles copies `.env` into the run: reading it there is the point.
     expect(evaluateToolCall('Read', { file_path: `${RUN}/.env` }, facts())).toBeNull()

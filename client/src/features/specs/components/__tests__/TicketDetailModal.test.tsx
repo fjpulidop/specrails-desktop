@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '../../../../test-utils'
 import userEvent from '@testing-library/user-event'
 
@@ -32,6 +32,8 @@ vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl: (u: string) => 
 
 import { TicketDetailModal } from '../TicketDetailModal'
 import type { LocalTicket } from '../../../../types'
+import { cloudView } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -165,6 +167,31 @@ describe('TicketDetailModal', () => {
       expect(original).not.toHaveAttribute('open')
       expect(original).toHaveTextContent('The card’s original text')
       expect(original).toHaveTextContent('A description')
+    })
+  })
+
+  describe('while another computer builds it', () => {
+    afterEach(() => cloudStore.reset())
+    const elsewhere = () => cloudStore.apply(cloudView({ builds: [{ projectId: 'proj-test', item: { spec: 1 }, computer: { id: 'office', name: 'Office', here: false, lastSeenAt: '' } }] }))
+
+    it('is read and not changed: nothing to edit, save or delete', () => {
+      elsewhere()
+      render(<TicketDetailModal {...makeDefaultProps()} />)
+      expect(screen.getByTestId('ticket-original-text')).toHaveTextContent('A description')
+      expect(screen.queryByRole('button', { name: 'Edit', hidden: true })).toBeNull()
+      expect(screen.getByTestId('ticket-priority-select')).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    })
+
+    it('stops being edited when it goes to the other computer with its text open', () => {
+      render(<TicketDetailModal {...makeDefaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Edit', hidden: true }))
+      fireEvent.change(screen.getByDisplayValue('A description'), { target: { value: 'Changed' } })
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+      act(elsewhere)
+      expect(screen.queryByDisplayValue('Changed')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     })
   })
 

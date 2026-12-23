@@ -37,7 +37,8 @@
       "effects": "Effekte",
       "subscriptionUsage": "Abonnementnutzung",
       "notifications": "Benachrichtigungen",
-      "storage": "Speicher"
+      "storage": "Speicher",
+      "profiles": "Profile"
     },
     "title": "Einstellungen",
     "description": "Darstellung, KI-Anbieter, Updates und Desktop-weite Einstellungen.",

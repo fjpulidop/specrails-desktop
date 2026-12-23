@@ -112,6 +112,9 @@ describe('resourceUrisFor', () => {
     expect(resourceUrisFor({ type: 'spec_chain_updated', projectId: 'p' } as unknown as WsMessage))
       .toEqual(['specrails://status', 'specrails://projects/p/board'])
     expect(resourceUrisFor({ type: 'agent_done', conversationId: 'c' } as unknown as WsMessage)).toEqual(['specrails://status', 'specrails://missions/c'])
+    // The cloud profiles: the board of every project of this computer that is in one.
+    expect(resourceUrisFor({ type: 'desktop.cloud', cloud: { projects: [{ projectId: 'p' }, { projectId: null }, { projectId: 'q' }] } } as unknown as WsMessage))
+      .toEqual(['specrails://status', 'specrails://projects/p/board', 'specrails://projects/q/board'])
     expect(resourceUrisFor({ type: 'agent_tool', conversationId: 'c' } as unknown as WsMessage)).toEqual(['specrails://missions/c'])
     expect(resourceUrisFor({ type: 'agent_stream', conversationId: 'c' } as unknown as WsMessage)).toEqual([])
     expect(resourceUrisFor({ type: 'log', jobId: 'j' } as unknown as WsMessage)).toEqual([])

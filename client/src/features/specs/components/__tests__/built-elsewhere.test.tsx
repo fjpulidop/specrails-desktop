@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../test-utils'
+
+vi.mock('../../../../hooks/useSharedWebSocket', async (original) => ({ ...await original<object>(), useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('../../../../lib/notify-error', () => ({ notifyError }))
+const openExternalUrl = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl, isTauri: () => false }))
+
+import { setActiveProjectId as setApiProject } from '../../../../lib/api'
+import { cloudView } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
+import type { BuildView, Buildable } from '../../../cloud-profiles/lib/types'
+import { specChainsStore } from '../../lib/spec-chains-store'
+import { specStandingStore } from '../../lib/spec-standing-store'
+import { SpecElsewhereMark } from '../SpecElsewhereMark'
+import { ChainCard } from '../spec-chain/ChainCard'
+import { chainOf, fakeChainServer, member } from '../spec-chain/__tests__/chain-fixtures'
+import { SpecPanel } from '../spec-panel/SpecPanel'
+import { fakeServer, specRecord, standingOf } from '../spec-panel/__tests__/spec-panel-fixtures'
+
+const elsewhere = (item: Buildable, lastSeenAt = new Date().toISOString()): BuildView => ({ projectId: 'p1', item, computer: { id: 'office', name: 'Office', here: false, lastSeenAt } })
+const building = (...builds: BuildView[]) => cloudView({ builds })
+beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1') })
+afterEach(() => { cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
+
+describe('a Spec another computer builds', () => {
+  it('says so on its card, by itself or in its chain, and nothing otherwise', () => {
+    const { container } = render(<SpecElsewhereMark specId={7} />)
+    expect(container).toBeEmptyDOMElement()
+    act(() => cloudStore.apply(building(elsewhere({ spec: 7 }))))
+    expect(screen.getByTestId('built-elsewhere')).toHaveTextContent('Being built on Office')
+    act(() => cloudStore.apply(building({ ...elsewhere({ spec: 7 }), projectId: 'p2' })))
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('is read, not built: one line in place of its actions, and it can be taken over after asking', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 }, '2026-12-01T10:00:00Z')))
+    const { calls } = fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { body: { cloud: building() } } : undefined)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    const note = await screen.findByTestId('built-elsewhere-note')
+    expect(note).toHaveTextContent('This Spec is being built on Office.')
+    expect(note).toHaveTextContent('That computer was last seen')
+    expect(screen.queryByTestId('spec-panel-build')).toBeNull()
+    expect(screen.queryByTestId('spec-build-alone')).toBeNull()
+    expect(screen.getByText('There is an Export button.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('take-over'))
+    expect(await screen.findByTestId('take-over-dialog')).toHaveTextContent('What it had not uploaded yet stays there, for you to decide.')
+    expect(calls).toEqual([])
+    fireEvent.click(screen.getByTestId('take-over-confirm'))
+    await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: expect.stringMatching(/\/api\/cloud\/takeover$/) as string, body: { projectId: 'p1', item: { spec: 7 } } }]))
+    // It is of this computer now: it builds here as any other.
+    expect(await screen.findByTestId('spec-panel-build')).toBeInTheDocument()
+    expect(screen.queryByTestId('built-elsewhere-note')).toBeNull()
+  })
+
+  it('a take over that is refused says why, in words', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error: 'cloud-offline', detail: 'SERVER WORDS' } } : undefined)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    fireEvent.click(await screen.findByTestId('take-over'))
+    fireEvent.click(await screen.findByTestId('take-over-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringMatching(/no connection/i), expect.objectContaining({ detail: undefined })))
+    expect(screen.getByTestId('built-elsewhere-note')).toBeInTheDocument()
+  })
+
+  it('an Intent is read as text, without its editor', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    fakeServer(() => standingOf(specRecord({ state: 'intent', savedAt: undefined })))
+    render(<SpecPanel projectId="p1" specId={7} />)
+    expect(await screen.findByTestId('built-elsewhere-note')).not.toHaveTextContent('last seen')
+    expect(screen.queryByTestId('spec-intent-save')).toBeNull()
+    expect(screen.getByText('There is an Export button.')).toBeInTheDocument()
+  })
+})
+
+describe('a chain another computer builds', () => {
+  it('offers only to go on with it here', async () => {
+    const chain = chainOf({ members: [member(11, 'saved'), member(12, 'saved')] })
+    const { calls } = fakeChainServer(() => [chain], (call) => call.path.endsWith('/cloud/takeover') ? { body: { cloud: building() } } : undefined)
+    cloudStore.apply(building(elsewhere({ chain: 'K1' })))
+    render(<ChainCard projectId="p1" chain={chain} onOpenSpec={vi.fn()} />)
+    expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Office.')
+    expect(screen.queryByTestId('chain-launch')).toBeNull()
+    expect(screen.queryByTestId('chain-member-more-11')).toBeNull()
+    fireEvent.click(screen.getByTestId('take-over'))
+    fireEvent.click(await screen.findByTestId('take-over-confirm'))
+    await waitFor(() => expect(calls[0]?.body).toEqual({ projectId: 'p1', item: { chain: 'K1' } }))
+    expect(await screen.findByTestId('chain-launch')).toBeInTheDocument()
+  })
+})
+
+describe('a start the shared project refuses', () => {
+  const refused = async (body: object) => {
+    fakeServer(() => standingOf(specRecord({ state: 'discarded' })), (call) => call.path.endsWith('/restore') ? { status: 409, body } : undefined)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    fireEvent.click(await screen.findByTestId('spec-restore'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalled())
+    return notifyError.mock.calls[0] as [string, { detail: string; action?: { label: string; onClick: () => void } }]
+  }
+  it.each([
+    ['cloud-offline', [], /no connection/i],
+    ['cloud-not-ready', [], /./],
+    ['built-elsewhere', ['Office'], /Office/],
+    ['renumbered', ['9'], /#9/],
+    ['earlier-work-elsewhere', ['5'], /#5/],
+  ])('%s is told in words, not with the server’s', async (error, details, words) => {
+    const [, options] = await refused({ error, detail: 'SERVER WORDS', details })
+    expect(options.detail).toMatch(words)
+    expect(options.detail).not.toContain('SERVER WORDS')
+    expect(options.action).toBeUndefined()
+  })
+  it('offers the pull request that holds the earlier work', async () => {
+    const [, options] = await refused({ error: 'earlier-work-elsewhere', detail: '', details: ['5', 'https://github.test/pull/5'] })
+    options.action!.onClick()
+    expect(openExternalUrl).toHaveBeenCalledWith('https://github.test/pull/5')
+  })
+})

@@ -17,7 +17,7 @@ UI collaborations are acyclic. Domain/validation code should depend on contracts
 HTTP, storage and native-shell effects belong in hooks or adapters.
 
 Features: [analytics](analytics/README.md), [background](background/README.md),
-[browser](browser/README.md), [code](code/README.md), [continuity](continuity/README.md),
+[browser](browser/README.md), [cloud-profiles](cloud-profiles/README.md), [code](code/README.md), [continuity](continuity/README.md),
 [dashboard](dashboard/README.md), [diagnostics](diagnostics/README.md), [docs](docs/README.md),
 [inbox](inbox/README.md), [integrations](integrations/README.md), [missions](missions/README.md),
 [onboarding](onboarding/README.md), [plugins](plugins/README.md), [projects](projects/README.md),

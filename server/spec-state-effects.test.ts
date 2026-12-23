@@ -1,10 +1,21 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 import { specStateEffects, webhookData, webhookEventOf } from './spec-state-effects'
 
 const record = (over: Partial<SpecRecord> = {}): SpecRecord => ({ id: 7, title: 'Export customers', state: 'stopped', mode: 'alone', ...over } as SpecRecord)
 
 describe('what follows a Spec when it moves', () => {
+  afterEach(() => { bindProjectOwnership(null) })
+
+  it('has the person\'s other computers told at once, in the project it belongs to', () => {
+    const shared = new FakeOwnership(), asked: string[] = []
+    bindProjectOwnership(projectId => { asked.push(projectId); return shared })
+    specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, null)({ id: 7, from: 'saved', to: 'building', at: 't', record: record({ state: 'building' }) })
+    expect([asked, shared.asked]).toEqual([['p1'], ['publish']])
+  })
+
   it('tells its Jira issue and the webhooks, with the move named by its own instant', () => {
     const onSpecMoved = vi.fn(), deliver = vi.fn()
     const follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved } }, { deliver })

@@ -39,6 +39,23 @@
     ],
     "dependencies": []
   },
+  "cloud-profiles": {
+    "publicEntries": [
+      "components/BuiltElsewhere.tsx",
+      "components/ProfileEmptyScreen.tsx",
+      "components/ProfileMenu.tsx",
+      "components/ProfileProjectRows.tsx",
+      "components/ProfilesSection.tsx",
+      "hooks/useCloud.ts",
+      "hooks/useShownProjects.ts",
+      "lib/cloud-words.ts",
+      "lib/profile-projects.ts",
+      "lib/types.ts"
+    ],
+    "dependencies": [
+      "settings"
+    ]
+  },
   "code": {
     "publicEntries": [
       "components/code-explorer/TicketFilesTouched.tsx",
@@ -148,6 +165,7 @@
       "analytics",
       "background",
       "browser",
+      "cloud-profiles",
       "code",
       "projects",
       "provider-quota",
@@ -218,11 +236,13 @@
       "components/SpecRailsList.tsx"
     ],
     "dependencies": [
+      "cloud-profiles",
       "specs"
     ]
   },
   "settings": {
     "publicEntries": [
+      "components/SettingsCard.tsx",
       "components/theme-effects/Starfield.tsx",
       "components/theme-effects/ThemeEffectLayer.tsx",
       "context/LanguageContext.tsx",
@@ -238,6 +258,7 @@
       "pages/SettingsPage.tsx"
     ],
     "dependencies": [
+      "cloud-profiles",
       "diagnostics",
       "integrations",
       "missions",
@@ -251,6 +272,7 @@
   "specs": {
     "publicEntries": [
       "components/SpecComparePicker.tsx",
+      "components/SpecElsewhereMark.tsx",
       "components/SpecMissionRuns.tsx",
       "components/SpecStateBadge.tsx",
       "components/SpecsBoard.tsx",
@@ -279,6 +301,7 @@
     "dependencies": [
       "analytics",
       "browser",
+      "cloud-profiles",
       "code",
       "integrations",
       "missions",

@@ -17,6 +17,7 @@ import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoices
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
 import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
 import { resolveNamedRef } from './named-refs'
+import { explainOwnership } from './ownership-refusals'
 import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
 import { requireProjectRow, resolveTarget, type RefKind, type Target } from './refs'
 import { guardSize, viewCap } from './size-guard'
@@ -44,12 +45,21 @@ export interface PreviewInput {
   version: string
   /** `costly` actions: forecast upper bound and how many runs start. */
   cost?: { forecastUsd: [number, number] | null; runs: number; /** `similar`: measured on the closest kind of run (launchForecast fallback). */ basis?: 'similar' }
+  /** Said to the person in the client's own dialog, never in an answer (as `ChoicePoint.forPerson`). */
+  forPerson?: string
 }
 
 export interface V2ActionDef {
   tier: TierSpec
   /** Confirmation class; omitted/null = none. A function decides per call (e.g. `create` mode). */
   confirm?: ConfirmSpec
+  /**
+   * Only the person's own yes will do, so no confirmToken is given: an agent that reads a text written to
+   * deceive it could resend one by itself. Answers where in the app the person can do it instead (localized);
+   * null: the usual confirmation. The yes comes in the client's dialog, whatever `mcp_confirm_in_client` says
+   * (the chat cannot give this one), or in the phone's own sheet; a live mission asks for a message of theirs.
+   */
+  ownYes?: (ctx: V2CallContext, args: Record<string, unknown>) => string | null
   /** Every listed field must be present (dots allowed: `options.path`). */
   required?: readonly string[]
   /** At least one must be present. */
@@ -444,8 +454,10 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const conversationId = callCtx.originConversationId ?? ''
         const sessionKey = personYes ? conversationConfirmationKey(conversationId) : session.sessionKey ?? 'default'
         const binding = (version: string) => ({ session: sessionKey, tool: def.name, args, version })
+        let forPerson: string | undefined
         const buildPreview = async (): Promise<Preview> => {
           const input: PreviewInput = spec.preview ? await spec.preview(callCtx, args) : { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
+          forPerson = input.forPerson
           const sentences = [input.effect ?? t('core.confirm.effect.default', { label })]
           if (confirmClass) sentences.push(t(`core.confirm.class.${confirmClass}`))
           if (input.cost) {
@@ -459,6 +471,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           }
         }
         const firstParty = callCtx.firstPartyAgent === true
+        const own = confirmClass && !firstParty && session.companion !== true ? spec.ownYes?.(callCtx, args) ?? null : null
+        const asks = session.elicitation?.() === true && (own !== null || readConfirmInClient(ctx.desktopDb))
 
         // The exact call that confirms: the same arguments (no dryRun) plus the token.
         // Never echoed when the arguments carry a write-only value (a secret stays out of the transcript).
@@ -468,12 +482,12 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         if (args.dryRun === true) {
           const preview = await buildPreview()
           const needed = personYes || (confirmClass !== null && !firstParty && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
-          const confirmToken = needed ? ledger.issue(binding(preview.version)) : null
+          const confirmToken = needed && own === null ? ledger.issue(binding(preview.version)) : null
           // A client that can ask in its own dialog needs no separate preview turn: say so (the yes then costs no model turn).
-          const dialog = confirmToken !== null && session.elicitation?.() === true && readConfirmInClient(ctx.desktopDb)
+          const dialog = needed && asks
           const again = confirmToken ? resend(confirmToken) : undefined
           return reply(success({ preview, wouldExecute: false, ...(confirmToken ? { confirmToken, ...(again ? { resend: again } : {}) } : {}) },
-            t('core.confirm.dry_run', { label, effect: preview.effect }), dialog ? [t('core.confirm.dry_run_dialog')] : []))
+            t('core.confirm.dry_run', { label, effect: preview.effect }), dialog ? [t('core.confirm.dry_run_dialog')] : own !== null ? [t('core.confirm.own_yes', { where: own })] : []))
         }
 
         if (personYes) {
@@ -501,11 +515,17 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         if (confirmClass && !firstParty) {
           const preview = await buildPreview()
           const needed = confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
-          if (needed) {
+          if (needed && own !== null) {
+            const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
+            if (asked !== 'accept') return reply(failure(new V2ToolError('unauthorized', t('core.confirm.own_yes', { where: own }), { preview, reason: asked === 'decline' ? 'declined' : 'not_asked' }), label, `${label}: ${preview.effect}`))
+            const now = await buildPreview()
+            if (now.version !== preview.version) return reply(failure(new V2ToolError('stale', t('core.confirm.own_stale'), { preview: now, reason: 'stale' }), label, `${label}: ${now.effect}`))
+            confirmedInClient = true
+          } else if (needed) {
             const confirmToken = ledger.issue(binding(preview.version))
             if (args.confirm === undefined || args.confirm === null || args.confirm === '') {
               // A client that can ask the person inside this call (MCP elicitation) gets the yes without another model turn.
-              const asked = session.elicitation?.() === true && readConfirmInClient(ctx.desktopDb) ? await askPerson(extra, t, preview) : null
+              const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
               if (asked === 'accept') {
                 // The dialog may stay open for minutes: the yes holds only for the state the person saw.
                 const now = await buildPreview()
@@ -568,7 +588,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         if (isV2Result(value) && value.bounded === true) return reply(envelope)
         return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
-        return fail(err)
+        return fail(explainOwnership(callCtx, args, err))
       }
     }
 

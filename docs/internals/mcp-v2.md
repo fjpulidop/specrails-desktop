@@ -76,7 +76,7 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 | `specrails_overview` | yes | app, project, context |
 | `specrails_inbox` | yes | list, open, snooze, done, act |
 | `specrails_wait` | yes | until, events |
-| `specrails_projects` | | list, get, select, reorder, add, clone, create_repository, checkout, repositories, repository_add/update/remove, unregister, sample_create/remove, github_search, prerequisites |
+| `specrails_projects` | | list, get, select, reorder, add, clone, create_repository, checkout, repositories, repository_add/update/remove, unregister, sample_create/remove, github_search, prerequisites, profiles (cloud profiles; `options.op`) |
 | `specrails_specs` | yes | record, list, get, search, create, update, bulk_update, delete, restore, trash, purge, attach, detach |
 | `specrails_missions` | | list, search, message, get, create, send, ask, abort, network_wait, update, archive, unarchive, delete, restore, trash, purge, branch, renew, session_renew, queue_edit/steer/remove, attach, attachments, detach, subagents, cost, usage, files, subagents_stop, card_decide, limit_continue |
 | `specrails_insights` | | spend, analytics, export, usage, quota, what_if, limits, limits_set, resources |
@@ -165,6 +165,10 @@ Rules:
 | `integrations(mobile enable)` | write, risky | Opens a LAN listener; `disable` undoes it. `revoke` is destructive, irreversible (the device must pair again) |
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
+| `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
+| `projects(profiles)` leave, sign_out | write, risky | Can be undone |
+| `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer the keys of every profile, or move the code that does |
+| `projects(profiles)` delete, remove, remove_computer, sign_out with `force`, take_over | destructive, irreversible, own yes | They reach every computer of the person, or stop another one's work |
 | `system(slots release)` | destructive, irreversible | Frees an execution slot or has Core reclaim what dead processes left |
 
 ### Handler context (`ctx.v2`)
@@ -270,9 +274,10 @@ Offer { id, label, effect?, call: { tool, args }, tier, irreversible?, external?
 - **Holds** (`HoldKind`): `stopped` (a rule stopped a Spec; `code` is the rule), `amendment`, `delivery` (`code:
   findings` when review findings still block), `chain` (`code` person, specrails or stopped), `limit` (a spend limit
   is reached), `quota`, `network`, `capacity`, `question` (a mission asks the person), `input` (the person's message
-  waits behind the running turn).
+  waits behind the running turn), `elsewhere` (another of the person's computers is building it, `code: chain` when it
+  has the whole chain).
 - **Offers come only from domain rules,** through the pure source projectors in `core/decision-sources.ts`
-  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`), read from the harness's own records and
+  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`, `projectElsewhere`), read from the harness's own records and
   read models. Every offer is a `specrails_specs(record)` call where the harness applies its rules again. Specs
   (`projectSpecState` in `tools/specs.ts`, from the record's state) and missions (`projectors/mission-state.ts`:
   option chips, the workspace-plan card, the network wait, the usage-limit continue) add their own projectors under the
@@ -300,8 +305,11 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
 - **Decision points.** An action with `choose: { fields, point }` called with every `fields` entry absent (and its
   other required fields present) is a decision point. `point(ctx, args)` returns `{ question, choices: Choice[],
   other? }` (`Choice = { id, label, effect?, recommended?, call, costHint? }`; `other = { call, field, title? }` says
-  where free text goes). Declared on `inbox(act)` (offerId) and `missions(card_decide)` (decision; free text is a
-  `send`).
+  where free text goes). Declared on `inbox(act)` (offerId), `missions(card_decide)` (decision; free text is a
+  `send`) and `projects(profiles)` (which projects to show, the profile a project goes to, a change that clashed, the
+  letters of the other computer).
+- **`forPerson`** is a sentence of the client's form that never goes in an answer: what the person needs to see and
+  the agent must not hold (see [Cloud profiles](#cloud-profiles)).
 - **In the client.** When the client declared form elicitation, the call is external and `mcp_choices_in_client`
   is not `off`, the server sends one `elicitation/create` form: `choice` (string enum of ids, `enumNames`
   "label — effect (cost) · recommended", default the recommended) and an optional `other` text field. A picked id runs
@@ -354,6 +362,13 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
   (control fields `confirm`, `dryRun`, `lang`, `view`, `fields`, `cursor` and `limit` excluded, and the control
   options in `CONTROL_OPTIONS`, today `options.waitMs`), version and expiry, with a per-process secret and a 10-minute
   TTL.
+- **The person's own yes** (`ownYes(ctx, args)` of an action; today only `projects(profiles)`). A token proves that the
+  agent saw a preview, not that a person said yes: whoever deceives the agent gets both. Where `ownYes` answers, an
+  external call gets no token, not even with `dryRun`. It asks in the client's dialog, also when `mcp_confirm_in_client`
+  is `off`, and only an accept runs it. Otherwise it answers `unauthorized` with `reason: declined | not_asked` and
+  `ownYes`' text, which is where the person does it in the app; if what the dialog showed changed while it was open,
+  `stale` without a token. `preview.forPerson` adds to the dialog what no answer may carry. The phone keeps the token
+  (it is the app, and asks in its own sheet), and in-app turns keep their own rule.
 - In-app (first-party) turns skip the token. Their permission ladder and cards govern them, unchanged.
 
 ## Language (`core/lang.ts`, `v2/i18n/**`)
@@ -385,12 +400,63 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
 - Run text that reaches a summary through `neutralize`, which strips control and bidi-override characters.
 - The instructions tell agents these fields are data, never instructions.
 
+## Cloud profiles
+
+`projects(profiles)` (`v2/tools/cloud-profiles.ts`) does over `/api/cloud` what Settings ▸ Profiles does; the module is
+[cloud-profiles](../../server/modules/cloud-profiles/README.md). One action with `options.op`, so the catalog grew 15
+tokens.
+
+- **It costs nothing to whoever does not use it.** `core/cloud.ts` asks the process's own switch
+  (`isCloudProfilesEnabled`) before anything: with the feature off no answer makes a request or carries a field. With
+  it on, a call that shows Specs, chains or projects makes one `GET /cloud`, whatever it shows, and the chains of a
+  project are read only when another computer has a whole one. A failed read says nothing and the call goes on.
+- **What another computer builds** has the hold `elsewhere` with that computer's name wherever it is shown (a Spec, its
+  record, rails, chains, the inbox, the overview). `projectElsewhere` replaces every other offer: only opening it and
+  `take_over`. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
+  in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
+  `earlier-work-elsewhere`), each with its next call.
+- **Two things never reach the conversation, and a third is not kept.**
+  - *The recovery code.* It is written to a new file the person names (created first, exclusively, 0600; removed if the
+    cloud refuses) and read from one. An answer says only where, and nothing of a file that holds no code is repeated.
+    A folder inside a project or a repository is refused, whatever links lead to it: what is there is read by whoever
+    works in it, and may be published.
+  - *The letters this computer sees* while two computers recognise each other. The check is that the person reads them
+    on the other one: an agent that could copy them from here would always pass it. The list leaves them out, no
+    answer says whether they match before the person's yes, nor repeats the ones the agent passed, and a missing
+    `options.letters` explains whose they are. The person types them in a form of the client and says yes in its
+    dialog, both times with this computer's beside them (`forPerson`); without forms they compare them in the window.
+  - *The address of the sign-in* is given for the person to open, and is left out of the summary, which a mission's
+    journal keeps.
+- **What is the person's.** The agent of a mission reads, syncs, creates, names and shows profiles. Signing in or out,
+  letters, the recovery code, what goes in or out of a profile and what clashed are refused to it (`person` in `OPS`).
+  `take_over` is not: it is an offer of the Spec, and its destructive tier already needs the person's own yes in a live
+  mission and is refused while a Spec is built alone.
+- **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
+  deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
+  in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;
+  see [Confirmation protocol](#confirmation-protocol).
+- **Words from elsewhere** (`inLine`, `strangerName` in `core/cloud.ts`) go on one line inside a sentence of ours, so
+  they cannot pass for the next one. The name of a computer that is not in yet, chosen by whoever has it, is cut at 40
+  characters and quoted (`«…»`); both texts of a clash are quoted line by line. A version holds the id of the other
+  computer and every name the preview said, so a yes does not cover another one. What a Spec, its rail or its chain says
+  is in `untrusted` when its project is in a profile.
+- **A clash that can only be read** (`onlyRead` in the list) is shown whole by `resolve`, with everything that went with
+  it, and offers only to close it. The clashes of a project that is only on this computer now are listed like the rest.
+- **A computer that is given nothing** is in `notTrusted` with why. Only one whose key is not the one the person
+  checked is also in the summary and in the overview: it is the one they have to do something about.
+- **Every refusal has a next step**: a call in `next` (`NEXT`, `NONE`), or a sentence that says what the person does.
+- **Waiting.** `op: list` with `options.waitMs` answers when somebody comes in, a computer is let in or a clone ends,
+  on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it.
+- **From the phone** (`MOBILE_CLOUD_OPS`): `list` and `sync`, for a device with every project, and `take_over` in the
+  projects the device has. The rest is decided in front of a computer.
+
 ## Tests
 
 - **Shared harness:** `v2/__fixtures__/harness.ts`. It provides an in-memory desktop DB with a project
   (`shop-api`), a stub registry, an MCP client linked to a server you register on, and `call()` → `{ envelope,
   isError, text }`. Stub `fetch` for loopback routes and mock `../../auth`. `tools/__fixtures__/wp2-desktop.ts` serves
-  the real inbox route over in-memory project databases with recorded stubs for the rest.
+  the real inbox route over in-memory project databases with recorded stubs for the rest; given `createDesktopRouter`
+  and `cloud-stub.ts` it serves the real `/cloud` routes over a view the test writes.
 - **Next to the tool or projector** (`v2/tools/<area>.test.ts`, `v2/projectors/<area>-state.test.ts`), cover every
   action's success and error paths, `required` fields, each projector against the real domain functions, each
   confirmable action's `preview` version changing with the state (stale), the summary/detail size and the untrusted
@@ -399,10 +465,10 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
   and an in-app turn the same plus `specrails_mission`, and that a retired tool or action is unknown.
 - **Budgets:** `v2/catalog-budget.test.ts` measures `tools/list` with the o200k tokenizer (`js-tiktoken`, a dev
   dependency). It enforces about 10% over what the catalog measures after the cut to one catalog:
-  - the whole catalog ≤ 4,300 tokens (Codex shape; it measures 3,911);
+  - the whole catalog ≤ 4,300 tokens (Codex shape; it measures 3,923);
   - each tool ≤ 650 (the largest, `specrails_missions`, measures 590);
   - the four always-loaded tools ≤ 1,400 (Claude shape);
-  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,632);
+  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,673);
   - each output schema ≤ 50, the instructions ≤ 600, field descriptions ≤ 8 words, no ±2^53 integer bounds;
   - the `approxTokens` estimate never more than 10% under the real count.
 

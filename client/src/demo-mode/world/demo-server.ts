@@ -265,6 +265,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   // ── The computer it runs on: one that has used Specrails for a while, and is not busy ──
   ['GET', '/api/interface', () => ({ level: 'full', levelSource: 'app', baseline: 'existing', effective: 'full', concepts: { board: true, specs: true, rails: true }, revealed: [], hintsSeen: ['mission', 'spec', 'rail'] })],
   ['GET', '/api/attention-prefs', () => ({ enabled: true, categories: { question: true, review: true, failed: true, budget: true, done: true }, sound: false, dockBadge: true, mutedProjects: [] })],
+  ['GET', '/api/cloud', () => ({ cloud: { enabled: false } })],
   ['GET', '/api/onboarding/sample', () => ({ catalog: [], sample: null, defaultParentDir: '/Users/demo/code', launch: { ready: false, reason: 'no_provider', preset: null, localPreset: null } })],
   ['GET', '/api/user-environment', () => ({ carry: true, providers: [] })],
   ['GET', '/api/resources', () => ({ measuredAt: Date.now(), supported: true, totals: { cpuPercent: 0, memoryBytes: 0, processCount: 0 }, categories: [], cpuCores: 10 })],

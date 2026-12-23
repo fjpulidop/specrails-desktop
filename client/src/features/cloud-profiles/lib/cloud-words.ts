@@ -1,0 +1,151 @@
+// The cloud's facts in the person's words. Every text is in `cloudProfiles.json`.
+
+import { formatDistanceToNow } from 'date-fns'
+import type { TFunction } from 'i18next'
+import { getDateFnsLocale } from '../../../lib/i18n'
+import { toDate } from '../../../lib/relative-time'
+import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
+
+type T = TFunction<'cloudProfiles'>
+
+/** How up to date a profile is, in a few words. */
+export function syncWords(t: T, { sync: { state, pending } }: ProfileView): string {
+  if (state === 'attention') return t('sync.attention')
+  if (state === 'offline') return pending > 0 ? t('sync.offlinePending', { count: pending }) : t('sync.offline')
+  if (state === 'syncing') return pending > 0 ? t('sync.uploading', { count: pending }) : t('sync.updating')
+  return t('sync.synced')
+}
+/** What is wrong, with the name of the project (and the number of the Spec or the chain) it is about when it is of one. `projects`: the names it may have. */
+export function problemWords(t: T, { code, detail = '' }: SyncProblem, projects: readonly string[]): string {
+  const project = [...projects].sort((a, b) => b.length - a.length).find((name) => name && (detail === name || detail.startsWith(`${name} `) || detail.startsWith(`${name}:`)))
+  if (!project || code === 'format' || code === 'no_key') return t(`problem.${code}`)
+  return t(`problem.named.${code}`, { name: `${project}${/^ (?:#\d+|K\d+)/.exec(detail.slice(project.length))?.[0] ?? ''}` })
+}
+export const profileName = (t: T, profile: ProfileView): string => profile.name ?? t('profiles.locked')
+
+/** "5 minutes ago", in the app's language. */
+export function sinceWords(at: string): string {
+  const date = toDate(at)
+  return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
+}
+
+export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
+
+/** What a clash is about: "Spec #12 «title»". */
+export function aboutWords(t: T, { about }: ConflictView): string {
+  const name = about.kind === 'spec' || about.kind === 'chain' ? t(`item.${about.kind}`, { key: about.key ?? '' }) : t(`item.${about.kind}`)
+  return about.title ? t('item.titled', { name, title: about.title }) : name
+}
+
+/** The parts of a Spec, a chain or the settings a person knows by name. */
+const FIELDS: ReadonlySet<string> = new Set([
+  'title', 'problem', 'outcome', 'criteria', 'text', 'constraints', 'outOfScope', 'repositoryIds', 'openQuestions', 'decisions', 'rules', 'state', 'status',
+  'priority', 'labels', 'description', 'name', 'specs', 'instructions', 'language', 'theme', 'position', 'delivery', 'stop', 'mode', 'autoCheck', 'heldReason', 'retiredBy',
+])
+/** What is stored for a setting, by the setting of the app it belongs to: it is named as in Settings. */
+const SETTINGS: ReadonlyMap<string, string> = new Map(Object.entries({
+  integrationBranch: 'integrationBranch', worktreeEnvPassthrough: 'worktreeEnv', worktreeEnvFiles: 'envFiles', agentEnvMode: 'agentEnv', agentAuditRetentionDays: 'agentAudit',
+  allowSubagents: 'subagentsProject', subagentRuntime: 'subagentsProject', sessionRenewal: 'projectSessionRenewal', budgets: 'projectBudget', terminal: 'terminalProject', repositories: 'repositories', checks: 'verificationCommands',
+  ui_theme: 'theme', ui_language: 'language', interface_level: 'interfaceLevel', mission_agent_instructions: 'missionAgent', agent_subagent_runtime: 'subagentsApp', session_renewal: 'sessionRenewal',
+  desktop_daily_budget_usd: 'budgetAlerts',
+}))
+const settingWords = (t: T, stored = ''): string => SETTINGS.has(stored) ? t(`commands:palette.settings.entries.${SETTINGS.get(stored)}.label`) : ''
+
+/** Where in it: "Criterion C3 · Text", or the name a setting has in Settings. Empty when it has no name a person knows. */
+export function placeWords(t: T, { about: { kind }, path }: ConflictView): string {
+  if (!path.length) return t('conflicts.whole')
+  if (kind === 'preferences') return path[0]!.startsWith('terminal.') ? settingWords(t, 'terminal') : settingWords(t, path[0])
+  if (kind === 'settings') return settingWords(t, path[0] === 'settings' ? path[1] : path[0])
+  if (kind === 'rules') return t('commands:palette.settings.entries.specRules.label')
+  const words: string[] = []
+  for (const [index, part] of path.entries()) {
+    const parent = path[index - 1]
+    // Containers of the document: what is inside them says more.
+    if (index === 0 && (part === 'record' || part === 'card') && path.length > 1) continue
+    if (part === 'criteria' && path[index + 1]) continue
+    words.push(parent === 'criteria' ? t('conflicts.criterion', { id: part }) : FIELDS.has(part) ? t(`field.${part}`) : part)
+  }
+  return words.join(' · ')
+}
+
+/** A value with parts, one per line, without the signs of the file it is stored in. */
+const partsOf = (value: Json): string => typeof value !== 'object' ? String(value) : value === null ? '' : Array.isArray(value) ? value.map(partsOf).join(', ') : Object.entries(value).map(([name, part]) => `${name}: ${partsOf(part)}`).join('\n')
+
+type Parts = { [key: string]: Json }
+const partOf = (value: Json, name: string): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value[name] ?? null : null
+const CHAIN_STANDING: ReadonlyMap<Json, string> = new Map([['draft', 'plan'], ['running', 'working'], ['held', 'held'], ['done', 'done']])
+/** What goes with the state of a Spec or a chain, as its own screen says it. Empty: it says nothing to a person. */
+function standingWords(t: T, kind: string, name: string, value: Json): string {
+  if (value === null) return ''
+  if (name === 'state') return kind === 'chain' ? t(`specPanel:chain.standing.${CHAIN_STANDING.get(value) ?? 'plan'}`) : t(`specPanel:state.${String(value)}`, { defaultValue: String(value) })
+  if (name === 'mode') return t(`specPanel:mode.${String(value)}`, { defaultValue: '' })
+  if (name === 'heldReason') return String(value)
+  if (name === 'stop') return t(`specPanel:stop.why.${String(partOf(value, 'rule'))}`, { defaultValue: String(partOf(value, 'reason') ?? '') })
+  if (name !== 'delivery') return ''
+  const requests = partOf(value, 'pullRequests'), all = [value, ...(Array.isArray(requests) ? requests : [])]
+  return [...new Set(all.map((one) => partOf(one, 'prUrl') ?? partOf(one, 'branch')).filter(Boolean))].join('\n')
+}
+const STANDING: ReadonlySet<string> = new Set(['state', 'delivery', 'stop', 'mode', 'heldReason'])
+
+/** One side of a clash as text. */
+export function valueWords(t: T, value: Json, path: readonly string[] = [], kind: string = 'spec'): string {
+  // The whole of it: one side deleted it, and the other is too long to read here.
+  if (!path.length) return value === null ? t('conflicts.deleted') : t('conflicts.changed')
+  const last = path[path.length - 1]!
+  if (last === 'retiredBy') return t(value === null ? 'conflicts.active' : 'conflicts.retired')
+  if (value === null || value === '' || (Array.isArray(value) && !value.length)) return t('conflicts.empty')
+  if ((kind === 'spec' || kind === 'chain') && STANDING.has(last)) return standingWords(t, kind, last, value) || partsOf(value)
+  if (typeof value === 'boolean') return t(value ? 'conflicts.yes' : 'conflicts.no')
+  if (typeof value !== 'object') return String(value)
+  if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) return value.join('\n')
+  const text = !Array.isArray(value) && typeof value.text === 'string' ? value.text : null
+  return text ?? partsOf(value)
+}
+
+/** A whole Spec, chain or setting as text a person can keep. */
+function documentWords(t: T, kind: string, value: Json): string {
+  const field = (from: Json, name: string): string[] => {
+    const said = partOf(from, name)
+    const text = Array.isArray(said) ? said.map((item) => { const id = partOf(item, 'id'), words = partOf(item, 'text'); return words === null ? partsOf(item) : `${id === null ? '' : `${String(id)}. `}${String(words)}` }).join('\n') : said === null ? '' : partsOf(said)
+    return text ? [`${t(`field.${name}`)}:${text.includes('\n') ? '\n' : ' '}${text}`] : []
+  }
+  if (kind === 'chain') return [...field(value, 'name'), ...field(value, 'specs')].join('\n')
+  if (kind !== 'spec') return partsOf(value)
+  const record = partOf(value, 'record'), card = partOf(value, 'card')
+  return (record === null ? [...field(card, 'title'), ...field(card, 'description')] : ['title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions'].flatMap((name) => field(record, name))).join('\n')
+}
+
+/** The side that gave way, in full: what is copied, and what is shown when nothing else can be done with it. */
+export function otherInFull(t: T, { about: { kind }, path, other, together }: ConflictView): string {
+  if (together) return Object.entries(together as Parts).flatMap(([name, value]) => { const words = standingWords(t, kind, name, value); return words ? [`${t(`field.${name}`)}: ${words}`] : [] }).join('\n') || valueWords(t, other, path, kind)
+  return path.length || other === null ? valueWords(t, other, path, kind) : documentWords(t, kind, other)
+}
+
+/** Something that happened by itself, in one or two sentences. */
+export function noticeWords(t: T, notice: CloudNotice): string {
+  switch (notice.code) {
+    case 'renumbered': return t(`notices.renumbered.${notice.kind}`, { from: notice.from, to: notice.to })
+    case 'taken': return [t('notices.taken', { item: buildableWords(t, notice.item), computer: notice.computer }), ...(notice.kept ? [t('notices.kept', { count: notice.kept })] : [])].join(' ')
+    case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
+    case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
+    case 'settings': {
+      const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
+      return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })
+    }
+  }
+}
+
+/** Refusals of what is built in a shared project (`spec-ownership.ts` of the server). `needs`: what its words say from the first detail. */
+const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(Object.entries({
+  'cloud-offline': { key: 'cloudOffline' },
+  'cloud-not-ready': { key: 'cloudNotReady' },
+  'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
+  renumbered: { key: 'renumbered', needs: 'number' },
+  'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
+}))
+/** One of them in plain words, or null for any other. `said`: the server's own, when it does not say who or which. */
+export function ownershipWords(t: TFunction<never>, code: string, [first = '']: readonly string[], said: string): string | null {
+  const words = OWNERSHIP.get(code)
+  if (!words) return null
+  return words.needs && !first ? said : t(`specPanel:errors.${words.key}`, words.needs ? { [words.needs]: first } : {})
+}

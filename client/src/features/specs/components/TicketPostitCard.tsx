@@ -8,6 +8,7 @@ import type { LocalTicket } from '../../../types'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecStateBadge } from './SpecStateBadge'
 import { ChainChip } from './spec-chain/ChainChip'
+import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
 
@@ -248,6 +249,7 @@ export function TicketPostitCard({
       <h3 className="text-strong leading-snug line-clamp-2 text-foreground">
         {ticket.title}
       </h3>
+      <SpecElsewhereMark specId={ticket.id} className="max-w-full" />
 
       {/* Summary (if present) */}
       {summary && (

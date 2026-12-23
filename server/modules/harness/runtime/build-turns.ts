@@ -16,7 +16,7 @@ import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { BUILD_INSTRUCTIONS, modeInstructions, specBriefing, type BuilderStanding } from '../domain/instructions'
 import type { BuildEnv } from './build-service'
-import { readSpecWorkspace } from './spec-workspace'
+import { checkoutsInUse } from './spec-workspace'
 
 interface BuildTurnDeps {
   /** The project a conversation is pinned to, if any. */
@@ -37,6 +37,12 @@ function writeState(env: BuildEnv, id: number, state: TurnState): void {
   fs.writeFileSync(stateFile(env, id), JSON.stringify(state) + '\n', { mode: 0o600 })
 }
 
+/** The Spec changed where the agent could not see it: its next turn is told it again whole. */
+export function briefAgain(env: BuildEnv, id: number): void {
+  const { generation } = readState(env, id)
+  writeState(env, id, { generation })
+}
+
 export const buildFlowId = (record: Pick<SpecRecord, 'id'>): string => `spec-${record.id}`
 /**
  * A Spec that has a checkout and a builder: being built, delivered (its checks may still
@@ -53,12 +59,13 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     const env = projectId ? deps.envFor(projectId) : null
     if (!projectId || !env) return null
     const record = buildOfConversation(env, conversationId)
-    return building(record) ? { env, projectId, record } : null
+    // Another computer builds it: this conversation only reads, as before the build, and its tools say who has it.
+    return building(record) && !env.ownership?.elsewhere({ spec: record.id }) ? { env, projectId, record } : null
   }
   const turnOf = (conversationId: string): IntentTurn | null => {
     const spec = found(conversationId)
     if (!spec) return null
-    const workspace = readSpecWorkspace(spec.env.projectHome, spec.record.id)
+    const workspace = checkoutsInUse(spec.env.projectHome, spec.record.id)
     if (!workspace) return null
     const state = readState(spec.env, spec.record.id)
     const mode = standingOf(spec.record)

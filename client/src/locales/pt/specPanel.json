@@ -472,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} não diz em que repositórios é construída. Escolha-os na Spec.",
     "noRepository_other": "{{specs}} não dizem em que repositórios são construídas. Escolha-os em cada Spec.",
-    "noGitRepository": "Este projeto não tem nenhum repositório Git onde construir."
+    "noGitRepository": "Este projeto não tem nenhum repositório Git onde construir.",
+    "cloudOffline": "Não há ligação à nuvem e este projeto precisa dela para começar. Tente quando voltar.",
+    "cloudNotReady": "A nuvem ainda não está em dia neste computador. Tente daqui a um momento.",
+    "builtElsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
+    "renumbered": "É agora a Spec #{{number}}: outro computador já tinha usado esse número.",
+    "earlierWorkElsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
+    "openPullRequest": "Abrir o pull request"
   },
   "chain": {
     "label": "Cadeia",

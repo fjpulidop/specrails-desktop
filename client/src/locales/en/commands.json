@@ -328,6 +328,10 @@
         "projectSessionRenewal": {
           "label": "Fresh sessions at plan steps (project)",
           "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project, pause, resume"
+        },
+        "cloudProfiles": {
+          "label": "Cloud profiles",
+          "keywords": "profiles, cloud, account, sign in, github, computers, recovery code, sync, share"
         }
       }
     }

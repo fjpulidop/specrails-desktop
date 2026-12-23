@@ -75,6 +75,8 @@
   "confirm.ask": "{{effect}} Go ahead?",
   "confirm.ask_field": "Yes, go ahead",
   "confirm.dry_run_dialog": "This client shows the person a confirmation dialog: make the call without dryRun and they confirm there.",
+  "confirm.own_yes": "Only the person's own yes does this, given in a dialog of this client, and none came: they said no or closed it, or this client shows none. Nothing was done, and a yes in the chat is not enough. They can do it themselves in Specrails: {{where}}. Do not repeat the call unless they ask for it.",
+  "confirm.own_stale": "What the person said yes to changed while the dialog was open, so nothing was done. Make the same call again: they are asked about it as it is now.",
   "choice.chain.launch": "Its Specs are built one after another on one branch (AI work).",
   "choose.ask": "{{question}} Pick one (the first is recommended) or write your own.",
   "choose.field": "Your choice",
@@ -127,5 +129,17 @@
   "hold.stopped_why.prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
   "hold.chain.pr_closed": "Its pull request was closed without being merged: launch the chain again to build its Specs again on a new one, or discard it.",
   "offer.chain.discard": "Discard the chain",
-  "choice.chain.discard": "Its open Specs are discarded and the chain is gone; the work stays on its branch."
+  "choice.chain.discard": "Its open Specs are discarded and the chain is gone; the work stays on its branch.",
+  "hold.elsewhere": "{{computer}}, another of the person's computers, is building it: here it can only be read.",
+  "hold.elsewhere.chain": "{{computer}}, another of the person's computers, is building the whole chain {{chain}}: here it can only be read.",
+  "offer.spec.take_over": "Continue on this computer",
+  "choice.spec.take_over": "{{computer}} stops building it; what it had not published stays there.",
+  "offer.chain.take_over": "Continue the chain here",
+  "choice.chain.take_over": "{{computer}} stops the whole chain; what it had not published stays there.",
+  "refused.another_computer": "another computer",
+  "refused.built_elsewhere": "{{computer}} is building it, and only one of the person's computers at a time does: here it can only be read. The person can go there, or continue it here, and then that computer stops.",
+  "refused.cloud_offline": "The cloud cannot be reached. This project is in a cloud profile, and starting or delivering needs it so that two computers never build the same thing. Everything else goes on; try again when there is a connection, and look for no way around it.",
+  "refused.cloud_not_ready": "This project is in a cloud profile that is not up to date on this computer yet, so nothing is started or delivered until it is. Bring it up to date; if something is missing, that answer says what.",
+  "refused.renumbered": "Another computer had already used that number: it is now {{number}}. The same call works with the new one.",
+  "refused.earlier_work_elsewhere": "Spec #{{spec}}, which goes before it, was built on another computer and is not merged yet{{pr}}. This one starts from its work: merge it first."
 }

@@ -4,6 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { proposeIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, summarizeSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
 import { presentIntent, type ReaderDeps } from './intent-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
@@ -83,6 +84,18 @@ describe('Auto Check', () => {
     answers = [async () => { await new Promise(resolve => setTimeout(resolve, 5)); changeSpec(env, id, (record, at) => proposeIntent(record, { title: 'Mine' }, 'person', at)); return vague(1) }]
     await run().done
     expect(now()).toMatchObject({ state: 'intent', title: 'Mine', criteria: [{ text: 'There is a button.' }], autoCheck: { state: 'stopped', reason: 'edited' } })
+  })
+  it('writes nothing on the Spec of another computer that took its number meanwhile', async () => {
+    answers = [untilAborted]
+    const { done } = run()
+    const theirs: SpecRecord = { ...now(), title: 'Theirs', createdAt: '2026-12-01T00:00:00.000Z', autoCheck: { state: 'needs-you', reason: 'marks', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }
+    // As the number is given away: it is told to stop, and the other one is written before it has done so.
+    const stopped = stopAutoCheck(env, id, 'edited')
+    writeSpecRecord(env.projectHome, { ...now(), id: 9 })
+    writeSpecRecord(env.projectHome, theirs)
+    await Promise.all([stopped, done])
+    expect(now()).toEqual(theirs)
+    expect(steps.some(step => step.title === 'Theirs')).toBe(false)
   })
   it('says when it was Specrails that failed', async () => {
     answers = [new Error('no network'), new Error('no network')]

@@ -1,0 +1,94 @@
+# Cloud profiles
+
+<!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
+## Public subpaths
+
+These are the explicit entry points consumed by application composition or other
+features. Keep imports focused on a subpath so importing a model does not eagerly
+load every UI component. Changes to this surface require updating the boundary manifest.
+
+- [components/BuiltElsewhere.tsx](components/BuiltElsewhere.tsx)
+- [components/ProfileEmptyScreen.tsx](components/ProfileEmptyScreen.tsx)
+- [components/ProfileMenu.tsx](components/ProfileMenu.tsx)
+- [components/ProfileProjectRows.tsx](components/ProfileProjectRows.tsx)
+- [components/ProfilesSection.tsx](components/ProfilesSection.tsx)
+- [hooks/useCloud.ts](hooks/useCloud.ts)
+- [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
+- [lib/cloud-words.ts](lib/cloud-words.ts)
+- [lib/profile-projects.ts](lib/profile-projects.ts)
+- [lib/types.ts](lib/types.ts)
+
+## Feature dependencies
+
+- [settings](../settings/README.md)
+
+Dependencies record existing collaboration; they do not claim every feature is
+independent or that this is a hexagonal frontend. Pure models should not gain
+React, network or native-shell dependencies. Bind effects in hooks and adapters.
+<!-- audit-client-features:end -->
+
+A person signs in, puts projects in a named profile and works on them from several
+computers: their Specs, chains and settings are kept in step, and of each Spec or chain
+one computer at a time builds it. This feature is what they see of it: the profile menu of
+the title bar, the projects each profile shows, Settings ▸ Profiles, and what another
+computer builds. The work is done by the server (`server/modules/cloud-profiles`), whose
+`domain/contract.ts` is the source of the shapes in `lib/types.ts`.
+
+While the feature is switched off (`GET /api/cloud` says `enabled: false`, or there is no
+such route) nothing of it exists here: no menu, no section, and no request after that one.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `lib/cloud-store.ts` | The view of the cloud of this window: one first read, then every answer and the `desktop.cloud` message. |
+| `lib/cloud-api.ts` | What can be asked. A refusal is a `CloudError`; its words are `errors.<code>` in `cloudProfiles.json`. |
+| `lib/profile-projects.ts` | Pure rules: which projects a profile shows, the order after a move, who builds what. |
+| `lib/cloud-words.ts` | Facts in the person's words. |
+| `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it; `useCloudConnection` asks and listens, once per window. |
+| `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
+| `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
+| `components/ProfileMenu.tsx` | The title bar's menu. |
+| `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern. |
+| `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
+| `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
+
+## Rules
+
+- `useDesktop` keeps knowing every project. Only lists filter, with `useShownProjects`; a
+  move sends the order of all of them, and the hidden ones keep their place.
+- Missions of a hidden project are hidden with it. They never fold into Home.
+- Choosing a profile opens its first project when the open one is not in it. When the open
+  project changes any other way (a notification, the inbox), the profile follows it.
+- `useCloud` asks for nothing, so a component that reads it costs no request. Only the
+  title bar and the settings page call `useCloudConnection`.
+- The view arrives every few seconds while something is uploaded. The store keeps each part
+  that says the same, so what is on screen all the time (the sidebar, a card) reads only its
+  part and is not drawn again. What the selector answers has to be a primitive or an object
+  of the view itself, never a new one.
+- A project opened or shared from the sidebar opens at once. It is in its profile a moment
+  after it is on this computer: `useProjectFollowsProfile` waits for it before going to Local.
+- Cloning can be left to finish by itself. Its failure is told all the same.
+- The profiles in the menu are menu items with `aria-current`: the menu of the app walks only
+  menu items with the arrows.
+- What another computer builds is read here, not changed: the actions give way to one line
+  that says so. The server refuses them anyway.
+- A clash is named as the screen names it (`placeWords`, with the names of Settings), and
+  its value is never shown as JSON. One with `canChoose: false` offers no choice: what the
+  other computer had is shown whole, with everything that went with it, to copy before
+  closing it. The clashes of a project that is only on this computer now are shown the same,
+  and mark Local in the menu.
+- What changed by itself (`recent`) is told once, in `noticeWords`, with the names of projects
+  taken from `useDesktop`: they may no longer be in the cloud.
+- A computer that is given nothing (`untrusted`) says why. Only one with another key is a
+  warning and marks the menu; the others are told and no more.
+- A problem of one project says which (`problemWords`), and the rest of its profile goes on.
+- Sharing is done when the server of this computer says so, also with things still to go up:
+  then that is what is said.
+- A refusal about who builds what is worded once, in `ownershipWords`, for the Spec panel and
+  for this feature. One without words here is said as a refusal of the Spec, with what the
+  server said (`useCloudAction`).
+- Words: profile, cloud, computer. Never "device", "sync engine", "merge" or "claim".
+- The recovery code is shown once, is never stored here and never reaches a log.
+
+Test: `npm run test --prefix client -- src/features/cloud-profiles`.

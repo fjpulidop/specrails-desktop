@@ -16,12 +16,13 @@ vi.mock('../../hooks/useSharedWebSocket', () => ({
 // order, and hands its setter out so the test can move the project the way the
 // sidebar would.
 let mountProjectId: string | null = null
+const PROJECTS = [{ id: 'p1' }, { id: 'p2' }]
 const projectSetters: Array<(id: string | null) => void> = []
 vi.mock('../../hooks/useDesktop', () => ({
   useDesktop: () => {
     const [activeProjectId, setActiveProjectId] = useState<string | null>(mountProjectId)
     if (!projectSetters.includes(setActiveProjectId)) projectSetters.push(setActiveProjectId)
-    return { projects: [], activeProjectId, setActiveProjectId }
+    return { projects: PROJECTS, activeProjectId, setActiveProjectId }
   },
 }))
 
@@ -70,6 +71,7 @@ vi.mock('sonner', () => ({
 
 import * as agentApi from '../../features/missions/lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../features/missions/context/AgentChatContext'
+import { cloudStore } from '../../features/cloud-profiles/lib/cloud-store'
 import { composerDrafts, writeComposerDraft, __clearComposerDrafts } from '../../features/missions/lib/agent-composer-drafts'
 
 function Harness() {
@@ -92,6 +94,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mountProjectId = null
   projectSetters.length = 0
+  cloudStore.reset()
   uiMode = 'agent'
   conv.pinned_project_id = null
   vi.mocked(agentApi.listAgentConversations).mockResolvedValue([conv])
@@ -228,6 +231,23 @@ describe('Agent Mode project binding', () => {
 
     await moveProject(null)
 
+    expect(screen.getByTestId('draft-pin').textContent).toBe('')
+  })
+
+  it('lets go of a project of another profile when the person chooses a profile that has none here', async () => {
+    const profiles = ['work', 'empty'].map((id) => ({ id, name: id }))
+    const choose = (active: string) => act(async () => { cloudStore.apply({ enabled: true, session: 'in', active, profiles, projects: [{ id: 'cloud-p2', name: 'Two', profileId: 'work', projectId: 'p2', remote: null }] }) })
+    mountProjectId = 'p1'
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await waitFor(() => expect(projectSetters.length).toBeGreaterThan(0))
+    await choose('work')
+    await moveProject('p2')
+    // No project open while its own profile is on screen: it stays about that project.
+    await moveProject(null)
+    expect(screen.getByTestId('draft-pin').textContent).toBe('p2')
+    await moveProject('p2')
+    await choose('empty')
+    await moveProject(null)
     expect(screen.getByTestId('draft-pin').textContent).toBe('')
   })
 

@@ -6,7 +6,8 @@
 import type { Request, Response, NextFunction } from 'express'
 import { validateTicketRepositoryIds, RepositoryValidationError } from './project-repositories'
 import type { ProjectRoutesDeps } from './project-router-helpers'
-
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
+import { OwnershipError, refuseElsewhere } from './modules/specs/domain/spec-ownership'
 
 /** Paths whose request body may carry `repositoryIds` (validated before any write). */
 const REPOSITORY_SCOPED_POSTS = ['/:projectId/tickets']
@@ -64,4 +65,17 @@ export function requireParsedTicketIdParam(req: Request, res: Response): number 
     res.status(400).json({ error: 'invalid ticket id' }); return null
   }
   return ticketId
+}
+
+/**
+ * A card goes with its Spec: while another computer of the person builds it, here it can only be read.
+ * Answers 409 with the computer, and `true`, when that is so. What is attached to a card stays on this
+ * computer, so attachments do not ask.
+ */
+export function refusedElsewhere(projectId: string, ticketId: string, res: Response): boolean {
+  try { refuseElsewhere(ownershipOf(projectId), { spec: Number(ticketId) }); return false } catch (error) {
+    if (!(error instanceof OwnershipError)) throw error
+    res.status(409).json({ error: error.code, detail: error.message, details: error.details })
+    return true
+  }
 }

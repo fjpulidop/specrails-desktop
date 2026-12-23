@@ -1,0 +1,81 @@
+import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
+import type { CloudErrorCode, CloudView } from '../../../../modules/cloud-profiles/domain/contract'
+import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
+
+/**
+ * A stand-in for the cloud profiles service, given to the app's own router
+ * (`createDesktopRouter`, `options.cloudProfiles`): the routes, their refusals and
+ * their answers are the real ones, only the cloud behind them is a view that a test writes.
+ */
+
+/** Never written anywhere by the MCP but in the person's file. Not a real code. */
+export const RECOVERY_CODE = 'ABCD EFGH JKMN PQRS TVWX YZ23 4567 89AB'
+export const ANA = '11111111-1111-4111-8111-111111111111', BEA = '22222222-2222-4222-8222-222222222222', CID = '33333333-3333-4333-8333-333333333333'
+export const WORK = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', HOME = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+export const SHOP = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', NOTES = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+
+export const SEEN = '2026-12-21T09:30:12.000Z'
+
+/** Signed in on the laptop, with the tower in the account; `shop-api` (p1) in Work, and Notes there but not opened here. */
+export const signedInView = (over: Partial<CloudView> = {}): CloudView => ({
+  enabled: true, session: 'in', account: { name: 'jdoe' },
+  computers: [
+    { id: ANA, name: 'Laptop', platform: 'darwin', state: 'approved', here: true, lastSeenAt: SEEN },
+    { id: BEA, name: 'Tower', platform: 'linux', state: 'approved', here: false, lastSeenAt: SEEN },
+  ],
+  untrusted: [], approvers: [], recovery: { exists: false },
+  profiles: [{ id: WORK, name: 'Work', sync: { state: 'synced', at: SEEN, pending: 0 } }],
+  active: 'all',
+  projects: [{ id: SHOP, profileId: WORK, name: 'Shop API', projectId: 'p1', remote: 'github.com/acme/shop-api' }, { id: NOTES, profileId: WORK, name: 'Notes', projectId: null, remote: 'github.com/acme/notes' }],
+  builds: [], conflicts: [], recent: [], ...over,
+})
+export const buildOnTower = (item: { spec: number } | { chain: string }): CloudView['builds'][number] => ({ projectId: 'p1', item, computer: { id: BEA, name: 'Tower', here: false, lastSeenAt: SEEN } })
+
+export interface CloudStub {
+  view: CloudView
+  /** Every change asked of the service, in order. */
+  calls: Array<[string, ...unknown[]]>
+  /** What the next change is refused with. */
+  refuse: Error | null
+  /** What a change does to the view. */
+  then: ((name: string) => void) | null
+  /** Holds a clone until it is called. */
+  cloning: Promise<void> | null
+  service: CloudProfiles
+  /** The view moved: what the app tells every client. */
+  announce(bus: MobileEventBus, over: Partial<CloudView>): void
+}
+
+export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: string) => Error, view = signedInView()): CloudStub {
+  const change = <T>(name: string, answer: T) => async (...args: unknown[]): Promise<T> => {
+    stub.calls.push([name, ...args])
+    if (name === 'open' && (args[1] as { destination?: string }).destination && stub.cloning) await stub.cloning
+    const refused = stub.refuse
+    stub.refuse = null
+    if (refused) throw refused
+    stub.then?.(name)
+    return answer
+  }
+  const sameLetters = (name: string, find: (id: string) => string | undefined) => async (id: string, letters: string): Promise<void> => {
+    stub.calls.push([name, id, letters])
+    if (letters !== find(id)) throw new CloudError('letters_differ')
+    stub.then?.(name)
+  }
+  const stub: CloudStub = {
+    view, calls: [], refuse: null, then: null, cloning: null,
+    announce(bus, over) { stub.view = { ...stub.view, ...over }; bus.publish({ type: 'desktop.cloud', cloud: stub.view, timestamp: SEEN }) },
+    service: {
+      view: () => stub.view,
+      sync: change('sync', undefined), setActive: change('setActive', undefined), signIn: change('signIn', { url: 'https://cloud.example.test/authorize?state=abc' }),
+      signOut: change('signOut', undefined),
+      confirmApprover: sameLetters('confirmApprover', (id) => stub.view.approvers.find((item) => item.id === id)?.letters),
+      approve: sameLetters('approve', (id) => stub.view.computers.find((item) => item.id === id)?.letters),
+      renameComputer: change('renameComputer', undefined), removeComputer: change('removeComputer', undefined),
+      createRecovery: change('createRecovery', RECOVERY_CODE), useRecovery: change('useRecovery', undefined),
+      createProfile: change('createProfile', HOME), renameProfile: change('renameProfile', undefined), deleteProfile: change('deleteProfile', undefined),
+      share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
+      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined),
+    } as unknown as CloudProfiles,
+  }
+  return stub
+}

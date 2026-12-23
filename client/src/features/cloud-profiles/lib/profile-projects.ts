@@ -1,0 +1,44 @@
+// Which projects the chosen profile shows. Pure. `local` is a project in no profile.
+
+import type { Buildable, BuildView, CloudProjectView, CloudView, ComputerView } from './types'
+
+/** What is shown now: `all`, `local` or a profile. Everything while the feature is off, or when the chosen profile is gone. */
+export function shownProfile(cloud: CloudView): string {
+  if (!cloud.enabled) return 'all'
+  return cloud.active === 'local' || cloud.profiles.some(({ id }) => id === cloud.active) ? cloud.active : 'all'
+}
+type InCloud = readonly CloudProjectView[]
+/** The profile a project of this computer is in. */
+export const profileOfProject = (inCloud: InCloud, projectId: string): string => inCloud.find((project) => project.projectId === projectId)?.profileId ?? 'local'
+export const isProjectShown = (shown: string, inCloud: InCloud, projectId: string): boolean => shown === 'all' || profileOfProject(inCloud, projectId) === shown
+/** The same list when all of them are shown. */
+export function shownProjects<Project extends { id: string }>(projects: Project[], shown: string, inCloud: InCloud): Project[] {
+  return shown === 'all' ? projects : projects.filter(({ id }) => isProjectShown(shown, inCloud, id))
+}
+/** The projects of what is shown that are in the cloud and not on this computer. */
+export function unopenedProjects(projects: ReadonlyArray<{ id: string }>, shown: string, inCloud: InCloud): CloudProjectView[] {
+  return inCloud.filter((project) => (shown === 'all' || project.profileId === shown) && !projects.some(({ id }) => id === project.projectId))
+}
+/** Every project once the person moves one of the shown ones: those they do not see keep their place. */
+export function orderAfterMove(all: readonly string[], shown: readonly string[], from: number, to: number): string[] {
+  const moved = [...shown]
+  moved.splice(to, 0, ...moved.splice(from, 1))
+  const visible = new Set(shown)
+  let next = 0
+  return all.map((id) => visible.has(id) ? moved[next++]! : id)
+}
+
+/** The other computer that builds one of these, or null. A Spec of a chain is built with its chain. */
+export function builtElsewhere(cloud: Pick<CloudView, 'builds'>, projectId: string | null, items: readonly Buildable[]): BuildView | null {
+  return cloud.builds.find((build) => !build.computer.here && build.projectId === projectId
+    && items.some((item) => 'spec' in item ? 'spec' in build.item && build.item.spec === item.spec : 'chain' in build.item && build.item.chain === item.chain)) ?? null
+}
+
+/** Clashes to settle in the projects of a profile, or of the ones in none (`local`). */
+export const conflictsOfProfile = (cloud: CloudView, profileId: string): number => cloud.conflicts.filter(({ projectId }) => projectId !== null && profileOfProject(cloud.projects, projectId) === profileId).length
+/** Other computers that wait for the person to let them in from here. */
+export const waitingComputers = (cloud: CloudView): ComputerView[] => cloud.session === 'in' ? cloud.computers.filter((computer) => computer.state === 'pending' && !computer.here) : []
+/** Something only the person can solve. */
+export function needsAttention(cloud: CloudView): boolean {
+  return cloud.session === 'waiting' || cloud.conflicts.length > 0 || waitingComputers(cloud).length > 0 || cloud.untrusted.some(({ why }) => why === 'other_key') || cloud.profiles.some(({ sync }) => sync.state === 'attention')
+}
