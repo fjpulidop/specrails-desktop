@@ -11,7 +11,7 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
-import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
+import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
 import { NoPlace, createConflicts } from './conflicts'
@@ -383,7 +383,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
    * what the person does; by itself this computer does nothing with what another one had (`buildsApart`).
    */
   function ownership(projectId: string): SpecOwnership {
-    const shared = (): boolean => isIn() && store.projectOf(projectId) !== undefined
+    const shared = (): boolean => isShared(projectId)
     return {
       builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
@@ -392,6 +392,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       publish: () => { if (shared()) soon() },
     }
   }
+
+  const isShared = (projectId: string): boolean => isIn() && store.projectOf(projectId) !== undefined
 
   return {
     view,
@@ -541,5 +543,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     }),
 
     ownership,
+    computers,
+    /** A project of this computer that is in the cloud, while somebody is signed in. */
+    isShared,
+    /** What the cloud has of one, of one kind, for whoever only shows it. */
+    documentsOf(projectId: string, kind: DocumentKind): Array<{ local: LocalName; content: Json }> {
+      const project = isShared(projectId) ? store.projectOf(projectId) : undefined
+      return project ? store.documents(project.profileId, documentName(project.id, `${kind}/`)).map(({ name, content }) => ({ local: parseDocumentName(name)!.local, content })) : []
+    },
   }
 }

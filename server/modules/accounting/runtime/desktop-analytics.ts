@@ -1,9 +1,10 @@
 import type { ProjectRegistry } from '../../../project-registry'
 import type { AnalyticsOpts } from '../../../types'
-import { localDayWindow } from '../../../util/local-day'
+import { localDayOf, localDayWindow } from '../../../util/local-day'
 import type { DbInstance } from '../../../db'
 import { agentLedgerSurface } from './spending'
 import { buildCategoryBreakdown, type CategoryBreakdownEntry, type SurfaceSpendAggregate } from './spend-categories'
+import { appSpentElsewhere, type AppElsewhereSpending, type DayWindow } from './spent-elsewhere'
 import type { SpendSurface } from './ai-invocations'
 
 /** `projectBreakdown` id of the app-level row: agent-ledger turns pinned to no
@@ -57,6 +58,9 @@ export interface DesktopAnalyticsResponse {
   }>
   /** The window's spend in the five categories (same mapping as the project page). */
   byCategory: CategoryBreakdownEntry[]
+  /** What the person's other computers spent in these projects in the same days. Everything else in here is of this
+   *  computer. Absent when nobody else spent anything. */
+  elsewhere?: AppElsewhereSpending
 }
 
 // ─── Period resolution ────────────────────────────────────────────────────────
@@ -112,6 +116,16 @@ function buildWhere(bounds: DateBounds): { clause: string; params: unknown[] } {
   }
   if (bounds.from) return { clause: 'WHERE started_at >= ?', params: [lowerBound(bounds.from)] }
   return { clause: 'WHERE started_at < ?', params: [upperBound(bounds.to!)] }
+}
+
+/** The whole days of a window, for what is told by days. A date-only bound is its day. */
+function daysWithin({ from, to }: DateBounds): DayWindow {
+  const start = from?.includes('T') ? new Date(from) : null, end = to?.includes('T') ? new Date(to) : null
+  const isWhole = !start || start.getTime() === new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()
+  return {
+    from: start ? localDayOf(isWhole ? start : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)) : from?.slice(0, 10) ?? '0000-01-01',
+    to: end ? localDayOf(new Date(end.getTime() - 1)) : to?.slice(0, 10) ?? '9999-12-31',
+  }
 }
 
 /** Today on this machine (the person's clock); shared with db/stats.ts. */
@@ -354,6 +368,8 @@ export function getDesktopAnalytics(
   // Sort projects by cost descending
   projectBreakdown.sort((a, b) => b.totalCostUsd - a.totalCostUsd)
 
+  const elsewhere = appSpentElsewhere(contexts.map(({ project }) => project.id), daysWithin(current), localDayOf(new Date()))
+
   return {
     period: { label, from: current.from, to: current.to },
     kpi: {
@@ -370,6 +386,7 @@ export function getDesktopAnalytics(
     projectBreakdown,
     costTimeline,
     byCategory: buildCategoryBreakdown([...surfaces.values()]),
+    ...(elsewhere ? { elsewhere } : {}),
   }
 }
 

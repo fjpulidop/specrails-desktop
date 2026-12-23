@@ -14,7 +14,7 @@ import type { SpecChain } from '../../specs/domain/spec-chain'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { mutateStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 import type { ProjectFiles } from '../ports'
-import { createProjectFiles } from '../runtime/project-files'
+import { createProjectFiles, type ProjectFilesDeps } from '../runtime/project-files'
 import type { RepositoryPair } from '../runtime/repository-match'
 import type { MemoryProject, TestComputer } from './computers'
 
@@ -25,6 +25,8 @@ export interface Disk {
   name: string; home: string; projectHome: string; tickets: string; project: { id: string; slug: string; name: string; path: string }
   db: DbInstance; desktopDb: DbInstance; repositories: ProjectRepository[]; remotes: Record<string, string | null>; pairs: RepositoryPair[]
   said: Message[]; changed: string[][]; stopped: unknown[]; files: ProjectFiles
+  /** What of the project is not in its files; read when it starts. */
+  sources?: ProjectFilesDeps['sources']
   /** The same computer after closing Specrails. */
   restart(): void
   ticket(id: number, change?: Partial<Ticket>): void
@@ -49,6 +51,7 @@ export function disk(scratch: string, name: string, repositories: Array<{ name: 
           if (patch.integrationBranch?.includes(' ')) throw new Error('not a branch')
           self.repositories = self.repositories.map(repository => repository.id !== id ? repository : { ...repository, ...patch, workspacePaths: patch.workspacePaths === undefined ? repository.workspacePaths : patch.workspacePaths?.map(folder => path.resolve(repository.path, folder)) } as ProjectRepository)
         },
+        ...(self.sources ? { sources: self.sources } : {}),
         broadcast: message => { self.said.push(message) }, settingsChanged: keys => { self.changed.push(keys) }, stopChecks: item => { self.stopped.push(item) },
       })
       // What is not injected is found from the home of whoever runs it, and here there are several computers.

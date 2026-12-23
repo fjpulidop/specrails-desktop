@@ -28,6 +28,8 @@ import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
+import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
+import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
@@ -84,7 +86,19 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     }
   }
 
-  let service: CloudProfiles | undefined
+  let service: CloudProfiles | undefined, machine: string | null | undefined
+  /** One for each project: what it has added up is for what travels and for the pages that show it. */
+  const spends = new Map<string, SpendFiles>()
+  function spendOf(projectId: string): SpendFiles {
+    const { computers } = service!, known = spends.get(projectId) ?? createSpendFiles({
+      computers,
+      ledgers: () => ({ projectId, db: contextOf(projectId).db, agentDb: db }),
+      key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
+      changed: () => broadcast({ type: 'spending.invalidated', projectId }),
+    })
+    spends.set(projectId, known)
+    return known
+  }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
@@ -95,7 +109,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       files: (projectId, repositories) => {
         const { project, db: projectDb } = contextOf(projectId)
         return createProjectFiles({
-          ...repositories, remoteOf, db: projectDb, desktopDb: db,
+          ...repositories, remoteOf, db: projectDb, desktopDb: db, sources: () => [spendOf(projectId)],
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
           ticketStorePath: resolveProjectTicketsPath({ slug: project.slug, path: project.path }),
@@ -142,6 +156,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       lost: (projectId, item, computer) => { lostTo(needEnv(projectId), item, computer, handover) },
       taken: (projectId, item, computer) => { takenOver(needEnv(projectId), item, computer, handover) },
     },
+  })
+  const cloud = service
+  bindSpentElsewhere({
+    isShared: cloud.isShared,
+    between: (projectId, from, to) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to) : [] },
   })
   return service
 }
