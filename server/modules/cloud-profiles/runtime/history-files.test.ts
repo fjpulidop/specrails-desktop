@@ -134,9 +134,9 @@ describe('between two computers', () => {
     card(mac, 1); await together(mac, pc)
     edit(mac, 1, { title: 'Export invoices' }); edit(pc, 1, { title: 'Send invoices' }); await everybody()
     const computer = [mac, pc].find(({ self }) => self.cloud.view().conflicts.length)!, [conflict] = computer.self.cloud.view().conflicts
-    await computer.self.cloud.resolve(conflict!.id, 'other')
+    await computer.self.cloud.resolve(conflict!.id, 'other', { actor: 'person', via: 'mcp' })
     await everybody()
-    expect(story(computer, 1)[0]).toBe('edited person@here')
+    expect(lines(computer, 1)[0]).toMatchObject({ op: 'edited', actor: 'person', via: 'mcp', computer: null })
     for (const at of [mac, pc]) expect([at.history.view(1)!.unexplained, lines(at, 1)[0]!.current]).toEqual([false, true])
     expect(said(mac, 1, 0)!.title).toBe(said(pc, 1, 0)!.title)
   })
@@ -207,6 +207,19 @@ describe('the Spec it is about', () => {
     expect(story(mac, 1).slice(0, 2)).toEqual(['edited person@PC', 'edited person@PC']); expect(story(pc, 1).slice(0, 2)).toEqual(['edited person@here', 'edited person@here'])
     edit(mac, 1, { title: 'Export' }); await everybody()
     expect(story(pc, 1)[0]).toBe('edited person@Mac')
+  })
+
+  it('goes on when the person has back a Spec that was deleted, and says so', async () => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1); await together(mac, pc)
+    const [{ content }] = mac.self.cloud.documentsOf('shop', 'spec') as [{ content: Json }]
+    softDeleteTicket(PERSON, pc.on.tickets, 1); purgeTrashedTicket(pc.on.tickets, 1); await everybody()
+    expect([mac, pc].map(at => at.history.now(1))).toEqual([null, null])
+    mac.on.files.write('spec/1', content, { chosen: PERSON }); await everybody()
+    expect([story(mac, 1), story(pc, 1)]).toEqual([['restored person@here'], ['restored person@Mac']])
+    expect(await quiet()).toEqual([])
+    edit(pc, 1, { title: 'Export' }); await everybody()
+    expect(story(mac, 1)).toEqual(['edited person@PC', 'restored person@here'])
   })
 
   it('goes on after the project leaves the cloud and comes back to it', async () => {

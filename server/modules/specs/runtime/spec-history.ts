@@ -193,8 +193,8 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
 
     // ── What arrives, moves and goes ───────────────────────────────────────────────────────
 
-    /** The person chose between what two computers had written. */
-    chosen(by: ChangeAuthor, card: { id: number; createdAt: string }, before: Moment, after: SpecDefinition): void { note(by, card, before, after, null) },
+    /** The person chose between what two computers had written. `before`: null when it had been deleted here, and they have it back. */
+    chosen(by: ChangeAuthor, card: { id: number; createdAt: string }, before: Moment | null, after: SpecDefinition): void { note(before ? by : { ...by, op: 'restored' }, card, before, after, null) },
     /**
      * This computer has a version that another one wrote: nobody changed anything here. `told`: the version as it came, and `here`, as
      * this computer says it; `wasTold` and `was`, the one before. `merged`: it is not what the other one had, but what comes out of both;

@@ -46,7 +46,6 @@ import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
-import { PERSON } from './modules/specs/domain/spec-history'
 
 export interface CloudProfilesSetup {
   registry: ProjectRegistry
@@ -201,10 +200,10 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         broadcast({ type: 'desktop.settings_changed', keys, timestamp: stamp() })
       },
     }),
-    amend: (projectId, spec, { id, change, text, kind }) => {
+    amend: (by, projectId, spec, { id, change, text, kind }) => {
       // A criterion that was retired does not come back: what it said is a new one.
       const isNew = change === 'added' || change === 'restored', what = isNew ? 'added' : change === 'retired' ? 'retired' : 'changed'
-      announce(projectId, changeSpec(PERSON, needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
+      announce(projectId, changeSpec(by, needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
     },
     missions: {
       find: id => { const home = missionHome(db, id); return home && awayOf(home) },

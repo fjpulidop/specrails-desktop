@@ -23,7 +23,7 @@ import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
-import { PERSON, canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
+import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 import { deleteSpecChain, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
@@ -370,7 +370,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (!ticket || !here) return
     const card = { id, createdAt: ticket.created_at }, was = before && { definition: before.here, at: before.at }, saidBy = ({ card, record }: SpecDocument): SpecDefinition => definitionOf(card, record)
     tellHistory(ticketStorePath, history => {
-      if (origin === 'person') { if (was) history.chosen(PERSON, card, was, here); return }
+      if (origin && 'chosen' in origin) { history.chosen(origin.chosen, card, was ?? null, here); return }
       const told = saidBy(content), theirs = origin && saidBy(origin.merged.with as unknown as SpecDocument)
       history.arrived({ ...card, uid: content.uid }, { told, here, ...(before && was ? { was, wasTold: saidBy(before.travelled) } : {}), merged: !!theirs && canonical(told) !== canonical(theirs) })
     })

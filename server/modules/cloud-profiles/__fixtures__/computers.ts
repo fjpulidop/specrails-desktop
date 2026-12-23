@@ -193,7 +193,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       },
       equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, ofChecks: checks }) },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
-      amend: (projectId, spec, change) => {
+      amend: (_by, projectId, spec, change) => {
         const { id, change: what, text } = change, isNew = what === 'added' || what === 'restored', project = projects.get(projectId)!
         // As the app does (`specs/domain/spec-record.ts`).
         if (project.spec(spec).record.state === 'closed') throw new SpecRecordError('invalid-state', 'This Spec is closed.')

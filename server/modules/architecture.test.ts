@@ -35,7 +35,7 @@ const coreDependencies: Record<string, string[]> = {
   'cloud-profiles/domain/encryption.ts': [],
   'cloud-profiles/domain/left-alone.ts': ['../../specs/domain/spec-record', './contract', './merge'],
   'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
-  'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
+  'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],

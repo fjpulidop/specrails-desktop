@@ -504,6 +504,7 @@
     ],
     "dependencies": {
       "adapters/http.ts": [
+        "../../../caller",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../domain/contract",
@@ -527,6 +528,7 @@
         "./contract"
       ],
       "ports.ts": [
+        "../specs/domain/spec-history",
         "../specs/domain/spec-ownership",
         "./domain/contract",
         "./domain/encryption"
@@ -565,6 +567,7 @@
         "zod"
       ],
       "runtime/conflicts.ts": [
+        "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../domain/contract",
         "../domain/merge",
@@ -722,6 +725,7 @@
       ],
       "runtime/service.ts": [
         "../../../db",
+        "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-progress",
         "../domain/contract",

@@ -1,5 +1,6 @@
 /** What the sync engine needs from the rest, and nothing more. */
 import type { ProfileCipher } from './domain/encryption'
+import type { ChangeAuthor } from '../specs/domain/spec-history'
 import type { Buildable } from '../specs/domain/spec-ownership'
 import type { DocumentKind, Json, LocalName } from './domain/contract'
 
@@ -123,8 +124,8 @@ export interface SharedNames {
   ofSpec(spec: number): { standing: string; text(text: string): string }
 }
 
-/** `merged`: it is what comes out of what was here and `with`, which is what another computer has. `person`: the person of this computer chose it. */
-export type WriteOrigin = { merged: { with: Json } } | 'person'
+/** `merged`: it is what comes out of what was here and `with`, which is what another computer has. `chosen`: the person of this computer chose it, from where that says. */
+export type WriteOrigin = { merged: { with: Json } } | { chosen: ChangeAuthor }
 
 /** The files of one project of this computer, as documents. Synchronous: between reading and writing nothing else happens. */
 export interface ProjectFiles {
