@@ -76,9 +76,13 @@ describe('whose a pull request is', () => {
   })
 
   it('knows a host by the name the person gave it in SSH, and only then', async () => {
-    const hosts = { work: 'github.com', 'ssh.github.com': 'ssh.github.com', other: 'git.example' }
+    const hosts = { work: 'github.com', 'GitHub-Work': 'github.com', 'ssh.github.com': 'ssh.github.com', other: 'git.example' }
     expect(await isOf('git@work:acme/app.git', PR, { hosts })).toBe(true)
     expect(await isOf('ssh://git@ssh.github.com:443/acme/app.git', PR, { hosts })).toBe(true)
+    // SSH does tell upper case from lower case in the names of its settings.
+    expect(await isOf('git@GitHub-Work:acme/app.git', PR, { hosts })).toBe(true)
+    expect(await isOf('ssh://git@GitHub-Work/acme/app.git', PR, { hosts })).toBe(true)
+    expect(await isOf('git@github-work:acme/app.git', PR, { hosts })).toBe(false)
     expect(await isOf('git@work:acme/app-evil.git', PR, { hosts })).toBe(false)
     expect(await isOf('git@other:acme/app.git', PR, { hosts })).toBe(false)
     // Over https there are no such names.

@@ -25,6 +25,9 @@ function repositoryOfRemote(url: string): Repository | null {
   return host && path ? { host: hostOf(host), path: path.toLowerCase() } : null
 }
 
+/** The host of an address that SSH opens, as it is written: the names in its settings do tell upper case from lower case. Null over https. */
+const sshHostOf = (url: string): string | null => /^(?:git\+)?https?:/i.test(url) ? null : /^(?:[a-z+]+:\/\/)?(?:[^@/]*@)?([^:/]+)/i.exec(url)?.[1] ?? null
+
 /** How long what GitHub says a repository is called now is kept: the supervisor asks every few seconds. No answer is asked again. */
 const CALLED_NOW_MS = 10 * 60 * 1000
 
@@ -37,12 +40,12 @@ export function pullRequestRepositories(exec: Exec, now: () => number = Date.now
   }
 
   /** All the remotes: the pull requests of a fork are of the repository it comes from. */
-  async function remotesOf(folder: string): Promise<Array<Repository & { ssh: boolean }>> {
+  async function remotesOf(folder: string): Promise<Array<Repository & { sshHost: string | null }>> {
     // Each one comes twice, to fetch and to push, and almost always it is the same.
     const lines = new Set((await read('git', ['remote', '-v'], folder)).split('\n').map(line => line.replace(/ \((?:fetch|push)\).*$/, '')))
     const remotes = [...lines].flatMap(line => {
       const [name = '', url = ''] = line.split('\t'), repository = repositoryOfRemote(url)
-      return repository ? [{ name, ...repository, ssh: !/^(?:git\+)?https?:/i.test(url) }] : []
+      return repository ? [{ name, ...repository, sshHost: sshHostOf(url) }] : []
     })
     // Where the person told `gh` to open them, when it is not one of the remotes.
     const chosen = (await read('git', ['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], folder)).split('\n').flatMap(line => {
@@ -53,9 +56,8 @@ export function pullRequestRepositories(exec: Exec, now: () => number = Date.now
   }
   /** A host may be a name of the person's own in the settings of SSH (one for each account), or GitHub's door for networks that close the usual one. */
   async function hostBehind(host: string, folder: string): Promise<string> {
-    if (!/^[a-z0-9][a-z0-9._-]*$/.test(host)) return host
-    const real = /^hostname (\S+)$/m.exec(await read('ssh', ['-G', host], folder))?.[1]?.toLowerCase() ?? host
-    return real === 'ssh.github.com' ? 'github.com' : real
+    const real = /^[a-z0-9][a-z0-9._-]*$/i.test(host) && /^hostname (\S+)$/m.exec(await read('ssh', ['-G', host], folder))?.[1] || host
+    return hostOf(real).replace(/^ssh\.(?=github\.com$)/, '')
   }
   /** One that was renamed, or given to another owner, answers to its old name, and its pull requests carry the new one. */
   function whatIsCalledNow({ host, path }: Repository, folder: string): Promise<Repository | null> {
@@ -73,7 +75,7 @@ export function pullRequestRepositories(exec: Exec, now: () => number = Date.now
     if (!wanted) return false
     const remotes = (await Promise.all([...new Set(folders)].map(async folder => (await remotesOf(folder)).map(remote => ({ ...remote, folder }))))).flat()
     if (remotes.some(remote => isSame(remote, wanted))) return true
-    const behind = await Promise.all(remotes.map(async remote => remote.ssh && remote.host !== wanted.host ? { ...remote, host: await hostBehind(remote.host, remote.folder) } : remote))
+    const behind = await Promise.all(remotes.map(async remote => remote.sshHost && remote.host !== wanted.host ? { ...remote, host: await hostBehind(remote.sshHost, remote.folder) } : remote))
     if (behind.some(remote => isSame(remote, wanted))) return true
     for (const remote of behind) {
       if (remote.host !== wanted.host) continue
