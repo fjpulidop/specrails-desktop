@@ -19,6 +19,7 @@ import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, markDelivered, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { PERSON } from './modules/specs/domain/spec-history'
 import { launchChainByPerson } from './modules/harness/runtime/chain-service'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
@@ -285,7 +286,7 @@ describe('the pull request of a chain', () => {
     execFileSync('git', ['init', '-q', tmpDir]); execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/app.git'], { cwd: tmpDir })
     const ids = [await spec('One'), await spec('Two')]
     const { id } = (await request(app).post(`${api}/spec-chains`).send({ name: 'Milestone', specs: ids })).body.chain
-    launchChainByPerson({ projectHome: home, ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') } as never, id)
+    launchChainByPerson(PERSON, { projectHome: home, ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') } as never, id)
     for (const spec of ids) {
       writeSpecRecord(home, markDelivered(readSpecRecord(home, spec)!, { branch: 'chain/milestone', prUrl: THEIRS }, '2026-12-19T10:00:00.000Z'))
       fs.writeFileSync(path.join(specRecordDir(home, spec), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] }))

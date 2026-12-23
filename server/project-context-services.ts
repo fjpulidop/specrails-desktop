@@ -2,8 +2,8 @@
  * Background services that need a complete ProjectContext.
  *
  * Owns starting the mission resource recorder, the purge of recently deleted
- * specs and the release of finished Specs' checkouts, attaching each to `ctx`
- * so the registry's teardown stops them.
+ * specs, the history of what changes in each Spec and the release of finished
+ * Specs' checkouts, attaching each to `ctx` so the registry's teardown stops them.
  * Called once the context object exists.
  */
 import type { DbInstance } from './db'
@@ -12,6 +12,8 @@ import { startProjectTrashPurge } from './modules/specs/runtime/ticket-trash-ser
 import type { ProjectContext } from './project-registry'
 import { startMissionResourceRecording } from './project-router-mission-resources'
 import { projectHomeDir } from './install-config-path'
+import { createSpecHistory } from './modules/specs/runtime/spec-history'
+import { bindSpecHistory } from './modules/specs/runtime/spec-history-binding'
 import { startCheckoutRelease } from './modules/harness/runtime/checkout-release'
 import { checkoutReleasePorts } from './spec-checkout-release'
 
@@ -21,6 +23,8 @@ export function attachProjectServices(ctx: ProjectContext, deps: {
 }): void {
   const { project } = ctx
   const { db, ticketStorePath } = deps
+  // Whatever changes a Spec from here on is written in its history.
+  ctx.specHistory = { stop: bindSpecHistory(ticketStorePath, createSpecHistory({ db, projectHome: projectHomeDir(project.slug), ticketStorePath })) }
   // Records each working mission's resource totals so the Resources popover keeps its history.
   ctx.missionResourceRecorder = startMissionResourceRecording(ctx)
   // Recently deleted specs: purge past the 30-day window at startup and on a timer.

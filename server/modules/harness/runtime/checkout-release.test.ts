@@ -10,17 +10,18 @@ import { CHECKOUT_GRACE_MS, releaseFinishedCheckouts, releasableSpecs, type Chec
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
 const DAY = CHECKOUT_GRACE_MS
 
 function spec(title: string): number {
-  const id = presentIntent(env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
+  const id = presentIntent(PERSON, env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
   return id
 }
-const discard = (id: number): void => { changeSpec(env, id, (record, at) => discardSpec(record, at)) }
-const build = (id: number): void => { changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at)) }
+const discard = (id: number): void => { changeSpec(PERSON, env, id, (record, at) => discardSpec(record, at)) }
+const build = (id: number): void => { changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at)) }
 function checkout(id: number, where = `wt-${id}`): string {
   const at = path.join(root, where)
   writeSpecWorkspace(env.projectHome, id, { createdAt: new Date().toISOString(), repositories: [{ id: 'app', name: 'App', path: at, baseSha: 'a'.repeat(40), branch: `spec/${id}` }] })

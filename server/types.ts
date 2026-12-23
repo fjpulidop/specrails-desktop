@@ -95,6 +95,9 @@ export interface SpecRecordUpdatedMessage {
   timestamp: string
 }
 
+/** The history of a Spec changed without the Spec: a version was forgotten, it was cleared, or another computer told what it did. */
+export interface SpecHistoryChangedMessage { type: 'spec_history_changed'; projectId: string; ticketId: number; timestamp: string }
+
 /** A chain of Specs changed: it was put together, launched, held, finished or dissolved (`chain` null). */
 export interface SpecChainUpdatedMessage {
   type: 'spec_chain_updated'
@@ -417,7 +420,7 @@ export type WsMessage =
   /** App settings that arrived from another computer of the person (their `desktop_settings` keys); whoever shows them reads them again. */
   | { type: 'desktop.settings_changed'; keys: string[]; timestamp: string }
   | { type: 'project.settings_changed'; projectId: string; keys: string[]; timestamp: string }
-  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage
+  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage | SpecHistoryChangedMessage
   | SpecChainUpdatedMessage
   | PluginInstalledMessage | PluginUninstalledMessage
   | PluginHealthChangedMessage

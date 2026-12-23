@@ -25,7 +25,7 @@ export interface Missions {
   row(id: string): Record<string, string | number | null> | undefined
   set(id: string, change: Record<string, string | null>): void
 }
-export const SAME_NAMES: SharedNames = { sharedOf: id => id, localOf: id => id, portable: text => text }
+export const SAME_NAMES: SharedNames = { sharedOf: id => id, localOf: id => id, portable: text => text, ofSpec: () => ({ standing: '', text: text => text }) }
 /** The id of a mission that a test calls by a short name. */
 export const idOf = (name: string): string => `00000000-0000-4000-8000-${Buffer.from(name).toString('hex').padStart(12, '0')}`
 export const SAID_AT = '2026-12-22 10:00:00'

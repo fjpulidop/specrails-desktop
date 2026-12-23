@@ -655,5 +655,87 @@
     "label": "Repositories",
     "hint": "Those its work changes: the agent finds them, you correct them.",
     "none": "Not chosen yet: it cannot be built until it says which ones."
+  },
+  "history": {
+    "heading": "History",
+    "empty": "Nothing has changed since its history began.",
+    "failed": "The history could not be read.",
+    "unexplained": "How the Spec is now comes from none of these changes: it was changed outside Specrails, by an older version, or on a computer whose history has not arrived here.",
+    "older_one": "{{count}} older change is not kept any more.",
+    "older_other": "{{count}} older changes are not kept any more.",
+    "more": "Earlier changes",
+    "current": "As it is now",
+    "forgotten": "What it said was forgotten",
+    "here": "on this computer",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "How it was when its history began",
+      "outside": "Changed outside Specrails or by an older version",
+      "merged": "Changes of two computers put together",
+      "created": "Created",
+      "edited": "Edited",
+      "amended": "Criteria changed",
+      "saved": "Saved as a Spec",
+      "started": "Build started",
+      "stopped": "Stopped",
+      "delivered": "Delivered",
+      "reviewed": "Reviewed",
+      "rules": "Rules changed",
+      "closed": "Closed",
+      "discarded": "Discarded",
+      "reopened": "Restored",
+      "trashed": "Deleted",
+      "restored": "Recovered",
+      "brought_back": "Back to an earlier version",
+      "cleared": "History cleared"
+    },
+    "who": {
+      "person": "You",
+      "agent": "The agent",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "through MCP",
+      "companion": "from your phone",
+      "order": "ordered from another computer"
+    },
+    "look": "See this version",
+    "title": "Version of {{when}}",
+    "then": "It said",
+    "now": "It says now",
+    "same": "It says the same as now.",
+    "nothing": "Nothing",
+    "way": {
+      "intent": "The whole Intent goes back to this version, as a change of yours.",
+      "card": "The Spec goes back to this version, as a change of yours.",
+      "amendments": "Only the criteria go back, each one as a change of yours. The work done and its proofs stay as they are.",
+      "new": "This version becomes a new Intent, and this Spec stays as it is."
+    },
+    "stays": "What does not go back: {{fields}}.",
+    "jira": "Its Jira issue changes too: {{fields}}.",
+    "bringBack": "Bring it back",
+    "makeNew": "Make a new Intent",
+    "newInstead": "Make a new Intent with it instead",
+    "made": "Intent #{{id}} was made with that version.",
+    "done": "The Spec is back to that version.",
+    "forget": {
+      "action": "Forget this version",
+      "title": "Forget what it said?",
+      "body": "What this version said is erased, also where another one said the same. That there was a change stays, and the Spec stays as it is. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
+    },
+    "clear": {
+      "action": "Clear the history",
+      "title": "Clear the whole history?",
+      "body": "Every change and every earlier version of this Spec is erased. The Spec stays as it is. Your other computers erase them when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. This cannot be undone."
+    },
+    "refused": {
+      "unknown-version": "What it said then is not kept on this computer.",
+      "nothing-to-bring-back": "The Spec already says that.",
+      "no-criteria-then": "That version had no criteria, and only the criteria of a saved Spec can go back. Make a new Intent with it.",
+      "changed-since": "The Spec has changed since you opened this. Look at it again before bringing anything back.",
+      "being-built": "It is being built, and the agent would not hear of the change. Stop the build first.",
+      "person-only": "Only you can do this, at your computer."
+    }
   }
 }

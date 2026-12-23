@@ -19,6 +19,7 @@ import type { BuildEnv } from './build-service'
 import { chainOf, chainRecords, chainView, loadChain } from './chain-service'
 import { RAIL_TEXTS } from '../domain/supervisor'
 import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState } from './rail-supervisor'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 export interface MergePorts {
   read(prUrl: string): Promise<PrMergeability>
@@ -208,7 +209,7 @@ export function closeMergedBy(env: BuildEnv, inUrls: ReadonlySet<string>): SpecC
     if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id })) continue
     const urls = deliveredPullRequests(record)
     if (!urls.length || !urls.every(url => inUrls.has(url))) continue
-    const change = changeSpec(env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
+    const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
     if (change.record.state === 'closed') changes.push(change)
   }
   return changes

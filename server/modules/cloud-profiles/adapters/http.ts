@@ -1,5 +1,6 @@
 /** `/api/cloud`: what a client can ask of cloud profiles (the table is in `domain/contract.ts`). */
 import type { Request, Response, Router } from 'express'
+import { changeAuthor } from '../../../caller'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
@@ -23,13 +24,13 @@ function answerFor(error: unknown): { status: number; body: { error: string; det
 
 export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
   /** `unheard`: what is done with a refusal that nobody is left to hear, as the window that asked was closed meanwhile. */
-  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
+  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string, request: Request) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
     router[method](`/cloud${path}`, async (request: Request, response: Response) => {
       const cloud = service()
       if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
       try {
         const said: unknown = method === 'get' ? request.query : request.body
-        const extra = await work(cloud, said && typeof said === 'object' && !Array.isArray(said) ? said as Record<string, unknown> : {}, String(request.params.id ?? ''))
+        const extra = await work(cloud, said && typeof said === 'object' && !Array.isArray(said) ? said as Record<string, unknown> : {}, String(request.params.id ?? ''), request)
         response.json({ ...extra, cloud: cloud.view() })
       } catch (error) {
         const { status, body } = answerFor(error)
@@ -65,9 +66,9 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   }), (cloud, id, { error, detail }) => cloud.notOpened(id, error as CloudErrorCode, detail))
   route('post', '/projects/:id/leave', (cloud, _body, id) => cloud.leave(id))
   route('delete', '/projects/:id', (cloud, _body, id) => cloud.remove(id))
-  route('post', '/conflicts/:id', (cloud, body, id) => {
+  route('post', '/conflicts/:id', (cloud, body, id, request) => {
     if (body.keep !== 'in-force' && body.keep !== 'other') throw new CloudError('bad_request', 'keep is in-force or other')
-    return cloud.resolve(id, body.keep)
+    return cloud.resolve(id, body.keep, changeAuthor(request))
   })
   route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
   route('get', '/missions/:id/continue', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))

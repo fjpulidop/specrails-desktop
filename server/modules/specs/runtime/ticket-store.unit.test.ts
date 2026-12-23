@@ -159,7 +159,7 @@ describe('mutateStore', () => {
   it('calls the mutator function with the current store', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
     let seenRevision: number | undefined
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       seenRevision = store.revision
     })
     expect(seenRevision).toBe(0) // empty store starts at 0
@@ -167,7 +167,7 @@ describe('mutateStore', () => {
 
   it('persists the mutation to disk', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['1'] = makeTicket()
     })
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
@@ -176,16 +176,16 @@ describe('mutateStore', () => {
 
   it('increments revision on each call', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    mutateStore(filePath, () => {})
-    mutateStore(filePath, () => {})
-    mutateStore(filePath, () => {})
+    mutateStore(null, filePath, () => {})
+    mutateStore(null, filePath, () => {})
+    mutateStore(null, filePath, () => {})
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
     expect(raw.revision).toBe(3)
   })
 
   it('returns the store after mutation', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    const result = mutateStore(filePath, (store) => {
+    const result = mutateStore(null, filePath, (store) => {
       store.tickets['1'] = makeTicket({ title: 'Returned' })
     })
     expect(result.tickets['1'].title).toBe('Returned')
@@ -199,7 +199,7 @@ describe('mutateStore', () => {
 
     let seenRevision: number | undefined
     let seenNextId: number | undefined
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       seenRevision = store.revision  // snapshot before writeStore increments
       seenNextId = store.next_id
     })
@@ -209,7 +209,7 @@ describe('mutateStore', () => {
 
   it('creates parent directories if they do not exist', () => {
     const filePath = path.join(tmpDir, 'nested', 'deep', 'tickets.json')
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['1'] = makeTicket()
     })
     expect(fs.existsSync(filePath)).toBe(true)
@@ -218,7 +218,7 @@ describe('mutateStore', () => {
   it('cleans up lock file after mutator throws', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
     expect(() =>
-      mutateStore(filePath, () => {
+      mutateStore(null, filePath, () => {
         throw new Error('mutator error')
       })
     ).toThrow('mutator error')
@@ -228,15 +228,15 @@ describe('mutateStore', () => {
 
   it('allows subsequent calls after a mutator throws', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    expect(() => mutateStore(filePath, () => { throw new Error('fail') })).toThrow()
+    expect(() => mutateStore(null, filePath, () => { throw new Error('fail') })).toThrow()
     // Should not throw — lock was cleaned up
-    expect(() => mutateStore(filePath, (store) => { store.next_id = 99 })).not.toThrow()
+    expect(() => mutateStore(null, filePath, (store) => { store.next_id = 99 })).not.toThrow()
   })
 
   it('updates last_updated timestamp', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
     const before = new Date().toISOString()
-    mutateStore(filePath, () => {})
+    mutateStore(null, filePath, () => {})
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
     expect(raw.last_updated >= before).toBe(true)
   })
@@ -247,7 +247,7 @@ describe('mutateStore', () => {
 describe('mutateStore lock release', () => {
   it('cleans up lock after fn throws', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    expect(() => mutateStore(filePath, () => { throw new Error('oops') })).toThrow('oops')
+    expect(() => mutateStore(null, filePath, () => { throw new Error('oops') })).toThrow('oops')
     expect(fs.existsSync(filePath + '.lock')).toBe(false)
   })
 })
@@ -269,7 +269,7 @@ describe('advisory locking', () => {
     fs.utimesSync(lockPath, staleTime, staleTime)
 
     // Should succeed, overriding the stale lock
-    expect(() => mutateStore(filePath, () => {})).not.toThrow()
+    expect(() => mutateStore(null, filePath, () => {})).not.toThrow()
   })
 })
 
@@ -554,7 +554,7 @@ describe('schema_version 1.0 back-compat', () => {
       tickets: { '1': oldRow },
     }, null, 2), 'utf-8')
 
-    mutateStore(filePath, (s) => {
+    mutateStore(null, filePath, (s) => {
       // Add an unrelated ticket as a draft, do NOT touch the existing row
       s.tickets['2'] = {
         id: 2,
@@ -668,7 +668,7 @@ describe('schema_version 1.1+ → 1.3 back-compat', () => {
       },
     }, null, 2), 'utf-8')
 
-    mutateStore(filePath, (s) => {
+    mutateStore(null, filePath, (s) => {
       s.next_id = 3
     })
 

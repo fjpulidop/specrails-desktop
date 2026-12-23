@@ -256,7 +256,7 @@
     "project": "Progetto",
     "none": "Tutti i progetti di questo computer sono già in un profilo.",
     "travels": "Cosa va nel cloud",
-    "travelsList": "Le Spec, le catene, le missioni con tutto ciò che vi è stato detto, quanto spende ogni computer, sommato per giorno, le impostazioni del progetto, le sue regole e le sue istruzioni. I comandi di verifica partono così come sono scritti: non metterci segreti.",
+    "travelsList": "Le Spec con la cronologia delle loro modifiche, le catene, le missioni con tutto ciò che vi è stato detto, quanto spende ogni computer, sommato per giorno, le impostazioni del progetto, le sue regole e le sue istruzioni. I comandi di verifica partono così come sono scritti: non metterci segreti.",
     "stays": "Cosa resta su questo computer",
     "staysList": "I file allegati a una missione, ciò che il suo agente ricorda oltre ai messaggi, il dettaglio dei costi e i valori delle variabili d’ambiente. Il codice resta nel tuo repository.",
     "confirm": "Sposta nel profilo",

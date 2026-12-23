@@ -655,5 +655,87 @@
     "label": "Repositorios",
     "hint": "Los que cambia su trabajo: el agente los detecta y tú los corriges.",
     "none": "Sin elegir todavía: no se puede construir hasta que diga cuáles."
+  },
+  "history": {
+    "heading": "Historial",
+    "empty": "No ha cambiado nada desde que empieza su historial.",
+    "failed": "No se pudo leer el historial.",
+    "unexplained": "Como está ahora la Spec no viene de ninguno de estos cambios: se cambió fuera de Specrails, con una versión anterior o en un ordenador cuyo historial no ha llegado aquí.",
+    "older_one": "{{count}} cambio más antiguo ya no se conserva.",
+    "older_other": "{{count}} cambios más antiguos ya no se conservan.",
+    "more": "Cambios anteriores",
+    "current": "Como está ahora",
+    "forgotten": "Lo que decía se olvidó",
+    "here": "en este ordenador",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "Como estaba cuando empezó su historial",
+      "outside": "Cambiada fuera de Specrails o con una versión anterior",
+      "merged": "Cambios de dos ordenadores, juntados",
+      "created": "Creada",
+      "edited": "Editada",
+      "amended": "Criterios cambiados",
+      "saved": "Guardada como Spec",
+      "started": "Construcción empezada",
+      "stopped": "Parada",
+      "delivered": "Entregada",
+      "reviewed": "Revisada",
+      "rules": "Reglas cambiadas",
+      "closed": "Cerrada",
+      "discarded": "Descartada",
+      "reopened": "Restaurada",
+      "trashed": "Eliminada",
+      "restored": "Recuperada",
+      "brought_back": "De vuelta a una versión anterior",
+      "cleared": "Historial borrado"
+    },
+    "who": {
+      "person": "Tú",
+      "agent": "El agente",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "por MCP",
+      "companion": "desde tu teléfono",
+      "order": "ordenado desde otro ordenador"
+    },
+    "look": "Ver esta versión",
+    "title": "Versión del {{when}}",
+    "then": "Decía",
+    "now": "Dice ahora",
+    "same": "Dice lo mismo que ahora.",
+    "nothing": "Nada",
+    "way": {
+      "intent": "Todo el Intent vuelve a esta versión, como un cambio tuyo.",
+      "card": "La Spec vuelve a esta versión, como un cambio tuyo.",
+      "amendments": "Solo vuelven los criterios, cada uno como un cambio tuyo. El trabajo hecho y sus pruebas se quedan como están.",
+      "new": "Con esta versión se hace un Intent nuevo, y esta Spec se queda como está."
+    },
+    "stays": "Lo que no vuelve: {{fields}}.",
+    "jira": "También cambia su incidencia de Jira: {{fields}}.",
+    "bringBack": "Recuperarla",
+    "makeNew": "Hacer un Intent nuevo",
+    "newInstead": "Mejor hacer un Intent nuevo con ella",
+    "made": "Se hizo el Intent #{{id}} con esa versión.",
+    "done": "La Spec ha vuelto a esa versión.",
+    "forget": {
+      "action": "Olvidar esta versión",
+      "title": "¿Olvidar lo que decía?",
+      "body": "Se borra lo que decía esta versión, también donde otra decía lo mismo. Queda que hubo un cambio, y la Spec se queda como está. Tus otros ordenadores lo borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. Si era una contraseña, cámbiala. No se puede deshacer."
+    },
+    "clear": {
+      "action": "Borrar el historial",
+      "title": "¿Borrar todo el historial?",
+      "body": "Se borran todos los cambios y todas las versiones anteriores de esta Spec. La Spec se queda como está. Tus otros ordenadores los borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. No se puede deshacer."
+    },
+    "refused": {
+      "unknown-version": "Lo que decía entonces no se conserva en este ordenador.",
+      "nothing-to-bring-back": "La Spec ya dice eso.",
+      "no-criteria-then": "Esa versión no tenía criterios, y de una Spec guardada solo pueden volver los criterios. Haz un Intent nuevo con ella.",
+      "changed-since": "La Spec ha cambiado desde que abriste esto. Mírala otra vez antes de recuperar nada.",
+      "being-built": "Se está construyendo, y el agente no se enteraría del cambio. Para antes la construcción.",
+      "person-only": "Solo puedes hacerlo tú, en tu ordenador."
+    }
   }
 }

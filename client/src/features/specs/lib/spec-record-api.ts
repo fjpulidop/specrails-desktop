@@ -4,6 +4,7 @@
 
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
+import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
 import type { CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** The server refused a change (409/404), or Specrails itself failed (502). */
@@ -108,6 +109,18 @@ export const specApi = {
   discard: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/discard`, 'POST'),
   restore: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/restore`, 'POST'),
   close: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/close`, 'POST'),
+
+  // What changed in it, and what it said each time.
+  history: (projectId: string, id: number, { limit, after }: { limit?: number; after?: string } = {}) => {
+    const query = new URLSearchParams({ ...(limit ? { limit: String(limit) } : {}), ...(after ? { after } : {}) }).toString()
+    return call<HistoryView>(projectId, `${ticket(id)}/history${query ? `?${query}` : ''}`)
+  },
+  /** What the Spec said after a change, and what would come out of bringing it back. `asNew`: as a new Intent. */
+  version: (projectId: string, id: number, change: string, asNew = false) => call<BringBackPreview>(projectId, `${ticket(id)}/history/${encodeURIComponent(change)}${asNew ? '?asNew=1' : ''}`),
+  /** `expect`: the mark of the preview the person saw. */
+  bringBack: (projectId: string, id: number, change: string, expect: string, asNew = false) => call<{ way: BringBackWay; id: number }>(projectId, `${ticket(id)}/history/${encodeURIComponent(change)}/bring-back`, 'POST', { expect, ...(asNew ? { asNew } : {}) }),
+  forgetVersion: (projectId: string, id: number, change: string) => call<{ forgotten: true }>(projectId, `${ticket(id)}/history/${encodeURIComponent(change)}/forget`, 'POST'),
+  clearHistory: (projectId: string, id: number) => call<{ cleared: true }>(projectId, `${ticket(id)}/history`, 'DELETE'),
 
   // Building and delivering.
   /** What building it here would run that was written elsewhere and nobody accepted on this computer. */

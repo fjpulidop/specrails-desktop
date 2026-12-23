@@ -142,7 +142,7 @@ function seedLinkedTicket(
     jiraProjectId: JIRA_PROJECT_ID,
     deployment: 'cloud',
   })
-  mutateStore(resolveTicketStoragePath(projectPath), (store) => {
+  mutateStore(null, resolveTicketStoragePath(projectPath), (store) => {
     store.tickets[String(localId)] = {
       id: localId,
       title: `Ticket ${localId}`,

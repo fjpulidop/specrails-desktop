@@ -21,6 +21,7 @@ import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attenti
 import { readDisclosure } from './modules/disclosure/application'
 import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
 import { amend } from './modules/specs/domain/spec-record'
+import { specHistoryOf } from './modules/specs/runtime/spec-history-binding'
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -36,6 +37,7 @@ import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
 import { attachmentManager } from './attachment-manager'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
+import { createHistoryFiles } from './modules/cloud-profiles/runtime/history-files'
 import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
 import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
@@ -69,7 +71,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
   const api = createCloudApi({ server: cloudProfilesServer, token: () => identity.read()?.token ?? null })
-  const internal = createInternalApi({ port })
+  const internal = createInternalApi({ port, caller: { kind: 'app' } })
   const stamp = (): string => new Date().toISOString()
   const usage = createRegistryUsageSource({ desktopDb: db, projects: () => registry.listContexts().map(({ project }) => ({ id: project.id, ticketsPath: resolveProjectTicketsPath(project), home: projectHomeDir(project.slug) })) })
 
@@ -107,6 +109,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const missionChanged = (conversationId: string): void => broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: stamp() })
 
   let service: CloudProfiles | undefined, machine: string | null | undefined, shared = new Set<string>()
+  /** How this computer signs what only it writes. */
+  const keyHere = (): string | null => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: service!.computers.here() })
   /** One for each project: what it has added up is for what travels and for the pages that show it. */
   const spends = new Map<string, SpendFiles>()
   function spendOf(projectId: string): SpendFiles {
@@ -118,7 +122,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         found.delete(projectId)
         return [...found].map(([id, own]) => ({ projectId: id, db: own, agentDb: db }))
       },
-      key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
+      key: keyHere,
       changed: () => broadcast({ type: 'spending.invalidated', projectId }),
     })
     spends.set(projectId, known)
@@ -138,13 +142,13 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     },
     projects: {
       files: (projectId, repositories, computers) => {
-        const { project, db: projectDb } = contextOf(projectId)
+        const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })
         return createProjectFiles({
           ...repositories, remoteOf, db: projectDb, desktopDb: db, computers,
           progress: record => specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) }),
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
-          ticketStorePath: resolveProjectTicketsPath({ slug: project.slug, path: project.path }),
+          ticketStorePath,
           repositories: () => getProjectRepositories(contextOf(projectId).project),
           updateRepository: (id, patch) => { registry.updateRepository(projectId, id, patch) },
           broadcast: message => broadcast({ ...message, projectId, timestamp: stamp() } as unknown as WsMessage),
@@ -159,6 +163,10 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
           stopChecks: item => { const env = needEnv(projectId); void ('spec' in item ? stopAutoCheck(env, item.spec, 'edited') : stopPlanAutoCheck(env, item.chain)) },
           sources: names => [
             spendOf(projectId),
+            createHistoryFiles({
+              computers, names, key: keyHere, history: () => specHistoryOf(ticketStorePath),
+              changed: ticketId => broadcast({ type: 'spec_history_changed', projectId, ticketId, timestamp: stamp() }),
+            }),
             createMissionFiles({
               db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
@@ -192,10 +200,10 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         broadcast({ type: 'desktop.settings_changed', keys, timestamp: stamp() })
       },
     }),
-    amend: (projectId, spec, { id, change, text, kind }) => {
+    amend: (by, projectId, spec, { id, change, text, kind }) => {
       // A criterion that was retired does not come back: what it said is a new one.
       const isNew = change === 'added' || change === 'restored', what = isNew ? 'added' : change === 'retired' ? 'retired' : 'changed'
-      announce(projectId, changeSpec(needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
+      announce(projectId, changeSpec(by, needEnv(projectId), spec, (record, at) => amend(record, { change: what, ...(isNew ? {} : { criterionId: id }), ...(what === 'retired' ? {} : { text, ...(kind ? { kind } : {}) }), reason: 'Chosen between what two computers had written.', by: 'person' }, record.mode ?? 'live', at).record))
     },
     missions: {
       find: id => { const home = missionHome(db, id); return home && awayOf(home) },

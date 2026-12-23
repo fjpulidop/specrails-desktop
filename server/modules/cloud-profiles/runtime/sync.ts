@@ -21,7 +21,7 @@ import { FORMAT, LIMITS, documentName, parseDocumentName, prefixesOf, type Cloud
 import { isLeftAlone } from '../domain/left-alone'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
-import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
+import { breather, createDocuments, inOrderOfNeed, isAnother, isHistory, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
 import type { CloudStore, OutboxBatch, StoredDocument, StoredProject, Writes } from './store'
@@ -78,6 +78,9 @@ interface Feed { seq: number; tag: string | null; format: number; records: Arriv
 interface Outgoing { name: string; recordId: string; content: Json; stored: StoredDocument | undefined }
 interface Last { /** How everything here stood. */ standing: string; at: number; /** It did not finish. */ again: boolean; /** Something waits for a change. */ stuck: boolean; /** Everything waits: this is of the whole profile. */ problem?: SyncProblem }
 
+/** They go after everything else and by themselves, with a share of the profile each, and nothing waits for them. */
+const goesApart = (document: { name: string }): boolean => isMission(document) || isHistory(document)
+
 export function createCloudSync(deps: SyncDeps) {
   const { api, store, keys } = deps
   const now = deps.now ?? (() => new Date())
@@ -88,7 +91,7 @@ export function createCloudSync(deps: SyncDeps) {
   const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere, isStartedHere: holders.isStartedHere, isOurs: holders.isOurs })
   const { trouble, labelOf } = documents
   const space = createMissionSpace(store, sizeOf)
-  /** By profile, the missions that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
+  /** By profile, the missions and histories that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
   const leftOut = new Map<string, LeftOut>()
   /** What this computer knows of a profile, and decides on. */
   const pastOf = (profileId: string): Past | undefined => { const known = store.profile(profileId); return known?.tag ? { since: known.seq, tag: known.tag } : undefined }
@@ -159,8 +162,8 @@ export function createCloudSync(deps: SyncDeps) {
     // Each record is finished before the next one, so that stopping here repeats at most the one it was on.
     documents.expect(profileId, records)
     const breathe = breather()
-    // The missions, which come the last, do not depend on what is done here meanwhile.
-    for (const record of inOrderOfNeed(records, documents.takesAPlace)) { if (isMission(record)) await breathe(); receive(profileId, record, records, rewound) }
+    // The histories and the missions, which come the last, do not depend on what is done here meanwhile.
+    for (const record of inOrderOfNeed(records, documents.takesAPlace)) { if (isMission(record) || isHistory(record)) await breathe(); receive(profileId, record, records, rewound) }
     store.transaction(() => {
       store.saveProfile({ id: profileId, position: profile.position, format: feed.format })
       store.setSeq(profileId, feed.seq, feed.tag)
@@ -245,19 +248,35 @@ export function createCloudSync(deps: SyncDeps) {
     return 'done'
   }
 
+  /**
+   * Which histories fit in the share they have of the profile. What is there is never taken out for others. One that says that something
+   * was forgotten goes in any case: until it does, the other computers still have it.
+   */
+  function chooseHistories(profileId: string, changed: Outgoing[]): { going: Outgoing[]; out: Outgoing[] } {
+    let { records, length } = changed.length ? store.roomOf(profileId, 'history') : { records: 0, length: 0 }
+    const going: Outgoing[] = [], out: Outgoing[] = [], lengthOf = (content: Json | undefined): number => content === undefined ? 0 : Buffer.byteLength(JSON.stringify(content))
+    const forgets = (content: Json | undefined): string => { const { forgotten = [], cleared = {} } = (content ?? {}) as JsonObject; return JSON.stringify([forgotten, cleared]) }
+    for (const item of changed) {
+      const isNew = !item.stored?.rev, growth = lengthOf(item.content) - (isNew ? 0 : lengthOf(item.stored!.content))
+      if (growth > 0 && forgets(item.content) === forgets(item.stored?.content) && (length + growth > LIMITS.historyBytes || (isNew && records >= LIMITS.historyRecords))) { out.push(item); continue }
+      going.push(item); length += growth; if (isNew) records++
+    }
+    return { going, out }
+  }
   /** What could not be sent is noted, each with its own reason. False: something has to be brought first. */
   async function publish(profileId: string, cipher: ProfileCipher): Promise<boolean> {
     const { format } = store.profile(profileId)!, changed = inOrderOfNeed(await outgoing(profileId, cipher)).filter(({ recordId }) => holders.elsewhere(profileId, recordId) === null), sizes = new Map<string, number>()
     if (changed.length && format > FORMAT) throw new SyncStopped({ code: 'format' })
-    const { going, out } = await space.choose(profileId, changed.filter(isMission)), all = [...changed.filter(document => !isMission(document)), ...going]
+    const histories = chooseHistories(profileId, changed.filter(isHistory)), { going, out } = await space.choose(profileId, changed.filter(isMission)), all = [...changed.filter(document => !goesApart(document)), ...histories.going, ...going]
+    for (const { name } of histories.out) out.set(name, { why: 'full', title: '' })
     leftOut.set(profileId, out)
     if (!all.length) { tellLeftOut(profileId, out); return true }
     const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }, breathe = breather()
     const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? sizeOf(name, stored.content, stored.writes) : 0)
     type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
     let full = false
-    /** There is no room for it. Of a mission, which is not what the profile is for, it is told as of the others that do not fit. */
-    const noRoomFor = ({ name, content }: Ready): void => { if (isMission({ name })) out.set(name, { why: 'full', title: missionTitle(content) }); else trouble(profileId).set(name, { code: 'full', detail: labelOf(name) }) }
+    /** There is no room for it. Of a mission or a history, which are not what the profile is for, it is as of the others that do not fit. */
+    const noRoomFor = ({ name, content }: Ready): void => { if (goesApart({ name })) out.set(name, { why: 'full', title: missionTitle(content) }); else trouble(profileId).set(name, { code: 'full', detail: labelOf(name) }) }
     /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
     const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
     const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
@@ -275,7 +294,10 @@ export function createCloudSync(deps: SyncDeps) {
       const answer = await deliver(profileId, cipher)
       if (!(answer instanceof CloudRefusal)) return answer === 'done'
       if (batch.length === 1) {
-        if (answer.code === 'profile_full') { full = true; noRoomFor(batch[0]!) } else trouble(profileId).set(batch[0]!.name, { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
+        if (answer.code === 'profile_full') { full = true; noRoomFor(batch[0]!) }
+        // Nothing of a Spec waits for its history.
+        else if (isHistory(batch[0]!)) noRoomFor(batch[0]!)
+        else trouble(profileId).set(batch[0]!.name, { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
         return true
       }
       // What makes the profile smaller, or grow less, fits first, and a chain goes after the Specs it waits for.
@@ -287,26 +309,26 @@ export function createCloudSync(deps: SyncDeps) {
       await breathe()
       const place = parseDocumentName(name)
       // The identity of a Spec is given the first time it is published.
-      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = sizeOf(name, content, writes), long = isMission({ name })
+      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = sizeOf(name, content, writes), apart = goesApart({ name })
       sizes.set(name, weight)
-      if (weight > LIMITS.recordBytes) { trouble(profileId).set(name, { code: 'too_large', detail: labelOf(name) }); continue }
-      // A batch is kept as it is read, before it is sealed: of missions, that is much longer. And whatever happens to them, nothing else goes with them.
-      const kept = long ? Math.max(weight, Buffer.byteLength(JSON.stringify(content))) : weight
-      if (batch.length && (batch.length >= LIMITS.batchRecords || bytes + kept > LIMITS.batchBytes || isMission(batch[0]!) !== long)) { if (!await send(batch)) return false; batch = []; bytes = 0 }
+      if (weight > LIMITS.recordBytes) { if (isHistory({ name })) out.set(name, { why: 'full', title: '' }); else trouble(profileId).set(name, { code: 'too_large', detail: labelOf(name) }); continue }
+      // A batch is kept as it is read, before it is sealed: of missions, that is much longer. And whatever happens to them or to a history, nothing else goes with them.
+      const kept = apart ? Math.max(weight, Buffer.byteLength(JSON.stringify(content))) : weight
+      if (batch.length && (batch.length >= LIMITS.batchRecords || bytes + kept > LIMITS.batchBytes || [isMission, isHistory].some(is => is(batch[0]!) !== is({ name })))) { if (!await send(batch)) return false; batch = []; bytes = 0 }
       // With no room for one, there is none for the ones where something was said before.
       const ready = { name, recordId, rev: stored?.rev ?? 0, content, claim: place && itemOf(place.local) ? recordId : null, writes, stored }
-      if (long && full && growth(ready) > 0) { noRoomFor(ready); continue }
+      if (apart && full && growth(ready) > 0) { noRoomFor(ready); continue }
       batch.push(ready); bytes += kept
     }
     const done = !batch.length || await send(batch)
     tellLeftOut(profileId, out)
     return done
   }
-  /** It is told and it does not stop anything: a profile where something waits for ever would look as if it did not work. */
+  /** Missions that do not fit are told, and they do not stop anything: a profile where something waits for ever would look as if it did not work. A history that does not fit is whole on this computer, and nobody misses it. */
   function tellLeftOut(profileId: string, out: LeftOut): void {
-    const at = now().toISOString()
-    if ([...out.values()].some(({ why }) => why === 'full')) deps.notice({ code: 'missions_out', at, projectId: '', why: 'full', name: deps.profileName?.(profileId) ?? '' })
-    for (const [name, { why, title }] of out) if (why === 'too_large') deps.notice({ code: 'missions_out', at, projectId: store.project(parseDocumentName(name)!.cloudProjectId)?.projectId ?? '', why, name: title })
+    const at = now().toISOString(), missions = [...out].filter(([name]) => isMission({ name }))
+    if (missions.some(([, { why }]) => why === 'full')) deps.notice({ code: 'missions_out', at, projectId: '', why: 'full', name: deps.profileName?.(profileId) ?? '' })
+    for (const [name, { why, title }] of missions) if (why === 'too_large') deps.notice({ code: 'missions_out', at, projectId: store.project(parseDocumentName(name)!.cloudProjectId)?.projectId ?? '', why, name: title })
   }
 
   // ── A round ──────────────────────────────────────────────────────────────────────────────
@@ -361,7 +383,7 @@ export function createCloudSync(deps: SyncDeps) {
     const cipher = await keys.cipher(profileId)
     if (cipher) statuses.set(profileId, { ...statuses.get(profileId), pending: waiting(profileId, await outgoing(profileId, cipher)) })
   }
-  /** How many of them will go: a mission that does not fit is not on its way. */
+  /** How many of them will go: a mission or a history that does not fit is not on its way. */
   const waiting = (profileId: string, unsent: Outgoing[]): number => unsent.filter(({ name }) => !leftOut.get(profileId)?.has(name)).length
 
   /** What stops a project, or one document of it, from being in step: its own, or the whole profile's. What is wrong with others does not matter. */

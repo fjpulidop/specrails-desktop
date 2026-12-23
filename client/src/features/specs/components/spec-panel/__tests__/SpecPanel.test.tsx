@@ -606,6 +606,14 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     })
   })
 
+  it.each(['intent', 'saved', 'building', 'closed', 'discarded'] as const)('has the history of a Spec that is %s at its end, closed', async (state) => {
+    await panel(standingOf(specRecord({ state })))
+    const history = screen.getByTestId('spec-history')
+    expect(within(history).getByRole('button', { name: 'History' })).toHaveAttribute('aria-expanded', 'false')
+    const criteria = screen.queryByTestId('spec-criteria') ?? screen.getByTestId('spec-intent-editor')
+    expect(criteria.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('restores a discarded Spec', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'discarded' })))
     fireEvent.click(screen.getByTestId('spec-restore'))

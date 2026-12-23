@@ -25,13 +25,15 @@ import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
+import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 import { deleteSpecChain, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames } from '../ports'
+import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames, WriteOrigin } from '../ports'
 import { isObject } from './kept-values'
 import { createPortablePaths, eachText, keepingLocal, portableText, type PortablePaths } from './portable'
 import { CONFIGURATION_KINDS, createProjectConfiguration, ifThere, type ConfigurationKind } from './project-configuration'
@@ -84,7 +86,7 @@ const isAbsolute = (text: string): boolean => path.posix.isAbsolute(text) || pat
 
 export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const { projectHome, ticketStorePath, db } = deps
-  const sources = deps.sources?.({ sharedOf: id => sharedOf(id), localOf: id => localOf(id), portable: text => portable(text) }) ?? []
+  const sources = deps.sources?.({ sharedOf: id => sharedOf(id), localOf: id => localOf(id), portable: text => portable(text), ofSpec: spec => { const way = leaving(spec); return { standing: way.standing, text: text => way.text(text, 'text', '') } } }) ?? []
   const sourceOf = (kind: string): DocumentSource | undefined => sources.find(({ kinds }) => (kinds as readonly string[]).includes(kind))
   const trashPath = trashPathFor(ticketStorePath)
   const commands = createProjectCommands({ db, project: deps.project, projectHome })
@@ -355,7 +357,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
    * that another process has written since is not lost: this fails, and the next round merges both.
    */
   function changeCard(id: number, read: Ticket | undefined, change: (tickets: TicketStore['tickets']) => void): void {
-    mutateStore(ticketStorePath, store => {
+    mutateStore(null, ticketStorePath, store => {
       if (!sameContent(store.tickets[id] as unknown as Json | undefined, read as unknown as Json | undefined)) throw new Error(`#${id} was changed while another version of it was being written`)
       change(store.tickets)
       store.next_id = Math.max(store.next_id || 1, id + 1)
@@ -363,8 +365,22 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   }
   const numberTaken = (id: number): boolean => board().next_id > id
 
-  function writeSpec(id: number, content: SpecDocument): void {
-    const live = board().tickets[id], before = readSpec(id, undefined)
+  /** What a Spec says here, in the words of this computer. */
+  const saidHere = (id: number): SpecDefinition | undefined => { const card = cardOf(id); return card && definitionOf(card, recordOf(id)) }
+  /** Its history is told what it says now and where that comes from. Nobody changed it here, unless the person chose it or it comes out of two that were apart. */
+  function tellItsHistory(id: number, content: SpecDocument, before: { here: SpecDefinition; travelled: SpecDocument; at: string } | undefined, origin: WriteOrigin | undefined): void {
+    const ticket = cardOf(id), here = saidHere(id)
+    if (!ticket || !here) return
+    const card = { id, createdAt: ticket.created_at }, was = before && { definition: before.here, at: before.at }, saidBy = ({ card, record }: SpecDocument): SpecDefinition => definitionOf(card, record)
+    tellHistory(ticketStorePath, history => {
+      if (origin && 'chosen' in origin) { history.chosen(origin.chosen, card, was ?? null, here); return }
+      const told = saidBy(content), theirs = origin && saidBy(origin.merged.with as unknown as SpecDocument)
+      history.arrived({ ...card, uid: content.uid }, { told, here, ...(before && was ? { was, wasTold: saidBy(before.travelled) } : {}), merged: !!theirs && canonical(told) !== canonical(theirs) })
+    })
+  }
+
+  function writeSpec(id: number, content: SpecDocument, origin?: WriteOrigin): void {
+    const live = board().tickets[id], before = readSpec(id, undefined), saidBefore = saidHere(id), changedAt = cardOf(id)?.updated_at ?? ''
     if (!before) {
       // Before anything of it is here: left half-way, the next card of the person would get this number, and this record.
       if (!numberTaken(id)) changeCard(id, live, () => {})
@@ -405,6 +421,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const changed = content.trashedAt ? !!live : !sameContent(ticket as unknown as Json, live as unknown as Json | undefined)
     if (changed || !numberTaken(id)) changeCard(id, live, tickets => { if (content.trashedAt) delete tickets[id]; else tickets[id] = ticket })
     if (!content.trashedAt && trash()[id]) withTrash(ticketStorePath, items => { delete items.items[id] })
+    tellItsHistory(id, content, before && saidBefore && { here: saidBefore, travelled: before, at: changedAt }, origin)
     const again = reused.delete(id)
     if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
     else if (content.record) tell(told => told.specs.add(id))
@@ -412,13 +429,14 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
 
   /** Gone for good, as when the trash is emptied. Its number stays used, and the work done for it stays where it is. */
   function removeSpec(id: number): void {
-    const live = board().tickets[id], there = !!cardOf(id)
+    const live = board().tickets[id], there = !!cardOf(id), createdAt = cardOf(id)?.created_at
     if (there) deps.stopChecks({ spec: id })
     // The card goes after its record: while it is there the deletion is done again, and a record without it would be of nobody.
     putRecordAside(id)
     if (live || !numberTaken(id)) changeCard(id, live, tickets => { delete tickets[id] })
     if (trash()[id]) withTrash(ticketStorePath, items => { delete items.items[id] })
     fs.rmSync(path.join(projectHome, 'attachments', String(id)), { recursive: true, force: true })
+    if (createdAt !== undefined) tellHistory(ticketStorePath, history => { history.removed(id, createdAt) })
     if (there) tell(told => told.gone.add(id))
   }
 
@@ -468,13 +486,13 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known, versions)])))
     },
     readOne(local, known) { ready(known('meta')); return readOne(local, known) },
-    write(local, content, from) {
+    write(local, content, origin, from) {
       const [kind, key] = local.split('/') as [string, string], source = sourceOf(kind)
       // What is here is known before anything enters: from then on, a command that comes is one that nobody has accepted.
       commands.ready()
       ready(kind === 'meta' ? content : undefined)
       if (source) { source.write(local, content); return }
-      if (kind === 'spec') { if (content === null) removeSpec(Number(key)); else writeSpec(Number(key), content as unknown as SpecDocument) }
+      if (kind === 'spec') { if (content === null) removeSpec(Number(key)); else writeSpec(Number(key), content as unknown as SpecDocument, origin) }
       else if (kind === 'chain') writeChain(key, content)
       else if (kind !== 'meta') configuration.write(kind as ConfigurationKind, content, from)
     },

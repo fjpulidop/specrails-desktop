@@ -10,7 +10,8 @@
 //   stopped    → the rule that stopped it and what to do next
 //   delivered  → the same record, with its pull requests
 //
-// Whatever waits for the person is at the top, one row each (SpecPersonTasks).
+// Whatever waits for the person is at the top, one row each (SpecPersonTasks). What changed in
+// it is at the end, closed until somebody asks (SpecHistory).
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +35,7 @@ import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
 import { AutoCheckReport } from './AutoCheckReport'
 import { IntentEditor } from './IntentEditor'
+import { SpecHistory } from './SpecHistory'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
 import { SpecPersonTasks } from './SpecPersonTasks'
@@ -178,6 +180,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           <SupervisorSection standing={standing} />
         </>
       )}
+
+      <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
 
       {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} onTaken={refresh} /></footer>}
       {!elsewhere && record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (

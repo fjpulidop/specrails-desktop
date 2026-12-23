@@ -24,6 +24,7 @@ import { letIn, testComputer, type TestComputer } from '../__fixtures__/computer
 import { chain, disk, putIn, record, type Disk } from '../__fixtures__/disk'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 const PR = 'https://github.com/acme/shop/pull/7'
 interface Builder {
@@ -68,15 +69,15 @@ function builder(name: string): Builder {
       await superviseChains(chainPorts)
       return started
     },
-    launch: () => code(withTurn(self.env, { chain: 'K1' }, () => launchChainByPerson(self.env, 'K1'))),
-    start: spec => code(startBuild(self.env, spec, 'alone', self.deps, `${name}-alone-${spec}`)),
+    launch: () => code(withTurn(self.env, { chain: 'K1' }, () => launchChainByPerson(PERSON, self.env, 'K1'))),
+    start: spec => code(startBuild(PERSON, self.env, spec, 'alone', self.deps, `${name}-alone-${spec}`)),
   }
   real.progress = spec => specProgress(spec, () => self.facts, { delivering: self.delivering, limitSpent: () => false })
   return self
 }
 /** Its rail ends: delivered, and then merged. */
-function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `c0de${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
-const merge = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => closeSpec(spec, at)) }
+function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(PERSON, env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `c0de${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
+const merge = ({ env }: Builder, id: number): void => { changeSpec(PERSON, env, id, (spec, at) => closeSpec(spec, at)) }
 const states = ({ env }: Builder): string[] => [1, 2, 3].map(id => loadSpec(env, id).record.state)
 const chainOn = ({ disk: { projectHome } }: Builder) => readSpecChain(projectHome, 'K1')!
 const inboxOf = ({ env }: Builder) => specInboxItems({ project: { id: 'shop', name: 'Shop' }, env, facts: null }, '2026-12-23T10:00:00.000Z')
@@ -106,7 +107,7 @@ describe('a chain that one of the computers builds', () => {
     expect([await bea.pass(), await ana.pass()]).toEqual([[], [1]]); await both()
     expect([states(bea), chainOn(bea).state, readSpecWorkspace(bea.disk.projectHome, 1)]).toEqual([['building', 'saved', 'saved'], 'running', undefined])
     expect([await bea.launch(), await bea.start(1), await bea.start(2), await bea.pass()]).toEqual(['built-elsewhere', 'built-elsewhere', 'built-elsewhere', []])
-    expect(() => changeSpec(bea.env, 1, spec => spec)).toThrow('ana')
+    expect(() => changeSpec(PERSON, bea.env, 1, spec => spec)).toThrow('ana')
     // Its next one needs no connection.
     deliver(ana, 1); merge(ana, 1); server.offline = true
     expect(await ana.pass()).toEqual([2])
@@ -356,7 +357,7 @@ describe('a project that goes on only on this computer', () => {
     await ana.start(3); await both()
     const { id } = bea.on.cloud.view().projects[0]!
     await bea.on.cloud.leave(id)
-    changeSpec(bea.env, 3, record => ({ ...record, title: 'A shorter title' })); deliver(ana, 3)
+    changeSpec(PERSON, bea.env, 3, record => ({ ...record, title: 'A shorter title' })); deliver(ana, 3)
     await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
     expect([states(ana)[2], states(bea)[2], bea.on.cloud.view().conflicts.map(({ path, other }) => [path.join('/'), other])]).toEqual(['delivered', 'delivered', [['record/title', 'A shorter title']]])
   })
@@ -723,7 +724,7 @@ describe('what a computer that is not in the account any more was building', () 
 describe('what waits for the person on the computer that builds it', () => {
   const asked = (on: Builder) => inboxOf(on).map(item => `${item.kind} ${item.subjectId} ${item.version}`).sort()
   const minutes = (count: number): number => count * 60_000
-  const stop = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => stopBuilding(spec, { rule: 'budget', reason: 'Out of time.' }, at)) }
+  const stop = ({ env }: Builder, id: number): void => { changeSpec(PERSON, env, id, (spec, at) => stopBuilding(spec, { rule: 'budget', reason: 'Out of time.' }, at)) }
   /** Both of ana's: Spec 3 by itself, and the chain, which waits on its first Spec with another one behind. */
   beforeEach(async () => {
     expect([await ana.launch(), await ana.pass(), await ana.start(3)]).toEqual(['ok', [1], 'ok'])

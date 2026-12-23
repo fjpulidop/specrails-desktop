@@ -15,6 +15,7 @@ import { intentOfConversation } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { createChain, updateChain } from './chain-service'
 import { presentIntent, type IntentStanding } from './intent-service'
+import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
 /** The plan a conversation is still putting together: its newest chain that was not launched. */
 export function draftPlanOf(env: BuildEnv, conversationId: string): SpecChain | undefined {
@@ -34,12 +35,12 @@ type PlanStanding = IntentStanding & { created: boolean; /** The plan the step b
  * last one adds to the plan; the first step past 1 is what makes a plan out of the
  * conversation's own Intent. `name` names the plan, or renames it.
  */
-export function presentPlanStep(env: BuildEnv, conversationId: string, step: unknown, input: IntentInput, by: SpecActor, name?: unknown): PlanStanding {
+export function presentPlanStep(author: ChangeAuthor, env: BuildEnv, conversationId: string, step: unknown, input: IntentInput, by: SpecActor, name?: unknown): PlanStanding {
   if (typeof step !== 'number' || !Number.isInteger(step) || step < 1) throw new SpecChainError('missing-field', 'step is the place of this Intent in the plan: 1, 2, 3…')
   const draft = draftPlanOf(env, conversationId)
   if (!draft) {
     if (step === 1) {
-      const presented = presentIntent(env, { conversationId }, input, by)
+      const presented = presentIntent(author, env, { conversationId }, input, by)
       if (name === undefined) return { ...presented, chainChanged: false }
       return { ...presented, chain: createChain(env, { name, specs: [presented.record.id], conversationId }), chainChanged: true }
     }
@@ -47,13 +48,13 @@ export function presentPlanStep(env: BuildEnv, conversationId: string, step: unk
     if (!first || step > 2) throw new SpecChainError('missing-field', first ? 'This plan has 1 step so far: present step 2 before any later one.' : 'Present step 1 first: this conversation has no Intent yet.')
     // Refused before it has a card: the plan could not take it.
     refuseElsewhere(env.ownership, { spec: first.id })
-    const presented = presentIntent(env, {}, input, by)
+    const presented = presentIntent(author, env, {}, input, by)
     return { ...presented, chain: createChain(env, { name: name ?? (first.title || 'Plan'), specs: [first.id, presented.record.id], conversationId }), chainChanged: true }
   }
   if (step > draft.specs.length + 1) throw new SpecChainError('missing-field', `This plan has ${draft.specs.length} ${draft.specs.length === 1 ? 'step' : 'steps'} so far: present step ${draft.specs.length + 1} before any later one.`)
   const existing = draft.specs[step - 1]
   if (existing === undefined || name !== undefined) refuseElsewhere(env.ownership, { chain: draft.id })
-  const presented = existing !== undefined ? presentIntent(env, { id: existing }, input, by) : presentIntent(env, {}, input, by)
+  const presented = existing !== undefined ? presentIntent(author, env, { id: existing }, input, by) : presentIntent(author, env, {}, input, by)
   const specs = existing !== undefined ? undefined : [...draft.specs, presented.record.id]
   if (specs === undefined && name === undefined) return { ...presented, chain: draft, chainChanged: false }
   return { ...presented, chain: updateChain(env, draft.id, { ...(specs ? { specs } : {}), ...(name !== undefined ? { name } : {}) }), chainChanged: true }

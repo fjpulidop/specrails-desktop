@@ -26,6 +26,7 @@ import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
+import { changeAuthor } from './caller'
 
 const BULK_MAX_IDS = 200
 const BULK_OPS = ['update', 'trash', 'restore', 'purge', 'merge', 'reorder'] as const
@@ -152,7 +153,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const skipped: BulkSkip[] = []
     const previous: Record<string, Record<string, unknown>> = {}
     const jira: Array<{ id: number; changes: { priority?: string | null; labels?: string[] } }> = []
-    const store = mutateStore(filePath, (s) => {
+    const store = mutateStore(changeAuthor(req), filePath, (s) => {
       checkExpected(s, items.map((item) => item.id), expected)
       const now = new Date().toISOString()
       for (const { id, patch } of items) {
@@ -202,7 +203,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const skipped: BulkSkip[] = []
     let revision = readStore(filePath).revision
     for (const id of ids) {
-      const result = softDeleteTicket(filePath, id)
+      const result = softDeleteTicket(changeAuthor(req), filePath, id)
       if (!result) { skipped.push({ id, reason: 'not_found' }); continue }
       if (result.alreadyTrashed) { skipped.push({ id, reason: 'already_trashed' }); continue }
       revision = result.revision
@@ -221,7 +222,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     let revision = readStore(filePath).revision
     const now = new Date().toISOString()
     for (const id of ids) {
-      const result = restoreTicket(filePath, id)
+      const result = restoreTicket(changeAuthor(req), filePath, id)
       if (!result) { skipped.push({ id, reason: 'not_found' }); continue }
       if (result.alreadyLive) { skipped.push({ id, reason: 'already_live' }); continue }
       revision = result.revision
@@ -266,7 +267,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const merged = new Set(ids)
     const touched: Ticket[] = []
     let target: Ticket | undefined
-    mutateStore(filePath, (s) => {
+    mutateStore(changeAuthor(req), filePath, (s) => {
       const now = new Date().toISOString()
       target = s.tickets[String(targetId)]
       const sources = ids.map((id) => s.tickets[String(id)]).filter(Boolean)
@@ -294,7 +295,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const changedTickets: Ticket[] = []
     const skipped: BulkSkip[] = []
     const previous: Record<string, Record<string, unknown>> = {}
-    const store = mutateStore(filePath, (s) => {
+    const store = mutateStore(changeAuthor(req), filePath, (s) => {
       checkExpected(s, ids, expected)
       const now = new Date().toISOString()
       ids.forEach((id, index) => {

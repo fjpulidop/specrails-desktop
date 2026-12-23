@@ -81,7 +81,7 @@ Routes ([`runtime/agent-runtime-settings-router.ts`](runtime/agent-runtime-setti
 | Route | What it does |
 | --- | --- |
 | `GET /:projectId/agent-runtime/config` | The checks (`setup` always a list), whether the file exists and whether Core was found. `waiting`: who wrote the ones that wait, which of them have to be accepted, and the ones in use meanwhile |
-| `PUT /:projectId/agent-runtime/config` | Saves `verification` and `setup` from the body; with `only`, just the lists it names. What is written here is accepted with it, but for a phone (`fromPhone`) |
+| `PUT /:projectId/agent-runtime/config` | Saves `verification` and `setup` from the body; with `only`, just the lists it names. What is written here is accepted with it, but for a phone |
 | `POST /:projectId/agent-runtime/config/accept` | The person accepts the list that waits, by its `id`; 409 `checks_changed` when it is another one by now |
 | `GET /:projectId/agent-runtime/verification-suggestions` | Each repository's own checks, detected offline; the gates of the rules inventory first |
 | `GET /:projectId/agent-runtime/environment-plan` | Per repository, the setup and checks its pinned interpreter calls for |

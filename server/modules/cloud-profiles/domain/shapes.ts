@@ -131,7 +131,8 @@ const settings = object({}, { settings: anObject, budgets: anObject, terminal: a
 const spend = object({ computer: short, ledgers: mapOf(object({ rows: listOf(object({ day: matching(/^\d{4}-\d{2}-\d{2}$/), category: short, provider: short, model: orNull(short) }, {
   usd: number, estimatedUsd: number, unpriced: number, runs: number, workedMs: number, tokensIn: number, tokensOut: number, cacheRead: number, cacheCreate: number,
 })) }, { last: text })) })
-const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, mission: () => mission, meta: () => meta, settings: () => settings, rules: () => anObject, instructions: () => object({}, { text }), spend: () => spend, preferences: () => anObject }
+/** A history is gone through line by line by who keeps it (`specs/runtime/spec-history.ts`): one that is not right is left out there, and its Spec does not wait for it. */
+const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, mission: () => mission, meta: () => meta, settings: () => settings, rules: () => anObject, instructions: () => object({}, { text }), spend: () => spend, history: () => anObject, preferences: () => anObject }
 
 /** Deeper than anything the app writes, and far from where going through it would run out of stack. */
 const DEEPEST = 64

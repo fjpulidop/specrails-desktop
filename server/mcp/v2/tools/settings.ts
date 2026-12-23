@@ -165,7 +165,7 @@ async function readChecks(io: IO): Promise<ChecksRead> {
 
 /** Saves the lists that are given, and the other one stays as it is. What a phone writes waits to be accepted on this computer. */
 async function writeChecks(io: IO, values: Values): Promise<void> {
-  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values), ...(io.ctx.sessionState.companion === true ? { fromPhone: true } : {}) })
+  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values) })
 }
 const linesOf = (checks: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }))
 

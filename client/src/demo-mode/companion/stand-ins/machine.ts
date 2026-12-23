@@ -4,6 +4,7 @@ import { projectWorld } from '../../world/project-world'
 export const getProjectRepositories = ({ id }: { id: string }) => projectWorld.repositories(id).repositories
 export const resolveProjectRepository = (project: { id: string }, repositoryId?: string) => getProjectRepositories(project).find(item => repositoryId ? item.id === repositoryId : item.isPrimary) ?? null
 export const loadOrGenerateToken = (): string => 'demo-token'
+export const safeEqual = (a: string, b: string): boolean => a === b
 export const attachmentManager = { getAgentMeta: () => null, getAgentFilePath: () => null }
 export const scanWorktreeEnvRequirements = () => ({ requirements: [], files: [] })
 export const agentRepositoryAccess = () => { throw new Error('The demo reaches no remote repository') }

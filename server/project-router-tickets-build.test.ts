@@ -40,6 +40,7 @@ import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
+import { PERSON } from './modules/specs/domain/spec-history'
 
 // Building a Spec over HTTP: the person starts it; the rest is what the agent asks for.
 
@@ -242,14 +243,14 @@ describe('building a Spec', () => {
     const refused = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
     expect(refused.status).toBe(200)
     expect(refused.body).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }] })
-    const [, calledId, dependencies, options] = deliverMock.mock.calls[0]!
+    const [, , calledId, dependencies, options] = deliverMock.mock.calls[0]!
     expect(calledId).toBe(id)
     expect(dependencies.review).toMatchObject({ scope: 'proj', reviewer: { driver: 'claude', model: 'sonnet' } })
     expect(options.acceptOpenFindings).toBeUndefined()
     // Only the person's word lets findings through.
     deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r', forPerson: true })
     await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ acceptOpenFindings: true })
-    expect(deliverMock.mock.calls[1]![3].acceptOpenFindings).toBe(true)
+    expect(deliverMock.mock.calls[1]![4].acceptOpenFindings).toBe(true)
     setHarnessSessionHost(null)
     expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body).toMatchObject({ error: 'specrails_failure' })
   })
@@ -284,7 +285,7 @@ describe('building a Spec', () => {
     expect(refused.body.detail).toContain('The person is here')
     expect(stopMock).not.toHaveBeenCalled()
     await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
-    stopMock.mockImplementationOnce((env: Parameters<typeof changeSpec>[0], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(env, specId, (record, at) => stopBuilding(record, input, at)))
+    stopMock.mockImplementationOnce((by: Parameters<typeof changeSpec>[0], env: Parameters<typeof changeSpec>[1], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(by, env, specId, (record, at) => stopBuilding(record, input, at)))
     const stopped = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'The payment API key is missing.' })
     expect(stopped.body).toMatchObject({ stopped: true, stop: { rule: 'personOnly', reason: 'The payment API key is missing.' } })
     expect(loadSpec({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') }, id).record.state).toBe('stopped')
@@ -294,7 +295,7 @@ describe('building a Spec', () => {
     for (const [sent, recorded] of [['machine', 'machine'], ['keepTheBar', 'keepTheBar'], ['budget', 'personOnly'], [undefined, 'personOnly']] as const) {
       const id = await savedSpec()
       await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
-      stopMock.mockImplementationOnce((env: Parameters<typeof changeSpec>[0], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(env, specId, (record, at) => stopBuilding(record, input, at)))
+      stopMock.mockImplementationOnce((by: Parameters<typeof changeSpec>[0], env: Parameters<typeof changeSpec>[1], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(by, env, specId, (record, at) => stopBuilding(record, input, at)))
       const stopped = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'Port 80 needs root.', ...(sent ? { rule: sent } : {}) })
       expect(stopped.body.stop).toMatchObject({ rule: recorded, reason: 'Port 80 needs root.' })
     }
@@ -320,7 +321,7 @@ describe('in a project the person\'s computers share', () => {
   /** A Spec no conversation defined: starting it opens one. */
   async function orphan(): Promise<number> {
     const id = await savedSpec()
-    changeSpec(envNow(), id, record => { const { conversationId: _conversationId, ...rest } = record; return rest })
+    changeSpec(PERSON, envNow(), id, record => { const { conversationId: _conversationId, ...rest } = record; return rest })
     return id
   }
 
@@ -375,7 +376,7 @@ describe('in a project the person\'s computers share', () => {
     prepareMock.mockResolvedValue({ worktreePath: tmpDir, branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
     const id = await savedSpec()
     // Built before, and not here: that is when the remote may have a branch of this name.
-    changeSpec(envNow(), id, record => ({ ...record, mode: 'alone' as const }))
+    changeSpec(PERSON, envNow(), id, record => ({ ...record, mode: 'alone' as const }))
     expect((await started(id)).body.workspace.repositories[0].branch).toBe('spec/1-export-2')
     expect(git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('spec/1-export-2')
     // Built for the first time the name stays as it was cut, as in a project that is only here.
@@ -413,7 +414,7 @@ describe('in a project the person\'s computers share', () => {
   it('builds it in its mission once that is here too, and in another one while it stays on the other computer', async () => {
     const missionOf = (id: number, title: string): string => {
       const mission = createAgentConversation(desktopDb, { title, provider: 'claude', pinnedProjectId: 'proj-1' }).id
-      changeSpec(envNow(), id, record => ({ ...record, conversationId: mission })); setMissionHome(desktopDb, mission, 'macbook')
+      changeSpec(PERSON, envNow(), id, record => ({ ...record, conversationId: mission })); setMissionHome(desktopDb, mission, 'macbook')
       return mission
     }
     // It comes with the turn: the Spec is built in it, also when the window names it.
@@ -491,7 +492,7 @@ describe('in a project the person\'s computers share', () => {
     setAgentChatManager({ startAutomaticTurn: vi.fn(async (conversationId: string) => { calls.push(['start', conversationId]); return 'started' as const }), notifyConversationCreated: vi.fn(), leaveBuild: vi.fn(async (...args: unknown[]) => { await new Promise(resolve => setTimeout(resolve, 20)); calls.push(['leave', ...args]) }) } as unknown as AgentChatManager)
     try {
       const id = await savedSpec(), first = (await started(id)).body.record.conversationId as string
-      changeSpec(envNow(), id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+      changeSpec(PERSON, envNow(), id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
       archiveAgentConversation(desktopDb, first)
       const second = (await started(id, { mode: 'live', conversationId: first })).body.record.conversationId as string
       expect(calls).toEqual([['leave', first, { projectId: 'proj-1', flowId: `spec-${id}`, coreSessionId: `flow:spec-${id}:${first}:proj-1` }], ['start', second]])
@@ -570,7 +571,7 @@ describe('a pull request whose address came with the record', () => {
     const id = await delivered(OURS)
     takeBackMock.mockImplementation(async () => ({ record: readSpecRecord(projectHomeDir('proj'), id), missing: [] }))
     await request(app).post(`${api}/tickets/${id}/build/take-back`).send({ reason: 'Wrong.' })
-    const { isOurs, close } = takeBackMock.mock.calls[0]![3] as { isOurs(prUrl: string): Promise<boolean>; close(prUrl: string): Promise<void> }
+    const { isOurs, close } = takeBackMock.mock.calls[0]![4] as { isOurs(prUrl: string): Promise<boolean>; close(prUrl: string): Promise<void> }
     expect([await isOurs(OURS), await isOurs(THEIRS), await isOurs('--repo=acme/app-evil')]).toEqual([true, false, false])
     ghMock.mockImplementation(async () => ({ code: 0, stdout: '{"state":"OPEN"}', stderr: '' }))
     await close(OURS)
@@ -579,7 +580,7 @@ describe('a pull request whose address came with the record', () => {
     deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r' })
     writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, state: 'building' })
     await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
-    const deps = deliverMock.mock.calls[0]![2] as { pullRequest(checkout: object, prUrl: string): Promise<string>; describe(checkout: object, prUrl: string, body: string): Promise<void> }
+    const deps = deliverMock.mock.calls[0]![3] as { pullRequest(checkout: object, prUrl: string): Promise<string>; describe(checkout: object, prUrl: string, body: string): Promise<void> }
     ghMock.mockClear()
     expect([await deps.pullRequest({ path: tmpDir }, OURS), await deps.pullRequest({ path: tmpDir }, THEIRS)]).toEqual(['open', 'foreign'])
     await deps.describe({ path: tmpDir }, THEIRS, 'text')

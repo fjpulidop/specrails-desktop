@@ -15,21 +15,22 @@ import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 import { startBuild } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv, clock: number, head: string
 const NOW = '2026-12-19T10:00:00.000Z'
 
 /** An Intent of its own (no conversation), saved unless told otherwise. */
 function spec(title: string, state: 'intent' | 'saved' = 'saved', repositoryIds?: string[]): number {
-  const id = presentIntent(env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }], ...(repositoryIds ? { repositoryIds } : {}) }, 'person').record.id
-  if (state === 'saved') changeSpec(env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
+  const id = presentIntent(PERSON, env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }], ...(repositoryIds ? { repositoryIds } : {}) }, 'person').record.id
+  if (state === 'saved') changeSpec(PERSON, env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
   return id
 }
 /** Its rail ended: delivered, and its checks pass or there are none. */
 function finishRail(id: number): void {
   fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] }))
 }
-const deliverSpec = (id: number, prUrl?: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'feat/milestone-1', ...(prUrl ? { prUrl, pullRequests: [{ repositoryId: 'app', branch: 'feat/milestone-1', prUrl }] } : {}), commit: `sha-${id}` }, at)) }
+const deliverSpec = (id: number, prUrl?: string): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'feat/milestone-1', ...(prUrl ? { prUrl, pullRequests: [{ repositoryId: 'app', branch: 'feat/milestone-1', prUrl }] } : {}), commit: `sha-${id}` }, at)) }
 const code = async (act: () => unknown): Promise<string | undefined> => { try { await act(); return undefined } catch (error) { return error instanceof SpecChainError || error instanceof SpecRecordError ? error.code : `unexpected: ${String(error)}` } }
 
 function startDeps(over: Partial<ChainStartDeps> = {}): ChainStartDeps & { conversations: string[] } {
@@ -57,11 +58,11 @@ describe('giving a chain up', () => {
   it('discards its Specs not closed and forgets the chain, but never while one is being built', async () => {
     const first = spec('First'), second = spec('Second'), third = spec('Third')
     createChain(env, { name: 'Web', specs: [first, second, third] })
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
-    expect(await code(() => discardChain(env, 'K1'))).toBe('invalid-state')
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'stopped' as const, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
-    changeSpec(env, third, (record, at) => ({ ...record, state: 'closed' as const, updatedAt: at }))
-    const given = discardChain(env, 'K1')
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
+    expect(await code(() => discardChain(PERSON, env, 'K1'))).toBe('invalid-state')
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'stopped' as const, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
+    changeSpec(PERSON, env, third, (record, at) => ({ ...record, state: 'closed' as const, updatedAt: at }))
+    const given = discardChain(PERSON, env, 'K1')
     expect(given.changes.map(change => change.record.id)).toEqual([first, second])
     expect([first, second, third].map(id => loadSpec(env, id).record.state)).toEqual(['discarded', 'discarded', 'closed'])
     expect(await code(() => loadChain(env, 'K1'))).toBe('unknown-chain')
@@ -76,7 +77,7 @@ describe('a Spec of a chain the person starts by itself', () => {
     expect(chainStartRefusal(env, first)).toBeNull()
     // Not started yet: nothing to adopt.
     expect(adoptChainOf(env, first)).toBeUndefined()
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
     expect(adoptChainOf(env, first)).toMatchObject({ id: 'K1', state: 'running' })
     expect(loadChain(env, 'K1').launchedAt).toBeDefined()
     // Running: the chain starts its own.
@@ -90,9 +91,9 @@ describe('a Spec of a chain the person starts by itself', () => {
   it('leaves a held chain held: the person paused it', () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'Plan', specs: [first, second] })
-    launchChainByPerson(env, 'K1'); holdChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1'); holdChainByPerson(env, 'K1')
     expect(chainStartRefusal(env, first)).toBeNull()
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
     expect(adoptChainOf(env, first)).toBeUndefined()
     expect(loadChain(env, 'K1').state).toBe('held')
   })
@@ -132,45 +133,45 @@ describe('a chain, as the person puts it together', () => {
     createChain(env, { name: 'Web', specs: [named, loose, other] })
     env = { ...env, repositories: () => [{ id: 'app', name: 'App' }, { id: 'api', name: 'Api' }] }
     let refusal: unknown
-    try { launchChainByPerson(env, 'K1') } catch (error) { refusal = error }
+    try { launchChainByPerson(PERSON, env, 'K1') } catch (error) { refusal = error }
     expect(refusal).toMatchObject({ code: 'no-repository', details: [String(loose), String(other)], message: `Specs #${loose}, #${other} do not say which repositories they are built in: App, Api.` })
     expect(loadChain(env, 'K1').state).toBe('draft')
     // One repository only: nothing to name.
     env = { ...env, repositories: () => [{ id: 'app', name: 'App' }] }
-    expect(launchChainByPerson(env, 'K1').chain.state).toBe('running')
+    expect(launchChainByPerson(PERSON, env, 'K1').chain.state).toBe('running')
   })
 
   it('is launched with the same rules for every Spec that has not started, or with none changed at all', async () => {
     const first = spec('First'), second = spec('Second'), draft = spec('Draft', 'intent')
     createChain(env, { name: 'A', specs: [first, second, draft] })
-    expect(await code(() => launchChainByPerson(env, 'K1'))).toBe('not-saved')
+    expect(await code(() => launchChainByPerson(PERSON, env, 'K1'))).toBe('not-saved')
     updateChain(env, 'K1', { specs: [first, second] })
     // A rule that is not one changes nothing, on no Spec, and the chain is not launched.
-    expect(await code(() => launchChainByPerson(env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 }, noProgress: { warnAt: 9, stopAt: 2 } } }))).toBe('invalid-rule')
+    expect(await code(() => launchChainByPerson(PERSON, env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 }, noProgress: { warnAt: 9, stopAt: 2 } } }))).toBe('invalid-rule')
     expect(loadSpec(env, first).record.rules).toEqual({})
     expect(loadChain(env, 'K1').state).toBe('draft')
-    const launched = launchChainByPerson(env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 } }, engine: { provider: 'codex', model: 'gpt-5' } })
+    const launched = launchChainByPerson(PERSON, env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 } }, engine: { provider: 'codex', model: 'gpt-5' } })
     expect(launched.chain).toMatchObject({ state: 'running', engine: { provider: 'codex', model: 'gpt-5' } })
     expect(launched.changes.map(change => change.record.id)).toEqual([first, second])
     for (const id of [first, second]) expect(specRules(env, loadSpec(env, id).record).rules.budget).toEqual({ minutes: 20, spendUsd: 3 })
     expect(chainView(env, launched.chain)).toMatchObject({ standing: 'working', current: first, members: [{ id: first }, { id: second, waitsFor: first }] })
     // Launched again with nothing to change: nothing is written to the Specs.
-    expect(launchChainByPerson(env, 'K1').changes).toEqual([])
+    expect(launchChainByPerson(PERSON, env, 'K1').changes).toEqual([])
     // The same rules again are not a change; a rule sent as null goes back to the project's, only where it had left it.
     holdChainByPerson(env, 'K1')
-    expect(launchChainByPerson(env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 }, keepTheBar: null } }).changes).toEqual([])
+    expect(launchChainByPerson(PERSON, env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 }, keepTheBar: null } }).changes).toEqual([])
     holdChainByPerson(env, 'K1')
-    expect(launchChainByPerson(env, 'K1', { rules: { budget: null } }).changes.map(change => change.record.rules)).toEqual([{}, {}])
+    expect(launchChainByPerson(PERSON, env, 'K1', { rules: { budget: null } }).changes.map(change => change.record.rules)).toEqual([{}, {}])
   })
 
   it('is held, launched again and dissolved, and its Specs stay as they are', async () => {
     const first = spec('First')
     createChain(env, { name: 'A', specs: [first] })
     expect(await code(() => holdChainByPerson(env, 'K1'))).toBe('invalid-state')
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     expect(await code(() => dissolveChain(env, 'K1'))).toBe('invalid-state')
     expect(holdChainByPerson(env, 'K1').state).toBe('held')
-    expect(launchChainByPerson(env, 'K1').chain.state).toBe('running')
+    expect(launchChainByPerson(PERSON, env, 'K1').chain.state).toBe('running')
     holdChainByPerson(env, 'K1')
     dissolveChain(env, 'K1')
     expect(chainViews(env)).toEqual([])
@@ -182,7 +183,7 @@ describe('a chain, as the person puts it together', () => {
 describe('a chain, as it is built', () => {
   it('cuts one checkout for its first Spec, on a branch named after the chain, and gives the Spec an agent of its own', async () => {
     const first = spec('First'), second = spec('Second')
-    const chain = launchChainByPerson(env, createChain(env, { name: 'Milestone 1', specs: [first, second], engine: { provider: 'claude', model: 'sonnet' } }).id).chain
+    const chain = launchChainByPerson(PERSON, env, createChain(env, { name: 'Milestone 1', specs: [first, second], engine: { provider: 'claude', model: 'sonnet' } }).id).chain
     const deps = startDeps()
     const started = await startChainMember(env, chain, loadSpec(env, first).record, deps)
     expect(deps.prepare).toHaveBeenCalledWith({ repositoryId: 'app', primary: true, branch: 'feat/milestone-1' })
@@ -200,12 +201,12 @@ describe('a chain, as it is built', () => {
     const planned = createChain(env, { name: 'Plan', specs: [first, second], conversationId: 'mission-codex' })
     expect(chainView(env, planned).builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
     const deps = startDeps()
-    await startChainMember(env, launchChainByPerson(env, planned.id).chain, loadSpec(env, first).record, deps)
+    await startChainMember(env, launchChainByPerson(PERSON, env, planned.id).chain, loadSpec(env, first).record, deps)
     expect(deps.openConversation).toHaveBeenCalledWith(expect.objectContaining({ id: first }), { provider: 'codex', model: 'gpt-5', effort: 'high' })
     expect(asked).toContain('mission-codex')
     // What the person chose wins over the mission's.
     holdChainByPerson(env, planned.id)
-    const chosen = launchChainByPerson(env, planned.id, { engine: { provider: 'claude', model: 'opus', effort: 'max' } }).chain
+    const chosen = launchChainByPerson(PERSON, env, planned.id, { engine: { provider: 'claude', model: 'opus', effort: 'max' } }).chain
     expect(chainView(env, chosen).builtBy).toEqual({ provider: 'claude', model: 'opus', effort: 'max' })
     // A chain no mission planned: the project's own.
     const loose = createChain(env, { name: 'Loose', specs: [spec('Third')] })
@@ -214,7 +215,7 @@ describe('a chain, as it is built', () => {
 
   it('starts every later Spec in the same checkout, from the commit the branch stands on at that moment', async () => {
     const first = spec('First'), second = spec('Second')
-    const chain = launchChainByPerson(env, createChain(env, { name: 'Milestone 1', specs: [first, second] }).id).chain
+    const chain = launchChainByPerson(PERSON, env, createChain(env, { name: 'Milestone 1', specs: [first, second] }).id).chain
     const deps = startDeps()
     await startChainMember(env, chain, loadSpec(env, first).record, deps)
     head = 'head-after-first'
@@ -230,18 +231,18 @@ describe('a chain, as it is built', () => {
 
   it('moves aside what nobody delivered before the next Spec starts, and says where it went', async () => {
     const first = spec('First'), second = spec('Second')
-    const chain = launchChainByPerson(env, createChain(env, { name: 'M', specs: [first, second] }).id).chain
+    const chain = launchChainByPerson(PERSON, env, createChain(env, { name: 'M', specs: [first, second] }).id).chain
     const deps = startDeps({ setAside: vi.fn(async (checkout, label) => `${checkout.branch}-set-aside-${label}`) })
     await startChainMember(env, chain, loadSpec(env, first).record, deps)
     // The first one stopped and the person dropped it: its work is still in the checkout.
-    changeSpec(env, first, (record, at) => discardSpec(stopBuilding(record, { rule: 'budget', reason: 'r' }, at), at))
+    changeSpec(PERSON, env, first, (record, at) => discardSpec(stopBuilding(record, { rule: 'budget', reason: 'r' }, at), at))
     const started = await startChainMember(env, chain, loadSpec(env, second).record, deps)
     expect(started.setAside).toEqual([`feat/m-set-aside-before-${second}`])
   })
 
   it('lets a Spec bring a repository the chain had not touched, on the chain\'s branch', async () => {
     const first = spec('First'), second = spec('Second', 'saved', ['app', 'api'])
-    const chain = launchChainByPerson(env, createChain(env, { name: 'M', specs: [first, second] }).id).chain
+    const chain = launchChainByPerson(PERSON, env, createChain(env, { name: 'M', specs: [first, second] }).id).chain
     const deps = startDeps()
     await startChainMember(env, chain, loadSpec(env, first).record, deps)
     await startChainMember(env, chain, loadSpec(env, second).record, deps)
@@ -251,7 +252,7 @@ describe('a chain, as it is built', () => {
 
   it('goes on in the checkout a Spec already has when it is started again', async () => {
     const first = spec('First')
-    const chain = launchChainByPerson(env, createChain(env, { name: 'M', specs: [first] }).id).chain
+    const chain = launchChainByPerson(PERSON, env, createChain(env, { name: 'M', specs: [first] }).id).chain
     const deps = startDeps()
     await startChainMember(env, chain, loadSpec(env, first).record, deps)
     await startChainMember(env, chain, loadSpec(env, first).record, deps)
@@ -268,7 +269,7 @@ describe('the supervisor, running over the chains', () => {
       if (failNext) { const reason = failNext; failNext = undefined; throw new Error(reason) }
       started.push(record.id)
       writeSpecWorkspace(chainEnv.projectHome, record.id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a', branch: 'feat/m' }], createdAt: NOW })
-      return changeSpec(chainEnv, record.id, (current, at) => ({ ...current, state: 'building' as const, mode: 'alone' as const, conversationId: `conv-of-${record.id}`, updatedAt: at }))
+      return changeSpec(PERSON, chainEnv, record.id, (current, at) => ({ ...current, state: 'building' as const, mode: 'alone' as const, conversationId: `conv-of-${record.id}`, updatedAt: at }))
     }),
     changed: vi.fn(), moved: (_project, chain) => { moved.push(chain) }, now: () => new Date(clock += 1000),
   })
@@ -277,8 +278,8 @@ describe('the supervisor, running over the chains', () => {
   it('a finished chain whose pull request was closed waits for the person, and launched again builds its stopped Specs again in order', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'Web', specs: [first, second] })
-    launchChainByPerson(env, 'K1')
-    for (const id of [first, second]) changeSpec(env, id, (record, at) => ({ ...record, state: 'stopped' as const, mode: 'alone' as const, conversationId: `conv-${id}`, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
+    launchChainByPerson(PERSON, env, 'K1')
+    for (const id of [first, second]) changeSpec(PERSON, env, id, (record, at) => ({ ...record, state: 'stopped' as const, mode: 'alone' as const, conversationId: `conv-${id}`, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
     // Saved as done before Specrails knew about closed pull requests.
     writeSpecChain(env.projectHome, { ...loadChain(env, 'K1'), state: 'done', doneAt: NOW })
     const p = ports()
@@ -286,7 +287,7 @@ describe('the supervisor, running over the chains', () => {
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: 'prClosed' })
     expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'stopped', heldReason: 'prClosed' })
     expect(started).toEqual([])
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: first }])
     expect(started).toEqual([first])
   })
@@ -295,7 +296,7 @@ describe('the supervisor, running over the chains', () => {
     const first = spec('Motor 3D'), later = spec('Camera', 'intent')
     createChain(env, { name: '3D', specs: [first, later] })
     // Started outside the chain (an older Desktop let it): the chain still says it is ready to launch.
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
     const p = ports()
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'building' }])
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'running' })
@@ -307,7 +308,7 @@ describe('the supervisor, running over the chains', () => {
   it('a chain not launched whose only Spec was built and finished outside it ends, and one built out of order is left alone', async () => {
     const only = spec('Motor 3D')
     createChain(env, { name: '3D', specs: [only] })
-    changeSpec(env, only, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
+    changeSpec(PERSON, env, only, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
     deliverSpec(only); finishRail(only)
     const p = ports()
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'done' }])
@@ -315,7 +316,7 @@ describe('the supervisor, running over the chains', () => {
     // A later Spec started while an earlier one was not: not adopted, the person sorts it out.
     const a = spec('A'), b = spec('B')
     createChain(env, { name: 'Out of order', specs: [a, b] })
-    changeSpec(env, b, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-b', updatedAt: at }))
+    changeSpec(PERSON, env, b, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-b', updatedAt: at }))
     await superviseChains(p)
     expect(loadChain(env, 'K2').state).toBe('draft')
     expect(started).toEqual([])
@@ -327,7 +328,7 @@ describe('the supervisor, running over the chains', () => {
     const p = ports()
     // Not launched: nothing happens.
     expect(await superviseChains(p)).toEqual([])
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: first }])
     expect(p.changed).toHaveBeenCalledTimes(1)
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'building' }])
@@ -351,29 +352,29 @@ describe('the supervisor, running over the chains', () => {
   it('never skips a Spec that stopped: the ones behind it wait until it goes on', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'M', specs: [first, second] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     const p = ports()
     await superviseChains(p)
-    changeSpec(env, first, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 20 minutes are used up.' }, at))
+    changeSpec(PERSON, env, first, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 20 minutes are used up.' }, at))
     for (let pass = 0; pass < 3; pass++) expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'stopped' }])
     expect(started).toEqual([first])
     expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'stopped', current: first, members: [{ id: first, stop: { rule: 'budget' } }, { id: second, waitsFor: first }] })
     // The person drops it: the next one is no longer held.
-    changeSpec(env, first, (record, at) => discardSpec(record, at))
+    changeSpec(PERSON, env, first, (record, at) => discardSpec(record, at))
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: second }])
   })
 
   it('holds the chain, with the reason, when a Spec cannot be started; launching it again tries once more', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     const p = ports()
     failNext = 'The checkout could not be cut.'
     await superviseChains(p)
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: `Spec #${first} could not be started: The checkout could not be cut.` })
     expect(moved.at(-1)).toMatchObject({ state: 'held' })
     expect(await superviseChains(p)).toEqual([])
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     await superviseChains(p)
     expect(started).toEqual([first])
     expect(loadChain(env, 'K1').heldReason).toBeUndefined()
@@ -382,7 +383,7 @@ describe('the supervisor, running over the chains', () => {
   it('does not write over a chain the person held while a Spec was being started', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     const p = ports()
     p.start = vi.fn(async () => { holdChainByPerson(env, 'K1'); throw new Error('late failure') })
     await superviseChains(p)
@@ -434,7 +435,7 @@ describe('in a project the person\'s computers share', () => {
     createChain(env, { name: 'M', specs: [first, second] })
     ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])
     const before = loadChain(env, 'K1')
-    for (const act of [() => updateChain(env, 'K1', { name: 'Other' }), () => launchChainByPerson(env, 'K1'), () => holdChainByPerson(env, 'K1'), () => discardChain(env, 'K1'), () => dissolveChain(env, 'K1')]) expect(await code(act)).toBe('built-elsewhere')
+    for (const act of [() => updateChain(env, 'K1', { name: 'Other' }), () => launchChainByPerson(PERSON, env, 'K1'), () => holdChainByPerson(env, 'K1'), () => discardChain(PERSON, env, 'K1'), () => dissolveChain(env, 'K1')]) expect(await code(act)).toBe('built-elsewhere')
     expect(loadChain(env, 'K1')).toEqual(before)
     expect(chainView(env, before).members).toHaveLength(2)
     // Nor does a Spec it is building join a chain here.
@@ -448,13 +449,13 @@ describe('in a project the person\'s computers share', () => {
   it('has the other computers told each time a chain is written', () => {
     const first = spec('First')
     ownership.asked = []
-    createChain(env, { name: 'M', specs: [first] }); launchChainByPerson(env, 'K1'); holdChainByPerson(env, 'K1'); dissolveChain(env, 'K1')
+    createChain(env, { name: 'M', specs: [first] }); launchChainByPerson(PERSON, env, 'K1'); holdChainByPerson(env, 'K1'); dissolveChain(env, 'K1')
     expect(ownership.asked).toEqual(['publish', 'publish', 'publish', 'publish'])
   })
 
   it('moves only the chains this computer builds', async () => {
     createChain(env, { name: 'Theirs', specs: [spec('First')] }); createChain(env, { name: 'Nobody\'s', specs: [spec('Second')] })
-    launchChainByPerson(env, 'K1'); launchChainByPerson(env, 'K2')
+    launchChainByPerson(PERSON, env, 'K1'); launchChainByPerson(PERSON, env, 'K2')
     ownership.away.set('K1', 'MacBook'); ownership.free.add('K2')
     const start = vi.fn()
     expect(await superviseChains(ports(start))).toEqual([])
@@ -464,7 +465,7 @@ describe('in a project the person\'s computers share', () => {
   it('tries again at the next pass when there is no connection, and holds it for any other refusal', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     const d = startDeps(), p = ports(async (_project, chainEnv, chain, record) => (await startChainMember(chainEnv, chain, record, d)).change)
     ownership.onClaim = () => { throw new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached.') }
     await superviseChains(p); await superviseChains(p)
@@ -474,7 +475,7 @@ describe('in a project the person\'s computers share', () => {
     await superviseChains(p)
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: `Spec #${first} could not be started: Spec #9, which goes before it, is not merged yet.` })
     ownership.onClaim = () => {}
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     await superviseChains(p)
     expect(loadSpec(env, first).record.state).toBe('building')
   })
@@ -482,13 +483,13 @@ describe('in a project the person\'s computers share', () => {
   it('leaves for its next look a Spec that is being started already, without waiting for it', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     let cut: () => void = () => {}
     const gate = new Promise<void>(resolve => { cut = resolve })
     const d = startDeps(), prepare = d.prepare
     d.prepare = vi.fn(async input => { await gate; return prepare(input) })
     // The person started it by itself a moment before.
-    const byPerson = startBuild(env, first, 'live', d, 'conv-person')
+    const byPerson = startBuild(PERSON, env, first, 'live', d, 'conv-person')
     const p = ports(async (_project, chainEnv, chain, record) => (await startChainMember(chainEnv, chain, record, d)).change)
     expect(await superviseChains(p)).toEqual([])
     cut()
@@ -501,7 +502,7 @@ describe('in a project the person\'s computers share', () => {
   it('writes nothing in a chain another computer took while one of its Specs was being started', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     const before = loadChain(env, 'K1')
     const p = ports(vi.fn(async () => { ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook']]); throw new OwnershipError('built-elsewhere', 'On MacBook.', ['MacBook']) }))
     await superviseChains(p)
@@ -528,7 +529,7 @@ describe('in a project the person\'s computers share', () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'Milestone 1', specs: [first, second] })
     // Built and merged on the other computer: here there is neither a checkout nor the branch.
-    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(env, first, (record, at) => closeSpec(record, at))
+    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(PERSON, env, first, (record, at) => closeSpec(record, at))
     const d = startDeps({ branchFor: vi.fn(async (_chain, used) => used.has('feat/milestone-1') ? 'feat/milestone-1-2' : 'feat/milestone-1') })
     await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, second).record, d)
     expect(readSpecWorkspace(env.projectHome, second)!.repositories).toMatchObject([{ branch: 'feat/milestone-1-2' }])
@@ -541,7 +542,7 @@ describe('in a project the person\'s computers share', () => {
     const old = { createdAt: NOW, left: true as const, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'old'), baseSha: 'a', branch: 'feat/milestone-1' }] }
     // Begun here; the other computer took it and built the second one, on a branch of its own, and both are in.
     for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, old)
-    for (const [id, pr] of [[first, 7], [second, 8]] as const) { deliverSpec(id, `https://example.test/pr/${pr}`); changeSpec(env, id, (record, at) => closeSpec(record, at)) }
+    for (const [id, pr] of [[first, 7], [second, 8]] as const) { deliverSpec(id, `https://example.test/pr/${pr}`); changeSpec(PERSON, env, id, (record, at) => closeSpec(record, at)) }
     const d = startDeps({ branchFor: vi.fn(async () => 'feat/milestone-1-3'), bringDelivered: vi.fn(async () => undefined) })
     await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, third).record, d)
     expect(readSpecWorkspace(env.projectHome, third)!.repositories).toMatchObject([{ branch: 'feat/milestone-1-3', baseSha: 'base-sha' }])
@@ -554,7 +555,7 @@ describe('in a project the person\'s computers share', () => {
     const [first, second, third] = ['First', 'Second', 'Third'].map(title => spec(title)) as [number, number, number]
     createChain(env, { name: 'Milestone 1', specs: [first, second, third] })
     for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, { createdAt: NOW, left: true, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'old'), baseSha: 'a', branch: 'feat/milestone-1' }] })
-    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(env, second, (record, at) => discardSpec(record, at))
+    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(PERSON, env, second, (record, at) => discardSpec(record, at))
     const d = startDeps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork' })) })
     await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, third).record, d)
     expect(d.prepare).not.toHaveBeenCalled()
@@ -566,7 +567,7 @@ describe('in a project the person\'s computers share', () => {
     const [first, second] = ['First', 'Second'].map(title => spec(title)) as [number, number], ownership = new FakeOwnership()
     createChain(env, { name: 'Milestone 1', specs: [first, second] })
     env.ownership = ownership; ownership.away.set(`#${second}`, 'Mac C')
-    expect(await code(() => discardChain(env, 'K1'))).toBe('built-elsewhere')
+    expect(await code(() => discardChain(PERSON, env, 'K1'))).toBe('built-elsewhere')
     expect([first, second].map(id => loadSpec(env, id).record.state)).toEqual(['saved', 'saved'])
   })
 })
@@ -578,7 +579,7 @@ describe('a chain whose pull request is merged halfway', () => {
     for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, { createdAt: NOW, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'one'), baseSha: 'a', branch: 'feat/milestone-1' }] })
     deliverSpec(first, 'https://example.test/pr/7'); storeDeliverySummary(env, first, 'The first part.')
     expect(sharedDelivery(env, loadSpec(env, second).record)!.pullRequests).toEqual([{ repositoryId: 'app', prUrl: 'https://example.test/pr/7' }])
-    changeSpec(env, first, (record, at) => closeSpec(record, at))
+    changeSpec(PERSON, env, first, (record, at) => closeSpec(record, at))
     const shared = sharedDelivery(env, loadSpec(env, second).record)!
     expect(shared.pullRequests).toEqual([])
     expect(shared.body('The second part.')).toBe(`## #${second} Second\n\nThe second part.\n`)

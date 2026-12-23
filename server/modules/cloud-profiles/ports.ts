@@ -1,5 +1,6 @@
 /** What the sync engine needs from the rest, and nothing more. */
 import type { ProfileCipher } from './domain/encryption'
+import type { ChangeAuthor } from '../specs/domain/spec-history'
 import type { Buildable } from '../specs/domain/spec-ownership'
 import type { DocumentKind, Json, LocalName } from './domain/contract'
 
@@ -93,7 +94,7 @@ export interface MissionHomes {
   arrived(conversationId: string): void
 }
 /**
- * Documents of a project that are not in its files: its missions, what was spent in it. `ProjectFiles` puts them with the
+ * Documents of a project that are not in its files: its missions, what was spent in it, the histories of its Specs. `ProjectFiles` puts them with the
  * rest, so what is asked of it is asked of them. Nobody takes turns over them, and their names are never given to something else.
  */
 export interface DocumentSource {
@@ -119,7 +120,12 @@ export interface SharedNames {
   localOf(sharedId: string): string | undefined
   /** A text without the folders of this computer in it. */
   portable(text: string): string
+  /** How the texts of a Spec leave: without the folders it is built in either. `standing`: another one whenever they may leave in another way. */
+  ofSpec(spec: number): { standing: string; text(text: string): string }
 }
+
+/** `merged`: it is what comes out of what was here and `with`, which is what another computer has. `chosen`: the person of this computer chose it, from where that says. */
+export type WriteOrigin = { merged: { with: Json } } | { chosen: ChangeAuthor }
 
 /** The files of one project of this computer, as documents. Synchronous: between reading and writing nothing else happens. */
 export interface ProjectFiles {
@@ -134,9 +140,10 @@ export interface ProjectFiles {
   /**
    * Makes the local files be this content (`null`: deletes it), keeping what never travels, and tells the open windows.
    * A number that was used, even by something deleted, is never given again. `meta` only says which repository is which.
-   * `from`: the name of the computer that wrote it. A command that is not accepted here is written, and does not run (`accepted-commands`).
+   * `origin`: for the history of a Spec. Without it, `content` is what another computer has. `from`: the name of the computer that
+   * wrote it. A command that is not accepted here is written, and does not run (`accepted-commands`).
    */
-  write(local: LocalName, content: Json, from?: string): void
+  write(local: LocalName, content: Json, origin?: WriteOrigin, from?: string): void
   /** The person opens the project here with what these documents say: the commands in them are accepted with it. */
   acceptCommands(contents: ReadonlyMap<LocalName, Json>): void
   /** A Spec or a chain that is not under way gets another name everywhere. False when it cannot. */

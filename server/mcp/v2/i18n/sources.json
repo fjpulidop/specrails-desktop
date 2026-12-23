@@ -1,5 +1,5 @@
 {
-  "//": "Server keys whose text is the app's own (client/src/locales/<lang>/<ns>.json). The sync test keeps <lang>/core.json equal to them in all 8 languages; regenerate with UPDATE_MCP_I18N=1.",
+  "//": "Server keys whose text is the app's own (client/src/locales/<lang>/<ns>.json). The sync test keeps <lang>/<area>.json equal to them in all 8 languages; regenerate with UPDATE_MCP_I18N=1.",
   "core": {
     "status.queued": "common:runState.queued",
     "status.running": "common:runState.working",
@@ -39,5 +39,33 @@
     "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
     "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived"
+  },
+  "specs": {
+    "field.title": "cloudProfiles:field.title",
+    "field.description": "cloudProfiles:field.description",
+    "field.problem": "cloudProfiles:field.problem",
+    "field.outcome": "cloudProfiles:field.outcome",
+    "field.criteria": "cloudProfiles:field.criteria",
+    "field.constraints": "cloudProfiles:field.constraints",
+    "field.outOfScope": "cloudProfiles:field.outOfScope",
+    "field.openQuestions": "cloudProfiles:field.openQuestions",
+    "field.priority": "cloudProfiles:field.priority",
+    "field.labels": "cloudProfiles:field.labels",
+    "field.repositories": "cloudProfiles:field.repositoryIds",
+    "field.nonGoals": "cloudProfiles:field.outOfScope",
+    "field.assignee": "tickets:detailModal.assignee",
+    "field.intent": "tickets:intent.title",
+    "version.way.card": "specPanel:history.way.card",
+    "version.way.intent": "specPanel:history.way.intent",
+    "version.way.amendments": "specPanel:history.way.amendments",
+    "version.way.new": "specPanel:history.way.new",
+    "version.stays": "specPanel:history.stays",
+    "version.jira": "specPanel:history.jira",
+    "refused.version.unknown-version": "specPanel:history.refused.unknown-version",
+    "refused.version.nothing-to-bring-back": "specPanel:history.refused.nothing-to-bring-back",
+    "refused.version.no-criteria-then": "specPanel:history.refused.no-criteria-then",
+    "refused.version.changed-since": "specPanel:history.refused.changed-since",
+    "refused.version.being-built": "specPanel:history.refused.being-built",
+    "refused.version.person-only": "specPanel:history.refused.person-only"
   }
 }

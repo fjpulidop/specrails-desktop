@@ -5,6 +5,7 @@
  * repository's pinned interpreter calls for.
  */
 import { existsSync } from 'node:fs'
+import { callerOf, onlyPersonHere } from '../../../caller'
 import type { ProjectRoutesDeps } from '../../../project-router-helpers'
 import { projectHomeDir } from '../../../install-config-path'
 import { getProjectRepositories } from '../../../project-repositories'
@@ -57,20 +58,20 @@ export function registerAgentRuntimeSettingsRoutes({ router, ctx }: Pick<Project
   })
   /**
    * Saves the checks: only `verification` and `setup` are read from the body, and only they change in the file. `only`: the
-   * lists that this writes, when the other one stays as it is. Whoever writes a command here accepts it, but for a phone
-   * (`fromPhone`): what it writes waits.
+   * lists that this writes, when the other one stays as it is. Whoever writes a command here accepts it, but for a phone:
+   * what it writes waits.
    */
   router.put('/:projectId/agent-runtime/config', (req, res) => {
     try {
-      const { verification = [], setup, only, fromPhone } = (req.body ?? {}) as { verification?: unknown; setup?: unknown; only?: unknown; fromPhone?: unknown }, commands = commandsOf(req)
+      const { verification = [], setup, only } = (req.body ?? {}) as { verification?: unknown; setup?: unknown; only?: unknown }, commands = commandsOf(req)
       const lists = CHECK_LISTS.filter(list => !Array.isArray(only) || only.includes(list)), sent = Object.fromEntries(Object.entries({ verification, setup }).filter(([list]) => (lists as string[]).includes(list))) as Partial<ProjectChecks>
-      if (fromPhone === true) { if (commands.offer({ ...commands.published(), ...sent }, { phone: true })) tell(req) }
+      if (callerOf(req).kind === 'phone') { if (commands.offer({ ...commands.published(), ...sent }, { phone: true })) tell(req) }
       else commands.change(checks => ({ ...checks, ...sent }), checks => lists.flatMap(list => checks[list] ?? []))
       res.json(shown(req))
     } catch (err) { fail(res, err, 'write') }
   })
   /** The person accepts the checks that wait, as they were shown (`id`): from here on they are the ones that run. */
-  router.post('/:projectId/agent-runtime/config/accept', (req, res) => {
+  router.post('/:projectId/agent-runtime/config/accept', onlyPersonHere, (req, res) => {
     try {
       if (!commandsOf(req).acceptWaiting(String(req.body?.id ?? ''))) { res.status(409).json({ error: 'checks_changed', message: 'These checks are not the ones that wait any more. Look at them again.' }); return }
       tell(req)

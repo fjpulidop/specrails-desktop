@@ -39,7 +39,7 @@ const coreDependencies: Record<string, string[]> = {
   'cloud-profiles/domain/left-alone.ts': ['../../specs/domain/spec-record', './contract', './merge'],
   'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/domain/shapes.ts': ['../../specs/domain/spec-record', './contract'],
-  'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
+  'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
@@ -107,6 +107,8 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/intent.ts': [],
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
+  // What changed in a Spec and what it said each time, and what arrives of it from another computer.
+  'specs/domain/spec-history.ts': ['./intent', './spec-record'],
   // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
   'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
   'specs/domain/spec-markdown.ts': ['./spec-record'],

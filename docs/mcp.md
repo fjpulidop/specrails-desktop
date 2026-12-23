@@ -59,9 +59,11 @@ With `options.op` it changes it: `edit`, `item`, `accept`, `dismiss`, `check`
 asked for), `rule`, `discard`, `restore`, `close`; builds and delivers it:
 `state`, `start` (`mode` live or alone), `verify`, `deliver`, `review`,
 `take_back`; and reads or changes the project's Specs: `summaries`, `rails`,
-`chains`, `chain`, `launch_chain`, `hold_chain`, `dissolve_chain`. Changing a
-Spec is the person's: the agent of a mission can read through `record`, and
-every write is refused for it.
+`chains`, `chain`, `launch_chain`, `hold_chain`, `dissolve_chain`. `history`
+says what changed in it, by whom, and what it said each time; `bring_back`,
+`forget_version` and `clear_history` are always confirmed. Changing a Spec is
+the person's: the agent of a mission can read through `record`, and every
+write is refused for it.
 
 **Limits.** `specrails_insights(limits)` reads the spend limits of the app and
 of a project; `limits_set` changes them (through the `budget` settings

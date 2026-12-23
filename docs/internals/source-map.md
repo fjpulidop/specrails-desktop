@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1517 source/build files. Nearby tests are linked where names
+Includes 1531 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -151,6 +151,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [build-world.ts](../../client/src/demo-mode/world/build-world.ts)
 - [chain-world.ts](../../client/src/demo-mode/world/chain-world.ts)
 - [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
+- [history-world.ts](../../client/src/demo-mode/world/history-world.ts)
 - [inbox-world.ts](../../client/src/demo-mode/world/inbox-world.ts)
 - [jira-world.ts](../../client/src/demo-mode/world/jira-world.ts)
 - [live.ts](../../client/src/demo-mode/world/live.ts)
@@ -856,6 +857,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
+- [SpecHistory.tsx](../../client/src/features/specs/components/spec-panel/SpecHistory.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecHistory.test.tsx)
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
@@ -863,9 +865,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SpecRepositories.tsx](../../client/src/features/specs/components/spec-panel/SpecRepositories.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecRepositories.test.tsx)
 - [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
 - [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
+- [SpecVersionDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecVersionDialog.tsx)
 - [StandingPill.tsx](../../client/src/features/specs/components/spec-panel/StandingPill.tsx)
 - [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)
 - [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
+- [spec-history-words.ts](../../client/src/features/specs/components/spec-panel/spec-history-words.ts)
 - [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
 
 ## client/src/features/specs/context
@@ -876,6 +880,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
+- [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
 - [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
 - [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
@@ -889,6 +894,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
 - [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
+- [spec-history.ts](../../client/src/features/specs/lib/spec-history.ts)
 - [spec-intent.ts](../../client/src/features/specs/lib/spec-intent.ts)
 - [spec-record-api.ts](../../client/src/features/specs/lib/spec-record-api.ts)
 - [spec-record.ts](../../client/src/features/specs/lib/spec-record.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-record.test.ts)
@@ -1154,6 +1160,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [binary-probe.ts](../../server/binary-probe.ts) · [test](../../server/binary-probe.test.ts)
 - [build-dirs.ts](../../server/build-dirs.ts) · [test](../../server/build-dirs.test.ts)
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
+- [caller.ts](../../server/caller.ts) · [test](../../server/caller.test.ts)
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
 - [cloud-profiles-equipment.ts](../../server/cloud-profiles-equipment.ts) · [test](../../server/cloud-profiles-equipment.test.ts)
 - [cloud-profiles-setup.ts](../../server/cloud-profiles-setup.ts) · [test](../../server/cloud-profiles-setup.test.ts)
@@ -1249,6 +1256,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
 - [project-router-tickets-crud.ts](../../server/project-router-tickets-crud.ts)
+- [project-router-tickets-history.ts](../../server/project-router-tickets-history.ts) · [test](../../server/project-router-tickets-history.test.ts)
 - [project-router-tickets-record.ts](../../server/project-router-tickets-record.ts) · [test](../../server/project-router-tickets-record.test.ts)
 - [project-router-tickets-shared.ts](../../server/project-router-tickets-shared.ts)
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
@@ -1374,6 +1382,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [projects.ts](../../server/mcp/v2/tools/projects.ts) · [test](../../server/mcp/v2/tools/projects.test.ts)
 - [providers.ts](../../server/mcp/v2/tools/providers.ts) · [test](../../server/mcp/v2/tools/providers.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
+- [spec-history.ts](../../server/mcp/v2/tools/spec-history.ts) · [test](../../server/mcp/v2/tools/spec-history.test.ts)
 - [spec-records.ts](../../server/mcp/v2/tools/spec-records.ts) · [test](../../server/mcp/v2/tools/spec-records.test.ts)
 - [specs.ts](../../server/mcp/v2/tools/specs.ts) · [test](../../server/mcp/v2/tools/specs.test.ts)
 - [system.ts](../../server/mcp/v2/tools/system.ts) · [test](../../server/mcp/v2/tools/system.test.ts)
@@ -1575,6 +1584,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [cloud-api.ts](../../server/modules/cloud-profiles/runtime/cloud-api.ts) · [test](../../server/modules/cloud-profiles/runtime/cloud-api.test.ts)
 - [conflicts.ts](../../server/modules/cloud-profiles/runtime/conflicts.ts)
 - [documents.ts](../../server/modules/cloud-profiles/runtime/documents.ts)
+- [history-files.ts](../../server/modules/cloud-profiles/runtime/history-files.ts) · [test](../../server/modules/cloud-profiles/runtime/history-files.test.ts)
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)
@@ -1731,6 +1741,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
 - [auto-check-service.ts](../../server/modules/harness/runtime/auto-check-service.ts) · [test](../../server/modules/harness/runtime/auto-check-service.test.ts)
+- [bring-back-service.ts](../../server/modules/harness/runtime/bring-back-service.ts) · [test](../../server/modules/harness/runtime/bring-back-service.test.ts)
 - [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
 - [build-turns.ts](../../server/modules/harness/runtime/build-turns.ts) · [test](../../server/modules/harness/runtime/build-turns.test.ts)
 - [chain-build.ts](../../server/modules/harness/runtime/chain-build.ts) · [test](../../server/modules/harness/runtime/chain-build.test.ts)
@@ -1905,6 +1916,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
+- [spec-history.ts](../../server/modules/specs/domain/spec-history.ts) · [test](../../server/modules/specs/domain/spec-history.test.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
 - [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts) · [test](../../server/modules/specs/domain/spec-progress.test.ts)
@@ -1913,6 +1925,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/specs/runtime
 
 - [spec-addenda-core.ts](../../server/modules/specs/runtime/spec-addenda-core.ts)
+- [spec-history-binding.ts](../../server/modules/specs/runtime/spec-history-binding.ts)
+- [spec-history.ts](../../server/modules/specs/runtime/spec-history.ts) · [test](../../server/modules/specs/runtime/spec-history.test.ts)
 - [spec-models.ts](../../server/modules/specs/runtime/spec-models.ts) · [test](../../server/modules/specs/runtime/spec-models.test.ts)
 - [spec-record-store.ts](../../server/modules/specs/runtime/spec-record-store.ts) · [test](../../server/modules/specs/runtime/spec-record-store.test.ts)
 - [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)

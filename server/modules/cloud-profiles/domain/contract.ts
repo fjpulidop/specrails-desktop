@@ -17,8 +17,8 @@ export type JsonObject = { [key: string]: Json }
 
 /** Raised only when an older Specrails could no longer write what is stored without damaging it. */
 export const FORMAT = 1
-/** `mission…`: how much of a profile (50 MB and 20,000 records) its missions may take. What people cannot do without, the Specs, has the rest. */
-export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000 } as const
+/** `mission…`, `history…`: how much of a profile (50 MB and 20,000 records) its missions and the histories of its Specs may take. What people cannot do without, the Specs, has the rest. */
+export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000, historyBytes: 8 * 1024 * 1024, historyRecords: 4_000 } as const
 export const SYNC_INTERVAL_MS = 10_000
 /** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
 export const GONE_AFTER_MS = 10 * 60_000
@@ -32,17 +32,18 @@ export const GONE_AFTER_MS = 10 * 60_000
  * - `settings`, `rules`, `instructions`: the project's shareable configuration, one JSON object each.
  * - `mission`: a mission of the project (`MissionDocument`), named by its id, which is the same on every computer.
  * - `spend`: what one computer spent in the project in one month (`SpendDocument`), named by the computer and the month. Only that computer writes it.
+ * - `history`: what one computer knows of how a Spec changed (`HistoryDocument`), named by the `uid` of the Spec and the computer. Only that computer writes it.
  * - `preferences`: the app's own (language, theme, agent defaults), kept in the account's oldest profile.
  */
-export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'mission' | 'spend' | 'preferences'
-/** Inside its project: `spec/16`, `chain/K1`, `settings`, `mission/<uuid>`, `spend/<computer>/2026-12`. */
+export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'mission' | 'spend' | 'history' | 'preferences'
+/** Inside its project: `spec/16`, `chain/K1`, `settings`, `mission/<uuid>`, `spend/<computer>/2026-12`, `history/<uid of the Spec>/<computer>`. */
 export type LocalName = string
 export const PREFERENCES_NAME = 'app/preferences'
 /**
  * The kinds that came later have their names apart. A Specrails from before them takes whatever is under `project/` for
  * something that it knows, and stops there; the rest it keeps as it came and leaves alone. The next kind is one of these too.
  */
-const APART: readonly string[] = ['mission', 'spend']
+const APART: readonly string[] = ['mission', 'spend', 'history']
 /** Also of the beginning of a name: `mission/`. */
 export const documentName = (cloudProjectId: string, local: LocalName): string => {
   const kind = local.split('/', 1)[0]!
@@ -55,9 +56,9 @@ export function parseDocumentName(name: string): { cloudProjectId: string; local
   const [, place, cloudProjectId, rest] = /^([a-z]+)\/([0-9a-f-]{36})\/(.+)$/.exec(name) ?? []
   if (!place || (place !== 'project' && !APART.includes(place))) return null
   const local = place === 'project' ? rest! : `${place}/${rest}`
-  const found = /^(?:meta|settings|rules|instructions|spec\/([1-9]\d{0,8})|chain\/(K[1-9]\d{0,5})|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(local)
+  const found = /^(?:meta|settings|rules|instructions|spec\/([1-9]\d{0,8})|chain\/(K[1-9]\d{0,5})|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2})|history\/([0-9a-f-]{36}\/[0-9a-f-]{36}))$/.exec(local)
   if (!found || documentName(cloudProjectId!, local) !== name) return null
-  const key = found[1] ?? found[2] ?? found[3] ?? found[4]
+  const key = found[1] ?? found[2] ?? found[3] ?? found[4] ?? found[5]
   return { cloudProjectId: cloudProjectId!, local, kind: local.split('/', 1)[0] as DocumentKind, ...(key ? { key } : {}) }
 }
 

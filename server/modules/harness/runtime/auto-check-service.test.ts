@@ -8,6 +8,7 @@ import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
 import { presentIntent, type ReaderDeps } from './intent-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string
 let env: SpecRecordsEnv
@@ -23,7 +24,7 @@ const deps = (): ReaderDeps => ({ projectId: 'p1', project: { slug: 'proj', path
   if (next instanceof Error) throw next
   return { ...usage, text: JSON.stringify({ marks: typeof next === 'function' ? await next(request) : next }) }
 }) })
-const run = () => startAutoCheck(env, id, deps(), (change: SpecChange) => { steps.push(change.record) })
+const run = () => startAutoCheck(PERSON, env, id, deps(), (change: SpecChange) => { steps.push(change.record) })
 const now = (): SpecRecord => loadSpec(env, id).record
 const vague = (n: number) => [{ about: 'criterion', criterion: 'C1', text: 'Vague.', suggestion: `Wording ${n}.` }]
 const untilAborted = (request: PureModelRequest) => new Promise<object[]>((_, reject) => { request.signal!.addEventListener('abort', () => reject(new Error('aborted'))) })
@@ -33,7 +34,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') }
   steps = []; asked = []; answers = []
-  id = presentIntent(env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }], openQuestions: [{ question: 'Comma?' }] }, 'agent').record.id
+  id = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }], openQuestions: [{ question: 'Comma?' }] }, 'agent').record.id
 })
 afterEach(async () => { await stopAutoCheck(env, id, 'person'); fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -62,7 +63,7 @@ describe('Auto Check', () => {
     expect(summarizeSpec(now()).autoCheck).toEqual({ state: 'needs-you', pass: 4, maxPasses: 4, reason: 'passes' })
     // Once the person goes on by themselves, how it ended is not news any more.
     await new Promise(resolve => setTimeout(resolve, 5))
-    changeSpec(env, id, (record, at) => proposeIntent(record, { title: 'Export it' }, 'person', at))
+    changeSpec(PERSON, env, id, (record, at) => proposeIntent(record, { title: 'Export it' }, 'person', at))
     expect(summarizeSpec(now()).autoCheck).toBeUndefined()
   })
   it('stops at a mark it has no wording for', async () => {
@@ -81,7 +82,7 @@ describe('Auto Check', () => {
     expect(() => refuseDuringAutoCheck(env, id)).not.toThrow()
   })
   it('gives way to an edit made while it was being read', async () => {
-    answers = [async () => { await new Promise(resolve => setTimeout(resolve, 5)); changeSpec(env, id, (record, at) => proposeIntent(record, { title: 'Mine' }, 'person', at)); return vague(1) }]
+    answers = [async () => { await new Promise(resolve => setTimeout(resolve, 5)); changeSpec(PERSON, env, id, (record, at) => proposeIntent(record, { title: 'Mine' }, 'person', at)); return vague(1) }]
     await run().done
     expect(now()).toMatchObject({ state: 'intent', title: 'Mine', criteria: [{ text: 'There is a button.' }], autoCheck: { state: 'stopped', reason: 'edited' } })
   })

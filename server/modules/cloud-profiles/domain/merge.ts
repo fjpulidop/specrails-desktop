@@ -442,9 +442,9 @@ const mission: Rule = (walk, path, place) => {
   return { ...(merged as JsonObject), messages }
 }
 
-const RULES: Record<DocumentKind, Rule> = { spec, chain, meta, mission, spend: value, rules: specRules, settings: anything, instructions: anything, preferences: anything }
+const RULES: Record<DocumentKind, Rule> = { spec, chain, meta, mission, spend: value, history: value, rules: specRules, settings: anything, instructions: anything, preferences: anything }
 /** What the person is never asked about: every difference is settled by its rule. */
-const UNASKED: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['mission', 'spend'])
+const UNASKED: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['mission', 'spend', 'history'])
 /** Nor about these, unless what one side has is to stand whole. */
 const ASKED_WHOLE: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['meta', 'preferences'])
 const isSilent = (kind: DocumentKind, wins?: Side): boolean => UNASKED.has(kind) || (!wins && ASKED_WHOLE.has(kind))

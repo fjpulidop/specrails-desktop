@@ -13,6 +13,7 @@ import { presentIntent } from './intent-service'
 import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, repo: string, env: BuildEnv
 let prompts: Array<{ system: string; prompt: string; policy: unknown; sessionId: string; cwd: string }>
@@ -49,8 +50,8 @@ function host(): AgentSessionHost {
 const deps = (over: Partial<ReviewDeps> = {}): ReviewDeps => ({ host: host(), scope: 'proj', reviewer: { driver: 'claude', model: 'opus', effort: 'high' }, ...over })
 
 function building(): number {
-  const id = presentIntent(env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'P', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => registerProof(startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), 'alone', at), { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
+  const id = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'P', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => registerProof(startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), 'alone', at), { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
   writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: git('rev-parse', 'HEAD').trim(), branch: 'spec/1' }], createdAt: '2026-12-18T10:00:00.000Z' })
   return id
 }

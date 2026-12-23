@@ -23,6 +23,7 @@ import { compareUrgency, inboxStateInput, snoozeUntil, subjectRefOf } from './in
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 import type { DbInstance } from '../../../db'
 import { allAccepted } from '../../../modules/accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../../modules/specs/domain/spec-history'
 
 // specrails_inbox over the REAL inbox route, project databases and Spec records
 // (fake desktop, a temporary Specrails home), so every item, hold and offer comes
@@ -44,23 +45,23 @@ function envOf(slug: string): BuildEnv {
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
 }
 function spec(env: BuildEnv, conversationId: string, mode: SpecMode | null = 'alone', title = `Spec of ${conversationId}`): number {
-  const id = presentIntent(env, { conversationId }, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  const id = presentIntent(PERSON, env, { conversationId }, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
   return id
 }
 function stopped(env: BuildEnv, conversationId: string, title?: string): number {
   const id = spec(env, conversationId, 'alone', title)
-  changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+  changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
   return id
 }
 function amendment(env: BuildEnv, conversationId: string): { id: number; amendmentId: string } {
   const id = spec(env, conversationId, 'live')
-  const asked = changeSpec(env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment.id } })
+  const asked = changeSpec(PERSON, env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment.id } })
   return { id, amendmentId: asked.value! }
 }
 function deliveryWaiting(env: BuildEnv, conversationId: string): number {
   const id = spec(env, conversationId, 'live')
-  changeSpec(env, id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Look at it.' }, at),
+  changeSpec(PERSON, env, id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Look at it.' }, at),
     { kind: 'full', candidateHash: 'hash-1', summary: 'Reviewed.', findings: [] }, at).record)
   storeVerification(env.projectHome, id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
   return id
@@ -202,8 +203,8 @@ describe('specrails_inbox(snooze / done)', () => {
     const all = await inbox({ action: 'list', options: { includeDismissed: true } })
     expect(all.envelope.data.items.find((item: { ref: string }) => item.ref === ref).dismissed.kind).toBe('done')
     // A new stop re-arms it.
-    changeSpec(shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
-    changeSpec(shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
     expect((await inbox({ action: 'list' })).envelope.data.total).toBe(5)
     await inbox({ action: 'done', ref })
     expect((await inbox({ action: 'done', ref, options: { undo: true } })).envelope.data.restored).toBe(true)

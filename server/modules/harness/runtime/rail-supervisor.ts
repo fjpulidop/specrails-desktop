@@ -19,6 +19,7 @@ import type { SpecProgress } from '../../specs/domain/spec-progress'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
@@ -203,7 +204,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
       if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
-      const change = changeSpec(env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
+      const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
       if (change.record.state === 'stopped') {
         ports.changed(projectId, change)
         state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
@@ -246,7 +247,7 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
       // It may have moved while GitHub was asked, or be another computer's by now: only a Spec that is still delivered, here, changes.
       if (!next || !buildsHere(env, { spec: record.id })) continue
-      const change = changeSpec(env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at) : pullRequestClosed(current, at))
+      const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at) : pullRequestClosed(current, at))
       if (change.record.state !== next) continue
       ports.changed(projectId, change)
       settled.push({ projectId, id: record.id, state: next })

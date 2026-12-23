@@ -655,5 +655,87 @@
     "label": "Repositórios",
     "hint": "Os que o seu trabalho altera: o agente deteta-os e o senhor corrige-os.",
     "none": "Ainda não escolhidos: não pode ser construída até dizer quais."
+  },
+  "history": {
+    "heading": "Histórico",
+    "empty": "Nada mudou desde que o histórico começa.",
+    "failed": "Não foi possível ler o histórico.",
+    "unexplained": "O estado atual da Spec não vem de nenhuma destas alterações: foi alterada fora do Specrails, por uma versão anterior ou num computador cujo histórico não chegou aqui.",
+    "older_one": "{{count}} alteração mais antiga já não é guardada.",
+    "older_other": "{{count}} alterações mais antigas já não são guardadas.",
+    "more": "Alterações anteriores",
+    "current": "Como está agora",
+    "forgotten": "O que dizia foi esquecido",
+    "here": "neste computador",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "Como estava quando o histórico começou",
+      "outside": "Alterada fora do Specrails ou por uma versão anterior",
+      "merged": "Alterações de dois computadores reunidas",
+      "created": "Criada",
+      "edited": "Editada",
+      "amended": "Critérios alterados",
+      "saved": "Guardada como Spec",
+      "started": "Construção iniciada",
+      "stopped": "Parada",
+      "delivered": "Entregue",
+      "reviewed": "Revista",
+      "rules": "Regras alteradas",
+      "closed": "Fechada",
+      "discarded": "Descartada",
+      "reopened": "Restaurada",
+      "trashed": "Eliminada",
+      "restored": "Recuperada",
+      "brought_back": "De volta a uma versão anterior",
+      "cleared": "Histórico apagado"
+    },
+    "who": {
+      "person": "Você",
+      "agent": "O agente",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "por MCP",
+      "companion": "a partir do seu telemóvel",
+      "order": "pedido a partir de outro computador"
+    },
+    "look": "Ver esta versão",
+    "title": "Versão de {{when}}",
+    "then": "Dizia",
+    "now": "Diz agora",
+    "same": "Diz o mesmo que agora.",
+    "nothing": "Nada",
+    "way": {
+      "intent": "Todo o Intent volta a esta versão, como uma alteração sua.",
+      "card": "A Spec volta a esta versão, como uma alteração sua.",
+      "amendments": "Só voltam os critérios, cada um como uma alteração sua. O trabalho feito e as suas provas ficam como estão.",
+      "new": "Com esta versão faz-se um Intent novo, e esta Spec fica como está."
+    },
+    "stays": "O que não volta: {{fields}}.",
+    "jira": "Também muda a issue do Jira: {{fields}}.",
+    "bringBack": "Trazê-la de volta",
+    "makeNew": "Criar um Intent novo",
+    "newInstead": "Criar antes um Intent novo com ela",
+    "made": "O Intent #{{id}} foi criado com essa versão.",
+    "done": "A Spec voltou a essa versão.",
+    "forget": {
+      "action": "Esquecer esta versão",
+      "title": "Esquecer o que dizia?",
+      "body": "O que esta versão dizia é apagado, também onde outra dizia o mesmo. Fica registado que houve uma alteração, e a Spec fica como está. Os seus outros computadores apagam-no quando se ligam, mas isto não chega às cópias que já transferiram e nunca atualizam, nem às que alguém tenha feito. Se era uma palavra-passe, mude-a. Não é possível desfazer."
+    },
+    "clear": {
+      "action": "Apagar o histórico",
+      "title": "Apagar todo o histórico?",
+      "body": "Todas as alterações e todas as versões anteriores desta Spec são apagadas. A Spec fica como está. Os seus outros computadores apagam-nas quando se ligam, mas isto não chega às cópias que já transferiram e nunca atualizam, nem às que alguém tenha feito. Não é possível desfazer."
+    },
+    "refused": {
+      "unknown-version": "O que dizia então não está guardado neste computador.",
+      "nothing-to-bring-back": "A Spec já diz isso.",
+      "no-criteria-then": "Essa versão não tinha critérios, e de uma Spec guardada só podem voltar os critérios. Crie um Intent novo com ela.",
+      "changed-since": "A Spec mudou desde que abriu isto. Veja-a de novo antes de trazer alguma coisa de volta.",
+      "being-built": "Está a ser construída, e o agente não saberia da alteração. Pare primeiro a construção.",
+      "person-only": "Só você o pode fazer, no seu computador."
+    }
   }
 }

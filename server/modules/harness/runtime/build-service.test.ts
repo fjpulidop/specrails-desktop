@@ -13,6 +13,7 @@ import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from '.
 import type { CheckCommand, VerificationRequest, VerificationResult } from '../domain/verification'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string
 let repo: string
@@ -34,8 +35,8 @@ function env(verification: Partial<CoreVerification> = {}, checks: CheckCommand[
 }
 /** A saved Spec that is being built in `repo`. */
 function building(e: BuildEnv, mode: 'live' | 'alone' = 'alone'): number {
-  const id = presentIntent(e, { conversationId: 'conv-1' }, INTENT, 'agent').record.id
-  changeSpec(e, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), mode, at, 'conv-1'))
+  const id = presentIntent(PERSON, e, { conversationId: 'conv-1' }, INTENT, 'agent').record.id
+  changeSpec(PERSON, e, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), mode, at, 'conv-1'))
   writeSpecWorkspace(e.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: 'a'.repeat(40), branch: 'spec/1' }], createdAt: NOW })
   return id
 }
@@ -54,7 +55,7 @@ describe('the proof of a Spec that was written on another computer', () => {
   /** Its record arrives, with more in the command than a command has. */
   function arrived(e: BuildEnv): number {
     const id = building(e)
-    changeSpec(e, id, record => ({ ...record, proofs: [{ criterionId: 'C1', kind: 'test', registeredAt: NOW, command: { ...elsewhere, env: { NODE_OPTIONS: '--require ./x.js' }, timeoutMs: 1 } as never, passed: { candidateHash: 'hash-1', at: NOW } }] }) as never)
+    changeSpec(PERSON, e, id, record => ({ ...record, proofs: [{ criterionId: 'C1', kind: 'test', registeredAt: NOW, command: { ...elsewhere, env: { NODE_OPTIONS: '--require ./x.js' }, timeoutMs: 1 } as never, passed: { candidateHash: 'hash-1', at: NOW } }] }) as never)
     return id
   }
 
@@ -95,7 +96,7 @@ describe('building a Spec', () => {
     expect(state).toMatchObject({ candidateHash: 'hash-1', summary: { state: 'building', mode: 'alone' }, rules: { keepTheBar: true }, workspace: { repositories: [{ id: 'app', branch: 'spec/1' }] } })
     expect(state.gaps.map(gap => gap.kind)).toEqual(['proof', 'verification', 'review'])
     // A Spec that is not being built has no content to name; an Intent has no gate yet.
-    const idle = presentIntent(e, { conversationId: 'conv-2' }, INTENT, 'agent').record.id
+    const idle = presentIntent(PERSON, e, { conversationId: 'conv-2' }, INTENT, 'agent').record.id
     expect(await specState(e, idle)).toMatchObject({ gaps: [], summary: { state: 'intent' } })
     expect((await specState(e, idle)).candidateHash).toBeUndefined()
   })

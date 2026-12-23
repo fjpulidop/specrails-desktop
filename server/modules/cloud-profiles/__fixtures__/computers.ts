@@ -10,7 +10,7 @@ import { SpecRecordError } from '../../specs/domain/spec-record'
 import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles } from '../ports'
+import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles, WriteOrigin } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
@@ -70,7 +70,7 @@ export class MemoryProject implements ProjectFiles {
     return content === undefined ? undefined : local.startsWith('spec/') ? { ...copy(content) as JsonObject, uid: ((known(local) ?? {}) as { uid?: string }).uid ?? '' } : copy(content)
   }
   acceptCommands(contents: ReadonlyMap<LocalName, Json>): void { this.accepted.push(...commandHashes({ settings: contents.get('settings'), specs: [...contents].flatMap(([name, content]) => name.startsWith('spec/') ? [content] : []) })) }
-  write(local: LocalName, content: Json, from?: string): void {
+  write(local: LocalName, content: Json, _origin?: WriteOrigin, from?: string): void {
     if (this.crashAtWrite !== null && --this.crashAtWrite < 0) throw new Error('the app was closed')
     this.writes.push(local)
     this.writers.push([local, from])
@@ -200,7 +200,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       },
       equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, ofChecks: checks }) },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
-      amend: (projectId, spec, change) => {
+      amend: (_by, projectId, spec, change) => {
         const { id, change: what, text } = change, isNew = what === 'added' || what === 'restored', project = projects.get(projectId)!
         // As the app does (`specs/domain/spec-record.ts`).
         if (project.spec(spec).record.state === 'closed') throw new SpecRecordError('invalid-state', 'This Spec is closed.')

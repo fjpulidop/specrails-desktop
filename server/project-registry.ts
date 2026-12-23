@@ -84,6 +84,8 @@ export interface ProjectContext {
   missionResourceRecorder?: { stop(): void }
   /** Recently-deleted specs: purges entries older than 30 days (stopped on teardown). */
   trashPurge?: { stop(): void }
+  /** Writes the history of what changes in each Spec while the project is open. */
+  specHistory?: { stop(): void }
   /** Takes the checkouts of Specs that are over off the disk, on a timer. */
   checkoutRelease?: { stop(): void }
 }
@@ -366,6 +368,7 @@ export class ProjectRegistry {
       // db.close() so a completing generation can't write to the closed handle.
       try { ctx.fileSummaryManager.dispose() } catch { /* ignore */ }
       try { ctx.trashPurge?.stop() } catch { /* ignore */ }
+      try { ctx.specHistory?.stop() } catch { /* ignore */ }
       try { ctx.checkoutRelease?.stop() } catch { /* ignore */ }
       // Stop the login-shell env refresh and forget recovered values.
       try { stopProjectEnvWarmup(ctx.db) } catch { /* ignore */ }
@@ -568,6 +571,7 @@ export class ProjectRegistry {
       // does not leak handles/children — mirror removeProject()'s per-project teardown.
       try { ctx.fileSummaryManager.dispose() } catch { /* ignore */ }
       try { ctx.trashPurge?.stop() } catch { /* ignore */ }
+      try { ctx.specHistory?.stop() } catch { /* ignore */ }
       try { ctx.checkoutRelease?.stop() } catch { /* ignore */ }
       try { stopProjectEnvWarmup(ctx.db) } catch { /* ignore */ }
       try { ctx.agentAudit?.dispose() } catch { /* ignore */ }

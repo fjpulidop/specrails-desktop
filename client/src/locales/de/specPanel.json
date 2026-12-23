@@ -655,5 +655,87 @@
     "label": "Repositorys",
     "hint": "Die, die ihre Arbeit ändert: Der Agent erkennt sie, Du korrigierst sie.",
     "none": "Noch nicht gewählt: Sie kann erst gebaut werden, wenn sie sagt, welche."
+  },
+  "history": {
+    "heading": "Verlauf",
+    "empty": "Seit Beginn des Verlaufs hat sich nichts geändert.",
+    "failed": "Der Verlauf konnte nicht gelesen werden.",
+    "unexplained": "Der jetzige Stand der Spec stammt aus keiner dieser Änderungen: Sie wurde außerhalb von Specrails, mit einer älteren Version oder auf einem Computer geändert, dessen Verlauf hier nicht angekommen ist.",
+    "older_one": "{{count}} ältere Änderung wird nicht mehr aufbewahrt.",
+    "older_other": "{{count}} ältere Änderungen werden nicht mehr aufbewahrt.",
+    "more": "Frühere Änderungen",
+    "current": "So ist sie jetzt",
+    "forgotten": "Der Inhalt wurde vergessen",
+    "here": "auf diesem Computer",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "So war sie zu Beginn des Verlaufs",
+      "outside": "Außerhalb von Specrails oder mit einer älteren Version geändert",
+      "merged": "Änderungen von zwei Computern zusammengeführt",
+      "created": "Erstellt",
+      "edited": "Bearbeitet",
+      "amended": "Kriterien geändert",
+      "saved": "Als Spec gespeichert",
+      "started": "Bau begonnen",
+      "stopped": "Gestoppt",
+      "delivered": "Geliefert",
+      "reviewed": "Geprüft",
+      "rules": "Regeln geändert",
+      "closed": "Geschlossen",
+      "discarded": "Verworfen",
+      "reopened": "Wiederhergestellt",
+      "trashed": "Gelöscht",
+      "restored": "Zurückgeholt",
+      "brought_back": "Zurück zu einer früheren Version",
+      "cleared": "Verlauf gelöscht"
+    },
+    "who": {
+      "person": "Du",
+      "agent": "Der Agent",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "über MCP",
+      "companion": "von deinem Telefon",
+      "order": "von einem anderen Computer beauftragt"
+    },
+    "look": "Diese Version ansehen",
+    "title": "Version vom {{when}}",
+    "then": "Damals",
+    "now": "Jetzt",
+    "same": "Sie sagt dasselbe wie jetzt.",
+    "nothing": "Nichts",
+    "way": {
+      "intent": "Der ganze Intent geht auf diese Version zurück, als deine Änderung.",
+      "card": "Die Spec geht auf diese Version zurück, als deine Änderung.",
+      "amendments": "Nur die Kriterien gehen zurück, jedes als deine Änderung. Die geleistete Arbeit und ihre Nachweise bleiben, wie sie sind.",
+      "new": "Aus dieser Version wird ein neuer Intent, und diese Spec bleibt, wie sie ist."
+    },
+    "stays": "Was nicht zurückgeht: {{fields}}.",
+    "jira": "Auch das Jira-Issue ändert sich: {{fields}}.",
+    "bringBack": "Zurückholen",
+    "makeNew": "Neuen Intent erstellen",
+    "newInstead": "Lieber einen neuen Intent daraus erstellen",
+    "made": "Intent #{{id}} wurde aus dieser Version erstellt.",
+    "done": "Die Spec ist wieder auf dieser Version.",
+    "forget": {
+      "action": "Diese Version vergessen",
+      "title": "Ihren Inhalt vergessen?",
+      "body": "Was diese Version sagte, wird gelöscht, auch dort, wo eine andere dasselbe sagte. Dass es eine Änderung gab, bleibt, und die Spec bleibt, wie sie ist. Deine anderen Computer löschen es, sobald sie sich verbinden; Kopien, die sie schon heruntergeladen haben und nie aktualisieren oder die jemand gemacht hat, erreicht das aber nicht. War es ein Passwort, ändere es. Das lässt sich nicht rückgängig machen."
+    },
+    "clear": {
+      "action": "Verlauf löschen",
+      "title": "Den ganzen Verlauf löschen?",
+      "body": "Alle Änderungen und alle früheren Versionen dieser Spec werden gelöscht. Die Spec bleibt, wie sie ist. Deine anderen Computer löschen sie, sobald sie sich verbinden; Kopien, die sie schon heruntergeladen haben und nie aktualisieren oder die jemand gemacht hat, erreicht das aber nicht. Das lässt sich nicht rückgängig machen."
+    },
+    "refused": {
+      "unknown-version": "Was sie damals sagte, ist auf diesem Computer nicht mehr vorhanden.",
+      "nothing-to-bring-back": "Die Spec sagt das bereits.",
+      "no-criteria-then": "Diese Version hatte keine Kriterien, und bei einer gespeicherten Spec können nur die Kriterien zurückgehen. Erstelle daraus einen neuen Intent.",
+      "changed-since": "Die Spec hat sich geändert, seit du das geöffnet hast. Sieh sie dir noch einmal an, bevor du etwas zurückholst.",
+      "being-built": "Sie wird gerade gebaut, und der Agent würde von der Änderung nichts erfahren. Stoppe zuerst den Bau.",
+      "person-only": "Das kannst nur du tun, an deinem Computer."
+    }
   }
 }

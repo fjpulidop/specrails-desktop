@@ -23,6 +23,7 @@ import type { SharedDelivery } from './deliver-service'
 import { resetRailState } from './rail-supervisor'
 import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { cutCheckouts, cutEach, measureBaselineInBackground, mountAgain, startBuild, takingTurn, type BuildStartDeps } from './start-build'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 type Checkout = SpecWorkspace['repositories'][number]
 
@@ -70,7 +71,7 @@ function deliveredBranches(env: BuildEnv, chain: SpecChain): Set<string> {
 export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: SpecRecord, deps: ChainStartDeps): Promise<{ change: SpecChange; setAside: string[] }> {
   const setAside: string[] = []
   // Who builds it: the agent the person chose for the chain, else the mission's that planned it, else the project's.
-  const started = await startBuild(env, listed.id, 'alone', deps, record => deps.openConversation(record, chainEngineOf(env, chain)), {
+  const started = await startBuild(SPECRAILS, env, listed.id, 'alone', deps, record => deps.openConversation(record, chainEngineOf(env, chain)), {
     cut: async record => {
       // Already delivered, from another computer: it goes on from its own branch, not from where the ones before it left theirs.
       const found = record.delivery ? undefined : sharedWorkspace(env, chain, record.id)

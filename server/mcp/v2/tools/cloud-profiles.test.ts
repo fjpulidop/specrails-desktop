@@ -3,7 +3,7 @@ import files from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-cloud-test-token' }))
+vi.mock('../../../auth', async (original) => ({ ...await original<object>(), loadOrGenerateToken: () => 'v2-cloud-test-token' }))
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { setDesktopSetting } from '../../../desktop-db'
 import { createDesktopRouter } from '../../../desktop-router'
@@ -405,7 +405,7 @@ describe('profiles and their projects', () => {
     h.ctx.sessionState.activeProjectId = 'p2'
     expect((await profiles({ op: 'share' })).envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('project') })
     const { effect, done } = await confirmed({ op: 'share' }, { project: 'blog' })
-    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
+    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards, criteria and the history of their changes.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
     expect(done).toMatchObject({ ok: true, data: { project: 'project:blog', profile: WORK } })
     expect(cloud.calls).toEqual([['share', 'p2', WORK]])
     expect((await profiles({ op: 'share' }, { project: 'shop-api' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'already_shared' })
@@ -566,7 +566,7 @@ describe('profiles and their projects', () => {
     expect((await profiles({ op: 'resolve', conflict: 'x-2', keep: 'mine' })).envelope.error.code).toBe('invalid_input')
     cloud.then = () => { cloud.view = signedInView({ conflicts: [conflict('x-1')] }) }
     expect((await profiles({ op: 'resolve', conflict: 'x-2', keep: 'other' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-2', keep: 'other', left: 1 } })
-    expect(cloud.calls).toEqual([['resolve', 'x-2', 'other']])
+    expect(cloud.calls).toEqual([['resolve', 'x-2', 'other', { actor: 'person', via: 'mcp' }]])
   })
 
   it('a clash that can only be read is told whole, and only closes', async () => {
@@ -586,7 +586,7 @@ describe('profiles and their projects', () => {
     expect((await profiles({ op: 'resolve', conflict: 'x-1', keep: 'other' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'cannot_choose', message: expect.stringContaining('can no longer be put back') })
     expect(cloud.calls).toEqual([])
     await profiles({ op: 'resolve', conflict: 'x-1', keep: 'in-force' })
-    expect(cloud.calls).toEqual([['resolve', 'x-1', 'in-force']])
+    expect(cloud.calls).toEqual([['resolve', 'x-1', 'in-force', { actor: 'person', via: 'mcp' }]])
   })
 
   it('shared and not all of it up yet is done, and says what is pending', async () => {

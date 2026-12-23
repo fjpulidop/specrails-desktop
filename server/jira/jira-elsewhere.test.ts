@@ -35,7 +35,7 @@ beforeEach(() => {
   setSprintFieldId(db, 'p1', 'none')
   for (const id of [5, 6]) {
     insertLinkWithId(db, { localId: id, jiraIssueId: `500${id}`, jiraKey: `ACME-${id}`, jiraProjectId: '10000', deployment: 'cloud' })
-    mutateStore(resolveTicketStoragePath(root), store => {
+    mutateStore(null, resolveTicketStoragePath(root), store => {
       store.tickets[String(id)] = { id, title: `Spec ${id}`, description: '', status: 'in_progress', priority: 'medium', labels: [], assignee: null, prerequisites: [], metadata: {}, comments: [], origin_conversation_id: null, is_epic: false, parent_epic_id: null, execution_order: null, short_summary: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', created_by: 'jira', source: 'jira', jira_key: `ACME-${id}`, jira_url: `https://acme.atlassian.net/browse/ACME-${id}` }
       store.next_id = 7
     })
@@ -85,7 +85,7 @@ describe('what another computer is building', () => {
     await jira.pollOnce()
     expect(getLinkByLocalId(db, 5)!.state).toBe('behind')
     // What the other computer took from Jira came with the Spec: there is nothing left to ask for.
-    mutateStore(resolveTicketStoragePath(root), store => { store.tickets['5'] = { ...store.tickets['5']!, title: 'Renamed in Jira', status: 'done', assignee: 'Somebody else', jira_status: 'Done' } })
+    mutateStore(null, resolveTicketStoragePath(root), store => { store.tickets['5'] = { ...store.tickets['5']!, title: 'Renamed in Jira', status: 'done', assignee: 'Somebody else', jira_status: 'Done' } })
     await jira.pollOnce()
     expect(getLinkByLocalId(db, 5)!.state).toBe('linked')
 

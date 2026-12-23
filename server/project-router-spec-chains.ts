@@ -22,6 +22,7 @@ import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runt
 import { DEFAULT_WAIT_MS, chainJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { changeAuthor, onlyPersonHere } from './caller'
 
 export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
@@ -90,7 +91,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
     try { res.json({ commands: commandsToAccept(envOf(req), { chain: chainId(req) }) }) } catch (error) { fail(res, error, 'read the commands of') }
   })
   // POST /:projectId/spec-chains/:chainId/commands/accept { commands: [hash…] }: the person accepts the ones they were shown. It answers with what is left.
-  router.post('/:projectId/spec-chains/:chainId/commands/accept', (req: Request, res: Response) => {
+  router.post('/:projectId/spec-chains/:chainId/commands/accept', onlyPersonHere, (req: Request, res: Response) => {
     try { res.json({ commands: acceptShownCommands(ctx(req), envOf(req), { chain: chainId(req) }, req.body) }) } catch (error) { fail(res, error, 'accept the commands of') }
   })
   // POST /:projectId/spec-chains/:chainId/launch { rules?: { <rule>: value }, engine? }: from here on each Spec starts when
@@ -104,7 +105,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
       const rules = input.rules && typeof input.rules === 'object' && !Array.isArray(input.rules) ? input.rules as Record<string, unknown> : undefined
       const env = envOf(req), id = chainId(req)
       loadChain(env, id)
-      const launched = await withTurn(env, { chain: id }, () => launchChainByPerson(env, id, { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) }))
+      const launched = await withTurn(env, { chain: id }, () => launchChainByPerson(changeAuthor(req), env, id, { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) }))
       for (const change of launched.changes) announceSpec(req, change)
       announce(req, launched.chain)
       res.json({ chain: chainView(env, launched.chain) })
@@ -157,7 +158,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains/:chainId/discard: the person gives the chain up; its Specs not closed are discarded and the chain is forgotten.
   router.post('/:projectId/spec-chains/:chainId/discard', (req: Request, res: Response) => {
     try {
-      const { chain, changes } = discardChain(envOf(req), chainId(req))
+      const { chain, changes } = discardChain(changeAuthor(req), envOf(req), chainId(req))
       for (const change of changes) announceSpec(req, change)
       announce(req, chain, true)
       res.json({ discarded: changes.map(change => change.record.id) })

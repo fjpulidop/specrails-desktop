@@ -85,6 +85,38 @@ describe('the Intent scene', () => {
     await until(async () => (await specApi.standing(project, id)).record.state === 'delivered')
   })
 
+  it('keeps what the visitor changes, and brings a version back', async () => {
+    const { record } = await specApi.standing(project, id), title = record.title
+    await specApi.editIntent(project, id, { title: 'Otra cosa' })
+    const { changes } = await specApi.history(project, id)
+    expect(changes).toMatchObject([{ op: 'edited', actor: 'person', changed: ['title'], current: true, kept: true }, { op: 'baseline', current: false }])
+    const before = changes[1]!.id, preview = await specApi.version(project, id, before)
+    expect(preview).toMatchObject({ way: 'intent', version: { title }, now: { title: 'Otra cosa' }, changes: ['title'], stays: [] })
+    await specApi.editIntent(project, id, { title: 'Y otra' })
+    expect(await specApi.bringBack(project, id, before, preview.expect).catch((error: unknown) => error)).toMatchObject({ code: 'changed-since' })
+    await specApi.bringBack(project, id, before, (await specApi.version(project, id, before)).expect)
+    expect((await specApi.standing(project, id)).record.title).toBe(title)
+    expect((await specApi.history(project, id)).changes[0]).toMatchObject({ op: 'brought_back', ref: before, current: true })
+  })
+
+  it('brings back only the criteria of a saved Spec, makes a new Intent out of a version, and forgets one', async () => {
+    await save()
+    const saved = (await specApi.history(project, id)).changes.find(({ kept }) => kept)!
+    await specApi.amend(project, id, { change: 'retired', criterionId: 'C2', reason: 'No hace falta.' })
+    const preview = await specApi.version(project, id, saved.id)
+    expect(preview).toMatchObject({ way: 'amendments', changes: ['criteria'] })
+    await specApi.bringBack(project, id, saved.id, preview.expect)
+    expect((await specApi.standing(project, id)).record.criteria.filter(({ retiredBy }) => !retiredBy)).toHaveLength(3)
+    const asNew = await specApi.version(project, id, saved.id, true), made = await specApi.bringBack(project, id, saved.id, asNew.expect, true)
+    expect(made.way).toBe('new')
+    expect((await specApi.standing(project, made.id)).record).toMatchObject({ state: 'intent', title: asNew.version.title })
+    expect(heard.some((message) => message.type === 'ticket_created' && (message.ticket as { id: number }).id === made.id)).toBe(true)
+    await specApi.forgetVersion(project, id, saved.id)
+    expect(await specApi.version(project, id, saved.id).catch((error: unknown) => error)).toMatchObject({ code: 'unknown-version' })
+    await specApi.clearHistory(project, id)
+    expect((await specApi.history(project, id)).changes).toMatchObject([{ op: 'cleared' }])
+  })
+
   it('answers whatever the visitor writes, and says it is a demo', async () => {
     expect(await sendAgentMessage(conversation, 'Hola')).toMatchObject({ queued: false, message: { role: 'user', content: 'Hola' } })
     await until(() => !missionWorld.busy(conversation))

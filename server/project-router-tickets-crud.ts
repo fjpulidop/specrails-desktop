@@ -19,6 +19,7 @@ import { formatDescriptionWithCriteria } from './project-router-helpers'
 import { createRepositoryScope, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { changeAuthor } from './caller'
 
 /** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
 const UNDO_WINDOW_HOLD_MS = 10_000
@@ -145,7 +146,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       const filePath = ticketPath(req)
       const now = new Date().toISOString()
       let created: Ticket | undefined
-      const store = mutateStore(filePath, (s) => {
+      const store = mutateStore(changeAuthor(req), filePath, (s) => {
         const id = s.next_id++
         const ticket: Ticket = {
           ...repositoryScope(req, res),
@@ -237,7 +238,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       }
       let updated: Ticket | undefined
       let validationError: string | null = null
-      let store = mutateStore(filePath, (s) => {
+      let store = mutateStore(changeAuthor(req), filePath, (s) => {
         const ticket = s.tickets[ticketId]
         if (!ticket) return
         const nextStatus = (status ?? ticket.status) as import('./modules/specs/runtime/ticket-store').TicketStatus
@@ -291,7 +292,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       }
       const { broadcast, ticketWatcher, jiraSyncManager } = ctx(req)
       if (specFollows) {
-        const followed = followCard(specEnv, Number(ticketId), status)
+        const followed = followCard(changeAuthor(req), specEnv, Number(ticketId), status)
         updated = followed.ticket
         store = { ...store, revision: followed.revision }
         const record: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: ctx(req).project.id, ticketId: followed.record.id, summary: summarizeSpec(followed.record), timestamp: new Date().toISOString() }
@@ -335,7 +336,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
-      const result = softDeleteTicket(ticketPath(req), Number(ticketId))
+      const result = softDeleteTicket(changeAuthor(req), ticketPath(req), Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found' }); return
       }

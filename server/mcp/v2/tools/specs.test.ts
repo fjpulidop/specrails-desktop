@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'specs-v2-test-token' }))
+vi.mock('../../../auth', async original => ({ ...await original<typeof import('../../../auth')>(), loadOrGenerateToken: () => 'specs-v2-test-token' }))
 
 import fs from 'fs'
 import os from 'os'
@@ -8,6 +8,9 @@ import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 import express from 'express'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { createSpecHistory } from '../../../modules/specs/runtime/spec-history'
+import { bindSpecHistory } from '../../../modules/specs/runtime/spec-history-binding'
+import { resolveTicketStoragePath } from '../../../modules/specs/runtime/ticket-store'
 import { createProjectRouter } from '../../../project-router'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
@@ -250,6 +253,39 @@ describe('specrails_specs create and update', () => {
     // Rails and milestones are gone: a Spec is built through record.
     for (const patch of [{ rail: 1 }, { milestone: 2 }]) expect((await specs({ action: 'update', ref: ref(id), patch })).envelope.error.code).toBe('invalid_input')
     expect((await specs({ action: 'update', ref: ref(id), patch: {} })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
+describe('the history of a Spec, over the app\'s own routes', () => {
+  let unbind: () => void
+  beforeEach(() => {
+    const ticketStorePath = () => resolveTicketStoragePath(tmpDir)
+    unbind = bindSpecHistory(ticketStorePath, createSpecHistory({ db: projectDb, projectHome: path.join(tmpDir, 'home'), ticketStorePath }))
+  })
+  afterEach(() => unbind())
+  const record = (id: number, options: Record<string, unknown>, more: Record<string, unknown> = {}) => specs({ action: 'record', ref: ref(id), options, ...more })
+  const agreed = async (id: number, options: Record<string, unknown>) => {
+    const { envelope } = await record(id, options)
+    expect(envelope.error?.code, JSON.stringify(envelope)).toBe('confirmation_required')
+    return (await record(id, options, { confirm: envelope.error.confirmToken })).envelope
+  }
+
+  it('says that a change came through MCP, brings a version back and forgets one', async () => {
+    const [id] = await seed(1)
+    await specs({ action: 'update', ref: ref(id), patch: { title: 'Renamed' } })
+    const { changes } = (await record(id, { op: 'history' })).envelope.data
+    expect(changes).toMatchObject([{ op: 'edited', actor: 'person', via: 'mcp', changed: ['title'], current: true }, { op: 'created', actor: 'person', via: 'app', kept: true }])
+    const before = changes[1].id as string
+    expect((await record(id, { op: 'history', version: before })).envelope.data).toMatchObject({ version: { title: 'Spec 0' }, now: { title: 'Renamed' }, bringBack: { changes: ['title'] } })
+    expect(await agreed(id, { op: 'bring_back', version: before })).toMatchObject({ ok: true, data: { ref: ref(id), changes: ['title'] } })
+    expect((await specs({ action: 'get', ref: ref(id) })).envelope.data.title).toBe('Spec 0')
+    expect((await record(id, { op: 'history' })).envelope.data.changes[0]).toMatchObject({ op: 'brought_back', actor: 'person', via: 'mcp' })
+    // There is nothing to go back to in how it is now.
+    expect((await record(id, { op: 'bring_back', version: before })).envelope.error.code).toBe('conflict')
+    expect(await agreed(id, { op: 'forget_version', version: changes[0].id })).toMatchObject({ ok: true, data: { forgotten: true } })
+    expect((await record(id, { op: 'bring_back', version: changes[0].id })).envelope.error.code).toBe('not_found')
+    expect(await agreed(id, { op: 'clear_history' })).toMatchObject({ ok: true, data: { cleared: true } })
+    expect((await record(id, { op: 'history' })).envelope.data.changes).toMatchObject([{ op: 'cleared' }])
   })
 })
 

@@ -61,7 +61,7 @@ export function disk(scratch: string, name: string, repositories: Array<{ name: 
       self.files = new Proxy(files, { get: (target, key) => (...given: unknown[]) => { process.env.SPECRAILS_REGISTRY_HOME = home; vi.spyOn(os, 'homedir').mockReturnValue(home); return (target[key as keyof ProjectFiles] as (...all: unknown[]) => unknown)(...given) } })
     },
     ticket(id, change = {}) {
-      mutateStore(self.tickets, store => {
+      mutateStore(null, self.tickets, store => {
         store.tickets[id] = { ...store.tickets[id], id, title: `Spec ${id}`, description: 'What it does', status: 'todo', priority: 'medium', labels: ['ui'], assignee: null, prerequisites: [], metadata: {}, created_at: AT, updated_at: AT, created_by: 'person', source: 'manual', ...change } as Ticket
         store.next_id = Math.max(store.next_id, id + 1)
       })

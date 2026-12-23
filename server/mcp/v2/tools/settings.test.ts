@@ -59,7 +59,7 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/projects\/p1\/integration-branch$/, () => ({ body: { configured: '', branch: 'main', source: 'repo-default' } })],
   ['GET', /^\/projects\/p1\/env-passthrough\/status$/, () => ({ body: { names: [{ name: 'NPM_TOKEN', status: 'inherited', value: 'leak' }] } })],
   ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true, ...(state.waiting ? { waiting: state.waiting } : {}) } })],
-  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, ({ only, fromPhone, ...b }) => { state.runtime = { ...state.runtime, ...b }; if (fromPhone) state.waiting = { id: 'w1', from: { phone: true }, inUse: { verification: [], setup: [] } }; return { body: { configured: true, config: state.runtime, runtimeAvailable: true } } }],
+  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, ({ only, ...b }) => { state.runtime = { ...state.runtime, ...b }; if (h.ctx.sessionState.companion) state.waiting = { id: 'w1', from: { phone: true }, inUse: { verification: [], setup: [] } }; return { body: { configured: true, config: state.runtime, runtimeAvailable: true } } }],
   ['POST', /^\/projects\/p1\/agent-runtime\/config\/accept$/, (b) => b.id === state.waiting?.id ? (delete state.waiting, { body: { configured: true, config: state.runtime } }) : { status: 409, body: { error: 'checks_changed' } }],
   ['PATCH', /^\/mcp-admin\/tiers$/, (b) => { for (const [key, tier] of [['write', 'write'], ['aiSpawn', 'ai-spawn'], ['destructive', 'destructive']] as const) if (key in b) setDesktopSetting(tierDb, TIER_SETTING_KEY[tier], b[key] ? 'true' : 'false'); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
@@ -433,7 +433,7 @@ describe('specrails_settings set', () => {
     h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'mobile:d1', companion: true } as typeof h.ctx.sessionState
     const values = { verification: ['npm run lint'] }, first = await call(client, T, { action: 'set', section: 'verification', values })
     const done = await call(client, T, { action: 'set', section: 'verification', values, confirm: first.envelope.error.confirmToken })
-    expect(writes().at(-1)?.body).toMatchObject({ fromPhone: true, only: ['verification'] })
+    expect(writes().at(-1)?.body).toMatchObject({ only: ['verification'] })
     expect(done.envelope.warnings?.join(' ')).toContain('a phone')
     const accept = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w1' } })
     expect(accept.envelope.error.code).toBe('unauthorized')

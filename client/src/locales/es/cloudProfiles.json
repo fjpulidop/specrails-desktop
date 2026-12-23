@@ -256,7 +256,7 @@
     "project": "Proyecto",
     "none": "Todos los proyectos de este ordenador están ya en un perfil.",
     "travels": "Lo que va a la nube",
-    "travelsList": "Las Specs, las cadenas, las misiones con todo lo que se ha dicho en ellas, cuánto gasta cada ordenador, sumado por días, los ajustes del proyecto, sus reglas y sus instrucciones. Los comandos de verificación van tal como están escritos: no pongas secretos en ellos.",
+    "travelsList": "Las Specs con el historial de sus cambios, las cadenas, las misiones con todo lo que se ha dicho en ellas, cuánto gasta cada ordenador, sumado por días, los ajustes del proyecto, sus reglas y sus instrucciones. Los comandos de verificación van tal como están escritos: no pongas secretos en ellos.",
     "stays": "Lo que se queda en este ordenador",
     "staysList": "Los archivos adjuntos a una misión, lo que su agente recuerda más allá de los mensajes, el detalle de los costes y los valores de las variables de entorno. El código sigue en tu repositorio.",
     "confirm": "Mover al perfil",

@@ -11,6 +11,8 @@ import { mutateStore, readStore, type Ticket } from './ticket-store'
 import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import type { SpecChain } from '../domain/spec-chain'
+import type { ChangeAuthor } from '../domain/spec-history'
+import { tellHistory } from './spec-history-binding'
 import { listSpecChains, listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecChain, writeSpecRecord } from './spec-record-store'
 
 /** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
@@ -95,10 +97,10 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
  * A new card on the board for an Intent that a conversation starts to define, with its
  * record. The card is a draft until the person saves the Spec.
  */
-export function createIntentCard(env: SpecRecordsEnv, seed: { title?: string; conversationId?: string; repositoryIds?: string[] }): { record: SpecRecord; ticket: Ticket; revision: number } {
+export function createIntentCard(by: ChangeAuthor, env: SpecRecordsEnv, seed: { title?: string; conversationId?: string; repositoryIds?: string[] }): { record: SpecRecord; ticket: Ticket; revision: number } {
   const at = now(env)
   let created: Ticket | undefined
-  const store = mutateStore(env.ticketStorePath, current => {
+  const store = mutateStore(null, env.ticketStorePath, current => {
     const id = current.next_id++
     created = { ...(seed.repositoryIds?.length ? { repositoryIds: [...seed.repositoryIds] } : {}), id, title: seed.title?.trim().slice(0, 200) || 'New Intent', description: '', status: 'draft', priority: null, labels: [], assignee: null, prerequisites: [], metadata: {}, comments: [],
       origin_conversation_id: seed.conversationId ?? null, is_epic: false, parent_epic_id: null, execution_order: null, short_summary: null, created_at: at, updated_at: at, created_by: 'hub', source: 'hub' }
@@ -106,6 +108,7 @@ export function createIntentCard(env: SpecRecordsEnv, seed: { title?: string; co
   })
   const ticket = created!
   const record = writeSpecRecord(env.projectHome, newIntent(ticket.id, at, { ...(seed.title?.trim() ? { title: seed.title.trim().slice(0, 200) } : {}), ...(seed.conversationId ? { conversationId: seed.conversationId } : {}) }))
+  tellHistory(env.ticketStorePath, history => history.spec(by, null, { ticket, record }))
   return { record, ticket, revision: store.revision }
 }
 
@@ -122,9 +125,10 @@ export interface SpecChange { record: SpecRecord; ticket: Ticket; revision: numb
  * Applies `change` to a card's Spec and writes it. The first change of a card from
  * before criteria keeps its original text beside the record. The card follows: its
  * title, its status when the Spec's state moved, and its text. Refused, whoever asks,
- * while another computer builds the Spec.
+ * while another computer builds the Spec. `by`: who changes it, for its history. `onCard`: what
+ * changes in the card itself, as part of the same change.
  */
-export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }): SpecChange & { value?: T } {
+export function changeSpec<T>(by: ChangeAuthor, env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }, onCard?: (ticket: Ticket) => void): SpecChange & { value?: T } {
   refuseElsewhere(env.ownership, { spec: id })
   const at = now(env)
   const { record: before, persisted } = loadSpec(env, id)
@@ -140,10 +144,12 @@ export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: 
     }
   }
   writeSpecRecord(env.projectHome, after)
-  let cardChanged = false
-  const store = mutateStore(env.ticketStorePath, current => {
+  let cardChanged = false, cardBefore: Ticket | undefined
+  const store = mutateStore(null, env.ticketStorePath, current => {
     const ticket = current.tickets[String(id)]
     if (!ticket) return
+    cardBefore = structuredClone(ticket)
+    if (onCard) { onCard(ticket); cardChanged = true }
     const title = after.title || ticket.title, body = specCardBody(after), status = boardStatus(after.state)
     const statusMoved = !persisted || before.state !== after.state
     if (ticket.title !== title) { ticket.title = title; cardChanged = true }
@@ -154,6 +160,7 @@ export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: 
   })
   const ticket = store.tickets[String(id)]
   if (!ticket) throw new SpecNotFoundError(id)
+  tellHistory(env.ticketStorePath, history => history.spec(by, { ticket: cardBefore!, record: before, isWritten: persisted }, { ticket, record: after }))
   if (before.state !== after.state) {
     try { env.onStateMoved?.({ id, from: before.state, to: after.state, record: after, at }) } catch (error) { console.error(`[specs] a follower of Spec ${id} failed:`, error) }
   }
@@ -170,8 +177,8 @@ export function cardMoveFollows(env: SpecRecordsEnv, id: number, status: BoardSt
   return !!stored && followCardMove(stored, status, now(env)) !== stored
 }
 /** The Spec follows a move of its card: discarded, closed or restored. The card ends where the Spec says. */
-export function followCard(env: SpecRecordsEnv, id: number, status: BoardStatus): SpecChange {
-  return changeSpec(env, id, (record, at) => followCardMove(record, status, at))
+export function followCard(by: ChangeAuthor, env: SpecRecordsEnv, id: number, status: BoardStatus): SpecChange {
+  return changeSpec(by, env, id, (record, at) => followCardMove(record, status, at))
 }
 
 function autoCheckSummary(record: SpecRecord): Pick<SpecSummary, 'autoCheck'> {

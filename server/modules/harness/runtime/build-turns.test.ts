@@ -13,14 +13,15 @@ import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
 const context = (prepareTurn?: () => void) => createBuildTurnContext({ conversationProject: id => id.startsWith('conv') ? 'p1' : null, envFor: id => id === 'p1' ? env : null, ...(prepareTurn ? { prepareTurn } : {}) })
 
 function spec(conversationId: string, mode?: SpecMode, repositories = 1): number {
-  const id = presentIntent(env, { conversationId }, { title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }],
+  const id = presentIntent(PERSON, env, { conversationId }, { title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }],
     constraints: ['No new dependency.'], openQuestions: [{ question: 'Comma or semicolon?', delegated: true }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  changeSpec(PERSON, env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
   if (mode) writeSpecWorkspace(env.projectHome, id, { createdAt: '', repositories: Array.from({ length: repositories }, (_, index) => ({ id: `r${index}`, name: `Repo ${index}`, path: path.join(root, `wt${index}`), baseSha: 'a'.repeat(40), branch: 'spec/7-export' })) })
   return id
 }
@@ -35,7 +36,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 describe('a conversation that builds a Spec', () => {
   it('only reads while the Spec is defined or waits; it writes, in the Spec’s checkout, once the build has started', () => {
     const turns = context()
-    presentIntent(env, { conversationId: 'conv-intent' }, { title: 'T' }, 'agent')
+    presentIntent(PERSON, env, { conversationId: 'conv-intent' }, { title: 'T' }, 'agent')
     expect(turns.forConversation('conv-intent')).toBeNull()
     spec('conv-saved')
     expect(turns.forConversation('conv-saved')).toBeNull()
@@ -43,7 +44,7 @@ describe('a conversation that builds a Spec', () => {
     const id = spec('conv-1', 'live')
     expect(turns.forConversation('conv-1')).toMatchObject({ flowId: `spec-${id}`, cwd: path.join(root, 'wt0'), branch: 'spec/7-export', coreSessionId: `flow:spec-${id}`, systemPrompt: BUILD_INSTRUCTIONS, policy: { permissions: 'bypass', tools: { mode: 'default' } } })
     // A delivered Spec can still be worked on (its checks may fail).
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/7-export', commit: 'sha' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/7-export', commit: 'sha' }, at))
     expect(turns.forConversation('conv-1')).not.toBeNull()
   })
 
@@ -53,7 +54,7 @@ describe('a conversation that builds a Spec', () => {
     const first = turns.forConversation('conv-1')!
     await turns.briefingDelivered!('conv-1')
     // The rail stops: the turn that leaves written where the work is goes to the session that did it.
-    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+    changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
     const stopped = turns.forConversation('conv-1')!
     expect(stopped).toMatchObject({ flowId: first.flowId, cwd: first.cwd, coreSessionId: first.coreSessionId })
     expect(stopped.briefing).toBe(modeInstructions('stopped'))
@@ -61,14 +62,14 @@ describe('a conversation that builds a Spec', () => {
     await turns.briefingDelivered!('conv-1')
     expect(turns.forConversation('conv-1')!.briefing).toBeUndefined()
     // Relaunched, the same session goes on and is told it is alone again.
-    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at))
     expect(turns.forConversation('conv-1')).toMatchObject({ coreSessionId: first.coreSessionId, briefing: modeInstructions('alone') })
   })
 
   it('is told the Spec once, on its first turn, and how to behave whenever who is present changes', async () => {
     const turns = context()
     const id = spec('conv-1', 'live')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 90, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 90, spendUsd: null }, at))
     const first = turns.forConversation('conv-1')!.briefing!
     expect(first).toContain(`# The Spec you are building (${id})`)
     expect(first).toContain('- C1: There is an Export button.')
@@ -78,7 +79,7 @@ describe('a conversation that builds a Spec', () => {
     expect(first).toContain('The person is here.')
     await turns.briefingDelivered!('conv-1', `spec-${id}`)
     expect(turns.forConversation('conv-1')!.briefing).toBeUndefined()
-    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at))
     const alone = turns.forConversation('conv-1')!.briefing!
     expect(alone).toContain('You are alone. Nobody will answer.')
     expect(alone).not.toContain('# The Spec you are building')
@@ -136,12 +137,12 @@ describe('the session a Spec is built in', () => {
     const turns = createBuildTurnContext({ conversationProject: id => pinned[id] ?? null, envFor: id => projects[id] ?? null })
     const saved = (on: BuildEnv, conversationId: string): number => { const mine = env; env = on; try { return spec(conversationId) } finally { env = mine } }
     expect([saved(env, 'conv-1'), saved(notes, 'conv-2')]).toEqual([1, 1])
-    await startBuild(env, 1, 'live', deps('p1'), 'conv-1')
-    await startBuild(notes, 1, 'live', deps('p2'), 'conv-2')
+    await startBuild(PERSON, env, 1, 'live', deps('p1'), 'conv-1')
+    await startBuild(PERSON, notes, 1, 'live', deps('p2'), 'conv-2')
     const names = [turns.forConversation('conv-1')!.coreSessionId, turns.forConversation('conv-2')!.coreSessionId]
     // The mission of the first one is pinned to the other project, and builds the Spec #1 of that one too.
     pinned['conv-1'] = 'p2'
-    await startBuild(notes, 1, 'live', deps('p2'), 'conv-1')
+    await startBuild(PERSON, notes, 1, 'live', deps('p2'), 'conv-1')
     names.push(turns.forConversation('conv-1')!.coreSessionId)
     expect(new Set(names).size).toBe(3)
     // Whoever reads them (usage, renewal, the end of a session) knows a build session by how its name begins.
@@ -150,13 +151,13 @@ describe('the session a Spec is built in', () => {
 
   it('goes on while the same conversation builds, live or alone, stopped or not: nothing is closed', async () => {
     const id = spec('conv-1')
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     const first = turnOf('conv-1')
     expect(first.briefing).toContain('# The Spec you are building')
     await context().briefingDelivered!('conv-1', first.flowId)
-    await startBuild(env, id, 'alone', deps())
-    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'alone', deps())
+    changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     expect(turnOf('conv-1')).toMatchObject({ coreSessionId: first.coreSessionId })
     expect(turnOf('conv-1').briefing).toBeUndefined()
     expect(left).toEqual([])
@@ -164,10 +165,10 @@ describe('the session a Spec is built in', () => {
 
   it('is not shared when another conversation goes on with the Spec: that one starts its own, told the Spec whole, and the one before is closed', async () => {
     const id = spec('conv-1')
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     const first = turnOf('conv-1')
     await context().briefingDelivered!('conv-1', first.flowId)
-    await startBuild(env, id, 'live', deps(), 'conv-2')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-2')
     const second = turnOf('conv-2')
     expect(second.coreSessionId).not.toBe(first.coreSessionId)
     expect(second.briefing).toContain('# The Spec you are building')
@@ -177,17 +178,17 @@ describe('the session a Spec is built in', () => {
     await context().briefingDelivered!('conv-1', first.flowId)
     expect(turnOf('conv-2').briefing).toBe(second.briefing)
     // Back in the first one: the session it had was closed, so it is a third one.
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     expect([first.coreSessionId, second.coreSessionId]).not.toContain(turnOf('conv-1').coreSessionId)
     expect(left.at(-1)).toEqual(['conv-2', second.coreSessionId])
   })
 
   it('is closed before the start answers, and one that cannot be closed holds no build back', async () => {
     const id = spec('conv-1')
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let closed = false
-    await startBuild(env, id, 'live', { ...deps(), leave: async () => { await new Promise(resolve => setTimeout(resolve, 20)); closed = true; throw new Error('Core is away') } }, 'conv-2')
+    await startBuild(PERSON, env, id, 'live', { ...deps(), leave: async () => { await new Promise(resolve => setTimeout(resolve, 20)); closed = true; throw new Error('Core is away') } }, 'conv-2')
     expect([closed, turnOf('conv-2').cwd, warned.mock.calls.length]).toEqual([true, path.join(root, 'wt', 'p1'), 1])
     warned.mockRestore()
   })
@@ -200,13 +201,13 @@ describe('the session a Spec is built in', () => {
     expect(turnOf('conv-1')).toMatchObject({ coreSessionId: `flow:spec-${id}${generation}` })
     expect(turnOf('conv-1').briefing).toBeUndefined()
     // Launched again in the same mission, and told of a change: still that agent.
-    await startBuild(env, id, 'alone', deps())
+    await startBuild(PERSON, env, id, 'alone', deps())
     await context().briefingDelivered!('conv-1', `spec-${id}`)
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     expect(turnOf('conv-1').coreSessionId).toBe(`flow:spec-${id}${generation}`)
     expect(left).toEqual([])
     // Only another mission starts one of its own, and that name is the one to close.
-    await startBuild(env, id, 'live', deps(), 'conv-2')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-2')
     expect(turnOf('conv-2').coreSessionId).toMatch(new RegExp(`^flow:spec-${id}:conv-2:p1:`))
     expect(turnOf('conv-2').briefing).toContain('# The Spec you are building')
     expect(left).toEqual([['conv-1', `flow:spec-${id}${generation}`]])
@@ -216,16 +217,16 @@ describe('the session a Spec is built in', () => {
     const id = startedBefore()
     expect(turnOf('conv-1').coreSessionId).toBe(`flow:spec-${id}`)
     await context().briefingDelivered!('conv-1', `spec-${id}`)
-    await startBuild(env, id, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
     expect(turnOf('conv-1')).toMatchObject({ coreSessionId: `flow:spec-${id}` })
     expect(turnOf('conv-1').briefing).toBeUndefined()
   })
 
   it('takes nothing for told that a turn of another Spec of the same conversation was told', async () => {
     const first = spec('conv-1'), second = spec('conv-1')
-    await startBuild(env, first, 'live', deps(), 'conv-1')
-    changeSpec(env, first, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
-    await startBuild(env, second, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, first, 'live', deps(), 'conv-1')
+    changeSpec(PERSON, env, first, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+    await startBuild(PERSON, env, second, 'live', deps(), 'conv-1')
     const building = turnOf('conv-1')
     expect(building.flowId).toBe(`spec-${second}`)
     await context().briefingDelivered!('conv-1', `spec-${first}`)

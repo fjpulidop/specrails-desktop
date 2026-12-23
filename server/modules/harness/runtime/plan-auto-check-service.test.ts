@@ -10,6 +10,7 @@ import { chainView, createChain, dissolveChain, loadChain, updateChain, type Cha
 import { presentIntent, type ReaderDeps } from './intent-service'
 import { startPlanAutoCheck, stopPlanAutoCheck } from './plan-auto-check-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv, ids: number[], chainId: string, moves: ChainView[]
 let read: (request: PureModelRequest, nth: number) => Promise<object[]>
@@ -17,7 +18,7 @@ let asked: number
 const usage = { model: 'm', provider: 'claude', costUsd: 0.01, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
 const deps = (): ReaderDeps => ({ projectId: 'p1', project: { slug: 'proj', path: root }, provider: 'claude', model: 'sonnet', runModel: vi.fn(async (request: PureModelRequest): Promise<PureModelResult> => ({ ...usage, text: JSON.stringify({ marks: await read(request, ++asked) }) })) })
 const start = () => startPlanAutoCheck(env, chainId, { readerOf: deps, onStep: (_change: SpecChange) => undefined, onMove: chain => { moves.push(chainView(env, chain)) } })
-const intent = (title: string, over: object = {}): number => presentIntent(env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: `${title} is there.` }], ...over }, 'agent').record.id
+const intent = (title: string, over: object = {}): number => presentIntent(PERSON, env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: `${title} is there.` }], ...over }, 'agent').record.id
 const states = (): string[] => ids.map(id => loadSpec(env, id).record.state)
 const shown = (): ChainView => chainView(env, loadChain(env, chainId))
 const untilAborted = (request: PureModelRequest) => new Promise<object[]>((_, reject) => { request.signal!.addEventListener('abort', () => reject(new Error('aborted'))) })
@@ -44,7 +45,7 @@ describe('Auto Check of a whole plan', () => {
     expect(start).toThrow('already saved')
   })
   it('leaves an Intent that needs the person and goes on with the next', async () => {
-    changeSpec(env, ids[0]!, (record, at) => proposeIntent(record, { outcome: '' }, 'person', at))
+    changeSpec(PERSON, env, ids[0]!, (record, at) => proposeIntent(record, { outcome: '' }, 'person', at))
     read = async (_request, nth) => nth === 1 ? [{ about: 'coverage', text: 'Something is missing.' }] : []
     await start().done
     expect(states()).toEqual(['intent', 'intent', 'saved'])
@@ -82,7 +83,7 @@ describe('Auto Check of a whole plan', () => {
   it('follows the plan as it changes, joins an Auto Check that already runs, and ends with a dissolved plan', async () => {
     let release = (): void => undefined
     read = (_request, nth) => nth === 1 ? new Promise(resolve => { release = () => resolve([]) }) : Promise.resolve([])
-    startAutoCheck(env, ids[0]!, deps(), () => undefined)
+    startAutoCheck(PERSON, env, ids[0]!, deps(), () => undefined)
     await vi.waitFor(() => expect(asked).toBe(1))
     const { done } = start()
     updateChain(env, chainId, { specs: [ids[0]!, ids[2]!] })

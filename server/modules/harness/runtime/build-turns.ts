@@ -32,11 +32,11 @@ interface BuildTurnDeps {
  * the conversation the Spec has now, and goes on under the name it was opened with.
  */
 interface TurnState { generation: number; conversationId?: string; briefed?: boolean; modeTold?: string }
-const stateFile = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'build-session.json')
-function readState(env: BuildEnv, id: number): TurnState {
+const stateFile = (env: Pick<BuildEnv, 'projectHome'>, id: number): string => path.join(specRecordDir(env.projectHome, id), 'build-session.json')
+function readState(env: Pick<BuildEnv, 'projectHome'>, id: number): TurnState {
   try { const value = JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as TurnState; return { generation: Number.isInteger(value.generation) ? value.generation : 0, ...(typeof value.conversationId === 'string' && value.conversationId ? { conversationId: value.conversationId } : {}), ...(value.briefed ? { briefed: true } : {}), ...(value.modeTold ? { modeTold: value.modeTold } : {}) } } catch { return { generation: 0 } }
 }
-function writeState(env: BuildEnv, id: number, state: TurnState): void {
+function writeState(env: Pick<BuildEnv, 'projectHome'>, id: number, state: TurnState): void {
   fs.mkdirSync(path.dirname(stateFile(env, id)), { recursive: true, mode: 0o700 })
   fs.writeFileSync(stateFile(env, id), JSON.stringify(state) + '\n', { mode: 0o600 })
 }
@@ -48,7 +48,7 @@ function stateOf(env: BuildEnv, id: number, conversationId: string): TurnState {
 }
 
 /** The Spec changed where the agent could not see it: its next turn is told it again whole. */
-export function briefAgain(env: BuildEnv, id: number): void {
+export function briefAgain(env: Pick<BuildEnv, 'projectHome'>, id: number): void {
   const { generation, conversationId } = readState(env, id)
   writeState(env, id, { generation, ...(conversationId ? { conversationId } : {}) })
 }

@@ -256,7 +256,7 @@
     "project": "Projekt",
     "none": "Alle Projekte dieses Computers sind schon in einem Profil.",
     "travels": "Was in die Cloud geht",
-    "travelsList": "Specs, Ketten, Missionen mit allem, was darin gesagt wurde, wie viel jeder Computer ausgibt, nach Tagen summiert, die Projekteinstellungen, seine Regeln und seine Anweisungen. Die Verifizierungsbefehle gehen so mit, wie sie geschrieben sind: Schreib keine Geheimnisse hinein.",
+    "travelsList": "Specs mit dem Verlauf ihrer Änderungen, Ketten, Missionen mit allem, was darin gesagt wurde, wie viel jeder Computer ausgibt, nach Tagen summiert, die Projekteinstellungen, seine Regeln und seine Anweisungen. Die Verifizierungsbefehle gehen so mit, wie sie geschrieben sind: Schreib keine Geheimnisse hinein.",
     "stays": "Was auf diesem Computer bleibt",
     "staysList": "Die an eine Mission angehängten Dateien, was sich ihr Agent über die Nachrichten hinaus merkt, die Einzelheiten der Kosten und die Werte der Umgebungsvariablen. Der Code bleibt in deinem Repository.",
     "confirm": "Ins Profil verschieben",

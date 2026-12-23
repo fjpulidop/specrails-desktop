@@ -12,6 +12,7 @@ import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRail
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv, content: string, clock: number
 let talks: Array<{ kind: 'say' | 'note' | 'interrupt'; to: string; text?: string; key?: string }>
@@ -31,8 +32,8 @@ function ports(): RailPorts {
     interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), pullRequest: vi.fn(async (_project: string, url: string) => mergedUrls.has(url) ? 'merged' as const : closedUrls.has(url) ? 'closed' as const : 'open' as const), changed: vi.fn(), moved: vi.fn(), delivering: (_project: string, id: number) => deliveringNow.has(id) }
 }
 function rail(conversationId: string, mode: SpecMode = 'alone', savedAt = '2026-12-18T10:00:00.000Z'): number {
-  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), savedAt), mode, at, conversationId))
+  const id = presentIntent(PERSON, env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), savedAt), mode, at, conversationId))
   writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'spec/x' }], createdAt: savedAt })
   conversations[conversationId] = base()
   return id
@@ -99,7 +100,7 @@ describe('a rail whose mission nobody can go on in', () => {
     capacity = 1
     const id = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z'), next = rail('conv-2'), live = rail('conv-3', 'live'), p = ports()
     await superviseRails(p)
-    for (const [index, one] of [id, live].entries()) changeSpec(env, one, (record, at) => markDelivered(record, { branch: `spec/${index}`, prUrl: `https://example.test/pr/${index}`, commit: 'sha1' }, at))
+    for (const [index, one] of [id, live].entries()) changeSpec(PERSON, env, one, (record, at) => markDelivered(record, { branch: `spec/${index}`, prUrl: `https://example.test/pr/${index}`, commit: 'sha1' }, at))
     clock = Date.now(); talks = []
     for (const conversation of ['conv-1', 'conv-3']) { delete conversations[conversation]; unattended[conversation] = ELSEWHERE }
     ciAnswer = { state: 'pending' }
@@ -168,14 +169,14 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p)
     expect(codes(second)).toEqual(['waiting-queue'])
     // The first one stops: its place is free.
-    changeSpec(env, first, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
     await superviseRails(p)
     expect(codes(second)).toEqual(['waiting-queue', 'started'])
   })
 
   it('warns once when the budget is nearly used and stops the rail when it is gone, cutting the turn and asking for a last note', async () => {
     const id = rail('conv-1')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
     const p = ports()
     await superviseRails(p)
     conversations['conv-1'] = base({ turnLive: true, workedMs: 9 * 60_000 })
@@ -198,7 +199,7 @@ describe('the supervisor, running over the rails', () => {
 
   it('stops nothing while Specrails is delivering it: the delivery is not the agent\'s work, and may be about to succeed', async () => {
     const id = rail('conv-1')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
     const p = ports()
     await superviseRails(p)
     // The limit is gone, and the gate is running (verification, review, commit).
@@ -217,13 +218,13 @@ describe('the supervisor, running over the rails', () => {
 
   it('leaves a delivery that succeeded as delivered: the limit then only ends the rail', async () => {
     const id = rail('conv-1')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
     const p = ports()
     await superviseRails(p)
     conversations['conv-1'] = base({ turnLive: true, workedMs: 11 * 60_000 })
     deliveringNow.add(id)
     await superviseRails(p)
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at))
     deliveringNow.delete(id)
     conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 11 * 60_000 })
     await superviseRails(p)
@@ -306,7 +307,7 @@ describe('the supervisor, running over the rails', () => {
     const id = rail('conv-1')
     const p = ports()
     await superviseRails(p)
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
     conversations['conv-1'] = base({ turnsEnded: 1 })
     ciAnswer = { state: 'pending', head: 'sha1' }
     await superviseRails(p); await superviseRails(p)
@@ -315,7 +316,7 @@ describe('the supervisor, running over the rails', () => {
     expect(said('ci')).toBe(1)
     expect(talks.at(-1)!.text).toContain('test: 2 failed')
     // The agent fixed it and delivered again: a new commit, whose checks then pass.
-    changeSpec(env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
     conversations['conv-1'] = base({ turnsEnded: 2 })
     ciAnswer = { state: 'passing', head: 'sha2' }
     await superviseRails(p)
@@ -331,11 +332,11 @@ describe('the supervisor, running over the rails', () => {
 
   it('ends a delivered rail once when its limit runs out, without stopping it or speaking to the agent again', async () => {
     const id = rail('conv-1')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
     const p = ports()
     await superviseRails(p)
     // It delivered just inside its limit; the next pass finds the limit used up.
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
     conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 3 * 60_000 + 9_000 })
     ciAnswer = { state: 'failing', head: 'sha1', detail: 'test: 2 failed' }
     const said0 = talks.length
@@ -353,7 +354,7 @@ describe('the supervisor, running over the rails', () => {
     const id = rail('conv-1')
     const p = ports()
     await superviseRails(p)
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
     conversations['conv-1'] = base({ turnLive: true, workedMs: 241 * 60_000 })
     await superviseRails(p); await superviseRails(p)
     expect(p.interrupt).toHaveBeenCalledTimes(1)
@@ -363,12 +364,12 @@ describe('the supervisor, running over the rails', () => {
 
   it('does not stop work that reached its delivery while the stop was being decided', async () => {
     const id = rail('conv-1')
-    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
     const p = ports()
     await superviseRails(p)
     conversations['conv-1'] = base({ turnLive: true, workedMs: 4 * 60_000 })
     // The gate delivers between the supervisor's look and its stop.
-    p.interrupt = vi.fn(async () => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at)) })
+    p.interrupt = vi.fn(async () => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at)) })
     await superviseRails(p)
     const record = loadSpec(env, id).record
     expect(record.state).toBe('delivered')
@@ -381,8 +382,8 @@ describe('the supervisor, running over the rails', () => {
     const id = rail('conv-1')
     const p = ports()
     await superviseRails(p)
-    changeSpec(env, id, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
-    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    changeSpec(PERSON, env, id, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
+    changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at))
     resetRailState(env, id)
     conversations['conv-1'] = base({ turnsEnded: 4 })
     await superviseRails(p)
@@ -392,7 +393,7 @@ describe('the supervisor, running over the rails', () => {
 })
 
 describe('watching a delivery made with the person present', () => {
-  const deliverLive = (id: number): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/y', prUrl: 'https://example.test/pr/9', commit: 'sha1' }, at)) }
+  const deliverLive = (id: number): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/y', prUrl: 'https://example.test/pr/9', commit: 'sha1' }, at)) }
 
   it('tells its agent once when the checks fail, so the person hears of it, and stops watching once they pass', async () => {
     const id = rail('conv-live', 'live')
@@ -403,7 +404,7 @@ describe('watching a delivery made with the person present', () => {
     expect(said('ci')).toBe(1)
     expect(talks.at(-1)).toMatchObject({ to: 'conv-live', text: expect.stringContaining('The person is here') })
     expect(talks.at(-1)!.text).toContain('CHANGELOG.md: add a line')
-    changeSpec(env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
     ciAnswer = { state: 'passing', head: 'sha2' }
     await superviseRails(p)
     expect(codes(id)).toEqual(['woken-ci', 'waiting-ci', 'finished'])
@@ -418,7 +419,7 @@ describe('watching a delivery made with the person present', () => {
     await superviseRails(p)
     expect(codes(taken)).toEqual(['started'])
     // The person goes on with it live and delivers: its checks are watched, and it works no more.
-    changeSpec(env, taken, (record, at) => ({ ...record, mode: 'live' as const, updatedAt: at }))
+    changeSpec(PERSON, env, taken, (record, at) => ({ ...record, mode: 'live' as const, updatedAt: at }))
     deliverLive(taken)
     ciAnswer = { state: 'failing', head: 'sha1' }
     const next = rail('conv-next')
@@ -444,7 +445,7 @@ describe('watching a delivery made with the person present', () => {
 })
 
 describe('a delivery another merge left in conflict', () => {
-  const deliverTo = (id: number, url: string, commit: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit }, at)) }
+  const deliverTo = (id: number, url: string, commit: string): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit }, at)) }
 
   it('wakes the agent that delivered last, once per head, and watches its next delivery again', async () => {
     const finished = rail('conv-1')
@@ -473,8 +474,8 @@ describe('a delivery another merge left in conflict', () => {
     const first = rail('conv-a'), second = rail('conv-b')
     // Both in the same millisecond, as a fast machine delivers them: the later Spec still counts as the last.
     const at = new Date().toISOString()
-    changeSpec(env, first, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha1' }, at))
-    changeSpec(env, second, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha2' }, at))
+    changeSpec(PERSON, env, first, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha1' }, at))
+    changeSpec(PERSON, env, second, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha2' }, at))
     const live = rail('conv-live', 'live')
     deliverTo(live, 'https://example.test/pr/8', 'sha3')
     ciAnswer = { state: 'conflict', head: 'sha9' }
@@ -491,7 +492,7 @@ describe('a delivery another merge left in conflict', () => {
 
 describe('closing what was merged', () => {
   const deliver = (id: number, pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>): void => {
-    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', ...(pullRequests[0]?.prUrl ? { prUrl: pullRequests[0].prUrl } : {}), pullRequests, commit: 'c'.repeat(40) }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', ...(pullRequests[0]?.prUrl ? { prUrl: pullRequests[0].prUrl } : {}), pullRequests, commit: 'c'.repeat(40) }, at))
   }
 
   it('closes a delivered Spec once every one of its pull requests is merged, whoever built it', async () => {
@@ -588,7 +589,7 @@ describe('what a pass costs', () => {
 describe('in a project the person\'s computers share', () => {
   let ownership: FakeOwnership
   beforeEach(() => { ownership = new FakeOwnership(); env.ownership = ownership })
-  const deliverTo = (id: number, url: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit: 'sha1' }, at)) }
+  const deliverTo = (id: number, url: string): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit: 'sha1' }, at)) }
 
   it('pushes only the rails this computer builds, and another computer\'s take none of its places', async () => {
     capacity = 1
@@ -629,7 +630,7 @@ describe('in a project the person\'s computers share', () => {
     p.ci = vi.fn(async () => { ownership.away.set(`#${byChecks}`, 'MacBook'); return { state: 'failing' as const, head: 'sha1' } })
     conversations['conv-3'] = base({ turnLive: true, workedMs: 24 * 60 * 60 * 1000 })
     p.interrupt = vi.fn(async () => { ownership.away.set(`#${byStop}`, 'MacBook') })
-    changeSpec(env, byStop, (record, at) => setRule(record, 'budget', { minutes: 1, spendUsd: null }, at))
+    changeSpec(PERSON, env, byStop, (record, at) => setRule(record, 'budget', { minutes: 1, spendUsd: null }, at))
     conversations['conv-4'] = base({ turnsEnded: 0 })
     for (let pass = 0; pass < 3; pass++) await superviseRails(p)
     expect(talks.filter(talk => talk.kind === 'say').map(talk => talk.to)).toEqual(['conv-4', 'conv-4', 'conv-4'].slice(0, talks.filter(talk => talk.kind === 'say').length))

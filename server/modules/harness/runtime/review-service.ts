@@ -19,6 +19,7 @@ import { coreWorkspace, type BuildEnv } from './build-service'
 import { changesBetween, effectiveBase, measureChange } from './change-measure'
 import { HarnessFailure } from './harness-failure'
 import { checkoutExclusions, checkoutsInUse, readStoredVerification } from './spec-workspace'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 const DIFF_FILE_LIMIT = 2 * 1024 * 1024
 
@@ -116,7 +117,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
           tokensIn: answer.usage.inputTokens, tokensOut: answer.usage.outputTokens, tokensCacheRead: answer.usage.cacheReadTokens, tokensCacheCreate: answer.usage.cacheWriteTokens, costUsd: answer.usage.costUsd, costEstimated: answer.usage.costEstimated, ok: parsed !== null && parsed !== undefined })
       } catch { /* the accounts never stop a review */ }
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
-      const change = changeSpec<ReviewRound>(env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
+      const change = changeSpec<ReviewRound>(SPECRAILS, env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
       fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
       env.ownership?.publish()
       return { change, round: change.value!, dropped: parsed.dropped, usage: answer.usage }

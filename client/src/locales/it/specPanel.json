@@ -655,5 +655,87 @@
     "label": "Repository",
     "hint": "Quelli che il suo lavoro modifica: l’agente li individua, Lei li corregge.",
     "none": "Non ancora scelti: non può essere costruita finché non dice quali."
+  },
+  "history": {
+    "heading": "Cronologia",
+    "empty": "Non è cambiato nulla da quando inizia la sua cronologia.",
+    "failed": "Non è stato possibile leggere la cronologia.",
+    "unexplained": "Lo stato attuale della Spec non viene da nessuna di queste modifiche: è stata cambiata fuori da Specrails, con una versione precedente o su un computer la cui cronologia non è arrivata qui.",
+    "older_one": "{{count}} modifica più vecchia non è più conservata.",
+    "older_other": "{{count}} modifiche più vecchie non sono più conservate.",
+    "more": "Modifiche precedenti",
+    "current": "Com’è ora",
+    "forgotten": "Ciò che diceva è stato dimenticato",
+    "here": "su questo computer",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "Com’era quando è iniziata la sua cronologia",
+      "outside": "Modificata fuori da Specrails o con una versione precedente",
+      "merged": "Modifiche di due computer unite",
+      "created": "Creata",
+      "edited": "Modificata",
+      "amended": "Criteri modificati",
+      "saved": "Salvata come Spec",
+      "started": "Costruzione iniziata",
+      "stopped": "Fermata",
+      "delivered": "Consegnata",
+      "reviewed": "Revisionata",
+      "rules": "Regole modificate",
+      "closed": "Chiusa",
+      "discarded": "Scartata",
+      "reopened": "Ripristinata",
+      "trashed": "Eliminata",
+      "restored": "Recuperata",
+      "brought_back": "Ritorno a una versione precedente",
+      "cleared": "Cronologia cancellata"
+    },
+    "who": {
+      "person": "Tu",
+      "agent": "L’agente",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "tramite MCP",
+      "companion": "dal tuo telefono",
+      "order": "ordinato da un altro computer"
+    },
+    "look": "Vedi questa versione",
+    "title": "Versione del {{when}}",
+    "then": "Diceva",
+    "now": "Ora dice",
+    "same": "Dice le stesse cose di ora.",
+    "nothing": "Niente",
+    "way": {
+      "intent": "Tutto l’Intent torna a questa versione, come una tua modifica.",
+      "card": "La Spec torna a questa versione, come una tua modifica.",
+      "amendments": "Tornano solo i criteri, ognuno come una tua modifica. Il lavoro fatto e le sue prove restano come sono.",
+      "new": "Questa versione diventa un nuovo Intent, e questa Spec resta com’è."
+    },
+    "stays": "Ciò che non torna: {{fields}}.",
+    "jira": "Cambia anche la sua issue di Jira: {{fields}}.",
+    "bringBack": "Riportala",
+    "makeNew": "Crea un nuovo Intent",
+    "newInstead": "Creane invece un nuovo Intent",
+    "made": "L’Intent #{{id}} è stato creato con quella versione.",
+    "done": "La Spec è tornata a quella versione.",
+    "forget": {
+      "action": "Dimentica questa versione",
+      "title": "Dimenticare ciò che diceva?",
+      "body": "Ciò che diceva questa versione viene cancellato, anche dove un’altra diceva lo stesso. Resta il fatto che ci fu una modifica, e la Spec resta com’è. Gli altri tuoi computer lo cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Se era una password, cambiala. Non si può annullare."
+    },
+    "clear": {
+      "action": "Cancella la cronologia",
+      "title": "Cancellare tutta la cronologia?",
+      "body": "Vengono cancellate tutte le modifiche e tutte le versioni precedenti di questa Spec. La Spec resta com’è. Gli altri tuoi computer le cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Non si può annullare."
+    },
+    "refused": {
+      "unknown-version": "Ciò che diceva allora non è conservato su questo computer.",
+      "nothing-to-bring-back": "La Spec dice già così.",
+      "no-criteria-then": "Quella versione non aveva criteri, e di una Spec salvata possono tornare solo i criteri. Creane un nuovo Intent.",
+      "changed-since": "La Spec è cambiata da quando hai aperto questa finestra. Guardala di nuovo prima di riportare qualcosa.",
+      "being-built": "È in costruzione, e l’agente non saprebbe della modifica. Ferma prima la costruzione.",
+      "person-only": "Puoi farlo solo tu, dal tuo computer."
+    }
   }
 }

@@ -16,6 +16,7 @@ import { readTrash, trashPathFor, withTrash } from '../../specs/runtime/ticket-t
 import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
 import { SAMPLE_SETTING_KEY } from '../../onboarding/domain'
 import type { LocalName } from '../domain/contract'
+import { moveSpecHistory } from '../../specs/runtime/spec-history'
 
 export interface Renaming { from: LocalName; to: LocalName }
 export interface ProjectRenameDeps {
@@ -60,7 +61,7 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
     withTrash(ticketStorePath, trash => {
       trash.items = Object.fromEntries(Object.entries(trash.items).map(([key, item]) => [String(moved(Number(key))), { ...item, ticket: renumber(item.ticket), orphaned_child_ids: item.orphaned_child_ids.map(moved) }]))
     })
-    mutateStore(ticketStorePath, store => {
+    mutateStore(null, ticketStorePath, store => {
       store.tickets = Object.fromEntries(Object.entries(store.tickets).map(([key, ticket]) => [String(moved(Number(key))), renumber(ticket)]))
     })
     for (const chain of listSpecChains(projectHome)) if (chain.specs.includes(from)) writeSpecChain(projectHome, { ...chain, specs: chain.specs.map(moved) })
@@ -69,6 +70,7 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
       renumberLocalId(db, from, to)
       db.prepare('UPDATE ai_invocations SET ticket_id = ? WHERE ticket_id = ? AND project_id = ?').run(to, from, project().id)
       db.prepare('UPDATE file_provenance SET ticket_id = ? WHERE ticket_id = ?').run(to, from)
+      moveSpecHistory(db, from, to)
     })()
     desktopDb.transaction(() => {
       moveEvents('spec', String(from), String(to))
@@ -141,7 +143,7 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
       const id = numberOf(from)
       stopChecks(id === null ? { chain: from.slice(6) } : { spec: id })
       // The new name is taken before anything else: what the person creates if this is left half-way does not get it.
-      if (id === null) reserveSpecChain(projectHome, to.slice(6)); else mutateStore(ticketStorePath, store => { store.next_id = Math.max(store.next_id || 1, numberOf(to)! + 1) })
+      if (id === null) reserveSpecChain(projectHome, to.slice(6)); else mutateStore(null, ticketStorePath, store => { store.next_id = Math.max(store.next_id || 1, numberOf(to)! + 1) })
       fs.writeFileSync(notes, JSON.stringify({ from, to }), { mode: 0o600 })
       return finish() !== null
     },

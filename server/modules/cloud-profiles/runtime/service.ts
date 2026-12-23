@@ -10,6 +10,7 @@
 import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
 import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
@@ -64,7 +65,7 @@ export interface CloudProfilesDeps {
   equipment: Equipment
   preferences: { read(): JsonObject; write(content: JsonObject): void }
   /** The person changes a criterion of a saved Spec, as an amendment. Throws when the app does not take it. */
-  amend(projectId: string, spec: number, change: CriterionChange): void
+  amend(by: ChangeAuthor, projectId: string, spec: number, change: CriterionChange): void
   /** What stops here when another computer takes it, and what is put in order when this one does. Of a chain, only what changed hands with it: until `taken` answers, `builds` is false for the Specs that were really taken. */
   handover: { lost(projectId: string, item: Buildable, computer: string): void; taken(projectId: string, item: Buildable, computer: string): void }
   missions: MissionHomes
@@ -745,12 +746,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       } finally { settleMissions() }
     }),
 
-    /** The conflict is read when its turn comes: one that was already settled needs nothing more. */
-    resolve: (id: string, keep: 'in-force' | 'other'): Promise<void> => done(async () => {
+    /** The conflict is read when its turn comes: one that was already settled needs nothing more. `by`: the person, and from where they chose. */
+    resolve: (id: string, keep: 'in-force' | 'other', by: ChangeAuthor = PERSON): Promise<void> => done(async () => {
       needIn()
       const conflict = store.conflict(id)
       if (!conflict) return
-      try { await sync.alone(profileOf(conflict.projectId) ?? '', () => conflicts.decide(id, keep)) } catch (error) { throw error instanceof NoPlace ? new CloudError('cannot_choose', error.message) : error }
+      try { await sync.alone(profileOf(conflict.projectId) ?? '', () => conflicts.decide(id, keep, by)) } catch (error) { throw error instanceof NoPlace ? new CloudError('cannot_choose', error.message) : error }
     }),
     takeOver: (projectId: string, item: Buildable): Promise<void> => once(`take ${projectId} ${localOf(item)}`, async () => {
       needIn()

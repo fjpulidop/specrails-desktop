@@ -82,6 +82,7 @@ import type {
   OutboxListRow,
   SpecLogicalState,
 } from './types'
+import { JIRA } from '../modules/specs/domain/spec-history'
 
 const POLL_INTERVAL_MS = 60_000
 const DRAIN_INTERVAL_MS = 10_000
@@ -582,7 +583,7 @@ export class JiraSyncManager {
     })
 
     let updated: Ticket | undefined
-    const promoteStore = mutateStore(file, (s) => {
+    const promoteStore = mutateStore(JIRA, file, (s) => {
       const t = s.tickets[String(localId)]
       if (t) {
         t.source = 'jira'
@@ -1284,7 +1285,7 @@ export class JiraSyncManager {
       const file = resolveTicketStoragePath(this._artifactRoot())
       const ids = new Set(localIds.map(String))
       const now = new Date().toISOString()
-      const store = mutateStore(file, (s) => {
+      const store = mutateStore(JIRA, file, (s) => {
         for (const id of ids) {
           const t = s.tickets[id]
           if (t && (t.status !== status || (rawJiraStatus !== undefined && t.jira_status !== rawJiraStatus))) {

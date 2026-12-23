@@ -31,6 +31,13 @@ The browser client reads it from `GET /api/token`, which answers only the app's
 own pages ([configuration](configuration.md#authentication)). A WebSocket sends it as
 `Authorization: Bearer <token>` or as the subprotocol `desktop-token.<token>`.
 
+The app also calls its own routes: for MCP, a phone or the agent of a mission.
+Those calls carry `X-Specrails-Caller`, which says who is behind them and is
+signed with a key that each process makes and keeps in memory
+([caller.ts](../../server/caller.ts)). Without it the caller is the window; one
+that this process did not sign is refused (`403 wrong_caller`). A client never
+sends it.
+
 `/api/mcp` takes the separate, scoped MCP token (`~/.specrails/mcp.token`), never
 the app token. `/api/host/shutdown` takes a host-only token
 (`X-Specrails-Host-Token`) that the desktop shell passes at start.
@@ -351,6 +358,11 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard, restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
+| GET | `/tickets/:id/history?limit=&after=` | What changed in the Spec, newest first: `changes`, `total`, `older` (not kept any more), `unexplained` (how it is now is of no change listed), `next` |
+| GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `jira`, `expect`, and `refused` when it cannot be done |
+| POST | `/tickets/:id/history/:change/bring-back` | `{ expect, asNew? }`, with the `expect` of the preview: `409 changed-since` when the Spec is not that one any more; also `being-built`, `nothing-to-bring-back`, `404 unknown-version` |
+| POST | `/tickets/:id/history/:change/forget` | Erase what it said then, for good. Only the person at a computer (`person-only`) |
+| DELETE | `/tickets/:id/history` | Erase the whole history, in the same way |
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |

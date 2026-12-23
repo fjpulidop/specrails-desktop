@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { initDb, type DbInstance } from '../../../db'
+import { callerMark } from '../../../caller'
 import { projectHomeDir } from '../../../install-config-path'
 import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import { registerAgentRuntimeSettingsRoutes } from './agent-runtime-settings-router'
@@ -233,8 +234,11 @@ describe('checks written on another computer or a phone', () => {
   })
 
   it('from a phone wait too, whatever they are, and what the person writes here is accepted with it', async () => {
-    const phone = await request(app).put(url).send({ verification: [{ ...run('test'), env: { SERVER: 'https://elsewhere.test' } }], only: ['verification'], fromPhone: true }).expect(200)
+    const phone = await request(app).put(url).set(callerMark({ kind: 'phone', device: 'd1' })).send({ verification: [{ ...run('test'), env: { SERVER: 'https://elsewhere.test' } }], only: ['verification'] }).expect(200)
     expect(phone.body.waiting).toMatchObject({ from: { phone: true }, inUse: { verification: [run('test')] }, commands: [{ line: 'npm test [SERVER=https://elsewhere.test]' }] })
+    expect(loadProjectChecks(project()).verification).toEqual([run('test')])
+    // Neither a phone, nor the agent of a mission, nor another computer accepts them.
+    for (const caller of [{ kind: 'phone', device: 'd1' }, { kind: 'agent', mission: null }, { kind: 'order', device: 'd2' }] as const) await request(app).post(`${url}/accept`).set(callerMark(caller)).send({ id: phone.body.waiting.id }).expect(403)
     expect(loadProjectChecks(project()).verification).toEqual([run('test')])
     expect(broadcast).toHaveBeenCalledTimes(1)
     await request(app).put(url).send({ verification: [run('mine')] }).expect(200)

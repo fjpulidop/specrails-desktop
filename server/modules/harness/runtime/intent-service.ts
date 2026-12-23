@@ -13,6 +13,7 @@ import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRen
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt } from '../domain/intent-reader'
 import type { PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
+import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 export { HarnessFailure } from './harness-failure'
 
@@ -53,9 +54,10 @@ function standing(env: SpecRecordsEnv, record: SpecRecord, extra: Partial<Intent
 
 /**
  * Presents or corrects the Intent of a conversation. The first call opens its card on the
- * board. An agent's wording waits for the person; the person's own is accepted as written.
+ * board. An agent's wording waits for the person; the person's own is accepted as written (`by`).
+ * `author`: who the history says did it.
  */
-export function presentIntent(env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, given: IntentInput, by: SpecActor): IntentStanding & { created: boolean } {
+export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, given: IntentInput, by: SpecActor): IntentStanding & { created: boolean } {
   // The repositories the work changes, named by the agent or the person, become the project's ids (a name it lacks is refused).
   const { repositories: named, ...rest } = given
   const input: IntentInput = named === undefined ? rest : { ...rest, repositoryIds: resolveRepositories(named, env.repositories?.() ?? []) }
@@ -65,13 +67,13 @@ export function presentIntent(env: SpecRecordsEnv, target: { id?: number; conver
     const existing = target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
     if (existing) id = existing.id
     else {
-      id = createIntentCard(env, { ...(input.title ? { title: input.title } : {}), ...(target.conversationId ? { conversationId: target.conversationId } : {}), ...(input.repositoryIds ? { repositoryIds: input.repositoryIds } : {}) }).record.id
+      id = createIntentCard(author, env, { ...(input.title ? { title: input.title } : {}), ...(target.conversationId ? { conversationId: target.conversationId } : {}), ...(input.repositoryIds ? { repositoryIds: input.repositoryIds } : {}) }).record.id
       created = true
     }
   }
   // A card that already existed becomes the Intent of the conversation that takes it up.
   const owner = target.conversationId
-  const change = changeSpec(env, id, (record, at) => { const proposed = proposeIntent(record, input, by, at); return owner && !proposed.conversationId ? { ...proposed, conversationId: owner } : proposed })
+  const change = changeSpec(author, env, id, (record, at) => { const proposed = proposeIntent(record, input, by, at); return owner && !proposed.conversationId ? { ...proposed, conversationId: owner } : proposed })
   return { ...standing(env, change.record, { change }), created }
 }
 
@@ -100,7 +102,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
       note(spent, startedAt, findings !== null && findings !== undefined)
       if (!findings) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
       // The Intent may have been edited while it was being read: what the reader saw is what gets recorded as seen.
-      const change = changeSpec(env, id, (current, at) => current.updatedAt === record.updatedAt ? applyReaderPass(current, findings, hash, at) : current)
+      const change = changeSpec(SPECRAILS, env, id, (current, at) => current.updatedAt === record.updatedAt ? applyReaderPass(current, findings, hash, at) : current)
       return standing(env, change.record, { change, read: true, usage })
     } catch (error) {
       // What a failed call was billed before failing is still spent.
@@ -117,10 +119,10 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
  * The person saves the Intent as a Spec. Whatever was not read yet is read first; a
  * refusal (`SpecRecordError` with code `not-sufficient`) lists exactly what is missing.
  */
-export async function saveIntent(env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding & { saved: true }> {
+export async function saveIntent(author: ChangeAuthor, env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding & { saved: true }> {
   const stillIt = refuseRenumbered(env, { spec: id })
   const checked = await checkIntent(env, id, deps)
   stillIt()
-  const change = changeSpec(env, id, (record, at) => saveSpec(record, at, env.repositories?.()))
+  const change = changeSpec(author, env, id, (record, at) => saveSpec(record, at, env.repositories?.()))
   return { ...standing(env, change.record, { change, read: checked.read, ...(checked.usage ? { usage: checked.usage } : {}) }), saved: true }
 }

@@ -18,6 +18,7 @@ import { createProjectInboxSource } from '../adapters/project-source'
 import { registerInboxRoutes } from '../adapters/http'
 import { listenOnLoopback } from '../../../__fixtures__/loopback-test-server'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 const NOW = Date.parse('2026-12-18T12:00:00.000Z')
 const iso = (offsetMs: number): string => new Date(NOW + offsetMs).toISOString()
@@ -45,14 +46,14 @@ const specItems = () => source({ id: 'p1', name: 'Alpha', db }, true).collect()
 
 /** A saved Spec with two criteria, built in `mode` by `conversationId` (or only saved). */
 function spec(conversationId: string, mode: SpecMode | null = 'alone'): number {
-  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  const id = presentIntent(PERSON, env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
   conversations[conversationId] = {}
   return id
 }
 /** Every criterion proven, the content verified as deliverable and reviewed `rounds` times (the first round finds `findings`). */
 function readyToDeliver(id: number, findings: Array<{ blocking: boolean; text: string }> = [], rounds = 1): void {
-  changeSpec(env, id, (record, at) => {
+  changeSpec(PERSON, env, id, (record, at) => {
     let next = registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Look at it.' }, at)
     for (let round = 0; round < rounds; round++) {
       next = applyReview(next, { kind: round === 0 ? 'full' : 'check', candidateHash: 'hash-1', summary: 'Reviewed.', findings: round === 0 ? findings.map(finding => ({ ...finding, about: 'criterion' as const })) : [] }, at).record
@@ -66,7 +67,7 @@ describe('inbox projection: Specs', () => {
   it('lists a Spec a rule stopped on a rail, with the rule and its reason, and opens the Spec', () => {
     const id = spec('conv-1')
     spec('conv-2')
-    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+    changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
     const items = specItems()
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
@@ -77,9 +78,9 @@ describe('inbox projection: Specs', () => {
 
   it('lists a Spec whose delivery the person took back, and its version moves with each stop', () => {
     const id = spec('conv-1')
-    changeSpec(env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
     expect(specItems()).toEqual([])
-    changeSpec(env, id, (record, at) => undoDelivery(record, 'The pull request was closed.', at))
+    changeSpec(PERSON, env, id, (record, at) => undoDelivery(record, 'The pull request was closed.', at))
     const [first] = specItems()
     expect(first).toMatchObject({ kind: 'stopped', stop: { rule: 'person', reason: 'The pull request was closed.' } })
     expect(first!.version).toBe(`stopped:person:${first!.at}`)
@@ -87,7 +88,7 @@ describe('inbox projection: Specs', () => {
 
   it('lists an amendment the agent asked for with the person present until it is answered', () => {
     const id = spec('conv-1', 'live')
-    const asked = changeSpec(env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment } })
+    const asked = changeSpec(PERSON, env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment } })
     const amendmentId = asked.value!.id
     expect(specItems().filter(item => item.kind === 'amendment')).toEqual([expect.objectContaining({
       id: inboxItemId('p1', 'amendment', `${id}:${amendmentId}`), action: 'open-spec', specId: id, detail: 'Unpaid orders are drafts.', version: `amendment:${amendmentId}`,
@@ -97,7 +98,7 @@ describe('inbox projection: Specs', () => {
 
   it('an amendment made alone applies at once and asks nobody', () => {
     const id = spec('conv-1', 'alone')
-    changeSpec(env, id, (record, at) => amend(record, { change: 'added', text: 'It shows totals.', reason: 'Needed.', by: 'agent' }, 'alone', at).record)
+    changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'added', text: 'It shows totals.', reason: 'Needed.', by: 'agent' }, 'alone', at).record)
     expect(specItems()).toEqual([])
   })
 
@@ -142,8 +143,8 @@ describe('inbox projection: Specs', () => {
 
   it('lists a chain stopped on one of its Specs only when others wait behind it', () => {
     const a = spec('conv-a'), b = spec('conv-b', null), c = spec('conv-c')
-    changeSpec(env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
-    changeSpec(env, c, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(PERSON, env, c, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     writeSpecChain(env.projectHome, { id: 'K2', name: 'Last one stopped', specs: [c], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     const items = specItems()
@@ -155,8 +156,8 @@ describe('inbox projection: Specs', () => {
 describe('inbox projection: what another computer builds', () => {
   it('asks nothing here, and asks again once it is of this one', () => {
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(name => spec(name, 'alone')) as [number, number, number, number], live = spec('live', 'live')
-    for (const id of [a, d]) changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
-    changeSpec(env, live, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
+    for (const id of [a, d]) changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(PERSON, env, live, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     writeSpecChain(env.projectHome, { id: 'K2', name: 'Payments', specs: [c], state: 'held', heldReason: 'The machine has no room for another build.', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     let left = false
@@ -201,15 +202,15 @@ describe('inbox projection: what another computer builds', () => {
       expect(onTower(false).map(item => item.kind)).toEqual(['delivery'])
       expect(onTower(true, id).map(item => item.kind)).toEqual(['abandoned'])
       // Nor of one that was delivered, and changed since.
-      onTower(true); changeSpec(env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40), candidateHash: 'hash-0' }, at))
+      onTower(true); changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40), candidateHash: 'hash-0' }, at))
       expect(onTower(true, id)).toEqual([])
     })
 
     it('says only what a Spec asks when it asks something', () => {
       const id = spec('live', 'live')
-      changeSpec(env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
+      changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
       expect(onTower(true, id).map(item => item.kind)).toEqual(['amendment'])
-      onTower(true); changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+      onTower(true); changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
       expect(onTower(true, id).map(item => item.kind)).not.toContain('abandoned')
     })
 
@@ -221,7 +222,7 @@ describe('inbox projection: what another computer builds', () => {
       // Its Spec is of this computer: that one is built here, and nobody goes on with what is behind it.
       expect(onTower(true, 'K1').map(item => `${item.kind} ${item.subjectId}`)).toEqual(['abandoned K1'])
       // It waits for the checks of a delivery.
-      onTower(true); changeSpec(env, a, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+      onTower(true); changeSpec(PERSON, env, a, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
       const [item, ...others] = onTower(true, a, 'K1')
       expect(others).toEqual([])
       expect(item).toMatchObject({ id: inboxItemId('p1', 'abandoned', 'K1'), kind: 'abandoned', action: 'open-chain', subjectId: 'K1', title: 'Checkout', conversationId: 'conv-plan', specId: a, computer: 'Tower', version: 'abandoned:Tower' })
@@ -237,12 +238,12 @@ describe('inbox projection: what another computer builds', () => {
   it('tells once a chain that waits on a stopped Spec, also when it is held or renamed, and again when another thing stops it', () => {
     const a = spec('a'), b = spec('b', null), chain = { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) }
     const version = () => specItems().find(item => item.kind === 'chain')!.version
-    const stop = (at: string) => changeSpec({ ...env, now: () => at }, a, record => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    const stop = (at: string) => changeSpec(PERSON, { ...env, now: () => at }, a, record => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
     stop(iso(-20_000)); writeSpecChain(env.projectHome, chain as never)
     const first = version()
     writeSpecChain(env.projectHome, { ...chain, name: 'Payments', state: 'held', heldReason: 'Taken over from Tower.', updatedAt: iso(0) } as never)
     expect(version()).toBe(first)
-    changeSpec(env, a, (record, at) => startBuilding(record, 'alone', at, 'a')); stop(iso(-10_000))
+    changeSpec(PERSON, env, a, (record, at) => startBuilding(record, 'alone', at, 'a')); stop(iso(-10_000))
     expect(version()).not.toBe(first)
   })
 })
@@ -357,7 +358,7 @@ describe('inbox projection: spend limits', () => {
   it('names what waits behind a spent limit: the Specs on rails that get nothing new, and the chains waiting on them', () => {
     const a = spec('conv-a'); spec('conv-b'); const stoppedRail = spec('conv-c'), next = spec('conv-n', null)
     spec('conv-live', 'live')
-    changeSpec(env, stoppedRail, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'Used up.' }, at))
+    changeSpec(PERSON, env, stoppedRail, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'Used up.' }, at))
     // A rail whose agent is in a turn is still working, not waiting.
     conversations['conv-b'] = { turnLive: true }
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, next], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)

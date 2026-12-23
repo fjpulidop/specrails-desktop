@@ -11,6 +11,7 @@ import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
 import { refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { changeAuthor } from './caller'
 
 export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath } = deps
@@ -45,7 +46,7 @@ export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
-      const result = restoreTicket(ticketPath(req), Number(ticketId))
+      const result = restoreTicket(changeAuthor(req), ticketPath(req), Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found in recently deleted' }); return
       }

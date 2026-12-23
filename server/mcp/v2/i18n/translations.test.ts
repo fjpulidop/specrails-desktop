@@ -29,6 +29,8 @@ const IDENTICAL_OK: Record<string, readonly string[]> = {
   'integrations.summary.webhooks_list': ['es', 'fr', 'pt'], 'integrations.word.ok': ['es', 'fr', 'de', 'pt', 'it'],
   'system.summary.updates': ['es', 'de', 'pt', 'it'],
   'integrations.summary.git_gh': ['es', 'de', 'pt', 'it'], 'integrations.summary.git_pr': ['es', 'de', 'pt', 'it'],
+  // As the app names them (sources.json).
+  'specs.field.intent': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'], 'specs.field.description': ['fr'], 'specs.field.problem': ['de'], 'specs.field.labels': ['de'], 'specs.field.repositories': ['de'],
   // A machine reference the agent reads back (name, ids, path): no words to translate.
   'missions.reply.workspace_repository': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
 }

@@ -10,6 +10,7 @@ import { presentIntent } from './intent-service'
 import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
 let conversations: Record<string, ConversationFacts>
@@ -18,8 +19,8 @@ const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ tu
 const facts: ConversationFactsReader = id => conversations[id]
 
 function spec(conversationId: string, mode: SpecMode | null = 'alone'): number {
-  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), SAVED); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  const id = presentIntent(PERSON, env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), SAVED); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
   conversations[conversationId] = base()
   return id
 }
@@ -66,7 +67,7 @@ describe('where a rail stands', () => {
 describe('the rails of a project, as rows', () => {
   it('lists every Spec built alone with what it worked and spent, its limits and the last thing the supervisor did', async () => {
     const first = spec('conv-1'), live = spec('conv-live', 'live'), saved = spec('conv-saved', null)
-    changeSpec(env, first, (record, at) => setRule(registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, at), 'budget', { minutes: 30, spendUsd: 5 }, at))
+    changeSpec(PERSON, env, first, (record, at) => setRule(registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, at), 'budget', { minutes: 30, spendUsd: 5 }, at))
     await superviseRails(ports())
     conversations['conv-1'] = base({ turnLive: true, workedMs: 125_000, spentUsd: 1.25 })
     const rows = railRows(env, { facts, delivering: () => false })
@@ -78,7 +79,7 @@ describe('the rails of a project, as rows', () => {
 
   it('does not count as proven what a command that is not accepted here proves, unless another computer has the rail', () => {
     const id = spec('conv-1')
-    changeSpec(env, id, (record, at) => registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
+    changeSpec(PERSON, env, id, (record, at) => registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
     const proven = (commands: BuildEnv['commands'], told?: ToldOfSpec): number => railRows({ ...env, commands, ownership: { ...LOCAL_OWNERSHIP, told: () => told ?? {} } }, { facts, delivering: () => false })[0]!.criteria.proven
     expect(proven(allAccepted)).toBe(1)
     expect(proven(onlyAccepted())).toBe(0)
@@ -89,8 +90,8 @@ describe('the rails of a project, as rows', () => {
     const delivered = spec('conv-done'), working = spec('conv-work'), queued = spec('conv-queue'), stopped = spec('conv-stop')
     const p = ports(2)
     await superviseRails(p)
-    changeSpec(env, delivered, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
-    changeSpec(env, stopped, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+    changeSpec(PERSON, env, delivered, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
     const rows = railRows(env, { facts, delivering: id => id === working })
     expect(rows.map(row => [row.id, row.standing])).toEqual([[stopped, 'stopped'], [working, 'delivering'], [queued, 'queued'], [delivered, 'watching-ci']])
     expect(rows[0]!.stop).toMatchObject({ rule: 'budget', reason: expect.stringContaining('240 minutes') })
