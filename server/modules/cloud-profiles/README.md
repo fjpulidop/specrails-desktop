@@ -8,6 +8,7 @@ computer. A person who signs in (GitHub, only to know who they are) has one or m
 The server ([specrails-cloud](https://github.com/fjpulidop/specrails-cloud), rules for clients in
 its `docs/clients.md`) keeps opaque encrypted records and says who builds what. It cannot read a
 Spec, a name or a setting. Code never goes there: it travels with Git, as always.
+Who trusts whom, and what that does not cover: [cloud profiles: who trusts whom](../../../docs/internals/cloud-profiles-security.md).
 
 Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature-flags.ts) and
 [configuration](../../../docs/internals/configuration.md).
