@@ -220,8 +220,8 @@ describe('the inbox and the overview', () => {
     cloud.view = signedInView({ computers: [], builds })
     expect((await call(client, 'specrails_inbox', { action: 'open', ref: 'inbox:p1:stopped:7' })).envelope.state.hold.reason).toBe(HOLD)
     cloud.view = signedInView({ computers: [], left: [BEA], builds })
-    const LEFT = 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
-    const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
+    const LEFT = 'Tower had it and is not one of the person\'s computers any more: it can only be read until one of them continues it.'
+    const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: it can only be read until one of them continues it.'
     const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It goes on here; what Tower had not published stays there.' }]
     for (const read of [() => call(client, 'specrails_inbox', { action: 'list' }), () => call(client, 'specrails_overview', { action: 'app' })]) {
       const { envelope } = await read(), items = (envelope.data.items ?? envelope.data.needsYou) as Array<Record<string, unknown>>
@@ -298,7 +298,7 @@ describe('a change that meets another computer', () => {
     cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
     refuse('built-elsewhere', ['Tower'])
     expect((await start()).envelope.error).toMatchObject({
-      code: 'conflict', backendCode: 'built-elsewhere', message: 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.',
+      code: 'conflict', backendCode: 'built-elsewhere', message: 'Tower had it and is not one of the person\'s computers any more: it can only be read until one of them continues it.',
       next: [{ args: { ref: 'spec:shop-api/7', options: { op: 'take_over' } }, why: 'Only if the person wants it here.' }, { args: { options: { op: 'list' } } }],
     })
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'launch_chain', chain: 'K1' } })).envelope.error.message).toContain('Tower had the whole chain K1')
