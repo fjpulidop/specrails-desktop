@@ -12,9 +12,9 @@
  * or a restart goes on with the same one. So is whom the person removes.
  */
 import { createHash, randomBytes, randomUUID } from 'crypto'
-import { createKeyPair, createProfileKey, createRecovery as makeRecovery, openProfileKey, openRecovery, pairingCode, profileCipher, recoveryProof, sealProfileKey, type KeyPair, type ProfileCipher } from '../domain/encryption'
+import { createKeyPair, createProfileKey, createRecovery as makeRecovery, enteringLetters, firstKeys, openProfileKeys, openRecovery, profileCipher, recoveryProof, sealProfileKeys, type KeyPair, type ProfileCipher } from '../domain/encryption'
 import { FORMAT, type CloudView } from '../domain/contract'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys } from '../ports'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type DeviceKeys } from '../ports'
 import type { CloudIdentity, IdentityStore } from './identity-file'
 
 export interface SessionDeps {
@@ -235,7 +235,7 @@ export function createCloudSession(deps: SessionDeps) {
       const held = own.profiles[id], sender = sealedBy ? own.trusted[sealedBy] : undefined
       if (!held && (!sealedKey || !sender)) continue
       try {
-        const key = held?.key ?? b64(await openProfileKey(bytes(sealedKey!), { ...ownKeys(own), recipientId: own.device.id }, { publicKey: bytes(sender!) }, id, keyVersion))
+        const key = held?.key ?? b64((await openProfileKeys(bytes(sealedKey!), { ...ownKeys(own), recipientId: own.device.id, kind: 'computer' }, { publicKey: bytes(sender!) }, id, keyVersion)).key)
         opened[id] = { ...held, keyVersion: held?.keyVersion ?? keyVersion, key, name: await (await cipherWith(id, key)).openName(bytes(sealedName)) }
       } catch { warnOnce(held ? `the name of profile ${id} does not open` : `the key of profile ${id} was not sealed by the computer the server says: it is not used`) }
     }
@@ -280,7 +280,7 @@ export function createCloudSession(deps: SessionDeps) {
       const trustsBack = kind === 'recovery' || recipientId === own.device.id || own.compared.includes(recipientId) || known.profiles!.some(({ id }) => !missing.some(gap => gap.profileId === id && gap.recipientId === recipientId))
       if (!trustsBack) return []
       const from = recovery ? { seal: bytes(recovery.seal) } : ownKeys(own)
-      return [sealProfileKey(bytes(held.key), from, { publicKey: bytes(publicKey), recipientId }, profileId, keyVersion).then(
+      return [firstKeys(profileId, bytes(held.key)).then(keys => sealProfileKeys(keys, from, { publicKey: bytes(publicKey), recipientId, kind: 'computer' }, profileId)).then(
         sealed => [{ profileId, recipientId, keyVersion, sealedKey: b64(sealed) }],
         () => { warnOnce(`the key of ${recipientId} is not one: it is given no profile`); return [] },
       )]
@@ -304,7 +304,7 @@ export function createCloudSession(deps: SessionDeps) {
       const pair = pairWith(id), name = pair.join()
       // Slow on purpose: each pair is spelled once. Each half is of one key, but over both: by itself, a key with the letters
       // of a computer that is already in could be looked for during months, and one for any that comes be ready in a table.
-      if (!letters.has(name)) letters.set(name, await pairingCode(bytes(pair[0]), bytes(pair[1]), `${signedIn().account.id} ${pair.join(' ')}`))
+      if (!letters.has(name)) letters.set(name, await enteringLetters({ publicKey: bytes(pair[0]) }, { publicKey: bytes(pair[1]), kind: 'computer' }, signedIn().account.id))
     }))
   }
   /** The person has read the same letters on both screens. `read`: the ones that were on this one. */
@@ -384,10 +384,10 @@ export function createCloudSession(deps: SessionDeps) {
     const own = signedIn(), { publicKey, seal, sealedKey, proof } = own.pendingRecovery!
     // The answer may have been lost the last time.
     if (known.recoveryKey !== publicKey) {
-      const to = { publicKey: bytes(publicKey), recipientId: own.account.id }
+      const to = { publicKey: bytes(publicKey), recipientId: own.account.id, kind: 'computer' } as const
       const send = async (): Promise<void> => {
         const mine = signedIn().profiles, held = (known.profiles ?? []).flatMap(({ id }) => { const profile = mine[id]; return profile ? [{ id, ...profile }] : [] })
-        const envelopes = await Promise.all(held.map(async ({ id, key, keyVersion }) => ({ profileId: id, sealedKey: b64(await sealProfileKey(bytes(key), { seal: bytes(seal) }, to, id, keyVersion)) })))
+        const envelopes = await Promise.all(held.map(async ({ id, key }) => ({ profileId: id, sealedKey: b64(await sealProfileKeys(await firstKeys(id, bytes(key)), { seal: bytes(seal) }, to, id)) })))
         await api.putRecovery({ publicKey, sealedKey, proof, envelopes })
       }
       try {
@@ -411,7 +411,7 @@ export function createCloudSession(deps: SessionDeps) {
 
   function cipherWith(profileId: string, key: string): Promise<ProfileCipher> {
     const name = `${profileId} ${key}`
-    if (!ciphers.has(name)) ciphers.set(name, profileCipher(profileId, bytes(key)))
+    if (!ciphers.has(name)) ciphers.set(name, firstKeys(profileId, bytes(key)).then(keys => profileCipher(profileId, keys)))
     return ciphers.get(name)!
   }
   function profiles(): SessionProfile[] {
@@ -441,6 +441,14 @@ export function createCloudSession(deps: SessionDeps) {
       // While it waits, whose code it is cannot be known: a new computer trusts nobody yet. The person knows if they have it, and it proves itself.
       recovery: { exists: session === 'waiting' ? known.recoveryKey !== null : recoveryExists() },
     }
+  }
+
+  const deviceKeys: DeviceKeys = {
+    self: () => { const own = current(); return own && state() === 'in' ? { id: own.device.id, accountId: own.account.id, ...ownKeys(own) } : null },
+    compared: id => {
+      const own = current(), publicKey = own?.trusted[id]
+      return own && publicKey && id !== own.device.id && own.compared.includes(id) && !own.computers[id]?.removed ? { id, publicKey: bytes(publicKey), kind: 'computer', name: nameOf(id) } : null
+    },
   }
 
   const keys: CloudKeys = {
@@ -489,6 +497,7 @@ export function createCloudSession(deps: SessionDeps) {
 
   return {
     ...keys,
+    ...deviceKeys,
     view,
     /** As of the last `refresh()` that finished with `in`, in the server's order. Before it, empty: that says nothing about what exists. */
     profiles,
@@ -644,7 +653,7 @@ export function createCloudSession(deps: SessionDeps) {
       const own = await openRecovery(code, account.id, bytes(answer.sealedKey)).catch(() => { throw new CloudRefusal(409, 'recovery_damaged') })
       const opened: CloudIdentity['profiles'] = {}
       for (const { profileId, keyVersion, sealedKey } of answer.envelopes) {
-        try { opened[profileId] = { key: b64(await openProfileKey(bytes(sealedKey), own, own, profileId, keyVersion)), keyVersion, name: '' } }
+        try { opened[profileId] = { key: b64((await openProfileKeys(bytes(sealedKey), own, own, profileId, keyVersion)).key), keyVersion, name: '' } }
         catch { warnOnce(`the recovery code does not open the key of profile ${profileId}: it is not used`) }
       }
       known.heldBack = false
@@ -666,7 +675,7 @@ export function createCloudSession(deps: SessionDeps) {
       let id = halfWay(own)
       if (!id) {
         id = randomUUID()
-        const key = createProfileKey(), sealed = await sealProfileKey(key, ownKeys(own), { publicKey: bytes(own.publicKey), recipientId: own.device.id }, id, 1)
+        const key = createProfileKey(), sealed = await sealProfileKeys(await firstKeys(id, key), ownKeys(own), { publicKey: bytes(own.publicKey), recipientId: own.device.id, kind: 'computer' }, id)
         const sealedName = b64(await (await cipherWith(id, b64(key))).sealName(name))
         update({ profiles: { ...signedIn().profiles, [id]: { key: b64(key), keyVersion: 1, name, unanswered: { sealedName, sealedKey: b64(sealed) } } } })
       }

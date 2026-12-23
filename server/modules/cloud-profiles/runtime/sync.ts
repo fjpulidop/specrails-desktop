@@ -110,7 +110,7 @@ export function createCloudSync(deps: SyncDeps) {
 
   async function openRecord(cipher: ProfileCipher, record: Awaited<ReturnType<CloudApi['changes']>>['records'][number]): Promise<Arrived> {
     let sealed: SealedContent
-    try { sealed = readSealed(new TextDecoder().decode(await cipher.open(record.id, record.rev, Buffer.from(record.body, 'base64')))) }
+    try { sealed = readSealed(new TextDecoder().decode(await cipher.open(record.id, record.rev, Buffer.from(record.body, 'base64'), record.keyVersion))) }
     catch { throw wrong('a record does not open') }
     if (typeof sealed?.name !== 'string' || sealed.content === undefined || await cipher.id(sealed.name) !== record.id) throw wrong('a record is not what it says')
     return { name: sealed.name, content: sealed.content, recordId: record.id, rev: record.rev, changedAt: record.changedAt, device: record.device, writes: sealed.writes ?? {} }

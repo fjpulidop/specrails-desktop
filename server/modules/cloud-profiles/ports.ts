@@ -1,5 +1,5 @@
 /** What the sync engine needs from the rest, and nothing more. */
-import type { ProfileCipher } from './domain/encryption'
+import type { DeviceKind, OwnKeys, Peer, ProfileCipher } from './domain/encryption'
 import type { ChangeAuthor } from '../specs/domain/spec-history'
 import type { Buildable } from '../specs/domain/spec-ownership'
 import type { DocumentKind, Json, LocalName } from './domain/contract'
@@ -32,7 +32,7 @@ export interface CloudApi {
    * even if it has gone past it again. Only the last page (`more: false`) has a tag, and it always does. The others say where the
    * profile was, `past`: it goes with the request for the next one, so that all the pages of a reading are of the same past.
    */
-  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
+  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; keyVersion: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
   /**
    * `changedAt`: the one its records have in `changes`, also when the same `changeId` is answered again. In one profile it only grows.
    * On a server that no longer has that `past`, nothing is written: `rewound`.
@@ -61,6 +61,14 @@ export interface CloudKeys {
   trustDocuments(): Array<{ name: string; content: Json }>
   /** One of those documents arrived, sealed by a computer that has the profile's key. */
   learnTrust(name: string, content: Json): void
+}
+
+/** To write to another device of the account, and to know that it was that one who wrote. */
+export interface DeviceKeys {
+  /** This computer. Null while it is not in the account. */
+  self(): (OwnKeys & Peer & { accountId: string }) | null
+  /** Another one, with the key whose letters the person compared here. Null for any other: one that was removed, or that only another computer or the server knows. */
+  compared(id: string): (Peer & { kind: DeviceKind; name: string }) | null
 }
 
 /** The computers of the account, for what says which one of them it is about. */

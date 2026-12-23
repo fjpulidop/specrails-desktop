@@ -1571,7 +1571,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/cloud-profiles/domain
 
 - [contract.ts](../../server/modules/cloud-profiles/domain/contract.ts)
-- [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts)
+- [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts) · [test](../../server/modules/cloud-profiles/domain/encryption.test.ts)
 - [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)

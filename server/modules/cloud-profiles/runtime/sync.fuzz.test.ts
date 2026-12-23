@@ -25,7 +25,7 @@ import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversa
 import { missionDeletedForGood } from './mission-files'
 
 // Spelling the letters is slow on purpose, and here nobody reads them. Ids come from the seed, so that a run can be repeated.
-vi.mock('../domain/encryption', async original => ({ ...await original<object>(), pairingCode: async () => 'AAAA-AAAA' }))
+vi.mock('../domain/encryption', async original => ({ ...await original<object>(), enteringLetters: async () => 'AAAA-AAAA' }))
 const ids = vi.hoisted(() => ({ next: () => Math.trunc(0) }))
 vi.mock('crypto', async original => ({ ...await original<object>(), randomUUID: () => `${ids.next().toString(16).padStart(8, '0')}-0000-4000-8000-${ids.next().toString(16).padStart(12, '0')}` }))
 

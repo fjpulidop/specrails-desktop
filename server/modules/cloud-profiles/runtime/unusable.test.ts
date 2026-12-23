@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { randomBytes } from 'crypto'
 import { PREFERENCES_NAME, documentName, type CloudNotice, type Json, type JsonObject, type LocalName } from '../domain/contract'
-import { profileCipher } from '../domain/encryption'
+import { firstKeys, profileCipher } from '../domain/encryption'
 import { another, chain, settle, spec, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
@@ -23,7 +23,7 @@ function says(project: MemoryProject, local: LocalName, content: Json): void {
 }
 /** Somebody who has the key of the profile, and is no Specrails, writes this in it. */
 async function plant(name: string, content: Json): Promise<void> {
-  const cipher = await profileCipher(atlas.profile, Buffer.from(atlas.pc.identity.read()!.profiles[atlas.profile]!.key, 'base64')), profile = server.data.profiles.get(atlas.profile)!
+  const cipher = await profileCipher(atlas.profile, await firstKeys(atlas.profile, Buffer.from(atlas.pc.identity.read()!.profiles[atlas.profile]!.key, 'base64'))), profile = server.data.profiles.get(atlas.profile)!
   const id = await cipher.id(name), rev = (profile.records.get(id)?.rev ?? 0) + 1, body = Buffer.from(await cipher.seal(id, rev, Buffer.from(JSON.stringify({ name, content })))).toString('base64')
   profile.history.set(++profile.seq, profile.tag = randomBytes(8).toString('hex'))
   profile.records.set(id, { id, rev, seq: profile.seq, body, bytes: body.length, claim: null, device: atlas.pc.identity.read()!.device.id, changedAt: Date.now() })

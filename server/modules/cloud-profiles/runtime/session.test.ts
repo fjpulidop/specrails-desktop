@@ -49,7 +49,7 @@ async function syncTrust(...computers: Computer[]): Promise<void> {
       const id = await (await from.session.cipher(shared.id))!.id('trust')
       for (const { name, content } of from.session.trustDocuments()) {
         const sealed = await (await from.session.cipher(shared.id))!.seal(id, 1, Buffer.from(JSON.stringify(content)))
-        to.session.learnTrust(name, JSON.parse(Buffer.from(await (await to.session.cipher(shared.id))!.open(id, 1, sealed)).toString()))
+        to.session.learnTrust(name, JSON.parse(Buffer.from(await (await to.session.cipher(shared.id))!.open(id, 1, sealed, 1)).toString()))
       }
     }
   }
@@ -407,6 +407,21 @@ describe('a dishonest host', () => {
     expect(mac.session.untrusted()).toEqual([])
   })
 
+  it('gives nobody to write to but a computer whose letters were compared here, and that is still in', async () => {
+    const { mac, pc } = await twoComputers(), [macId, pcId] = [mac, pc].map(each => each.own().device.id) as [string, string]
+    expect(mac.session.self()).toMatchObject({ id: macId, accountId: mac.own().account.id, publicKey: bytes(mac.own().publicKey) })
+    expect(mac.session.compared(pcId)).toEqual({ id: pcId, publicKey: bytes(pc.own().publicKey), kind: 'computer', name: 'PC' })
+    // One that a profile speaks of, itself, or a word that every object answers to.
+    const other = crypto.randomUUID()
+    mac.session.learnTrust(`trust/${other}`, { publicKey: b64((await encryption.createKeyPair()).publicKey) })
+    expect(mac.own().trusted[other]).toBeDefined()
+    expect([other, macId, 'constructor'].map(id => mac.session.compared(id))).toEqual([null, null, null])
+    await mac.session.removeDevice(pcId)
+    expect(mac.session.compared(pcId)).toBeNull()
+    await outcome(pc.session.refresh())
+    expect(pc.session.self()).toBeNull()
+  })
+
   it('that adds a computer of its own is not given the keys, and an approver of its own opens nothing', async () => {
     const { mac, pc, profile } = await twoComputers(), host = await encryption.createKeyPair(), ghost = crypto.randomUUID()
     cloud.data.devices.set(ghost, { ...deviceOf(mac), id: ghost, name: 'ghost', token: null, publicKey: b64(host.publicKey) })
@@ -414,8 +429,8 @@ describe('a dishonest host', () => {
     expect(envelopesOf(profile).has(ghost)).toBe(false)
     expect(doubts(mac)).toEqual([[ghost, 'unknown']])
     // It plants a profile whose key it knows, as if the ghost, or the Mac, had made it.
-    const planted = crypto.randomUUID(), key = encryption.createProfileKey(), cipher = await encryption.profileCipher(planted, key)
-    const sealedKey = b64(await encryption.sealProfileKey(key, host, { publicKey: bytes(pc.own().publicKey), recipientId: pc.own().device.id }, planted, 1))
+    const planted = crypto.randomUUID(), key = encryption.createProfileKey(), keys = await encryption.firstKeys(planted, key), cipher = await encryption.profileCipher(planted, keys)
+    const sealedKey = b64(await encryption.sealProfileKeys(keys, host, { publicKey: bytes(pc.own().publicKey), recipientId: pc.own().device.id, kind: 'computer' }, planted))
     for (const senderId of [ghost, mac.own().device.id]) {
       cloud.data.profiles.set(planted, { ...cloud.data.profiles.get(profile)!, id: planted, createdAt: Date.now() * 2, sealedName: b64(await cipher.sealName('Trap')), records: new Map(), claims: new Map(), batches: new Map(), envelopes: new Map([[pc.own().device.id, { keyVersion: 1, senderId, sealedKey }]]) })
       expect(await pc.session.refresh()).toBe('in')

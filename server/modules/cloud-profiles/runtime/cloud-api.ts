@@ -20,7 +20,7 @@ const Answers = {
   recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, sealedKey: Key })) }),
   profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
   created: z.object({ id: Id }),
-  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
+  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, keyVersion: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
     .refine(page => page.more || page.tag !== null),
   written: z.object({ seq: Count, records: z.array(z.object({ id: z.string(), rev: Count })), changedAt: Time }),
 }
