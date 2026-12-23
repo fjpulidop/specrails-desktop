@@ -65,6 +65,7 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'deliver', accept: true })).toEqual(['POST', '/projects/p1/tickets/7/build/deliver', { byPerson: true, acceptOpenFindings: true, waitMs: undefined }])
     expect(await call({ op: 'review' })).toEqual(['POST', '/projects/p1/tickets/7/build/review', { waitMs: undefined }])
     expect(await call({ op: 'take_back', reason: 'Wrong branch.' })).toEqual(['POST', '/projects/p1/tickets/7/build/take-back', { reason: 'Wrong branch.' }])
+    expect(await call({ op: 'stop' })).toEqual(['POST', '/projects/p1/tickets/7/build/stop-by-person', {}])
     expect(await call({ op: 'state' })).toEqual(['GET', '/projects/p1/tickets/7/build/state', undefined])
     expect(await call({ op: 'discard' })).toEqual(['POST', '/projects/p1/tickets/7/record/discard', {}])
     expect(await call({ op: 'restore' })).toEqual(['POST', '/projects/p1/tickets/7/record/restore', {}])
@@ -268,7 +269,7 @@ describe('specrails_specs(record)', () => {
     }
     await expect(action.handler(agent, { options: { op: 'rule', rule: 'budget' } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
-    for (const op of ['start', 'verify', 'deliver', 'review', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
+    for (const op of ['start', 'verify', 'deliver', 'review', 'stop', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
     await action.handler(agent, { ref: 'spec:proj/7' })
     await action.handler(agent, { ref: 'spec:proj/7', options: { op: 'state' } })

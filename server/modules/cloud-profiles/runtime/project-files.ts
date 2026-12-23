@@ -274,7 +274,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   function ownProgress(id: number): SpecProgress | null | undefined {
     const { computers } = deps, record = recordOf(id), workspace = record && deps.progress && computers?.here() ? readObject(fileOf(id, 'workspace.json')) : undefined
     if (!Array.isArray(workspace?.repositories) || (workspace.left && !computers!.hasTurn?.(id))) return undefined
-    const said = deps.progress!(record as unknown as SpecRecord)
+    const told = deps.progress!(record as unknown as SpecRecord), said = told?.asks && !computers!.carriesOrders?.() ? without(told as unknown as JsonObject, ['asks']) as unknown as SpecProgress : told
     if (!said) return null
     if (computers!.isLeaving?.()) { const rail = readObject(fileOf(id, RAIL)); return leavingSaid(said, record!, !rail || rail.finished === true) }
     return { ...said, ...(said.step ? { step: { ...said.step, text: leaving(id).text(said.step.text, 'text', '') } } : {}) }

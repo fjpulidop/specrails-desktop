@@ -1,7 +1,7 @@
 /** The missions of a computer of the tests: its real database, what its agents are doing, and what its windows were told. */
 import type { DbInstance } from '../../../db'
 import { missionElsewhere } from '../../agents/runtime/mission-home'
-import type { Json, JsonObject, MissionDocument, MissionMessage } from '../domain/contract'
+import type { Json, JsonObject, MissionAsk, MissionDocument, MissionMessage } from '../domain/contract'
 import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { createMissionFiles } from '../runtime/mission-files'
 
@@ -10,6 +10,8 @@ export interface Missions {
   working: Map<string, string>
   /** Whether this computer builds a Spec in that mission. */
   building(id: string): boolean
+  /** What it asks the person. */
+  asks(id: string): MissionAsk[]
   /** By id, what an attached file is called. */
   files: Map<string, string>
   told: Array<{ type: string; conversationId: string }>
@@ -34,9 +36,9 @@ export const SAID_AT = '2026-12-22 10:00:00'
 export function missionsOf(db: DbInstance, now: () => number = Date.now, heard: (news: string) => void = () => {}): Missions {
   const put = (table: string, row: Record<string, string | null>): void => { const names = Object.keys(row); db.prepare(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(name => `@${name}`).join(', ')})`).run(row) }
   const self: Missions = {
-    working: new Map(), building: () => false, files: new Map(), told: [], lost: [], taken: [], late: [],
+    working: new Map(), building: () => false, asks: () => [], files: new Map(), told: [], lost: [], taken: [], late: [],
     source: (projectId, computers, names = SAME_NAMES) => createMissionFiles({
-      db, projectId, computers, names, now, working: id => self.working.get(id) ?? null, building: id => self.building(id), fileName: (_id, attachment) => self.files.get(attachment) ?? null,
+      db, projectId, computers, names, now, working: id => self.working.get(id) ?? null, building: id => self.building(id), asks: id => self.asks(id), fileName: (_id, attachment) => self.files.get(attachment) ?? null,
       broadcast: message => { self.told.push(message) }, lost: (id, computer) => { self.lost.push({ id, computer }); heard(`lost ${id}`) }, taken: id => { self.taken.push(id); heard(`taken ${id}`) }, late: (_id, ids) => { self.late.push(...ids) },
     }),
     open: (id, projectId, change = {}) => put('agent_conversations', { id, title: `Mission ${id}`, provider: 'claude', model: 'opus', pinned_project_id: projectId, created_at: SAID_AT, updated_at: SAID_AT, ...change }),

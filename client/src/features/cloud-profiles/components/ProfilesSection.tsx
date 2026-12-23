@@ -7,6 +7,7 @@ import { ComputersCard, UntrustedComputersCard, WaitingComputersCard } from './C
 import { ConflictsCard } from './ConflictsCard'
 import { EntryCard } from './EntryCard'
 import { NoticesCard } from './NoticesCard'
+import { OrdersCard, OrdersHistoryCard } from './OrdersCard'
 import { ProfileCards } from './ProfileCards'
 import { RecoveryCard, RecoveryCodeDialog } from './RecoveryCard'
 
@@ -24,7 +25,7 @@ export function ProfilesSection() {
       {session === 'waiting' && <EntryCard />}
       {session === 'in' && <><WaitingComputersCard /><UntrustedComputersCard /><ConflictsCard /><NoticesCard /></>}
       <AccountCard onCreateCode={createCode} />
-      {session === 'in' && <><ProfileCards /><ComputersCard /><RecoveryCard creating={busy !== null} onCreate={createCode} /></>}
+      {session === 'in' && <><ProfileCards /><ComputersCard /><OrdersCard /><OrdersHistoryCard /><RecoveryCard creating={busy !== null} onCreate={createCode} /></>}
       {code !== null && <RecoveryCodeDialog code={code} onKept={() => codeKept(code)} />}
     </>
   )

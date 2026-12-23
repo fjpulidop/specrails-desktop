@@ -184,7 +184,7 @@ describe('a Spec another computer builds', () => {
     cloudStore.apply(building(gone))
     render(<SpecPanel projectId="p1" specId={7} />)
     // Nobody has said that it left: it is asked there.
-    expect(await screen.findByTestId('built-elsewhere-note')).toHaveTextContent('This Spec is being built on Office.')
+    expect(await screen.findByTestId('built-elsewhere-note')).toHaveTextContent('This Spec is stopped on Office.')
     expect(screen.queryByTestId('spec-person-tasks')).toBeNull()
 
     act(() => cloudStore.apply(cloudView({ builds: [gone], left: ['office'] })))

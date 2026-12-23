@@ -670,6 +670,8 @@ interface AgentQueuedMessage {
   attachmentIds?: string[]
   deliveryMode?: 'queue' | 'steer'
   position: number
+  /** The other computer, or the phone, the person sent it from. */
+  byOrder?: string
   timestamp: string
 }
 
@@ -683,6 +685,7 @@ interface AgentDequeuedMessage {
   attachmentIds?: string[]
   messageId?: string
   deliveryReceipt?: 'sent' | 'received' | 'read'
+  byOrder?: string
   timestamp: string
 }
 
@@ -698,6 +701,7 @@ interface AgentSteeredMessage {
   contextRefs?: AgentContextRefMessage[]
   attachmentIds?: string[]
   assistantSegment?: { id: string; content: string; created_at: string }
+  byOrder?: string
   timestamp: string
 }
 

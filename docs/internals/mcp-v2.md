@@ -169,6 +169,8 @@ Rules:
 | `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). It sends what its preview named |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
 | `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer the keys of every profile, or move the code that does |
+| `projects(profiles)` compare | write, risky, own yes | With it, each of two computers may be told to take orders from the other |
+| `projects(profiles)` order | write, external, own yes | Another computer does it with nobody asked again there. The dialog says all of it |
 | `projects(profiles)` delete, remove, remove_computer, sign_out with `force`, take_over | destructive, irreversible, own yes | They reach every computer of the person, or stop another one's work |
 | `system(slots release)` | destructive, irreversible | Frees an execution slot or has Core reclaim what dead processes left |
 
@@ -233,7 +235,7 @@ In-app sessions, and clients that announce no name, keep a per-connection key.
 ## Global refs (`core/refs.ts`)
 
 - **Project-scoped:** `<kind>:<projectSlug>/<id>`, for kinds spec, chain, attachment and repository.
-- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, plugin and clone.
+- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, plugin, clone and order.
 - `formatRef` and `parseRef` percent-encode ids outside `[A-Za-z0-9._~:@-]`. A string of any other kind is not a ref.
 - **Project resolution:** exact id, slug, `project:<slug>`, name (case-insensitive), path, then a unique prefix or
   substring. Several matches return `ambiguous` with up to 10 `choices`.
@@ -252,6 +254,7 @@ In-app sessions, and clients that announce no name, keep a per-connection key.
   | `mission:<conversationId>` | the agent conversation id |
   | `inbox:<itemId>` | the inbox item id (`<projectId>:<kind>:<subjectId>`) |
   | `clone:<id>` | a repository clone running in the background |
+  | `order:<id>` | something the person asked of another of their computers |
 
 ## Decision state (`core/decision-state.ts`, `core/decision-sources.ts`, `core/status-map.ts`)
 
@@ -448,6 +451,13 @@ tokens.
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;
   see [Confirmation protocol](#confirmation-protocol).
+- **Asking another computer** (`v2/tools/cloud-orders.ts`): `order` with `options.kind`, `cancel_order` and `orders`. All of
+  them are the person's, and an order goes only on their own yes, the ones that change nothing too: the computer that gets
+  it asks nobody. The dialog has the whole message, each finding that is let through and each change of the criteria. What
+  says that they were looking at what is there (`seen`) is read from what that computer published, never from the
+  arguments, and the order goes only if it is the one that the preview of that same call showed. Which computers may ask
+  this one is only read here (`orders`, `acceptsFrom`): it is changed in the window of this computer. An order that ends
+  wakes a wait on its ref; one that was refused waits for nobody, so it wakes no other.
 - **Words from elsewhere** (`inLine`, `strangerName` in `core/cloud.ts`) go on one line inside a sentence of ours, so
   they cannot pass for the next one. The name of a computer that is not in yet, chosen by whoever has it, is cut at 40
   characters and quoted (`«…»`); both texts of a clash are quoted line by line. A version holds the id of the other
@@ -496,7 +506,7 @@ journal row that needs the person becomes a `notifications/message` (level `noti
 `specrails://status` and the project's board, a mission → `specrails://missions/<id>`) through the session's own
 subscriptions. `McpServerManager` creates one subscription set per session (`registerResourceSubscriptions`, shared
 with the app's own events) and disposes both on session close. A Spec or a chain changing state reaches the journal
-through `core/spec-events.ts`; `wait` follows spec, chain, mission and clone refs.
+through `core/spec-events.ts`; `wait` follows spec, chain, mission, clone and order refs (these through `core/order-events.ts`).
 
 ## Long clones
 

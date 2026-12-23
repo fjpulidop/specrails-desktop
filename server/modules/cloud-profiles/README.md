@@ -40,8 +40,16 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |
 | The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
 | What this computer lacks for the projects of a profile | [runtime/missing.ts](runtime/missing.ts), looked for by [cloud-profiles-equipment.ts](../../cloud-profiles-equipment.ts) |
+| What the person can ask another computer to do: the list, the shape of each one, what says that it is still as it was seen, the reasons of a refusal | [domain/orders.ts](domain/orders.ts) (pure, it runs in a browser too) |
+| Attending to what comes, step by step | [runtime/order-runner.ts](runtime/order-runner.ts) |
+| What goes, its number, its answer and taking it back | [runtime/order-sender.ts](runtime/order-sender.ts) |
+| Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |
+| What of a Spec or a mission can be answered from elsewhere | [runtime/order-asks.ts](runtime/order-asks.ts) |
+| What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
+| When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
+| What each computer says of itself: its version, whom it accepts, what it has open | [runtime/computer-documents.ts](runtime/computer-documents.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
-| `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts) |
+| `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts); what is asked of other computers, [adapters/orders-http.ts](adapters/orders-http.ts) |
 | Who may work on a Spec, as the rest of the app asks it | [spec-ownership.ts](../specs/domain/spec-ownership.ts) (port, in `specs`), given by [runtime/binding.ts](runtime/binding.ts) |
 | Composition | [cloud-profiles-setup.ts](../../cloud-profiles-setup.ts), started in [index.ts](../../index.ts) |
 | Jira, which neither changes nor is told about what another computer builds | [jira-sync-manager.ts](../../jira/jira-sync-manager.ts) |
@@ -288,11 +296,49 @@ there is nothing to merge: the window puts together the ones of every computer.
 - **Sharing a project** sends the history that its Specs already have, also from when it was only on this computer. An earlier version of the app
   keeps these documents as they came, and shows nothing of them.
 
+## Asking another computer
+
+The person can have another of their computers build, stop, answer, deliver or discard a Spec, launch or hold a chain, and write in a
+mission or interrupt it. They do it from the window or, with their own yes each time, through MCP. **No computer obeys
+another one until its person says so on it.**
+
+- **Whom it accepts** is of each computer (`cloud_order_senders`), nobody to begin with, and only its own window changes it
+  (`PUT /computers/:id/orders`, `onlyWindow`): no agent, no MCP client and no order. It asks for letters compared on this very
+  computer. A computer that leaves, or comes back with another key, is not accepted any more. What was sent before the yes is not done,
+  and one that waits its turn is looked at again when it comes: taking the yes back, or the computer out, stops it too.
+- **An order never says how**: a word of a closed list, what it is about, and a hash of what the person had in front (`seen…`).
+  The computer that gets it knows which of its own routes that is, and goes through it as if it were the window, with one difference: the
+  caller is an order (`callerOf`), so whatever is only for the person in front of the screen is refused.
+- **The thirteen steps** are written at the top of [order-runner.ts](runtime/order-runner.ts), and their order matters: nothing is
+  looked at before it opened with a compared key, nothing is asked of the server before everything here agrees, and it is written down that it
+  begins before anything is done. Specrails closed in the middle never does it twice: what had begun and not finished is `unknown`, unless
+  its message is in the mission. One that had not begun is `interrupted`, and nothing was done.
+- **The server is not trusted with any of it.** It carries sealed bodies. One that repeats, reorders, keeps for later, changes whom it is from
+  or for, or answers for a computer, is told by the seal (account, both computers and the id of the order), the number, the times and the
+  ledger. The one thing it decides is who was first between taking an order and taking it back, and when it says that it was taken back nothing is done.
+  Once the other computer has said that it began, only that computer says how it ended: without its word it is `unknown`, never cancelled or refused.
+- **Times.** One lives an hour, and ten minutes when it stops something. What stops waits behind nothing. From one sender,
+  60 an hour and 10 launches.
+- **What begins** is a Spec that is saved or stopped, or a chain that waits. What is under way begins only when it is taken from the computer that asks for it: one
+  that somebody is at here is not begun again (`not_to_start`).
+- **What it would run.** A launch brings the hashes of the commands that were accepted where it was sent, and those are accepted here with it. Anything
+  else that is not accepted here refuses it (`commands`) and names it. The hashes that a phone sends are not looked at.
+- **It is never the person being here.** A message that came by order is marked (`by_order`): it goes to the agent, and it is not the yes that a
+  held-back action asks for, nor does it make a build alone a live one.
+- **`asks`**, beside the progress of a Spec and in the document of a mission, is what can be answered from elsewhere, each with its `seen`. Earlier versions ignore it.
+  An answer to something that is not as it was is refused (`changed`).
+- **Told on both sides.** Each order that was carried out is a notice here that names who sent it, and both computers keep for 90 days what was asked
+  and how it ended (`GET /orders`), never what a message said. What never left this computer says so (`not_sent`): it is not that the other one was not there.
+- **Signing out, or in as somebody else**, ends all of them here: what waited is `interrupted`, and what was sent and not answered is `unknown`. None goes on in another account.
+- **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved. One that waits for an answer looks
+  every 3 s for two minutes, and then every 10 s; once it is done, a few seconds more, until what was done has come.
+- **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.
+
 ## What never travels
 
 Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
 and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin and webhook settings, the
-port, execution slots, the companion's pairing, which commands were accepted here. Names of environment variables do travel, so the other computer can say
+port, execution slots, the companion's pairing, which commands were accepted here (a launch of the person on another computer takes with it the hashes, never the text). Names of environment variables do travel, so the other computer can say
 which one is missing: only their names are ever in `MissingView`.
 
 Of a mission: the files attached to it (only what they are called), the session of its agent and what that
@@ -308,6 +354,7 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 - What a person wrote is in force everywhere, or is in a conflict they can see. Never neither.
 - A key is used only if the person compared its letters, or a trusted computer vouched for it. Being
   on the server's list is worth nothing.
+- Only the person in front of this computer says whom it accepts orders from. What comes by order is carried out at most once.
 - `apply` is synchronous and one record is finished before the next: stopping half-way repeats at
   most one. What is about to be sent is written in `cloud_outbox` first and sent again as it was.
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
@@ -327,7 +374,7 @@ drives several computers at random and says how to repeat a seed. [__fixtures__/
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them
-offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

@@ -22,8 +22,11 @@ export interface CloudApi {
   putEnvelopes(envelopes: Array<{ profileId: string; recipientId: string; keyVersion: number; sealedKey: string }>): Promise<void>
   putRecovery(input: { publicKey: string; sealedKey: string; proof: string; envelopes: Array<{ profileId: string; sealedKey: string }> }): Promise<void>
   useRecovery(proof: string): Promise<{ sealedKey: string; envelopes: Array<{ profileId: string; keyVersion: number; sealedKey: string }> }>
-  /** `tag` goes with `seq`: the same number with another tag is another past, of a server that went back to a copy. */
-  profiles(): Promise<Array<{ id: string; sealedName: string; format: number; keyVersion: number; seq: number; tag: string; role: string; sealedKey: string | null; sealedBy: string | null }>>
+  /**
+   * `tag` goes with `seq`: the same number with another tag is another past, of a server that went back to a copy. `heard`: told the mark
+   * that this computer's mailbox had then, another one each time something arrives in it. Null: nothing ever did. Undefined: this server has none.
+   */
+  profiles(heard?: (mail: string | null | undefined) => void): Promise<Array<{ id: string; sealedName: string; format: number; keyVersion: number; seq: number; tag: string; role: string; sealedKey: string | null; sealedBy: string | null }>>
   createProfile(input: { id: string; sealedName: string; format: number; sealedKey: string }): Promise<void>
   updateProfile(id: string, input: { sealedName?: string; format?: number }): Promise<void>
   deleteProfile(id: string): Promise<void>
@@ -43,7 +46,18 @@ export interface CloudApi {
   /** That epoch, as it was seen in that `past`. Both answer `rewound`, and change nothing, on a server that no longer has it. */
   takeover(profileId: string, id: string, epoch: number, past?: Past): Promise<WireClaim>
   release(profileId: string, id: string, epoch: number, past?: Past): Promise<WireClaim>
+  /** Sent again with the same number and the same content, it is the same one. */
+  sendOrder(input: { id: string; to: string; urgent: boolean; body: string; expiresInMs: number }): Promise<{ state: WireOrderState }>
+  /** All that waits for this computer, always, and what became of its own after `since`. The next page goes on `after` this one, with the same `since`. */
+  orders(since: number, after?: number): Promise<{ waiting: Array<{ id: string; from: string; body: string | null; expiresAt: number }>; sent: Array<{ id: string; to: string; state: WireOrderState; reply: string | null; expiresAt: number }>; since: number; more: boolean }>
+  /** False: whoever sent it took it back, or it is too late. */
+  takeOrder(id: string): Promise<boolean>
+  /** `final`: nothing else will be said of it. `body: null`: it did not open. */
+  answerOrder(id: string, body: string | null, final: boolean): Promise<void>
+  /** False: the other computer had taken it. */
+  cancelOrder(id: string): Promise<boolean>
 }
+export type WireOrderState = 'waiting' | 'taken' | 'answered' | 'cancelled'
 export interface WireClaim { id: string; device: string | null; epoch: number }
 /** The server answered no. `code` is its own word for why (`stale`, `claimed`, `signed_out`, `not_invited`…). */
 export class CloudRefusal extends Error {
@@ -86,6 +100,8 @@ export interface ProjectComputers extends Computers {
   hasTurn?(spec: number): boolean
   /** This computer is about to go: it tells what it did, and that nothing goes on. */
   isLeaving?(): boolean
+  /** The cloud carries what is asked from one computer to another. Without it nothing is told of what can be asked. */
+  carriesOrders?(): boolean
 }
 /** One that this computer does not have, or not yet (`agents/runtime/mission-home.ts`). `coming`: it is being brought here, and what is published already says so. */
 export interface MissionAway { id: string; projectId: string | null; computerId: string; coming: boolean }

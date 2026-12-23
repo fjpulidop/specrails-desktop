@@ -68,6 +68,13 @@ export interface SpecProgress {
   /** A spending limit of that computer is used up. */
   limitSpent?: true
   step?: { number: number; of: number; text: string }
+  asks?: SpecAsks
+}
+/** What that computer lets the person decide from another one. `seen` goes back with the answer: it says what they were looking at, and only that computer knows what it is made of. */
+export interface SpecAsks {
+  build?: string
+  changes?: Array<{ id: string; seen: string }>
+  delivery?: { waits: 'word' | 'findings'; findings?: string[]; seen: string }
 }
 export interface BuildView {
   projectId: string
@@ -95,7 +102,40 @@ export interface MissingView {
   /** Something could not be found out in time. */
   unchecked?: true
 }
-export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string; compared?: true; compare?: string }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[] } }
+export type OrderKind = 'check' | 'spec.start' | 'spec.stop' | 'spec.answer' | 'spec.deliver' | 'spec.discard' | 'chain.launch' | 'chain.hold' | 'mission.send' | 'mission.card' | 'mission.stop'
+/** What a computer has to build something with, as it says it itself. `usual`: what it would build with if nothing is said. */
+export interface OrderCheck {
+  app: string
+  item: 'free' | 'here' | 'elsewhere' | 'missing'
+  missing: { tools: Array<{ id: string; name: string; why: string }>; variables: string[]; repositories: string[]; unchecked?: true }
+  agents: Array<{ id: string; name: string; usual?: true; models: Array<{ id: string; name: string; usual?: true }>; efforts: string[] }>
+  places: { total: number; taken: number }
+}
+/** What was asked between this computer and another one, or a phone. `kind` null: this version does not know what it was. `item`: `spec/15`, `chain/K1`, `mission/<id>`. */
+export interface OrderView {
+  id: string
+  direction: 'in' | 'out'
+  computer: { id: string; name: string }
+  kind: OrderKind | null
+  projectId: string | null
+  item: string | null
+  title: string
+  at: string
+  expiresAt: string
+  state: 'sending' | 'waiting' | 'running' | 'done' | 'refused' | 'failed' | 'unknown' | 'expired' | 'cancelled'
+  code?: string
+  detail?: string
+  comes?: ComesWithMission[]
+  check?: OrderCheck
+}
+/** `ready`: the cloud carries them. `from`: the computers and phones this one accepts them from. `sent`: the ones that went from here and go on, or ended a moment ago, newest first. */
+export interface OrdersView { ready: boolean; from: string[]; sent: OrderView[] }
+export interface Engine { provider: string; model?: string; effort?: string }
+/** What the person asks. What this computer finds out by itself (what was seen of what begins, which commands are accepted) is not here. */
+export interface OrderRequest { to: string; projectId: string; kind: OrderKind; item: string; seen?: string; engine?: Engine; change?: string; accept?: boolean; acceptFindings?: string[]; text?: string; card?: string; answer?: number | 'dismiss' }
+/** A question of the agent of a mission that another computer has. `dismiss`: it can be left without choosing any. */
+export interface MissionAsk { card: string; options: string[]; dismiss?: true; seen: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
 /** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). `travels_more`: missions and spending did not travel when the projects were shared. `unusable`: what `computer` (empty when nobody knows which) wrote in these is not valid, and is not used here. */
@@ -109,7 +149,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
   | { code: 'travels_more' }
-  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string })
+  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string }
+  | { code: 'order'; computer: string; phone?: true; kind: OrderKind; about: string; title: string })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */
@@ -130,6 +171,7 @@ export interface CloudView {
   active: string
   /** The projects in a profile. One that is not listed is only on this computer. */
   projects: CloudProjectView[]
+  orders: OrdersView
   /** Until the person closes it. */
   opening: OpeningView | null
   builds: BuildView[]
@@ -141,3 +183,4 @@ export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'refused'
   | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles'
   | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'
+  | 'not_compared' | 'not_yet' | 'nothing_asked' | 'too_many_orders'

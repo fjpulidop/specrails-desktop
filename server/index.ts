@@ -43,7 +43,7 @@ import { createDesktopRouter } from './desktop-router'
 import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
-import { setDetectedProvidersSupplier } from './provider-selection'
+import { isProviderUsable, setDetectedProvidersSupplier } from './provider-selection'
 import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
@@ -1051,15 +1051,16 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     start: async (projectId, env, chain, record) => {
       const context = registry.getContext(projectId)
       if (!context) throw new Error('The project is not loaded.')
-      // Who builds it: the agent the person chose, else the one of the mission that planned the chain, else the project's.
-      const engine = chainEngineOf(env, chain)
+      // Who builds it: the agent the person chose, else the one of the mission that planned the chain, else the project's. The
+      // project's too when that agent is not on this computer: it may have been chosen on another one.
+      const wanted = chainEngineOf(env, chain), engine = wanted && isProviderUsable(wanted.provider) ? wanted : undefined
       const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
-        openConversation: (spec, engine) => {
+        openConversation: (spec) => {
           const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
           agentChatManager.notifyConversationCreated(conversation.id)
           return conversation.id

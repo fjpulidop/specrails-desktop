@@ -1,0 +1,50 @@
+/**
+ * What each computer says of itself in every profile, for whoever shows it to the person: its version, from whom it accepts orders and
+ * which projects of the profile it has open. Nobody is let do anything because of it: each computer decides that by itself.
+ */
+import type { Json } from '../domain/contract'
+import type { CloudStore } from './store'
+
+export interface ComputerSays {
+  /** The version of Specrails. */
+  app: string
+  /** The computers and phones it accepts orders from, by their id. */
+  accepts: string[]
+  /** By their id in the cloud. */
+  projects: string[]
+}
+export interface ComputerDocumentsDeps {
+  store: CloudStore
+  here(): string | null
+  /** This computer, also under the identity it had before signing in again. */
+  isOurs(id: string): boolean
+  version(): string
+  accepts(): string[]
+  /** The cloud of today does not carry orders: until it does, nothing is said. */
+  isWanted(): boolean
+  isLeaving(): boolean
+}
+const nameOf = (id: string): string => `computer/${id}`
+export const isComputerDocument = (name: string): boolean => name.startsWith('computer/')
+
+export type ComputerDocuments = ReturnType<typeof createComputerDocuments>
+export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving }: ComputerDocumentsDeps) {
+  const says = (profileId: string): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort() })
+  /** What it said last, in whichever profile, and what it has open in all of them. */
+  function of(id: string): ComputerSays | null {
+    const said = store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }).sort((a, b) => b.at - a.at)
+    return said.length ? { app: said[0]!.app, accepts: said[0]!.accepts, projects: said.flatMap(({ projects }) => projects) } : null
+  }
+  return {
+    /** What this computer writes in a profile: of itself, and that who it was before is no more. */
+    own(profileId: string): Array<{ name: string; content: Json }> {
+      const id = here(), leaving = isLeaving()
+      if (!id || !isWanted()) return []
+      const over = store.documents(profileId, 'computer/').filter(({ name, content }) => content !== null && isOurs(name.slice('computer/'.length)) && (leaving || name !== nameOf(id)))
+      return [...(leaving ? [] : [{ name: nameOf(id), content: says(profileId) as unknown as Json }]), ...over.map(({ name }) => ({ name, content: null }))]
+    },
+    of,
+    /** Null: it has never said it, as one that has a Specrails from before this. */
+    versionOf: (id: string): string | null => of(id)?.app ?? null,
+  }
+}

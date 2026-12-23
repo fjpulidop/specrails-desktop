@@ -18,6 +18,7 @@ import type { AgentChatCore } from './useAgentChatCore'
 /** Hard cap on retained activity entries per turn — the modal is a preview
  *  surface, not an archive; unbounded pushes would leak on very long turns. */
 const MAX_ACTIVITY_ENTRIES = 200
+const sentFrom = ({ byOrder }: WsAgentMsg): Pick<AgentMessage, 'by_order'> => (byOrder ? { by_order: byOrder } : {})
 
 export function useAgentWsEvents(core: AgentChatCore, opts: {
   handlerId: string
@@ -267,7 +268,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
           // The calls so far led to the persisted segment; later ones stay live.
           liveStore.anchorTools(msg.assistantSegment.id, liveStore.get(convId)?.liveTools ?? [])
         }
-        rows.push(withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() }))
+        rows.push(withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', ...sentFrom(msg), context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() }))
         appendTranscript(rows)
         // Settling input delivery (including an unconfirmed native write) does
         // not end the turn. Only the persisted assistant segment resets.
@@ -297,6 +298,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
               ...(msg.messageId ? { delivery_status: 'delivered' as const } : {}),
               ...(receipt ? { delivery_receipt: receipt } : {}),
               ...((msg as { surface?: unknown }).surface === 'mcp' ? { surface: 'mcp' as const } : {}),
+              ...sentFrom(msg),
               created_at: msg.timestamp ?? new Date().toISOString(),
             }),
           ])

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { _resetAgentCapabilitiesForTest, mintAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from '../../../modules/missions/runtime/person-messages'
-import { createAgentConversation } from '../../../modules/agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation } from '../../../modules/agents/runtime/agent-store'
 import { createHarness, type Harness } from '../__fixtures__/harness'
 import { V2_TOOLS } from '../tools'
 import { ConfirmationLedger } from './confirm'
@@ -155,6 +155,9 @@ describe('in-app agent: live or alone', () => {
     message({ at: later, input: { at: T0 - 5_000 } })
     message({ at: later, input: { at: later, status: 'cancelled' } })
     message({ at: later, input: { at: later, status: 'interrupted' } })
+    // The person, but in front of another computer of theirs, or of their phone: nobody showed them there what is asked here.
+    addAgentMessage(h.db, { conversationId: conversation, role: 'user', content: 'Yes, erase it.', byOrder: 'pc' })
+    h.db.prepare('UPDATE agent_messages SET created_at = ? WHERE by_order IS NOT NULL').run(at(later))
     // The person, but in another conversation.
     const other = createAgentConversation(h.db).id
     message({ at: later }, other)

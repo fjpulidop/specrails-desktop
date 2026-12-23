@@ -305,7 +305,9 @@
     "travelsMore": "The missions of the projects you share, with everything said in them, and how much each computer spends per day now reach your other computers too. Until now they stayed on this one. A project you stop sharing here keeps its own to itself from then on.",
     "unusable": "Some of what is saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
     "unusableBy": "Some of what {{computer}} saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
-    "andMore": "{{names}} and {{more}} more"
+    "andMore": "{{names}} and {{more}} more",
+    "order": "Asked from {{computer}}: {{what}}.",
+    "orderPhone": "Asked from your phone {{computer}}: {{what}}."
   },
   "elsewhere": {
     "mark": "Being built on {{computer}}",
@@ -314,6 +316,7 @@
     "seen": "Last seen {{when}}",
     "waitsForYou": "Waiting for you on {{computer}}",
     "noteSpec": "This Spec is being built on {{computer}}. You can read it here; to change it, go there or continue on this computer.",
+    "noteSpecStopped": "This Spec is stopped on {{computer}}. You can read it here; to change it, go there or continue on this computer.",
     "noteChain": "The chain {{chain}} is being built on {{computer}}. You can read it here; to change it, go there or continue on this computer.",
     "noteSpecLeft": "{{computer}} was building this Spec and is no longer one of your computers. You can read it here; to change it, continue on this computer.",
     "noteChainLeft": "{{computer}} was building the chain {{chain}} and is no longer one of your computers. You can read it here; to change it, continue on this computer.",
@@ -353,6 +356,141 @@
     "comesChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}).",
     "confirmMemory": "Here the agent starts from the messages, not from its exact memory.",
     "confirmFiles": "Changes that are not committed stay on that computer."
+  },
+  "orders": {
+    "title": "Orders from your other computers",
+    "body": "A computer you turn on here can make this one work: build and stop Specs, answer what they ask, deliver them, launch chains and write in missions. All of them start turned off.",
+    "notYet": "The cloud does not carry orders between computers yet. Until it does, each computer only does what you ask on it.",
+    "nobody": "There is no other computer in your account.",
+    "accept": "Accept orders from {{computer}}",
+    "on": "This computer does what you ask from there.",
+    "off": "This computer does nothing you ask from there.",
+    "needsLetters": "First compare the letters of both computers.",
+    "acceptTitle": "Accept orders from {{computer}}?",
+    "acceptBody": "Whoever uses {{computer}} will be able to build, stop, answer, deliver and discard Specs on this computer, to launch and hold its chains, and to write to the agents of its missions. The agents of this computer do the work, and it counts in its spending.",
+    "acceptCommands": "A launch from there also accepts here the commands of the project that you had accepted there.",
+    "acceptNever": "From there nothing can be merged, and no setting, rule or limit can be changed.",
+    "acceptConfirm": "Accept its orders",
+    "compare": {
+      "action": "Compare letters…",
+      "title": "Compare the letters with {{computer}}",
+      "body": "On {{computer}}, open Settings > Profiles and choose to compare letters with this computer. Both have to show the same ones.",
+      "differ": "If they are not the same, do not go on: someone could be getting in the middle. Remove {{computer}} from your computers.",
+      "compared": "Letters compared on this computer"
+    },
+    "history": {
+      "title": "What was asked between computers",
+      "body": "Of the last 90 days. What a message said is not kept.",
+      "empty": "Nothing has been asked yet.",
+      "more": "Show older ones",
+      "to": "To {{computer}}",
+      "from": "From {{computer}}"
+    },
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel: {{what}}",
+    "when": "{{when}}, {{state}}",
+    "something": "Something this version does not know",
+    "kind": {
+      "check": "See what is missing to build {{item}}",
+      "spec": {
+        "start": "Build {{item}}",
+        "stop": "Stop {{item}}",
+        "answer": "Answer a proposed change of {{item}}",
+        "deliver": "Deliver {{item}}",
+        "discard": "Discard {{item}}"
+      },
+      "chain": {
+        "launch": "Launch the chain {{item}}",
+        "hold": "Hold the chain {{item}}"
+      },
+      "mission": {
+        "send": "Write in the mission {{item}}",
+        "card": "Answer a question of the mission {{item}}",
+        "stop": "Interrupt the agent of the mission {{item}}"
+      }
+    },
+    "state": {
+      "sending": "Not sent yet: it goes when there is a connection",
+      "waiting": "Waiting for {{computer}}, until {{time}}",
+      "running": "{{computer}} is on it",
+      "runningHere": "This computer is on it",
+      "done": "Done",
+      "refused": "Not done",
+      "failed": "It failed",
+      "unknown": "It is not known how it ended: look at it before asking again",
+      "expired": "{{computer}} was not there",
+      "notSent": "It could not be sent, so nothing was asked",
+      "cancelled": "Cancelled"
+    },
+    "why": {
+      "not_opened": "The computer that received it could not open it: compare the letters of both computers on that one.",
+      "bad_order": "The computer that received it did not understand it. The two may have different versions of Specrails.",
+      "clock": "The clocks of the two computers do not agree. Check the time on both.",
+      "expired": "It arrived too late.",
+      "out_of_order": "Something you asked later had been done before it arrived.",
+      "not_accepted": "The computer that received it does not accept orders from the one that sent it. That is turned on there, in Settings > Profiles.",
+      "too_many": "Too many things had been asked in the last hour.",
+      "project_closed": "That project is not open on the computer that received it.",
+      "not_there": "The computer that received it does not have it yet.",
+      "elsewhere": "Another computer has it.",
+      "interrupted": "Specrails was closed there before it began. Nothing was done.",
+      "changed": "It was no longer as you had seen it. Look at it again, and ask once more if you still want it.",
+      "not_to_start": "Only a Spec that is saved or stopped can begin there, or a chain that is waiting.",
+      "more_comes": "It comes with its whole chain. Launch the chain instead.",
+      "commands": "It would run commands that nobody has accepted on the computer that received it. Accept them there.",
+      "agent": "The agent is not installed there, or is signed out.",
+      "repository": "One of its repositories is not on the computer that received it.",
+      "fetch": "Its repository could not be brought up to date there.",
+      "base_branch": "The branch it starts from is not in the remote repository.",
+      "findings": "The review found something else that blocks it.",
+      "only_there": "That leaves Specrails, so it is answered only on the computer that has it.",
+      "built_alone": "It is building a Spec with nobody present. Stop the Spec instead.",
+      "limit": "A spending limit of that computer is used up.",
+      "other": "It was refused there."
+    },
+    "byOrder": "Sent from {{computer}}",
+    "there": {
+      "ask": "From here you can ask {{computer}}",
+      "howToAllow": "To answer from here, accept on {{computer}} the orders of this computer, in Settings > Profiles.",
+      "stop": "Stop it there…",
+      "stopTitle": "Stop building it on {{computer}}?",
+      "stopBody": "Its agent is interrupted. What it did stays there, and it can go on from it later.",
+      "again": "Build it again there…",
+      "launch": "Launch it there",
+      "hold": "Hold it there",
+      "interrupt": "Interrupt its agent",
+      "message": "Message for its agent on {{computer}}",
+      "send": "Send to {{computer}}",
+      "asks": "Its agent asks you",
+      "dismissCard": "None of these"
+    },
+    "where": {
+      "title": "Where",
+      "here": "This computer",
+      "now": "On now",
+      "notCompared": "First compare the letters of both computers, in Settings > Profiles.",
+      "older": "It has not said whether it accepts orders. It may have an older version of Specrails.",
+      "notAccepting": "It does not accept orders from this computer. That is turned on there, in Settings > Profiles.",
+      "noProject": "It does not have this project open.",
+      "asking": "Asking {{computer}} what it has…",
+      "noAnswer": "{{computer}} has not answered. If you launch it, it starts when that computer is back, within the next hour.",
+      "again": "Ask again",
+      "nothingMissing": "It has everything this project needs.",
+      "lacks": "Missing there: {{names}}.",
+      "unchecked": "Some checks did not finish there in time, so something else may be missing.",
+      "places": "Specs it builds with nobody present: {{taken}} of {{total}}.",
+      "full": "It is building all it can at once: this one waits its turn there.",
+      "item": {
+        "missing": "It has not reached that computer yet.",
+        "here": "That computer has it already."
+      },
+      "noAgent": "No agent can work there now. Install one or sign in to it on that computer.",
+      "agent": "Agent",
+      "alone": "There it is built with nobody present, and it counts in that computer's spending.",
+      "begun": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays on it. There it continues from the last thing that was uploaded.",
+      "begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed.",
+      "confirm": "Launch on {{computer}}"
+    }
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -421,6 +559,10 @@
     "numbers_taken": "Some Specs under way use numbers that another computer already used. Finish or close them, and try again.",
     "cannot_choose": "That text no longer has a place to go back to. You can copy it and close the change.",
     "opening": "Another profile is being opened on this computer. Try again when it ends.",
-    "spec": "This Spec does not accept that change now."
+    "spec": "This Spec does not accept that change now.",
+    "not_compared": "First compare the letters of both computers, in Settings > Profiles.",
+    "not_yet": "The cloud does not carry orders between computers yet.",
+    "nothing_asked": "It has changed since you looked at it. Look again, and ask once more if you still want it.",
+    "too_many_orders": "Too many things are already waiting for that computer. Cancel one, or wait until it is back."
   }
 }

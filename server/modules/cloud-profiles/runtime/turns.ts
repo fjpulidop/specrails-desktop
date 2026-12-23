@@ -410,8 +410,9 @@ export function createTurns(deps: TurnsDeps) {
     /**
      * The person takes what another computer was building, or what nobody has. A Spec of a chain that the same computer has comes
      * with the whole chain, so that is what has to be asked for: named alone, that was not known, and nothing is taken.
+     * `expected`: the computer that had it for whoever asks from far away. With another one, nothing is taken.
      */
-    takeOver(projectId: string, item: Buildable): Promise<void> {
+    takeOver(projectId: string, item: Buildable, expected?: string): Promise<void> {
       const linked = store.projectOf(projectId)
       if (!linked) throw new OwnershipError('cloud-not-ready', 'This project is only on this computer.')
       const project = { ...linked, projectId }, { profileId } = project, local = localOf(item)
@@ -422,6 +423,7 @@ export function createTurns(deps: TurnsDeps) {
           const all = documents.underWay(source, project).map(one => one.local), name = chainOf(source, local), isWhole = !!name && all.includes(name) && (store.claim(profileId, recordId(project, name) ?? '')?.deviceId ?? null) === (claim?.deviceId ?? null)
           return { under: all.includes(local), chain: isWhole ? { id: name.replace('chain/', ''), name: contentOf(source, project, name)?.name ?? '', title: contentOf(source, project, local)?.record?.title ?? '' } : null }
         })
+        if (expected !== undefined && from !== null && from !== expected) throw new OwnershipError('built-elsewhere', `${nameOf(from)} has it now.`, [nameOf(from)])
         // What is this computer's already is not taken from anybody.
         if (chain && 'spec' in item && (from || !isTaken)) throw new MoreComes([{ spec: item.spec, title: chain.title, chain: { id: chain.id, name: chain.name } }], from ? nameOf(from) : '')
         if (!id || (!from && (isTaken || !under))) throw new OwnershipError('cloud-not-ready', 'No other computer is building it.')

@@ -6,9 +6,11 @@ import request from 'supertest'
 
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
 import { createAgentConversation } from '../../agents/runtime/agent-store'
+import { callerMark } from '../../../caller'
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
-import { enqueueAgentInput } from './agent-input-store'
+import { deliverAgentInput, enqueueAgentInput, getAgentInput } from './agent-input-store'
+import { personWroteSince } from './person-messages'
 
 let db: DbInstance
 let manager: AgentChatManager
@@ -27,10 +29,10 @@ afterEach(async () => {
   db.close()
 })
 
-function app() {
+function app(onPersonMessage?: (id: string) => void) {
   const server = express()
   server.use(express.json())
-  server.use('/api/agent', createAgentChatRouter({ manager, desktopDb: db }))
+  server.use('/api/agent', createAgentChatRouter({ manager, desktopDb: db, onPersonMessage }))
   return server
 }
 
@@ -92,5 +94,38 @@ describe('send', () => {
     const res = await request(app()).post(`/api/agent/conversations/${conversation.id}/send`).send({ text: 'stop that', deliveryMode: 'interrupt' })
     expect(res.status).toBe(202)
     expect(send).toHaveBeenCalledWith(conversation.id, 'stop that', expect.objectContaining({ deliveryMode: 'steer', interrupt: true }))
+  })
+
+  it('keeps who sent what came from another computer: nobody is here for it, and it is no yes to what is asked here', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), present = vi.fn(), send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
+    const say = (body: object, mark: Record<string, string> = {}) => request(app(present)).post(`/api/agent/conversations/${conversation.id}/send`).set(mark).send(body)
+    expect((await say({ text: 'Go on', queueId: 'q-1' }, callerMark({ kind: 'order', device: 'pc' }))).status).toBe(202)
+    expect(send).toHaveBeenLastCalledWith(conversation.id, 'Go on', expect.objectContaining({ byOrder: 'pc' }))
+    // A build that goes on alone stays alone.
+    expect(present).not.toHaveBeenCalled()
+    // Only the mark says it: what the body says of itself counts for nothing.
+    await say({ text: 'Another', queueId: 'q-2', byOrder: 'pc' })
+    expect(send.mock.calls.at(-1)![2]).not.toHaveProperty('byOrder')
+    expect(present).toHaveBeenCalledWith(conversation.id)
+    // Through the queue it keeps the name, up to the message of the mission.
+    const before = Date.now() - 60_000
+    enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-3', text: 'Yes, delete it', options: { byOrder: 'pc' } })
+    expect(getAgentInput(db, conversation.id, 'q-3')?.options.byOrder).toBe('pc')
+    expect(deliverAgentInput(db, conversation.id, 'q-3')).toMatchObject({ content: 'Yes, delete it', by_order: 'pc' })
+    expect(personWroteSince(db, conversation.id, before)).toBe(false)
+    // The same words said here, seconds later, are not a repeat of those: they are the person's own.
+    expect((await say({ text: 'Yes, delete it', queueId: 'q-4' })).body).not.toHaveProperty('duplicate')
+    enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-4', text: 'Yes, delete it' })
+    deliverAgentInput(db, conversation.id, 'q-4')
+    expect(personWroteSince(db, conversation.id, before)).toBe(true)
+  })
+
+  it('cuts only the turn when what waits behind it has to go on', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), abort = vi.spyOn(manager, 'abort').mockReturnValue(true)
+    const stop = (body?: object) => request(app()).post(`/api/agent/conversations/${conversation.id}/abort`).send(body)
+    expect((await stop({ keepQueue: true })).status).toBe(200)
+    expect(abort).toHaveBeenLastCalledWith(conversation.id, { keepQueue: true })
+    await stop()
+    expect(abort).toHaveBeenLastCalledWith(conversation.id, { keepQueue: false })
   })
 })

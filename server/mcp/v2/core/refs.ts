@@ -26,6 +26,8 @@ export const REF_KINDS = {
   inbox: 'global',
   plugin: 'global',
   clone: 'global',
+  /** Something asked of another computer of the person. */
+  order: 'global',
 } as const
 
 export type RefKind = keyof typeof REF_KINDS

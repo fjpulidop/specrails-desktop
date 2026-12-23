@@ -606,6 +606,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           deliveryStatus={m.delivery_status}
           deliveryReceipt={m.delivery_receipt}
           viaMcp={m.surface === 'mcp'}
+          sentFrom={m.by_order}
           conversationId={m.conversation_id}
           attachments={(m.attachment_ids ?? []).map((id) => attachmentById.get(id)).filter((att): att is AgentAttachment => !!att)}
           remoteFiles={m.remote_files}
