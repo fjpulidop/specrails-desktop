@@ -17,8 +17,8 @@ const realHome = process.env.SPECRAILS_REGISTRY_HOME
 let scratch: string, server: FakeCloud, ana: Computer, bea: Computer, all: Computer[], cloudId: string
 
 const said = (checks: ProjectChecks): string[] => [...checks.verification, ...(checks.setup ?? [])].map(({ command, args }) => [command, ...args].join(' '))
-function computer(name: string): Computer {
-  const real = disk(scratch, name), on = testComputer(name, server)
+function computer(name: string, repositories?: Parameters<typeof disk>[2]): Computer {
+  const real = disk(scratch, name, repositories), on = testComputer(name, server)
   putIn(on, 'shop', real)
   // What is not given a home finds it in the environment, and here there are several.
   const here = <T>(work: () => T): T => { process.env.SPECRAILS_REGISTRY_HOME = real.home; return work() }
@@ -88,6 +88,19 @@ describe('the checks of a project', () => {
     ana.disk.repositories = ana.disk.repositories.map(repository => ({ ...repository, integrationBranch: 'develop' })); await everybody()
     expect(bea.disk.repositories[0]).toMatchObject({ integrationBranch: 'develop' })
     expect([bea.commands.waiting()?.id, bea.runs()]).toEqual([id, ['npm test']])
+  })
+
+  it('that a phone wrote go on waiting too, with the values that only this computer knows, also when it has not every repository', async () => {
+    const eva = computer('eva', [{ name: 'shop', remote: 'github.com/acme/shop' }]); await comesIn(eva)
+    const [shop, api] = ana.disk.repositories
+    process.env.SPECRAILS_REGISTRY_HOME = ana.disk.home
+    ana.commands.change(() => ({ verification: [{ repositoryId: shop!.id, command: 'npm', args: ['test'], env: { TARGET: 'ana' } }, { repositoryId: api!.id, command: 'make', args: ['check'] }] }), next => next.verification); await everybody()
+    process.env.SPECRAILS_REGISTRY_HOME = eva.disk.home
+    eva.commands.offer({ verification: eva.commands.published().verification.map(check => ({ ...check, env: { TARGET: 'phone' } })) }, { phone: true }); await everybody()
+    ana.disk.repositories = ana.disk.repositories.map(repository => ({ ...repository, integrationBranch: 'develop' })); await everybody()
+    expect(eva.disk.repositories[0]).toMatchObject({ integrationBranch: 'develop' })
+    expect(eva.commands.waiting()).toMatchObject({ from: { phone: true }, checks: { verification: [{ env: { TARGET: 'phone' } }] } })
+    expect([eva.runs(), ana.shows()]).toEqual([['npm test'], ['npm test', 'make check']])
   })
 
   it('that are written here while others wait are the ones that count, everywhere', async () => {

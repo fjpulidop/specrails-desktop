@@ -13,7 +13,7 @@ import { hasAdapter } from '../../../providers/registry'
 import { normalizeAgentInstructions } from '../../agent-instructions'
 import { createFileAgentInstructionsStore } from '../../agent-instructions/adapters/file-store'
 import { commandHash, type RunnableCommand } from '../../accepted-commands/domain/command-hash'
-import { WAITING_CHECKS_KEY, type ProjectCommands } from '../../accepted-commands/runtime/project-commands'
+import { CHECK_LISTS, WAITING_CHECKS_KEY, type CheckList, type ProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import { agentRuntimeConfigPath, validateProjectChecks, type ProjectChecks } from '../../agent-runtime/runtime/agent-runtime-settings'
 import { readProjectCaps, writeProjectCap, type ProjectCapKey } from '../../execution/adapters/budget-storage'
 import { createProjectSettingsService, type ProjectSettings } from '../../project-settings'
@@ -54,8 +54,6 @@ export function ifThere<T>(read: () => T): T | undefined {
 }
 
 const KEPT_KEY = 'cloud.kept_settings'
-const LISTS = ['verification', 'setup'] as const
-type CheckList = (typeof LISTS)[number]
 /** `commands`: those this computer cannot run (a repository it does not have), with their place in the list. `names`: variables a command needs whose value is only on another computer. */
 interface Kept extends Partial<Record<ConfigurationKind, KeptValue[]>> { commands?: Array<{ list: CheckList; at: number; value: Json }>; names?: Array<{ list: CheckList; at: number; command: JsonObject; names: string[] }> }
 
@@ -151,7 +149,7 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
   const counterpart = <T extends { list: CheckList; at: number }>(command: JsonObject, list: CheckList, at: number, others: readonly T[], of: (other: T) => JsonObject): T | undefined =>
     others.find(other => command.key !== undefined && of(other).key === command.key) ?? others.find(other => sameContent(says(of(other)), says(command)))
       ?? others.find(other => other.list === list && other.at === at && of(other).repositoryId === command.repositoryId && of(other).command === command.command)
-  const placed = (checks: ProjectChecks): Placed[] => LISTS.flatMap(list => (checks[list] ?? []).map((command, at) => ({ list, at, command: { ...command }, shared: outgoing({ ...command }) })))
+  const placed = (checks: ProjectChecks): Placed[] => CHECK_LISTS.flatMap(list => (checks[list] ?? []).map((command, at) => ({ list, at, command: { ...command }, shared: outgoing({ ...command }) })))
   /**
    * The last ones that anybody wrote, also when they are still to be accepted here: the other computers are told those, or
    * this one would put its own back everywhere. Undefined when the file cannot be read: what it says is not known, which is not that it says nothing.
@@ -160,7 +158,7 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
   function readChecks(known: Json | undefined): JsonObject {
     const here = checksHere(), { commands = [], names = [] } = kept()
     if (!here) return part(known, 'checks')
-    return filled(Object.fromEntries(LISTS.map(list => {
+    return filled(Object.fromEntries(CHECK_LISTS.map(list => {
       const all: Json[] = here.filter(item => item.list === list).map(({ at, command, shared }) => outgoing(command, counterpart(shared, list, at, names, item => item.command)?.names))
       for (const { at, value } of commands.filter(item => item.list === list).sort((a, b) => a.at - b.at)) all.splice(at, 0, value)
       return [list, all]
@@ -178,12 +176,13 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
   }
   /** `from`: the computer that wrote them. They are used at once when all of their commands are accepted here, and wait for the person otherwise. */
   function applyChecks(wanted: JsonObject, from: string | undefined): string[] {
-    // The ones that wait may have values that only this computer knows.
-    if (deps.commands.waiting() && !kept().commands?.length && sameContent(filled(Object.fromEntries(LISTS.map(list => [list, wanted[list] ?? []]))), readChecks(undefined))) return []
+    // The ones that wait may have values that only this computer knows. A command kept for want of its repository may have it now.
+    const mayRunNow = kept().commands?.some(({ value }) => deps.localOf(String(own(value, 'repositoryId'))) !== undefined)
+    if (deps.commands.waiting() && !mayRunNow && sameContent(filled(Object.fromEntries(CHECK_LISTS.map(list => [list, wanted[list] ?? []]))), readChecks(undefined))) return []
     let here: Placed[]
     try { here = placed(deps.commands.inUse()) } catch { return [] }
     const came: Record<string, string> = {}, next: Record<CheckList, Command[]> = { verification: [], setup: [] }, commands: NonNullable<Kept['commands']> = [], names: NonNullable<Kept['names']> = []
-    for (const list of LISTS) for (const [at, value] of (Array.isArray(wanted[list]) ? wanted[list] : []).entries()) {
+    for (const list of CHECK_LISTS) for (const [at, value] of (Array.isArray(wanted[list]) ? wanted[list] : []).entries()) {
       const before = isObject(value) ? counterpart(value, list, at, here, item => item.shared) : undefined, command = incoming(value, before)
       try { if (!command) refuse(); validateProjectChecks({ ...next, [list]: [...next[list], command] }) } catch { commands.push({ list, at, value }); continue }
       const missing = ((value as JsonObject).env as string[] | undefined ?? []).filter(name => !Object.hasOwn(command!.env ?? {}, name))

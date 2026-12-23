@@ -63,6 +63,8 @@ export function createProjectCommands({ db, project, projectHome }: ProjectComma
       write(SINCE_KEY, new Date().toISOString())
     })()
     isKnown = true
+    // Closed between writing the ones that were accepted and forgetting that they waited, they would wait with nothing in them to accept.
+    useWaiting()
   }
   const has = (hash: string): boolean => db.prepare('SELECT 1 FROM accepted_commands WHERE hash = ?').get(hash) !== undefined
   const isAccepted = (command: RunnableCommand): boolean => { ready(); return has(commandHash(command)) }
@@ -90,9 +92,10 @@ export function createProjectCommands({ db, project, projectHome }: ProjectComma
   }
 
   return {
-    ready, isAccepted, inUse, waiting,
+    ready, isAccepted, inUse,
+    waiting(): WaitingChecks | undefined { ready(); return waiting() },
     /** What the person sees and edits, and what the other computers are told. */
-    published: (): ProjectChecks => waiting()?.checks ?? inUse(),
+    published(): ProjectChecks { ready(); return waiting()?.checks ?? inUse() },
     /** Written, or seen and accepted, on this computer. True: the checks in use are others now. */
     accept(hashes: Iterable<string>): boolean { ready(); return db.transaction(() => { add(hashes); return useWaiting() })() },
     /** What of the checks waits for the person. */

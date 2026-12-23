@@ -94,6 +94,13 @@ describe('checks written on another computer', () => {
     expect([commands.accept([shared]), loadProjectChecks(project).verification[0]!.command]).toEqual([true, '/Users/bea/bin/run'])
   })
 
+  it('do not wait any more when the app was closed with them already in use', () => {
+    commands.offer(list(check('lint')), { computer: 'Studio' }); const { checks } = commands.waiting()!
+    // What was accepted is in the file, and the database did not get to know.
+    saveProjectChecks(project, checks)
+    expect([again().waiting(), running(), db.prepare("SELECT 1 FROM queue_state WHERE key = 'commands.waiting_checks'").get()]).toEqual([undefined, ['lint'], undefined])
+  })
+
   it('stop waiting when the ones in use come back', () => {
     commands.offer(list(check('lint')), { computer: 'Studio' })
     expect([commands.offer(list(check('test')), { computer: 'Studio' }), commands.waiting(), running()]).toEqual([true, undefined, ['test']])
