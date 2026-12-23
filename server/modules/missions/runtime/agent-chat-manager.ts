@@ -2723,12 +2723,17 @@ export class AgentChatManager {
   /** Aborts the active turn for a conversation, if any. Stop means stop: any
    *  queued messages are discarded too (broadcast so the client drops chips),
    *  and the settling turn is marked aborted so the stale-session auto-heal
-   *  can never resurrect the stopped prompt as a fresh spawn. */
-  /** `keepQueue`: only the turn is cut, and what waits behind it goes on. */
+   *  can never resurrect the stopped prompt as a fresh spawn.
+   *  `keepQueue`: only the turn is cut, and what waits behind it goes on. */
   abort(conversationId: string, { keepQueue = false } = {}): boolean {
     if (this._disposed) return false
     // Stop also ends a wait for the network (its held messages went with the queue).
     if (!keepQueue) { this._clearQueue(conversationId); this._cancelNetworkWait(conversationId, 'stop') }
+    else if (this._networkWaits.has(conversationId)) {
+      // The turn that waits for the network is the one that is cut: what waits behind it begins now, and is not cut with it.
+      this._cancelNetworkWait(conversationId, 'person')
+      if (!this._isAgentTurnLive(conversationId)) return true
+    }
     const desktopTurn = this._desktopBusy(conversationId)
     if (desktopTurn) this._abortedTurns.add(conversationId)
     this._summaryAborts.get(conversationId)?.abort()

@@ -513,6 +513,20 @@ describe('mission input delivery', () => {
       expect(listNetworkWaits(db)).toEqual([])
     })
 
+    it('when only the turn is stopped, the one that waits does not come back, and what was written after it goes on', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      manager.setNetworkProbe(async () => 'down')
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'count the files', { queueId: 'q-first' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.sendMessage(conversation.id, 'and the folders', { queueId: 'q-second' })
+      host.failWith = null
+      manager.abort(conversation.id, { keepQueue: true })
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      await waitFor(() => getAgentInput(db, conversation.id, 'q-second')?.status !== 'pending' && !manager.isBusy(conversation.id))
+      expect(getAgentInput(db, conversation.id, 'q-second')?.status).toBe('delivered')
+    })
+
     it('every mission retries once when the network is back; a second loss is the person\'s', async () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: UNREACHABLE, failure: network }
