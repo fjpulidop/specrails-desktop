@@ -143,7 +143,7 @@ export function createCloudSync(deps: SyncDeps) {
     }
     // Each record is finished before the next one, so that stopping here repeats at most the one it was on.
     documents.expect(profileId, records)
-    for (const record of inOrderOfNeed(records)) receive(profileId, record, records, rewound)
+    for (const record of inOrderOfNeed(records, documents.takesAPlace)) receive(profileId, record, records, rewound)
     store.transaction(() => {
       store.saveProfile({ id: profileId, position: profile.position, format: feed.format })
       store.setSeq(profileId, feed.seq, feed.tag)
@@ -227,8 +227,16 @@ export function createCloudSync(deps: SyncDeps) {
     const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? size(name, stored.content, stored.writes) : 0)
     type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
     let full = false
+    /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
+    const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
+    const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
+      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }
+      return (specs ?? []).map(id => documentName(place!.cloudProjectId, `spec/${id}`)).filter(spec => unknownThere.has(spec) && !store.recordOf(profileId, spec)?.rev)
+    }
     /** What a batch is refused for is of some of it: it is sent by halves until it is known of which. */
-    const send = async (batch: Ready[]): Promise<boolean> => {
+    const send = async (asked: Ready[]): Promise<boolean> => {
+      const going = new Set(asked.map(({ name }) => name)), batch = asked.filter(document => waitsFor(document).every(name => going.has(name)))
+      if (!batch.length) return true
       if (full && batch.length === 1 && growth(batch[0]!) > 0) { trouble(profileId).set(batch[0]!.name, { code: 'full', detail: labelOf(batch[0]!.name) }); return true }
       const epochs: Record<string, number> = {}
       for (const { claim } of batch) if (claim && holders.isFirm(profileId, claim)) epochs[claim] = store.claim(profileId, claim)!.epoch
@@ -240,8 +248,8 @@ export function createCloudSync(deps: SyncDeps) {
         trouble(profileId).set(batch[0]!.name, answer.code === 'profile_full' ? { code: 'full', detail: labelOf(batch[0]!.name) } : { code: 'server', detail: `${labelOf(batch[0]!.name)}: ${answer.code}` })
         return true
       }
-      // What makes the profile smaller, or grow less, fits first.
-      const sorted = answer.code === 'profile_full' ? [...batch].sort((a, b) => growth(a) - growth(b)) : batch, half = Math.ceil(sorted.length / 2)
+      // What makes the profile smaller, or grow less, fits first, and a chain goes after the Specs it waits for.
+      const sorted = answer.code === 'profile_full' ? [...batch].sort((a, b) => Number(waitsFor(a).length > 0) - Number(waitsFor(b).length > 0) || growth(a) - growth(b)) : batch, half = Math.ceil(sorted.length / 2)
       return await send(sorted.slice(0, half)) && await send(sorted.slice(half))
     }
     let batch: Ready[] = [], bytes = 0

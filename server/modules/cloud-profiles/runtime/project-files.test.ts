@@ -661,6 +661,30 @@ describe('through the whole engine', () => {
   })
 })
 
+describe('a number that the server gave twice, after it was restored', () => {
+  // Bea's Specs 3 and 4 were lost there, and Ana made hers with the same numbers.
+  const LOST: Array<[string, (a: Computer, b: Computer) => void, Record<string, string[]>]> = [
+    ['a Spec both had', a => { a.ticket(1, { prerequisites: [3] }); a.ticket(2, { parent_epic_id: 3 }) }, { 'Spec 1': ['Of Ana 3'], 'Spec 2': ['Of Ana 3'] }],
+    ['one that Bea had changed too', (a, b) => { a.ticket(1, { prerequisites: [4] }); b.ticket(1, { description: 'Edited by Bea' }) }, { 'Spec 1': ['Of Ana 4'] }],
+    ['another new one', a => { a.ticket(3, { title: 'Of Ana 3', created_at: LATER, prerequisites: [4] }) }, { 'Of Ana 3': ['Of Ana 4'] }],
+    ['one of Bea', (_, b) => { b.ticket(3, { title: 'Of Bea 3', prerequisites: [4] }) }, { 'Of Bea 3': ['Of Bea 4'] }],
+  ]
+  it.each(LOST)('%s goes on needing the Spec it needed', async (_, change, needs) => {
+    const server = startFakeCloud(), a = computer('ana'), b = computer('bea'), ana = testComputer('Ana', server), bea = testComputer('Bea', server)
+    const settle = async (): Promise<void> => { for (let time = 0; time < 4; time++) for (const on of [ana, bea]) await on.cloud.sync() }
+    const needed = (on: Computer): Record<string, string[]> => { const { tickets } = readStore(on.tickets); return Object.fromEntries(Object.values(tickets).map(({ title, prerequisites, parent_epic_id: epic }): [string, string[]] => [title, [...prerequisites, ...(epic ? [epic] : [])].map(id => tickets[id]?.title ?? `#${id}`)]).filter(([, all]) => all.length)) }
+    a.ticket(1); a.ticket(2); putIn(ana, 'shop', a); putIn(bea, 'shop', b)
+    await ana.signIn()
+    const cloudId = await ana.cloud.share('shop', await ana.cloud.createProfile('Work'))
+    await bea.signIn(); await letIn(ana, bea); await bea.cloud.open(cloudId, { projectId: 'shop' }); await settle()
+    const copy = structuredClone(server.data)
+    for (const id of [3, 4]) { a.ticket(id, { title: `Of Ana ${id}`, created_at: LATER }); b.ticket(id, { title: `Of Bea ${id}` }) }
+    change(a, b); await bea.cloud.sync()
+    Object.assign(server.data, copy); await ana.cloud.sync(); await settle()
+    expect([needed(a), needed(b), Object.keys(readStore(a.tickets).tickets)]).toEqual([needs, needs, ['1', '2', '3', '4', '5', '6']])
+  })
+})
+
 describe('what is under way', () => {
   it('is each chain that moves with every Spec it has left, and what is started by itself, and says whether its checkout is here', () => {
     const a = computer('ana'), b = computer('bea'); workedIn(a)

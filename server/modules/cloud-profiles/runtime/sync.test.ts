@@ -310,6 +310,18 @@ describe('one failure is of one thing', () => {
     server.fetch = real; await settle(mac, pc)
     expect([title(onMac, 15), title(onPc, 15), told(mac), told(pc), status(mac).pending]).toEqual(['Two', 'Two', [], [], 0])
   })
+  it.each(['is too large', 'does not fit in the profile'])('a chain waits for a Spec of its own that %s: its number may be of another one there', async how => {
+    const { onMac, onPc } = atlas, large = how === 'is too large', body = spec(18, 'Of the Mac') as unknown as { card: JsonObject; record: JsonObject }
+    if (!large) server.limits.profileRecords = server.data.profiles.get(atlas.profile)!.records.size
+    onMac.set('spec/18', { ...body, card: { ...body.card, description: large ? 'x'.repeat(LIMITS.recordBytes) : '' } } as unknown as Json)
+    moveChain(onMac, 'K1', { specs: [16, 17, 18] }); await settle(mac, pc)
+    expect([(onPc.documents.get('chain/K1') as { specs?: unknown }).specs, status(mac)]).toMatchObject([[16, 17], { state: 'attention', pending: 2, problem: { code: large ? 'too_large' : 'full', detail: 'atlas #18' } }])
+    server.limits.profileRecords = FAKE_LIMITS.profileRecords
+    onPc.set('spec/18', spec(18, 'Of the PC')); await settle(pc, mac)
+    if (large) onMac.set('spec/19', spec(19, 'Of the Mac'))
+    mac.clock += 86_400_000; await settle(mac, pc)
+    expect([differences(onMac, onPc), [18, 19].map(id => title(onPc, id)), (onPc.documents.get('chain/K1') as { specs?: unknown }).specs, status(mac)]).toMatchObject([[], ['Of the PC', 'Of the Mac'], [16, 17, 19], { state: 'synced', pending: 0 }])
+  })
   it('what does not fit is told, the rest goes, and it is tried again after a while, whatever the clock says', async () => {
     const { onMac, onPc } = atlas
     server.limits.profileRecords = server.data.profiles.get(atlas.profile)!.records.size
@@ -629,6 +641,17 @@ describe('nothing disappears, and nothing is twice', () => {
     expect(mac.cloud.view().conflicts).toMatchObject([{ inForce: 'cloud', kept: [16, 17, 18], other: [16, 17, 19] }])
     expect(await code(mac.cloud.resolve(mac.cloud.view().conflicts[0]!.id, 'other'))).toBe('ok'); await settle(mac, pc)
     expect([differences(onMac, onPc), (onPc.documents.get('chain/K1') as { specs?: unknown }).specs]).toEqual([[], [16, 17, 19]])
+  })
+  it('a Spec does not go away because another computer left its number in another past', async () => {
+    const { onMac, onPc } = atlas, neither = structuredClone(server.data)
+    onPc.set('spec/18', spec(18, 'Of the PC')); await pc.cloud.sync()
+    const first = structuredClone(server.data)
+    // The one of the PC takes 19 there, and the server goes back to when it was 18.
+    goBackTo(neither); onMac.set('spec/18', spec(18, 'Of the Mac')); await mac.cloud.sync(); await pc.cloud.sync()
+    goBackTo(first); onMac.set('spec/19', spec(19, 'Made later')); await mac.cloud.sync()
+    // Its 19 is left, which is a deletion, before the PC has heard of the new one.
+    goBackTo(first); await pc.cloud.sync(); await settle(mac, pc)
+    expect([differences(onMac, onPc), [18, 19, 20, 21, 22].map(id => title(onMac, id)).filter(Boolean).sort(), mac.cloud.view().conflicts]).toEqual([[], ['Made later', 'Of the Mac', 'Of the PC'], []])
   })
   it('what got another number while the project could not be read here is one thing', async () => {
     const { onMac, onPc, cloudId } = atlas, { computer: mini, project: onMini } = await another('Mini', server, mac, cloudId), copy = structuredClone(server.data)

@@ -15,7 +15,7 @@ export type OpenProject = StoredProject & { projectId: string }
 /** A document as its record brings it. */
 export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes }
 /** What is about to enter, all of it at once. */
-export interface Coming { name: string; content: Json }
+export interface Coming { name: string; content: Json; rev: number; changedAt: number }
 /** What a document should be in the cloud, and what is known of it there. */
 export interface Desired { name: string; content: Json; stored: StoredDocument | undefined }
 
@@ -51,8 +51,8 @@ const createdAt = (content: Json): unknown => { const { card, createdAt: at } = 
 export const isAnother = (mine: Json, content: Json): boolean => content === null || createdAt(mine) !== createdAt(content)
 /** The same thing under two names: somebody had to give it another one. */
 const isTwin = (mine: Json, content: Json): boolean => { const called = (side: Json): unknown => { const { card, name } = (side ?? {}) as { card?: JsonObject; name?: Json }; return card ? card.title : name }; return !isAnother(mine, content) && called(mine) === called(content) }
-/** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. */
-export const inOrderOfNeed = <T extends { name: string }>(documents: T[]): T[] => { const rank = ({ name }: T): number => name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(name) ? 2 : 1; return [...documents].sort((a, b) => rank(a) - rank(b)) }
+/** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. */
+export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
 
 export type CloudDocuments = ReturnType<typeof createDocuments>
 export function createDocuments(deps: DocumentsDeps) {
@@ -137,6 +137,8 @@ export function createDocuments(deps: DocumentsDeps) {
       misplaced.set(project.id, new Set(source.names().filter(local => itemOf(local) !== null && isMisplaced(local))))
     })
   }
+  /** What enters has the number of something else of here. A deletion does not take it: what was there may be coming under another one. */
+  const takesAPlace = ({ name, content }: Coming): boolean => { const place = parseDocumentName(name); return content !== null && !!place && !!misplaced.get(place.cloudProjectId)?.has(place.local) }
   /** The number or the chain id is of something else in the cloud: this computer's takes the next free one. */
   function makeRoom(source: ProjectFiles, project: OpenProject, local: LocalName, coming: readonly Coming[]): void {
     const [kind, key] = local.split('/') as ['spec' | 'chain', string], { profileId } = project
@@ -145,10 +147,12 @@ export function createDocuments(deps: DocumentsDeps) {
     const to: LocalName = `${kind}/${kind === 'chain' ? 'K' : ''}${Math.max(0, ...used.map(number)) + 1}`
     // A chain that came from the cloud means what the cloud has under that number. When that was this one, until the server went back
     // and somebody used the number again, it goes with it; when this one was only waiting for a number, the renaming must not take it along.
+    // Nor what has entered just before this one: whoever wrote it had the new one there (a Spec that needs another, both new).
     const naming = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)) : [], before = store.document(profileId, documentName(project.id, local)), mine = source.readOne(local, () => undefined)
     const wasThere = !!before && mine !== undefined && !isAnother(mine, before.content)
-    if (wasThere) for (const { name } of naming) followers.get(profileId)?.add(name)
-    const asItCame = wasThere ? [] : naming.map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content))
+    const follows = ({ name, rev, changedAt }: StoredDocument): boolean => wasThere && !coming.some(other => other.name === name && other.rev === rev && other.changedAt === changedAt)
+    for (const document of naming) if (follows(document)) followers.get(profileId)?.add(document.name)
+    const asItCame = naming.filter(document => !follows(document)).map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content))
     if (!source.rename(local, to)) throw new Error(`${shortName(local)} could not be given another number`)
     for (const other of asItCame) if (!sameContent(orNull(source.readOne(other.local, known(project))), other.content)) source.write(other.local, other.content)
     noteRenamed(project, local, to)
@@ -185,7 +189,8 @@ export function createDocuments(deps: DocumentsDeps) {
   function put(source: ProjectFiles, project: OpenProject, document: { name: string; recordId: string; content: Json }, ground: Json | undefined, coming: readonly Coming[], diverged: boolean): boolean {
     const { name, content } = document, { local, kind } = parseDocumentName(name)!, item = itemOf(local)
     let mine = source.readOne(local, known(project))
-    if (item && mine !== undefined && (content !== null || (orNull(ground) === null && !diverged)) && isAnother(mine, content) && (ground === undefined || diverged || !sameContent(mine, ground))) {
+    // A deletion written in another past says that the number was left there, not that this one was seen and deleted. What is under way goes on as it is, below.
+    if (item && mine !== undefined && (content !== null || (orNull(ground) === null && (!diverged || source.canRename(local)))) && isAnother(mine, content) && (ground === undefined || diverged || !sameContent(mine, ground))) {
       if (!source.canRename(local)) { trouble(project.profileId).set(name, { code: 'number', detail: labelOf(name) }); return false }
       makeRoom(source, project, local, coming)
       mine = ground = undefined
@@ -346,5 +351,5 @@ export function createDocuments(deps: DocumentsDeps) {
 
   const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
 
-  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, wentWithItsSpec, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }

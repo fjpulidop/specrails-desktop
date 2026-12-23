@@ -64,6 +64,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   and the person is told. A number is never given twice. A copy that was apart for a while is known
   by its creation date. One that is under way here keeps its number until it ends, and waits: the
   problem `number` says which.
+  A chain waits for the Specs of its own that the cloud has never had, as one that does not fit: until they are
+  there, somebody else may use their numbers.
 - **Turns.** Each Spec and each chain has its own, and nothing else covers it. Building takes it before
   anything starts, and needs a connection for it; launching a chain takes the chain's and that of each
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can
@@ -96,9 +98,11 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   after the copy. Each write, take-over and release says which past it was decided on, so one decided before
   the server went back is refused by the server itself (`rewound`), read again and decided again.
   Two things may still need the person after it. A Spec can end up twice, under two numbers, on every
-  computer: when the server goes back more than once and a computer publishes it again under a newer
-  number, because it does not have the project open, cannot read it, or has something under way with
-  the old one. Nothing is merged by itself, and the person deletes the one that is not needed. And a
+  computer: when its title was changed on one before it heard of the new number, or when the server goes
+  back more than once and a computer publishes it again under a newer number, because it does not have the
+  project open, cannot read it, or has something under way with the old one. After more than one, a deleted
+  Spec can also come back under another number: the deletion of who did not know the one here is not followed.
+  Nothing is merged by itself, and the person deletes the one that is not needed. And a
   chain that two computers changed on their own, with different Specs under the same number, is told
   as a conflict.
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
