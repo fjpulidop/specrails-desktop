@@ -12,6 +12,8 @@ export interface TestPhone {
   id: string
   /** The ones it shows for a computer that could let it in. */
   letters(computerId: string): Promise<string>
+  /** The person compared on it the letters of a computer that is in, or came in later. */
+  compared(computerId: string, publicKey: string): void
   /** What it was given of a profile, by a computer whose letters were compared. Null: nothing. */
   keys(profileId: string, computerId: string): Promise<ProfileKeys | null>
   /** Everything in a profile, as it reads it. */
@@ -34,6 +36,7 @@ export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): 
   const self: TestPhone = {
     id: given.device.id,
     letters: async computerId => enteringLetters({ publicKey: await keyOf(computerId) }, { publicKey: own.publicKey, kind: 'phone' }, given.account.id),
+    compared: (id, publicKey) => { seen.set(id, publicKey) },
     async keys(profileId, computerId) {
       const listed = (await api.profiles()).find(({ id }) => id === profileId)
       return listed?.sealedKey ? openProfileKeys(bytes(listed.sealedKey), { ...own, recipientId: given.device.id, kind: 'phone' }, { publicKey: await keyOf(computerId) }, profileId, listed.keyVersion) : null

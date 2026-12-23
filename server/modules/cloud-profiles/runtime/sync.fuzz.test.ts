@@ -8,7 +8,7 @@
  *
  * The server learns to change the keys at some moment. From then on computers are removed, keys change, and the server puts
  * in the place of a Spec something that does not open, or something made up by one that is out, with the keys that it had:
- * nobody ever takes it.
+ * nobody ever takes it. Phones are let in: each one that is in at the end reads everything, and none is ever told how to seal for the recovery code.
  *
  * A failure prints the shortest sequence that still fails. To look for more: `FUZZ_SEEDS=300 FUZZ_FROM=1000 FUZZ_STEPS=60`
  * (a few hundred at a time: memory grows with them), and `FUZZ_WITHOUT=restore,leave` leaves out what is already known to fail.
@@ -23,6 +23,7 @@ import { CloudUnreachable } from '../ports'
 import { firstKeys, profileCipher } from '../domain/encryption'
 import { ALL_FEATURES, FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { told } from '../__fixtures__/atlas'
+import { phone, type TestPhone } from '../__fixtures__/phones'
 import type { HeldProfile } from './identity-file'
 import { keysOf, olderOf } from './profile-keys'
 import { MoreComes } from './refusal'
@@ -80,6 +81,7 @@ class World {
   letGo = false
   /** The keys that each one had when it was removed. */
   out: HeldProfile[] = []
+  phones: TestPhone[] = []
   /** The Specs that the server changed by itself. */
   spoiled = new Set<string>()
   wasFull = false
@@ -267,6 +269,19 @@ class World {
       await this.settle(1)
     }
   }
+  /** Every phone that is in reads all there is, and nothing with which it could pass for the recovery code. */
+  private async phonesRead(): Promise<void> {
+    const inside = this.phones.filter(({ id }) => this.server.data.devices.get(id)?.state === 'approved')
+    if (!inside.length) return
+    for (const computer of this.computers) for (const { id } of inside) { const letters = computer.cloud.view().computers.find(one => one.id === id)?.compare; if (letters) await computer.cloud.compare(id, letters) }
+    await this.settle(2)
+    for (const { compared } of inside) for (const { identity } of this.computers) compared(identity.read()!.device.id, identity.read()!.publicKey)
+    for (const { id, read } of inside) for (const profileId of this.server.data.profiles.keys()) {
+      const all = await Promise.any(this.computers.flatMap(({ known }) => [...known]).map(giver => read(profileId, giver))).catch(() => null)
+      if (!all) this.problems.push(`phone: ${id.slice(0, 8)} does not read the profile`)
+      else if (all.some(({ name, content }) => name === 'trust/recovery' && !!(content as JsonObject | null)?.seal)) this.problems.push(`phone: ${id.slice(0, 8)} reads how to seal for the recovery code`)
+    }
+  }
   private async openAll(): Promise<void> { for (const computer of this.computers) for (const { id, name, projectId } of computer.cloud.view().projects) if (!projectId) await openProject(computer, id, name) }
   async finish(): Promise<void> {
     this.ending = true
@@ -291,6 +306,7 @@ class World {
     await this.putRight()
     this.now(61_000)
     await this.settle()
+    await this.phonesRead()
     this.abandoned()
     // What is being built only its computer may change: whatever others had changed waits for it to end, and one build for another.
     for (const computer of [...this.computers, ...this.computers]) { this.endBuilds(computer); await computer.cloud.sync() }
@@ -649,6 +665,16 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   }],
   keys: [4, async (world, computer, r, say) => { const waits = computer.cloud.view().profiles.some(({ sync: { problem } }) => problem?.code === 'waiting_key'); await computer.cloud.changeKeys(waits && r.chance(.5) ? world.profile : undefined); say('-> ok') }],
   compare: [5, async (world, computer, r, say) => { const other = r.pick(world.computers.filter(one => one !== computer && !one.offline)); if (other && await compare(computer, other)) say(`${other.name} -> ok`) }],
+  phone: [3, async (world, computer, _, say) => {
+    // One that waits already, let in with the letters that it shows.
+    const waits = (): TestPhone | undefined => world.phones.find(({ id }) => world.server.data.devices.get(id)?.state === 'pending')
+    if (!world.server.features?.includes('phones') || (!waits() && world.phones.length > 2)) return
+    if (!waits()) world.phones.push(await phone(world.server))
+    const { id, compared } = waits()!
+    await computer.cloud.sync()
+    const letters = computer.cloud.view().computers.find(one => one.id === id)?.letters, { device, publicKey } = computer.identity.read() ?? {}
+    if (letters) { compared(device!.id, publicKey!); await computer.cloud.approve(id, letters); say('-> ok') }
+  }],
   goOn: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { problem } }) => problem?.code === 'waiting_seal')) { await computer.cloud.goOnWithout(world.profile); say('-> ok') } }],
   writeOver: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { unopened } }) => unopened?.known)) { await computer.cloud.writeOver(world.profile); say('-> ok') } }],
   // Over a Spec that everybody has as it is there: what a server hides, nobody can know.
@@ -674,7 +700,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
   }],
 }
-const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare']
+const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare', 'phone']
 
 // ── A run ──────────────────────────────────────────────────────────────────────────────────
 
