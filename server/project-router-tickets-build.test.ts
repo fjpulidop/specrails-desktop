@@ -12,6 +12,13 @@ vi.mock('./modules/delivery/runtime/isolated-worktree', () => ({ prepareIsolated
 const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
+// Git answers for real; what GitHub is asked is only written down.
+const ghMock = vi.fn(async (_args: string[], _cwd: string) => ({ code: 1, stdout: '', stderr: 'offline' }))
+vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
+  const actual = await original<typeof import('./modules/delivery/runtime/pr-publisher')>()
+  return { ...actual, defaultExec: { run: (command: string, args: string[], cwd: string) => command === 'gh' ? ghMock(args, cwd) : actual.defaultExec.run(command, args, cwd) } }
+})
+
 import { createProjectRouter } from './project-router'
 import { archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { setMissionHome } from './modules/agents/runtime/mission-home'
@@ -29,7 +36,7 @@ import { mergePortsFor, readProjectChecks, readReviewer } from './project-router
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
-import { stopBuilding } from './modules/specs/domain/spec-record'
+import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
@@ -505,7 +512,7 @@ describe('in a project the person\'s computers share', () => {
   })
 
   it('offers to put a pull request right only an agent that can be spoken to here', () => {
-    const mission = (): string => createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id, { away } = mergePortsFor(tmpDir, desktopDb)
+    const mission = (): string => createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id, { away } = mergePortsFor({ id: 'proj-1', path: tmpDir }, desktopDb)
     const here = mission(), archived = mission(), trashed = mission(), elsewhere = mission(), gone = mission()
     for (const id of [archived, trashed]) archiveAgentConversation(desktopDb, id)
     softDeleteAgentConversation(desktopDb, trashed); setMissionHome(desktopDb, elsewhere, 'macbook'); deleteAgentConversation(desktopDb, gone)
@@ -525,5 +532,58 @@ describe('in a project the person\'s computers share', () => {
       expect(first.body.record.conversationId).toBe(second.body.record.conversationId)
       expect([prepareMock.mock.calls.length, conversations(), startAutomaticTurn.mock.calls.length]).toEqual([1, 1, 1])
     } finally { setAgentChatManager(null) }
+  })
+})
+
+describe('a pull request whose address came with the record', () => {
+  const OURS = 'https://github.com/acme/app/pull/28', THEIRS = 'https://github.com/acme/app-evil/pull/28'
+  const delivered = async (prUrl: string): Promise<number> => {
+    const id = await savedSpec()
+    writeSpecRecord(projectHomeDir('proj'), markDelivered(readSpecRecord(projectHomeDir('proj'), id)!, { branch: 'spec/1-export', prUrl, pullRequests: [{ repositoryId: 'primary-proj-1', branch: 'spec/1-export', prUrl }] }, NOW))
+    return id
+  }
+  const asked = (): string[] => ghMock.mock.calls.map(([args]) => args.slice(0, 3).join(' '))
+  const refused = { error: 'foreign-pull-request', details: [THEIRS] }
+  beforeEach(() => { ghMock.mockClear(); execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:Acme/App.git'], { cwd: tmpDir }) })
+
+  it('is read and merged when it is of a repository of the project', async () => {
+    const id = await delivered(OURS)
+    ghMock.mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ number: 28, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', headRefOid: 'a'.repeat(40), baseRefName: 'main', statusCheckRollup: [] }), stderr: '' }))
+    expect((await request(app).get(`${api}/tickets/${id}/build/merge`)).body.merge).toMatchObject({ state: 'waiting', reason: 'blocked' })
+    expect((await request(app).post(`${api}/tickets/${id}/build/merge`).send({})).body).toMatchObject({ error: 'not-mergeable', details: ['blocked'] })
+    expect(asked()).toEqual([`pr view ${OURS}`, `pr view ${OURS}`])
+  })
+
+  it('is neither read, merged nor put right when it is of any other', async () => {
+    const id = await delivered(THEIRS)
+    ghMock.mockImplementation(async args => args[0] === 'repo' ? { code: 0, stdout: JSON.stringify({ url: 'https://github.com/Acme/App' }), stderr: '' } : { code: 0, stdout: '{}', stderr: '' })
+    expect((await request(app).get(`${api}/tickets/${id}/build/merge`)).body.merge).toMatchObject({ state: 'waiting', reason: 'foreign', pullRequests: [{ url: THEIRS, state: 'foreign' }] })
+    for (const act of ['merge', 'resolve']) {
+      const answer = await request(app).post(`${api}/tickets/${id}/build/${act}`).send({})
+      expect([answer.status, answer.body]).toMatchObject([409, refused])
+    }
+    expect(asked().filter(call => !call.startsWith('repo view'))).toEqual([])
+    expect(loadSpec({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') } as never, id).record.state).toBe('delivered')
+  })
+
+  it('is closed, or written again, only when it is of a repository of the project', async () => {
+    const id = await delivered(OURS)
+    takeBackMock.mockImplementation(async () => ({ record: readSpecRecord(projectHomeDir('proj'), id), missing: [] }))
+    await request(app).post(`${api}/tickets/${id}/build/take-back`).send({ reason: 'Wrong.' })
+    const { isOurs, close } = takeBackMock.mock.calls[0]![3] as { isOurs(prUrl: string): Promise<boolean>; close(prUrl: string): Promise<void> }
+    expect([await isOurs(OURS), await isOurs(THEIRS), await isOurs('--repo=acme/app-evil')]).toEqual([true, false, false])
+    ghMock.mockImplementation(async () => ({ code: 0, stdout: '{"state":"OPEN"}', stderr: '' }))
+    await close(OURS)
+    expect(asked().at(-1)).toBe(`pr close ${OURS}`)
+
+    deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r' })
+    writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, state: 'building' })
+    await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
+    const deps = deliverMock.mock.calls[0]![2] as { pullRequest(checkout: object, prUrl: string): Promise<string>; describe(checkout: object, prUrl: string, body: string): Promise<void> }
+    ghMock.mockClear()
+    expect([await deps.pullRequest({ path: tmpDir }, OURS), await deps.pullRequest({ path: tmpDir }, THEIRS)]).toEqual(['open', 'foreign'])
+    await deps.describe({ path: tmpDir }, THEIRS, 'text')
+    await deps.describe({ path: tmpDir }, OURS, 'text')
+    expect(asked().filter(call => !call.startsWith('repo view'))).toEqual([`pr view ${OURS}`, `pr edit ${OURS}`])
   })
 })

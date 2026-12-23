@@ -703,6 +703,7 @@
       ],
       "runtime/repository-match.ts": [
         "../../../util/git-invocation",
+        "../../../util/git-remote",
         "../domain/contract",
         "child_process"
       ],
@@ -759,6 +760,7 @@
         "../../specs/domain/spec-ownership",
         "../domain/contract",
         "../domain/encryption",
+        "../domain/left-alone",
         "../domain/merge",
         "../ports",
         "./documents",
@@ -912,6 +914,7 @@
       "runtime/pr-merge/pr-merge.ts",
       "runtime/pr-naming.ts",
       "runtime/pr-publisher.ts",
+      "runtime/pr-repository.ts",
       "runtime/worktree-preparation-pool.ts"
     ],
     "dependencies": {
@@ -951,6 +954,10 @@
         "../../../util/git-invocation",
         "../../../util/win-spawn",
         "child_process"
+      ],
+      "runtime/pr-repository.ts": [
+        "../../../util/git-remote",
+        "./pr-publisher"
       ],
       "runtime/worktree-preparation-pool.ts": [
         "../../../ids",

@@ -362,7 +362,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/build/review` | Run the next independent review |
 | POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
-| POST | `/tickets/:id/build/take-back` | Take back a delivery |
+| POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-chains` | Chains of Specs |

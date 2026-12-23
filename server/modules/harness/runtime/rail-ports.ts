@@ -38,6 +38,8 @@ export interface RailPortDeps {
   quotaResumeAt: (providerId: string) => string | null
   startTurn: (conversationId: string, text: string, key: string) => void
   abort: (conversationId: string) => void
+  /** Whether a pull request is of a repository of the project. Nothing is asked about any other: what its record says may have been written on another computer. */
+  isOurs: (projectId: string, prUrl: string) => Promise<boolean>
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
   /** Where a pull request stands: merged, closed without being merged, open, or not known. */
   readPullRequest: (cwd: string, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
@@ -96,13 +98,15 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       const prUrl = record.delivery?.prUrl
       const project = deps.projects().find(item => item.projectId === projectId)
       if (!prUrl || !project) return { state: 'none' }
+      // As when it cannot be read: nobody is woken by it, and the rail does not end as if its checks had passed.
+      if (!await deps.isOurs(projectId, prUrl)) return { state: 'pending' }
       const reading = await deps.readCi(project.path, prUrl)
       return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
     },
     capacity: deps.capacity,
     async pullRequest(projectId, prUrl) {
       const project = deps.projects().find(item => item.projectId === projectId)
-      return project ? deps.readPullRequest(project.path, prUrl) : 'unknown'
+      return project && await deps.isOurs(projectId, prUrl) ? deps.readPullRequest(project.path, prUrl) : 'unknown'
     },
     changed: deps.changed,
     moved: deps.moved,

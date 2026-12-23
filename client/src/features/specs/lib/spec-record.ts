@@ -350,7 +350,7 @@ export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequest
 }
 
 /** Whether a pull request Specrails opened can be merged now, as GitHub says. */
-export type PrMergeState = 'ready' | 'checks-pending' | 'checks-failing' | 'conflict' | 'needs-review' | 'behind' | 'blocked' | 'checking' | 'merged' | 'closed' | 'unknown'
+export type PrMergeState = 'ready' | 'checks-pending' | 'checks-failing' | 'conflict' | 'needs-review' | 'behind' | 'blocked' | 'checking' | 'merged' | 'closed' | 'foreign' | 'unknown'
 /** Why a delivery cannot be merged yet, or why there is nothing to merge here. */
 export type MergeReason = PrMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
 /** What a Spec, or a chain, delivered, and whether the person can merge it now. */

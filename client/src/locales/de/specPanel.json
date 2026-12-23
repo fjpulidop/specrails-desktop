@@ -486,6 +486,7 @@
     "builtElsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
     "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
     "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
+    "foreignPullRequest": "Der Pull Request gehört zu keinem Repository dieses Projekts, deshalb wurde nichts daran geändert.",
     "openPullRequest": "Pull Request öffnen",
     "missionElsewhere": "Die Mission ist jetzt auf {{computer}}. Öffne sie, um hier weiterzumachen."
   },
@@ -629,7 +630,9 @@
     "resolvingDetail": "Sein Agent ist dran, in seiner Mission. Sobald er erneut liefert und die Prüfungen bestehen, kann gemergt werden.",
     "resolveAsked": "Sein Agent wurde gebeten: Du kannst es in seiner Mission verfolgen.",
     "closed": "{{prs}} wurde ohne Merge geschlossen",
-    "closedDetail": "Die Arbeit ist nicht eingeflossen. In wenigen Minuten werden die Specs gestoppt: Dann kannst Du sie erneut starten (ein neuer Pull Request) oder verwerfen."
+    "closedDetail": "Die Arbeit ist nicht eingeflossen. In wenigen Minuten werden die Specs gestoppt: Dann kannst Du sie erneut starten (ein neuer Pull Request) oder verwerfen.",
+    "foreign": "{{prs}} gehört nicht zu diesem Projekt",
+    "foreignDetail": "Die Adresse kam mit der Spec und gehört zu keinem Repository dieses Projekts. Specrails liest, mergt und schließt ihn nicht. Falls er hierher gehört, füge sein Repository zum Projekt hinzu."
   },
   "repositories": {
     "label": "Repositorys",

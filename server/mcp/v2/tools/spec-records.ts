@@ -19,7 +19,7 @@ import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, progressLine, type CloudProject, type Elsewhere } from '../core/cloud'
 import { projectElsewhere } from '../core/decision-sources'
-import { isOwnershipRefusal } from '../core/ownership-refusals'
+import { addressOf, isOwnershipRefusal } from '../core/ownership-refusals'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { untrusted } from '../core/untrusted'
 
@@ -198,6 +198,8 @@ export function specRecordActions(target: Target) {
     const body = name === 'merge' ? await api(ctx, 'POST', path, {}) : await api(ctx, 'GET', path)
     const merge = asRecord(body.merge)
     if (name === 'merge_state') {
+      const foreign = merge.reason === 'foreign' && (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).find(pr => pr.state === 'foreign')
+      if (foreign) return result({ ...about, merge }, { summary: ctx.v2.t('core.refused.foreign_pull_request', { url: addressOf(foreign.url) }) })
       const state = merge.reason ? `${String(merge.state)} (${String(merge.reason)})` : String(merge.state)
       return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.merge_state', { target: shown, state }) })
     }

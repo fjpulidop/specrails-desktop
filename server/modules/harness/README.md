@@ -134,6 +134,11 @@ every question it is asked answers yes at once.
   that fails, or that loses the turn half-way, removes the checkouts it made.
 - What cannot be undone (a push, a merge, closing a pull request) confirms the turn right
   before it, each time. What writes the record is refused by `changeSpec`.
+- The address of a pull request comes with the record, so it is asked first whether it is
+  of a repository of the project here ([`pr-repository.ts`](../delivery/runtime/pr-repository.ts)).
+  One that is not is `foreign`: it is not read, merged, closed or written, the refusal is
+  `foreign-pull-request`, and delivering again opens another one. The person puts it right
+  by adding its repository to the project.
 - Whoever waits for something between reading a Spec and writing it asks again after
   waiting: the supervisor with `buildsHere`, an Intent being read with `refuseRenumbered`.
 - `left` in the workspace marks checkouts another computer has gone on without. Nobody

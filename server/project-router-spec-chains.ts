@@ -14,7 +14,7 @@ import { chainOfConversation, chainView, chainViews, createChain, discardChain, 
 import { startPlanAutoCheck, stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { intentReaderDeps } from './intent-reader-deps'
 import { withTurn } from './modules/harness/runtime/start-build'
-import { answerMerge, buildEnvOf, mergePortsFor } from './project-router-tickets-build'
+import { answerMerge, buildEnvOf, mergePortsFor, pullRequestsOf } from './project-router-tickets-build'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
 import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
@@ -120,12 +120,12 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains/:chainId/hold: no further Spec starts until it is launched again.
   // GET /:projectId/spec-chains/:chainId/merge: once every Spec of it finished, whether its pull request can be merged now.
   router.get('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
-    try { res.json({ merge: await chainMergeView(envOf(req), chainId(req), mergePortsFor(ctx(req).project.path, registry.desktopDb)) }) } catch (error) { fail(res, error, 'read the merge of') }
+    try { res.json({ merge: await chainMergeView(envOf(req), chainId(req), mergePortsFor(ctx(req).project, registry.desktopDb)) }) } catch (error) { fail(res, error, 'read the merge of') }
   })
   // POST /:projectId/spec-chains/:chainId/merge: the person merges it; its Specs are closed.
   router.post('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
     try {
-      const env = envOf(req), id = chainId(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
+      const env = envOf(req), id = chainId(req), ports = prMergePorts(defaultExec, ctx(req).project.path, pullRequestsOf(ctx(req).project))
       const wait = body(req).waitMs
       const answer = await startOrJoin(`${chainJobs(ctx(req).project.id, id)}merge`, () => mergeChain(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
@@ -137,7 +137,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/spec-chains/:chainId/resolve', async (req: Request, res: Response) => {
     try {
       const env = envOf(req), id = chainId(req)
-      const merge = await resolveChain(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path, registry.desktopDb))
+      const merge = await resolveChain(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project, registry.desktopDb))
       announce(req, loadChain(env, id))
       res.json({ merge })
     } catch (error) { fail(res, error, 'resolve') }

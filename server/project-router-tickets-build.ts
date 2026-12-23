@@ -38,6 +38,7 @@ import { commitWorktreeAndVerify, defaultGitRunner, removeWorktree } from './wor
 import { readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
+import { pullRequestRepositories } from './modules/delivery/runtime/pr-repository'
 import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePorts } from './modules/harness/runtime/spec-merge'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
@@ -45,7 +46,7 @@ import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
 import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { getProjectRepositories } from './project-repositories'
+import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
 import { isProviderUsable } from './provider-selection'
@@ -172,13 +173,19 @@ export function answerMerge(res: Response, result: MergeResult, announce: (chang
   res.status(409).json({ error: reason === 'failed' ? 'merge-refused' : 'not-mergeable', detail: detail ? `${url}: ${detail}` : `${url}: ${reason}`, details: [reason], ...body })
 }
 
+const isPullRequestOf = pullRequestRepositories(defaultExec)
+/** Whether a pull request is of one of the Git repositories of the project. */
+export function pullRequestsOf(project: RepositoryProject): (prUrl: string) => Promise<boolean> {
+  return prUrl => isPullRequestOf(getProjectRepositories(project).filter(({ kind }) => kind === 'git').map(({ path }) => path), prUrl)
+}
+
 /**
- * Reading, merging and asking an agent to put a delivered pull request right, from `cwd`: GitHub through `gh`,
+ * Reading, merging and asking an agent to put a delivered pull request of the project right: GitHub through `gh`,
  * the agent through an automatic turn in its own conversation (queued behind a turn that runs).
  */
-export function mergePortsFor(cwd: string, desktopDb: DbInstance): ResolvePorts {
+export function mergePortsFor(project: RepositoryProject, desktopDb: DbInstance): ResolvePorts {
   return {
-    ...prMergePorts(defaultExec, cwd),
+    ...prMergePorts(defaultExec, project.path, pullRequestsOf(project)),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
     away: conversationId => unreachable(getAgentConversation(desktopDb, conversationId)) !== null,
     say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
@@ -232,8 +239,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
     push: async checkout => { const pushed = await pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }); return pushed.state === 'pushed' ? { state: 'pushed' } : { state: 'local-only', reason: pushed.reason } },
-    pullRequest: (checkout, prUrl) => readPrLifecycle(defaultExec, checkout.path, prUrl),
-    describe: async (checkout, prUrl, body) => { await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
+    pullRequest: async (checkout, prUrl) => await isPullRequestOf([checkout.path], prUrl) ? readPrLifecycle(defaultExec, checkout.path, prUrl) : 'foreign',
+    describe: async (checkout, prUrl, body) => { if (await isPullRequestOf([checkout.path], prUrl)) await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
     // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
@@ -449,7 +456,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project.path, registry.desktopDb)) }) } catch (error) { fail(res, error, 'merge state') }
+    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project, registry.desktopDb)) }) } catch (error) { fail(res, error, 'merge state') }
   })
 
   // POST /:projectId/tickets/:id/build/merge: the person merges what the Spec delivered, once it can be merged.
@@ -457,7 +464,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
+      const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path, pullRequestsOf(ctx(req).project))
       const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announce(req, change))
@@ -470,7 +477,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path, registry.desktopDb))
+      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project, registry.desktopDb))
       if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summarizeSpec(loadSpec(env, merge.resolving.spec).record))
       res.json({ merge })
     } catch (error) { fail(res, error, 'resolve') }
@@ -481,9 +488,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const change = await takeBackDelivery(envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), async prUrl => {
-        const closed = await defaultExec.run('gh', ['pr', 'close', prUrl], ctx(req).project.path)
-        if (closed.code !== 0) throw new Error((closed.stderr || closed.stdout).trim().split('\n')[0] || `gh exited ${closed.code}`)
+      const change = await takeBackDelivery(envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), {
+        isOurs: pullRequestsOf(ctx(req).project),
+        close: async prUrl => {
+          const closed = await defaultExec.run('gh', ['pr', 'close', prUrl], ctx(req).project.path)
+          if (closed.code !== 0) throw new Error((closed.stderr || closed.stdout).trim().split('\n')[0] || `gh exited ${closed.code}`)
+        },
       }, takeBackInChain(envOf(req), id))
       announce(req, change)
       res.json({ record: change.record, summary: summarizeSpec(change.record) })

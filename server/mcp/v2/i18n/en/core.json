@@ -148,6 +148,7 @@
   "refused.cloud_not_ready": "This project is in a cloud profile that is not up to date on this computer yet, so nothing is started or delivered until it is. Bring it up to date; if something is missing, that answer says what.",
   "refused.renumbered": "Another computer had already used that number: it is now {{number}}. The same call works with the new one.",
   "refused.earlier_work_elsewhere": "Spec #{{spec}}, which goes before it, was built on another computer and is not merged yet{{pr}}. This one starts from its work: merge it first.",
+  "refused.foreign_pull_request": "The pull request {{url}} is not of any repository of this project on this computer, so Specrails does not read, merge or close it. Its address came with the Spec. Look for no way around it: tell the person, who can add its repository to the project if it belongs there.",
   "refused.mission_elsewhere": "This mission is on {{computer}}: here it can only be read, renamed, archived, marked as favorite or deleted. To go on with it here, the person continues it on this computer, and then that one stops writing in it.",
   "refused.mission_coming": "This mission is being brought to this computer and nothing can be said in it until it is here: try again in a moment."
 }

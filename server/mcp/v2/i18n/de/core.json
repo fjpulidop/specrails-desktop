@@ -148,6 +148,7 @@
   "refused.cloud_not_ready": "Dieses Projekt ist in einem Cloud-Profil, das auf diesem Computer noch nicht aktuell ist; bis dahin wird nichts gestartet oder ausgeliefert. Bring es auf den neuesten Stand; fehlt etwas, sagt die Antwort was.",
   "refused.renumbered": "Ein anderer Computer hatte diese Nummer schon benutzt: Jetzt ist es {{number}}. Derselbe Aufruf funktioniert mit der neuen.",
   "refused.earlier_work_elsewhere": "Spec #{{spec}} davor wurde auf einem anderen Computer gebaut und ist noch nicht gemergt{{pr}}. Diese baut auf ihrer Arbeit auf: Merge sie zuerst.",
+  "refused.foreign_pull_request": "Der Pull Request {{url}} gehört zu keinem Repository dieses Projekts auf diesem Computer, deshalb liest, mergt und schließt Specrails ihn nicht. Die Adresse kam mit der Spec. Such keinen Umweg: Sag es der Person, sie kann sein Repository zum Projekt hinzufügen, falls er dazugehört.",
   "refused.mission_elsewhere": "Diese Mission ist auf {{computer}}: Hier kann man sie nur lesen, umbenennen, archivieren, als Favorit markieren oder löschen. Um hier weiterzumachen, setzt die Person sie auf diesem Computer fort, und dann schreibt der andere nicht mehr darin.",
   "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen."
 }

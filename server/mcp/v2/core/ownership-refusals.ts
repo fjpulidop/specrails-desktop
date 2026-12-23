@@ -16,11 +16,13 @@ import { optionsOf } from './views'
  * call: any action that changes a Spec, or says something in a mission, can meet one.
  */
 
-type RefusedCode = OwnershipErrorCode | typeof MISSION_ELSEWHERE
+type RefusedCode = OwnershipErrorCode | typeof MISSION_ELSEWHERE | 'foreign-pull-request'
 const KEYS: Record<RefusedCode, string> = {
   'built-elsewhere': 'core.refused.built_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready',
   renumbered: 'core.refused.renumbered', 'earlier-work-elsewhere': 'core.refused.earlier_work_elsewhere',
   'mission-elsewhere': 'core.refused.mission_elsewhere',
+  // The record of a Spec may have been written on another computer, and what it says of its pull request with it.
+  'foreign-pull-request': 'core.refused.foreign_pull_request',
 }
 
 /** The refused answer behind an error, also when `api` already gave it a code (`cause`). */
@@ -51,6 +53,9 @@ async function leftWith(ctx: V2CallContext, ref: string | null | undefined): Pro
   return there?.left ? there : null
 }
 
+/** An address, or nothing that could be read as anything else. */
+export const addressOf = (said: unknown): string => typeof said === 'string' && /^https?:\/\/[\w.:/-]{1,190}$/.test(said) ? said : '?'
+
 export async function explainOwnership(ctx: V2CallContext, args: Record<string, unknown>, error: unknown): Promise<unknown> {
   const body = bodyOf(error)
   if (!body) return error
@@ -75,6 +80,6 @@ export async function explainOwnership(ctx: V2CallContext, args: Record<string, 
   } else if (body.code === 'earlier-work-elsewhere' && about && first) {
     next.push({ tool: 'specrails_specs', args: { action: 'record', ref: formatRef('spec', first, about.project), options: { op: 'merge_state' } }, why: 'Whether that earlier work can be merged now.' })
   }
-  const params = { number: first || '?', spec: first || '?', pr: second ? ` (${second})` : '', computer: first || ctx.v2.t('core.refused.another_computer') }
+  const params = { url: addressOf(said), number: first || '?', spec: first || '?', pr: second ? ` (${second})` : '', computer: first || ctx.v2.t('core.refused.another_computer') }
   return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', left ? ctx.v2.t(holdKey(left), holdParams(left)) : ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
 }

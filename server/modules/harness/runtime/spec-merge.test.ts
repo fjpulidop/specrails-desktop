@@ -60,6 +60,7 @@ describe('whether a Spec can be merged', () => {
     expect(combineMerge([pr('merged'), pr('merged')]).state).toBe('merged')
     expect(combineMerge([pr('checks-pending'), pr('conflict')])).toMatchObject({ state: 'waiting', reason: 'conflict' })
     expect(combineMerge([pr('ready'), pr('needs-review')])).toMatchObject({ state: 'waiting', reason: 'needs-review' })
+    expect(combineMerge([pr('closed'), pr('foreign'), pr('merged')])).toMatchObject({ state: 'waiting', reason: 'foreign' })
   })
 
   it('offers nothing before delivery, without a pull request, or for a Spec of a chain', async () => {
@@ -100,6 +101,15 @@ describe('merging a Spec', () => {
     const refusal = await mergeSpec(env, id, gh.ports).catch((error: SpecRecordError) => error)
     expect(refusal).toBeInstanceOf(SpecRecordError)
     expect(refusal).toMatchObject({ code: 'not-mergeable', details: ['conflict'] })
+    expect(gh.asked).toEqual([])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+
+  it('refuses one of another repository by name, and neither merges the others nor asks an agent about it', async () => {
+    const id = spec('Not ours'); deliver(id, PR(1), PR(2))
+    const gh = github({ [PR(1)]: 'ready', [PR(2)]: 'foreign' })
+    await expect(mergeSpec(env, id, gh.ports)).rejects.toMatchObject({ code: 'foreign-pull-request', details: [PR(2)] })
+    await expect(resolveSpec(env, 'p1', id, { ...gh.ports, say: () => { throw new Error('nothing to ask') } })).rejects.toMatchObject({ code: 'foreign-pull-request', details: [PR(2)] })
     expect(gh.asked).toEqual([])
     expect(loadSpec(env, id).record.state).toBe('delivered')
   })

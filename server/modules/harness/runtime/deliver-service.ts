@@ -10,7 +10,7 @@
  *
  * "Done" is this gate letting the work through, never the agent saying so.
  */
-import { SpecRecordError, activeCriteria, markDelivered, nextReview, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nextReview, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -32,8 +32,8 @@ export interface DeliverDeps {
   publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
   /** Later deliveries: push the new commits to the same pull request. */
   push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
-  /** Where a pull request stands on the host. Without it, or when it cannot be read, one that is known is taken as open. */
-  pullRequest?: (checkout: Checkout, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
+  /** Where a pull request stands on the host. Without it, or when it cannot be read, one that is known is taken as open. `foreign`: it is not of that repository. */
+  pullRequest?: (checkout: Checkout, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'foreign' | 'unknown'>
   /** Best effort: bring the description of an open pull request up to date. */
   describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
   /** A Spec that shares its pull request with others (a chain): how that one is named, written and found. */
@@ -142,12 +142,12 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     if (deps.hasRemote && !(await deps.hasRemote(checkout))) { pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, local: true }); continue }
     const theirs = shared?.pullRequests.find(item => item.repositoryId === checkout.id)
     const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.branch === checkout.branch && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
-    // One that is already merged takes nothing more: what is pushed to its branch would never get in, and the Spec would look merged. It goes to a new one.
+    // One that is already merged takes nothing more: what is pushed to its branch would never get in, and the Spec would look merged. It goes to a new one. So it does when the one the record names is not of this repository: nothing is written there.
     const standing = known?.prUrl ? await deps.pullRequest?.(checkout, known.prUrl).catch(() => 'unknown' as const) : undefined
     // Asked again for each push: the commit's hooks, or the repository before this one, may have taken long enough for another computer to take the Spec.
     await env.ownership?.confirm({ spec: id })
     options.signal?.throwIfAborted()
-    if (known?.prUrl && standing !== 'merged' && standing !== 'closed') {
+    if (known?.prUrl && standing !== 'merged' && standing !== 'closed' && standing !== 'foreign') {
       const pushed = await deps.push(checkout)
       if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
       await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)
@@ -171,17 +171,21 @@ export function stop(env: BuildEnv, id: number, input: { rule: SpecStop['rule'];
   return changeSpec(env, id, (record, at) => stopBuilding(record, input, at))
 }
 
-/** The person takes a delivery back: its pull requests are closed by `close`, and the Spec waits, stopped. */
+/** The pull requests a delivery opened, to be closed. `isOurs`: whether one is of a repository of the project; no other is touched. */
+export interface OpenedPullRequests { isOurs(prUrl: string): Promise<boolean>; close(prUrl: string): Promise<void> }
 /**
+ * The person takes a delivery back: its pull requests are closed, and the Spec waits, stopped.
  * `chain` is what the Spec's chain says, when it is in one: a delivery others were built on
  * stays, and a pull request that still holds another Spec's delivery is not closed.
  */
-export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>, chain: { allowed: boolean; keepPullRequests: ReadonlySet<string> } = { allowed: true, keepPullRequests: new Set() }): Promise<SpecChange> {
+export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, { isOurs, close }: OpenedPullRequests, chain: { allowed: boolean; keepPullRequests: ReadonlySet<string> } = { allowed: true, keepPullRequests: new Set() }): Promise<SpecChange> {
   const { record } = loadSpec(env, id)
   if (record.state !== 'delivered' || !record.delivery) throw new SpecRecordError('invalid-state', 'This Spec has no delivery to take back.')
   if (!chain.allowed) throw new SpecRecordError('invalid-state', 'Later Specs of its chain were built on top of this delivery: only the last one delivered can be taken back.')
   await env.ownership?.confirm({ spec: id })
   const urls = (record.delivery.pullRequests ?? [{ prUrl: record.delivery.prUrl }]).flatMap(({ prUrl }) => prUrl && !chain.keepPullRequests.has(prUrl) ? [prUrl] : [])
+  // All of them before closing any: nothing is left half done.
+  for (const prUrl of urls) if (!await isOurs(prUrl)) throw foreignPullRequest(prUrl)
   for (const [index, prUrl] of urls.entries()) {
     if (index) await env.ownership?.confirm({ spec: id })
     await close(prUrl).catch(error => { throw new HarnessFailure(`The pull request ${prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })

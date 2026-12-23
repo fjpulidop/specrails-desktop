@@ -10,7 +10,7 @@
  * conversation, the person's press being the yes to deliver again. Until the pull request moves on,
  * the view says the agent is at it.
  */
-import { closeSpec, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
+import { closeSpec, foreignPullRequest, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -53,7 +53,7 @@ export interface MergeView {
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
-const ORDER: PrMergeState[] = ['closed', 'conflict', 'checks-failing', 'checks-pending', 'needs-review', 'behind', 'blocked', 'checking', 'unknown']
+const ORDER: PrMergeState[] = ['foreign', 'closed', 'conflict', 'checks-failing', 'checks-pending', 'needs-review', 'behind', 'blocked', 'checking', 'unknown']
 
 export function combineMerge(pullRequests: PrMergeability[]): MergeView {
   const open = pullRequests.filter(pr => pr.state !== 'merged')
@@ -94,6 +94,8 @@ function lastDelivered(env: BuildEnv, chainId: string): SpecRecord | undefined {
 /** The pull request the reason is about. */
 const heldBy = (view: MergeView): PrMergeability | undefined => view.pullRequests.find(pr => pr.state === view.reason) ?? view.pullRequests.find(pr => pr.state !== 'merged')
 
+const refuseForeign = (view: MergeView): void => { if (view.reason === 'foreign') throw foreignPullRequest(heldBy(view)!.url) }
+
 /** Who can put right what holds the merge back, and whether it was asked and is at it. */
 function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
   if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId || !workedHere(env, who) || ports.away?.(who.conversationId)) return view
@@ -133,6 +135,7 @@ async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports:
     const why = view.reason === 'in-chain' ? `it is part of chain ${view.chain}, and is merged with it` : String(view.reason)
     throw new SpecRecordError('not-mergeable', `Nothing to merge here: ${why}.`, [String(view.reason)])
   }
+  refuseForeign(view)
   if (view.state === 'waiting') throw new SpecRecordError('not-mergeable', `It cannot be merged yet: ${view.reason}.`, [String(view.reason)])
   const merged: string[] = [], queued: string[] = []
   let refused: MergeResult['refused']
@@ -176,6 +179,7 @@ export async function resolveChain(env: BuildEnv, projectId: string, chainId: st
 
 async function resolveView(env: BuildEnv, projectId: string, item: Buildable, view: MergeView, ports: ResolvePorts): Promise<MergeView> {
   refuseElsewhere(env.ownership, item)
+  refuseForeign(view)
   if (view.resolver === undefined || !view.reason || !RESOLVABLE.has(view.reason)) {
     throw new SpecRecordError('not-mergeable', `Nothing its agent can put right here: ${view.state}${view.reason ? ` (${view.reason})` : ''}.`, [String(view.reason ?? view.state)])
   }

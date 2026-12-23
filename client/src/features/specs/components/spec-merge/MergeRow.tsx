@@ -62,6 +62,8 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
   const ready = view.state === 'ready'
   // Closed without being merged: nothing can merge it any more. Its Specs stop shortly, to be launched again or discarded.
   const closed = view.reason === 'closed'
+  // Its address came with the record, and it is of no repository of the project: nothing is done to it from here.
+  const foreign = view.reason === 'foreign'
   // What its agent can put right: the button asks it to, and says so while it is at it.
   const resolving = view.resolving
   const resolvable = !ready && !resolving && view.resolver !== undefined && RESOLVE_REASONS.includes(view.reason ?? '')
@@ -87,11 +89,11 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
       <RunStateGlyph state={ready ? 'review' : resolving ? 'working' : view.reason === 'checks-pending' || view.reason === 'checking' ? 'queued' : 'blocked'} size="sm" className="mt-0.5" />
       <div className="min-w-[12rem] flex-1 text-body text-foreground">
         {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t('merge.withChain', { name: chainName })}</p>}
-        <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : t('merge.waiting', { prs: names })}</p>
-        <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-detail">{ready ? t('merge.readyDetail') : closed ? t('merge.closedDetail') : t(`merge.reason.${view.reason ?? 'unknown'}`, { base })}</p>
+        <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : foreign ? t('merge.foreign', { prs: names }) : t('merge.waiting', { prs: names })}</p>
+        <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-detail">{ready ? t('merge.readyDetail') : closed ? t('merge.closedDetail') : foreign ? t('merge.foreignDetail') : t(`merge.reason.${view.reason ?? 'unknown'}`, { base })}</p>
         {resolving && <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-resolving">{t('merge.resolvingDetail')}</p>}
       </div>
-      {closed ? null : resolving ? (
+      {closed || foreign ? null : resolving ? (
         <RunPrimaryButton primary={{ id: 'resolving', label: t(`merge.resolving.${resolving.reason}`), kind: 'local' }} disabled onClick={() => undefined} data-testid="spec-merge-action" data-action="resolving" className={PRIMARY_ACTION}>
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden />{t(`merge.resolving.${resolving.reason}`)}
         </RunPrimaryButton>

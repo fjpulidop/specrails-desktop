@@ -486,6 +486,7 @@
     "builtElsewhere": "Se está construyendo en {{computer}}. Ábrela para seguir aquí.",
     "renumbered": "Ahora es la Spec #{{number}}: otro ordenador ya había usado ese número.",
     "earlierWorkElsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Integra su pull request y vuelve a intentarlo.",
+    "foreignPullRequest": "Su pull request no es de ningún repositorio de este proyecto, así que no se ha tocado.",
     "openPullRequest": "Abrir la pull request",
     "missionElsewhere": "La misión está ahora en {{computer}}. Ábrela para seguir aquí."
   },
@@ -629,7 +630,9 @@
     "resolvingDetail": "Su agente está en ello, en su misión. Cuando vuelva a entregar y pasen las comprobaciones, se podrá fusionar.",
     "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión.",
     "closed": "{{prs}} se cerró sin fusionar",
-    "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas."
+    "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas.",
+    "foreign": "{{prs}} no es de este proyecto",
+    "foreignDetail": "Su dirección vino con la Spec y no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto."
   },
   "repositories": {
     "label": "Repositorios",

@@ -11,6 +11,7 @@ itself (the gate, the review, the commit) lives in the
 | [runtime/worktree-preparation-pool.ts](runtime/worktree-preparation-pool.ts) | A prepared detached checkout started beside the launch's `git fetch`, adopted by `createWorktree`. |
 | [runtime/pr-naming.ts](runtime/pr-naming.ts) | The conventional branch name `<type>/<ref>-<kebab-title>` and bounded collision resolution. |
 | [runtime/pr-publisher.ts](runtime/pr-publisher.ts) | Pushing a branch and opening a draft pull request with `gh`, behind a bounded command runner. |
+| [runtime/pr-repository.ts](runtime/pr-repository.ts) | Whether a pull request is of a repository of the project, by its remotes. Asked before reading, merging, closing or writing one: its address comes from a record that another computer may have written. |
 | [runtime/pr-ci/pr-ci-status.ts](runtime/pr-ci/pr-ci-status.ts) | Reading a pull request's checks, mergeability and merge state from `gh`. |
 
 Run `npx vitest run server/modules/delivery`.

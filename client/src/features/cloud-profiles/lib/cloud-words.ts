@@ -193,6 +193,7 @@ const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
   'mission-elsewhere': { key: 'missionElsewhere', needs: 'computer' },
+  'foreign-pull-request': { key: 'foreignPullRequest' },
 }))
 /** One of them in plain words, or null for any other. `said`: the server's own, when it does not say who or which. */
 export function ownershipWords(t: TFunction<never>, code: string, [first = '']: readonly string[], said: string): string | null {

@@ -4,13 +4,22 @@ import os from 'os'
 import path from 'path'
 import express from 'express'
 import request from 'supertest'
+import { execFileSync } from 'child_process'
+// Git answers for real; what GitHub is asked is only written down.
+const ghMock = vi.fn(async (_args: string[]) => ({ code: 0, stdout: '{}', stderr: '' }))
+vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
+  const actual = await original<typeof import('./modules/delivery/runtime/pr-publisher')>()
+  return { ...actual, defaultExec: { run: (command: string, args: string[], cwd: string) => command === 'gh' ? ghMock(args) : actual.defaultExec.run(command, args, cwd) } }
+})
+
 import { createProjectRouter } from './project-router'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
-import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { applyReaderPass, markDelivered, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { launchChainByPerson } from './modules/harness/runtime/chain-service'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
@@ -220,5 +229,22 @@ describe('in a project the person\'s computers share', () => {
     const changed = await request(app).put(`${api}/spec-chains/K1`).send({ name: 'Other' }), gone = await request(app).delete(`${api}/spec-chains/K1`)
     expect([[changed.status, changed.body], [gone.status, gone.body]]).toEqual([refusal, refusal])
     expect((await request(app).get(`${api}/spec-chains`)).body.chains).toMatchObject([{ id: 'K1', name: 'M' }])
+  })
+})
+
+describe('the pull request of a chain', () => {
+  it('is neither read nor merged when it is of no repository of the project', async () => {
+    const THEIRS = 'https://github.com/acme/app-evil/pull/9', home = projectHomeDir('proj')
+    execFileSync('git', ['init', '-q', tmpDir]); execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/app.git'], { cwd: tmpDir })
+    const ids = [await spec('One'), await spec('Two')]
+    const { id } = (await request(app).post(`${api}/spec-chains`).send({ name: 'Milestone', specs: ids })).body.chain
+    launchChainByPerson({ projectHome: home, ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') } as never, id)
+    for (const spec of ids) {
+      writeSpecRecord(home, markDelivered(readSpecRecord(home, spec)!, { branch: 'chain/milestone', prUrl: THEIRS }, '2026-12-19T10:00:00.000Z'))
+      fs.writeFileSync(path.join(specRecordDir(home, spec), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] }))
+    }
+    expect((await request(app).get(`${api}/spec-chains/${id}/merge`)).body.merge).toMatchObject({ state: 'waiting', reason: 'foreign' })
+    for (const act of ['merge', 'resolve']) expect((await request(app).post(`${api}/spec-chains/${id}/${act}`).send({})).body).toMatchObject({ error: 'foreign-pull-request', details: [THEIRS] })
+    expect(ghMock.mock.calls.filter(([args]) => args[0] === 'pr')).toEqual([])
   })
 })

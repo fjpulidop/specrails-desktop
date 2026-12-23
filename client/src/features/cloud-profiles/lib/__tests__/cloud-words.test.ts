@@ -48,6 +48,7 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'cloud-not-ready', [], '')).toMatch(/not up to date/)
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
+    expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request is not of any repository of this project, so nothing was done to it.')
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
   })
 

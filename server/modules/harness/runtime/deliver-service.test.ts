@@ -22,6 +22,7 @@ let root: string, env: BuildEnv, content: string, failing: boolean
 let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'>>
 const NOW = '2026-12-18T10:00:00.000Z'
 const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+const isOurs = async (): Promise<boolean> => true
 
 function verification(): VerificationResult {
   const checks = [{ key: 'C1', kind: 'proof' as const, ...command, cwd: '.', class: failing ? 'new' as const : 'passed' as const, exitCode: failing ? 1 : 0, durationMs: 1, output: failing ? 'FAIL' : '' },
@@ -158,7 +159,7 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, second).record.delivery).toMatchObject({ prUrl: 'https://example.test/pr/1' })
   })
 
-  it.each([['merged', 1], ['closed', 1], ['open', 0], ['unknown', 0]] as const)('a pull request of its chain that is %s by now', async (state, opened) => {
+  it.each([['merged', 1], ['closed', 1], ['foreign', 1], ['open', 0], ['unknown', 0]] as const)('a pull request of its chain that is %s by now', async (state, opened) => {
     // Merged on the host a moment ago: this computer does not know it yet, and what is pushed there would never get in.
     const id = building(), theirs = 'https://example.test/pr/9'
     const d = deps({ shared: () => ({ title: 'Milestone 1', body: own => own, pullRequests: [{ repositoryId: 'app', prUrl: theirs }] }), pullRequest: vi.fn(async () => { if (state === 'unknown') throw new Error('offline'); return state }) })
@@ -172,9 +173,9 @@ describe('delivering a Spec', () => {
     const id = building()
     await deliver(env, id, deps())
     const close = vi.fn(async () => undefined)
-    await expect(takeBackDelivery(env, id, 'Wrong.', close, { allowed: false, keepPullRequests: new Set() })).rejects.toMatchObject({ code: 'invalid-state' })
+    await expect(takeBackDelivery(env, id, 'Wrong.', { isOurs, close }, { allowed: false, keepPullRequests: new Set() })).rejects.toMatchObject({ code: 'invalid-state' })
     expect(loadSpec(env, id).record.state).toBe('delivered')
-    const change = await takeBackDelivery(env, id, 'Wrong.', close, { allowed: true, keepPullRequests: new Set(['https://example.test/pr/1']) })
+    const change = await takeBackDelivery(env, id, 'Wrong.', { isOurs, close }, { allowed: true, keepPullRequests: new Set(['https://example.test/pr/1']) })
     expect(close).not.toHaveBeenCalled()
     expect(change.record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
   })
@@ -270,11 +271,31 @@ describe('delivering a Spec', () => {
     changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
     await deliver(env, id, deps())
     const close = vi.fn(async () => undefined)
-    const undone = await takeBackDelivery(env, id, 'Wrong branch.', close)
+    const undone = await takeBackDelivery(env, id, 'Wrong branch.', { isOurs, close })
     expect(close).toHaveBeenCalledWith('https://example.test/pr/1')
     expect(undone.record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'Wrong branch.' } })
     expect(undone.record.delivery).toBeUndefined()
-    await expect(takeBackDelivery(env, id, 'again', close)).rejects.toMatchObject({ code: 'invalid-state' })
+    await expect(takeBackDelivery(env, id, 'again', { isOurs, close })).rejects.toMatchObject({ code: 'invalid-state' })
+  })
+
+  it('delivers again to a new pull request when the one its record names is of another repository, and writes nothing there', async () => {
+    const id = building()
+    await deliver(env, id, deps())
+    content = 'h2'
+    const d = deps({ pullRequest: vi.fn(async () => 'foreign' as const), describe: vi.fn(async () => undefined), publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl: 'https://example.test/pr/2' })) })
+    expect(await deliver(env, id, d)).toMatchObject({ delivered: true, pullRequests: [{ prUrl: 'https://example.test/pr/2' }] })
+    expect(d.pullRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), 'https://example.test/pr/1')
+    expect([d.push, d.describe].map(done => vi.mocked(done!).mock.calls.length)).toEqual([0, 0])
+  })
+
+  it('takes nothing back when one of its pull requests is of another repository: not even the others are closed', async () => {
+    const id = building()
+    writeSpecWorkspace(env.projectHome, id, { repositories: ['app', 'api'].map(repository => ({ id: repository, name: repository, path: path.join(root, repository), baseSha: 'a'.repeat(40), branch: 'spec/1-export' })), createdAt: NOW })
+    await deliver(env, id, deps({ publish: vi.fn(async checkout => ({ state: 'pr-created' as const, prUrl: `https://example.test/${checkout.id}` })) }))
+    const close = vi.fn(async () => undefined), only = async (prUrl: string) => prUrl.endsWith('/app')
+    await expect(takeBackDelivery(env, id, 'Wrong.', { isOurs: only, close })).rejects.toMatchObject({ code: 'foreign-pull-request', details: ['https://example.test/api'] })
+    expect(close).not.toHaveBeenCalled()
+    expect(loadSpec(env, id).record.state).toBe('delivered')
   })
 })
 
@@ -324,7 +345,7 @@ describe('in a project the person\'s computers share', () => {
     env.ownership = ownership
     ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
     const close = vi.fn(async () => undefined)
-    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    await expect(takeBackDelivery(env, id, 'Wrong.', { isOurs, close })).rejects.toMatchObject({ code: 'built-elsewhere' })
     expect(close).not.toHaveBeenCalled()
   })
 
@@ -335,7 +356,7 @@ describe('in a project the person\'s computers share', () => {
     await deliver(env, id, deps({ publish: vi.fn(async checkout => ({ state: 'pr-created' as const, prUrl: `https://example.test/${checkout.id}` })) }))
     env.ownership = ownership
     const close = vi.fn(async () => { ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') } })
-    await expect(takeBackDelivery(env, id, 'Wrong.', close)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    await expect(takeBackDelivery(env, id, 'Wrong.', { isOurs, close })).rejects.toMatchObject({ code: 'built-elsewhere' })
     expect(close.mock.calls).toEqual([['https://example.test/app']])
   })
 

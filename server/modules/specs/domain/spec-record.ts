@@ -192,11 +192,13 @@ type SpecRecordErrorCode =
   | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
-  | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
+  | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'foreign-pull-request' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
   | 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }
+/** The address of a pull request came with the record, and it is not of a repository of the project here: nothing is done to it. */
+export const foreignPullRequest = (prUrl: string): SpecRecordError => new SpecRecordError('foreign-pull-request', `The pull request ${prUrl} is not of a repository of this project: nothing is read, merged or closed there.`, [prUrl])
 function refuse(code: SpecRecordErrorCode, message: string, details?: string[]): never { throw new SpecRecordError(code, message, details) }
 
 function clean(value: unknown, limit: number, what: string): string {

@@ -12,7 +12,7 @@ import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './
 import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { buildableRepositoriesOf, buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
+import { buildableRepositoriesOf, buildStartDeps, chainEngineFrom, pullRequestsOf, readProjectChecks } from './project-router-tickets-build'
 import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
@@ -1031,6 +1031,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     quotaResumeAt,
     startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
     abort: (conversationId) => { agentChatManager.abort(conversationId) },
+    isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
     capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
     // A spending limit of the project or of the app that is used up holds every rail of the project.

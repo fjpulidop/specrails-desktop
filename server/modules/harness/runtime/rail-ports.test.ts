@@ -8,7 +8,7 @@ const env = {} as BuildEnv
 let clock = Date.parse('2026-12-19T10:00:00.000Z')
 const deps = (over: Partial<RailPortDeps> = {}): RailPortDeps => ({ projects: () => [{ projectId: 'p1', path: '/repo', env }], mission: id => id === 'gone' ? null : { provider: 'claude' },
   totals: () => ({ turns: 3, workedMs: 60_000, spentUsd: 1.5 }), busy: () => false, networkWaiting: () => false, quotaResumeAt: () => null, startTurn: vi.fn(), abort: vi.fn(),
-  readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readPullRequest: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged') ? 'merged' as const : prUrl.endsWith('/closed') ? 'closed' as const : 'open' as const), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), delivering: () => false, now: () => new Date(clock), ...over })
+  isOurs: async () => true, readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readPullRequest: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged') ? 'merged' as const : prUrl.endsWith('/closed') ? 'closed' as const : 'open' as const), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), delivering: () => false, now: () => new Date(clock), ...over })
 const delivered = (prUrl?: string): SpecRecord => ({ ...newIntent(1, '2026-12-19T09:00:00.000Z'), state: 'delivered', ...(prUrl ? { delivery: { prUrl, deliveredAt: '', commits: ['abc'] } } : {}) })
 
 describe('the supervisor’s eyes and hands', () => {
@@ -93,5 +93,13 @@ describe('the supervisor’s eyes and hands', () => {
     expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/closed')).toBe('closed')
     expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/open')).toBe('open')
     expect(await createRailPorts(d).pullRequest('another-project', 'https://example.test/pr/merged')).toBe('unknown')
+  })
+
+  it('asks nothing about a pull request that is of no repository of the project: its rail waits, and nothing is closed by it', async () => {
+    const isOurs = vi.fn(async () => false), d = deps({ isOurs })
+    expect(await createRailPorts(d).ci('p1', delivered('https://example.test/pr/merged'))).toEqual({ state: 'pending' })
+    expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/merged')).toBe('unknown')
+    expect(isOurs.mock.calls).toEqual([['p1', 'https://example.test/pr/merged'], ['p1', 'https://example.test/pr/merged']])
+    expect([d.readCi, d.readPullRequest].map(read => vi.mocked(read).mock.calls.length)).toEqual([0, 0])
   })
 })

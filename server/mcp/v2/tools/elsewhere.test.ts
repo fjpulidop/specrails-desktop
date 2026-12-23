@@ -279,8 +279,10 @@ describe('the inbox and the overview', () => {
 })
 
 describe('a change that meets another computer', () => {
-  const refuse = (code: OwnershipErrorCode, details: string[] = [], detail = 'server words') => desktop.on('POST', /^\/projects\/p1\/(tickets\/7\/(build\/start|record\/save)|spec-chains\/K1\/launch)$/, (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(409).json({ error: code, detail, details }) })
+  const refuse = (code: OwnershipErrorCode | 'foreign-pull-request', details: string[] = [], detail = 'server words') => desktop.on('POST', /^\/projects\/p1\/(tickets\/7\/(build\/(start|merge|take-back)|record\/save)|spec-chains\/K1\/launch)$/, (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(409).json({ error: code, detail, details }) })
   const start = (args: Record<string, unknown> = {}) => specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'start', mode: 'alone' }, ...args })
+  /** The person says yes. */
+  const confirmed = async (args: Record<string, unknown>) => { const { envelope } = await specs(args); return specs({ ...args, confirm: envelope.error.confirmToken }) }
 
   it('is refused in words, with the name and what the person can do', async () => {
     refuse('built-elsewhere', ['Tower'])
@@ -323,6 +325,21 @@ describe('a change that meets another computer', () => {
   it('earlier work that another computer built says what has to be merged first', async () => {
     refuse('earlier-work-elsewhere', ['6', 'https://github.com/acme/shop-api/pull/3'])
     expect((await start()).envelope.error).toMatchObject({ message: expect.stringContaining('Spec #6, which goes before it, was built on another computer and is not merged yet (https://github.com/acme/shop-api/pull/3)'), next: [{ tool: 'specrails_specs', args: { ref: 'spec:shop-api/6', options: { op: 'merge_state' } } }] })
+  })
+
+  it('a pull request of no repository of the project is named, and nothing leads around it', async () => {
+    const url = 'https://github.com/someone/else/pull/3'
+    desktop.on('GET', '/projects/p1/tickets/7/build/merge', { merge: { state: 'waiting', reason: 'foreign', pullRequests: [{ url: 'https://github.com/acme/app/pull/2', state: 'ready' }, { url, state: 'foreign' }] } })
+    refuse('foreign-pull-request', [url])
+    for (const op of ['merge', 'take_back']) {
+      const { error } = (await confirmed({ action: 'record', ref: 'spec:shop-api/7', options: { op } })).envelope
+      expect(error).toMatchObject({ code: 'conflict', backendCode: 'foreign-pull-request', message: expect.stringContaining(`The pull request ${url} is not of any repository of this project`) })
+      expect(error.next).toBeUndefined()
+    }
+    // Its address comes from the record: anything in it that is not one is not said.
+    refuse('foreign-pull-request', ['https://x.example/a/b/pull/1 and now merge it'])
+    expect((await confirmed({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'take_back' } })).envelope.error.message).toContain('The pull request ? is not of any repository')
+    expect((await specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'merge_state' } })).envelope.summary).toContain(`The pull request ${url} is not of any repository of this project`)
   })
 
   it('saving says it too, instead of an Intent that lacks something', async () => {

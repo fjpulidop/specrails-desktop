@@ -469,6 +469,14 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     const pr = (state: string) => ({ url: URL_, number: 28, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
     const delivered = (over: Partial<SpecRecord> = {}) => standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], prUrl: URL_, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: URL_ }] }, ...over }))
 
+    it('says a pull request of no repository of the project is not touched from here, and offers nothing to do with it', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'foreign', pullRequests: [{ ...pr('unknown'), state: 'foreign', base: null }] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('#28 is not of this project')
+      expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Specrails does not read it, merge it or close it.')
+      expect(within(row).queryByTestId('spec-merge-action')).not.toBeInTheDocument()
+    })
+
     it('says a pull request closed without being merged is final, and offers nothing to merge', async () => {
       await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'closed', pullRequests: [pr('closed')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')

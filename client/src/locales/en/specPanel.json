@@ -486,6 +486,7 @@
     "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
+    "foreignPullRequest": "Its pull request is not of any repository of this project, so nothing was done to it.",
     "openPullRequest": "Open the pull request",
     "missionElsewhere": "The mission is on {{computer}} now. Open it to continue here."
   },
@@ -629,7 +630,9 @@
     "resolvingDetail": "Its agent is at it, in its mission. Once it delivers again and the checks pass, it can be merged.",
     "resolveAsked": "Asked its agent: you can follow it in its mission.",
     "closed": "{{prs}} was closed without being merged",
-    "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them."
+    "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
+    "foreign": "{{prs}} is not of this project",
+    "foreignDetail": "Its address came with the Spec, and it is not of any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
   },
   "repositories": {
     "label": "Repositories",

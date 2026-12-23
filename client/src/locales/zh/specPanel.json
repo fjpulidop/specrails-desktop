@@ -486,6 +486,7 @@
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
+    "foreignPullRequest": "它的拉取请求不属于此项目的任何仓库，因此没有对它做任何操作。",
     "openPullRequest": "打开拉取请求",
     "missionElsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。"
   },
@@ -629,7 +630,9 @@
     "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
     "resolveAsked": "已请其代理处理:可在其任务中跟进。",
     "closed": "{{prs}} 在未合并的情况下被关闭",
-    "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。"
+    "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。",
+    "foreign": "{{prs}} 不属于此项目",
+    "foreignDetail": "它的地址随 Spec 一起到来，不属于此项目的任何仓库。Specrails 不会读取、合并或关闭它。如果它本该在这里，请把它的仓库添加到项目。"
   },
   "repositories": {
     "label": "仓库",
