@@ -281,7 +281,8 @@ describe('a yes does not outlive what it was given for', () => {
 
 describe('no dead end', () => {
   /** Every code of the cloud: with the words that say what to do, or `true` when the answer carries the next call. */
-  const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere'>, string | true> = {
+  // That more comes with a mission is asked again: missions-elsewhere.test.ts.
+  const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
     profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true, opening: true,
     disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'on the other computer', clone_failed: 'open it from its folder', folder: 'Name another one', numbers_taken: 'Finish or close them',

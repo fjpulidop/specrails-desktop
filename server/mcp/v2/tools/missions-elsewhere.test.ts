@@ -5,6 +5,7 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createDesktopRouter } from '../../../desktop-router'
 import { addAgentMessage, createAgentConversation, getAgentConversation } from '../../../modules/agents/runtime/agent-store'
 import { bindMissionHomes, MISSION_ELSEWHERE, setMissionHome } from '../../../modules/agents/runtime/mission-home'
+import { MoreComes } from '../../../modules/cloud-profiles/runtime/refusal'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
 import type { AgentChatManager } from '../../../modules/missions/runtime/agent-chat-manager'
 import { setAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
@@ -13,6 +14,7 @@ import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
 import { ANA, BEA, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
+import { connectFormClient } from './__fixtures__/form-client'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // A mission that another of the person's computers has, end to end: the tool, the app's own mission routes with their
@@ -164,7 +166,7 @@ describe('going on with it here', () => {
   it('is done at once when nobody works there', async () => {
     cloud.then = () => { h.db.prepare('UPDATE agent_conversations SET home_computer = NULL WHERE id = ?').run(mission) }
     const envelope = await goOn()
-    expect(cloud.calls).toEqual([['continueMission', mission]])
+    expect(cloud.calls).toEqual([['continueMission', mission, []]])
     expect(envelope).toMatchObject({ ok: true, data: { mission: ref, from: 'Tower' }, refs: { mission: ref }, summary: expect.stringContaining('The mission “Checkout” is on this computer: write in it here.') })
     // Again: it is here, so there is nothing to do.
     expect(await goOn()).toMatchObject({ ok: true, summary: 'The mission “Checkout” is already on this computer: write in it.' })
@@ -179,7 +181,7 @@ describe('going on with it here', () => {
     // What it says meanwhile changes nothing of what was asked.
     addAgentMessage(h.db, { conversationId: mission, role: 'assistant', content: 'Done with the cards.' })
     expect((await goOn({ confirm: error.confirmToken })).ok).toBe(true)
-    expect(cloud.calls).toEqual([['continueMission', mission]])
+    expect(cloud.calls).toEqual([['continueMission', mission, []]])
   })
 
   it('asks first, by its name, when a Spec is being built in it, and the yes is for what was named', async () => {
@@ -191,7 +193,42 @@ describe('going on with it here', () => {
     const again = (await goOn({ confirm: error.confirmToken })).error
     expect([cloud.calls, again.preview.effect]).toEqual([[], expect.stringContaining('and so does its whole chain (Chain K1 «First steps»). Tower stops building them.')])
     expect((await goOn({ confirm: again.confirmToken })).ok).toBe(true)
-    expect(cloud.calls).toEqual([['continueMission', mission]])
+    expect(cloud.calls).toEqual([['continueMission', mission, [{ spec: 15, chain: 'K1' }]]])
+  })
+
+  /** The Tower had begun it, and nothing of it had arrived here: it is found when the profile is brought up to date. */
+  const beganThere = (): void => { cloud.refuse = new MoreComes([{ spec: 16, title: 'Cart', chain: { id: 'K1', name: 'First steps' } }], 'Tower') }
+
+  it('what began there and nobody knew of here is asked first, with nothing to ask before', async () => {
+    beganThere()
+    const { error } = await goOn()
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining('Spec #16 «Cart» comes with it, and so does its whole chain (Chain K1 «First steps»).') }, resend: { args: { confirm: error.confirmToken } } })
+    expect((await goOn({ confirm: error.confirmToken })).ok).toBe(true)
+    expect(cloud.calls).toEqual([['continueMission', mission, []], ['continueMission', mission, [{ spec: 16, chain: 'K1' }]]])
+  })
+
+  it('what began there after the yes voids it, in the chat', async () => {
+    setMissionHome(h.db, mission, BEA, SINCE)
+    const { error } = await goOn()
+    beganThere()
+    const stale = (await goOn({ confirm: error.confirmToken })).error
+    expect(stale).toMatchObject({ code: 'stale', reason: 'stale', preview: { effect: expect.stringContaining('Spec #16 «Cart» comes with it') } })
+    expect((await goOn({ confirm: stale.confirmToken })).ok).toBe(true)
+    expect(cloud.calls.map(([, , told]) => told)).toEqual([[], [{ spec: 16, chain: 'K1' }]])
+  })
+
+  it('and also the yes that was given in the dialog of the client', async () => {
+    setMissionHome(h.db, mission, BEA, SINCE)
+    const form = await connectFormClient(h)
+    try {
+      const inDialog = async () => (await call(form.client, 'specrails_projects', { action: 'profiles', ref, options: { op: 'continue_mission' } })).envelope
+      form.replies = ['yes', 'yes']
+      beganThere()
+      expect((await inDialog()).error).toMatchObject({ code: 'stale', preview: { effect: expect.stringContaining('Spec #16 «Cart» comes with it') } })
+      expect((await inDialog()).ok).toBe(true)
+      expect(form.asked.map((said) => said.includes('Spec #16 «Cart»'))).toEqual([false, true])
+      expect(cloud.calls.map(([, , told]) => told)).toEqual([[], [{ spec: 16, chain: 'K1' }]])
+    } finally { await form.client.close() }
   })
 
   it('a preview costs nothing and says what would happen', async () => {

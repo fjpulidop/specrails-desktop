@@ -100,7 +100,9 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   renamed, archived, deleted and forked, and says which one has it.
   `continue_mission` goes on with it on this one, together with a Spec that is
   being built in it; you are asked first when there is one, or while its agent is
-  working on the other. While the other is at work in it, it cannot be archived.
+  working on the other, and nothing comes that you were not told of. While the
+  other is at work in it, it cannot be archived, unless that computer has not been
+  seen for a while.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

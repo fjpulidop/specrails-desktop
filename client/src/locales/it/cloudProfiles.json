@@ -336,6 +336,7 @@
     "confirmWorking": "Il suo agente sta lavorando lì ora, e viene interrotto.",
     "confirmSpec": "{{spec}} viene insieme alla missione, e {{computer}} smette di costruirla.",
     "confirmChain": "{{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}). {{computer}} smette di costruirle.",
+    "confirmChanged": "Quello che viene insieme alla missione è cambiato. Controllalo prima di continuare.",
     "confirmMemory": "Qui l’agente parte dai messaggi, non dalla sua memoria esatta.",
     "confirmFiles": "Le modifiche non committate restano su quel computer."
   },

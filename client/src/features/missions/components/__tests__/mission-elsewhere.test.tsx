@@ -131,7 +131,7 @@ describe('continue here', () => {
     await open()
     expect(screen.getByTestId('mission-elsewhere-note')).toHaveTextContent('What you were writing here is kept. That computer was last seen about 2 hours ago.')
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here')) })
-    expect(asked.calls).toEqual([{ method: 'POST', path: '/missions/c1/continue', body: {} }])
+    expect(asked.calls).toEqual([{ method: 'POST', path: '/missions/c1/continue', body: { told: [] } }])
     expect(screen.queryByTestId('mission-elsewhere-strip')).toBeNull()
     const box = await screen.findByRole('textbox')
     expect(editorText(box)).toBe('half a thought')

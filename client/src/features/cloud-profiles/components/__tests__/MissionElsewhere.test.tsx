@@ -130,8 +130,58 @@ describe('the strip in the mission', () => {
     expect(screen.getByTestId('continue-here-comes')).toHaveTextContent(said)
     expect(server.calls).toEqual([])
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
-    expect(server.calls.map(({ method, path }) => [method, path])).toEqual([['POST', '/missions/m%201/continue']])
+    expect(server.calls).toEqual([{ method: 'POST', path: '/missions/m%201/continue', body: { told: [{ spec: 15, ...(chain && { chain: 'K1' }) }] } }])
     expect(onContinued).toHaveBeenCalledTimes(1)
+  })
+
+  /** The server, that refuses while something comes that was not told, and answers with all of it. */
+  const more = [{ spec: 15, title: 'Slow checkout' }, { spec: 16, title: 'Cart', chain: { id: 'K1', name: 'First steps' } }]
+  const refusing = ({ body }: { body?: unknown }) => ((body as { told: unknown[] } | undefined)?.told.length === 2 ? undefined : { status: 409, body: { error: 'more_comes', details: ['Office'], comes: more } })
+  const named = () => screen.getAllByTestId('continue-here-comes').map((one) => one.textContent)
+
+  it('asks again with all of it when more comes than what was named, and only then goes on', async () => {
+    const server = cloud(ago(60), (asked) => (asked.method === 'GET' ? { body: { comes: more.slice(0, 1) } } : refusing(asked)))
+    const { onContinued } = strip(office)
+    await goOn()
+    expect(named()).toHaveLength(1)
+    expect(screen.queryByTestId('continue-here-changed')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect(onContinued).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(named()).toEqual(['Spec #15 «Slow checkout» comes with it, and Office stops building it.', 'Spec #16 «Cart» comes with it, and so does its whole chain (Chain K1 «First steps»). Office stops building them.'])
+    expect(screen.getByRole('alert')).toHaveTextContent('What comes with it has changed. Check it before you continue.')
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect(server.calls.map(({ body }) => body)).toEqual([{ told: [{ spec: 15 }] }, { told: [{ spec: 15 }, { spec: 16, chain: 'K1' }] }])
+    expect(onContinued).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['nothing was known to come', office], ['it was on its way here', { computerId: 'home', name: 'Laptop', coming: true as const }]])('asks when %s and something does', async (_, place) => {
+    const server = cloud(ago(60), (asked) => (asked.method === 'GET' ? undefined : refusing(asked)))
+    const { onContinued } = strip(place)
+    await goOn()
+    const dialog = screen.getByTestId('continue-here-dialog')
+    // The computer that has it, and never this one.
+    expect(dialog).toHaveTextContent('Office stops writing in it as soon as it finds out.')
+    expect(named()).toHaveLength(2)
+    expect(screen.queryByTestId('continue-here-changed')).toBeNull()
+    expect(server.calls).toMatchObject([{ body: { told: [] } }])
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect(onContinued).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the focus on its button when the person says no', async () => {
+    cloud(ago(2))
+    strip(office)
+    const button = screen.getByTestId('continue-here')
+    act(() => { button.focus() })
+    await act(async () => {
+      fireEvent.click(button)
+      // Disabled while it looks what comes, it loses the focus: a browser does it, and jsdom does not.
+      button.blur()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('continue-here-dialog')).toBeNull())
+    await waitFor(() => expect(button).toHaveFocus())
   })
 
   it('asks once, however many times it is pressed', async () => {

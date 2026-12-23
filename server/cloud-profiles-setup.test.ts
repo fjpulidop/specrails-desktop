@@ -25,6 +25,7 @@ import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { MissingView, SpendDocument } from './modules/cloud-profiles/domain/contract'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
+import { goOn } from './modules/cloud-profiles/__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
 import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
 import { missionsOf } from './modules/cloud-profiles/__fixtures__/missions'
@@ -218,9 +219,12 @@ describe('switched on', () => {
     pc.missions.set(id, { archived_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await pc.cloud.sync()
     expect([getAgentConversation(db, id)!.archivedAt, pc.missions.row(id)!.archived_at]).toEqual([null, null])
     // The PC goes on with both, and now it is this one that asks.
-    await pc.cloud.continueMission(id)
+    await goOn(pc, id)
     pc.projects.get(pcProject)!.edit(1, document => { document.record.state = 'building' }); await pc.cloud.sync(); await here.cloud.sync(); await here.close()
     const again = app()
+    // Nothing is said of a computer that nobody has been asked about yet.
+    expect([homeOf(again.registry, id), missionLiveElsewhere(id)]).toEqual(['PC', false])
+    await again.cloud.sync()
     expect([homeOf(again.registry, id), missionLiveElsewhere(id)]).toEqual(['PC', true])
   })
   it('goes on after a restart, also with a project that is not loaded yet', async () => {

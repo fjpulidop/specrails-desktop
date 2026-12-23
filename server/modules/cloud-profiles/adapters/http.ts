@@ -2,16 +2,16 @@
 import type { Request, Response, Router } from 'express'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
-import type { CloudErrorCode, CloudView } from '../domain/contract'
-import { CloudError, refusalOf } from '../runtime/refusal'
+import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
+import { CloudError, MoreComes, refusalOf } from '../runtime/refusal'
 import type { CloudProfiles } from '../runtime/service'
 
 const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
 /** Never 401: that is this app's own token, and the window would start over. */
 const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
 
-function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[] } } {
-  const said = (code: CloudErrorCode, detail = '', details?: string[]): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail, ...(details ? { details } : {}) } })
+function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[]; comes?: MoreComes['comes'] } } {
+  const said = (code: CloudErrorCode, detail = '', details?: string[]): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail, ...(details ? { details } : {}), ...(error instanceof MoreComes ? { comes: error.comes } : {}) } })
   const refusal = refusalOf(error)
   if (refusal) return said(refusal.code, refusal.detail, refusal.details)
   // What is being built, and the criteria of a Spec, are refused in the same words as everywhere else.
@@ -71,13 +71,22 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   })
   route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
   route('get', '/missions/:id/continue', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
-  route('post', '/missions/:id/continue', (cloud, _body, id) => cloud.continueMission(id))
+  route('post', '/missions/:id/continue', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
 }
+const isSpec = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
+const isChain = (value: unknown): value is string => typeof value === 'string' && /^K[1-9]\d*$/.test(value)
 function buildable(value: unknown): Buildable {
   const { spec, chain } = (value ?? {}) as { spec?: unknown; chain?: unknown }
-  if (Number.isSafeInteger(spec) && (spec as number) > 0) return { spec: spec as number }
-  if (typeof chain === 'string' && /^K[1-9]\d*$/.test(chain)) return { chain }
+  if (isSpec(spec)) return { spec }
+  if (isChain(chain)) return { chain }
   throw new CloudError('bad_request', 'item is { spec: number } or { chain: "K1" }')
+}
+/** Whoever says nothing of it told the person nothing: what would come is then refused, and not taken in silence. */
+function toldToCome(value: unknown): ToldToCome[] {
+  if (value === undefined) return []
+  const told = Array.isArray(value) ? value.map(one => (one ?? {}) as { spec?: unknown; chain?: unknown }) : null
+  if (!told?.every(({ spec, chain }) => isSpec(spec) && (chain === undefined || isChain(chain)))) throw new CloudError('bad_request', 'told is [{ spec: number, chain?: "K1" }]')
+  return told as ToldToCome[]
 }
 
 /**

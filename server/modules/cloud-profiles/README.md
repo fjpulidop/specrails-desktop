@@ -108,7 +108,13 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   the profile is brought up to date, the Specs that the other computer builds in it are taken over first, and this one
   publishes itself as its home on top of the last version there is. Those are the ones that somebody has begun: one that
   waits its turn in a chain opens a conversation of its own and stays with its chain, whatever mission it was defined in.
-  With one that is being built in a chain comes the whole chain, and the person is told so before (`comesWithMission`). The cloud refuses that when another computer got there
+  With one that is being built in a chain comes the whole chain.
+  **Nothing comes that the person was not told of.** They are told from what is stored here (`comesWithMission`), which may be
+  old, so their yes brings what they were told (`ToldToCome`), and it is compared with what there is once the profile is up to
+  date, and again before each Spec is taken. With something else in it nothing more is taken: `more_comes`, with the whole
+  list, and they are asked again. A chain is the same one whichever of its Specs it is with, and something that was told and
+  is over by now stops nothing. Who says nothing (a window or a client from before) told them nothing.
+  The cloud refuses the mission when another computer got there
   first, and then that one has it (`mission-elsewhere`, with its name). Until the cloud has taken note the row holds
   this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
   cut in between leaves it on one computer: the rounds finish what the cloud accepted, or still accepts (`settleMissions`),
@@ -122,7 +128,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   that computer is seen, and unless what it was doing is what was taken) or the cloud does not let it: then the Spec is built
   in a new conversation. Launching a chain continues none, nor does each Spec that it goes on with.
 - **A mission that is live on another computer is not archived from here** (`isMissionLive`): its agent is working there, or a
-  Spec is being built in it. It is refused as one that is live here is.
+  Spec is being built in it, as far as that computer is seen: of one that is gone nobody would ever see the end. If it comes
+  back and still builds, the mission goes on there. It is refused as one that is live here is.
 - **In a project that is only on this computer every mission is of this one**: after leaving the profile, being taken out
   of it or deleting the project. Signing out frees none. A mission whose computer is not in the account any more is
   continued like any other: it is not waited for.

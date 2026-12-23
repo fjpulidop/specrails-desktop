@@ -100,10 +100,13 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - "Continue here" in a mission asks first when it takes it from somebody's hands: its agent is
   working there, that computer was seen in the last minutes (`goneSince`, the same measure as for
   a Spec), or it is building a Spec in it. What comes along is asked for when it is pressed and named in the
-  question: the Spec, and its whole chain when that comes too. It says that its agent is interrupted only
+  question: the Spec, and its whole chain when that comes too. The yes says what was named (`told`); when there turns out
+  to be more (`more_comes`), nothing of it has been taken and the question is there again with all of it, also for a mission
+  that was on its way here. It says that its agent is interrupted only
   while that computer is seen; otherwise, when it was last seen. A computer that is not in the account any more is
   not asked about, unless its agent was working or something comes along. It ends with the
-  mission here and the composer focused, or with a refusal in words and nothing changed.
+  mission here and the composer focused, or with a refusal in words and nothing changed; after a no or a refusal the
+  focus is on the button again.
 - For how long another computer has been working is said only in the mission. In a list it would
   draw every row again each minute.
 - How it goes there is said where it is built here: its standing, its step, its time (which goes on by itself from

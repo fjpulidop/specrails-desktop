@@ -181,6 +181,14 @@ describe('/api/cloud', () => {
     await mac.call('post', '/sync'); await pc.call('post', '/sync')
     server.offline = true
     expect(await asked()).toMatchObject({ status: 200, body: { comes: [{ spec: 1, title: 'Checkout' }] } })
+    // Who does not say what the person was told, as a window from before, told them nothing.
+    server.offline = false
+    const goOn = (body?: object) => pc.call('post', `/missions/${mission}/continue`, body)
+    expect(await goOn()).toMatchObject({ status: 409, body: { error: 'more_comes', details: ['Mac'], comes: [{ spec: 1, title: 'Checkout' }] } })
+    for (const told of ['1', [1], [{ spec: '1' }], [{ spec: 1, chain: 'one' }]]) expect(await goOn({ told })).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect(mac.computer.lost).toEqual([])
+    expect(await goOn({ told: [{ spec: 1 }] })).toMatchObject({ status: 200, body: { cloud: { session: 'in' } } })
+    expect(pc.computer.missionNews).toEqual([`taken ${mission}`])
   })
   it('keeps as a notice the failure of a clone that nobody waits for any more, and only then', async () => {
     const mac = app('Mac'), pc = app('PC')

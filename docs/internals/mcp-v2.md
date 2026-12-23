@@ -166,7 +166,7 @@ Rules:
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
-| `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`) |
+| `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). It sends what its preview named |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
 | `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer the keys of every profile, or move the code that does |
 | `projects(profiles)` delete, remove, remove_computer, sign_out with `force`, take_over | destructive, irreversible, own yes | They reach every computer of the person, or stop another one's work |
@@ -356,6 +356,8 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
     elicit.
   - A token whose version no longer matches returns `stale`, with a fresh preview and token. A replay or expiry
     also returns `stale`, with `reason`.
+  - What only comes to light while it is being done (`PreviewOutdated`: more comes with a mission than its preview named) is
+    asked again, with nothing of it done: `stale` when there was a yes, `confirmation_required` when nothing had been asked.
   - A token for other arguments or another client returns `confirmation_required` with `reason: mismatch`; a cut or
     altered token returns it with `reason: malformed` and says to resend the whole token.
   - `dryRun: true` always returns the preview, plus a token and `resend` when one would be needed.

@@ -336,6 +336,7 @@
     "confirmWorking": "Its agent is working there now, and it is interrupted.",
     "confirmSpec": "{{spec}} comes with it, and {{computer}} stops building it.",
     "confirmChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
+    "confirmChanged": "What comes with it has changed. Check it before you continue.",
     "confirmMemory": "Here the agent starts from the messages, not from its exact memory.",
     "confirmFiles": "Changes that are not committed stay on that computer."
   },

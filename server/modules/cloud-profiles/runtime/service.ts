@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
@@ -20,7 +20,7 @@ import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
-import { CloudError } from './refusal'
+import { CloudError, MoreComes } from './refusal'
 import { matchRepositories } from './repository-match'
 import type { CloudSession } from './session'
 import { createCloudStore, type StoredProject } from './store'
@@ -428,6 +428,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     }
     return [...all.values()].map(({ state: _, ...one }) => one)
   }
+  /** A chain that was told may be with another of its Specs by now: it is the same one that comes. */
+  const wasTold = (told: readonly ToldToCome[], { spec, chain }: ComesWithMission): boolean => told.some(one => chain ? one.chain === chain.id : one.spec === spec)
   /**
    * This computer goes on with a mission. It says so in what it publishes, on top of the last thing the cloud has: when another
    * one got there first, what that one said stands. Until the cloud has it, nothing can be said in it here. With the answer lost, the rounds finish it.
@@ -748,13 +750,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (mission === undefined) throw new CloudError('not_found')
       return mission && project ? comesWith(project, mission) : []
     },
-    /** Another computer is working in that mission, or building a Spec in it. */
+    /** Another computer is working in that mission, or building a Spec in it, as far as it is seen: of one that is gone nobody waits for the end. */
     isMissionLive(id: string): boolean {
       const mission = deps.missions.find(id), project = mission?.projectId && isShared(mission.projectId) ? store.projectOf(mission.projectId) : undefined
-      return !!mission && !!project && (isWorkingThere(project, mission) || builtThere(project, mission).some(spec => recordThere(project, spec).state === 'building'))
+      return !!mission && !!project && !isGone(mission.computerId) && (isWorkingThere(project, mission) || builtThere(project, mission).some(spec => recordThere(project, spec).state === 'building'))
     },
-    /** The person goes on here with a mission of another computer, and with what is being built in it there. */
-    continueMission: (id: string): Promise<void> => once(`mission ${id}`, async () => {
+    /** The person goes on here with a mission of another computer, and with what is being built in it there. `told`: what they know that comes with it. */
+    continueMission: (id: string, told: readonly ToldToCome[] = []): Promise<void> => once(`mission ${id}`, async () => {
       if (deps.missions.find(id) === null) return
       needIn()
       /** Still of another computer. A project that is only here has none. */
@@ -764,10 +766,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const project = store.projectOf(asked.projectId!)!
       await inStep(project.profileId, project.id)
       // What it builds comes first: with the mission here, nobody would go on with it there.
-      for (let mission = find(), spec: number | undefined; mission && (spec = builtThere(project, mission)[0]) !== undefined; mission = find()) await takeBuild(asked.projectId!, { spec })
+      for (let mission = find(), spec: number | undefined; mission && (spec = builtThere(project, mission)[0]) !== undefined; mission = find()) {
+        // Only now is it known what that is: it may have begun after the person was asked, or before anything of it had arrived here.
+        const comes = comesWith(project, mission)
+        if (comes.some(one => !wasTold(told, one))) throw new MoreComes(comes, session.computerName(mission.computerId))
+        await takeBuild(asked.projectId!, { spec })
+      }
       const mission = find()
       if (mission) await bringMission(mission, session.deviceId()!)
-    }),
+    }, JSON.stringify(told)),
 
     ownership,
     /** A project of this computer that is in the cloud, while somebody is signed in. */

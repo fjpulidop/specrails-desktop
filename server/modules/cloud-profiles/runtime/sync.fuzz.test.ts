@@ -17,6 +17,8 @@ import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, c
 import { sameContent } from '../domain/merge'
 import { CloudUnreachable } from '../ports'
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { told } from '../__fixtures__/atlas'
+import { MoreComes } from './refusal'
 import { createCloudStore, type CloudStore } from './store'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from '../../agents/runtime/agent-store'
@@ -440,7 +442,9 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     const at = mine(computer, r), mission = at && r.pick(missionsIn(computer, at[0]).filter(({ home, deleted }) => home && !deleted))
     if (!mission) return
     say(mission.id.slice(0, 8))
-    await computer.cloud.continueMission(mission.id)
+    // Asked again when more comes than what they were told, they say yes, or leave it there.
+    const goOn = (): Promise<void> => computer.cloud.continueMission(mission.id, told(computer, mission.id))
+    await goOn().catch(error => { if (!(error instanceof MoreComes) || r.chance(.3)) throw error; say('more comes'); return goOn() })
     say('-> ok')
   }],
   archive: [6, (_, computer, r, say) => {

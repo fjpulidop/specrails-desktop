@@ -336,6 +336,7 @@
     "confirmWorking": "O agente está a trabalhar lá agora, e é interrompido.",
     "confirmSpec": "{{spec}} vem com ela, e {{computer}} deixa de a construir.",
     "confirmChain": "{{spec}} vem com ela, e também toda a sua cadeia ({{chain}}). {{computer}} deixa de as construir.",
+    "confirmChanged": "O que vem com ela mudou. Verifique antes de continuar.",
     "confirmMemory": "Aqui o agente parte das mensagens, não da sua memória exata.",
     "confirmFiles": "As alterações sem commit ficam nesse computador."
   },

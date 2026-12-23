@@ -253,7 +253,7 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
 | POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can |
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
-| POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Another one got there first: `409 mission-elsewhere` with its name in `details` |
+| POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |
 
 ### Plugins (`/api/global-plugins`)
 
@@ -282,7 +282,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET/PATCH/DELETE | `/conversations/:id` | Read, change (title, provider, model, project…), move to trash |
 | POST | `/conversations/:id/restore` | Restore from trash |
 | GET | `/conversations/trash` | Missions in the trash |
-| POST | `/conversations/:id/archive` / `unarchive` | Archive; `409 MISSION_LIVE` while something is at work in it, here or on the computer that has it |
+| POST | `/conversations/:id/archive` / `unarchive` | Archive; `409 MISSION_LIVE` while something is at work in it, here or on the computer that has it (as far as that one is seen) |
 | POST | `/conversations/:id/branch` | New mission from this one (`empty` or `fork`) |
 | POST | `/conversations/:id/send` | Send a message (starts a turn or queues it) |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
