@@ -120,11 +120,13 @@ describe('resolveStartupPath (fast path)', () => {
     // Claude Code's native Windows installer lands under %LOCALAPPDATA%\Programs
     // and adds %USERPROFILE%\.local\bin to PATH; a GUI-launched process can lack
     // these, so `where claude` / cross-spawn fail. They must be prepended too.
+    // Codex's installer uses its own bin dir under %LOCALAPPDATA%\Programs.
     setPlatform('win32')
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'winbins-'))
     const programs = path.join(tmp, 'Programs')
+    const codexBin = path.join(programs, 'OpenAI', 'Codex', 'bin')
     const localBin = path.join(tmp, '.local', 'bin')
-    fs.mkdirSync(programs, { recursive: true })
+    fs.mkdirSync(codexBin, { recursive: true })
     fs.mkdirSync(localBin, { recursive: true })
     const prev = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA, USERPROFILE: process.env.USERPROFILE, PF: process.env.ProgramFiles }
     delete process.env.APPDATA
@@ -136,6 +138,7 @@ describe('resolveStartupPath (fast path)', () => {
       resolveStartupPath()
       const segs = (process.env.PATH ?? '').split(';')
       expect(segs).toContain(programs)
+      expect(segs).toContain(codexBin)
       expect(segs).toContain(localBin)
       expect(segs).toContain('C:\\Windows\\System32') // inherited preserved
     } finally {

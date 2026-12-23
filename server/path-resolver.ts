@@ -165,12 +165,15 @@ function windowsGlobalBinDirs(): string[] {
   if (process.env.ProgramFiles) dirs.push(path.join(process.env.ProgramFiles, 'nodejs'))
   // Provider CLIs are NOT always npm-global. Claude Code's native Windows
   // installer drops its shim under %LOCALAPPDATA%\Programs and adds
-  // %USERPROFILE%\.local\bin to PATH; version managers (Volta) and scoop use
-  // their own shim dirs. A GUI-launched process can inherit a PATH missing these
+  // %USERPROFILE%\.local\bin to PATH; Codex's installs codex.exe under
+  // %LOCALAPPDATA%\Programs\OpenAI\Codex\bin; version managers (Volta) and scoop
+  // use their own shim dirs. A GUI-launched process, or one started from a
+  // terminal opened before the install, can inherit a PATH missing these
   // (so `where claude` / cross-spawn fail → "claude no se reconoce"). Add the
   // common locations; all are existence-gated + deduped by the callers.
   if (localAppData) {
     dirs.push(path.join(localAppData, 'Programs'))
+    dirs.push(path.join(localAppData, 'Programs', 'OpenAI', 'Codex', 'bin'))
     dirs.push(path.join(localAppData, 'Volta', 'bin'))
   }
   if (userProfile) {
