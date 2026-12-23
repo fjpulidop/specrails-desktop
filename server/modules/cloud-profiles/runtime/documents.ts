@@ -34,6 +34,8 @@ export interface DocumentsDeps {
   elsewhere: (profileId: string, recordId: string) => string | null
   /** This computer has its turn, so nobody else can have changed it. */
   isHere: (profileId: string, recordId: string) => boolean
+  /** Of a chain that nobody has: this computer goes on with it (`Holders`). */
+  isStartedHere: (profileId: string, recordId: string | undefined, chain: { here: boolean; moves: boolean }) => boolean
   /** This computer, also under the identity it had before signing in again. */
   isOurs: (deviceId: string) => boolean
   now: () => Date
@@ -362,9 +364,11 @@ export function createDocuments(deps: DocumentsDeps) {
       oneChainEach(source, { ...project, projectId }, true)
       for (const { local, here } of underWay(source, project)) {
         const { kind } = parseDocumentName(documentName(project.id, local))!, id = store.recordOf(profileId, documentName(project.id, local))?.recordId, holder = id && (deps.elsewhere(profileId, id) ?? store.claim(profileId, id)?.takenFrom)
-        // A Spec with its checkout here is really being built here, whoever has its turn.
-        if (!id || deps.isHere(profileId, id) || (here && !(kind === 'chain' && holder))) continue
-        const content = source.readOne(local, known(project)), waiting = content && leftAlone(kind, content, holder ? deps.computerName(holder) : '', at())
+        if (!id || deps.isHere(profileId, id)) continue
+        const content = source.readOne(local, known(project)), { state } = (content ?? {}) as { state?: string }
+        // A Spec with its checkout here is really being built here, whoever has its turn. A chain goes on where it was started.
+        if (kind === 'chain' ? !holder && deps.isStartedHere(profileId, id, { here, moves: state === 'running' || state === 'held' }) : here) continue
+        const waiting = content && leftAlone(kind, content, holder ? deps.computerName(holder) : '', at())
         if (waiting) source.write(local, waiting)
       }
     })

@@ -23,7 +23,7 @@ import {
   setProjectProvidersMirror,
 } from './desktop-db'
 import type { DbInstance } from './db'
-import { CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { addAskedToClaims, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
 
 function makeDb(): DbInstance {
   return initDesktopDb(':memory:')
@@ -67,8 +67,8 @@ describe('desktop-db', () => {
 
     it('applies migrations 1 through 53 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(54)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 54 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(55)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 55 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -204,7 +204,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(54)
+      expect(versions).toHaveLength(55)
     })
   })
 
@@ -716,7 +716,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 54 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 55 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -735,7 +735,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 54 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 55 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -836,6 +836,7 @@ it('migration 53 makes the tables of the cloud as their module says, and keeps w
   try {
     const made = (db: Pick<DbInstance, 'prepare'>) => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'cloud%' ORDER BY name").all()
     alone.exec(CLOUD_SCHEMA)
+    addAskedToClaims(alone)
     expect(made(connection).length).toBeGreaterThan(0)
     expect(made(connection)).toEqual(made(alone))
     connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
@@ -845,4 +846,28 @@ it('migration 53 makes the tables of the cloud as their module says, and keeps w
     expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 53').get()).toEqual({ version: 53 })
     expect(connection.prepare('SELECT id, seq, tag FROM cloud_profiles').all()).toEqual([{ id: 'p1', seq: 7, tag: 'aa' }])
   } finally { alone.close(); if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 55 leaves unanswered who asked for the turns known until then, and counts the chains of the cloud that nobody had', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-asked-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    // As the version before left it: no column, and a turn known of one of its two chains.
+    connection.exec('ALTER TABLE cloud_claims DROP COLUMN asked; DELETE FROM schema_migrations WHERE version = 55')
+    connection.prepare("INSERT INTO cloud_profiles (id, position, format) VALUES ('p1', 0, 1)").run()
+    const document = connection.prepare("INSERT INTO cloud_documents (profile_id, name, record_id, rev, changed_at, content) VALUES ('p1', ?, ?, 1, 1, '{}')")
+    for (const [name, id] of [['project/c1/chain/K1', 'k1'], ['project/c1/chain/K2', 'k2'], ['project/c1/spec/3', 's3']]) document.run(name, id)
+    connection.prepare("INSERT INTO cloud_claims (profile_id, id, device_id, epoch) VALUES ('p1', 'k1', 'laptop', 4)").run()
+    connection.close()
+    connection = initDesktopDb(file)
+    const known = () => createCloudStore(connection).allClaims('p1').map(({ id, deviceId, epoch, asked }) => ({ id, deviceId, epoch, asked }))
+    expect(known()).toEqual([{ id: 'k1', deviceId: 'laptop', epoch: 4, asked: null }, { id: 'k2', deviceId: null, epoch: 0, asked: null }])
+    // Replaying it changes nothing of what was written since.
+    createCloudStore(connection).noteAsked('p1', 'k1', true)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 55')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(known().map(({ id, asked }) => [id, asked])).toEqual([['k1', true], ['k2', null]])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

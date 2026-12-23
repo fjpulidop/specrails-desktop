@@ -310,7 +310,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const { computers } = session.view()
     return store.profiles().flatMap(profile => store.claims(profile.id).flatMap(({ id, deviceId }) => {
       const place = parseDocumentName(store.nameOf(profile.id, id) ?? ''), projectId = place && store.project(place.cloudProjectId)?.projectId
-      if (!projectId || !place.key || !deviceId) return []
+      // One that this computer was given and never asked for is nobody's.
+      if (!projectId || !place.key || !deviceId || sync.isGiven(profile.id, id)) return []
       const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), said = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id)), progress = said && isGone(deviceId) ? whatItDid(said) : said
       return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here, lastSeenAt: computer?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
     }))

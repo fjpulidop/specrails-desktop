@@ -18,9 +18,10 @@ import { randomUUID } from 'crypto'
 import type { ProfileCipher } from '../domain/encryption'
 import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownership'
 import { FORMAT, LIMITS, documentName, parseDocumentName, prefixesOf, type CloudNotice, type Json, type JsonObject, type LocalName, type SealedContent, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { isLeftAlone } from '../domain/left-alone'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
-import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
+import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
 import type { CloudStore, OutboxBatch, StoredDocument, StoredProject, Writes } from './store'
@@ -84,7 +85,7 @@ export function createCloudSync(deps: SyncDeps) {
   const statuses = new Map<string, SyncStatus>()
   const last = new Map<string, Last>()
   const holders = createHolders(store, keys, deps.formerly ?? (() => []))
-  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere, isOurs: holders.isOurs })
+  const documents = createDocuments({ ...deps, now, elsewhere: holders.elsewhere, isHere: holders.isHere, isStartedHere: holders.isStartedHere, isOurs: holders.isOurs })
   const { trouble, labelOf } = documents
   const space = createMissionSpace(store, sizeOf)
   /** By profile, the missions that do not fit in it. They are not waiting for anything: nobody can do anything about them but make room. */
@@ -390,6 +391,8 @@ export function createCloudSync(deps: SyncDeps) {
       const project = store.projectOf(projectId), record = project && store.recordOf(project.profileId, documentName(project.id, `spec/${spec}`))
       return !!record && holders.isHere(project!.profileId, record.recordId)
     },
+    /** The server says that this computer has a turn that it never asked for. */
+    isGiven: (profileId: string, id: string): boolean => holders.isGiven(store.claim(profileId, id)),
     status: (profileId: string): SyncStatus | undefined => statuses.get(profileId),
     /** Without a connection: how much is waiting for one. */
     measure: (profileId: string): Promise<void> => inOrder(profileId, async () => { if (last.get(profileId)?.standing !== documents.standing(profileId)) await count(profileId) }),
@@ -410,8 +413,19 @@ export function createCloudSync(deps: SyncDeps) {
       return inOrder(profileId, async () => {
         const project = store.project(cloudProjectId), prefixes = prefixesOf(cloudProjectId)
         if (!project) throw new ProjectGone()
-        const source = deps.files(projectId)
-        store.transaction(() => { store.unapply(profileId, prefixes); store.saveProject({ id: cloudProjectId, profileId, projectId }) })
+        const source = deps.files(projectId), cipher = await keys.cipher(profileId), moving: Array<{ id: string; name: string }> = []
+        // The chains that this computer moves until now, when the project was only here. Not one that another computer had when it was last seen.
+        for (const { item, here } of cipher ? source.underWay() : []) {
+          const chain = 'chain' in item && source.readOne(localOf(item), () => undefined) as JsonObject | undefined
+          if (!chain || !('chain' in item) || !(chain.state === 'running' || (here && !isLeftAlone(chain)))) continue
+          const name = documentName(cloudProjectId, localOf(item)), id = await cipher!.id(name)
+          if (holders.elsewhere(profileId, id) === null) moving.push({ id, name })
+        }
+        store.transaction(() => {
+          store.unapply(profileId, prefixes)
+          store.saveProject({ id: cloudProjectId, profileId, projectId })
+          for (const { id, name } of moving) { store.nameClaim(profileId, id, name); store.noteAsked(profileId, id, true) }
+        })
         try {
           // Which repository is which comes first: everything else names them.
           const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content

@@ -11,6 +11,9 @@ import { CHAIN_LIFECYCLE, SPEC_LIFECYCLE } from './merge'
 const WHEN = 'when this project went on only on this computer.'
 const waits = (reason: unknown): boolean => typeof reason === 'string' && reason.includes(WHEN)
 
+/** A chain that waits only because this copy was left alone, and not because of anything that anybody did with it here. */
+export const isLeftAlone = (chain: { state?: Json; heldReason?: Json }): boolean => chain.state === 'held' && waits(chain.heldReason)
+
 /** What the copy should have instead of `content`, or null when nothing of it says that it is being built. `computer`: who was building it, when that is known. */
 export function leftAlone(kind: DocumentKind, content: Json, computer: string, at: string): JsonObject | null {
   const why = (then: string): string => `${computer ? `${computer} was building it` : 'It was not being built here'} ${WHEN} ${then}`
@@ -22,7 +25,7 @@ export function leftAlone(kind: DocumentKind, content: Json, computer: string, a
 /** `mine` as it would be had it not been left alone, when it still waits because of that and `theirs` is where it goes on. */
 export function asIfNotLeft(kind: DocumentKind, mine: Json, theirs: Json): Json {
   const moved = (from: JsonObject, to: JsonObject, names: readonly string[]): JsonObject => Object.fromEntries([...Object.entries(from).filter(([name]) => !names.includes(name)), ...Object.entries(to).filter(([name]) => names.includes(name))])
-  if (kind === 'chain') { const from = mine as JsonObject | null, to = theirs as JsonObject | null; return from && to && from.state === 'held' && waits(from.heldReason) ? moved(from, to, CHAIN_LIFECYCLE) : mine }
+  if (kind === 'chain') { const from = mine as JsonObject | null, to = theirs as JsonObject | null; return from && to && isLeftAlone(from) ? moved(from, to, CHAIN_LIFECYCLE) : mine }
   const from = kind === 'spec' ? mine as SpecDocument | null : null, to = theirs as SpecDocument | null
   if (!from?.record || !to?.record || from.record.state !== 'stopped' || !waits((from.record.stop as JsonObject | undefined)?.reason)) return mine
   // The card shows what its record says, unless somebody moved it.

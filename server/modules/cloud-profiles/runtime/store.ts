@@ -78,6 +78,17 @@ export const CLOUD_SCHEMA = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS cloud_conflicts_place ON cloud_conflicts (IFNULL(project_id, ''), name, path, other);
 `
+/**
+ * The next one: `asked` (see `StoredClaim`). What was known before stays without an answer (NULL), also of the chains that the
+ * cloud has and nobody had taken: one of them may have been launched here while signed out. Column-guarded.
+ */
+export function addAskedToClaims(db: DbInstance): void {
+  if ((db.prepare('PRAGMA table_info(cloud_claims)').all() as Array<{ name: string }>).some(column => column.name === 'asked')) return
+  db.exec(`
+    ALTER TABLE cloud_claims ADD COLUMN asked INTEGER;
+    INSERT OR IGNORE INTO cloud_claims (profile_id, id, device_id, epoch, name) SELECT profile_id, record_id, NULL, 0, name FROM cloud_documents WHERE name LIKE 'project/%/chain/%';
+  `)
+}
 
 export interface StoredProfile { id: string; position: number; format: number; seq: number; /** Goes with `seq`: which past that number is of. */ tag: string | null; /** What is known of it is not enough to go on from there: it is read from the beginning next time. */ whole: boolean; syncedAt: string | null }
 /** By computer, the mark of the last thing it wrote that a content comes from. What is written over something has all of its marks, or later ones; what is written beside it does not. */
@@ -113,6 +124,8 @@ export interface StoredClaim {
   takenFrom: string | null
   /** This computer had it and another one took it ('' when it is not known which): what it was doing here has to stop. */
   lostTo: string | null
+  /** This computer asked for it, or started here what it is about. Written before asking, and gone once it is given back or somebody else has it. Null: known from before this was written down (`askedFor` in `turns.ts`). */
+  asked: boolean | null
 }
 /** Sent as it is until the server answers, with the same `changeId`, so that a lost answer never writes anything twice. */
 export interface OutboxBatch { changeId: string; format: number; epochs: Record<string, number>; documents: Array<{ name: string; recordId: string; rev: number; content: Json; claim: string | null; writes: Writes }> }
@@ -122,8 +135,9 @@ export interface StoredProject { id: string; profileId: string; projectId: strin
 
 interface DocumentRow { name: string; record_id: string; rev: number; changed_at: number; content: string; applied: number; ground: string | null; owed: number; fresh: number; writes: string }
 const asDocument = (row: DocumentRow): StoredDocument => ({ name: row.name, recordId: row.record_id, rev: row.rev, changedAt: row.changed_at, content: unpacked(row.name, JSON.parse(row.content) as Json), applied: row.applied === 1, ...(row.ground === null ? {} : { ground: JSON.parse(row.ground) as Json }), owed: row.owed === 1, fresh: row.fresh === 1, writes: JSON.parse(row.writes) as Writes })
-interface ClaimRow { id: string; device_id: string | null; epoch: number; fresh: number; leaving: number; taken_from: string | null; lost_to: string | null }
-const asClaim = (row: ClaimRow): StoredClaim => ({ id: row.id, deviceId: row.device_id, epoch: row.epoch, fresh: row.fresh === 1, leaving: row.leaving === 1, takenFrom: row.taken_from, lostTo: row.lost_to })
+interface ClaimRow { id: string; device_id: string | null; epoch: number; fresh: number; leaving: number; taken_from: string | null; lost_to: string | null; asked: number | null }
+const asClaim = (row: ClaimRow): StoredClaim => ({ id: row.id, deviceId: row.device_id, epoch: row.epoch, fresh: row.fresh === 1, leaving: row.leaving === 1, takenFrom: row.taken_from, lostTo: row.lost_to, asked: row.asked === null ? null : row.asked === 1 })
+const flag = (value: boolean | null): number | null => value === null ? null : Number(value)
 interface ConflictRow { id: string; project_id: string | null; name: string; conflict: string; at: string }
 const asConflict = (row: ConflictRow): StoredConflict => ({ id: row.id, projectId: row.project_id, name: row.name, conflict: JSON.parse(row.conflict) as MergeConflict, at: row.at })
 /** The same for the same content, whatever the order of its keys. */
@@ -132,7 +146,7 @@ const digest = (value: Json | undefined): string => createHash('sha1').update(JS
 /** Missions are many and long, and most rounds have nothing to do with most of them: what one says is read the first time it is asked for. */
 const LISTED = "SELECT name, record_id, rev, changed_at, CASE WHEN name LIKE 'mission/%' AND content <> 'null' THEN NULL ELSE content END AS content, applied, ground, owed, fresh, writes FROM cloud_documents WHERE profile_id = ?"
 const beginning = (prefixes: readonly string[]): { sql: string; values: Array<string | number> } => ({ sql: `(${prefixes.map(() => 'substr(name, 1, ?) = ?').join(' OR ')})`, values: prefixes.flatMap(prefix => [prefix.length, prefix]) })
-const CLAIM = 'SELECT id, device_id, epoch, fresh, leaving, taken_from, lost_to FROM cloud_claims WHERE profile_id = ?'
+const CLAIM = 'SELECT id, device_id, epoch, fresh, leaving, taken_from, lost_to, asked FROM cloud_claims WHERE profile_id = ?'
 
 export type CloudStore = ReturnType<typeof createCloudStore>
 export function createCloudStore(db: DbInstance) {
@@ -210,11 +224,14 @@ export function createCloudStore(db: DbInstance) {
     /** The ones with something to finish here. */
     unfinishedClaims: (profileId: string): StoredClaim[] => (db.prepare(`${CLAIM} AND (taken_from IS NOT NULL OR lost_to IS NOT NULL)`).all(profileId) as ClaimRow[]).map(asClaim),
     /** `fresh`: as in a document. */
-    saveClaim: (profileId: string, claim: { id: string; deviceId: string | null; epoch: number }, fresh = false): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, fresh) VALUES (?, ?, ?, ?, ?) ON CONFLICT (profile_id, id) DO UPDATE SET device_id = excluded.device_id, epoch = excluded.epoch, fresh = excluded.fresh, leaving = 0').run(profileId, claim.id, claim.deviceId, claim.epoch, fresh ? 1 : 0) },
+    saveClaim: (profileId: string, claim: Pick<StoredClaim, 'id' | 'deviceId' | 'epoch' | 'asked'>, fresh = false): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, fresh, asked) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (profile_id, id) DO UPDATE SET device_id = excluded.device_id, epoch = excluded.epoch, fresh = excluded.fresh, leaving = 0, asked = excluded.asked').run(profileId, claim.id, claim.deviceId, claim.epoch, fresh ? 1 : 0, flag(claim.asked)) },
     /** Before asking for the turn of a document: whatever becomes of it, this computer knows what it has. */
-    nameClaim: (profileId: string, id: string, name: string): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, name) VALUES (?, ?, NULL, 0, ?) ON CONFLICT (profile_id, id) DO UPDATE SET name = excluded.name').run(profileId, id, name) },
-    noteLeaving: (profileId: string, id: string): void => { db.prepare('UPDATE cloud_claims SET leaving = 1 WHERE profile_id = ? AND id = ?').run(profileId, id) },
-    noteTaking: (profileId: string, id: string, from: string | null): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, taken_from) VALUES (?, ?, NULL, 0, ?) ON CONFLICT (profile_id, id) DO UPDATE SET taken_from = excluded.taken_from').run(profileId, id, from) },
+    nameClaim: (profileId: string, id: string, name: string): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, name, asked) VALUES (?, ?, NULL, 0, ?, 0) ON CONFLICT (profile_id, id) DO UPDATE SET name = excluded.name').run(profileId, id, name) },
+    /** Before the request leaves: an answer that is lost, or that comes after closing the app, is still of something that was asked for. */
+    noteAsked: (profileId: string, id: string, asked: boolean | null): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, asked) VALUES (?, ?, NULL, 0, ?) ON CONFLICT (profile_id, id) DO UPDATE SET asked = excluded.asked').run(profileId, id, flag(asked)) },
+    noteLeaving: (profileId: string, id: string): void => { db.prepare('UPDATE cloud_claims SET leaving = 1, asked = 0 WHERE profile_id = ? AND id = ?').run(profileId, id) },
+    /** Taking it is asking for it (`asked`). Null: it is finished, or given up. */
+    noteTaking: (profileId: string, id: string, from: string | null): void => { db.prepare('INSERT INTO cloud_claims (profile_id, id, device_id, epoch, taken_from, asked) VALUES (?, ?, NULL, 0, ?, ?) ON CONFLICT (profile_id, id) DO UPDATE SET taken_from = excluded.taken_from, asked = CASE WHEN excluded.taken_from IS NULL THEN asked ELSE 1 END').run(profileId, id, from, from === null ? 0 : 1) },
     noteLost: (profileId: string, id: string, to: string | null): void => { db.prepare('UPDATE cloud_claims SET lost_to = ? WHERE profile_id = ? AND id = ?').run(to, profileId, id) },
 
     // The batch on its way

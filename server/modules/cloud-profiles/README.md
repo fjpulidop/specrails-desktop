@@ -105,6 +105,11 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   person is asked about the chain. A turn is lost by looking
   at who has it, not by being told, and a take-over is written down before it is asked for: a lost
   answer or a restart leaves nothing half done.
+  A turn counts only on the computer that asked for it (`asked` of `StoredClaim`, written before the request leaves): one
+  that the server hands out by itself starts nothing, is not shown as this computer's and is given back in the same round.
+  What is known from before that was written down counts as asked for if this computer held it. A chain that nobody has is
+  taken up again only where it was started (`isStartedHere`), whatever the server says and also signed out, so a server
+  that goes back to a copy leaves a running chain where it was. The person can always launch it, or take it over.
 - **A mission is on one computer at a time**: the one where it began, or the last one where the person continued it
   (`home` in its document, `home_computer` in its row, empty for this one). On the others it is read, renamed, made a
   favourite, archived, deleted and forked; nothing is said in it and nothing starts in it (what

@@ -6,6 +6,9 @@
  *
  * Nothing here depends on having been told. What another computer took is found by looking at what is under way here, and
  * what the person is taking from another one is written down before it is asked for: every round finishes it.
+ *
+ * The server says who has a turn, and it could say anything. So a turn is this computer's only if this computer asked for it,
+ * which is written down before asking (`asked`): one that is handed out by itself starts nothing here, and is given back.
  */
 import { OwnershipError, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import { totalProgress, whatItDid } from '../../specs/domain/spec-progress'
@@ -48,10 +51,23 @@ export type Holders = ReturnType<typeof createHolders>
 export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () => string[]) {
   /** Also under the identity it had before signing in again. */
   const isOurs = (deviceId: string): boolean => deviceId === keys.deviceId() || formerly().includes(deviceId)
+  /** Whether this computer asked for it. What it held when that began to be written down counts as asked. Null: nobody had it then, and it is not known. */
+  const askedFor = (claim: StoredClaim | undefined): boolean | null => !claim ? false : claim.asked ?? (claim.takenFrom !== null || (claim.deviceId ? isOurs(claim.deviceId) : null))
   /** This computer has it, and nothing is left to do before it can be relied on. */
-  const isHere = (claim: StoredClaim | undefined): claim is StoredClaim => !!claim?.deviceId && isOurs(claim.deviceId) && claim.takenFrom === null && !claim.leaving
+  const isHere = (claim: StoredClaim | undefined): claim is StoredClaim => !!claim?.deviceId && isOurs(claim.deviceId) && askedFor(claim) === true && claim.takenFrom === null && !claim.leaving
   return {
     isOurs,
+    askedFor,
+    /** The server says that it is this computer's, and here nobody asked for it or it was given back: it counts as nobody's. */
+    isGiven: (claim: StoredClaim | undefined): boolean => !!claim?.deviceId && isOurs(claim.deviceId) && askedFor(claim) !== true,
+    /**
+     * Whether this computer goes on by itself with a chain that nobody has. `id`: of its record, or none when the cloud has never had it.
+     * That one of its Specs is built here says it only while the chain has not begun: this computer may build that one alone, and another one the chain.
+     */
+    isStartedHere(profileId: string, id: string | undefined, { here, moves }: { here: boolean; moves: boolean }): boolean {
+      const asked = id === undefined ? null : askedFor(store.claim(profileId, id))
+      return asked === true || (here && (!moves || asked === null)) || (id === undefined && moves)
+    },
     isHere: (profileId: string, id: string): boolean => isHere(store.claim(profileId, id)),
     /** And the server knows it as this computer's. */
     isFirm: (profileId: string, id: string | undefined): boolean => { const claim = id ? store.claim(profileId, id) : undefined; return isHere(claim) && claim.deviceId === keys.deviceId() },
@@ -99,9 +115,10 @@ export function createTurns(deps: TurnsDeps) {
    */
   function heard(profileId: string, claims: readonly WireClaim[], { writer = () => undefined }: { writer?: (id: string) => string | undefined } = {}): void {
     for (const claim of claims) store.transaction(() => {
-      const before = store.claim(profileId, claim.id)
-      store.saveClaim(profileId, { id: claim.id, deviceId: claim.device, epoch: claim.epoch }, !!before?.fresh || claim.device !== (before?.deviceId ?? null) || claim.epoch !== (before?.epoch ?? 0))
-      const was = !!before && ((!!before.deviceId && holders.isOurs(before.deviceId)) || (before.takenFrom !== null && claim.epoch > before.epoch)), is = !!claim.device && holders.isOurs(claim.device)
+      const before = store.claim(profileId, claim.id), is = !!claim.device && holders.isOurs(claim.device), asked = holders.askedFor(before)
+      // Free, it is still wanted here if it was: the server may have gone back to before it was given, and this round asks for it again (`claimUnderWay`).
+      store.saveClaim(profileId, { id: claim.id, deviceId: claim.device, epoch: claim.epoch, asked: claim.device ? is && asked === true : asked }, !!before?.fresh || claim.device !== (before?.deviceId ?? null) || claim.epoch !== (before?.epoch ?? 0))
+      const was = !!before && asked === true && ((!!before.deviceId && holders.isOurs(before.deviceId)) || (before.takenFrom !== null && claim.epoch > before.epoch))
       if (is) store.noteLost(profileId, claim.id, null)
       else if (was && (claim.device || claim.epoch > before!.epoch)) store.noteLost(profileId, claim.id, claim.device ?? writer(claim.id) ?? '')
     })
@@ -111,21 +128,31 @@ export function createTurns(deps: TurnsDeps) {
     if (!(error instanceof CloudRefusal) || !['claimed', 'claim_changed', 'not_found'].includes(error.code)) throw error
     heard(profileId, (error.details.claims as WireClaim[] | undefined) ?? [{ id, device: null, epoch: 0 }])
   }
+  /** A yes is that very turn, and this computer. Anything else is not an answer. */
+  function granted(profileId: string, id: string, claim: WireClaim): true {
+    if (claim.id !== id || claim.device !== keys.deviceId()) throw new CloudUnreachable('another turn than the one that was asked for')
+    heard(profileId, [claim])
+    return true
+  }
   async function acquire(profileId: string, id: string): Promise<boolean> {
-    try { heard(profileId, [await api.acquire(profileId, id)]); return true } catch (error) { refused(profileId, id, error); return false }
+    store.noteAsked(profileId, id, true)
+    try { return granted(profileId, id, await api.acquire(profileId, id)) } catch (error) { refused(profileId, id, error); return false }
   }
+  /** Whoever takes it for the person has written it down before (`noteTaking`). */
   async function takeFrom(profileId: string, claim: StoredClaim): Promise<boolean> {
-    try { heard(profileId, [await api.takeover(profileId, claim.id, claim.epoch)]); return true } catch (error) { refused(profileId, claim.id, error); return false }
+    try { return granted(profileId, claim.id, await api.takeover(profileId, claim.id, claim.epoch)) } catch (error) { refused(profileId, claim.id, error); return false }
   }
+  /** What the person was taking is not coming: from here on it counts for nothing, whatever the server says later. */
+  function giveUpTaking(profileId: string, id: string): void { store.noteTaking(profileId, id, null); store.noteAsked(profileId, id, false) }
   async function release(profileId: string, { id, epoch }: StoredClaim): Promise<void> {
     // From the moment it is asked, and until there is an answer, it may be somebody else's.
     store.noteLeaving(profileId, id)
-    try { await api.release(profileId, id, epoch); store.saveClaim(profileId, { id, deviceId: null, epoch }, true) } catch (error) { refused(profileId, id, error) }
+    try { await api.release(profileId, id, epoch); store.saveClaim(profileId, { id, deviceId: null, epoch, asked: false }, true) } catch (error) { refused(profileId, id, error) }
   }
 
   // ── In every round ───────────────────────────────────────────────────────────────────────
 
-  /** What this computer held before it signed in again is still its own: to go on with, or to be given back like any other. */
+  /** What this computer held before it signed in again is still its own: to go on with, or to be given back like any other. Whether it had asked for it stays as it was. */
   async function takeBack(profileId: string): Promise<void> {
     for (const claim of store.claims(profileId)) if (claim.deviceId !== keys.deviceId() && holders.isOurs(claim.deviceId!)) await takeFrom(profileId, claim)
   }
@@ -171,7 +198,7 @@ export function createTurns(deps: TurnsDeps) {
       const claim = store.claim(profileId, id)
       if (!claim || claim.takenFrom === null) continue
       // It never got to the server, or another computer was faster.
-      if (claim.deviceId !== keys.deviceId()) { store.noteTaking(profileId, claim.id, null); continue }
+      if (claim.deviceId !== keys.deviceId()) { giveUpTaking(profileId, claim.id); continue }
       const place = parseDocumentName(store.nameOf(profileId, claim.id) ?? ''), project = documents.open(profileId).find(({ id }) => id === place?.cloudProjectId)
       // Its project was taken out of the cloud meanwhile: there is nothing to put in order, now or later.
       if (place && !store.project(place.cloudProjectId)) store.noteTaking(profileId, claim.id, null)
@@ -184,11 +211,11 @@ export function createTurns(deps: TurnsDeps) {
       for (const { id, begun } of members) if (id) {
         const other = store.claim(profileId, id), theirs = !!claim.takenFrom && other?.deviceId === claim.takenFrom
         // Nobody had the chain, nor what is under way in it: it comes too, and that is what the person asked for.
-        if (!theirs && (claim.takenFrom || !begun || other?.deviceId)) continue
+        if (!theirs && (claim.takenFrom || !begun || (other?.deviceId && !holders.isGiven(other)))) continue
         // Each one is finished by itself, should the chain go away meanwhile.
         store.noteTaking(profileId, id, claim.takenFrom)
         if (theirs ? await takeFrom(profileId, other!) : await acquire(profileId, id)) more = true
-        else { store.noteTaking(profileId, id, null); store.noteLost(profileId, id, null) }
+        else { giveUpTaking(profileId, id); store.noteLost(profileId, id, null) }
       }
       mine.push({ project, local: place.local, claim })
     }
@@ -214,7 +241,7 @@ export function createTurns(deps: TurnsDeps) {
     return false
   }
 
-  /** Takes the free turns of what is under way here. False: one of them has just gone to another computer. */
+  /** Takes the free turns of what is under way here, also the ones that the server says are this computer's and were not asked for. False: one of them has just gone to another computer. */
   async function claimUnderWay(profileId: string, cipher: ProfileCipher): Promise<boolean> {
     let all = true
     for (const project of documents.open(profileId)) {
@@ -222,25 +249,31 @@ export function createTurns(deps: TurnsDeps) {
         for (const start of starts) if (start.given && start.project === project.id && hasStarted(source, project, start.asked)) starts.delete(start)
         return documents.underWay(source, project).map(({ local, here }) => {
           const content = contentOf(source, project, local), state = content?.record?.state ?? content?.state
-          return { local, here, chain: chainOf(source, local), specs: content?.specs ?? [], begun: state === 'building' || state === 'stopped', waits: state === 'delivered', moves: state === 'running' || state === 'held', launched: local.startsWith('chain/') && state === 'running' && (documents.known(project)(local) as Known)?.state !== 'running' }
+          return { local, here, chain: chainOf(source, local), specs: content?.specs ?? [], begun: state === 'building' || state === 'stopped', waits: state === 'delivered', moves: state === 'running' || state === 'held', done: state === 'done' }
         })
       })
       if (!found) continue
       const ids = new Map(await Promise.all([...new Set(found.flatMap(({ local, chain }) => [local, ...(chain ? [chain] : [])]))].map(async local => [local, await cipher.id(documentName(project.id, local))] as const)))
-      const isMine = (local: LocalName): boolean => isFirm(profileId, ids.get(local)), isFree = (local: LocalName): boolean => { const claim = store.claim(profileId, ids.get(local)!); return !claim?.deviceId || (claim.leaving && holders.isOurs(claim.deviceId)) }
+      const isMine = (local: LocalName): boolean => isFirm(profileId, ids.get(local)), isFree = (local: LocalName): boolean => { const claim = store.claim(profileId, ids.get(local)!); return !claim?.deviceId || holders.isGiven(claim) }
       const take = async (wanted: typeof found): Promise<void> => { for (const { local } of wanted) if (isFree(local)) { store.nameClaim(profileId, ids.get(local)!, documentName(project.id, local)); all = await acquire(profileId, ids.get(local)!) && all } }
       const chains = found.filter(({ local }) => local.startsWith('chain/')), specs = found.filter(({ local }) => local.startsWith('spec/'))
-      // Launched here while the project was only on this computer, also before anything of it has begun.
-      await take(chains.filter(({ here, launched }) => here || launched || project.adopt))
+      // Launched here without a connection, also before anything of it has begun, or its first Spec was.
+      await take(chains.filter(({ local, here, moves }) => project.adopt || holders.isStartedHere(profileId, recordId(project, local), { here, moves })))
       // The Specs that a chain has still to build go with it: one that another computer began and nobody has waits for it, or for the person. Somebody has to watch the pull request of one that is delivered: whoever sees it first.
       await take(specs.filter(({ here, chain, begun, waits }) => here || project.adopt || (chain && !begun && isMine(chain)) || (waits && !(chain && ids.has(chain) && !isFree(chain)))))
-      await take(chains.filter(({ moves, specs: members }) => !moves && members.some(id => ids.has(`spec/${id}`) && isMine(`spec/${id}`))))
+      // Only once it is over: one that has not begun would go on here, and this computer is only watching what another one delivered.
+      await take(chains.filter(({ done, specs: members }) => done && members.some(id => ids.has(`spec/${id}`) && isMine(`spec/${id}`))))
       if (project.adopt && found.every(({ local }) => !isFree(local))) store.setAdopted(project.id)
+      // What was asked for and is not this computer's by now counts for nothing: given later, it would be a turn that nobody asked for then.
+      for (const claim of store.allClaims(profileId)) {
+        const asked = !!claim.deviceId && holders.isOurs(claim.deviceId) && holders.askedFor(claim) === true
+        if (claim.asked !== asked && parseDocumentName(store.nameOf(profileId, claim.id) ?? '')?.cloudProjectId === project.id) store.noteAsked(profileId, claim.id, asked)
+      }
     }
     return all
   }
 
-  /** Gives back what is no longer needed, as soon as what was done with it is published. Not of a project that is closed here, or that cannot be read: it may still be being built. `unsent`: the documents that could not be published. */
+  /** Gives back what was not asked for, and what is no longer needed, as soon as what was done with it is published. Not of a project that is closed here, or that cannot be read: it may still be being built. `unsent`: the documents that could not be published. */
   async function giveBack(profileId: string, unsent: ReadonlySet<string>): Promise<void> {
     /** What is needed of each project. Read again after each wait: a project of hundreds of Specs is not read for each turn, and one that was waited for is not out of date. */
     const needed = new Map<string, Set<LocalName> | undefined>()
@@ -256,7 +289,7 @@ export function createTurns(deps: TurnsDeps) {
       const name = store.nameOf(profileId, claim.id), place = parseDocumentName(name ?? '')
       if (!name || !place || unsent.has(name) || isStarting(claim.id)) continue
       const project = store.project(place.cloudProjectId)
-      if (project && (store.recordOf(profileId, name)?.applied === false || isNeeded(project, place.local))) continue
+      if (project && !holders.isGiven(claim) && (store.recordOf(profileId, name)?.applied === false || isNeeded(project, place.local))) continue
       await release(profileId, claim)
       needed.clear()
     }
@@ -330,7 +363,9 @@ export function createTurns(deps: TurnsDeps) {
               if (!id) throw new OwnershipError('cloud-not-ready', `${shortName(name)} is not in the cloud yet.`)
               start.needs.add(id)
               if (isFirm(profileId, id)) continue
-              if (!await acquire(profileId, id)) refuseHeld(elsewhere(profileId, id) ?? '', local, name)
+              const { asked = false } = store.claim(profileId, id) ?? {}
+              // The start has failed, so nothing is waited for: if the server did give it, it is given back.
+              if (!await acquire(profileId, id).catch(error => { store.noteAsked(profileId, id, asked); throw error })) refuseHeld(elsewhere(profileId, id) ?? '', local, name)
               taken.push(id); settled = false
             }
             // The latest, now that nobody else can change it: a chain may have more Specs than it had.
@@ -382,19 +417,19 @@ export function createTurns(deps: TurnsDeps) {
       const project = { ...linked, projectId }, { profileId } = project, local = localOf(item)
       return deps.inOrder(profileId, async () => {
         await deps.settle(profileId, project.id, local)
-        const id = recordId(project, local), claim = id ? store.claim(profileId, id) : undefined, from = id ? elsewhere(profileId, id) : null
+        const id = recordId(project, local), claim = id ? store.claim(profileId, id) : undefined, from = id ? elsewhere(profileId, id) : null, isTaken = !!claim?.deviceId && !holders.isGiven(claim)
         const { under, chain } = files(project, source => {
           const all = documents.underWay(source, project).map(one => one.local), name = chainOf(source, local), isWhole = !!name && all.includes(name) && (store.claim(profileId, recordId(project, name) ?? '')?.deviceId ?? null) === (claim?.deviceId ?? null)
           return { under: all.includes(local), chain: isWhole ? { id: name.replace('chain/', ''), name: contentOf(source, project, name)?.name ?? '', title: contentOf(source, project, local)?.record?.title ?? '' } : null }
         })
         // What is this computer's already is not taken from anybody.
-        if (chain && 'spec' in item && (from || !claim?.deviceId)) throw new MoreComes([{ spec: item.spec, title: chain.title, chain: { id: chain.id, name: chain.name } }], from ? nameOf(from) : '')
-        if (!id || (!from && (claim?.deviceId || !under))) throw new OwnershipError('cloud-not-ready', 'No other computer is building it.')
+        if (chain && 'spec' in item && (from || !isTaken)) throw new MoreComes([{ spec: item.spec, title: chain.title, chain: { id: chain.id, name: chain.name } }], from ? nameOf(from) : '')
+        if (!id || (!from && (isTaken || !under))) throw new OwnershipError('cloud-not-ready', 'No other computer is building it.')
         // Written down first: with the answer lost, or closed here, the rounds finish it.
         store.noteTaking(profileId, id, from ?? '')
         try {
           if (!(from ? await takeFrom(profileId, claim!) : await acquire(profileId, id))) {
-            store.noteTaking(profileId, id, null)
+            giveUpTaking(profileId, id)
             store.noteLost(profileId, id, null)
             const now = elsewhere(profileId, id)
             throw now ? new OwnershipError('built-elsewhere', `${nameOf(now)} has just taken it.`, [nameOf(now)]) : new OwnershipError('cloud-not-ready', 'It has just changed on the other computer: look at it again.')
@@ -406,10 +441,19 @@ export function createTurns(deps: TurnsDeps) {
       })
     },
 
-    /** Signed out, whether this computer goes on with it by itself: not with what another one had when it was last seen, nor with what the person was only taking from it. */
+    /**
+     * Signed out, whether this computer goes on with it by itself: not with what another one had when it was last seen, nor with what the
+     * person was only taking from it. Of a chain, the server saying that nobody had it is not enough: another computer may be building it.
+     */
     buildsApart(projectId: string, item: Buildable): boolean {
       const turn = turnOf(projectId, item), claim = turn?.claim
-      return !claim?.deviceId || (holders.isOurs(claim.deviceId) && claim.takenFrom === null)
+      if (claim?.deviceId && !holders.isGiven(claim)) return holders.isOurs(claim.deviceId) && claim.takenFrom === null
+      if (!turn?.id || 'spec' in item) return true
+      const { project, local, id } = turn
+      return reading(project, source => {
+        const here = documents.underWay(source, project).some(one => one.here && one.local === local), state = contentOf(source, project, local)?.state
+        return holders.isStartedHere(project.profileId, id, { here, moves: state === 'running' || state === 'held' })
+      }, () => false)
     },
 
     /** Signed out, the person starts what another computer had when it was last seen: from here on it is this computer's, until the server is asked again. */
@@ -420,15 +464,18 @@ export function createTurns(deps: TurnsDeps) {
       const asked = localOf(item), names = reading({ ...project, projectId }, source => {
         // Launching a chain does not start the Spec that was being built there: it is still to be put in order, or to be started here.
         const under = documents.underWay(source, project), isTheirs = (name: LocalName): boolean => contentOf(source, project, name)?.record?.state === 'building' && !under.some(one => one.here && one.local === name)
-        return neededFor(source, project, asked).filter(name => name === asked || !isTheirs(name))
+        // The first Spec of a chain that nobody has launched puts the chain under way.
+        const chain = chainOf(source, asked), chainId = chain && recordId(project, chain), begins = !!chainId && !elsewhere(profileId, chainId) && contentOf(source, project, chain!)?.state === 'draft'
+        return [...neededFor(source, project, asked).filter(name => name === asked || !isTheirs(name)), ...(begins ? [chain!] : [])]
       }, () => [asked])
       store.transaction(() => {
         for (const name of names) {
           const id = recordId(project, name), claim = id ? store.claim(profileId, id) : undefined
-          if (!claim) continue
+          if (!id) continue
           // The person was taking it: started here, there is nothing left to put in order.
-          if (claim.takenFrom !== null) store.noteTaking(profileId, claim.id, null)
-          if (claim.deviceId && !holders.isOurs(claim.deviceId)) store.saveClaim(profileId, { id: claim.id, deviceId: null, epoch: claim.epoch })
+          if (claim && claim.takenFrom !== null) store.noteTaking(profileId, id, null)
+          if (claim?.deviceId && !holders.isOurs(claim.deviceId)) store.saveClaim(profileId, { id, deviceId: null, epoch: claim.epoch, asked: true })
+          else store.noteAsked(profileId, id, true)
         }
         store.readWhole(profileId)
       })

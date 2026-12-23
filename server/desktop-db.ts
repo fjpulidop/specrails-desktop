@@ -1,4 +1,4 @@
-import { CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { addAskedToClaims, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
@@ -1049,6 +1049,9 @@ function applyDesktopMigrations(db: DbInstance): void {
       for (const name of ['home_computer', 'home_working_since']) if (!columns('agent_conversations').includes(name)) db.exec(`ALTER TABLE agent_conversations ADD COLUMN ${name} TEXT`)
       if (!columns('agent_messages').includes('remote_files')) db.exec('ALTER TABLE agent_messages ADD COLUMN remote_files TEXT')
     },
+    // 55: which turns of a cloud project this computer asked for (server/modules/cloud-profiles/runtime/store.ts):
+    // one that the server hands out by itself starts nothing here. Column-guarded.
+    () => { addAskedToClaims(db) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
