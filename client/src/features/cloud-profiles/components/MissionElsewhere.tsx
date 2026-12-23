@@ -10,7 +10,8 @@ import { cn } from '../../../lib/utils'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi, type CloudError } from '../lib/cloud-api'
-import { elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
+import { comesWords, elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
+import type { ComesWithMission } from '../lib/types'
 
 /**
  * "On X", in a list of missions: only the icon, with the words for whoever points at it or listens. It says nothing of
@@ -31,7 +32,8 @@ export function MissionElsewhereMark({ place, className }: { place: MissionPlace
 
 /**
  * In the place of the composer of a mission that another computer has: which one, and the way to go on with it here.
- * It asks first when that takes it from somebody's hands: its agent is working there, or that computer is in use.
+ * It asks first when that takes it from somebody's hands: its agent is working there, that computer is in use, or it is
+ * building a Spec in it, which comes too and is named.
  */
 export function MissionElsewhereStrip({ missionId, place, lost = false, draftKept = false, onContinued, onRefused, children }: {
   missionId: string
@@ -49,6 +51,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
   const [asking, setAsking] = useState(false)
+  const [comes, setComes] = useState<readonly ComesWithMission[]>([])
   const continued = useRef(false)
   // A refusal knows only its name.
   const computer = useCloud((cloud) => cloud.computers.find(({ id, name }) => (place.computerId ? id === place.computerId : !!name && name === place.name)))
@@ -70,8 +73,17 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
     notifyError(t('mission.taken', { computer: error.details[0] }), { id: 'cloud:mission', duration: 10_000 })
     return true
   }
-  const goOn = async (): Promise<void> => {
-    const done = await run('mission', () => cloudApi.continueMission(missionId), refused)
+  const goOn = async (isSure: boolean): Promise<void> => {
+    const done = await run('mission', async () => {
+      if (!isSure && !place.coming) {
+        // As it is now: something may have started there since the mission was opened here.
+        const { comes: along } = await cloudApi.comesWithMission(missionId)
+        if (along.length || place.workingSince || (computer && !gone)) { setComes(along); setAsking(true); return 'asked' }
+      }
+      await cloudApi.continueMission(missionId)
+      return 'done'
+    }, refused)
+    if (done === 'asked') return
     setAsking(false)
     continued.current = !!done
     if (done) onContinued()
@@ -90,16 +102,17 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
       </div>
       {children}
       <Button type="button" variant="outline" size="sm" disabled={busy !== null} aria-busy={busy !== null || undefined} data-testid="continue-here"
-        onClick={() => { if (!place.coming && (place.workingSince || (computer && !gone))) setAsking(true); else void goOn() }}>
+        onClick={() => { void goOn(false) }}>
         {busy !== null && !asking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}
         {t('elsewhere.confirm')}
       </Button>
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
         description={[t('mission.confirmStops', { computer: that }), place.workingSince && t('mission.confirmWorking')].filter(Boolean).join(' ')}
-        confirmLabel={t('elsewhere.confirm')} onConfirm={goOn}
+        confirmLabel={t('elsewhere.confirm')} onConfirm={() => goOn(true)}
         // The focus is of the composer from here on, not of what had it before the question.
         onCloseAutoFocus={(event) => { if (continued.current) event.preventDefault() }} testId="continue-here-dialog" confirmTestId="continue-here-confirm">
         <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+          {comes.map((one) => <li key={one.spec} className="text-foreground" data-testid="continue-here-comes">{comesWords(t, one, that)}</li>)}
           <li>{t('mission.confirmMemory')}</li>
           <li>{t('mission.confirmFiles')}</li>
         </ul>

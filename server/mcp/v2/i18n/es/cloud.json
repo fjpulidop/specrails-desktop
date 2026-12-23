@@ -146,6 +146,8 @@
   "effect.take_over": "Continúa {{item}} en este ordenador. {{computer}} deja de construirla en cuanto se entere, y lo que aún no hubiera subido se queda allí para que la persona decida: aquí se sigue desde lo último que subió.{{seen}}",
   "effect.continue_mission": "La misión {{mission}} sigue en este ordenador, y {{computer}} deja de escribir en ella en cuanto se entere.{{working}}",
   "effect.mission_working": " Su agente está trabajando allí desde {{since}}: se interrumpe, y lo que hubiera dicho se conserva.",
+  "effect.mission_spec": " {{spec}} viene con ella, y {{computer}} deja de construirla.",
+  "effect.mission_chain": " {{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
   "effect.last_seen": " Ese ordenador se vio por última vez el {{at}}.",
   "effect.confirm": "Confía en {{computer}}, un ordenador de la cuenta, para que deje entrar a este: desde entonces este podrá abrir todos los perfiles. Solo si los dos enseñan las mismas letras; si no, se rechaza.",
   "effect.approve": "Deja entrar a {{computer}}: desde entonces podrá leer y cambiar todos los perfiles de la persona. Solo si los dos ordenadores enseñan las mismas letras; si no, se rechaza.",

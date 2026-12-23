@@ -7,6 +7,9 @@ type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instruct
 /** What one computer builds as a whole: a Spec by itself, or a chain with every Spec in it. */
 export type Buildable = { spec: number } | { chain: string }
 
+/** What comes to this computer with a mission: a Spec that the other one is building in it. `chain`: with the whole of it. */
+export interface ComesWithMission { spec: number; title: string; chain?: { id: string; name: string } }
+
 /** `detail`: what it is about, its project first ("Shop #12", "Shop: …"), or only the server's words. */
 export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number'; detail?: string }
 export interface ProfileView {

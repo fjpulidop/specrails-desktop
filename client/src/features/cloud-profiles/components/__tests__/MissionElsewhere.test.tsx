@@ -90,6 +90,7 @@ describe('the strip in the mission', () => {
     await goOn()
     const dialog = screen.getByTestId('continue-here-dialog')
     expect(dialog).toHaveTextContent('Continue this mission here?')
+    expect(screen.queryByTestId('continue-here-comes')).toBeNull()
     expect(dialog).toHaveTextContent('Office stops writing in it as soon as it finds out.')
     expect(/interrupted/.test(dialog.textContent!)).toBe(interrupts)
     expect(server.calls).toEqual([])
@@ -98,17 +99,28 @@ describe('the strip in the mission', () => {
     await waitFor(() => expect(screen.queryByTestId('continue-here-dialog')).toBeNull())
   })
 
+  it.each([['Spec #15 «Slow checkout» comes with it, and Office stops building it.', undefined], ['Spec #15 «Slow checkout» comes with it, and so does its whole chain (Chain K1 «First steps»). Office stops building them.', { id: 'K1', name: 'First steps' }]])('names what is being built in it before the person says yes, also when that computer is not seen: %s', async (said, chain) => {
+    const server = cloud(ago(60), ({ method }) => (method === 'GET' ? { body: { comes: [{ spec: 15, title: 'Slow checkout', ...(chain && { chain }) }] } } : undefined))
+    const { onContinued } = strip(office)
+    await goOn()
+    expect(screen.getByTestId('continue-here-comes')).toHaveTextContent(said)
+    expect(server.calls).toEqual([])
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect(server.calls.map(({ method, path }) => [method, path])).toEqual([['POST', '/missions/m%201/continue']])
+    expect(onContinued).toHaveBeenCalledTimes(1)
+  })
+
   it('asks once, however many times it is pressed', async () => {
     cloud(ago(60))
     let answer!: () => void
-    const fetched = vi.fn(() => new Promise<Response>((resolve) => { answer = () => resolve(new Response(JSON.stringify({ cloud: cloudView() }))) }))
+    const fetched = vi.fn((_url: string, init: RequestInit = {}) => (init.method === 'POST' ? new Promise<Response>((resolve) => { answer = () => resolve(new Response(JSON.stringify({ cloud: cloudView() }))) }) : Promise.resolve(new Response(JSON.stringify({ cloud: cloudView(), comes: [] })))))
     vi.stubGlobal('fetch', fetched)
     const { onContinued } = strip(office)
     await goOn()
     expect(screen.getByTestId('continue-here')).toBeDisabled()
     expect(screen.getByTestId('continue-here')).toHaveAttribute('aria-busy', 'true')
     await goOn()
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(fetched.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
     await act(async () => { answer() })
     expect(onContinued).toHaveBeenCalledTimes(1)
   })

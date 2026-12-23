@@ -20,7 +20,9 @@ export function fakeCloud(view: CloudView, answer: (asked: Asked) => { status?: 
     const asked = { method: init.method ?? 'GET', path: String(url).replace(/^.*\/api\/cloud/, ''), body: init.body ? JSON.parse(String(init.body)) as unknown : undefined }
     if (asked.method !== 'GET') calls.push(asked)
     const said = answer(asked)
-    return new Response(JSON.stringify(said ? { cloud: server.view, ...said.body } : { cloud: server.view }), { status: said?.status ?? 200, headers: { 'Content-Type': 'application/json' } })
+    // Nothing comes with a mission, unless `answer` says what.
+    const usual = asked.method === 'GET' && /^\/missions\/[^/]+\/continue$/.test(asked.path) ? { comes: [] } : {}
+    return new Response(JSON.stringify({ cloud: server.view, ...said?.body ?? usual }), { status: said?.status ?? 200, headers: { 'Content-Type': 'application/json' } })
   }))
   cloudStore.reset()
   cloudStore.apply(view)

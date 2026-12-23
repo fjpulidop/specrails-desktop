@@ -328,6 +328,8 @@
     "confirmTitle": "このミッションをここで続けますか？",
     "confirmStops": "{{computer}} は知らせが届きしだい、このミッションへの書き込みを停止します。",
     "confirmWorking": "現在そこでエージェントが作業中です。その作業は中断されます。",
+    "confirmSpec": "{{spec}} も一緒に移ります。{{computer}} はその実装を停止します。",
+    "confirmChain": "{{spec}} と、そのチェーン全体（{{chain}}）も一緒に移ります。{{computer}} はそれらの実装を停止します。",
     "confirmMemory": "ここでは、エージェントは正確な記憶からではなく、メッセージから始めます。",
     "confirmFiles": "コミットしていない変更は、そのコンピューターに残ります。"
   },

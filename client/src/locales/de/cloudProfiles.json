@@ -328,6 +328,8 @@
     "confirmTitle": "Hier mit dieser Mission weitermachen?",
     "confirmStops": "{{computer}} hört auf, darin zu schreiben, sobald er davon erfährt.",
     "confirmWorking": "Der Agent arbeitet dort gerade und wird unterbrochen.",
+    "confirmSpec": "{{spec}} kommt mit, und {{computer}} hört auf, sie zu bauen.",
+    "confirmChain": "{{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
     "confirmMemory": "Hier beginnt der Agent mit den Nachrichten, nicht mit seinem genauen Gedächtnis.",
     "confirmFiles": "Nicht committete Änderungen bleiben auf jenem Computer."
   },

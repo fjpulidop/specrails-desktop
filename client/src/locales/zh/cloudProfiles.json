@@ -328,6 +328,8 @@
     "confirmTitle": "在这里继续这个任务？",
     "confirmStops": "{{computer}} 一得知就会停止在其中写入。",
     "confirmWorking": "代理现在正在那里工作，会被中断。",
+    "confirmSpec": "{{spec}} 会一起移过来，{{computer}} 会停止构建它。",
+    "confirmChain": "{{spec}} 和它的整条链（{{chain}}）会一起移过来，{{computer}} 会停止构建它们。",
     "confirmMemory": "在这里，代理从消息开始，而不是从它的完整记忆开始。",
     "confirmFiles": "未提交的更改会留在那台电脑上。"
   },

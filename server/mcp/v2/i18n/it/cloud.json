@@ -146,6 +146,8 @@
   "effect.take_over": "Continua {{item}} su questo computer. {{computer}} smette di costruirla appena lo viene a sapere, e ciò che non aveva ancora caricato resta lì perché decida la persona: qui si riparte dall’ultima cosa caricata.{{seen}}",
   "effect.continue_mission": "La missione {{mission}} prosegue su questo computer, e {{computer}} smette di scriverci appena lo viene a sapere.{{working}}",
   "effect.mission_working": " Il suo agente ci sta lavorando da {{since}}: viene interrotto, e ciò che aveva detto si conserva.",
+  "effect.mission_spec": " {{spec}} viene insieme alla missione, e {{computer}} smette di costruirla.",
+  "effect.mission_chain": " {{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}). {{computer}} smette di costruirle.",
   "effect.last_seen": " Quel computer è stato visto l’ultima volta il {{at}}.",
   "effect.confirm": "Si fida di {{computer}}, un computer dell’account, perché autorizzi questo: da allora questo potrà aprire tutti i profili. Solo se entrambi mostrano le stesse lettere; altrimenti viene rifiutato.",
   "effect.approve": "Autorizza {{computer}}: da allora potrà leggere e modificare tutti i profili della persona. Solo se entrambi i computer mostrano le stesse lettere; altrimenti viene rifiutato.",

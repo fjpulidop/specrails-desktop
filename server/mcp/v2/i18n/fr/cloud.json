@@ -146,6 +146,8 @@
   "effect.take_over": "Continue {{item}} sur cet ordinateur. {{computer}} cesse de la construire dès qu’il l’apprend, et ce qu’il n’avait pas encore envoyé reste là-bas pour que la personne décide : ici, on reprend à partir de son dernier envoi.{{seen}}",
   "effect.continue_mission": "La mission {{mission}} continue sur cet ordinateur, et {{computer}} cesse d’y écrire dès qu’il l’apprend.{{working}}",
   "effect.mission_working": " Son agent y travaille depuis {{since}} : il est interrompu, et ce qu’il avait dit est conservé.",
+  "effect.mission_spec": " {{spec}} vient avec elle, et {{computer}} arrête de la construire.",
+  "effect.mission_chain": " {{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
   "effect.last_seen": " Cet ordinateur a été vu pour la dernière fois le {{at}}.",
   "effect.confirm": "Fait confiance à {{computer}}, un ordinateur du compte, pour autoriser celui-ci : il pourra dès lors ouvrir tous les profils. Seulement si les deux affichent les mêmes lettres ; sinon, c’est refusé.",
   "effect.approve": "Autorise {{computer}} : il pourra dès lors lire et modifier tous les profils de la personne. Seulement si les deux ordinateurs affichent les mêmes lettres ; sinon, c’est refusé.",

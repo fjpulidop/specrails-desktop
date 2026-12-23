@@ -146,6 +146,8 @@
   "effect.take_over": "Continues {{item}} on this computer. {{computer}} stops building it as soon as it finds out, and what it had not uploaded yet stays there for the person to decide: here it goes on from the last thing it uploaded.{{seen}}",
   "effect.continue_mission": "The mission {{mission}} goes on on this computer, and {{computer}} stops writing in it as soon as it finds out.{{working}}",
   "effect.mission_working": " Its agent is working there since {{since}}: it is interrupted, and what it had said is kept.",
+  "effect.mission_spec": " {{spec}} comes with it, and {{computer}} stops building it.",
+  "effect.mission_chain": " {{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
   "effect.last_seen": " That computer was last seen at {{at}}.",
   "effect.confirm": "Trusts {{computer}}, a computer of the account, to let this one in: from then on this one can open every profile. Only if both show the same letters; if not, it is refused.",
   "effect.approve": "Lets {{computer}} in: from then on it can read and change every profile of the person. Only if both computers show the same letters; if not, it is refused.",

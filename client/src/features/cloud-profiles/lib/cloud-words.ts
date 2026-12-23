@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
-import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -53,6 +53,11 @@ export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionP
   return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }
 
+/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. */
+export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string): string {
+  const named = (item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
+  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { spec: named({ spec }, title), chain: chain && named({ chain: chain.id }, chain.name), computer })
+}
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
 /** What a clash is about: "Spec #12 «title»". */

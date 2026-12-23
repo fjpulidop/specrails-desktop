@@ -328,6 +328,8 @@
     "confirmTitle": "Continue this mission here?",
     "confirmStops": "{{computer}} stops writing in it as soon as it finds out.",
     "confirmWorking": "Its agent is working there now, and it is interrupted.",
+    "confirmSpec": "{{spec}} comes with it, and {{computer}} stops building it.",
+    "confirmChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
     "confirmMemory": "Here the agent starts from the messages, not from its exact memory.",
     "confirmFiles": "Changes that are not committed stay on that computer."
   },

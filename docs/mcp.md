@@ -98,8 +98,9 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   taken over: that computer stops, and what it had not published stays there.
 - **A mission is on one computer at a time.** On the others it can be read,
   renamed, archived, deleted and forked, and says which one has it.
-  `continue_mission` goes on with it on this one; you are asked first while its
-  agent is working on the other.
+  `continue_mission` goes on with it on this one, together with a Spec that is
+  being built in it; you are asked first when there is one, or while its agent is
+  working on the other. While the other is at work in it, it cannot be archived.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

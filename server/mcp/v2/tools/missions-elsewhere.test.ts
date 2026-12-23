@@ -116,6 +116,15 @@ describe('what cannot be done from here', () => {
     expect(reached).toEqual([])
   })
 
+  it('is not archived while that computer is at work in it: the same answer as for one that is live here', async () => {
+    bindMissionHomes({ isHere: (id) => id === ANA, nameOf: () => 'Tower', isLive: (id) => id === mission })
+    for (const action of ['archive', 'delete']) {
+      const asked = await missions({ action, ref }), answer = asked.error?.code === 'confirmation_required' ? await missions({ action, ref, confirm: asked.error.confirmToken }) : asked
+      expect([action, answer.ok, answer.error?.backendCode]).toEqual([action, false, 'MISSION_LIVE'])
+    }
+    expect(getAgentConversation(h.db, mission)!.archivedAt).toBeNull()
+  })
+
   it('is renamed, archived and forked as any other', async () => {
     expect((await missions({ action: 'update', ref, title: 'Payments' })).ok).toBe(true)
     const fork = await missions({ action: 'branch', ref })
@@ -145,6 +154,18 @@ describe('going on with it here', () => {
     // What it says meanwhile changes nothing of what was asked.
     addAgentMessage(h.db, { conversationId: mission, role: 'assistant', content: 'Done with the cards.' })
     expect((await goOn({ confirm: error.confirmToken })).ok).toBe(true)
+    expect(cloud.calls).toEqual([['continueMission', mission]])
+  })
+
+  it('asks first, by its name, when a Spec is being built in it, and the yes is for what was named', async () => {
+    cloud.comes = [{ spec: 15, title: 'Slow «checkout»' }]
+    const { error } = await goOn()
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining(' Spec #15 «Slow checkout» comes with it, and Tower stops building it.') } })
+    // Meanwhile a chain took it: that is something else.
+    cloud.comes = [{ spec: 15, title: 'Slow «checkout»', chain: { id: 'K1', name: 'First steps' } }]
+    const again = (await goOn({ confirm: error.confirmToken })).error
+    expect([cloud.calls, again.preview.effect]).toEqual([[], expect.stringContaining('and so does its whole chain (Chain K1 «First steps»). Tower stops building them.')])
+    expect((await goOn({ confirm: again.confirmToken })).ok).toBe(true)
     expect(cloud.calls).toEqual([['continueMission', mission]])
   })
 

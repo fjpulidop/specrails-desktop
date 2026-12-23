@@ -1,5 +1,5 @@
 import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
-import type { CloudErrorCode, CloudView, MissingView, OpeningPlan } from '../../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, OpeningPlan } from '../../../../modules/cloud-profiles/domain/contract'
 import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
 
 /**
@@ -42,6 +42,8 @@ export interface CloudStub {
   /** What opening a whole profile would do. */
   plan: OpeningPlan['items']
   missing: MissingView
+  /** What would come with a mission that is continued here. */
+  comes: ComesWithMission[]
   /** Holds a clone until it is called. */
   cloning: Promise<void> | null
   service: CloudProfiles
@@ -65,7 +67,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     stub.then?.(name)
   }
   const stub: CloudStub = {
-    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] },
+    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] }, comes: [],
     announce(bus, over) { stub.view = { ...stub.view, ...over }; bus.publish({ type: 'desktop.cloud', cloud: stub.view, timestamp: SEEN }) },
     service: {
       view: () => stub.view,
@@ -87,7 +89,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       closeOpening: (...args: unknown[]) => { stub.calls.push(['closeOpening', ...args]); stub.then?.('closeOpening') },
       missing: async (...args: unknown[]) => { stub.calls.push(['missing', ...args]); return stub.missing },
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
-      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined),
+      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined), comesWithMission: () => stub.comes,
     } as unknown as CloudProfiles,
   }
   return stub

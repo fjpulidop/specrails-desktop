@@ -146,6 +146,8 @@
   "effect.take_over": "Setzt {{item}} auf diesem Computer fort. {{computer}} hört mit dem Bauen auf, sobald er es erfährt, und was er noch nicht hochgeladen hatte, bleibt dort, und die Person entscheidet darüber: Hier geht es ab dem zuletzt Hochgeladenen weiter.{{seen}}",
   "effect.continue_mission": "Die Mission {{mission}} geht auf diesem Computer weiter, und {{computer}} schreibt nicht mehr darin, sobald er es erfährt.{{working}}",
   "effect.mission_working": " Ihr Agent arbeitet dort seit {{since}}: Er wird unterbrochen, und was er gesagt hatte, bleibt erhalten.",
+  "effect.mission_spec": " {{spec}} kommt mit, und {{computer}} hört auf, sie zu bauen.",
+  "effect.mission_chain": " {{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
   "effect.last_seen": " Dieser Computer wurde zuletzt am {{at}} gesehen.",
   "effect.confirm": "Vertraut {{computer}}, einem Computer des Kontos, diesen hier zuzulassen: Ab dann kann dieser alle Profile öffnen. Nur wenn beide dieselben Buchstaben zeigen; sonst wird es abgelehnt.",
   "effect.approve": "Lässt {{computer}} zu: Ab dann kann er alle Profile der Person lesen und ändern. Nur wenn beide Computer dieselben Buchstaben zeigen; sonst wird es abgelehnt.",

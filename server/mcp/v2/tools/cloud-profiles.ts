@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
-import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView } from '../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView } from '../../../modules/cloud-profiles/domain/contract'
 import type { ProjectRow } from '../../../desktop-db'
 import { canClone } from '../../../util/github-url'
 import type { McpTier } from '../../mcp-tiers'
@@ -58,7 +58,7 @@ const OPS: Record<string, Policy> = {
   delete: { ...GONE, person: true }, remove: { ...GONE, person: true }, remove_computer: { ...GONE, person: true },
   // Offered wherever the Spec is shown. In a mission it runs only after the person's own yes, as anything destructive.
   take_over: GONE,
-  // Nothing of it is lost, so it asks only when its agent is working there (`preview`).
+  // Nothing of it is lost, so it asks only when something is being done in it there (`preview`).
   continue_mission: { tier: 'write', confirm: 'external', person: true },
 }
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
@@ -303,9 +303,9 @@ function inLines(value: unknown): string {
 const otherOf = (item: ConflictView): unknown => item.together ?? item.other
 const pathOf = (item: ConflictView, by: string): string => inLine(item.path.join(by), 160)
 const from = (ctx: V2CallContext, side: ConflictView['inForce']): string => ctx.v2.t(side === 'here' ? 'cloud.word.from_here' : 'cloud.word.from_other')
+const titled = (name: string, title: string | undefined): string => title ? `${name} «${inLine(title.replace(/[«»]/g, ''), 80)}»` : name
 function conflictTitle(ctx: V2CallContext, { about }: ConflictView): string {
-  const name = about.kind === 'spec' ? ctx.v2.t('cloud.word.spec', { spec: about.key ?? '' }) : about.kind === 'chain' ? ctx.v2.t('cloud.word.chain', { chain: about.key ?? '' }) : ctx.v2.t(`cloud.word.${about.kind}`)
-  return about.title ? `${name} «${inLine(about.title.replace(/[«»]/g, ''), 80)}»` : name
+  return titled(about.kind === 'spec' ? ctx.v2.t('cloud.word.spec', { spec: about.key ?? '' }) : about.kind === 'chain' ? ctx.v2.t('cloud.word.chain', { chain: about.key ?? '' }) : ctx.v2.t(`cloud.word.${about.kind}`), about.title)
 }
 function conflictOf(ctx: V2CallContext, cloud: CloudView, args: Args): ConflictView {
   const id = text(optionsOf(args).conflict), found = id ? cloud.conflicts.find((item) => item.id === id) : cloud.conflicts.length === 1 ? cloud.conflicts[0] : undefined
@@ -539,9 +539,11 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   }
   if (op === 'continue_mission') {
     const { id, ref, title, there, computer } = await missionNamed(ctx, args), since = there?.workingSince
-    const working = since ? t('cloud.effect.mission_working', { since: minute(since)! }) : ''
-    // A message more there does not void the yes; that its agent started to work, or that a third computer has it, does.
-    return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since], [ref]), ...(since ? {} : { nothingToAsk: true as const }) }
+    const comes = there && !there.coming ? (await send(ctx, 'GET', `/missions/${enc(id)}/continue`)).comes as ComesWithMission[] : []
+    const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
+    const working = [since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
+    // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
+    return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
   }
   if (op === 'approve' || op === 'confirm') {
     const { id, name, letters } = await peer(ctx, args, op)
@@ -762,7 +764,7 @@ export const profilesAction: V2ActionDef = {
     + 'share (project, options.profile); open (options.cloudProject from notOpened, and one of project: an own one, path: its folder, options.destination: a new folder to clone into); '
     + 'open_all (options.profile, options.folder: absolute path where each one that is cloned gets its folder; every project of the profile not open here, one after another: list says how it goes in openingProfile, and again it goes on with what is left); close_opening (stops after the one being opened); missing (options.profile, options.recheck; what this computer lacks for its projects: programs, agents, names of variables without a value, repositories); '
     + 'leave (project: local here, the others keep it); remove (project or options.cloudProject: out of the cloud for every computer); '
-    + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there); '
+    + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there or a Spec is being built in it, which comes too); '
     + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer; rename_computer (name, options.computer: this one by default); remove_computer (options.computer); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
     + 'approve, confirm, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',

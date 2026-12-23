@@ -61,7 +61,7 @@ async function open() {
 const cloud = (continued: () => { status?: number; body: Record<string, unknown> } = () => { server.elsewhere = undefined; return { body: {} } }, lastSeenAt = minutesAgo(120)) => {
   const view = cloudView()
   const others = globalThis.fetch
-  const answers = fakeCloud({ ...view, computers: view.computers.map((computer) => (computer.id === 'office' ? { ...computer, lastSeenAt } : computer)) }, ({ path }) => (path === '/missions/c1/continue' ? continued() : undefined))
+  const answers = fakeCloud({ ...view, computers: view.computers.map((computer) => (computer.id === 'office' ? { ...computer, lastSeenAt } : computer)) }, ({ method, path }) => (method === 'POST' && path === '/missions/c1/continue' ? continued() : undefined))
   const ofTheCloud = globalThis.fetch
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).includes('/api/cloud') ? ofTheCloud : others)(url, init)))
   return answers

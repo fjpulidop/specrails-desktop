@@ -4,7 +4,7 @@
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import { API_ORIGIN } from '../../../lib/origin'
 import { cloudStore } from './cloud-store'
-import type { Buildable, CloudErrorCode, MissingView, OpeningPlan } from './types'
+import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, OpeningPlan } from './types'
 
 export class CloudError extends Error {
   /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). */
@@ -57,6 +57,8 @@ export const cloudApi = {
   removeProject: (id: string) => ask('DELETE', `/projects/${at(id)}`),
   settleConflict: (id: string, keep: 'in-force' | 'other') => ask('POST', `/conflicts/${at(id)}`, { keep }),
   takeOver: (projectId: string, item: Buildable) => ask('POST', '/takeover', { projectId, item }),
+  /** What going on with it would bring besides it. Nothing is done, and it needs no connection. */
+  comesWithMission: (id: string) => ask<{ comes: ComesWithMission[] }>('GET', `/missions/${at(id)}/continue`),
   /** This computer goes on with a mission that another one has, and with what it builds. */
   continueMission: (id: string) => ask('POST', `/missions/${at(id)}/continue`),
 }

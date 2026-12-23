@@ -328,6 +328,8 @@
     "confirmTitle": "Continuer cette mission ici ?",
     "confirmStops": "{{computer}} arrête d’y écrire dès qu’il l’apprend.",
     "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
+    "confirmSpec": "{{spec}} vient avec elle, et {{computer}} arrête de la construire.",
+    "confirmChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
     "confirmMemory": "Ici, l’agent repart des messages, pas de sa mémoire exacte.",
     "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
   },
