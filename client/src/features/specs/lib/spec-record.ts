@@ -90,7 +90,19 @@ export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota'
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
 /** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
-interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+/** The step of its plan the agent of a Spec is on. */
+export interface PlanStep { number: number; of: number; text: string }
+/** What the agent of a Spec has worked and spent, up to the moment it was read, on the computer that has it: what its limits count. */
+interface SpecWork {
+  workedMs: number
+  spentUsd: number | null
+  /** Its agent works, since then. */
+  workingSince?: string
+  step?: PlanStep
+  /** With what the person's other computers did in it. Absent: only one has worked on it. */
+  total?: { workedMs: number; spentUsd: number | null; turns: number }
+}
+interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
 
 /** Everything the panel shows of one Spec (GET …/tickets/:id/build/state). */
 export interface SpecStanding {
@@ -112,14 +124,12 @@ export interface SpecStanding {
   undelivered?: boolean
 }
 
-export interface RailRow {
+export interface RailRow extends SpecWork {
   id: number
   title: string
   standing: RailStanding
   conversationId?: string
   stop?: SpecStop
-  workedMs: number
-  spentUsd: number | null
   limit: { minutes: number | null; spendUsd: number | null }
   criteria: { total: number; proven: number }
   last?: RailLogLine

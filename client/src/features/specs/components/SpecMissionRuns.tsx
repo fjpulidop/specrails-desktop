@@ -21,6 +21,8 @@ import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
+import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
+import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { useConversationPlan } from '../hooks/useSpecChains'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
@@ -77,7 +79,7 @@ function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, bui
     if (!summary.criteria.total) return ''
     return gaps.length ? t('strip.intentPending', { count: gaps.length }) : t('strip.intentReady')
   }
-  const parts = [summary.state === 'saved' ? '' : t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total }), standing?.usage && summary.state === 'building' ? formatElapsed(standing.usage.workedMs) : '']
+  const parts = [summary.state === 'saved' ? '' : t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total }), standing?.usage && summary.state === 'building' ? formatElapsed((standing.usage.total ?? standing.usage).workedMs) : '']
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -85,6 +87,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const { t } = useTranslation('specPanel')
   const { spec } = useConversationSpec(projectId, conversationId)
   const { standing } = useSpecStanding(spec ? projectId : null, spec?.id ?? null)
+  // Another computer builds it: nothing of it waits for the person in this conversation.
+  const elsewhere = useSpecBuiltElsewhere(spec ? projectId : null, spec?.id ?? 0), seen = useLastSeen(elsewhere)
+  const { t: tc } = useTranslation('cloudProfiles')
   const plan = useConversationPlan(projectId, conversationId)
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
@@ -97,27 +102,28 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const known = standing && standing.record.id === spec.id ? standing : null
     const summary = known?.summary ?? spec.summary
     if (summary.state === 'closed' || summary.state === 'discarded') return []
-    const tasks = known ? personTasks(known) : []
+    const tasks = known && !elsewhere ? personTasks(known) : []
     const building = summary.state === 'building'
     const watching = summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length ? 'decision' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
-    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
-    const working = (building || watching) && (streaming || known?.usage?.turnLive === true || known?.delivering === true)
+    const tone: MissionLiveRunTone = elsewhere ? 'info' : tasks.length ? 'decision' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] 
+      : seen && (building || watching) ? 'queued' : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
+    const working = (building || watching) && !seen && ((streaming && !elsewhere) || known?.usage?.turnLive === true || known?.delivering === true)
     return [{
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       tone, state, working,
-      headline: <span data-testid="spec-strip-headline">{headline(t, summary, known, tasks)}</span>,
+      headline: <span data-testid="spec-strip-headline">{elsewhere && (building || watching) ? tc('elsewhere.mark', { computer: elsewhere.computer.name }) : headline(t, summary, known, tasks)}</span>,
       meta: meta(t, summary, known, buildable) || undefined,
       panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
-      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : summary.state === 'intent' && summary.criteria.total > 0 ? `intent:${spec.id}` : null,
+      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : summary.state === 'intent' && summary.criteria.total > 0 && !elsewhere ? `intent:${spec.id}` : null,
       // Build and Deliver stay one click away while the panel is folded.
-      wantsPrimary: summary.state === 'saved',
+      wantsPrimary: summary.state === 'saved' && !elsewhere,
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
     }]
-  }, [spec, standing, plan, projectId, conversationId, streaming, buildable, t])
+  }, [spec, standing, elsewhere, seen, plan, projectId, conversationId, streaming, buildable, t, tc])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */

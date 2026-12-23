@@ -20,6 +20,8 @@ import { SpecPanel } from '../spec-panel/SpecPanel'
 import { fakeServer, specRecord, standingOf } from '../spec-panel/__tests__/spec-panel-fixtures'
 
 const elsewhere = (item: Buildable, lastSeenAt = new Date().toISOString()): BuildView => ({ projectId: 'p1', item, computer: { id: 'office', name: 'Office', here: false, lastSeenAt } })
+const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
+const step = { number: 3, of: 7, text: 'Put the total in the cart' }
 const building = (...builds: BuildView[]) => cloudView({ builds })
 beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1') })
 afterEach(() => { cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
@@ -32,6 +34,55 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere')).toHaveTextContent('Being built on Office')
     act(() => cloudStore.apply(building({ ...elsewhere({ spec: 7 }), projectId: 'p2' })))
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('says how far it is on its card, and when its computer was last seen instead once that is a while ago', () => {
+    const progress = { workedMs: 0, spentUsd: null, turns: 0, step }
+    cloudStore.apply(building({ ...elsewhere({ spec: 7 }), progress }, elsewhere({ chain: 'K1' })))
+    render(<SpecElsewhereMark specId={7} />)
+    expect(screen.getByTestId('built-elsewhere')).toHaveTextContent('Being built on Office· 3/7')
+    expect(screen.getByTestId('built-elsewhere')).toHaveAttribute('title', 'Being built on Office · Step 3 of 7: Put the total in the cart')
+    act(() => cloudStore.apply(building({ ...elsewhere({ spec: 7 }, ago(60)), progress })))
+    expect(screen.getByTestId('built-elsewhere')).not.toHaveTextContent('3/7')
+    expect(screen.getByTestId('built-elsewhere')).toHaveAttribute('title', 'Being built on Office · Last seen about 1 hour ago')
+  })
+
+  it('says in its panel how it goes there, and with nobody at a turn that it waits for the person', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    const used = { workedMs: 60_000, spentUsd: 0.5, turns: 1, turnLive: false, held: 'no' as const }
+    const record = specRecord({ state: 'building', mode: 'live' })
+    let standing = standingOf(record, { usage: { ...used, turnLive: true, workingSince: new Date().toISOString(), step, total: { workedMs: 3_720_000, spentUsd: 2, turns: 3 } } })
+    fakeServer(() => standing)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    const line = await screen.findByTestId('spec-panel-progress')
+    expect(line).toHaveTextContent('Step 3 of 7: Put the total in the cart')
+    expect(line).toHaveTextContent('1h 2m')
+    expect(line).toHaveTextContent('$2.00')
+    expect(line).not.toHaveTextContent('Waiting')
+    standing = standingOf(record, { usage: used })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(line).toHaveTextContent('Waiting for you on Office')
+    standing = standingOf(record, { usage: { ...used, held: 'network' } })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(line).toHaveTextContent('Paused: no connection')
+    // Nobody knows what it does now.
+    act(() => cloudStore.apply(building(elsewhere({ spec: 7 }, ago(20)))))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Last seen 20 minutes ago')
+    expect(line).not.toHaveTextContent('Paused')
+  })
+
+  it('built here, its panel says its step, and what the limits count apart from what other computers did', async () => {
+    const usage = { workedMs: 60_000, spentUsd: 0.5, turns: 1, turnLive: false, held: 'no' as const, step }
+    let standing = standingOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'working', usage, workspace: { repositories: [] } })
+    fakeServer(() => standing)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    expect((await screen.findByTestId('spec-panel-progress')).textContent).toBe('Step 3 of 7: Put the total in the cart')
+    expect(screen.getByTestId('spec-usage')).toHaveTextContent('1m 0s of 4h')
+    expect(screen.queryByTestId('spec-usage-total')).toBeNull()
+    standing = { ...standing, usage: { ...usage, total: { workedMs: 660_000, spentUsd: 2.5, turns: 4 } } }
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-usage')).toHaveTextContent('1m 0s of 4h')
+    expect(screen.getByTestId('spec-usage-total')).toHaveTextContent('On all your computers11m 0s$2.50')
   })
 
   it('is read, not built: one line in place of its actions, and it can be taken over after asking', async () => {

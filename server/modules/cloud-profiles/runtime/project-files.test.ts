@@ -750,11 +750,12 @@ describe('how a Spec goes on each computer', () => {
     a.who = () => ({ here: () => null, isHere: () => false, nameOf: id => id })
     expect(partsOf(a, { progress: { bea: theirs } })).toEqual({ bea: theirs })
   })
-  it('is read again as it was written, and is no news for the windows', async () => {
+  it('is read again as it was written, and the windows read that Spec again, not the board', async () => {
     const a = computer('ana'); a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'building', mode: 'alone' }))
     const before = a.files.readOne('spec/1', none) as unknown as SpecDocument, content = { ...before, uid: 'u', progress: { bea: theirs } } as unknown as Json
     a.said.length = 0; a.files.write('spec/1', content); await ticks()
-    expect([a.files.readOne('spec/1', () => content), a.said]).toEqual([content, []])
+    expect([a.files.readOne('spec/1', () => content), a.said.map(({ type, ticketId }) => [type, ticketId])]).toEqual([content, [['spec_record_updated', 1]]])
+    a.said.length = 0
     a.files.write('spec/1', { ...(content as JsonObject), card: { ...(before.card as JsonObject), title: 'Other' } }); await ticks()
     expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
   })

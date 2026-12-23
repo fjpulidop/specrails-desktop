@@ -10,6 +10,7 @@ vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
 
 import { type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
@@ -26,7 +27,7 @@ const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', 
 
 beforeEach(() => {
   wsHandlers = new Map(); current = null; streaming = false; chains = []
-  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset()
+  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/conversations/')) return current ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(404, { error: 'spec_not_found' })
@@ -59,6 +60,21 @@ describe('the Spec of a conversation in its run strip', () => {
     current = standingOf(specRecord({ state: 'intent', savedAt: undefined, autoCheck: { state: 'running', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }))
     act(changed)
     await waitFor(() => expect(none.result.current[0]!.meta).toBe('Auto Check · pass 2 of 4'))
+  })
+
+  it('of one that another computer builds says which one, that it works while it does, and leaves nothing to decide here', async () => {
+    const there = (minutesAgo: number) => ({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() } }] }) as unknown as Parameters<typeof cloudStore.apply>[0]
+    cloudStore.apply(there(0))
+    streaming = true
+    // With every criterion shown a live build waits for the person's word: on the computer that has it.
+    const usage = { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: true, held: 'no' as const, total: { workedMs: 360_000, spentUsd: null, turns: 3 } }
+    const { result } = await runsOf(specRecord({ state: 'building', mode: 'live' }), { usage })
+    await waitFor(() => expect(result.current[0]!.meta).toContain('6m 0s'))
+    expect(result.current[0]).toMatchObject({ tone: 'info', state: 'working', working: true, autoOpenToken: null })
+    const headline = result.current[0]!.headline as { props: { children: string } }
+    expect(headline.props.children).toBe('Being built on Studio')
+    act(() => cloudStore.apply(there(20)))
+    expect(result.current[0]).toMatchObject({ state: 'queued', working: false })
   })
 
   it('shows the plan of a conversation as one entry, in place of its own Spec, until the plan is finished', async () => {

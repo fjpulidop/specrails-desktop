@@ -353,11 +353,11 @@ describe('how a Spec goes on the computer that builds it', () => {
     ana.facts = { ...ana.facts, held: 'no' }; ana.delivering = true; await both()
     expect(buildOf(bea).progress).toEqual({ workedMs: 7 * 60_000, spentUsd: 1.5, turns: 1, delivering: true })
   })
-  it('does not make the windows of the other one read the board again', async () => {
+  it('is news of that Spec for the windows of the other one, which do not read the board again', async () => {
     expect(await ana.start(3)).toBe('ok'); working(ana); await both(); await new Promise(done => setImmediate(done))
     bea.disk.said.length = 0
     working(ana, undefined, { step: { ...step, number: 4 } }); await both(); await new Promise(done => setImmediate(done))
-    expect([bea.disk.said, buildOf(bea).progress!.step!.number]).toEqual([[], 4])
+    expect([bea.disk.said.map(({ type, ticketId }) => [type, ticketId]), buildOf(bea).progress!.step!.number]).toEqual([[['spec_record_updated', 3]], 4])
   })
   it('changes hands in the middle of a turn without a clash, and what each one did adds up', async () => {
     expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()

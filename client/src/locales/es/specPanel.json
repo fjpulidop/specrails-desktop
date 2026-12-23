@@ -280,6 +280,7 @@
       "time": "Tiempo",
       "spend": "Gasto",
       "of": "{{used}} de {{limit}}",
+      "total": "Entre todos tus ordenadores",
       "unknown": "No informado"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Specs que el agente construye solo.",
     "notStarted": "Sin empezar",
+    "step": "Paso {{number}} de {{of}}: {{text}}",
     "summary_one": "{{count}} rail · {{working}} trabajando de {{capacity}} plazas",
     "summary_other": "{{count}} rails · {{working}} trabajando de {{capacity}} plazas",
     "empty": {

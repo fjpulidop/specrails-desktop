@@ -11,6 +11,7 @@ import { formatElapsed } from '../../../../lib/format-duration'
 import { localizedRelativeTime } from '../../../../lib/relative-time'
 import { cn } from '../../../../lib/utils'
 import { CostValue } from '../../../analytics/components/CostValue'
+import { useWorkedMs } from '../../hooks/useWorkedMs'
 import { specApi } from '../../lib/spec-record-api'
 import {
   SPEC_RULE_NAMES, activeCriteria, criterionStanding, limitUsed, proofCommandLine, proofOf, verificationIsCurrent,
@@ -285,7 +286,8 @@ function Meter({ value, label }: { value: number; label: string }) {
 export function RulesSection({ standing, action }: { standing: SpecStanding; action?: ReactNode }) {
   const { t } = useTranslation('specPanel')
   const { rules, usage, record } = standing
-  const used = limitUsed(usage, rules.budget)
+  const workedMs = useWorkedMs(usage?.workedMs ?? 0, !!usage?.workingSince), worked = formatElapsed(workedMs)
+  const used = limitUsed(usage && { ...usage, workedMs }, rules.budget)
   const limit = limitWords(t, rules.budget)
   const changed = new Set(Object.keys(record.rules))
   return (
@@ -293,7 +295,7 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
       {usage && standing.workspace && (
         <div className="mb-2 grid gap-x-4 gap-y-2 @md/spec:grid-cols-2" data-testid="spec-usage">
           <div className="min-w-0">
-            <p className="flex items-baseline justify-between gap-2 text-body text-foreground"><span>{t('rules.usage.time')}</span><span className="num">{rules.budget.minutes === null ? formatElapsed(usage.workedMs) : t('rules.usage.of', { used: formatElapsed(usage.workedMs), limit: limit.time })}</span></p>
+            <p className="flex items-baseline justify-between gap-2 text-body text-foreground"><span>{t('rules.usage.time')}</span><span className="num">{rules.budget.minutes === null ? worked : t('rules.usage.of', { used: worked, limit: limit.time })}</span></p>
             {used.time !== null && <Meter value={used.time} label={t('rules.usage.time')} />}
           </div>
           <div className="min-w-0">
@@ -302,6 +304,14 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
             </p>
             {used.spend !== null && <Meter value={used.spend} label={t('rules.usage.spend')} />}
           </div>
+          {/* The limits count what is done on the computer that has it. */}
+          {usage.total && (
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-caption text-muted-foreground @md/spec:col-span-2" data-testid="spec-usage-total">
+              <span className="min-w-0 flex-1">{t('rules.usage.total')}</span>
+              <span className="num shrink-0">{formatElapsed(usage.total.workedMs + workedMs - usage.workedMs)}</span>
+              {usage.total.spentUsd !== null && <CostValue usd={usage.total.spentUsd} className="shrink-0" />}
+            </p>
+          )}
         </div>
       )}
       <ul className="space-y-0.5">

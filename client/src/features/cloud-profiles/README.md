@@ -13,6 +13,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/ProfileProjectRows.tsx](components/ProfileProjectRows.tsx)
 - [components/ProfilesSection.tsx](components/ProfilesSection.tsx)
 - [hooks/useCloud.ts](hooks/useCloud.ts)
+- [hooks/useLastSeen.ts](hooks/useLastSeen.ts)
 - [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
 - [lib/cloud-words.ts](lib/cloud-words.ts)
 - [lib/profile-projects.ts](lib/profile-projects.ts)

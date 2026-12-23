@@ -339,7 +339,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const arriving = (local: Json | undefined, travelled: Json | undefined, value: Json): JsonObject => eachText(keepingLocal(local, travelled, value), (text, key) => namesRepository(key) ? localOf(text) ?? text : text) as JsonObject
 
     const recordBefore = recordOf(id)
-    // How it goes on another computer is in no file, and changes many times: the windows hear of it with the rest of the cloud.
+    // How it goes on another computer changes many times and is in no card: the windows read that Spec again, and not the board.
     const isNews = !before || !sameContent(without(before as unknown as JsonObject, ['uid', 'progress']), without(content as unknown as JsonObject, ['uid', 'progress']))
     if (content.record) {
       const record = { ...arriving(recordBefore, before?.record, content.record), id }
@@ -368,6 +368,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (!content.trashedAt && trash()[id]) withTrash(ticketStorePath, items => { delete items.items[id] })
     const again = reused.delete(id)
     if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
+    else if (content.record) tell(told => told.specs.add(id))
   }
 
   /** Gone for good, as when the trash is emptied. Its number stays used, and the work done for it stays where it is. */

@@ -234,6 +234,8 @@
   },
   "elsewhere": {
     "mark": "Wird auf {{computer}} gebaut",
+    "seen": "Gesehen {{when}}",
+    "waitsForYou": "Wartet auf {{computer}} auf dich",
     "noteSpec": "Diese Spec wird auf {{computer}} gebaut. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
     "noteChain": "Die Kette {{chain}} wird auf {{computer}} gebaut. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
     "lastSeen": "Dieser Computer wurde zuletzt {{when}} gesehen.",

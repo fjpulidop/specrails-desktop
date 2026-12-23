@@ -280,6 +280,7 @@
       "time": "Temps",
       "spend": "Dépense",
       "of": "{{used}} sur {{limit}}",
+      "total": "Sur tous vos ordinateurs",
       "unknown": "Non communiquée"
     },
     "summary": {
@@ -435,6 +436,7 @@
     "title": "Rails",
     "subtitle": "Les Specs que l’agent construit seul.",
     "notStarted": "Pas encore démarré",
+    "step": "Étape {{number}} sur {{of}} : {{text}}",
     "summary_one": "{{count}} rail · {{working}} au travail sur {{capacity}} places",
     "summary_other": "{{count}} rails · {{working}} au travail sur {{capacity}} places",
     "empty": {

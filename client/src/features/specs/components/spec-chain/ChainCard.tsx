@@ -12,13 +12,16 @@ import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill
 import { requestOpenMission } from '../../../../lib/mission-events'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
-import { BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
-import { useChainBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
+import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
+import type { BuildView } from '../../../cloud-profiles/lib/types'
+import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
-import { chainRunState, specRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
+import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { useSpecAction } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
-import { stateLabel, standingLabel, stopWords } from '../spec-panel/spec-words'
+import { StandingPill } from '../spec-panel/StandingPill'
+import { stopWords } from '../spec-panel/spec-words'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 import { MergeRow } from '../spec-merge/MergeRow'
 
@@ -27,6 +30,18 @@ const SETTLED = ['reworded', 'added', 'delegated'] as const
 /** Work on it began at some point: it keeps its place in the chain. */
 const started = (member: ChainMember): boolean => member.state === 'building' || member.state === 'stopped' || member.state === 'delivered' || member.state === 'closed'
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+
+/** How one Spec of the chain stands, and the computer that has it when it is not the one that has the `chain`. */
+function MemberStanding({ projectId, member, chain }: { projectId: string; member: ChainMember; chain: BuildView | null }) {
+  const elsewhere = useSpecTurnElsewhere(projectId, member.id), seen = useLastSeen(elsewhere)
+  return (
+    <>
+      {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
+      <StandingPill state={member.state} standing={member.standing} seen={seen} quiet />
+      {elsewhere && elsewhere.computer.id !== chain?.computer.id && <BuiltElsewhereMark build={elsewhere} />}
+    </>
+  )
+}
 
 interface ChainCardProps {
   projectId: string
@@ -44,9 +59,12 @@ interface ChainCardProps {
 
 export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, rails, className }: ChainCardProps) {
   const { t } = useTranslation('specPanel')
+  const { t: tc } = useTranslation('cloudProfiles')
   const { busy, run } = useSpecAction()
   // Another computer builds it: nothing of it is changed from here.
-  const elsewhere = useChainBuiltElsewhere(projectId, chain.id)
+  const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere)
+  // Nobody knows whether it goes on there.
+  const unseen = seen !== null && (chain.standing === 'working' || chain.standing === 'checks')
   const [launching, setLaunching] = useState(false)
   const [confirm, setConfirm] = useState<'dissolve' | 'rename' | 'discard' | null>(null)
   // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
@@ -77,7 +95,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   return (
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y)">
-        <RunStatePill state={chainRunState(prClosed ? 'stopped' : chain.standing)} label={prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
+        <RunStatePill state={unseen ? 'queued' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={unseen ? tc('elsewhere.seen', { when: seen }) : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
         {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
         <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
@@ -163,8 +181,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                     <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{member.id}</span>
                   </span>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
-                    {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
-                    <RunStatePill state={specRunState(member.state, member.standing)} label={member.standing ? standingLabel(t, member.standing) : stateLabel(t, member.state)} quiet />
+                    <MemberStanding projectId={projectId} member={member} chain={elsewhere} />
                     {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
                     {rail && member.waitsFor === undefined ? <RailFacts rail={rail} lineBelow /> : <>
                       {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
