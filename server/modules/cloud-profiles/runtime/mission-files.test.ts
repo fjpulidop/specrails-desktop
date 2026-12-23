@@ -350,6 +350,25 @@ describe('whose it is', () => {
     expect([pc.missions.taken, pc.missions.row(M)!.home_computer]).toEqual([[M], null])
   })
 
+  it('what was said there and arrives when it is here already is told to its agent once, however often it travels and whatever becomes of it', () => {
+    const mac = side('mac'), pc = side('pc')
+    mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Build it'); settle(mac, pc)
+    pc.missions.set(M, { home_computer: null, home_working_since: null }); settle(pc, mac)
+    // What came with it, or while it was there, its next session reads by itself.
+    expect([mac.missions.late, pc.missions.late]).toEqual([[], []])
+    pc.missions.say(M, 'b', 'Go on here')
+    // It had no connection: its last words, and a row of the app.
+    mac.missions.say(M, 'c', 'I prop', { role: 'assistant' }); mac.missions.say(M, 'd', '{"kind":"note"}', { role: 'system' }); mac.missions.say(M, 'e', 'Only cards')
+    settle(mac, pc)
+    expect([pc.missions.late, mac.missions.late]).toEqual([['c', 'e'], []])
+    // Completed later, published again from the start, and put back when its row was lost.
+    mac.missions.say(M, 'f', '{"kind":"other"}', { role: 'system' }); mac.db.prepare("UPDATE agent_messages SET content = 'I propose two steps' WHERE id = 'c'").run(); settle(mac, pc)
+    pc.known.clear(); pc.restart(); settle(pc, mac)
+    pc.db.prepare("DELETE FROM agent_messages WHERE id = 'e'").run(); settle(pc, mac)
+    expect(pc.missions.said(M)).toEqual(expect.arrayContaining(['I propose two steps', 'Only cards']))
+    expect(pc.missions.late).toEqual(['c', 'e'])
+  })
+
   it('who signs in again tells once that it is the same computer', () => {
     const mac = side('mac'), pc = side('pc')
     mac.missions.open(M, 'shop-mac'); invocation(mac, 'one'); settle(mac, pc)

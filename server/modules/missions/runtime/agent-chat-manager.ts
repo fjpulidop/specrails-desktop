@@ -98,7 +98,7 @@ import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-
 import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
 import { missionBilled } from '../../accounting/runtime/mission-cost'
 import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
-import { buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
+import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
@@ -1227,7 +1227,7 @@ export class AgentChatManager {
     this._summaryAborts.set(conversationId, controller)
     // What the handoff accounts for: anything projected after this point (a sub-agent
     // result while the seed is written) seeds the next session too (`coversThrough`).
-    const coversThrough = listAgentMessages(this._db, conversationId).at(-1)?.id ?? null
+    const coversThrough = listAgentMessages(this._db, conversationId).at(-1)?.id ?? null, late = this._lateMessages(conversationId)
     try {
       const outcome = await this._awaitWhileLive(request.seed(conversation, controller.signal, { fromSession }))
       if (outcome.disposed) throw new SessionRenewalError(503, 'SHUTTING_DOWN', 'Specrails is shutting down.')
@@ -1306,6 +1306,8 @@ export class AgentChatManager {
         // Same reset as a failed or stale session: the next turn starts fresh.
         updateAgentConversation(this._db, conversationId, { session_id: null })
         this._clearContextUsage(conversationId)
+        // The summary was made of all the messages, those that had just arrived too.
+        this._toldLate(conversationId, late)
         if (this._coreSessions) {
           try { toSession = await this._coreSessions.renewMissionSessionIfOpened(fresh, 'session_summary') }
           catch (error) { console.warn(`[agent-chat] Core session renewal failed (${conversationId}):`, error) }
@@ -1342,7 +1344,8 @@ export class AgentChatManager {
     try {
       await this._runTurn(conversation, userText, options)
     } catch (err) {
-      if (this._disposed) return
+      // One that was stopped has no failure to tell.
+      if (this._disposed || this._abortedTurns.has(conversation.id)) return
       console.error(`[agent-chat] turn failed (${conversation.id}):`, err)
       this._emitError(conversation.id, err instanceof Error ? err.message : 'The agent turn failed.')
     } finally {
@@ -1444,9 +1447,12 @@ export class AgentChatManager {
     // One that comes from another computer has nothing here but its messages: it is told more of them, and that.
     const seedMessages = decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
       .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
-    const historyBlock = this._cameFromElsewhere(conversationId)
-      ? buildMovedMissionSeed(seedMessages, isLocalAdapterId(adapter.id) ? MOVED_SEED_CHARS.local : MOVED_SEED_CHARS.usual)
-      : buildSessionSeedBlock(seedMessages, { handoff: !!flowTurn })
+    const came = this._cameFromElsewhere(conversationId), movedBudget = isLocalAdapterId(adapter.id) ? MOVED_SEED_CHARS.local : MOVED_SEED_CHARS.usual
+    const late = this._lateMessages(conversationId), isLate = ({ id }: { id: string }): boolean => late.includes(id)
+    const lateBlock = came || !late.length ? '' : buildLateMessagesBlock(seedMessages.filter(isLate), movedBudget)
+    const historyBlock = came
+      ? buildMovedMissionSeed(seedMessages, movedBudget)
+      : buildSessionSeedBlock(late.length ? seedMessages.filter((message) => !isLate(message)) : seedMessages, { handoff: !!flowTurn })
     // Core seeded this session itself after a deferral: what the old session added after the seed.
     const catchUp = flowTurn ? this._freshCatchUp.get(flowTurn.coreSessionId) : undefined
     const catchUpBlock = catchUp
@@ -1556,7 +1562,8 @@ export class AgentChatManager {
       snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
       const prompt = promptFor(decided.text)
       // The header heads the turn proper (after "## Current turn"), once.
-      const freshPrompt = withHistory && historyBlock ? `${historyBlock}\n\n${prompt}` : catchUpBlock ? `${catchUpBlock}\n\n${prompt}` : prompt
+      const before = (withHistory && historyBlock) || catchUpBlock
+      const freshPrompt = [lateBlock, before || (lateBlock && '## Current turn'), prompt].filter(Boolean).join('\n\n')
       if ((coreSession && flowTurn) || adapter.capabilities.systemPromptArg) return freshPrompt
       // Codex, Gemini and Kimi read the operator core from their cwd
       // instructions file once per session; repeating it in every turn would
@@ -1931,7 +1938,10 @@ export class AgentChatManager {
         // Specs built at once never collide; any other cwd keeps the env as it is.
         if (flowTurn) await runPortLeases.ensure(cwd).catch(() => null)
         const turnEnv = withRunPortEnv(buildProviderEnv(adapter, buildOpts, { ...this._agentBaseEnv(conversation.pinned_project_id, adapter), ...mcpEnv }), cwd)
-        const invocation = this._awaitWhileLive((nativeRunner ?? runAiCliInvocation)({
+        // Core can take seconds to start, and a checkout waits for its ports. Whoever stopped the turn meanwhile, the person or
+        // another computer that goes on with the mission, found nothing to interrupt: it ends here, before anything is sent.
+        const run = this._abortedTurns.has(conversationId) ? async () => { coreContext?.onHandle?.(null); return NOT_SENT } : nativeRunner ?? runAiCliInvocation
+        const invocation = this._awaitWhileLive(run({
           onInitialInputAccepted: initialReceipt,
           onInputReady: (sink: LiveInputSink) => { nativeSink = sink; notifyNativeInput() },
           adapter,
@@ -2105,6 +2115,7 @@ export class AgentChatManager {
       // provider. Only the session id persists, and only while the row's provider
       // is still the one this turn actually ran on (a foreign session id must not
       // pollute the new provider's freshly-reset state).
+      const toldOfElsewhere = (): void => { this._setCameFromElsewhere(conversationId, false); this._toldLate(conversationId, late) }
       const persistSession = (sessionId: string | null, measured?: { events: readonly AdapterEvent[] }): void => {
         if (this._disposed || this._sessionEpochs.get(conversationId) !== sessionEpoch) return
         // An Intent session turn's provider session belongs to the Intent's Core session, never the mission's:
@@ -2116,8 +2127,8 @@ export class AgentChatManager {
         const fresh = getAgentConversation(this._db, conversationId)
         if (fresh && fresh.provider === conversation.provider) {
           updateAgentConversation(this._db, conversationId, { session_id: sessionId })
-          // That session was told where the mission comes from.
-          if (sessionId) this._setCameFromElsewhere(conversationId, false)
+          // That session was told where the mission comes from, and what arrived late.
+          if (sessionId) toldOfElsewhere()
           // The context snapshot follows the provider session: a reset starts a new, empty context.
           // A settled turn of a mission's Core session measures even without a provider session id:
           // Core keeps the session (it names it once, when it opens it) and reports the turn's context
@@ -2273,7 +2284,7 @@ export class AgentChatManager {
       }
 
       if (flowTurn) this._briefedFlowSessions.add(flowTurn.coreSessionId)
-      if (this._sessionEpochs.get(conversationId) === sessionEpoch) this._setCameFromElsewhere(conversationId, false)
+      if (this._sessionEpochs.get(conversationId) === sessionEpoch) toldOfElsewhere()
       // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
       if (flowTurn) this._freshCatchUp.delete(flowTurn.coreSessionId)
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {
@@ -2697,7 +2708,8 @@ export class AgentChatManager {
         if (conversation) void this._coreSessions.interruptCurrent(conversation)
         return true
       }
-      return false
+      // Nothing runs yet: a turn that is still being prepared ends before it sends anything.
+      return desktopTurn
     }
     this._terminate(child)
     this._active.delete(conversationId)
@@ -3013,6 +3025,7 @@ export class AgentChatManager {
     this._sessionEpochs.delete(conversationId)
     this._leavingSessions.delete(conversationId)
     this._setCameFromElsewhere(conversationId, false)
+    this._setLateMessages(conversationId, [])
     forgetMissionPlan(conversationId)
   }
 
@@ -3042,11 +3055,22 @@ export class AgentChatManager {
     this._announceChanged(conversationId)
   }
 
+  /**
+   * Something that another computer had said in a mission that is already here has just arrived. The person reads it in its
+   * place by date and its session knows nothing of it: the next turn, whoever starts it, says it once. It starts none.
+   */
+  missionCaughtUp(conversationId: string, messageIds: readonly string[]): void {
+    if (this._disposed || !getAgentConversation(this._db, conversationId)) return
+    this._setLateMessages(conversationId, [...new Set([...this._lateMessages(conversationId), ...messageIds])])
+  }
+
   private _dropSessions(conversationId: string): void {
     this._sessionEpochs.set(conversationId, (this._sessionEpochs.get(conversationId) ?? 0) + 1)
     clearAgentConversationSession(this._db, conversationId)
     this._clearContextUsage(conversationId)
     this._projectSnapshots.delete(conversationId)
+    // The session that starts next is told everything.
+    this._setLateMessages(conversationId, [])
     this._leavingSessions.add(conversationId)
     forgetMissionPlan(conversationId)
     this._leaveSessionsWhenFree(conversationId)
@@ -3070,6 +3094,21 @@ export class AgentChatManager {
     const key = `${CAME_FROM_ELSEWHERE}${conversationId}`
     if (came) setDesktopSetting(this._db, key, new Date().toISOString())
     else this._db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(key)
+  }
+
+  private _lateMessages(conversationId: string): string[] {
+    try { return JSON.parse(getDesktopSetting(this._db, `${LATE_MESSAGES}${conversationId}`) ?? '[]') as string[] } catch { return [] }
+  }
+
+  private _setLateMessages(conversationId: string, ids: readonly string[]): void {
+    const key = `${LATE_MESSAGES}${conversationId}`
+    if (ids.length) setDesktopSetting(this._db, key, JSON.stringify(ids))
+    else this._db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(key)
+  }
+
+  /** `told`: what had arrived when the turn that said it was written. What came while it ran is for the next one. */
+  private _toldLate(conversationId: string, told: readonly string[]): void {
+    if (told.length) this._setLateMessages(conversationId, this._lateMessages(conversationId).filter((id) => !told.includes(id)))
   }
 
   /** What it is, or who has it, changed outside a turn: every open window reads it again. */
@@ -3138,26 +3177,42 @@ export class AgentChatManager {
     this._networkTimers.set(conversationId, timer)
   }
 
+  /**
+   * At the start, the waits of the projects of the cloud do nothing until it is `known` whether another computer went on with
+   * their missions while the app was closed: what that one did would be done here again. What the person does does not wait.
+   */
+  holdRestoredWaits(isShared: (projectId: string) => boolean, known: Promise<unknown>): void {
+    for (const conversationId of this._networkWaits.keys()) {
+      const projectId = getAgentConversation(this._db, conversationId)?.pinned_project_id
+      if (!projectId || !isShared(projectId)) continue
+      clearTimeout(this._networkTimers.get(conversationId))
+      this._networkTimers.delete(conversationId)
+      void known.then(() => { if (!this._networkTimers.has(conversationId)) this._scheduleNetworkProbe(conversationId) }).catch(logRejection('restored network wait'))
+    }
+  }
+
   /** One probe of the waiting mission's provider (its timer runs it; tests call it). */
   async probeNetworkNow(conversationId: string): Promise<'resumed' | 'waiting' | 'expired' | 'idle'> {
     const state = this._networkWaits.get(conversationId)
     if (this._disposed || !state || state.paused || state.mode === 'manual') return 'idle'
     let origin: string | null = null
     try { origin = getAdapter(state.provider).apiOrigin?.(process.env) ?? null } catch { origin = null }
-    const result = await this._probeNetwork(origin)
+    const isOver = (): boolean => this._now() >= Date.parse(state.deadline)
+    const result = isOver() ? 'down' : await this._probeNetwork(origin)
     // The person may have acted while the probe ran.
     if (this._networkWaits.get(conversationId) !== state) return 'idle'
     const now = this._now()
+    // After the window only the person continues it, whatever answers now: it may have ended with the app closed, a week ago.
+    if (isOver()) {
+      this._setNetworkWait(conversationId, { ...state, mode: 'manual', nextProbeAt: null })
+      this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'expired', key: state.key, provider: state.provider, minutes: Math.round(NETWORK_WAIT_WINDOW_MS / 60_000), at: new Date(now).toISOString() }, `${MISSION_NETWORK_WAIT_KIND}:expired:${state.key}`)
+      return 'expired'
+    }
     if (result === 'up' || (result === 'unknown' && now - Date.parse(state.since) >= NETWORK_BLIND_RETRY_MS)) {
       this._resumeAfterNetwork(conversationId, 'network')
       return 'resumed'
     }
     const probes = state.probes + 1
-    if (now >= Date.parse(state.deadline)) {
-      this._setNetworkWait(conversationId, { ...state, probes, mode: 'manual', nextProbeAt: null })
-      this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'expired', key: state.key, provider: state.provider, minutes: Math.round(NETWORK_WAIT_WINDOW_MS / 60_000), at: new Date(now).toISOString() }, `${MISSION_NETWORK_WAIT_KIND}:expired:${state.key}`)
-      return 'expired'
-    }
     const delay = result === 'unknown' ? Math.max(1_000, Date.parse(state.since) + NETWORK_BLIND_RETRY_MS - now) : nextProbeDelay(probes)
     this._setNetworkWait(conversationId, { ...state, probes, nextProbeAt: new Date(now + delay).toISOString() })
     return 'waiting'
@@ -3250,8 +3305,13 @@ export class AgentChatManager {
   }
 }
 
+/** How a turn that was stopped before it was sent ends: nothing was said and nothing was spent. */
+const NOT_SENT: CoreInvocationResult = { code: null, timedOut: false, spawnFailed: false, events: [], lastResultEvent: null, sessionId: null, stderrTail: '', child: null }
+
 /** The setting that says that a mission's next session is its first one here since another computer had it. */
 const CAME_FROM_ELSEWHERE = 'mission_from_elsewhere:'
+/** The setting with the messages of another computer that arrived after the session here had begun, until a turn has said them. */
+const LATE_MESSAGES = 'mission_late_messages:'
 
 /** A quiet system row: what the delivery supervisor healed in a mission. */
 export const MISSION_HEALED_KIND = 'mission-healed'

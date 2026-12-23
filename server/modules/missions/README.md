@@ -145,7 +145,9 @@ deprecated header and env names in agent-tier.ts grant nothing.
   a turn the provider ended because it could not reach its API is not over. The
   mission probes the API (DNS + TCP, nothing sent) with backoff for up to 30
   min, holds queued messages, then continues with a short note and delivers
-  them in order; it retries the interrupted turn once. The wait persists in
+  them in order; it retries the interrupted turn once. After those 30 min only the
+  person continues it, whatever answers, also when they went by with the app closed or
+  the computer asleep. The wait persists in
   `desktop_settings` (`mission_network_wait:<id>`), renders as a
   `mission-network-wait` card plus quiet rows, is controlled with
   `POST /conversations/:id/network-wait` or MCP `specrails_missions(network_wait)`,
@@ -231,21 +233,30 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
 
 - **The routes**: `missionElsewhereGate` stands before every `/conversations/:id…` that is not a GET and answers 409
   `{ error: 'mission-elsewhere', code, detail, details: [computer], coming? }`. It lets through only what says nothing in the
-  mission: its title, its star, archive, unarchive, branch, delete and restore. A new route is refused until it is added there. Side
-  questions are refused too: they start the provider and spend here.
+  mission: its title, its star, archive, unarchive, branch, delete and restore, and stop, which ends what still runs of it here
+  (409 when nothing does). A new route is refused until it is added there. Side questions are refused too: they start the
+  provider and spend here.
 - **Below them**: `sendMessage` and `delegateSubagent` throw `MissionElsewhereError`, `renewSessionWithSummary` refuses with 409,
   and what starts by itself is skipped (`startAutomaticTurn` answers `skipped`; system rows, plan rows and notes, the limit and network
   continues do nothing).
 - **`missionLost`**: another computer continued it. Its turn stops as if the person had stopped it (what it had said is
   stored), what waited is kept as undelivered, the timers that would continue it end, and its sessions are not used again.
+  A turn that is still being prepared (Core starting, the ports of a checkout) ends before anything is sent, as with any stop.
 - **`missionTaken`**: this computer continued it. A session it had here from before knows nothing of what was said since, so
   its next turn starts a new one with `buildMovedMissionSeed`: as many of the newest messages as fit in 60,000 characters
   (17,000 for a local engine), the last summary or handoff when they do not reach it, the names of the files that stayed on the
   other computer, and the warning that its checkout may not be here. No AI writes it. The mark
   (`desktop_settings['mission_from_elsewhere:<id>']`) lasts until a turn has kept a session, also after a restart; the
   open plan rides every turn on its own.
+- **`missionCaughtUp`**: something that the other computer had said arrives when the mission is here already and its session
+  has begun. The next turn, whoever starts it, says it once at its head (`buildLateMessagesBlock`); the session goes on and no
+  turn starts because of it. The ids wait in `desktop_settings['mission_late_messages:<id>']` until a turn that said them has
+  kept its session. A message that changes or arrives again later is not said twice.
+- **`holdRestoredWaits`**: when the app starts, the network waits of the missions of a project in the cloud do not continue
+  until the first round has ended, or has found out that there is no connection: another computer may have gone on with them.
 
-Both are called once the row says who has it, because the windows that hear `agent_conversation_changed` read it at once.
+`missionLost` and `missionTaken` are called once the row says who has it, because the windows that hear
+`agent_conversation_changed` read it at once.
 `mission-elsewhere.test.ts` and `mission-elsewhere-gate.test.ts` cover these paths.
 
 ## Archive, delete, branch, side questions

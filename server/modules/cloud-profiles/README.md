@@ -110,7 +110,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
   cut in between leaves it on one computer, and the rounds finish what was sent (`settleMissions`); what was never sent
   is put back. The computer that loses it finds out in its next round. What it said until then is not lost: the
-  messages of both are kept.
+  messages of both are kept, and those that arrive when the mission already goes on here are told to its agent (`late`).
 - **A Spec and its mission** go together as far as they can. `SpecDocument.mission` is the conversation of the Spec, linked
   on each computer once both are there. Whoever takes a Spec or a chain over, or starts building it, continues its
   missions too, unless the other computer builds something else in them or the cloud does not let it: then the Spec is
