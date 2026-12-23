@@ -200,9 +200,20 @@ function folderOf(ctx: V2CallContext, args: Args): string {
 /** What opening it would do. With nothing that this app can do by itself, that is said instead of asked. */
 async function wholeProfile(ctx: V2CallContext, args: Args): Promise<{ which: ProfileView; plan: OpeningPlan }> {
   const which = profile(ctx, await signedIn(ctx), args, true), plan = (await send(ctx, 'POST', `/profiles/${enc(which.id)}/open/plan`, { folder: folderOf(ctx, args) })).plan as OpeningPlan
-  if (plan.items.every((item) => item.how === 'manual')) throw new V2ToolError('conflict', ctx.v2.t(plan.items.length ? 'cloud.error.all_by_hand' : 'cloud.error.all_open', { profile: cloudName(which.name, which.id), projects: names(plan.items) }))
+  if (plan.items.every((item) => item.how === 'manual')) {
+    const { doubts, byHand } = forPerson(plan), profile = cloudName(which.name, which.id)
+    throw new V2ToolError('conflict', [...(byHand.length || !doubts.length ? [ctx.v2.t(byHand.length ? 'cloud.error.all_by_hand' : 'cloud.error.all_open', { profile, projects: names(byHand) })] : []), ...(doubts.length ? [ctx.v2.t('cloud.error.in_doubt', { projects: withCandidates(doubts) })] : [])].join(' '))
+  }
   return { which, plan }
 }
+/** What this app leaves to the person: the ones that may be a project of this computer already, and the ones it cannot clone. */
+function forPerson({ items }: OpeningPlan): { doubts: OpeningPlan['items']; byHand: OpeningPlan['items'] } {
+  const manual = items.filter((item) => item.how === 'manual')
+  return { doubts: manual.filter((item) => item.candidates?.length), byHand: manual.filter((item) => !item.candidates?.length) }
+}
+const candidatesOf = ({ candidates = [] }: { candidates?: string[] }): string => candidates.slice(0, 10).map((name) => cloudName(name, '?')).join(', ')
+/** Each one with the projects of this computer that may be it. */
+const withCandidates = (items: OpeningPlan['items']): string => [...items.slice(0, 10).map((item) => `${cloudName(item.name, item.id)}: ${candidatesOf(item)}`), ...(items.length > 10 ? [`+${items.length - 10}`] : [])].join('; ')
 /** The first ones by their name, and how many more there are. */
 const names = (items: ReadonlyArray<{ id: string; name: string }>): string => [...items.slice(0, 10).map((item) => cloudName(item.name, item.id)), ...(items.length > 10 ? [`+${items.length - 10}`] : [])].join(', ')
 
@@ -371,7 +382,7 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
     // The ones that are done are only counted: they are in `projects`.
     ...(cloud.opening ? { openingProfile: {
       profile: profileName(cloud, cloud.opening.profileId), folder: cloud.opening.folder, status: cloud.opening.running ? 'running' : 'ended', opened: cloud.opening.items.filter(isOpened).length,
-      ...some('projects', cloud.opening.items.filter((item) => !isOpened(item)), (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), state: item.state, ...(item.why ? { reason: whyNot(ctx, item.why, item.detail ?? '') } : {}) }), detail ? 50 : 10),
+      ...some('projects', cloud.opening.items.filter((item) => !isOpened(item)), (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), state: item.state, ...(item.why ? { reason: whyNot(ctx, item.why, item.detail ?? '') } : item.candidates?.length ? { reason: t('cloud.error.in_doubt', { projects: candidatesOf(item) }) } : {}) }), detail ? 50 : 10),
     } } : {}),
     ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt), ...progressLine({ progress: item.progress, ...goneSince(ctx, item.computer.lastSeenAt) }) }) }), detail ? 50 : 15),
     ...some('conflicts', cloud.conflicts, (item) => ({ id: item.id, about: conflictTitle(ctx, item), project: projectRef(item.projectId), path: pathOf(item, '.'), at: minute(item.at), inForce: { from: from(ctx, item.inForce), value: value(item.kept) }, ...(item.canChoose ? {} : { onlyRead: true }), other: { from: from(ctx, item.inForce === 'here' ? 'cloud' : 'here'), value: value(otherOf(item)) } }), detail ? 20 : 4),
@@ -517,9 +528,9 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said('path' in how ? 'open_path' : 'open_clone', { ...params, path: 'path' in how ? how.path : how.destination }, [project.id, how])
   }
   if (op === 'open_all') {
-    const { which, plan } = await wholeProfile(ctx, args), of = (how: OpeningPlan['items'][number]['how']) => plan.items.filter((item) => item.how === how)
-    const [clones, links, manual] = [of('clone'), of('link'), of('manual')], also = (key: string, items: typeof clones): string[] => items.length ? [t(`cloud.effect.${key}`, { count: items.length, projects: names(items), folder: plan.folder })] : []
-    return { effect: [t('cloud.effect.open_all', { profile: cloudName(which.name, which.id) }), ...also('open_all_clone', clones), ...also('open_all_link', links), ...also('open_all_manual', manual)].join(' '), refs: [], version: tag([op, which.id, plan]) }
+    const { which, plan } = await wholeProfile(ctx, args), of = (how: OpeningPlan['items'][number]['how']) => plan.items.filter((item) => item.how === how), { doubts, byHand } = forPerson(plan)
+    const also = (key: string, items: OpeningPlan['items'], projects = names(items)): string[] => items.length ? [t(`cloud.effect.${key}`, { count: items.length, projects, folder: plan.folder })] : []
+    return { effect: [t('cloud.effect.open_all', { profile: cloudName(which.name, which.id) }), ...also('open_all_clone', of('clone')), ...also('open_all_link', of('link')), ...also('open_all_doubt', doubts, withCandidates(doubts)), ...also('open_all_manual', byHand)].join(' '), refs: [], version: tag([op, which.id, plan]) }
   }
   if (op === 'leave') {
     const { row, project } = sharedProject(ctx, await signedIn(ctx), args)

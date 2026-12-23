@@ -146,7 +146,7 @@ export interface TestComputer {
   /** Runs before each of its requests leaves (`POST /v1/profiles`). */
   before: ((request: string) => Promise<void> | void) | null
   signIn(person?: string): Promise<string>
-  addProject(id: string, remote?: string | null): MemoryProject
+  addProject(id: string, remote?: string | null, folder?: string): MemoryProject
   restart(): void
 }
 const specsOf = (project: MemoryProject, item: Buildable): number[] => 'spec' in item ? [item.spec] : (project.documents.get(`chain/${item.chain}`) as { specs: number[] } | undefined)?.specs ?? []
@@ -233,7 +233,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const self: TestComputer = {
     name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
-    addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
+    addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },
   }
   self.cloud = start()

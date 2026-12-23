@@ -138,13 +138,18 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   the repository. Of another server the person clones it and opens its folder. A secondary repository that cannot
   be cloned does not stop the project from opening: a notice says which (`not_cloned`).
 - **Opening a whole profile** goes through its projects that are not here, one at a time and without anybody
-  waiting: what this computer already has (one of its projects, or a folder directly in the chosen one) is linked,
-  what is on GitHub is cloned under a free name, and the rest is `manual`. Each one is opened as when it is opened alone,
+  waiting: what this computer already has is linked, what is on GitHub is cloned under a free name, and the rest is `manual`.
+  Nobody says which project is which, so one of this computer is linked only when there is no doubt: same repository and same
+  name (in either case of letters), and nothing else like that here or in the cloud. A repository may have several projects, so
+  its only project here may still be another one: then it is `manual` with `candidates`, their names, and the person says.
+  Without any of them, a folder directly in the chosen one that has the repository is opened as a new project: never the main
+  folder of a project of this computer, not even one that is not there any more, and each folder for one repository only.
+  Each one is opened as when it is opened alone,
   so a failure is of that one. Without a session or a connection it stops, and asked again it goes on with what is not
   open. Closing the list finishes the one it is with. Only one profile is opened at a time (`opening`). The list
   (`CloudView.opening`) changes with the state of a project, never with the percentage of a clone, and lives as long as
-  the app: after a restart what was opened stays open and the rest is not here. These projects are registered `quiet`:
-  no window goes to them.
+  the app: after a restart what was opened stays open and the rest is not here. One that ended with everything open is over
+  as soon as the profile has another project. These projects are registered `quiet`: no window goes to them.
 - **A clone that was cut** (the app was killed) would leave half a folder in the way. Where one is being made is written
   down first (`cloud_cloning`), and what is still half there is removed when the app starts again: only a folder that
   this app made and that has no index yet, which Git writes last.
@@ -223,7 +228,7 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
   (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
-  when whoever asked is no longer there for the answer (`not_opened`).
+  when whoever asked is no longer there for the answer, or closed the list it was in (`not_opened`).
 - What nobody foresaw is answered `server`, with its message only in the log.
 - Identities are never written in a log. There is a recovery code only when whoever asked for it says it is
   kept (`POST /recovery/kept`): until then the same one is given again, also after a restart, and leaving the

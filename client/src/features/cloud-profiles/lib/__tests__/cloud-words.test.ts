@@ -2,9 +2,9 @@ import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { LANGUAGE_IDS } from '../../../../lib/i18n'
-import { aboutWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import { aboutWords, byHandWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
 import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
-import { profile } from './cloud-fixtures'
+import { cloudProject, profile } from './cloud-fixtures'
 
 const t = i18n.getFixedT('en', 'cloudProfiles') as TFunction<'cloudProfiles'>
 const conflict = (over: Partial<ConflictView>): ConflictView => ({ id: 'x', projectId: 'p', about: { kind: 'spec', key: '12', title: 'Export' }, path: [], kept: null, other: null, inForce: 'here', canChoose: true, at: '', ...over })
@@ -123,6 +123,14 @@ describe('the cloud in the person’s words', () => {
     expect(say({ code: 'settings', kind: 'settings', names: ['settings', 'budgets', 'checks'] })).toBe(`Project settings: what was different here is now as in the cloud (${[i18n.t('commands:palette.settings.entries.projectBudget.label'), i18n.t('commands:palette.settings.entries.verificationCommands.label')].join(', ')}).`)
     expect(say({ code: 'settings', kind: 'instructions', names: ['text'] })).toBe('Project instructions: what was different here is now as in the cloud.')
     for (const why of Object.keys({ other_key: 1, removed: 1, unknown: 1 } satisfies Record<UntrustedView['why'], 1>)) expect(i18n.exists(`cloudProfiles:untrusted.${why}`), why).toBe(true)
+  })
+
+  it('says why a project of a whole profile is for the person', () => {
+    const at = (remote: string | null) => cloudProject('web', 'work', null, { name: 'Web', remote })
+    expect(byHandWords(t, at('gitlab.com/acme/web'))).toBe('It is at gitlab.com/acme/web, and Specrails only clones from GitHub.')
+    expect(byHandWords(t, at(null), [])).toBe('It has no address to clone it from.')
+    // One that may be here already is a question before it is a clone.
+    expect(byHandWords(t, at('github.com/acme/web'), ['Ops'])).toBe('On this computer, Ops is from the same repository. If it is the same project, open it with that one; if not, give it a copy of its own.')
   })
 
   it('has words for every state and every refusal, in every language, and never the code itself', async () => {

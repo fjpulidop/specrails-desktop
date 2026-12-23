@@ -166,7 +166,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         return project ? { name: project.name, repositories: getProjectRepositories(project).map(({ id, name, path: folder, isPrimary }) => ({ id, name, remote: remoteOf(folder), primary: isPrimary })) } : null
       },
       at: folder => { const key = repositoryPathKey(canonicalRepositoryPath(folder)); return registry.listProjects().find(project => repositoryPathKey(canonicalRepositoryPath(project.path)) === key)?.id ?? null },
-      remoteOf,
+      // What is remembered of a folder may be from before its repository was in it.
+      remoteOf: folder => { remotes.delete(folder); return remoteOf(folder) },
       clone: clearingCutClones(settings, clone),
       register: async (folder, name, others, quiet) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}), ...(quiet ? { quiet } : {}) })).project as { id: string }).id),
     },

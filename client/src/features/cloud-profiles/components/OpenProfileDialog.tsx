@@ -70,7 +70,7 @@ function Ask({ profile, onChoose, onClose }: Step) {
   const { answer, current } = usePlan(profile.id, folder.trim(), inCloud)
   const { plan, refusal } = answer ?? {}
   const of = (how: OpeningPlan['items'][number]['how']) => plan?.items.filter((item) => item.how === how) ?? []
-  const clones = of('clone'), links = of('link'), manual = of('manual'), count = clones.length + links.length
+  const clones = of('clone'), links = of('link'), manual = of('manual'), doubts = manual.filter(({ candidates }) => candidates?.length), count = clones.length + links.length
   const ready = current && count > 0 && !other && busy === null
   const choose = async (): Promise<void> => {
     const chosen = await pickFolder().catch((failure: unknown) => { notifyError(t('open.chooseFailed'), { detail: String(failure) }); return null })
@@ -81,6 +81,12 @@ function Ask({ profile, onChoose, onClose }: Step) {
       <p className="text-body text-foreground">{t(`openAll.${key}`, { count: items.length })}</p>
       <p className="line-clamp-2 break-words text-caption text-muted-foreground">{items.map(({ name }) => name).join(', ')}</p>
       {key === 'link' && <p className="text-caption text-muted-foreground">{t('openAll.linkHint')}</p>}
+    </div>
+  )
+  const forPerson = (words: string, items: typeof manual) => items.length > 0 && (
+    <div className="space-y-1">
+      <p className="text-body text-foreground">{words}</p>
+      <ul className="divide-y divide-border">{items.map((item) => { const project = inCloud.find((one) => one.id === item.id); return <Line key={item.id} id={item.id} name={item.name} state="needs-input" why={byHandWords(t, project, item.candidates)} onChoose={project && (() => onChoose(project))} /> })}</ul>
     </div>
   )
   return (
@@ -106,12 +112,7 @@ function Ask({ profile, onChoose, onClose }: Step) {
             {plan && !plan.items.length && <p className="text-body text-foreground">{t('openAll.nothing')}</p>}
             {other && <p className="text-body text-foreground">{t('openAll.other', { profile: profileName(t, other) })}</p>}
           </div>
-          {manual.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-body text-foreground">{t('openAll.manual')}</p>
-              <ul className="divide-y divide-border">{manual.map((item) => { const project = inCloud.find((one) => one.id === item.id); return <Line key={item.id} id={item.id} name={item.name} state="needs-input" why={byHandWords(t, project)} onChoose={project && (() => onChoose(project))} /> })}</ul>
-            </div>
-          )}
+          {forPerson(t('openAll.doubt'), doubts)}{forPerson(t('openAll.manual'), manual.filter((item) => !doubts.includes(item)))}
         </form>
       </DialogBody>
       <DialogFooter>
@@ -143,10 +144,10 @@ function Progress({ profile, opening: { folder, running, items }, onChoose, onCl
       </DialogHeader>
       <DialogBody className="space-y-5">
         <ul className="divide-y divide-border" aria-label={t('openAll.list')}>
-          {items.map(({ id, name, state, why, detail }) => {
+          {items.map(({ id, name, state, why, detail, candidates }) => {
             const project = inCloud.find((one) => one.id === id), stopped = state === 'waiting' && !running
             return <Line key={id} id={id} name={name} state={LAMP[state]} words={t(`openAll.state.${stopped ? 'stopped' : state}`)}
-              why={state === 'manual' ? byHandWords(t, project) : why && refusalWords(t, why, detail)} onChoose={project && (state === 'manual' || state === 'failed') ? () => onChoose(project) : undefined} />
+              why={state === 'manual' ? byHandWords(t, project, candidates) : why && refusalWords(t, why, detail)} onChoose={project && (state === 'manual' || state === 'failed') ? () => onChoose(project) : undefined} />
           })}
         </ul>
         {!running && done > 0 && <MissingHere profileId={profile.id} title onLeave={onLeave} />}

@@ -83,9 +83,14 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - Opening a whole profile goes on in the server without its dialog, which is only shown again. The sidebar and the
   empty screen change under it as projects arrive, so the title bar has it (`ProfileOpeningHost`); Settings has its own.
   The rows that open it, and the menu, are the way back while `cloud.opening` is there, and it is there until everything was opened
-  and seen, or the person says they are done.
+  and seen, the person says they are done, or the profile has another project after everything was opened.
+- One that may be a project of this computer (`candidates`) is for the person, who is told which ones and opens it with that one or apart.
 - The projects it opens arrive `quiet`. The person goes to the first one only if what is shown had none here.
-- What is missing is asked for when it is shown, never kept: "Check again" asks without what the app remembers.
+- Nothing open is a place of the person too. A start with none saved opens the first project (`useDesktop`), unless a profile is
+  chosen: then the profile stays, with one of its own open or none. After the start no list of projects opens any, and each
+  connection sends one.
+- What is missing is asked for when it is shown and when one more project of the profile is open here, never kept: "Check again"
+  asks without what the app remembers.
 - The profiles in the menu are menu items with `aria-current`: the menu of the app walks only
   menu items with the arrows.
 - What another computer builds is read here, not changed: the actions give way to one line

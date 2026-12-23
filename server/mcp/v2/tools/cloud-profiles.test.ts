@@ -482,6 +482,23 @@ describe('profiles and their projects', () => {
     expect((await profiles({ op: 'close_opening' })).envelope.error.message).toBe('No profile is being opened on this computer.')
   })
 
+  it('leaves to the person a project that may be one of this computer, and says which', async () => {
+    const doubt = { id: HOME, name: 'Web', candidates: ['Ops', 'Tools'] }
+    cloud.view = signedInView({ projects: [{ id: NOTES, name: 'Notes' }, { id: HOME, name: 'Web' }].map((item) => ({ ...item, profileId: WORK, projectId: null, remote: null })) })
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'clone' }, { ...doubt, how: 'manual' }]
+    cloud.then = (name) => { if (name === 'openProfile') cloud.view = { ...cloud.view, opening: { profileId: WORK, folder: '/tmp/v2-code', running: false, items: [{ id: NOTES, name: 'Notes', state: 'opened', projectId: 'p2' }, { ...doubt, state: 'manual' }] } } }
+    const { effect, done } = await confirmed({ op: 'open_all', folder: '/tmp/v2-code' })
+    expect(effect).toContain('projects of the same repository and only they know whether one of them is it: 1 (Web: Ops, Tools).')
+    expect(effect).not.toContain('only clones from GitHub')
+    expect(done.summary).toContain('on this computer: 1.')
+    expect((await profiles()).envelope.data.openingProfile).toMatchObject({ projects: [{ name: 'Web', state: 'manual', reason: expect.stringMatching(/^This computer has projects of the same repository \(Ops, Tools\), and only the person knows.*op open/) }] })
+    // With nothing else to open, nothing is asked: both reasons are said.
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'manual' }, { ...doubt, how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/what is left of Work \(Notes\): it only clones from GitHub.*same repository \(Web: Ops, Tools\)/) })
+    cloud.plan = [{ ...doubt, how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error.message).toMatch(/^This computer has projects of the same repository \(Web: Ops, Tools\)/)
+  })
+
   it('a yes to opening a profile does not cover what changed meanwhile, and nothing is asked when there is nothing it can do', async () => {
     const asked = await profiles({ op: 'open_all', folder: '/tmp/v2-code' })
     cloud.plan = [{ id: NOTES, name: 'Notes', how: 'link' }]

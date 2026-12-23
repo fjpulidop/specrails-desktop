@@ -743,6 +743,7 @@
         "../../../db",
         "../../specs/domain/spec-progress",
         "../domain/contract",
+        "./sealed",
         "crypto"
       ],
       "runtime/sync.ts": [

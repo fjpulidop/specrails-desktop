@@ -19,7 +19,7 @@ import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
-import { createProfileOpener, type OpenFrom, type RepositoryFolder } from './open-profile'
+import { createProfileOpener, type CloudProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError } from './refusal'
 import { matchRepositories } from './repository-match'
 import type { CloudSession } from './session'
@@ -50,6 +50,7 @@ export interface CloudProfilesDeps {
     describe(projectId: string): { name: string; repositories: Array<{ id: string; name: string; remote: string | null; primary: boolean }> } | null
     /** The project whose main folder this is, if any. */
     at(folder: string): string | null
+    /** As it is now: a folder that had nothing a moment ago may have been cloned since. */
     remoteOf(folder: string): string | null
     /** Both through the app's own routes, with their checks. They throw with the reason in the message. */
     clone(remote: string, destination: string): Promise<string>
@@ -486,12 +487,23 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     await inTurn(() => link(id, projectId))
     return projectId
   }, JSON.stringify(from))
+  /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
+  function notOpened(id: string, why: CloudErrorCode, detail: string): void {
+    const project = store.project(id), name = project && metaOf(project)?.name
+    // Another computer took it out of the cloud meanwhile: there is nothing to open any more.
+    if (!name) return
+    settings.set(RECENT, JSON.stringify(recent().filter(notice => notice.code !== 'not_opened' || notice.name !== name)))
+    note({ code: 'not_opened', at: now().toISOString(), projectId: '', name, why, detail })
+    announce()
+  }
+  const toOpen = (project: StoredProject): CloudProject => { const meta = metaOf(project); return { id: project.id, name: meta?.name ?? '', projectId: project.projectId, repositories: meta?.repositories ?? [] } }
   /** Every project of a profile at once (`open-profile.ts`). */
   const opener = createProfileOpener({
-    projects: profileId => store.profile(profileId) && store.projects().filter(project => project.profileId === profileId).map(project => { const meta = metaOf(project); return { id: project.id, name: meta?.name ?? '', projectId: project.projectId, repositories: meta?.repositories ?? [] } }),
+    projects: profileId => store.profile(profileId) && store.projects().filter(project => project.profileId === profileId).map(toOpen),
+    unopened: () => store.projects().filter(({ projectId }) => !projectId).map(toOpen),
     locals: () => projects.ids().filter(id => !store.projectOf(id)).flatMap(projectId => { const local = projects.describe(projectId); return local ? [{ projectId, name: local.name, remote: mainOf(local.repositories)?.remote ?? null }] : [] }),
-    isTaken: folder => { const projectId = projects.at(folder); return projectId !== null && store.projectOf(projectId) !== undefined },
-    open: (id, from) => open(id, from, true), folders: deps.folders, changed: announce,
+    isTaken: folder => projects.at(folder) !== null,
+    open: (id, from) => open(id, from, true), notOpened, folders: deps.folders, changed: announce,
   })
   /** Of the projects of a profile that are open here. */
   const openedOf = (profileId: string): OpenedProject[] => store.projects().filter(project => project.profileId === profileId).flatMap(project => {
@@ -619,15 +631,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (!store.profile(profileId)) throw new CloudError('not_found')
       return whatIsMissing(openedOf(profileId), deps.equipment, again)
     },
-    /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
-    notOpened(id: string, why: CloudErrorCode, detail: string): void {
-      const project = store.project(id), name = project && metaOf(project)?.name
-      // Another computer took it out of the cloud meanwhile: there is nothing to open any more.
-      if (!name) return
-      settings.set(RECENT, JSON.stringify(recent().filter(notice => notice.code !== 'not_opened' || notice.name !== name)))
-      note({ code: 'not_opened', at: now().toISOString(), projectId: '', name, why, detail })
-      announce()
-    },
+    notOpened,
     /** What is no longer in the cloud is already left. */
     leave: (id: string): Promise<void> => once(`leave ${id}`, async () => {
       needIn()

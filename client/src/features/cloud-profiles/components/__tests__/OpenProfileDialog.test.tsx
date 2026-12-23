@@ -86,6 +86,21 @@ describe('asking where', () => {
     expect(await screen.findByTestId('open-project-dialog')).toHaveTextContent('Docs')
   })
 
+  it('leaves to the person one that may be a project of this computer, and says which', async () => {
+    const doubt = 'On this computer, Ops, Tools are from the same repository. If one of them is the same project, open it with that one; if not, give it a copy of its own.'
+    said.plan = () => ({ body: { plan: { folder: '/code', items: [{ id: 'shop', name: 'Shop', how: 'clone' }, { id: 'notes', name: 'Notes', how: 'manual', candidates: ['Ops', 'Tools'] }, { id: 'docs', name: 'Docs', how: 'manual' }] } } })
+    const { says } = start(), dialog = await open()
+    expect(await within(dialog).findByText('These may already be on this computer:')).toBeInTheDocument()
+    expect(screen.getByTestId('opening-notes')).toHaveTextContent(doubt)
+    // The other one is for them because of where it is.
+    expect(within(screen.getByText('These are for you: clone each one and choose its folder.').parentElement!).queryByTestId('opening-notes')).toBeNull()
+    expect(screen.getByTestId('open-profile-confirm')).toHaveTextContent('Open 1 project')
+    says({ opening: list([item('shop', 'opened'), item('notes', 'manual', { candidates: ['Ops', 'Tools'] })], false) })
+    expect(await screen.findByTestId('opening-notes')).toHaveTextContent(doubt)
+    fireEvent.click(screen.getByTestId('opening-choose-notes'))
+    expect(await screen.findByTestId('open-project-dialog')).toHaveTextContent('Notes')
+  })
+
   it('says why a folder does not serve, beside it, and opens nothing until another one does', async () => {
     said.plan = () => ({ status: 400, body: { error: 'folder', detail: '/nowhere does not exist' } })
     const { server } = start()
@@ -167,6 +182,42 @@ describe('how it goes', () => {
     await open()
     fireEvent.click(screen.getByTestId('open-profile-done'))
     await waitFor(() => expect(server.calls.map(({ path }) => path)).toEqual(['/profiles/work/open/close']))
+  })
+
+  it('looks again at what is missing when one more is open', async () => {
+    const here = { projects: PROJECTS.map((project) => project.id === 'shop' ? { ...project, projectId: 'here-shop' } : project) }
+    const { says } = start({ ...here, opening: list([item('shop', 'opened'), item('docs', 'manual')], false) })
+    await open()
+    expect(await screen.findByTestId('missing-nothing')).toBeInTheDocument()
+    const looks = () => asked().filter((url) => url.includes('/missing')).length, before = looks()
+    said.missing = { ...NOTHING, projects: [{ projectId: 'here-docs', name: 'Docs', variables: ['DOCS_TOKEN'], ofChecks: [], repositories: [] }] }
+    says({ projects: here.projects.map((project) => project.id === 'docs' ? { ...project, projectId: 'here-docs' } : project), opening: list([item('shop', 'opened'), item('docs', 'opened')], false) })
+    // Not while it looks either: that was said of the ones before.
+    expect(screen.queryByTestId('missing-nothing')).toBeNull()
+    expect(await screen.findByTestId('missing-here-docs-variables')).toHaveTextContent('DOCS_TOKEN')
+    expect(looks()).toBe(before + 1)
+    // What the cloud says of anything else is no reason to look again.
+    says({ profiles: [profile('work', 'Work'), profile('home', 'House')] })
+    expect(looks()).toBe(before + 1)
+  })
+
+  it('says what is missing by the last answer, though one of before arrives later', async () => {
+    const opened = (...ids: string[]) => PROJECTS.map((project) => ids.includes(project.id) ? { ...project, projectId: `here-${project.id}` } : project)
+    const { says } = start({ projects: opened('shop'), opening: list([item('shop', 'opened'), item('docs', 'manual')], false) })
+    const answers = vi.mocked(fetch).getMockImplementation()!, late: Array<() => void> = []
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const answer = await answers(url, init)
+      if (String(url).includes('/missing') && !late.length) await new Promise<void>((resolve) => { late.push(resolve) })
+      return answer
+    })
+    await open()
+    await waitFor(() => expect(late).toHaveLength(1))
+    said.missing = { ...NOTHING, projects: [{ projectId: 'here-docs', name: 'Docs', variables: ['DOCS_TOKEN'], ofChecks: [], repositories: [] }] }
+    says({ projects: opened('shop', 'docs'), opening: list([item('shop', 'opened'), item('docs', 'opened')], false) })
+    expect(await screen.findByTestId('missing-here-docs-variables')).toBeInTheDocument()
+    await act(async () => { late[0]!() })
+    expect(screen.getByTestId('missing-here-docs-variables')).toBeInTheDocument()
+    expect(screen.queryByTestId('missing-nothing')).toBeNull()
   })
 
   it('is over by itself when everything was opened and seen, unless the person goes to solve something', async () => {

@@ -73,12 +73,15 @@ export interface BuildView {
   /** Of a Spec that another computer builds: what that one says of now, with what all of them have worked and spent in it. */
   progress?: SpecProgress
 }
-/** `manual`: this app cannot clone it, and the person opens its folder. `failed`: `why` and `detail` are the ones of opening it alone. */
-export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
+/**
+ * `manual`: this app cannot clone it, and the person opens its folder; or, with `candidates`, one of these projects of this computer may be it,
+ * and only the person knows. `failed`: `why` and `detail` are the ones of opening it alone.
+ */
+export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string; candidates?: string[] }
 /** All the projects of a profile are being opened here, or were a moment ago. */
 export interface OpeningView { profileId: string; folder: string; running: boolean; items: OpeningItem[] }
-/** What opening a whole profile would do with each project that is not open here. `manual`: only the person can bring its repository. */
-export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
+/** What opening a whole profile would do with each project that is not open here. `manual` and `candidates`: as in `OpeningItem`. */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual'; candidates?: string[] }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** `url`: where the person gets it. */
