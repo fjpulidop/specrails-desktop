@@ -325,6 +325,7 @@
   "order.why.limit": "Ein Ausgabenlimit dieses Computers ist aufgebraucht.",
   "order.why.other": "Dort wurde es abgelehnt.",
   "order.something": "Etwas, das diese Version nicht kennt",
+  "order.comes": "Sie kommt mit ihrer ganzen Kette ({{chain}}): {{specs}}. Starte stattdessen die Kette.",
   "order.there.stopBody": "Der Agent wird unterbrochen. Was er gemacht hat, bleibt dort, und später kann es von da aus weitergehen.",
   "order.there.dismissCard": "Nichts davon",
   "order.where.notCompared": "Vergleiche zuerst die Buchstaben beider Computer unter Einstellungen > Profile.",

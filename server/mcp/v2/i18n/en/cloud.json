@@ -325,6 +325,7 @@
   "order.why.limit": "A spending limit of that computer is used up.",
   "order.why.other": "It was refused there.",
   "order.something": "Something this version does not know",
+  "order.comes": "It comes with its whole chain ({{chain}}): {{specs}}. Launch the chain instead.",
   "order.there.stopBody": "Its agent is interrupted. What it did stays there, and it can go on from it later.",
   "order.there.dismissCard": "None of these",
   "order.where.notCompared": "First compare the letters of both computers, in Settings > Profiles.",

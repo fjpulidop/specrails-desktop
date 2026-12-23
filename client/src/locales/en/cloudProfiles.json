@@ -552,7 +552,8 @@
       "begun": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays on it. There it continues from the last thing that was uploaded.",
       "begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed.",
       "confirm": "Launch on {{computer}}"
-    }
+    },
+    "comes": "It comes with its whole chain ({{chain}}): {{specs}}. Launch the chain instead."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",

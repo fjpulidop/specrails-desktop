@@ -552,7 +552,8 @@
       "begun": "{{computer}} smette di costruirla appena lo sa. Quello che non aveva ancora caricato resta su quel computer. Lì si continua dall’ultima cosa caricata.",
       "begunHere": "Questo computer smette di costruirla. Quello che non aveva ancora caricato resta qui, e decidi tu. Lì si continua dall’ultima cosa caricata.",
       "confirm": "Lancia su {{computer}}"
-    }
+    },
+    "comes": "Viene con tutta la sua catena ({{chain}}): {{specs}}. Lancia invece la catena."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",

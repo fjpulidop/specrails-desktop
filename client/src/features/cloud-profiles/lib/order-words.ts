@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import i18n from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
+import { namedWords } from './cloud-words'
 import type { CloudView, ComputerView, OrderKind, OrderView } from './types'
 
 type T = TFunction<'cloudProfiles'>
@@ -34,8 +35,10 @@ export function orderStateWords(t: T, { state, code, direction, computer, expire
   return t(`orders.state.${code === 'not_sent' ? 'notSent' : state === 'running' && direction === 'in' ? 'runningHere' : state}`, { computer: computer.name || t('mission.other'), time: until ? new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(until) : '' })
 }
 /** Why it was not done; empty when it was, or nobody said. What is not a word of ours is said by the computer that refused it, or where it broke. */
-export function orderWhyWords(t: T, { state, code, detail }: Pick<OrderView, 'state' | 'code' | 'detail'>): string {
+export function orderWhyWords(t: T, { state, code, detail, comes }: Pick<OrderView, 'state' | 'code' | 'detail' | 'comes'>): string {
   if (state === 'done' || code === 'not_sent' || (!code && !detail)) return ''
+  const chain = code === 'more_comes' && comes?.[0]?.chain
+  if (chain) return t('orders.comes', { chain: namedWords(t, { chain: chain.id }, chain.name), specs: comes!.map(({ spec, title }) => namedWords(t, { spec }, title)).join(', ') })
   const said = humanDetail(detail) ?? '', why = code && i18n.exists(`cloudProfiles:orders.why.${code}`) ? t(`orders.why.${code}`) : state === 'refused' ? t('orders.why.other') : ''
   return why && said ? `${why} (${said})` : why || said
 }

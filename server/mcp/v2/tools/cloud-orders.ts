@@ -57,8 +57,10 @@ export function orderState(ctx: V2CallContext, order: OrderView): string {
   return ctx.v2.t(`cloud.order.state.${state}`, { computer: cloudName(order.computer.name, order.computer.id), time: minute(order.expiresAt) ?? '' })
 }
 /** Why it was not done. A code of a newer version, or of the app itself, is said as it is behind words of ours. */
-export function orderWhy(t: Translate, { state, code, detail }: Pick<OrderView, 'state' | 'code' | 'detail'>): string | undefined {
+export function orderWhy(t: Translate, { state, code, detail, comes }: Pick<OrderView, 'state' | 'code' | 'detail' | 'comes'>): string | undefined {
   if (state === 'done' || code === 'not_sent' || (!code && !detail)) return undefined
+  const chain = code === 'more_comes' && comes?.[0]?.chain, named = (name: string, title: string): string => title ? `${name} «${inLine(title, 200)}»` : name
+  if (chain) return t('cloud.order.comes', { chain: named(t('cloud.word.chain', { chain: inLine(chain.id, 40) }), chain.name), specs: comes!.map(({ spec, title }) => named(t('cloud.word.spec', { spec }), title)).join(', ') })
   const known = code && hasMessage(`cloud.order.why.${code}`), said = inLine(detail ?? (known || state !== 'refused' ? '' : code ?? ''), 300)
   const why = known ? t(`cloud.order.why.${code}`) : state === 'refused' ? t('cloud.order.why.other') : ''
   return (why && said ? `${why} (${said})` : why || said) || undefined
@@ -75,7 +77,7 @@ export function cloudOrders(tools: CloudTools) {
     return {
       order: formatRef('order', order.id), ...(order.direction === 'out' ? { to: cloudName(order.computer.name, order.computer.id) } : { from: cloudName(order.computer.name, order.computer.id) }),
       kind: order.kind, ref: itemRef(slugs, order), what: orderWords(ctx, order, titled), at: minute(order.at), state: order.state, says: orderState(ctx, order), ...(why ? { why } : {}), ...(isOpen ? { until: minute(order.expiresAt) } : {}),
-      ...(detail && order.comes?.length ? { comes: order.comes.map(({ spec, title, chain }) => ({ spec, title: inLine(title, 200), ...(chain ? { chain: { id: inLine(chain.id, 40), name: inLine(chain.name, 200) } } : {}) })) } : {}),
+      ...(order.comes?.length ? { comes: order.comes.map(({ spec, title, chain }) => ({ spec, title: inLine(title, 200), ...(chain ? { chain: { id: inLine(chain.id, 40), name: inLine(chain.name, 200) } } : {}) })) } : {}),
       ...(detail && order.check ? { check: order.check } : {}),
     }
   }

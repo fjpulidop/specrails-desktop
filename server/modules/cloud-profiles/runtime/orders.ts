@@ -7,7 +7,7 @@ import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import type { ChainEngine } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecAsks } from '../../specs/domain/spec-progress'
-import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
+import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, seenToDiscard, seenToHold, seenToLaunch, seenToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import type { CloudApi, MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
@@ -162,6 +162,12 @@ export function createOrders(deps: OrdersDeps) {
       agents, places: host.places(),
     } }
   }
+  /** Whoever asked for one Spec is told each one that would come with it, by its name. */
+  const allOf = (project: Open, comes: readonly ComesWithMission[]): NonNullable<OrderReply['comes']> => comes.flatMap(({ spec, title, chain }) => {
+    if (!chain) return [{ spec, title: short(title) }]
+    const { specs = [spec] } = read(project, `chain/${chain.id}`) as { specs?: number[] } | null ?? {}
+    return specs.map(one => ({ spec: one, title: short(titleIn(read(project, `spec/${one}`)) ?? ''), chain: { id: short(chain.id), name: short(chain.name) } }))
+  })
   async function run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply> {
     const project = openProject(order)!, local = order.item as LocalName
     if (order.kind === 'check') return check(order, project)
@@ -170,7 +176,7 @@ export function createOrders(deps: OrdersDeps) {
       if (seen.length) host.accept(projectId, item, seen)
       if (order.from && holderOf(project, local) === order.from && !isHere(order.from)) {
         try { await deps.takeOver(projectId, item, order.from) } catch (error) {
-          if (error instanceof MoreComes) return { ...refused('more_comes'), comes: error.comes.slice(0, 100).map(({ spec, title, chain }) => ({ spec, title: short(title), ...(chain ? { chain: { id: short(chain.id), name: short(chain.name) } } : {}) })) }
+          if (error instanceof MoreComes) return { ...refused('more_comes'), comes: allOf(project, error.comes).slice(0, 100) }
           const { code, message } = error as { code?: unknown; message?: string }
           return refused((typeof code !== 'string' || code === 'built-elsewhere' ? 'elsewhere' : code) as OrderRefusalCode, message)
         }
@@ -315,13 +321,13 @@ export function createOrders(deps: OrdersDeps) {
       const said = project && deps.there(project, `mission/${id}`) as unknown as MissionDocument | null | undefined
       return { asks: said?.asks ?? [], last: said?.messages.at(-1)?.id ?? null }
     },
+    forgetStrangers,
     recover: runner.recover,
     /** It is another person's account. */
     clear: ledger.clear,
     /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */
     signedInAgain(): void { since = 0; mail = undefined; isLooked = false; runner.forget(); sender.forget() },
     idle: runner.idle,
-    forgetStrangers,
     stop: runner.stop,
   }
 }

@@ -325,6 +325,7 @@
   "order.why.limit": "那台电脑的一个支出上限已用完。",
   "order.why.other": "在那里被拒绝了。",
   "order.something": "此版本无法识别的内容",
+  "order.comes": "它会连同整条链（{{chain}}）一起转移：{{specs}}。请改为启动该链。",
   "order.there.stopBody": "它的代理会被中断。已完成的工作会留在那里，以后可以从那里继续。",
   "order.there.dismissCard": "都不选",
   "order.where.notCompared": "请先在“设置 > 配置档”中比较两台电脑的字母。",

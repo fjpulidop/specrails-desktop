@@ -238,6 +238,13 @@ describe('what was asked', () => {
     cloud.orders = [orderView({ kind: 'check', state: 'done', check })]
     expect((await ask(plain, { op: 'orders', order: `order:${ORDER}` })).data).toMatchObject({ state: 'done', check })
   })
+  it('one that would bring more with it says each Spec that would come, in the list too', async () => {
+    const chain = { id: 'K1', name: 'Shop' }, comes = [{ spec: 7, title: 'Export', chain }, { spec: 8, title: 'Import\nnow', chain }]
+    cloud.orders = [orderView({ kind: 'spec.start', state: 'refused', code: 'more_comes', comes })]
+    const why = 'It comes with its whole chain (Chain K1 «Shop»): Spec #7 «Export», Spec #8 «Import now». Launch the chain instead.'
+    expect((await ask(plain, { op: 'orders' })).data.orders[0]).toMatchObject({ why, comes: [{ spec: 7, title: 'Export', chain }, { spec: 8, title: 'Import now', chain }] })
+    expect((await ask(plain, { op: 'orders', order: `order:${ORDER}` })).summary).toContain(why)
+  })
   it('is cancelled while it waits, without another question', async () => {
     cloud.orders = [orderView()]
     const { summary, data } = await ask(plain, { op: 'cancel_order', order: ORDER })

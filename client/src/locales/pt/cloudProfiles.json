@@ -552,7 +552,8 @@
       "begun": "{{computer}} deixa de a construir assim que souber. O que ainda não tinha enviado fica nele. Lá continua-se a partir da última coisa enviada.",
       "begunHere": "Este computador deixa de a construir. O que ainda não tinha enviado fica aqui, para decidir. Lá continua-se a partir da última coisa enviada.",
       "confirm": "Lançar em {{computer}}"
-    }
+    },
+    "comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",

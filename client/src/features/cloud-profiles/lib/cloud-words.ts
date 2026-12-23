@@ -58,13 +58,14 @@ export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionP
 
 /** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. `computer`: the one that stops building it, if any does. */
 export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string | null): string {
-  const what = { spec: named(t, { spec }, title), chain: chain && named(t, { chain: chain.id }, chain.name) }
+  const what = { spec: namedWords(t, { spec }, title), chain: chain && namedWords(t, { chain: chain.id }, chain.name) }
   if (computer === null) return t(chain ? 'mission.comesChain' : 'mission.comesSpec', what)
   return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { ...what, computer })
 }
 /** Why the whole chain is asked about, to who named only one of its Specs; null when that is all that comes. */
-export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: named(t, { spec }, title), chain: named(t, { chain: chain.id }, chain.name) }) : null
-const named = (t: T, item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
+export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: namedWords(t, { spec }, title), chain: namedWords(t, { chain: chain.id }, chain.name) }) : null
+/** "Spec #7 «Export»". */
+export const namedWords = (t: T, item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
 /** What a clash is about: "Spec #12 «title»". */

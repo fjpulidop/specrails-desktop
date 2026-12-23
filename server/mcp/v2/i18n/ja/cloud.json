@@ -325,6 +325,7 @@
   "order.why.limit": "そのコンピューターの支出の上限に達しています。",
   "order.why.other": "そこで拒否されました。",
   "order.something": "このバージョンでは分からない内容",
+  "order.comes": "チェーン全体（{{chain}}）が一緒に移ります：{{specs}}。代わりにチェーンを開始してください。",
   "order.there.stopBody": "エージェントは中断されます。これまでの作業はそこに残り、後で続きから再開できます。",
   "order.there.dismissCard": "どれも選ばない",
   "order.where.notCompared": "先に「設定 > プロファイル」で両方のコンピューターの文字を比べてください。",

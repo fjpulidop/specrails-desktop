@@ -325,6 +325,7 @@
   "order.why.limit": "Um limite de gastos desse computador esgotou-se.",
   "order.why.other": "Foi recusado lá.",
   "order.something": "Algo que esta versão não conhece",
+  "order.comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia.",
   "order.there.stopBody": "O agente é interrompido. O que fez fica lá, e pode continuar daí mais tarde.",
   "order.there.dismissCard": "Nenhuma destas",
   "order.where.notCompared": "Primeiro, compare as letras dos dois computadores em Definições > Perfis.",

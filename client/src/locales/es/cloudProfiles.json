@@ -552,7 +552,8 @@
       "begun": "{{computer}} deja de construirla en cuanto se entere. Lo que aún no hubiera subido se queda en él. Allí se sigue desde lo último que se subió.",
       "begunHere": "Este ordenador deja de construirla. Lo que aún no hubiera subido se queda aquí, para que decidas. Allí se sigue desde lo último que se subió.",
       "confirm": "Lanzar en {{computer}}"
-    }
+    },
+    "comes": "Va con toda su cadena ({{chain}}): {{specs}}. Lanza la cadena en su lugar."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",

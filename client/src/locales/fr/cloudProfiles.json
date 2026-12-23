@@ -552,7 +552,8 @@
       "begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé y reste. Là-bas, on continue à partir de la dernière chose envoyée.",
       "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas encore envoyé reste ici, à vous de décider. Là-bas, on continue à partir de la dernière chose envoyée.",
       "confirm": "Lancer sur {{computer}}"
-    }
+    },
+    "comes": "Elle vient avec toute sa chaîne ({{chain}}) : {{specs}}. Lancez plutôt la chaîne."
   },
   "item": {
     "titled": "{{name}} « {{title}} »",

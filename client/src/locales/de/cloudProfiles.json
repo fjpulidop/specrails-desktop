@@ -552,7 +552,8 @@
       "begun": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt auf ihm. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
       "begunHere": "Dieser Computer hört auf, sie zu bauen. Was er noch nicht hochgeladen hatte, bleibt hier, und du entscheidest darüber. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
       "confirm": "Auf {{computer}} starten"
-    }
+    },
+    "comes": "Sie kommt mit ihrer ganzen Kette ({{chain}}): {{specs}}. Starte stattdessen die Kette."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",

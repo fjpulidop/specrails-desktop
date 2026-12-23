@@ -144,6 +144,15 @@ describe('a build that is asked of another computer', () => {
     await mac.cloud.takeOver('atlas', { spec: 15 })
     expect([ended(await carry(id)), routes(pc).length]).toEqual([['refused', 'elsewhere'], 1])
   })
+  it('takes nothing for one Spec that would bring its chain, and says each one that would come', async () => {
+    const { mac, pc, onMac, ask, carry } = await pair(), chain = { id: 'K1', name: 'First steps' }
+    await mac.cloud.ownership('atlas').claim({ chain: 'K1' })
+    moveChain(onMac, 'K1', { state: 'stopped' }); build(onMac, 16, 'stopped')
+    await settle(mac, pc)
+    await ask({ kind: 'spec.start', item: 'spec/16' })
+    expect(await carry()).toMatchObject({ state: 'refused', code: 'more_comes', comes: [{ spec: 16, title: 'Sixteen', chain }, { spec: 17, title: 'Seventeen', chain }] })
+    expect([pc.took, mac.lost, pc.host.calls]).toEqual([[], [], []])
+  })
 })
 
 describe('what another computer builds', () => {
