@@ -319,6 +319,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'not_cloned') return t('cloud.notice.not_cloned', { names: inLine(notice.names.join(', '), 200) })
   if (notice.code === 'unchained') return t('cloud.notice.unchained', { spec: notice.spec, chain: notice.chain })
   if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: whyNot(ctx, notice.why, notice.detail) })
+  if (notice.code === 'missions_out') return t(notice.why === 'full' ? 'cloud.notice.missions_full' : 'cloud.notice.mission_too_large', { name: cloudName(notice.name, '?') })
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 

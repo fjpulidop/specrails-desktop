@@ -33,14 +33,23 @@ export interface DocumentsDeps {
   now: () => Date
 }
 
-/** How many documents of a project that has just been opened enter before anything else of the app has its turn. */
-const AT_ONCE = 50
+/** Lets the rest of the app have its turn when a long piece of work has done this many things, or held it for this long: some are a line and some a mission of a whole day. */
+const AT_ONCE = 50, HELD_MS = 25
+export function breather(): () => Promise<void> {
+  let since = performance.now(), done = 0
+  return async () => {
+    if (done++ < AT_ONCE && performance.now() - since < HELD_MS) return
+    await new Promise(next => setImmediate(next))
+    since = performance.now(); done = 1
+  }
+}
 /** A deleted document and one that never was are the same thing for whoever compares contents. */
 export const orNull = (content: Json | undefined): Json => content ?? null
 export const localOf = (item: Buildable): LocalName => 'chain' in item ? `chain/${item.chain}` : `spec/${item.spec}`
 export const itemOf = (local: LocalName): Buildable | null => { const [kind, key] = local.split('/'); return kind === 'spec' ? { spec: Number(key) } : kind === 'chain' ? { chain: key! } : null }
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 export const prefixOf = (cloudProjectId: string): string => `project/${cloudProjectId}/`
+export const isMission = ({ name }: { name: string }): boolean => /^project\/[^/]+\/mission\//.test(name)
 /** How a person knows it: `#15`, `K1`, `settings`. */
 export const shortName = (local: LocalName): string => local.replace('spec/', '#').replace('chain/', '')
 /** What it and the files last had in common. */
@@ -51,8 +60,11 @@ const createdAt = (content: Json): unknown => { const { card, createdAt: at } = 
 export const isAnother = (mine: Json, content: Json): boolean => content === null || createdAt(mine) !== createdAt(content)
 /** The same thing under two names: somebody had to give it another one. */
 const isTwin = (mine: Json, content: Json): boolean => { const called = (side: Json): unknown => { const { card, name } = (side ?? {}) as { card?: JsonObject; name?: Json }; return card ? card.title : name }; return !isAnother(mine, content) && called(mine) === called(content) }
-/** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. */
-export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : /\/(?:mission|spend)\//.test(document.name) ? 4 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
+/** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. The missions, long and many, make nothing wait: they are the last. */
+export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : isMission(document) ? 5 : /\/spend\//.test(document.name) ? 4 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
+
+/** What a person calls a mission. One that nobody has written in has no title: it is known by when it was opened. */
+export const missionTitle = (content: Json | undefined): string => { const { title, createdAt } = (content ?? {}) as { title?: string | null; createdAt?: string }; return title || createdAt || '' }
 
 export type CloudDocuments = ReturnType<typeof createDocuments>
 export function createDocuments(deps: DocumentsDeps) {
@@ -70,7 +82,7 @@ export function createDocuments(deps: DocumentsDeps) {
   const titleOf = (project: StoredProject): string => (store.document(project.profileId, documentName(project.id, 'meta'))?.content as { name?: string } | null | undefined)?.name ?? project.projectId ?? ''
   const known = (project: StoredProject) => (local: LocalName): Json | undefined => groundOf(store.document(project.profileId, documentName(project.id, local)))
   /** What a document is called in a problem: its project's name first. */
-  function labelOf(name: string): string { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return place ? `${project ? `${titleOf(project)} ` : ''}${shortName(place.local)}` : name }
+  function labelOf(name: string): string { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return place ? `${project ? `${titleOf(project)} ` : ''}${place.kind === 'mission' ? missionTitle(project ? store.document(project.profileId, name)?.content : undefined) : shortName(place.local)}` : name }
 
   /** The files of a project. Throws when they cannot be used now. */
   function filesOf(project: OpenProject): ProjectFiles {
@@ -92,8 +104,10 @@ export function createDocuments(deps: DocumentsDeps) {
   function readProject(project: OpenProject): Desired[] {
     return within(project, source => {
       const stored = new Map(store.documents(project.profileId, prefixOf(project.id)).map(document => [parseDocumentName(document.name)?.local, document]))
-      const documents = source.read(local => groundOf(stored.get(local)))
+      const versions = new Map([...stored].flatMap(([local, { rev, changedAt, applied }]) => local ? [[local, `${rev}:${changedAt}:${applied}`]] : []))
+      const documents = source.read(local => groundOf(stored.get(local)), versions)
       for (const [local, content] of documents) {
+        if (!local.startsWith('spec/')) continue
         // Nothing in the app removes the record of a Spec: if it is gone, its folder was lost.
         const before = groundOf(stored.get(local)) as unknown as SpecDocument | null | undefined
         if (before?.record && !(content as unknown as SpecDocument).record) { source.write(local, before as unknown as Json); documents.set(local, before as unknown as Json) }
@@ -254,7 +268,7 @@ export function createDocuments(deps: DocumentsDeps) {
     for (const { name } of store.metas(profileId).filter(meta => meta.gone)) {
       const { cloudProjectId } = parseDocumentName(name)!, project = store.project(cloudProjectId)
       store.transaction(() => {
-        for (const { ground: _, ...document } of store.documents(profileId, prefixOf(cloudProjectId))) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, applied: false, owed: true })
+        for (const document of store.documents(profileId, prefixOf(cloudProjectId))) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, applied: false, ground: undefined, owed: true })
         if (project) store.forgetProject(cloudProjectId)
       })
     }
@@ -269,9 +283,10 @@ export function createDocuments(deps: DocumentsDeps) {
     for (const project of open(profileId)) {
       const waiting = inOrderOfNeed(store.documents(profileId, prefixOf(project.id)).filter(document => !document.applied))
       expect(profileId, waiting)
-      for (let from = 0; from < waiting.length; from += AT_ONCE) {
-        if (from) await new Promise(done => setImmediate(done))
-        for (const document of waiting.slice(from, from + AT_ONCE)) if (apply(project, document, document.ground, waiting)) store.saveDocument(profileId, { ...document, applied: true })
+      const breathe = breather()
+      for (const document of waiting) {
+        await breathe()
+        if (apply(project, document, document.ground, waiting)) store.saveDocument(profileId, { ...document, applied: true })
       }
     }
   }

@@ -7,6 +7,7 @@ import { setUpCloudProfiles } from './cloud-profiles-setup'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
+import { missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
 import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
@@ -1097,7 +1098,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
@@ -1153,6 +1154,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (projectId && change) announceSpecChange(projectId, change)
     },
     onPermanentlyDeleted: (id) => {
+      missionDeletedForGood(registry.desktopDb, id)
       for (const context of registry.listContexts()) {
         try { deleteMissionResourceHistory(context, id) } catch (error) {
           console.error(`[mission-resources] cleanup failed for project ${context.project.id}; will retry on open:`, error)

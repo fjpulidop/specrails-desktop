@@ -43,7 +43,7 @@
   },
   "account": {
     "title": "Conta na nuvem",
-    "what": "Entre para trabalhar nos mesmos projetos a partir de vários computadores: as suas Specs, cadeias e definições vão consigo.",
+    "what": "Entre para trabalhar nos mesmos projetos a partir de vários computadores: as suas Specs, cadeias, missões e definições vão consigo.",
     "private": "Tudo é cifrado neste computador antes de sair e só os seus computadores o podem ler. As suas preferências da app (tema, idioma, limites) também o acompanham. Um projeto que não puser num perfil fica apenas aqui.",
     "signIn": "Entrar com o GitHub",
     "openAgain": "Abrir outra vez o navegador",
@@ -159,7 +159,7 @@
   },
   "open": {
     "title": "Abrir {{name}} aqui",
-    "body": "Está na nuvem e ainda não neste computador. As suas Specs, cadeias e definições chegam ao abri-lo.",
+    "body": "Está na nuvem e ainda não neste computador. As suas Specs, cadeias, missões e definições chegam ao abri-lo.",
     "how": "Como abri-lo",
     "way": {
       "clone": "Clonar",
@@ -253,9 +253,9 @@
     "project": "Projeto",
     "none": "Todos os projetos deste computador já estão num perfil.",
     "travels": "O que vai para a nuvem",
-    "travelsList": "As Specs, as cadeias, as definições do projeto, as suas regras e as suas instruções. Os comandos de verificação vão tal como estão escritos: não ponha segredos neles.",
+    "travelsList": "As Specs, as cadeias, as missões com tudo o que nelas se disse, as definições do projeto, as suas regras e as suas instruções. Os comandos de verificação vão tal como estão escritos: não ponha segredos neles.",
     "stays": "O que fica neste computador",
-    "staysList": "As conversas, os anexos, os custos e os valores das variáveis de ambiente. O código continua no seu repositório.",
+    "staysList": "Os ficheiros anexados a uma missão, o que o seu agente recorda além das mensagens, o detalhe dos custos e os valores das variáveis de ambiente. O código continua no seu repositório.",
     "confirm": "Mover para o perfil",
     "later": "Já está no perfil. Acaba de enviar por si só quando houver ligação."
   },
@@ -296,7 +296,9 @@
     "settingsNamed": "{{item}}: o que aqui era diferente está agora como na nuvem ({{names}}).",
     "notCloned": "Repositórios deste projeto que não foi possível clonar aqui: {{names}}. Quando estiverem neste computador, adicione-os nas definições do projeto: o Specrails reconhece-os.",
     "unchained": "A Spec #{{spec}} não está na cadeia em que a pôs aqui: outro computador tinha-a posto na cadeia {{chain}}.",
-    "notOpened": "Não foi possível abrir {{name}} neste computador."
+    "notOpened": "Não foi possível abrir {{name}} neste computador.",
+    "missionsFull": "As missões de {{name}} já não cabem todas na nuvem. Aquelas em que nada se diz há mais tempo ficam neste computador; tudo o resto continua como sempre.",
+    "missionTooLarge": "A missão “{{name}}” é grande demais para a nuvem. O que ela tem de novo fica neste computador; tudo o resto continua como sempre."
   },
   "elsewhere": {
     "mark": "A ser construída em {{computer}}",

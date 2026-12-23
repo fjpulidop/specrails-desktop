@@ -43,7 +43,7 @@
   },
   "account": {
     "title": "Cloud-Konto",
-    "what": "Melde dich an, um von mehreren Computern aus an denselben Projekten zu arbeiten: Ihre Specs, Ketten und Einstellungen kommen mit.",
+    "what": "Melde dich an, um von mehreren Computern aus an denselben Projekten zu arbeiten: Ihre Specs, Ketten, Missionen und Einstellungen kommen mit.",
     "private": "Alles wird auf diesem Computer verschlüsselt, bevor es ihn verlässt, und nur deine Computer können es lesen. Auch deine App-Einstellungen (Design, Sprache, Limits) kommen mit. Ein Projekt, das du keinem Profil zuordnest, bleibt nur hier.",
     "signIn": "Mit GitHub anmelden",
     "openAgain": "Browser erneut öffnen",
@@ -159,7 +159,7 @@
   },
   "open": {
     "title": "{{name}} hier öffnen",
-    "body": "Es ist in der Cloud und noch nicht auf diesem Computer. Specs, Ketten und Einstellungen kommen beim Öffnen.",
+    "body": "Es ist in der Cloud und noch nicht auf diesem Computer. Specs, Ketten, Missionen und Einstellungen kommen beim Öffnen.",
     "how": "Wie du es öffnest",
     "way": {
       "clone": "Klonen",
@@ -253,9 +253,9 @@
     "project": "Projekt",
     "none": "Alle Projekte dieses Computers sind schon in einem Profil.",
     "travels": "Was in die Cloud geht",
-    "travelsList": "Specs, Ketten, die Projekteinstellungen, seine Regeln und seine Anweisungen. Die Verifizierungsbefehle gehen so mit, wie sie geschrieben sind: Schreib keine Geheimnisse hinein.",
+    "travelsList": "Specs, Ketten, Missionen mit allem, was darin gesagt wurde, die Projekteinstellungen, seine Regeln und seine Anweisungen. Die Verifizierungsbefehle gehen so mit, wie sie geschrieben sind: Schreib keine Geheimnisse hinein.",
     "stays": "Was auf diesem Computer bleibt",
-    "staysList": "Unterhaltungen, Anhänge, Kosten und die Werte der Umgebungsvariablen. Der Code bleibt in deinem Repository.",
+    "staysList": "Die an eine Mission angehängten Dateien, was sich ihr Agent über die Nachrichten hinaus merkt, die Einzelheiten der Kosten und die Werte der Umgebungsvariablen. Der Code bleibt in deinem Repository.",
     "confirm": "Ins Profil verschieben",
     "later": "Es ist im Profil. Der Rest wird von selbst hochgeladen, sobald es eine Verbindung gibt."
   },
@@ -296,7 +296,9 @@
     "settingsNamed": "{{item}}: Was hier anders war, ist jetzt wie in der Cloud ({{names}}).",
     "notCloned": "Repositories dieses Projekts, die hier nicht geklont werden konnten: {{names}}. Sobald sie auf diesem Computer sind, füge sie in den Projekteinstellungen hinzu: Specrails erkennt sie.",
     "unchained": "Die Spec #{{spec}} ist nicht in der Kette, in die du sie hier gelegt hast: Ein anderer Computer hatte sie in die Kette {{chain}} gelegt.",
-    "notOpened": "{{name}} konnte auf diesem Computer nicht geöffnet werden."
+    "notOpened": "{{name}} konnte auf diesem Computer nicht geöffnet werden.",
+    "missionsFull": "Die Missionen von {{name}} passen nicht mehr alle in die Cloud. Die, in denen am längsten nichts gesagt wurde, bleiben auf diesem Computer; alles andere läuft weiter wie gewohnt.",
+    "missionTooLarge": "Die Mission „{{name}}“ ist zu groß für die Cloud. Was darin neu ist, bleibt auf diesem Computer; alles andere läuft weiter wie gewohnt."
   },
   "elsewhere": {
     "mark": "Wird auf {{computer}} gebaut",

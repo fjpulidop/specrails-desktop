@@ -2,9 +2,10 @@
  * The files of one project as documents, and back (`ProjectFiles` in `ports.ts`).
  *
  * Its Specs, its chains and its settings stay where the rest of the app keeps them; this only says how each one looks on
- * its way to another computer and how one that arrives is written here. What never travels (conversations, attachments,
- * folders, the values of variables) is not in a document, and what arrives keeps it as it was. It is asked all the time:
- * every file is read once per version, and what is made of it, once.
+ * its way to another computer and how one that arrives is written here. What is of a project and not in its files (its
+ * missions) comes from the sources it is given. What never travels (attachments, folders, the values of variables) is not in
+ * a document, and what arrives keeps it as it was. It is asked all the time: every file is read once per version, and what is
+ * made of it, once.
  */
 import fs from 'fs'
 import os from 'os'
@@ -394,12 +395,12 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const stateOf = (id: number): Json | undefined => cardOf(id) && recordOf(id)?.state
 
   return {
-    read(known) {
+    read(known, versions) {
       ready(known('meta'))
       const ids = chainIds(), names = ['meta', ...cards().map(id => `spec/${id}`), ...ids.map(id => `chain/${id}`), ...CONFIGURATION_KINDS]
       // Once it is in the cloud its id is used, whatever happens to it here.
       if (ids.length) reserveSpecChain(projectHome, ids.at(-1)!)
-      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known)])))
+      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known, versions)])))
     },
     readOne(local, known) { ready(known('meta')); return readOne(local, known) },
     write(local, content) {

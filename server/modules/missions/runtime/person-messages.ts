@@ -42,6 +42,7 @@ interface Row {
   context_refs: string | null
   turn_origin: string | null
   source_message_id: string | null
+  remote_files: string | null
   input_status: string | null
   input_created_at: string | null
   input_options: string | null
@@ -53,7 +54,9 @@ interface Row {
  * message the agent received counts:
  * - not an automatic turn (a ref of kind `AUTOMATIC_TURN_REF_KIND`, or flagged automatic: rail
  *   supervisor, session continuation, network resume), not a turn Core started on its own
- *   (`turn_origin` subagent/system), not the scheduled limit continue, not history copied by a fork;
+ *   (`turn_origin` subagent/system), not the scheduled limit continue, not history copied by a fork,
+ *   not one that came from another computer (`remote_files` is only null in what was written here):
+ *   what they said there is no answer to what is asked here;
  * - when it went through the input queue: delivered (not cancelled or interrupted), accepted after
  *   `sinceMs` (a message written before and delivered later does not count) and not sent by
  *   another mission's agent (`byAgent`).
@@ -63,12 +66,12 @@ export function personWroteSince(db: DbInstance, conversationId: string, sinceMs
   if (!Number.isFinite(sinceMs)) return false
   const since = sqliteSecond(sinceMs)
   try {
-    const rows = db.prepare(`SELECT m.content, m.context_refs, m.turn_origin, m.source_message_id,
+    const rows = db.prepare(`SELECT m.content, m.context_refs, m.turn_origin, m.source_message_id, m.remote_files,
         i.status AS input_status, i.created_at AS input_created_at, i.options_json AS input_options
       FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id
       WHERE m.conversation_id = ? AND m.role = 'user' AND m.created_at > ?`).all(conversationId, since) as Row[]
     return rows.some((row) => {
-      if (row.source_message_id) return false
+      if (row.source_message_id || row.remote_files !== null) return false
       if (row.turn_origin === 'subagent' || row.turn_origin === 'system') return false
       if (automaticRefs(parseJson(row.context_refs))) return false
       if (row.content === LIMIT_CONTINUE_PROMPT) return false

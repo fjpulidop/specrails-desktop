@@ -104,6 +104,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const list = (key: string): string[] => { try { const value: unknown = JSON.parse(settings.get(key) ?? '[]'); return Array.isArray(value) ? value as string[] : [] } catch { return [] } }
   const recent = (): CloudNotice[] => list(RECENT) as unknown as CloudNotice[]
   const note = (notice: CloudNotice): void => settings.set(RECENT, JSON.stringify([notice, ...recent()].slice(0, RECENT_KEPT)))
+  /** What goes on being so at every round is told once. */
+  function noteOnce(notice: CloudNotice): void { if (notice.code !== 'missions_out' || !recent().some(other => other.code === notice.code && other.why === notice.why && other.name === notice.name && other.projectId === notice.projectId)) note(notice) }
   /** Who this computer was in the account before signing in again. Not what came with the files of another computer: that one may be working. */
   function formerly(): string[] {
     const last = settings.get(COMPUTER)
@@ -119,8 +121,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     taken: (projectId, item, computer) => { try { deps.handover.lost(projectId, item, computer) } catch (error) { console.error('[cloud-profiles] stopping what another computer took failed:', error) } },
     // Signed out meanwhile, nobody can say what was already this computer's (see `ownership`): it waits until it is signed in again.
     tookOver: (projectId, item, computer) => { needIn(); deps.handover.taken(projectId, item, computer) },
-    notice: note,
+    notice: noteOnce,
     computerName: session.computerName,
+    profileName: deps.profileName,
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
   const computers: Computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName }

@@ -299,9 +299,10 @@ describe('no dead end', () => {
     const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
     const problems: Record<SyncProblem['code'], true> = { format: true, too_large: true, full: true, no_key: true, server: true, local: true, number: true }
     const states: Record<SyncState, true> = { synced: true, syncing: true, offline: true, attention: true }
-    const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
+    // Of a mission and of a spend nobody is asked anything.
+    const kinds: Record<Exclude<DocumentKind, 'mission' | 'spend'>, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
-    const notices: Record<CloudNotice['code'], string[]> = { renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], not_cloned: ['not_cloned'], unchained: ['unchained'], not_opened: ['not_opened'] }
+    const notices: Record<CloudNotice['code'], string[]> = { renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], not_cloned: ['not_cloned'], unchained: ['unchained'], not_opened: ['not_opened'], missions_out: ['missions_full', 'mission_too_large'] }
     const keys = [['error', Object.keys(CODES)], ['sign_in', Object.keys(signIn)], ['problem', Object.keys(problems)], ['sync', Object.keys(states)], ['word', Object.keys(kinds)], ['not_trusted', Object.keys(untrusted)], ['notice', Object.values(notices).flat()], ['summary', ['out', 'waiting', 'waiting_nobody', 'waiting_no_code', 'in']]]
       .flatMap(([area, codes]) => (codes as string[]).map((code) => `cloud.${area as string}.${code}`))
     for (const key of keys) expect(hasMessage(key), key).toBe(true)

@@ -139,6 +139,11 @@ describe('profiles list', () => {
     expect(envelope.data.recent).toMatchObject([{ project: null, text: 'Blog could not be opened on this computer. The repository could not be cloned (fatal: no access). If it is already on this computer, open it from its folder instead (path).' }])
   })
 
+  it('says which missions are not going up, and that nothing else is held by it', async () => {
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: '', code: 'missions_out', why: 'full', name: 'Work' }, { at: SEEN, projectId: 'p1', code: 'missions_out', why: 'too_large', name: 'Checkout' }] })
+    expect((await profiles()).envelope.data.recent.map((item: { text: string }) => item.text)).toEqual([expect.stringMatching(/^The missions of Work do not all fit .* goes on as usual\.$/), expect.stringMatching(/^The mission “Checkout” is too big .* goes on as usual\.$/)])
+  })
+
   it('stays under the summary cap however much there is, and says how much it left out', async () => {
     cloud.view = signedInView({
       projects: Array.from({ length: 80 }, (_, index) => ({ id: `${NOTES.slice(0, -3)}${100 + index}`, profileId: WORK, name: `Notes ${index}`, projectId: null, remote: `github.com/acme/notes-${index}` })),
@@ -391,7 +396,7 @@ describe('profiles and their projects', () => {
     h.ctx.sessionState.activeProjectId = 'p2'
     expect((await profiles({ op: 'share' })).envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('project') })
     const { effect, done } = await confirmed({ op: 'share' }, { project: 'blog' })
-    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: conversations, attachments, costs, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
+    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
     expect(done).toMatchObject({ ok: true, data: { project: 'project:blog', profile: WORK } })
     expect(cloud.calls).toEqual([['share', 'p2', WORK]])
     expect((await profiles({ op: 'share' }, { project: 'shop-api' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'already_shared' })

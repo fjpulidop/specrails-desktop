@@ -344,7 +344,8 @@
   "agents": {
     "publicEntries": [
       "runtime/agent-store.ts",
-      "runtime/conversation-context-usage.ts"
+      "runtime/conversation-context-usage.ts",
+      "runtime/mission-home.ts"
     ],
     "dependencies": {
       "runtime/agent-store.ts": [
@@ -475,6 +476,7 @@
       "runtime/identity-file.ts",
       "runtime/machine-id.ts",
       "runtime/missing.ts",
+      "runtime/mission-files.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/service.ts",
@@ -569,6 +571,26 @@
       ],
       "runtime/missing.ts": [
         "../domain/contract"
+      ],
+      "runtime/mission-files.ts": [
+        "../../../db",
+        "../../agents/runtime/agent-store",
+        "../../agents/runtime/mission-home",
+        "../../missions/runtime/mission-plan",
+        "../domain/contract",
+        "../domain/merge",
+        "../ports",
+        "./kept-values",
+        "./mission-space",
+        "./portable",
+        "crypto",
+        "path"
+      ],
+      "runtime/mission-space.ts": [
+        "../domain/contract",
+        "../domain/merge",
+        "./documents",
+        "./store"
       ],
       "runtime/open-profile.ts": [
         "../../../util/github-url",
@@ -700,6 +722,7 @@
         "../domain/merge",
         "../ports",
         "./documents",
+        "./mission-space",
         "./sealed",
         "./store",
         "./turns",

@@ -449,6 +449,8 @@ describe('renaming', () => {
     a.desktopDb.prepare('INSERT INTO desktop_settings (key, value) VALUES (?, ?)').run(SAMPLE_SETTING_KEY, JSON.stringify({ projectId: 'project-ana', specIds: [2, 3] }))
     a.desktopDb.prepare("INSERT INTO agent_conversations (id) VALUES ('m')").run()
     a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs) VALUES ('m1', 'm', 'user', 'Look at #2', ?)").run(REFS)
+    // Said on another computer: there it is the number of the cloud, which is another Spec.
+    a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs, remote_files) VALUES ('m2', 'm', 'user', 'And at #2', ?, '[]')").run(REFS)
     a.desktopDb.prepare("INSERT INTO agent_inputs (id, conversation_id, queue_id, text, options_json, enqueue_payload) VALUES ('q1', 'm', 'q', 'x', ?, 'as sent')").run(JSON.stringify({ contextRefs: JSON.parse(REFS), tier: 1 }))
   }
   function everythingMoved(a: Computer): void {
@@ -472,7 +474,8 @@ describe('renaming', () => {
     expect(a.desktopDb.prepare('SELECT ref_id FROM events_journal ORDER BY seq').pluck().all()).toEqual(['30', '2', 'K1'])
     expect(JSON.parse(a.desktopDb.prepare('SELECT value FROM desktop_settings WHERE key = ?').pluck().get(SAMPLE_SETTING_KEY) as string).specIds).toEqual([30, 3])
     const refs = [{ kind: 'spec', id: '30', token: '@Spec 2', metadata: { ticketId: 30 } }, { kind: 'trace', id: '30', token: '#30' }, { id: '2', token: '@Other' }]
-    expect(JSON.parse(a.desktopDb.prepare('SELECT context_refs FROM agent_messages').pluck().get() as string)).toMatchObject(refs)
+    const named = a.desktopDb.prepare('SELECT context_refs FROM agent_messages ORDER BY id').pluck().all() as string[]
+    expect([JSON.parse(named[0]!), named[1]]).toMatchObject([refs, REFS])
     const waiting = a.desktopDb.prepare('SELECT options_json AS options, enqueue_payload AS sent FROM agent_inputs').get() as { options: string; sent: string }
     expect(JSON.parse(waiting.options)).toMatchObject({ contextRefs: refs, tier: 1 })
     expect(waiting.sent).toBe('as sent')

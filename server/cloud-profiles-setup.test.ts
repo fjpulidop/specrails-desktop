@@ -7,6 +7,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The app calls its own routes with the token of whoever runs it: never the real one here.
 vi.mock('./auth', async original => ({ ...await original<typeof import('./auth')>(), loadOrGenerateToken: () => 'cloud-setup-test-token' }))
+import { attachmentManager } from './attachment-manager'
 // What is installed on the computer that runs the tests does not matter, and finding it out is slow.
 vi.mock('./setup-prerequisites', async original => ({ ...await original<typeof import('./setup-prerequisites')>(), getSetupPrerequisitesStatus: async () => ({ prerequisites: [{ key: 'gh', kind: 'tool', label: 'GitHub CLI', required: false, installed: true, executable: true, meetsMinimum: true, authenticated: false }] }) }))
 vi.mock('./provider-detection', async original => ({ ...await original<typeof import('./provider-detection')>(), getDetectionSnapshot: async () => ({ providers: { claude: { id: 'claude', displayName: 'Claude Code', installed: false, executable: false, authState: 'unknown' } }, detected: [], at: 0 }) }))
@@ -22,7 +23,9 @@ import type { MissingView } from './modules/cloud-profiles/domain/contract'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
 import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
+import { missionsOf } from './modules/cloud-profiles/__fixtures__/missions'
 import { startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
+import { addAgentMessage, createAgentConversation } from './modules/agents/runtime/agent-store'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
@@ -34,6 +37,7 @@ import type { WsMessage } from './types'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 
 /** The app as `index.ts` puts it together, without its processes: real projects in a folder of the test, and the cloud in memory. */
+const working = new Map<string, string>()
 let home: string, server: FakeCloud, said: WsMessage[], asked: ReturnType<typeof vi.fn<typeof fetch>>, open: Array<() => Promise<void>>
 const identityFile = (): string => path.join(home, '.specrails', 'cloud-identity.json')
 const rowsIn = (db: DbInstance): number => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'cloud_%'").all() as Array<{ name: string }>).reduce((sum, { name }) => sum + (db.prepare(`SELECT COUNT(*) AS count FROM ${name}`).get() as { count: number }).count, 0)
@@ -49,7 +53,7 @@ function app({ on = true, warm = true } = {}) {
   if (warm) registry.loadAll()
   let service: CloudProfiles | null = null
   if (on) {
-    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], announce: () => {} })
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], announce: () => {}, working: id => working.get(id) ?? null })
     bindProjectOwnership(cloud.ownership)
     registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
   }
@@ -107,7 +111,7 @@ async function shared(here: App): Promise<{ pc: TestComputer; profile: string; c
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-setup-')); said = []; open = []
-  server = startFakeCloud()
+  server = startFakeCloud(); working.clear()
   asked = vi.fn<typeof fetch>((input, init) => server.fetch(input, init))
   vi.stubGlobal('fetch', asked); vi.stubEnv('SPECRAILS_REGISTRY_HOME', home); vi.stubEnv('SPECRAILS_CLOUD_URL', server.url)
   vi.spyOn(os, 'homedir').mockReturnValue(home); vi.spyOn(TicketWatcher.prototype, 'start').mockImplementation(() => {})
@@ -161,6 +165,21 @@ describe('switched on', () => {
     expect(said.filter(message => 'projectId' in message).every(message => (message as { projectId: string }).projectId === 'shop')).toBe(true)
     addSpec(here, 'shop', 2); await here.cloud.sync(); await pc.cloud.sync()
     expect(onPc.spec(2).record.title).toBe('Spec 2')
+  })
+  it('its missions are on the other computer with what was said, whether their agent works and what their files are called; what arrives is told to every window', async () => {
+    const here = app(), { pc, pcProject } = await shared(here), db = here.registry.desktopDb
+    const { id } = createAgentConversation(db, { pinnedProjectId: 'shop', title: 'Checkout' }), { id: alone } = createAgentConversation(db, { title: 'Of no project' })
+    // Its folder is of the home of whoever runs this, not of the test: nothing is read there.
+    vi.spyOn(attachmentManager, 'getAgentMeta').mockImplementation((mission, file) => mission === id && file === 'file-1' ? { filename: 'cart.txt' } as ReturnType<typeof attachmentManager.getAgentMeta> : null)
+    addAgentMessage(db, { conversationId: id, role: 'user', content: 'It is slow', attachmentIds: ['file-1'] }); addAgentMessage(db, { conversationId: alone, role: 'user', content: 'Private' })
+    working.set(id, '2026-12-23T10:00:00.000Z')
+    await here.cloud.sync(); await pc.cloud.sync()
+    expect([pc.missions.row(id), pc.missions.said(id), pc.missions.row(alone)]).toMatchObject([{ title: 'Checkout', pinned_project_id: pcProject, home_working_since: '2026-12-23T10:00:00.000Z' }, ['It is slow'], undefined])
+    expect(pc.db.prepare('SELECT remote_files FROM agent_messages').pluck().get()).toBe('["cart.txt"]')
+    working.delete(id); await here.cloud.sync(); await pc.cloud.sync(); said = []
+    pc.missions.say(id, 'from-the-pc', 'And from here', { created_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await new Promise(done => setImmediate(done))
+    expect(missionsOf(db).said(id)).toEqual(['It is slow', 'And from here'])
+    expect(said.filter(({ type }) => type.startsWith('agent_conversation'))).toEqual([{ type: 'agent_conversation_changed', conversationId: id, timestamp: expect.any(String) }])
   })
   it('goes on after a restart, also with a project that is not loaded yet', async () => {
     const first = app(), { pc, pcProject } = await shared(first); await first.close()

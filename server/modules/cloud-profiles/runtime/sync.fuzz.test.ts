@@ -9,6 +9,7 @@
  * A failure prints the shortest sequence that still fails. To look for more: `FUZZ_SEEDS=300 FUZZ_FROM=1000 FUZZ_STEPS=60`
  * (a few hundred at a time: memory grows with them), and `FUZZ_WITHOUT=restore,leave` leaves out what is already known to fail.
  */
+import { randomUUID } from 'crypto'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { LIMITS, documentName, type Json, type JsonObject, type LocalName } from '../domain/contract'
 import type { Buildable } from '../../specs/domain/spec-ownership'
@@ -18,6 +19,8 @@ import { CloudUnreachable } from '../ports'
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { createCloudStore, type CloudStore } from './store'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
+import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversation, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
+import { missionDeletedForGood } from './mission-files'
 
 // Spelling the letters is slow on purpose, and here nobody reads them. Ids come from the seed, so that a run can be repeated.
 vi.mock('../domain/encryption', async original => ({ ...await original<object>(), pairingCode: async () => 'AAAA-AAAA' }))
@@ -62,6 +65,7 @@ class World {
   erased = false
   ending = false
   wentBack = false
+  wasFull = false
   private clock = Date.parse('2026-12-01T10:00:00Z')
   constructor(private readonly count: number) { vi.setSystemTime(this.clock) }
 
@@ -217,6 +221,8 @@ class World {
     this.ending = true
     this.server.limits.profileRecords = FAKE_LIMITS.profileRecords
     for (const computer of this.computers) { computer.offline = false; computer.broken.clear() }
+    // For a mission that had no room, nobody asks again until something changes or Specrails is opened again.
+    if (this.wasFull) for (const computer of this.computers) computer.restart()
     await this.settle(2)
     for (let left = 3; left-- && this.computers.some(({ cloud }) => cloud.view().session !== 'in');) for (const computer of this.computers) await signBackIn(this, computer)
     for (const computer of this.computers) for (const project of computer.projects.values()) for (const id of specsOf(project)) if ((project.documents.get(`spec/${id}`) as SpecDoc).card.notes) this.act(computer, () => project.edit(id, ({ card }) => { delete card.notes }))
@@ -248,13 +254,15 @@ class World {
     const seen = this.computers.map(({ name, cloud, projects, preferences }) => {
       const { session, profiles: [profile], projects: listed } = cloud.view()
       if (session !== 'in' || profile?.sync.pending || profile?.sync.problem) this.problems.push(`stuck: ${name} is ${session} ${JSON.stringify(profile?.sync)}`)
-      return { name, preferences, listed: listed.map(({ id, name }) => `${id} ${name}`).sort(), of: (id: string) => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.documents, ids: listed.map(({ id }) => id) }
+      return { name, preferences, listed: listed.map(({ id, name }) => `${id} ${name}`).sort(), of: (id: string) => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.documents, ids: listed.map(({ id }) => id), missions: (id: string): Map<LocalName, Json> => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.missions?.read(() => undefined) ?? new Map<LocalName, Json>() }
     })
     for (const [at, one] of seen.entries()) for (const other of seen.slice(at + 1)) {
       if (!sameContent(one.preferences, other.preferences)) this.problems.push(`differs: preferences ${JSON.stringify([one.preferences, other.preferences])}`)
       if (!sameContent(one.listed, other.listed)) this.problems.push(`differs: projects ${JSON.stringify([one.listed, other.listed])}`)
       for (const id of one.ids) {
         const [here, there] = [one.of(id), other.of(id)]
+        const [talked, elsewhere] = [one, other].map(side => side.missions(id))
+        for (const [local, content] of talked!) if (elsewhere!.has(local) && !sameContent(content, elsewhere!.get(local))) this.problems.push(`differs: ${local}: ${one.name} ${difference(content, elsewhere!.get(local))} ${other.name}`)
         if (here && there) for (const local of new Set([...here.keys(), ...there.keys()])) if (!sameContent(plain(here.get(local)), plain(there.get(local)))) this.problems.push(`differs: ${local}: ${one.name} ${difference(plain(here.get(local)), plain(there.get(local)))} ${other.name}`)
       }
     }
@@ -268,7 +276,7 @@ class World {
     for (const { records } of this.server.data.profiles.values()) for (const { body } of records.values()) if (/"card"|"specs"|"name"/.test(Buffer.from(body, 'base64').toString('latin1'))) this.problems.push('clear: a record can be read')
   }
 }
-const contents = ({ projects }: TestComputer): unknown[] => [...projects.values()].map(({ documents }) => [...documents])
+const contents = ({ projects, db }: TestComputer): unknown[] => [...[...projects.values()].map(({ documents }) => [...documents]), db.prepare('SELECT content FROM agent_messages').all()]
 function difference(a: unknown, b: unknown, path = ''): string {
   const objects = [a, b].every(side => typeof side === 'object' && side !== null)
   if (objects) for (const name of new Set([...Object.keys(a as object), ...Object.keys(b as object)])) { const [x, y] = [a, b].map(side => (side as Record<string, unknown>)[name]); if (!sameContent(x as Json, y as Json)) return difference(x, y, `${path}/${name}`) }
@@ -299,6 +307,8 @@ function newSpec(world: World, id: number, state: 'intent' | 'saved'): Json {
 }
 function newChain(world: World, id: string, specs: number[]): Json { const at = world.now(); return { id, name: world.mark(`name of new chain/${id}`), specs, state: 'draft', createdAt: at, updatedAt: at } }
 
+interface Talk { id: string; home: string | null; deleted: string | null }
+const missionsIn = ({ db }: TestComputer, projectId: string): Talk[] => db.prepare('SELECT id, home_computer AS home, deleted_at AS deleted FROM agent_conversations WHERE pinned_project_id = ? ORDER BY id').all(projectId) as Talk[]
 const mine = (computer: Computer, r: Random): [projectId: string, project: MemoryProject] | undefined => r.pick([...computer.projects])
 /** Something of a project that no other computer is building. */
 function free<T>(computer: Computer, projectId: string, list: T[], item: (one: T) => Buildable): T[] { const own = computer.cloud.ownership(projectId); return list.filter(one => own.elsewhere(item(one)) === null) }
@@ -393,6 +403,31 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     say(`spec/${id} for good`)
     world.act(computer, () => { const place = project.chainOf(id); if (place) editChain(world, project, place, { specs: chainsOf(project).find(one => one.id === place)!.specs.filter(spec => spec !== id) }); project.set(`spec/${id}`, null) })
   }],
+  // Two may have it at once until they hear, and both go on talking.
+  talk: [12, (world, computer, r, say) => {
+    const at = mine(computer, r)
+    if (!at) return
+    const [projectId] = at, when = world.now().slice(0, 19).replace('T', ' '), here = missionsIn(computer, projectId).filter(({ home, deleted }) => !deleted && (!home || computer.known.has(home)))
+    const id = r.chance(.3) ? undefined : r.pick(here)?.id, mission = id ?? randomUUID()
+    say(`${id ? '' : 'new '}${mission.slice(0, 8)}`)
+    if (!id) computer.missions.open(mission, projectId, { title: null, created_at: when, updated_at: when })
+    for (let one = 0; one <= r.int(3); one++) computer.missions.say(mission, randomUUID(), world.mark(`said in a mission by ${computer.name}`), { role: one ? 'assistant' : 'user', created_at: when })
+    if (r.chance(.4)) computer.missions.set(mission, { title: `Title ${r.int(1000)}` })
+    // The app writes, changes and takes back what is its own: nobody misses what it said before.
+    const row = computer.db.prepare("SELECT id FROM agent_messages WHERE conversation_id = ? AND role = 'system'").get(mission) as { id: string } | undefined, note = `noted ${r.int(1000)}`
+    if (!row) computer.missions.say(mission, randomUUID(), note, { role: 'system', created_at: when })
+    else if (r.chance(.5)) computer.db.prepare('UPDATE agent_messages SET content = ? WHERE id = ?').run(note, row.id)
+    else computer.db.prepare('DELETE FROM agent_messages WHERE id = ?').run(row.id)
+  }],
+  continueHere: [3, (_, computer, r, say) => { const at = mine(computer, r), mission = at && r.pick(missionsIn(computer, at[0]).filter(({ home }) => home)); if (mission) { say(mission.id.slice(0, 8)); computer.missions.set(mission.id, { home_computer: null, home_working_since: null }) } }],
+  bin: [4, (world, computer, r, say) => {
+    const at = mine(computer, r), mission = at && r.pick(missionsIn(computer, at[0]))
+    if (!mission) return
+    const { id, deleted } = mission
+    say(`${id.slice(0, 8)} ${deleted ? 'back, or for good' : 'deleted'}`)
+    if (!deleted) { archiveAgentConversation(computer.db, id); softDeleteAgentConversation(computer.db, id) } else if (r.chance(.5)) restoreAgentConversation(computer.db, id)
+    else world.act(computer, () => { missionDeletedForGood(computer.db, id); deleteAgentConversation(computer.db, id) })
+  }],
   settings: [4, (world, computer, r, say) => {
     const at = mine(computer, r), name = r.pick([...SETTINGS, 'preferences'])!
     say(name)
@@ -470,7 +505,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     if (id) { say(`spec/${id}`); world.act(computer, () => at[1].edit(id, ({ card }) => { if (card.notes) delete card.notes; else card.notes = `${world.mark(`notes of spec/${id} by ${computer.name}`)} ${BIG}` })) }
   }],
   // A profile without room for anything new.
-  full: [1, world => { world.server.limits.profileRecords = world.server.data.profiles.get(world.profile)!.records.size }],
+  full: [1, world => { world.wasFull = true; world.server.limits.profileRecords = world.server.data.profiles.get(world.profile)!.records.size }],
   room: [2, world => { world.server.limits.profileRecords = FAKE_LIMITS.profileRecords }],
   unreadable: [2, (_, computer, r, say) => { const at = mine(computer, r); if (at) { say(at[0]); if (!computer.broken.delete(at[0])) computer.broken.add(at[0]) } }],
   resolve: [5, async (world, computer, r, say) => {
@@ -494,7 +529,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
   }],
 }
-const ALONE = ['edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve']
+const ALONE = ['talk', 'continueHere', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve']
 
 // ── A run ──────────────────────────────────────────────────────────────────────────────────
 
