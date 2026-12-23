@@ -19,7 +19,7 @@ import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
-import { createProfileOpener, type CloudProject, type OpenFrom, type RepositoryFolder } from './open-profile'
+import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError } from './refusal'
 import { matchRepositories } from './repository-match'
 import type { CloudSession } from './session'
@@ -444,11 +444,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     try { await orLater(sync.open(id, projectId), () => store.projectOf(projectId)?.id === id) }
     catch (error) { throw error instanceof NumbersTaken ? new CloudError('numbers_taken', error.message) : error instanceof ProjectGone ? new CloudError('not_found') : error }
   }
-  /** The same for two computers that put their copy of a repository in the same profile at once: it is one project. One that was taken out of the cloud leaves its id used. */
-  function newId(profileId: string, remote: string | null | undefined): string {
+  /** The same for two computers that put their copy of a project in the same profile at once: it is one. One that was taken out of the cloud leaves its id used. */
+  function newId(profileId: string, remote: string | null | undefined, name: string): string {
     if (!remote) return randomUUID()
     for (let time = 0; ; time++) {
-      const hash = createHash('sha256').update(`${profileId} ${remote} ${time}`).digest('hex'), id = [hash.slice(0, 8), hash.slice(8, 12), `8${hash.slice(13, 16)}`, `8${hash.slice(17, 20)}`, hash.slice(20, 32)].join('-')
+      const hash = createHash('sha256').update(`${profileId} ${remote} ${name.toLowerCase()} ${time}`).digest('hex'), id = [hash.slice(0, 8), hash.slice(8, 12), `8${hash.slice(13, 16)}`, `8${hash.slice(17, 20)}`, hash.slice(20, 32)].join('-')
       if (!store.project(id) && !store.recordOf(profileId, documentName(id, 'meta'))) return id
     }
   }
@@ -508,11 +508,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     announce()
   }
   const toOpen = (project: StoredProject): CloudProject => { const meta = metaOf(project); return { id: project.id, name: meta?.name ?? '', projectId: project.projectId, repositories: meta?.repositories ?? [] } }
+  /** The projects of this computer that are in no profile, with where their main repository comes from. */
+  const locals = (): LocalProject[] => projects.ids().filter(id => !store.projectOf(id)).flatMap(projectId => { const local = projects.describe(projectId); return local ? [{ projectId, name: local.name, remote: mainOf(local.repositories)?.remote ?? null }] : [] })
   /** Every project of a profile at once (`open-profile.ts`). */
   const opener = createProfileOpener({
     projects: profileId => store.profile(profileId) && store.projects().filter(project => project.profileId === profileId).map(toOpen),
     unopened: () => store.projects().filter(({ projectId }) => !projectId).map(toOpen),
-    locals: () => projects.ids().filter(id => !store.projectOf(id)).flatMap(projectId => { const local = projects.describe(projectId); return local ? [{ projectId, name: local.name, remote: mainOf(local.repositories)?.remote ?? null }] : [] }),
+    locals,
     isTaken: folder => projects.at(folder) !== null,
     open: (id, from) => open(id, from, true), notOpened, folders: deps.folders, changed: announce,
   })
@@ -614,7 +616,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await forget(id, false)
     }),
 
-    /** A local project goes to a profile. When another computer already put it there, it becomes that one. */
+    /**
+     * A local project goes to a profile. When another computer already put it there, it becomes that one. A repository may have several
+     * projects, and two that were put together cannot be taken apart: with a doubt it is another one, and the person can still open it as the other.
+     */
     share: (projectId: string, profileId: string): Promise<string> => once(`share ${projectId}`, async () => {
       needIn()
       const local = projects.describe(projectId)
@@ -623,9 +628,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await inStep(profileId)
       const id = await inTurn(async () => {
         if (store.projectOf(projectId)) throw new CloudError('already_shared')
-        const remote = mainOf(local.repositories)?.remote, twin = remote ? store.projects().find(project => project.profileId === profileId && !project.projectId && mainOf(metaOf(project)?.repositories)?.remote === remote) : undefined
+        const unopened = store.projects().filter(project => project.profileId === profileId && !project.projectId).map(toOpen), here = locals()
+        const twin = unopened.find(project => twinOf(project, here, unopened)?.projectId === projectId)
         if (twin) { await link(twin.id, projectId); return twin.id }
-        const id = newId(profileId, remote)
+        const id = newId(profileId, mainOf(local.repositories)?.remote, local.name)
         store.saveProject({ id, profileId, projectId, adopt: true })
         return id
       })

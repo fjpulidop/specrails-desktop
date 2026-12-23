@@ -142,6 +142,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   Nobody says which project is which, so one of this computer is linked only when there is no doubt: same repository and same
   name (in either case of letters), and nothing else like that here or in the cloud. A repository may have several projects, so
   its only project here may still be another one: then it is `manual` with `candidates`, their names, and the person says.
+  Putting a project of this computer in a profile follows the same rule: with a doubt it goes there as another project.
   Without any of them, a folder directly in the chosen one that has the repository is opened as a new project: never the main
   folder of a project of this computer, not even one that is not there any more, and each folder for one repository only.
   Each one is opened as when it is opened alone,

@@ -23,7 +23,7 @@ export type OpenFrom = { projectId: string } | { path: string; others?: Reposito
 /** A project of the cloud, as it is known here now. */
 export interface CloudProject { id: string; name: string; /** Where it is open here. */ projectId: string | null; repositories: ProjectMeta['repositories'] }
 /** A project of this computer that is in no profile, with where its main repository comes from. */
-interface LocalProject { projectId: string; name: string; remote: string | null }
+export interface LocalProject { projectId: string; name: string; remote: string | null }
 export interface OpeningPorts {
   /** The projects of a profile. Undefined: there is no such profile. */
   projects(profileId: string): CloudProject[] | undefined
@@ -54,7 +54,7 @@ const isLike = (project: CloudProject, local: LocalProject): boolean => sameRemo
  * The project of this computer that a project of the cloud is without any doubt: of the same repository and with the same name, when
  * nothing else is like that, here or there. A repository may have several projects, so being the only one of it here proves nothing.
  */
-function twinOf(project: CloudProject, locals: LocalProject[], unopened: CloudProject[]): LocalProject | undefined {
+export function twinOf(project: CloudProject, locals: LocalProject[], unopened: CloudProject[]): LocalProject | undefined {
   const [local, another] = locals.filter(one => isLike(project, one))
   return local && !another && !unopened.some(other => other.id !== project.id && isLike(other, local)) ? local : undefined
 }
