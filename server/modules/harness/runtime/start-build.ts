@@ -9,7 +9,7 @@ import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownersh
 import { SpecRecordError, startBuilding, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, buildsHere, changeSpec, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { measureBaseline, type BuildEnv } from './build-service'
-import { briefAgain } from './build-turns'
+import { briefAgain, passBuildSession, type LeftBuildSession } from './build-turns'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 
 type Checkout = SpecWorkspace['repositories'][number]
@@ -29,6 +29,8 @@ export interface BuildStartDeps {
    * commit its work starts from. Nothing when neither the remote nor this computer has what was delivered.
    */
   bringDelivered?: (input: { repositoryId: string; primary: boolean; branch: string; commits: string[]; checkout?: Checkout }) => Promise<{ baseSha: string } | undefined>
+  /** Another conversation builds the Spec now: closes the session it was built in, with what still ran there. */
+  leave?: (session: LeftBuildSession) => Promise<void>
 }
 
 /** The turns being taken now. Two for the same Spec, or the same chain, come one after the other: the second finds what the first one did. */
@@ -176,7 +178,8 @@ export interface BuildStartOptions {
 }
 /**
  * `conversation`: who builds it, when it is not who did. As a function it is asked last, once there is a
- * checkout to build in, so a start that does not go through opens none. `from`: the Spec as it was just before.
+ * checkout to build in, so a start that does not go through opens none. When it changes, the new one builds in a
+ * session of its own and the one before is closed. `from`: the Spec as it was just before.
  */
 export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps: BuildStartDeps, conversation?: string | ((record: SpecRecord) => string | undefined), options: BuildStartOptions = {}): Promise<{ from: SpecRecord; change: SpecChange; workspace: SpecWorkspace; created: boolean }> {
   const startable = (): SpecRecord => { const record = buildableSpec(env, id); options.refuse?.(record); return record }
@@ -197,7 +200,11 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
     } catch (error) { await cut?.undo(); throw error }
     const workspace = mounted ?? { createdAt: env.now?.() ?? new Date().toISOString(), repositories: cut!.repositories }
     if (cut) writeSpecWorkspace(env.projectHome, id, workspace)
-    return { from, change: changeSpec(env, id, (current, at) => startBuilding(current, mode, at, conversationId)), workspace, created: !!cut }
+    const change = changeSpec(env, id, (current, at) => startBuilding(current, mode, at, conversationId))
+    const left = passBuildSession(env, id, change.record.conversationId, from.conversationId, !!cut)
+    // It is built whatever becomes of the session that was left.
+    if (left) await deps.leave?.(left).catch(error => console.warn(`[harness] the session spec ${id} was built in before was not closed:`, error instanceof Error ? error.message : error))
+    return { from, change, workspace, created: !!cut }
   })
 }
 

@@ -13,7 +13,7 @@ export interface IntentTurn {
   cwd: string
   /** Branch checked out in the worktree (shown to the agent on the user turn). */
   branch: string | null
-  /** A Core session distinct from the mission's (`flow:<flowId>[:<generation>]`): cwd is fixed at open. */
+  /** A Core session distinct from the mission's, of this conversation alone (`flow:<flowId>…`, see `build-turns.ts`): cwd is fixed at open. */
   coreSessionId: string
   /** The static Intent persona (byte-stable). */
   systemPrompt: string

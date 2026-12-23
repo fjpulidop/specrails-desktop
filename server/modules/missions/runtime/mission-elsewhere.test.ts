@@ -442,6 +442,18 @@ describe('what the other computer had said and arrives once it goes on here', ()
   const texts = (): string[] => sent().map(({ text }) => text)
   beforeEach(async () => { setMissionHome(db, mission, 'tower'); addAgentMessage(db, { conversationId: mission, role: 'user', content: 'Build the checkout' }); comesBack(); await say('Go on here') })
 
+  it('is told after the next start when it arrives while the app is closing', async () => {
+    const closing = manager.shutdown()
+    arrives(['user', 'Take only cards'])
+    await closing
+    manager = startManager()
+    await say('Go on')
+    expect(texts()[1]).toContain(LATE)
+    expect(texts()[1]).toContain('Take only cards')
+    await say('And the receipts')
+    expect(texts()[2]).not.toContain(LATE)
+  })
+
   it('is told once, at the head of the next turn, in the same session, and starts none by itself', async () => {
     arrives(['user', 'Take only cards'], ['assistant', 'I propose two payment steps'])
     await new Promise(resolve => setTimeout(resolve, 40))

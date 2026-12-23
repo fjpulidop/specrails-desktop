@@ -25,7 +25,7 @@ export interface MergePorts {
   merge(prUrl: string, headSha: string): Promise<PrMergeOutcome>
   /** Whether a conversation has a turn running: an agent asked to put its pull request right is at it while it does. */
   busy?(conversationId: string): boolean
-  /** Whether another of the person's computers has a conversation: nobody here can be asked in it. */
+  /** Whether nobody can be asked in a conversation: another of the person's computers has it, or it was archived or deleted. */
   away?(conversationId: string): boolean
   now?(): Date
 }

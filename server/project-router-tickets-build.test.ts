@@ -25,7 +25,8 @@ import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domai
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
-import { readProjectChecks, readReviewer } from './project-router-tickets-build'
+import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
+import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { stopBuilding } from './modules/specs/domain/spec-record'
@@ -435,6 +436,69 @@ describe('in a project the person\'s computers share', () => {
     // Restored, the first one is as good as any other.
     unarchiveAgentConversation(desktopDb, first)
     expect((await started(id, { mode: 'alone', conversationId: first })).body.record.conversationId).toBe(first)
+  })
+
+  describe('with the agent it had', () => {
+    const CODEX = { provider: 'codex', model: 'gpt-6-sol', reasoningEffort: 'high' }
+    const engineOf = (conversationId: string) => { const { provider, model, reasoning_effort } = getAgentConversation(desktopDb, conversationId)!; return { provider, model, reasoningEffort: reasoning_effort } }
+    const builder = async (id: number, body: object = { mode: 'alone' }): Promise<string> => (await started(id, body)).body.record.conversationId
+    const mission = (engine: object = CODEX): string => createAgentConversation(desktopDb, { ...engine, pinnedProjectId: 'proj-1' }).id
+    afterEach(() => setDetectedProvidersSupplier(null))
+
+    it('a Spec whose mission was archived, put in the trash or taken by another computer goes on with the same provider, model and effort', async () => {
+      const id = await savedSpec(), first = await builder(id, { mode: 'alone', conversationId: mission() })
+      // Its checkouts are made for that provider too.
+      expect(prepareMock.mock.calls[0]![0]).toMatchObject({ provider: 'codex' })
+      archiveAgentConversation(desktopDb, first)
+      const second = await builder(id, { mode: 'alone', conversationId: first })
+      expect([second === first, engineOf(second)]).toEqual([false, CODEX])
+      archiveAgentConversation(desktopDb, second); softDeleteAgentConversation(desktopDb, second)
+      const third = await builder(id)
+      expect([third === second, engineOf(third)]).toEqual([false, CODEX])
+      setMissionHome(desktopDb, third, 'macbook')
+      const fourth = await builder(id)
+      expect([fourth === third, engineOf(fourth)]).toEqual([false, CODEX])
+    })
+
+    it('one with nothing left of its mission, by the agent of its chain, or the project’s', async () => {
+      const id = await savedSpec(), alone = await builder(id, { mode: 'alone', conversationId: mission() })
+      deleteAgentConversation(desktopDb, alone)
+      expect(engineOf(await builder(id))).toEqual({ provider: 'claude', model: null, reasoningEffort: null })
+      const member = await savedSpec()
+      createChain(envNow(), { name: 'Plan', specs: [member], engine: { provider: 'codex', model: 'gpt-6-sol', effort: 'high' } })
+      const gone = await builder(member, { mode: 'alone', conversationId: mission({ provider: 'claude' }) })
+      deleteAgentConversation(desktopDb, gone)
+      expect(engineOf(await builder(member))).toEqual(CODEX)
+    })
+
+    it('by the project’s own when that provider is not on this computer: its model says nothing there', async () => {
+      const id = await savedSpec(), first = await builder(id, { mode: 'alone', conversationId: mission() })
+      archiveAgentConversation(desktopDb, first)
+      setDetectedProvidersSupplier(() => ['claude'])
+      expect(engineOf(await builder(id))).toEqual({ provider: 'claude', model: null, reasoningEffort: null })
+    })
+  })
+
+  it('closes the session of the mission that built it before the new one is told to start', async () => {
+    const calls: unknown[][] = []
+    setAgentChatManager({ startAutomaticTurn: vi.fn(async (conversationId: string) => { calls.push(['start', conversationId]); return 'started' as const }), notifyConversationCreated: vi.fn(), leaveBuild: vi.fn(async (...args: unknown[]) => { await new Promise(resolve => setTimeout(resolve, 20)); calls.push(['leave', ...args]) }) } as unknown as AgentChatManager)
+    try {
+      const id = await savedSpec(), first = (await started(id)).body.record.conversationId as string
+      changeSpec(envNow(), id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+      archiveAgentConversation(desktopDb, first)
+      const second = (await started(id, { mode: 'live', conversationId: first })).body.record.conversationId as string
+      expect(calls).toEqual([['leave', first, { projectId: 'proj-1', flowId: `spec-${id}`, coreSessionId: `flow:spec-${id}:${first}:proj-1` }], ['start', second]])
+    } finally { setAgentChatManager(null) }
+  })
+
+  it('offers to put a pull request right only an agent that can be spoken to here', () => {
+    const mission = (): string => createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id, { away } = mergePortsFor(tmpDir, desktopDb)
+    const here = mission(), archived = mission(), trashed = mission(), elsewhere = mission(), gone = mission()
+    for (const id of [archived, trashed]) archiveAgentConversation(desktopDb, id)
+    softDeleteAgentConversation(desktopDb, trashed); setMissionHome(desktopDb, elsewhere, 'macbook'); deleteAgentConversation(desktopDb, gone)
+    expect([here, archived, trashed, elsewhere, gone].map(id => away!(id))).toEqual([false, true, true, true, true])
+    unarchiveAgentConversation(desktopDb, archived)
+    expect(away!(archived)).toBe(false)
   })
 
   it('answers a second press with what the first one started: one checkout, one conversation, one go-ahead', async () => {
