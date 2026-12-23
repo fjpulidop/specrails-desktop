@@ -8,13 +8,14 @@
  * computer too, which shows it as spent here before.
  */
 import { createHash } from 'crypto'
-import { SPEND_FIGURES, addSpent, nanosOf, nothingSpent, spendKey, type SpendFigures, type SpendSum } from '../../accounting/domain/spend-sum'
+import { addSpent, nanosOf, nothingSpent, type SpendFigures, type SpendSum } from '../../accounting/domain/spend-sum'
 import { ledgersTouched, monthSpent, runsAround, spendingMark, spendingMonths, type ProjectLedgers } from '../../accounting/runtime/spend-sums'
 import type { ComputerSpend } from '../../accounting/runtime/spent-elsewhere'
 import type { Json, LocalName, SpendDocument, SpendLedger } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { Computers, DocumentSource } from '../ports'
 import { isObject } from './kept-values'
+import { ledgersOf, spendPlace, spentBetween, text, without } from './spend-between'
 
 const markOf = (text: string): string => createHash('sha256').update(`specrails-cloud/1 spent ${text}`).digest('hex')
 /**
@@ -47,34 +48,12 @@ export interface SpendFiles extends DocumentSource {
   between(documents: ReadonlyArray<{ local: LocalName; content: Json }>, from: string, to: string, inApp?: boolean): ComputerSpend[]
 }
 
-const amount = (value: Json | undefined): number => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
-const text = (value: Json | undefined): string => typeof value === 'string' ? value : ''
-/** Another version may have written it: what is not understood is not counted. */
-function ledgersOf(content: Json | undefined): Record<string, SpendLedger> {
-  const ledgers = isObject(content) && isObject(content.ledgers) ? content.ledgers : {}
-  return Object.fromEntries(Object.entries(ledgers).flatMap(([id, ledger]) => isObject(ledger) && Array.isArray(ledger.rows) ? [[id, { last: text(ledger.last), rows: ledger.rows.flatMap(rowOf) }]] : []))
-}
-function rowOf(row: Json): SpendSum[] {
-  if (!isObject(row) || !/^\d{4}-\d{2}-\d{2}$/.test(text(row.day))) return []
-  return [{ day: text(row.day), category: text(row.category), provider: text(row.provider), model: typeof row.model === 'string' ? row.model : null, ...Object.fromEntries(SPEND_FIGURES.map(figure => [figure, amount(row[figure])])) } as SpendSum]
-}
 /** Some day costs less, or has fewer tokens, in the second ones: runs are missing there, and not only told in another way. */
 function isShort(rows: readonly SpendSum[], others: readonly SpendSum[]): boolean {
   const byDay = (all: readonly SpendSum[]): Map<string, SpendFigures> => { const days = new Map<string, SpendFigures>(); for (const row of all) { const day = days.get(row.day) ?? nothingSpent(); days.set(row.day, day); addSpent(day, row) } return days }
   const sizes = ({ usd, estimatedUsd, tokensIn, tokensOut, cacheRead, cacheCreate }: SpendFigures): number[] => [nanosOf(usd + estimatedUsd), tokensIn + tokensOut + cacheRead + cacheCreate]
   const there = byDay(others)
   return [...byDay(rows)].some(([day, figures]) => { const left = sizes(there.get(day) ?? nothingSpent()); return sizes(figures).some((size, at) => size > left[at]!) })
-}
-/** What the first ones have that the second ones do not. */
-function without(rows: readonly SpendSum[], others: readonly SpendSum[]): SpendSum[] {
-  const there = new Map(others.map(row => [spendKey(row), row]))
-  return rows.flatMap(row => {
-    const left = nothingSpent(), same = there.get(spendKey(row))
-    addSpent(left, row)
-    if (same) addSpent(left, same, -1)
-    for (const figure of SPEND_FIGURES) left[figure] = Math.max(0, left[figure])
-    return left.runs > 0 ? [{ ...row, ...left }] : []
-  })
 }
 const neighbours = (month: string): string[] => { const [year, number] = month.split('-').map(Number) as [number, number]; return [-2, 0].map(step => new Date(Date.UTC(year, number + step, 1)).toISOString().slice(0, 7)) }
 
@@ -148,7 +127,6 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
     return isOfAnother && isObject(known) && sameContent(known.ledgers, ledgers as unknown as Json) ? writer : deps.computers.here() ?? ''
   }
 
-  const place = (local: LocalName): { computer: string; month: string } => { const [, computer = '', month = ''] = local.split('/'); return { computer, month } }
   let telling: NodeJS.Immediate | undefined
 
   return {
@@ -164,7 +142,7 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
       return documents
     },
     readOne(local, known) {
-      const { computer, month } = place(local)
+      const { computer, month } = spendPlace(local)
       return computer === deps.key() ? documentOf(month, known(local)) as unknown as Json | undefined : undefined
     },
     /** It is already where it is read from. Many arrive at once, and the windows are told once. */
@@ -172,43 +150,18 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
     fingerprint: () => [deps.key(), deps.computers.here(), standing()].join('\n'),
 
     between(documents, from, to, inApp = false) {
-      const key = deps.key(), id = ledgerId(), found = new Map<string, ComputerSpend>()
-      const all = documents.flatMap(({ local, content }) => content === null ? [] : [{ ...place(local), content, writer: isObject(content) ? text(content.computer) : '' }]).sort((a, b) => (a.month > b.month ? -1 : 1))
-      const spends = all.map(document => {
-        const known = found.get(document.computer) ?? { id: document.computer, name: '', here: document.computer === key || deps.computers.isHere(document.writer), rows: [] }
-        found.set(document.computer, known)
-        known.name ||= deps.computers.nameOf(document.writer)
-        return { ...document, spend: known }
-      })
-      /**
-       * A home folder copied to another computer takes its ledgers along, and both say what was spent before that. A day that
-       * two copies of one ledger tell with the same figures is the same day: it is counted once, here if it is here.
-       */
-      const told = new Set<string>(), rank = ({ here, name }: ComputerSpend): number => here ? 0 : name ? 1 : 2
-      const isIn = (month: string): boolean => month >= from.slice(0, 7) && month <= to.slice(0, 7)
-      const byDay = (ledger: string, rows: readonly SpendSum[]): Array<[string, SpendSum[]]> => {
-        const days = new Map<string, SpendSum[]>()
-        for (const row of rows) { const day = days.get(row.day); if (day) day.push(row); else days.set(row.day, [row]) }
-        return [...days.values()].map(rows => [JSON.stringify([ledger, rows.map(row => [spendKey(row), ...SPEND_FIGURES.map(figure => row[figure])]).sort()]), rows])
-      }
       let others: Map<string, ProjectLedgers> | undefined
-      const countedBy = (ledger: string, month: string): SpendSum[] => {
-        others ??= new Map(deps.others().map(other => [ledgerOf(other.projectId), other]))
-        const other = others.get(ledger)
-        return other ? monthSpent(other, month).rows : []
-      }
-      for (const month of new Set(spends.map(({ month }) => month).filter(isIn))) for (const [day] of byDay(id, monthOf(month).said.rows)) told.add(day)
-      for (const { month, content, spend } of spends.filter(({ month }) => isIn(month)).sort((a, b) => rank(a.spend) - rank(b.spend) || (a.computer < b.computer ? -1 : 1))) {
-        for (const [ledger, { rows }] of Object.entries(spend.here ? lost(month, content) : ledgersOf(content))) {
-          const counted = inApp && spend.here ? countedBy(ledger, month) : []
-          for (const [day, spent] of byDay(ledger, rows)) {
-            if (told.has(day)) continue
-            told.add(day)
-            spend.rows.push(...(counted.length ? without(spent, counted) : spent).filter(row => row.day >= from && row.day <= to))
-          }
-        }
-      }
-      return [...found.values()].filter(({ rows }) => rows.length)
+      return spentBetween(documents, from, to, deps.computers.nameOf, {
+        isHere: (computer, writer) => computer === deps.key() || deps.computers.isHere(writer),
+        said: month => ({ ledger: ledgerId(), rows: monthOf(month).said.rows }),
+        lost,
+        counted: (ledger, month) => {
+          if (!inApp) return []
+          others ??= new Map(deps.others().map(other => [ledgerOf(other.projectId), other]))
+          const other = others.get(ledger)
+          return other ? monthSpent(other, month).rows : []
+        },
+      })
     },
   }
 }

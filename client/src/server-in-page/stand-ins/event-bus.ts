@@ -1,4 +1,4 @@
-/** The gateway's event bus, in the page: `door.ts` gives it what the demo's world broadcasts. */
+/** The gateway's event bus, in a page: the page's door gives it what changes. */
 type Listener = (message: never) => void
 const listeners = new Set<Listener>()
 export class MobileEventBus {

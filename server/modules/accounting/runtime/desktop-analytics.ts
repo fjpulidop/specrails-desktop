@@ -1,10 +1,11 @@
 import type { ProjectRegistry } from '../../../project-registry'
 import type { AnalyticsOpts } from '../../../types'
-import { isStartOfLocalDay, localDayOf, localDayWindow } from '../../../util/local-day'
+import { localDayOf, localDayWindow } from '../../../util/local-day'
 import type { DbInstance } from '../../../db'
 import { agentLedgerSurface } from './spending'
 import { buildCategoryBreakdown, type CategoryBreakdownEntry, type SurfaceSpendAggregate } from './spend-categories'
-import { appSpentElsewhere, type AppElsewhereSpending, type DayWindow } from './spent-elsewhere'
+import { daysWithin, resolveBounds, type DateBounds } from './spend-periods'
+import { appSpentElsewhere, type AppElsewhereSpending } from './spent-elsewhere'
 import type { SpendSurface } from './ai-invocations'
 
 /** `projectBreakdown` id of the app-level row: agent-ledger turns pinned to no
@@ -63,43 +64,7 @@ export interface DesktopAnalyticsResponse {
   elsewhere?: AppElsewhereSpending
 }
 
-// ─── Period resolution ────────────────────────────────────────────────────────
-
-interface DateBounds {
-  from: string | null
-  to: string | null
-}
-
-function resolveBounds(opts: AnalyticsOpts): { current: DateBounds; label: string } {
-  const now = new Date()
-
-  if (opts.period === 'all') {
-    return { current: { from: null, to: null }, label: 'All time' }
-  }
-  if (opts.period === 'custom') {
-    // B42: from/to are unvalidated query params. A malformed date flows into
-    // buildWhere's `new Date(bounds.to).toISOString()` and throws an unhandled
-    // RangeError ("Invalid time value") → 500. Drop any unparseable bound (and
-    // fall back to all-time when neither is valid) instead of crashing.
-    const validFrom = opts.from && !Number.isNaN(Date.parse(opts.from)) ? opts.from : null
-    const validTo = opts.to && !Number.isNaN(Date.parse(opts.to)) ? opts.to : null
-    return {
-      current: { from: validFrom, to: validTo },
-      label: validFrom || validTo ? `${validFrom ?? '…'} to ${validTo ?? '…'}` : 'All time',
-    }
-  }
-
-  // Local days, the same basis as "today" (localDayWindow) and the spend caps:
-  // from the local midnight `days` days ago to the next local midnight (exclusive).
-  const days = opts.period === '7d' ? 7 : opts.period === '30d' ? 30 : 90
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toISOString()
-  const to = localDayWindow(now).to
-  const label = opts.period === '7d' ? 'Last 7 days'
-    : opts.period === '30d' ? 'Last 30 days'
-    : 'Last 90 days'
-
-  return { current: { from, to }, label }
-}
+// ─── Period ───────────────────────────────────────────────────────────────────
 
 /** A date-only bound covers its whole day (`to` is inclusive); an exact
  *  instant (it has a time, e.g. a local midnight) is used as is (`to` exclusive). */
@@ -116,15 +81,6 @@ function buildWhere(bounds: DateBounds): { clause: string; params: unknown[] } {
   }
   if (bounds.from) return { clause: 'WHERE started_at >= ?', params: [lowerBound(bounds.from)] }
   return { clause: 'WHERE started_at < ?', params: [upperBound(bounds.to!)] }
-}
-
-/** The whole days of a window, for what is told by days. A date-only bound is its day. */
-function daysWithin({ from, to }: DateBounds): DayWindow {
-  const start = from?.includes('T') ? new Date(from) : null, end = to?.includes('T') ? new Date(to) : null
-  return {
-    from: start ? localDayOf(isStartOfLocalDay(start) ? start : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)) : from?.slice(0, 10) ?? '0000-01-01',
-    to: end ? localDayOf(new Date(end.getTime() - 1)) : to?.slice(0, 10) ?? '9999-12-31',
-  }
 }
 
 /** Today on this machine (the person's clock); shared with db/stats.ts. */

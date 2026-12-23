@@ -135,3 +135,11 @@ function _redact(value: unknown, options: RedactOptions): unknown {
   }
   return value
 }
+
+const JSON_POINTER_RE = /^(\/[A-Za-z0-9_~-]*)+$/
+/** The answer of an MCP tool as a phone reads it. `untrusted` holds JSON pointers into it (`/data/items/0/title`), not file paths. */
+export function forPhone(envelope: Record<string, unknown>): Record<string, unknown> {
+  const out = redact(envelope, { keepRelativePaths: true })
+  if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
+  return out
+}

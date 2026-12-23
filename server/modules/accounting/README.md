@@ -17,6 +17,7 @@ Runtime files hold effectful coordination; `domain/` is pure.
 - [runtime/result-event.ts](runtime/result-event.ts)
 - [runtime/session-cost.ts](runtime/session-cost.ts)
 - [runtime/spend-categories.ts](runtime/spend-categories.ts)
+- [runtime/spend-periods.ts](runtime/spend-periods.ts)
 - [runtime/spending.ts](runtime/spending.ts)
 - [runtime/spend-sums.ts](runtime/spend-sums.ts)
 - [runtime/spent-elsewhere.ts](runtime/spent-elsewhere.ts)

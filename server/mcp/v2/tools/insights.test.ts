@@ -227,6 +227,16 @@ describe('spend', () => {
     expect(alone.summary).not.toContain('computer')
   })
 
+  it('a phone that answers by itself spends nothing: it is not one of the computers, nor is anything said to be spent here', async () => {
+    const elsewhere = { ...spent(30, 3), nobodyHere: true, today: spent(2, 1), computers: [{ id: 'b', name: 'Tower', ...spent(20, 2) }, { id: 'c', name: '', ...spent(10, 1) }], byDay: [], byCategory: [], byProject: [] }
+    route(/^\/analytics\?/, { period: '30d', kpi: {}, projectBreakdown: [], costTimeline: [], byCategory: [], elsewhere })
+    route(/^\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend' })
+    expect(envelope.data).toMatchObject({ usd: 30, byComputer: [{ name: 'Tower', usd: 20, runs: 2 }, { usd: 10, runs: 1 }] })
+    expect(envelope.data.byComputer.some((share: object) => 'here' in share)).toBe(false)
+    expect(envelope.summary).not.toContain('computer')
+  })
+
   it('stays useful when one read model fails (partial, with a warning)', async () => {
     route(/^\/analytics\?/, analyticsBody())
     route(/^\/budget\/caps$/, () => ({ status: 500, body: { error: 'budget_caps_unavailable' } }))

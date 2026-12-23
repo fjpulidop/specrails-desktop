@@ -4,13 +4,14 @@
 // the ticket_created / ticket_updated / ticket_deleted WebSocket contract.
 
 import { specStateEffects } from './spec-state-effects'
-import { PageCursorError, pageOf, parsePageQuery } from './util/page-cursor'
+import { PageCursorError } from './util/page-cursor'
 import type { Request, Response } from 'express'
 import { validateNonGoals } from './modules/specs/domain/non-goals'
 import { validateSpecIntent } from './modules/specs/domain/intent'
 import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtime/spec-title'
-import { readStore, mutateStore, filterTickets, isValidStatus, isValidPriority, validatePriorityForStatus, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
+import { ticketList } from './modules/specs/runtime/ticket-list'
+import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
 import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket, SpecRecordUpdatedMessage } from './types'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { cardMoveFollows, followCard, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
@@ -24,19 +25,6 @@ import { changeAuthor } from './caller'
 /** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
 const UNDO_WINDOW_HOLD_MS = 10_000
 
-const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
-const newestFirst = (a: Ticket, b: Ticket) => (b.updated_at || '').localeCompare(a.updated_at || '')
-
-/** List order: `updated` (default, newest first), `priority` (critical first), `id` (ascending), `created` (newest first). */
-function ticketOrder(sort: string | undefined): (a: Ticket, b: Ticket) => number {
-  switch (sort) {
-    case 'priority': return (a, b) => (PRIORITY_RANK[a.priority ?? ''] ?? 4) - (PRIORITY_RANK[b.priority ?? ''] ?? 4) || newestFirst(a, b)
-    case 'id': return (a, b) => a.id - b.id
-    case 'created': return (a, b) => (b.created_at || '').localeCompare(a.created_at || '') || b.id - a.id
-    default: return newestFirst
-  }
-}
-
 export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath } = deps
   const repositoryScope = createRepositoryScope(ctx)
@@ -44,47 +32,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
   // GET /:projectId/tickets — List all tickets with optional filters
   router.get('/:projectId/tickets', (req: Request, res: Response) => {
     try {
-      const filePath = ticketPath(req)
-      const store = readStore(filePath)
-      const allTickets = Object.values(store.tickets)
-      const text = (key: string) => typeof req.query[key] === 'string' ? req.query[key] as string : undefined
-      const filtered = filterTickets(allTickets, {
-        status: text('status'),
-        label: text('label'),
-        q: text('q'),
-        priority: text('priority'),
-        labelsAll: text('labelsAll'),
-        since: text('since'),
-        epic: text('epic'),
-        ids: text('ids'),
-      })
-      // Sort by updated_at descending (default), or by priority / id / creation on request.
-      filtered.sort(ticketOrder(text('sort')))
-      // Optional board view: per-status counts and the newest items of each.
-      if (req.query.groupBy === 'status') {
-        const requested = Number.parseInt(String(req.query.perGroup ?? '5'), 10)
-        const perGroup = Math.min(Math.max(Number.isFinite(requested) ? requested : 5, 0), 50)
-        const groups = new Map<string, { status: string; count: number; tickets: typeof filtered }>()
-        for (const ticket of filtered) {
-          const status = String(ticket.status ?? 'unknown')
-          const group = groups.get(status) ?? { status, count: 0, tickets: [] }
-          group.count += 1
-          if (group.tickets.length < perGroup) group.tickets.push(ticket)
-          groups.set(status, group)
-        }
-        res.json({ groups: [...groups.values()], revision: store.revision, total: allTickets.length, matched: filtered.length, perGroup })
-        return
-      }
-      // Optional paging (limit + cursor/offset); without limit the full list is returned as before.
-      const page = parsePageQuery(req.query as Record<string, unknown>, { max: 200, revision: store.revision })
-      if (page) {
-        const statusCounts: Record<string, number> = {}
-        for (const ticket of filtered) statusCounts[String(ticket.status ?? 'unknown')] = (statusCounts[String(ticket.status ?? 'unknown')] ?? 0) + 1
-        const { items, ...paging } = pageOf(filtered, page, store.revision)
-        res.json({ tickets: items, revision: store.revision, total: allTickets.length, matched: filtered.length, statusCounts, ...paging })
-        return
-      }
-      res.json({ tickets: filtered, revision: store.revision, total: allTickets.length })
+      res.json(ticketList(readStore(ticketPath(req)), req.query as Record<string, unknown>))
     } catch (err) {
       if (err instanceof PageCursorError) { res.status(err.status).json({ error: err.code, message: err.message }); return }
       console.error('[project-router] ticket list error:', err)

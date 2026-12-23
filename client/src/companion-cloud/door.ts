@@ -1,0 +1,270 @@
+/**
+ * What Companion's page asks when the projects are read through the cloud, with no computer at hand. The app and this
+ * speak as the app and a paired Desktop do: the same frames, and the same answers of the same tools.
+ *
+ * It keeps the keys and opens the records. The app gets words and answers, and never a key, a token or a sealed record.
+ */
+import { SUPPORTED_LANGS } from '../../../server/mcp/v2/core/lang'
+import { FORMAT, parseDocumentName } from '../../../server/modules/cloud-profiles/domain/contract'
+import { CloudRefusal, CloudUnreachable } from '../../../server/modules/cloud-profiles/ports'
+import { createAnswers, notAvailable, type Acts, type Reply } from './answers'
+import { createCloud } from './cloud'
+import { createCopy, type ProfileCopy, type Reading } from './copy'
+import { bindDesk, createDesk } from './desk/desk'
+import { framesOf } from './frames'
+import { openKeep } from './keep'
+import { createLooks, thisPage, type Around } from './looks'
+import { createSession, type Approver, type KnownComputer, type SignInError } from './session'
+import { bytesOf } from './unseal'
+
+export const CONTRACT = 1
+/** The format of a profile whose key can change. A higher one is of a newer Specrails. */
+const NEWEST_FORMAT = FORMAT + 1
+/** What a frame of the app may be long: it asks, and sends nothing. */
+const LONGEST_FRAME = 256 * 1024
+/** What the person can do from here, by its call. Nothing yet. */
+const ACTS: Acts = {}
+
+export interface Options {
+  server: string
+  redirectUri: string
+  device: { name: string; platform: string }
+  language: string
+  onState(state: string): void
+  onFrame(frame: string): void
+}
+export interface State {
+  session: 'out' | 'waiting' | 'in'
+  error?: SignInError
+  account: { name: string } | null
+  approvers: Approver[]
+  computers: KnownComputer[]
+  reading: 'nothing' | Reading
+  /** Each profile that opens, by its name; the ones that wait for a key are only counted, in `reading` and in the answers. */
+  profiles: Array<{ id: string; name: string; reading: Reading }>
+  syncedAt: string | null
+  offline: boolean
+  needsUpdate?: true
+}
+export interface Door {
+  state(): string
+  beginSignIn(): Promise<string>
+  finishSignIn(answer: string): Promise<'none' | 'done' | 'failed'>
+  confirm(computerId: string, letters: string): Promise<'done' | 'letters_differ' | 'not_found'>
+  refresh(): Promise<void>
+  send(frame: string): void
+  signOut(): Promise<void>
+  close(): void
+}
+/** Of the page it runs in. */
+export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; acts?: Acts; now?: () => number }
+
+interface OneProfile { name: string; copy: ProfileCopy; /** What the server gives now opens it. */ opens: boolean; /** It could not be read to the end the last time. */ failed: boolean }
+
+/** The records go sealed, but not the token: only to a server with a certificate, or to this same computer. */
+function originOf(address: string): string {
+  const { protocol, hostname, origin } = new URL(address)
+  if (protocol !== 'https:' && !(protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname))) throw new Error('The cloud has to be asked through https')
+  return origin
+}
+const refusalOf = (error: unknown): string | null => error instanceof CloudRefusal ? error.code : null
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const count = (many: number, one: string, more: string): string => `${many} ${many === 1 ? one : more}`
+
+export async function openDoor(options: Options, { factory, fetch, around = thisPage, acts = ACTS, now = Date.now }: Surroundings = {}): Promise<Door> {
+  const server = originOf(options.server), language = (SUPPORTED_LANGS as readonly string[]).includes(options.language) ? options.language : 'en'
+  let isReplaced = false
+  const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
+  const cloud = createCloud({ server, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, now })
+  const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
+  const answers = createAnswers({ desk, language, acts, missing })
+  /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
+  let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
+  /** What the app knows of the projects and the computers, to tell it when it is something else. */
+  let told = { ids: new Set<string>(), projects: '[]', computers: '[]' }
+  /** Who this phone was when all of this was read. In another tab it may have left, and entered as somebody else. */
+  let owner: string | undefined
+  const isOwner = (): boolean => session.identity()?.device === owner
+
+  const isReady = ({ opens, copy }: OneProfile): boolean => opens && copy.reading() === 'ready'
+  const readingOf = ({ opens, copy }: OneProfile): Reading => opens ? copy.reading() : 'preparing'
+  function reading(): State['reading'] {
+    if (!session.isIn() || !listed) return 'nothing'
+    const each = [...profiles.values()].map(readingOf)
+    return !each.length || each.includes('ready') ? 'ready' : each.includes('first') ? 'first' : 'preparing'
+  }
+  /** The app recognises them by their words: `still being prepared`, `brought up to date`, `cannot be read`. */
+  function missing(): string[] {
+    const all = [...profiles.values()], waits = all.filter(profile => !isReady(profile)).length, broken = all.filter(({ failed }) => failed).length, unreadable = all.reduce((sum, { copy }) => sum + copy.unreadable(), 0)
+    return [
+      ...(waits ? [`${count(waits, 'profile is', 'profiles are')} still being prepared`] : []), ...(broken ? [`${count(broken, 'profile', 'profiles')} could not be brought up to date`] : []),
+      ...(unreadable ? [`${count(unreadable, 'thing', 'things')} of the profiles cannot be read`] : []),
+    ]
+  }
+
+  // ── What the app is told ─────────────────────────────────────────────────────────────────
+
+  function tell(how: 'onState' | 'onFrame', text: string): void {
+    if (closed) return
+    try { options[how](text) } catch (error) { console.error('[cloud] the app failed:', error) }
+  }
+  async function stateNow(): Promise<State> {
+    const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()])
+    return {
+      session: !own ? 'out' : session.isIn() ? 'in' : 'waiting', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers, computers,
+      reading: reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
+      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}),
+    }
+  }
+  let shown = '', last = 0
+  /** The letters take a while: whoever finishes late does not write over what came after. */
+  async function publish(): Promise<void> {
+    const own = ++last, state = JSON.stringify(await stateNow())
+    if (own !== last || state === shown) return
+    shown = state
+    tell('onState', state)
+  }
+  /** What has been read goes to the desk, and what is not as it was is said. */
+  function show(changed: Set<string>): void {
+    const computers = session.known(), projectsOf = new Set([...changed].flatMap(name => parseDocumentName(name)?.cloudProjectId ?? []))
+    desk.put([...profiles].filter(([, profile]) => isReady(profile)).map(([id, { name, copy }]) => ({ profile: { id, name }, copy })), projectsOf, session.identity()?.account.name ?? '', computers)
+    const projects = desk.projects.all(), next = { ids: new Set(projects.map(({ row }) => row.id)), projects: JSON.stringify(projects.map(({ row, profile }) => [row.id, row.name, profile])), computers: JSON.stringify(computers.map(({ id, name }) => [id, name, desk.isAway(id)])) }
+    // Of one that was not there nothing is open: that there is one more says it all.
+    const frames = framesOf(changed, next.computers === told.computers ? [] : next.ids).filter(({ projectId }) => projectId === undefined || told.ids.has(projectId as string))
+    if (next.projects !== told.projects && !frames.some(({ type }) => type === 'hub.projects')) frames.unshift({ type: 'hub.projects' })
+    told = next
+    if (reading() === 'ready') for (const frame of frames) tell('onFrame', JSON.stringify(frame))
+  }
+  function forgetAll(): void {
+    profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
+    desk.put([], new Set(), '', [])
+    told = { ids: new Set(), projects: '[]', computers: '[]' }
+  }
+  /** Nothing of this account stays in the browser. It is said once it is so. */
+  async function leave(why?: SignInError): Promise<void> {
+    forgetAll()
+    try { await session.signedOut(why) } finally { await publish() }
+  }
+
+  // ── What the server says ─────────────────────────────────────────────────────────────────
+
+  async function read(hurry: boolean): Promise<void> {
+    const there = await cloud.profiles(session.credentials()), ids = new Set(there.map(({ id }) => id)), kept = await keep.copies().catch(() => [])
+    if (!session.isIn() || !isOwner()) return
+    listed = true; isNewer = there.some(({ format }) => format > NEWEST_FORMAT)
+    for (const id of new Set([...profiles.keys(), ...kept])) if (!ids.has(id)) { profiles.delete(id); await keep.drop(id).catch(() => undefined) }
+    for (const profile of there) {
+      const { id, sealedName } = profile, one = profiles.get(id) ?? { name: '', copy: createCopy({ profile: id, keep, cloud, credentials: session.credentials, now }), opens: false, failed: false }
+      profiles.set(id, one)
+      try {
+        const by = await session.opens(profile)
+        one.opens = !!by
+        if (by) {
+          one.name = await by.cipher.openName(bytesOf(sealedName))
+          if (one.copy.reading() !== 'ready') await publish()
+          await one.copy.look(profile, by, { hurry, seenAt: Math.max(0, ...session.known().map(({ lastSeenAt }) => Date.parse(lastSeenAt))) })
+          // It may be the one that gave this very key.
+          if (await session.removed(one.copy.removed())) one.opens = !!await session.opens(profile)
+        }
+        one.failed = false
+      } catch (error) {
+        one.failed = true
+        // What is wrong with one profile does not take the others away. That nobody answers, or that it is out, is of all.
+        if (refusalOf(error) !== 'not_found' && (error instanceof CloudRefusal || error instanceof CloudUnreachable)) throw error
+        console.warn('[cloud] a profile could not be read:', (error as Error).message)
+      } finally {
+        // Signed out meanwhile: what was being read is of nobody here.
+        const changed = one.copy.changed()
+        if (changed.size && profiles.get(id) === one) show(changed)
+      }
+      if (!session.isIn() || !isOwner()) return
+      await publish()
+    }
+    show(new Set())
+  }
+  async function look(hurry: boolean): Promise<void> {
+    try {
+      await session.load()
+      if (!isOwner()) { forgetAll(); owner = session.identity()?.device }
+      if (!owner) return
+      if (await session.meetServer()) await read(hurry)
+      if (isOwner()) { syncedAt = new Date(now()).toISOString(); offline = false }
+    } catch (error) {
+      const code = refusalOf(error)
+      if (closed || !isOwner()) return
+      if (code === 'signed_out' || code === 'not_invited') await leave(code).catch(reason => console.error('[cloud] this browser does not let go of what it had:', reason))
+      else if (code === 'device_pending') session.isOut()
+      else { offline = true; console.warn('[cloud] not up to date:', (error as Error).message) }
+    } finally { if (!closed) await publish().catch(error => console.error('[cloud]', error)) }
+  }
+  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), around, now })
+
+  // ── What the app asks ────────────────────────────────────────────────────────────────────
+
+  async function answer(method: unknown, path: unknown, body: unknown): Promise<Reply> {
+    const asked = `${String(method).slice(0, 10)} ${String(path).split('?')[0]!.slice(0, 200)}`, who = session.identity()?.device
+    // Until everything there is has been read once, what is not there yet would pass for something that is not.
+    if (reading() !== 'ready') return notAvailable(asked)
+    if (asked === 'GET /v1/capabilities') return { status: 200, json: answers.capabilities() }
+    const tool = /^POST \/v1\/mcp\/(specrails_[a-z_]{1,40})$/.exec(asked)?.[1]
+    // The images of a mission do not travel either.
+    const reply = tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
+    // It left meanwhile: nothing more is said of what was here.
+    return session.identity()?.device === who ? reply : notAvailable(asked)
+  }
+  async function receive({ type, id, method, path, body, t }: Record<string, unknown>): Promise<void> {
+    if (type === 'ping') return tell('onFrame', JSON.stringify({ type: 'pong', ...(typeof t === 'number' ? { t } : {}) }))
+    // Everything that changes is told: which projects or missions it looks at makes no difference.
+    if (type !== 'rpc') return
+    let reply: Reply
+    try { reply = await answer(method, path, body) } catch (error) {
+      console.error('[cloud] what the app asked for failed:', error)
+      reply = { status: 500, json: { v: 2, ok: false, summary: 'The call failed.', error: { code: 'internal', message: 'The call failed.', retryable: true } } }
+    }
+    tell('onFrame', JSON.stringify({ type: 'rpc_result', id, ...reply }))
+  }
+
+  try { await session.load(); shown = JSON.stringify(await stateNow()) } catch (error) { looks.stop(); keep.close(); throw error }
+  bindDesk(desk)
+  looks.used()
+
+  return {
+    state: () => shown,
+    beginSignIn: () => session.beginSignIn(),
+    async finishSignIn(brought) {
+      const how = await session.finishSignIn(brought)
+      if (how === 'none') return how
+      // The browser may throw away what it keeps when it needs room, and with it who this phone is.
+      if (how === 'done') { void globalThis.navigator?.storage?.persist?.().catch(() => false); void looks.look() }
+      await publish()
+      return how
+    },
+    async confirm(computer, letters) {
+      const how = await session.confirm(computer, letters)
+      if (how === 'done') { await publish(); void looks.look() }
+      return how
+    },
+    refresh: () => looks.look(),
+    send(text) {
+      if (closed) return
+      looks.used()
+      let frame: unknown = null
+      try { frame = text.length <= LONGEST_FRAME ? JSON.parse(text) : null } catch { /* it is not one */ }
+      if (isObject(frame)) void receive(frame)
+    },
+    async signOut() {
+      const who = session.identity() && session.credentials()
+      // First what is here: the server may not answer. It is told all the same if this browser does not let go.
+      try { await leave() } finally { if (who) await cloud.leave(who).catch(error => console.warn('[cloud] the server could not be told:', (error as Error).message)) }
+    },
+    close() { if (closed) return; closed = true; looks.stop(); keep.close(); bindDesk(null) },
+  }
+}
+
+let current: Door | null = null, turn: Promise<unknown> = Promise.resolve()
+/** One at a time in a page: another one closes the one before. */
+export function open(options: Options, surroundings?: Surroundings): Promise<Door> {
+  const opening = turn.then(async () => { current?.close(); current = null; return current = await openDoor(options, surroundings) })
+  turn = opening.catch(() => undefined)
+  return opening
+}

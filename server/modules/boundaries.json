@@ -68,6 +68,7 @@
         "../../../util/local-day",
         "./ai-invocations",
         "./spend-categories",
+        "./spend-periods",
         "./spending",
         "./spent-elsewhere"
       ],
@@ -97,6 +98,11 @@
       "runtime/spend-categories.ts": [
         "./ai-invocations"
       ],
+      "runtime/spend-periods.ts": [
+        "../../../types",
+        "../../../util/local-day",
+        "./spent-elsewhere"
+      ],
       "runtime/spend-sums.ts": [
         "../../../db",
         "../domain/spend-sum",
@@ -107,6 +113,7 @@
         "../../../db",
         "./ai-invocations",
         "./spend-categories",
+        "./spend-periods",
         "./spent-elsewhere"
       ],
       "runtime/spent-elsewhere.ts": [
@@ -794,6 +801,12 @@
         "./identity-file",
         "crypto"
       ],
+      "runtime/spend-between.ts": [
+        "../../accounting/domain/spend-sum",
+        "../../accounting/runtime/spent-elsewhere",
+        "../domain/contract",
+        "./kept-values"
+      ],
       "runtime/spend-files.ts": [
         "../../accounting/domain/spend-sum",
         "../../accounting/runtime/spend-sums",
@@ -802,6 +815,7 @@
         "../domain/merge",
         "../ports",
         "./kept-values",
+        "./spend-between",
         "crypto"
       ],
       "runtime/store.ts": [
@@ -2250,6 +2264,7 @@
       "runtime/spec-records.ts",
       "runtime/spec-search.ts",
       "runtime/spec-title.ts",
+      "runtime/ticket-list.ts",
       "runtime/ticket-store.ts",
       "runtime/ticket-trash-service.ts",
       "runtime/ticket-trash.ts",
@@ -2322,6 +2337,10 @@
         "./ticket-store"
       ],
       "runtime/spec-title.ts": [],
+      "runtime/ticket-list.ts": [
+        "../../../util/page-cursor",
+        "./ticket-store"
+      ],
       "runtime/ticket-store.ts": [
         "../domain/intent",
         "../domain/non-goals",

@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest'
+import { CloudRefusal, CloudUnreachable } from '../../../../server/modules/cloud-profiles/ports'
+import { createCloud } from '../cloud'
+import { SERVER } from './account'
+
+const ID = '11111111-1111-4111-8111-111111111111', OTHER = '22222222-2222-4222-8222-222222222222', who = { token: 'secret-token', device: ID }
+const answering = (...answers: Array<Response | Error>) => vi.fn(async (_address: string, _init?: RequestInit) => { const answer = answers.shift()!; if (answer instanceof Error) throw answer; return answer })
+const cloudOf = (fetch: ReturnType<typeof answering>) => createCloud({ server: SERVER, fetch: fetch as unknown as typeof globalThis.fetch })
+const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status })
+
+describe('what leaves the page', () => {
+  it('goes to one server only, without cookies, and never after a redirect', async () => {
+    const fetch = answering(json({ profiles: [] }))
+    await cloudOf(fetch).profiles(who)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${SERVER}/v1/profiles`, expect.objectContaining({ method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', headers: { Authorization: 'Bearer secret-token' } }))
+  })
+
+  it.each([
+    ['another device', (cloud: ReturnType<typeof cloudOf>) => cloud.leave({ token: 'x', device: 'x/../../profiles' })], ['another profile', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, `${OTHER}/../../devices`, 0, null)],
+    ['a tag that is not one', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, OTHER, 0, { since: 0, tag: 'x&y=1' })], ['a number that is not one', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, OTHER, 1.5, null)],
+  ])('is not anything else: %s', async (_what, ask) => {
+    const fetch = answering()
+    await expect(ask(cloudOf(fetch))).rejects.toThrow('Nothing like that leaves this page')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks for the pages of one past', async () => {
+    const page = json({ seq: 5, tag: 't', more: false, records: [], claims: [] }), fetch = answering(page.clone(), page.clone(), page.clone()), cloud = cloudOf(fetch)
+    await cloud.changes(who, OTHER, 0, null); await cloud.changes(who, OTHER, 5, { since: 5, tag: 'a' }); await cloud.changes(who, OTHER, 3, { since: 9, tag: 'b' })
+    expect(fetch.mock.calls.map(([address]) => address.split('?')[1])).toEqual(['since=0', 'since=5&tag=a', 'since=3&past=9&tag=b'])
+  })
+})
+
+describe('what comes in', () => {
+  it('is a refusal only if it is said in one word', async () => {
+    const cloud = cloudOf(answering(json({ error: 'signed_out' }, 401), json({ error: 'Sign in to the hotel' }, 401), new Response('<html>', { status: 200 }), json({ error: 'x' }, 200)))
+    await expect(cloud.profiles(who)).rejects.toMatchObject({ name: 'CloudRefusal', code: 'signed_out', status: 401 } satisfies Partial<CloudRefusal>)
+    for (let at = 0; at < 3; at++) await expect(cloud.profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
+  })
+
+  it.each([
+    ['an id that is a path', { id: '../x' }], ['a key that is not base64', { sealedKey: '<b>' }], ['a number that is a text', { seq: '1' }], ['a key id that is not one', { keyId: 'x' }], ['a tag that is an address', { tag: 'a&since=0' }],
+  ])('has the shape it should, or is nothing: %s', async (_what, wrong) => {
+    const profile = { id: OTHER, sealedName: 'AAAA', format: 2, keyVersion: 2, keyId: '0'.repeat(32), seq: 1, tag: 't', sealedKey: 'AAAA', sealedBy: ID }
+    expect(await cloudOf(answering(json({ profiles: [profile] }))).profiles(who)).toEqual([profile])
+    await expect(cloudOf(answering(json({ profiles: [{ ...profile, ...wrong }] }))).profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
+  })
+
+  it('does not say the token when something fails', async () => {
+    const error = await cloudOf(answering(new TypeError('Bearer secret-token is not a header'))).profiles(who).catch((why: unknown) => why as Error)
+    expect(error).toBeInstanceOf(CloudUnreachable)
+    expect(`${(error as Error).message} ${String((error as Error).cause)}`).not.toContain('secret-token')
+  })
+
+  it('is not listened to for ever', async () => {
+    let sent = 0, cancelled = false
+    const endless = new ReadableStream({ pull(controller) { sent++; controller.enqueue(new Uint8Array(1024 * 1024).fill(32)) }, cancel() { cancelled = true } })
+    await expect(cloudOf(answering(new Response(endless))).profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
+    expect([sent < 40, cancelled]).toEqual([true, true])
+  })
+})

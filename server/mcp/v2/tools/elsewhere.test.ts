@@ -220,8 +220,8 @@ describe('the inbox and the overview', () => {
     cloud.view = signedInView({ computers: [], builds })
     expect((await call(client, 'specrails_inbox', { action: 'open', ref: 'inbox:p1:stopped:7' })).envelope.state.hold.reason).toBe(HOLD)
     cloud.view = signedInView({ computers: [], left: [BEA], builds })
-    const LEFT = 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
-    const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
+    const LEFT = 'Tower had it and is not one of the person\'s computers any more: it can only be read until one of them continues it.'
+    const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: it can only be read until one of them continues it.'
     const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It goes on here; what Tower had not published stays there.' }]
     for (const read of [() => call(client, 'specrails_inbox', { action: 'list' }), () => call(client, 'specrails_overview', { action: 'app' })]) {
       const { envelope } = await read(), items = (envelope.data.items ?? envelope.data.needsYou) as Array<Record<string, unknown>>
@@ -236,6 +236,18 @@ describe('the inbox and the overview', () => {
     // Nothing of it is running, wherever it is read.
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'chains' } })).envelope.data.chains[0].state).toMatchObject({ status: 'needs_you', hold: { reason: LEFT_CHAIN } })
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails[0].hold.reason).toBe(LEFT)
+  })
+
+  it('one that left and whose name nobody knows is told without it, never by its id', async () => {
+    const builds = cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, name: '' } }))
+    cloud.view = signedInView({ computers: [], left: [BEA], builds })
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list', lang: 'es' }), items = envelope.data.items as Array<Record<string, any>>
+    expect(items.find(({ ref }) => ref === 'inbox:p1:stopped:7')).toMatchObject({
+      why: 'El ordenador que la tenía ya no es de la persona: solo se puede leer hasta que se siga en uno de los suyos.',
+      choices: [{ id: 'take_over', effect: 'Sigue aquí; lo que otro ordenador no hubiera publicado se queda allí.' }],
+    })
+    expect(items.find(({ ref }) => ref === 'inbox:p1:chain:K1')).toMatchObject({ why: 'El ordenador que tenía toda la cadena K1 ya no es de la persona: solo se puede leer hasta que se siga en uno de los suyos.' })
+    expect(JSON.stringify(envelope)).not.toContain(BEA)
   })
 
   it('what nobody builds any more is one item for each Spec or chain, and it is continued from there', async () => {
@@ -298,7 +310,7 @@ describe('a change that meets another computer', () => {
     cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
     refuse('built-elsewhere', ['Tower'])
     expect((await start()).envelope.error).toMatchObject({
-      code: 'conflict', backendCode: 'built-elsewhere', message: 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.',
+      code: 'conflict', backendCode: 'built-elsewhere', message: 'Tower had it and is not one of the person\'s computers any more: it can only be read until one of them continues it.',
       next: [{ args: { ref: 'spec:shop-api/7', options: { op: 'take_over' } }, why: 'Only if the person wants it here.' }, { args: { options: { op: 'list' } } }],
     })
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'launch_chain', chain: 'K1' } })).envelope.error.message).toContain('Tower had the whole chain K1')
