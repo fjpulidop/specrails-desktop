@@ -9,7 +9,7 @@ import { wrongIn } from '../../../server/modules/cloud-profiles/domain/shapes'
 import { lastActivity } from '../../../server/modules/cloud-profiles/runtime/mission-space'
 import { CloudRefusal, type Past } from '../../../server/modules/cloud-profiles/ports'
 import type { Cloud, Credentials, ListedProfile, Page } from './cloud'
-import type { Cursor, Keep, Position, SealedRecord } from './keep'
+import type { Cursor, Keep, Position, SealedRecord, Waits } from './keep'
 import type { OpenProfile } from './session'
 import { unseal } from './unseal'
 
@@ -34,6 +34,10 @@ export type Reading = 'preparing' | 'first' | 'ready'
 
 /** Computers may take minutes to seal everything again with a new key: it is asked for less and less often. */
 const AGAIN_MS = 10_000, LEAST_OFTEN_MS = 2 * 60_000
+/** With a computer there and nothing sealed in this long, no computer has what is left as the server has it: the rest is read without it. */
+const GIVEN_UP_MS = 3 * 60_000
+/** Sealing again is no news, so what was left is asked for again from time to time, or when the person asks. */
+const LOOK_AGAIN_MS = 60 * 60_000, ASKED_AGAIN_MS = 60_000
 /** How many are opened at a time, so that the page goes on answering. */
 const AT_ONCE = 50
 
@@ -44,7 +48,7 @@ const comesFrom = (later: Writes, earlier: Writes): boolean => Object.entries(ea
 const writesOf = (writes: unknown): Writes => writes !== null && typeof writes === 'object' ? Object.fromEntries(Object.entries(writes).filter((entry): entry is [string, number] => typeof entry[1] === 'number')) : {}
 /** Of what the computers write about whom they trust, only this counts: a key is believed because it was compared here. */
 const removedIn = (name: string, content: Json): string | undefined => (content as { removed?: unknown } | null)?.removed === true ? /^trust\/([0-9a-f-]{36})$/.exec(name)?.[1] : undefined
-const start = (keyId: string): Cursor => ({ keyId, since: 0, past: null, whole: false, turns: {}, aside: [] })
+const start = (keyId: string): Cursor => ({ keyId, since: 0, past: null, whole: false, turns: {}, aside: [], older: {}, olderAt: 0 })
 
 export interface CopyDeps { profile: string; keep: Keep; cloud: Cloud; credentials: () => Credentials; now?: () => number }
 export function createCopy({ profile, keep, cloud, credentials, now = Date.now }: CopyDeps) {
@@ -54,6 +58,7 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
   /** There is no room in the browser, or it lets nothing be written: it is all read again the next time. */
   let onlyHere = false
   let held = new Map<string, Held>()
+  /** When it began to wait here, and when it asks again. */
   let waiting: { since: number; next: number } | null = null
   /** The names of what is not as it was, until somebody asks for them: also what came before the server stopped answering. */
   let news = new Set<string>()
@@ -100,7 +105,11 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
     const kept: SealedRecord = { id, rev, keyVersion, body, changedAt }
     let document: Held
     try { document = await open(by.cipher, kept) }
-    catch (error) { return error instanceof KeyNotHeld ? 'waits' : 'aside' }
+    catch (error) {
+      if (!(error instanceof KeyNotHeld)) return 'aside'
+      // What the computers say of the recovery code is never sealed again: it is not for a phone.
+      return id === await by.cipher.id('trust/recovery') ? 'known' : 'waits'
+    }
     if (!before) return { kept, document }
     // Each one says, sealed in it, what it comes from: the server cannot pass off an old one as the last.
     const says = Object.keys(document.writes).length > 0
@@ -108,28 +117,39 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
     return isOlder ? { moved: { id, there: { rev, changedAt } } } : { kept, document }
   }
 
+  /** Undefined: nothing waits for its key, or a computer is there and does nothing about it, and the rest is read without it. */
+  function waitsFor(sealed: ReadonlyArray<[id: string, seq: number]>, seenAt: number): Waits | undefined {
+    if (!sealed.length || cursor.whole || Object.keys(cursor.older).length) return undefined
+    const which = `${sealed[0]![1]} ${sealed.length}`, before = cursor.waits?.which === which ? cursor.waits : { which, seenAt }
+    if (before.thereAt === undefined) return seenAt > before.seenAt ? { ...before, thereAt: now() } : before
+    return now() - before.thereAt < GIVEN_UP_MS ? before : undefined
+  }
+
   /** One page, and how far the profile is read after it. False: another tab went on meanwhile, and nothing of this one was used. */
-  async function take(page: Page, by: OpenProfile, seen: Set<string>): Promise<boolean> {
-    const back = !!cursor.back, records: SealedRecord[] = [], documents: Held[] = [], moved: Array<{ id: string; there: Position }> = [], aside = new Set(cursor.aside)
-    let waits = Infinity
-    const received = await each(page.records, async record => ({ record, what: await receive(record, by, back) }))
-    for (const { record, what } of received) {
-      seen.add(record.id)
-      if (what === 'waits') waits = Math.min(waits, record.seq)
-      else if (what === 'aside') aside.add(record.id)
-      else {
-        aside.delete(record.id)
-        if (what === 'known') continue
-        if ('moved' in what) moved.push(what.moved)
-        else { records.push(what.kept); documents.push(what.document) }
-      }
+  async function take(page: Page, by: OpenProfile, seen: Set<string>, seenAt: number): Promise<boolean> {
+    const { back } = cursor, records: SealedRecord[] = [], documents: Held[] = [], moved: Array<{ id: string; there: Position }> = [], aside = new Set(cursor.aside), older = { ...cursor.older }, sealed: Array<[string, number]> = []
+    const received = await each(page.records, async record => ({ record, what: await receive(record, by, !!back) }))
+    for (const { record: { id, seq }, what } of received) {
+      seen.add(id); aside.delete(id); delete older[id]
+      if (what === 'waits') sealed.push([id, seq])
+      else if (what === 'aside') aside.add(id)
+      else if (what === 'known') continue
+      else if ('moved' in what) moved.push(what.moved)
+      else { records.push(what.kept); documents.push(what.document) }
     }
-    const isLast = !page.more && waits === Infinity, past: Past = page.more ? page.past! : { since: page.seq, tag: page.tag! }
+    sealed.sort(([, one], [, other]) => one - other)
+    const waits = waitsFor(sealed, seenAt), olderAt = Object.keys(cursor.older).length ? cursor.olderAt : now()
+    if (!waits) Object.assign(older, Object.fromEntries(sealed))
+    const isLast = !page.more && !waits, past: Past = page.more ? page.past! : { since: page.seq, tag: page.tag! }
     if (isLast && back) for (const { id } of held.values()) if (!seen.has(id)) moved.push({ id, there: { rev: 0, changedAt: 0 } })
-    const turns = { ...cursor.turns }
-    for (const { id, device } of page.claims) if (device) turns[id] = device; else delete turns[id]
-    // What waits for its key is asked for again from there: it will have the same place once it is sealed again.
-    const next: Cursor = { keyId: by.keyId, since: waits === Infinity ? page.seq : waits - 1, past, whole: cursor.whole || isLast, ...(back && !isLast ? { back: true as const } : {}), turns, aside: [...aside] }
+    const said = { ...(back ?? cursor.turns) }
+    for (const { id, device } of page.claims) if (device) said[id] = device; else delete said[id]
+    const turns = back && !isLast ? cursor.turns : said
+    const next: Cursor = {
+      // What waits is asked for again from there: it has the same place once it is sealed again.
+      keyId: by.keyId, since: waits ? sealed[0]![1] - 1 : page.seq, past, whole: cursor.whole || isLast,
+      turns, ...(back && !isLast ? { back: said } : {}), aside: [...aside], ...(waits ? { waits } : {}), older, olderAt,
+    }
 
     if (!onlyHere) {
       const made = crypto.randomUUID()
@@ -147,11 +167,11 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
     for (const document of documents) { held.set(document.id, document); news.add(document.name) }
     for (const { id, there } of moved) { const document = held.get(id); if (document) held.set(id, { ...document, there }) }
     cursor = next
-    waiting = waits === Infinity ? null : { since: waiting?.since ?? now(), next: 0 }
+    waiting = waits ? { since: waiting?.since ?? now(), next: 0 } : null
     return true
   }
 
-  async function bring(by: OpenProfile): Promise<void> {
+  async function bring(by: OpenProfile, seenAt: number): Promise<void> {
     let again = false, seen = new Set<string>()
     for (;;) {
       try {
@@ -159,14 +179,14 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
         // The key has just changed: the list of profiles says which one it is now.
         if ((page.keyId ?? null) !== by.keyId) return
         if (page.seq < since || (page.more && page.seq === since)) throw new Error('the feed does not go on')
-        if (!await take(page, by, seen)) { await load(by); return }
-        if (waiting || !page.more) return
+        if (!await take(page, by, seen, seenAt)) { await load(by); return }
+        if (cursor.waits || !page.more) return
       } catch (error) {
         if (!isRewound(error)) throw error
         if (again) throw new Error('it keeps going back', { cause: error })
         again = true; seen = new Set()
         // What was known stays, to be compared with what the server has now.
-        cursor = { ...cursor, since: 0, past: null, back: true, turns: {} }
+        cursor = { ...cursor, since: 0, past: null, back: {}, aside: [], older: {} }
       }
     }
   }
@@ -174,24 +194,27 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
   return {
     profile,
     /**
-     * Brings what there is until now, with what opens it. `hurry`: also when it was going to wait a little more for a key.
+     * Brings what there is until now, with what opens it. `hurry`: also when it was going to wait a little more for a key. `seenAt`:
+     * when the server saw the last of the computers.
      */
-    async look(listed: Pick<ListedProfile, 'seq' | 'tag'>, by: OpenProfile, hurry = false): Promise<void> {
+    async look(listed: Pick<ListedProfile, 'seq' | 'tag'>, by: OpenProfile, { hurry = false, seenAt = 0 }: { hurry?: boolean; seenAt?: number } = {}): Promise<void> {
       const isNew = opened?.keyId !== by.keyId
       if (isNew) waiting = null
-      if (isNew || (!onlyHere && await keep.mark(profile).catch(() => undefined) !== (mark ?? undefined))) await load(by)
+      // A browser that does not answer has not another copy: what is in the memory is as good as it was.
+      if (isNew || (!onlyHere && await keep.mark(profile).catch(() => mark ?? undefined) !== (mark ?? undefined))) await load(by)
       opened = by
       if (waiting && !hurry && now() < waiting.next) return
-      const isLast = cursor.whole && !cursor.back && cursor.past?.since === cursor.since
-      if (!isLast || listed.seq !== cursor.since || listed.tag !== cursor.past?.tag) await bring(by)
+      const isLast = cursor.whole && !cursor.back && cursor.past?.since === cursor.since, left = Object.values(cursor.older)
+      if (isLast && left.length && now() - cursor.olderAt >= (hurry ? ASKED_AGAIN_MS : LOOK_AGAIN_MS)) cursor = { ...cursor, since: Math.min(...left) - 1, olderAt: now() }
+      if (!isLast || listed.seq !== cursor.since || listed.tag !== cursor.past?.tag) await bring(by, seenAt)
       if (waiting) waiting.next = now() + Math.min(LEAST_OFTEN_MS, Math.max(AGAIN_MS, now() - waiting.since))
     },
     /** The names of the documents that are not as they were the last time somebody asked. */
     changed(): Set<string> { const names = news; news = new Set(); return names },
     /** `preparing`: a computer is still sealing its records with the new key. */
-    reading: (): Reading => cursor.whole ? 'ready' : waiting ? 'preparing' : 'first',
+    reading: (): Reading => cursor.whole ? 'ready' : cursor.waits ? 'preparing' : 'first',
     /** How many things of it cannot be read. */
-    unreadable: (): number => cursor.aside.length + [...held.values()].filter(({ wrong }) => wrong).length,
+    unreadable: (): number => cursor.aside.length + Object.keys(cursor.older).length + [...held.values()].filter(({ wrong }) => wrong).length,
     /** What there is, by its name. */
     documents: (): Held[] => [...held.values()].filter(({ content }) => content !== null),
     /** The computers that the others took out of the account. */

@@ -16,7 +16,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 - `send(frame)` and `onFrame`: the same frames as with a paired Desktop. `POST /v1/mcp/:tool`, `GET /v1/capabilities`,
   and after each look, what changed (`ticket_updated`, `hub.projects`…), so that the open screens read again.
 - What this source does not know is answered 409 `not_available`, never empty, and is not in the capabilities. An
-  answer that lacks a part says which one in `warnings` (`partial: …`).
+  answer that lacks a part says which one in `warnings` (`partial: …`). The app looks for the ones of `missing` in
+  [door.ts](door.ts) by their words.
 
 `CONTRACT` in [door.ts](door.ts) goes up when an app that knows the previous one would no longer work.
 
@@ -44,12 +45,15 @@ functions as Desktop's route. **To let the person do something**, add its call t
 - The server is only trusted to keep and to hand over. A key is opened only if a computer whose letters were compared **on
   this phone** sealed it. The first key seen of a computer stays. One that left the account, or that the
   profiles say was removed, is not believed again. A profile never goes back to an earlier key.
+- What an earlier key sealed is not opened: a removed computer has that key. The profile is `preparing` while the computers seal
+  everything again. What none of them seals, with one there, is passed over, counted in `warnings` and asked for again every hour:
+  sealing again is no change, so the server does not tell it.
 - The private key cannot be taken out of the browser. The keys of the profiles are only in memory: a page that opens without a
   network knows who it is and shows nothing until it hears the server.
 - At rest there are only sealed records, the token and the public keys. Nothing of an answer goes to `localStorage`, neither here nor in the app.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Nothing made out of a text is run, nothing is brought at run time: it works under a content policy without `unsafe-eval`.
-- Every document passes the same checks of shape as in Desktop, and what is compressed is opened up to a limit.
+- Every document passes the same checks of shape as in Desktop, and what is compressed is opened up to a limit, one at a time.
 
 ## Building it and taking it to Companion
 

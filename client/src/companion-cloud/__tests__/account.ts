@@ -46,6 +46,8 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     phone: (): Phone => phones.at(-1)!,
     /** The server does not answer. */
     down(down = true): void { isDown = down },
+    /** The computers go on asking it for what is new. */
+    seen(at: number): void { for (const computer of computers.values()) if (computer.state === 'approved') computer.seenAt = at },
     /** Another thing instead of what it would answer. */
     lie(lying: ((path: string, answer: unknown) => unknown) | null): void { answering = lying },
 
@@ -63,15 +65,20 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
       const { id, publicKey } = world.phone()
       profile.envelopes.set(id, { sealedBy: by, sealedKey: base64(await sealProfileKeys(profile.keys, computers.get(by)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'phone' }, profile.id)) })
     },
-    /** As when a computer is removed: a new key, and nothing sealed with it yet. Answers how to seal everything again. */
-    async newKey(profile: Profile): Promise<() => Promise<void>> {
+    /**
+     * As when a computer is removed: a new key, and nothing sealed with it yet. Answers how to seal it again, all `but` these: what no
+     * computer has as it is there stays under the earlier key. It is no change of the record, so nothing else of it moves.
+     */
+    async newKey(profile: Profile): Promise<(but?: string[]) => Promise<void>> {
       const old = await profileCipher(profile.id, profile.keys)
       profile.keys = nextKeys(profile.keys, profile.keys.version + 1); profile.envelopes.clear()
       const next = await profileCipher(profile.id, profile.keys)
-      return async () => {
+      return async (but = []) => {
+        const left = await Promise.all(but.map(name => next.id(name)))
         for (const [id, record] of profile.records) {
-          const plain = await old.open(id, record.rev, bytes(record.body), record.keyVersion), rev = record.rev + 1
-          profile.records.set(id, { ...record, rev, seq: advance(profile), keyVersion: profile.keys.version, body: base64(await next.seal(id, rev, plain)), changedAt: ++clock })
+          if (record.keyVersion === profile.keys.version || left.includes(id)) continue
+          const plain = await old.open(id, record.rev, bytes(record.body), record.keyVersion)
+          profile.records.set(id, { ...record, keyVersion: profile.keys.version, body: base64(await next.seal(id, record.rev, plain)) })
         }
       }
     },

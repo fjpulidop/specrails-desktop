@@ -19,8 +19,8 @@ function compare(a: Key, b: Key): number {
 const failure = (name: string): Error => Object.assign(new Error(name), { name })
 
 export function createIndexedDb() {
-  const stores = new Map<string, Store>(), open = new Set<{ onversionchange: (() => void) | null }>()
-  let version = 0, last: Promise<unknown> = Promise.resolve(), noRoom = false
+  const stores = new Map<string, Store>(), open = new Set<{ onversionchange: (() => void) | null; lose: () => void }>()
+  let version = 0, last: Promise<unknown> = Promise.resolve(), noRoom = false, silent = ''
   ;(globalThis as { IDBKeyRange?: unknown }).IDBKeyRange = Range
 
   function transactionOver(names: string[], mode: IDBTransactionMode) {
@@ -40,6 +40,7 @@ export function createIndexedDb() {
           const request = { result: undefined as T | undefined, error: null as Error | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null }
           const give = (why: Error): void => { request.error = why; request.onerror?.() }
           waiting.push({ give, answer: () => {
+            if (name === silent) { give(failure('UnknownError')); if (!over) transaction.abort(failure('UnknownError')); return }
             try { request.result = work(store.rows) } catch (error) { give(error as Error); if (!over) transaction.abort(error as Error); return }
             request.onsuccess?.()
           } })
@@ -92,6 +93,7 @@ export function createIndexedDb() {
         createObjectStore: (name: string, { keyPath = null }: { keyPath?: Store['keyPath'] } = {}) => { stores.set(name, { keyPath, rows: new Map() }) },
         transaction: (names: string[], mode: IDBTransactionMode) => { if (closed) throw failure('InvalidStateError'); return transactionOver(names, mode) },
         close: () => { closed = true; open.delete(db) },
+        lose: () => { closed = true; open.delete(db) },
       }
       setImmediate(() => {
         if (wanted < version) { request.error = failure('VersionError'); request.onerror?.(); return }
@@ -110,5 +112,9 @@ export function createIndexedDb() {
     /** Everything that is written, as it is. */
     rows: (name: string): unknown[] => [...stores.get(name)?.rows.values() ?? []].map(({ value }) => value),
     noMoreRoom(): void { noRoom = true },
+    /** Nothing of this store can be read or written. */
+    silent(name: string): void { silent = name },
+    /** The browser lets go of every connection by itself, as when the page has been in the background for a while. */
+    lose(): void { for (const db of [...open]) db.lose() },
   }
 }

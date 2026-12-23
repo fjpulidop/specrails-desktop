@@ -12,8 +12,14 @@ export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-/** Stops at `longest`, whatever is left: what is compressed says nothing of how long it is. */
-export async function unzipped(zipped: Uint8Array<ArrayBuffer>, longest = LONGEST): Promise<string> {
+let last: Promise<void> = Promise.resolve()
+/** Stops at `longest`, whatever is left: what is compressed says nothing of how long it is. One at a time: a phone has no room for many of the longest. */
+export function unzipped(zipped: Uint8Array<ArrayBuffer>, longest = LONGEST): Promise<string> {
+  const text = last.then(() => unzip(zipped, longest))
+  last = text.then(() => undefined, () => undefined)
+  return text
+}
+async function unzip(zipped: Uint8Array<ArrayBuffer>, longest: number): Promise<string> {
   const reader = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), decoder = new TextDecoder()
   let text = ''
   for (let length = 0; ;) {

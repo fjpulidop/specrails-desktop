@@ -205,7 +205,7 @@ describe('whom the phone believes', () => {
     account.computers.get(STUDIO)!.state = 'revoked'
     now += 61_000
     await phone.door.refresh()
-    expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', approvers: [{ id: LAPTOP, confirmed: false, letters: await account.entering(LAPTOP) }] })
+    expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', profiles: [], approvers: [{ id: LAPTOP, confirmed: false, letters: await account.entering(LAPTOP) }] })
   })
 
   it('does not take another phone for a computer', async () => {

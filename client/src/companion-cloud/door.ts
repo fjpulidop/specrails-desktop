@@ -82,6 +82,9 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */
   let told = { ids: new Set<string>(), projects: '[]', computers: '[]' }
+  /** Who this phone was when all of this was read. In another tab it may have left, and entered as somebody else. */
+  let owner: string | undefined
+  const isOwner = (): boolean => session.identity()?.device === owner
 
   const isReady = ({ opens, copy }: OneProfile): boolean => opens && copy.reading() === 'ready'
   const readingOf = ({ opens, copy }: OneProfile): Reading => opens ? copy.reading() : 'preparing'
@@ -90,6 +93,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     const each = [...profiles.values()].map(readingOf)
     return !each.length || each.includes('ready') ? 'ready' : each.includes('first') ? 'first' : 'preparing'
   }
+  /** The app recognises them by their words: `still being prepared`, `brought up to date`, `cannot be read`. */
   function missing(): string[] {
     const all = [...profiles.values()], waits = all.filter(profile => !isReady(profile)).length, broken = all.filter(({ failed }) => failed).length, unreadable = all.reduce((sum, { copy }) => sum + copy.unreadable(), 0)
     return [
@@ -108,7 +112,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()])
     return {
       session: !own ? 'out' : session.isIn() ? 'in' : 'waiting', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers, computers,
-      reading: reading(), profiles: [...profiles].flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
+      reading: reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
       syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}),
     }
   }
@@ -146,7 +150,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
 
   async function read(hurry: boolean): Promise<void> {
     const there = await cloud.profiles(session.credentials()), ids = new Set(there.map(({ id }) => id)), kept = await keep.copies().catch(() => [])
-    if (!session.isIn()) return
+    if (!session.isIn() || !isOwner()) return
     listed = true; isNewer = there.some(({ format }) => format > NEWEST_FORMAT)
     for (const id of new Set([...profiles.keys(), ...kept])) if (!ids.has(id)) { profiles.delete(id); await keep.drop(id).catch(() => undefined) }
     for (const profile of there) {
@@ -158,7 +162,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
         if (by) {
           one.name = await by.cipher.openName(bytesOf(sealedName))
           if (one.copy.reading() !== 'ready') await publish()
-          await one.copy.look(profile, by, hurry)
+          await one.copy.look(profile, by, { hurry, seenAt: Math.max(0, ...session.known().map(({ lastSeenAt }) => Date.parse(lastSeenAt))) })
           // It may be the one that gave this very key.
           if (await session.removed(one.copy.removed())) one.opens = !!await session.opens(profile)
         }
@@ -173,25 +177,21 @@ export async function openDoor(options: Options, { factory, fetch, around = this
         const changed = one.copy.changed()
         if (changed.size && profiles.get(id) === one) show(changed)
       }
-      if (!session.isIn()) return
+      if (!session.isIn() || !isOwner()) return
       await publish()
     }
     show(new Set())
   }
   async function look(hurry: boolean): Promise<void> {
-    let who = session.identity()?.device
     try {
       await session.load()
-      who = session.identity()?.device
-      // It never was, or it was signed out in another tab.
-      if (!who) forgetAll()
-      else {
-        if (await session.meetServer()) await read(hurry)
-        if (session.identity()?.device === who) { syncedAt = new Date(now()).toISOString(); offline = false }
-      }
+      if (!isOwner()) { forgetAll(); owner = session.identity()?.device }
+      if (!owner) return
+      if (await session.meetServer()) await read(hurry)
+      if (isOwner()) { syncedAt = new Date(now()).toISOString(); offline = false }
     } catch (error) {
       const code = refusalOf(error)
-      if (closed || session.identity()?.device !== who) return
+      if (closed || !isOwner()) return
       if (code === 'signed_out' || code === 'not_invited') await leave(code).catch(reason => console.error('[cloud] this browser does not let go of what it had:', reason))
       else if (code === 'device_pending') session.isOut()
       else { offline = true; console.warn('[cloud] not up to date:', (error as Error).message) }
@@ -202,13 +202,15 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
   async function answer(method: unknown, path: unknown, body: unknown): Promise<Reply> {
-    const asked = `${String(method).slice(0, 10)} ${String(path).split('?')[0]!.slice(0, 200)}`
+    const asked = `${String(method).slice(0, 10)} ${String(path).split('?')[0]!.slice(0, 200)}`, who = session.identity()?.device
     // Until everything there is has been read once, what is not there yet would pass for something that is not.
     if (reading() !== 'ready') return notAvailable(asked)
     if (asked === 'GET /v1/capabilities') return { status: 200, json: answers.capabilities() }
     const tool = /^POST \/v1\/mcp\/(specrails_[a-z_]{1,40})$/.exec(asked)?.[1]
     // The images of a mission do not travel either.
-    return tool ? answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
+    const reply = tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
+    // It left meanwhile: nothing more is said of what was here.
+    return session.identity()?.device === who ? reply : notAvailable(asked)
   }
   async function receive({ type, id, method, path, body, t }: Record<string, unknown>): Promise<void> {
     if (type === 'ping') return tell('onFrame', JSON.stringify({ type: 'pong', ...(typeof t === 'number' ? { t } : {}) }))

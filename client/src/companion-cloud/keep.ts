@@ -57,12 +57,19 @@ export interface Cursor {
   past: Past | null
   /** It has been read whole at least once. */
   whole: boolean
-  /** The server went back to a copy, and everything is being read again. */
-  back?: true
   turns: Turns
+  /** The server went back to a copy, and everything is being read again: whose turn it is as it says it now, until it is all read. */
+  back?: Turns
   /** The records that came and do not open, by id. */
   aside: string[]
+  /** Still sealed with an earlier key: a computer may be sealing them again, and nothing goes on without them. */
+  waits?: Waits
+  /** The ones it went on without: where each one is in the profile, and when they were last asked for. */
+  older: Record<string, number>
+  olderAt: number
 }
+/** `which`: the same as long as nothing is sealed. `seenAt`: when the last computer had been seen as this began. `thereAt`: since when one is there. */
+export interface Waits { which: string; seenAt: number; thereAt?: number }
 export interface Copy { mark: string; cursor: Cursor; records: SealedRecord[] }
 
 const asked = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
@@ -72,22 +79,41 @@ const asked = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, r
 
 /** `onNewer`: a newer version of this page took its place in another tab, and this one can keep nothing more. */
 export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => void = () => undefined) {
-  const opening = factory.open(NAME, VERSION)
-  opening.onupgradeneeded = () => {
-    const { result } = opening
-    result.createObjectStore('own')
-    result.createObjectStore('attempts', { keyPath: 'state' })
-    result.createObjectStore('copies')
-    result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+  /** This page keeps nothing more: it was closed, or a newer version took its place. */
+  let isOver = false
+  async function connect(): Promise<IDBDatabase> {
+    const opening = factory.open(NAME, VERSION)
+    opening.onupgradeneeded = () => {
+      const { result } = opening
+      result.createObjectStore('own')
+      result.createObjectStore('attempts', { keyPath: 'state' })
+      result.createObjectStore('copies')
+      result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+    }
+    const opened = await asked(opening)
+    // It cannot go on while this one holds it.
+    opened.onversionchange = () => { isOver = true; opened.close(); onNewer() }
+    return opened
   }
-  const db = await asked(opening)
-  // It cannot go on while this one holds it.
-  db.onversionchange = () => { db.close(); onNewer() }
+  let db = await connect(), connecting: Promise<void> | null = null
+  /** Browsers let go of it by themselves, as when the page has been in the background for a while. */
+  async function connectAgain(): Promise<void> {
+    try { db = await connect() } catch (error) {
+      if ((error as Error)?.name === 'VersionError') { isOver = true; onNewer() }
+      throw error
+    } finally { connecting = null }
+    if (isOver) db.close()
+  }
 
   type Stores = 'own' | 'attempts' | 'copies' | 'records'
   /** All of it or nothing. What `work` returns is good once everything is written. */
   async function step<T>(stores: Stores[], mode: IDBTransactionMode, work: (store: (name: Stores) => IDBObjectStore) => Promise<T>): Promise<T> {
-    const transaction = db.transaction(stores, mode)
+    let transaction: IDBTransaction
+    try { transaction = db.transaction(stores, mode) } catch (error) {
+      if (isOver || (error as Error)?.name !== 'InvalidStateError') throw error
+      await (connecting ??= connectAgain())
+      transaction = db.transaction(stores, mode)
+    }
     const finished = new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve()
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB'))
@@ -161,7 +187,7 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       await asked(store('copies').delete(profile))
     }),
     copies: (): Promise<string[]> => step(['copies'], 'readonly', async store => (await asked(store('copies').getAllKeys())).map(String)),
-    close: (): void => db.close(),
+    close(): void { isOver = true; db.close() },
   }
 }
 export type Keep = Awaited<ReturnType<typeof openKeep>>

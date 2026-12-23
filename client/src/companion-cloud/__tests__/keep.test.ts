@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openKeep, type Cursor, type Identity, type SealedRecord } from '../keep'
 import { createIndexedDb } from './indexed-db'
 
 const PROFILE = 'work', ME = 'phone-1'
 const identity = (device = ME) => ({ server: 'https://cloud.example', token: 't', device, seen: {}, approvers: [], compared: [], gone: [], versions: {} }) as unknown as Identity
-const cursor = (since: number, keyId = 'k2'): Cursor => ({ keyId, since, past: null, whole: true, turns: {}, aside: [] })
+const cursor = (since: number, keyId = 'k2'): Cursor => ({ keyId, since, past: null, whole: true, turns: {}, aside: [], older: {}, olderAt: 0 })
 const record = (id: string, rev = 1): SealedRecord => ({ id, rev, keyVersion: 2, body: `${id}${rev}`, changedAt: rev })
 async function keepOf() {
   const db = createIndexedDb(), keep = await openKeep(db.factory)
@@ -38,6 +38,17 @@ describe('what stays in the browser', () => {
     const { keep, ids } = await keepOf()
     expect(await keep.save(ME, PROFILE, null, { mark: 'm2', cursor: cursor(1, 'k3') }, [record('a', 3)])).toBe(true)
     expect(await ids()).toEqual(['a3'])
+  })
+
+  it('is there again when the browser lets go of it, once for everything that asks', async () => {
+    const { db, keep, ids } = await keepOf(), opened = vi.spyOn(db.factory, 'open')
+    db.lose()
+    expect(await Promise.all([keep.mark(PROFILE), keep.identity(), ids()])).toMatchObject(['m1', { device: ME }, ['a1', 'b1']])
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(await keep.save(ME, PROFILE, 'm1', { mark: 'm2', cursor: cursor(2) }, [record('c')])).toBe(true)
+    keep.close()
+    await expect(keep.identity()).rejects.toMatchObject({ name: 'InvalidStateError' })
+    expect(opened).toHaveBeenCalledTimes(1)
   })
 
   it('has nothing of whoever was here before', async () => {

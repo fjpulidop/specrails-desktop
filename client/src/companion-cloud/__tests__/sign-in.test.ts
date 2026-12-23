@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { openDoor } from '../door'
 import { openKeep, type Attempt, type Identity } from '../keep'
 import { createAccount, SERVER } from './account'
-import { atlas, LAPTOP, NOW, STUDIO } from './documents'
+import { atlas, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
 import { createIndexedDb } from './indexed-db'
 import { letIn, openPhone, readingPhone, REDIRECT } from './phone'
 
@@ -198,6 +198,25 @@ describe('signing out', () => {
     // Whoever enters after it finds nothing of the one before.
     await letIn(account, other)
     expect(other.state()).toMatchObject({ session: 'in', reading: 'ready' })
+  })
+
+  it('is not answered with what was of whoever left, though it was asked before', async () => {
+    const { phone, account } = await readingPhone(atlas())
+    phone.door.send(JSON.stringify({ type: 'rpc', id: 'late', method: 'POST', path: '/v1/mcp/specrails_missions', body: { action: 'get', ref: `mission:${LOGIN_MISSION}`, options: { view: 'mobile' } } }))
+    await phone.door.signOut()
+    const late = await vi.waitFor(() => { const found = phone.frames.find(({ id }) => id === 'late'); if (!found) throw new Error('no answer'); return found })
+    expect(late).toMatchObject({ status: 409, json: { error: { code: 'not_available' } } })
+    expect(account.phones).toEqual([])
+  })
+
+  it('and in again as somebody else, in another tab, leaves nothing of the one before in this one', async () => {
+    const { phone, account } = await readingPhone(atlas()), other = await openPhone(account, { db: phone.db })
+    await other.door.signOut()
+    await other.door.finishSignIn(account.signedIn(await other.door.beginSignIn()))
+    phone.states.length = 0
+    await phone.door.refresh()
+    expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', profiles: [] })
+    expect(JSON.stringify(phone.states)).not.toContain('Work')
   })
 
   it('goes back to waiting if the server says that it is not in yet', async () => {
