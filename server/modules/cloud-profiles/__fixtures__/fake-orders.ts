@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { CloudRefusal as Refusal } from '../ports'
 
 const HOUR_MS = 3_600_000, DROPPED_AT_ONCE = 20, ORDER_BYTES = 66 * 1024
-export const ORDER_ROOM = { waiting: 10, waitingUrgent: 3, perHour: 120, orders: 300, bytes: 10 * 1024 * 1024, keptMs: 8 * 24 * HOUR_MS, page: 50, pageBytes: 2 * 1024 * 1024 }
+export const ORDER_ROOM = { waiting: 10, waitingUrgent: 3, perHour: 120, urgentPerHour: 60, orders: 300, bytes: 10 * 1024 * 1024, keptMs: 8 * 24 * HOUR_MS, page: 50, pageBytes: 2 * 1024 * 1024 }
 
 export interface FakeOrder { id: string; accountId: string; from: string; to: string; urgent: boolean; digest: string; body: string | null; reply: string | null; state: 'waiting' | 'taken' | 'answered' | 'cancelled'; createdAt: number; expiresAt: number; changedAt: number }
 interface Device { id: string; accountId: string; kind: 'computer' | 'phone'; state: string; mail?: string }
@@ -52,7 +52,7 @@ export function orderRoutes({ data, now, known: ifKnown, parse }: { data: { devi
       const target = data.devices.get(to)
       if (to === own.id || target?.accountId !== own.accountId || target.kind !== 'computer' || target.state !== 'approved') throw new Refusal(404, 'not_found')
       const at = nextTime(own.accountId), sentHere = of(own.accountId).filter(({ from }) => from === own.id)
-      if (sentHere.filter(order => order.to === to && order.state === 'waiting' && order.urgent === urgent && order.expiresAt > at).length >= (urgent ? ORDER_ROOM.waitingUrgent : ORDER_ROOM.waiting) || sentHere.filter(({ createdAt }) => createdAt > at - HOUR_MS).length >= ORDER_ROOM.perHour) throw new Refusal(429, 'too_many_orders')
+      if (sentHere.filter(order => order.to === to && order.state === 'waiting' && order.urgent === urgent && order.expiresAt > at).length >= (urgent ? ORDER_ROOM.waitingUrgent : ORDER_ROOM.waiting) || sentHere.filter(order => order.urgent === urgent && order.createdAt > at - HOUR_MS).length >= (urgent ? ORDER_ROOM.urgentPerHour : ORDER_ROOM.perHour)) throw new Refusal(429, 'too_many_orders')
       makeRoom(own, size(body), at)
       data.orders.set(keyOf(own, id), { id, accountId: own.accountId, from: own.id, to, urgent, digest, body, reply: null, state: 'waiting', createdAt: at, expiresAt: at + expiresInMs, changedAt: at })
       ring(to)
