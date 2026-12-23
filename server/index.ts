@@ -10,12 +10,9 @@ import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
 import { defaultGitRunner } from './worktree-manager'
-import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { buildableRepositoriesOf, buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
+import { buildEnvOf, buildStartDeps } from './project-router-tickets-build'
 import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
-import { specModelCallRecorder } from './spec-model-calls'
-import { projectHomeDir } from './install-config-path'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
@@ -1024,7 +1021,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), repositories: () => buildableRepositoriesOf(context.project), onStateMoved: specStateEffects(context), ownership: ownershipOf(context.project.id) }
+    return buildEnvOf(context, resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), registry.desktopDb, specStateEffects(context))
   }
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,

@@ -12,7 +12,9 @@ import type { ProjectRepository, ProjectRepositoryInput } from '../../../project
 import { hasAdapter } from '../../../providers/registry'
 import { normalizeAgentInstructions } from '../../agent-instructions'
 import { createFileAgentInstructionsStore } from '../../agent-instructions/adapters/file-store'
-import { agentRuntimeConfigPath, loadProjectChecks, saveProjectChecks, validateProjectChecks } from '../../agent-runtime/runtime/agent-runtime-settings'
+import { commandHash, type RunnableCommand } from '../../accepted-commands/domain/command-hash'
+import { WAITING_CHECKS_KEY, type ProjectCommands } from '../../accepted-commands/runtime/project-commands'
+import { agentRuntimeConfigPath, validateProjectChecks, type ProjectChecks } from '../../agent-runtime/runtime/agent-runtime-settings'
 import { readProjectCaps, writeProjectCap, type ProjectCapKey } from '../../execution/adapters/budget-storage'
 import { createProjectSettingsService, type ProjectSettings } from '../../project-settings'
 import { createSqliteProjectSettingsRepository } from '../../project-settings/adapters/sqlite'
@@ -31,6 +33,8 @@ export interface ProjectConfigurationDeps {
   project: () => { slug: string; path: string }
   projectHome: string
   db: DbInstance
+  /** Its checks, and which of them this computer may run. */
+  commands: ProjectCommands
   repositories: () => ProjectRepository[]
   updateRepository: (id: string, patch: Partial<ProjectRepositoryInput>) => void
   /** Settings that say something else now: what the routes do after the same change. */
@@ -147,10 +151,12 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
   const counterpart = <T extends { list: CheckList; at: number }>(command: JsonObject, list: CheckList, at: number, others: readonly T[], of: (other: T) => JsonObject): T | undefined =>
     others.find(other => command.key !== undefined && of(other).key === command.key) ?? others.find(other => sameContent(says(of(other)), says(command)))
       ?? others.find(other => other.list === list && other.at === at && of(other).repositoryId === command.repositoryId && of(other).command === command.command)
-  /** Undefined when the file cannot be read: what it says is not known, which is not that it says nothing. */
-  function checksHere(): Placed[] | undefined {
-    try { const checks = loadProjectChecks(deps.project()); return LISTS.flatMap(list => (checks[list] ?? []).map((command, at) => ({ list, at, command: { ...command }, shared: outgoing({ ...command }) }))) } catch { return undefined }
-  }
+  const placed = (checks: ProjectChecks): Placed[] => LISTS.flatMap(list => (checks[list] ?? []).map((command, at) => ({ list, at, command: { ...command }, shared: outgoing({ ...command }) })))
+  /**
+   * The last ones that anybody wrote, also when they are still to be accepted here: the other computers are told those, or
+   * this one would put its own back everywhere. Undefined when the file cannot be read: what it says is not known, which is not that it says nothing.
+   */
+  function checksHere(): Placed[] | undefined { try { return placed(deps.commands.published()) } catch { return undefined } }
   function readChecks(known: Json | undefined): JsonObject {
     const here = checksHere(), { commands = [], names = [] } = kept()
     if (!here) return part(known, 'checks')
@@ -170,21 +176,26 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
     // No shell reads it: the home of the person is put back here.
     return { ...eachText(command, text => text.startsWith('~/') ? path.join(os.homedir(), text.slice(2)) : text) as JsonObject, repositoryId, ...(Object.keys(env).length ? { env } : {}) }
   }
-  function applyChecks(wanted: JsonObject): string[] {
-    const here = checksHere()
-    if (!here) return []
-    const next: Record<CheckList, Command[]> = { verification: [], setup: [] }, commands: NonNullable<Kept['commands']> = [], names: NonNullable<Kept['names']> = []
+  /** `from`: the computer that wrote them. They are used at once when all of their commands are accepted here, and wait for the person otherwise. */
+  function applyChecks(wanted: JsonObject, from: string | undefined): string[] {
+    // The ones that wait may have values that only this computer knows.
+    if (deps.commands.waiting() && !kept().commands?.length && sameContent(filled(Object.fromEntries(LISTS.map(list => [list, wanted[list] ?? []]))), readChecks(undefined))) return []
+    let here: Placed[]
+    try { here = placed(deps.commands.inUse()) } catch { return [] }
+    const came: Record<string, string> = {}, next: Record<CheckList, Command[]> = { verification: [], setup: [] }, commands: NonNullable<Kept['commands']> = [], names: NonNullable<Kept['names']> = []
     for (const list of LISTS) for (const [at, value] of (Array.isArray(wanted[list]) ? wanted[list] : []).entries()) {
       const before = isObject(value) ? counterpart(value, list, at, here, item => item.shared) : undefined, command = incoming(value, before)
       try { if (!command) refuse(); validateProjectChecks({ ...next, [list]: [...next[list], command] }) } catch { commands.push({ list, at, value }); continue }
       const missing = ((value as JsonObject).env as string[] | undefined ?? []).filter(name => !Object.hasOwn(command!.env ?? {}, name))
       if (missing.length) names.push({ list, at: next[list].length, command: nameless(value as JsonObject), names: missing })
+      came[commandHash(command as unknown as RunnableCommand)] = commandHash(value as unknown as RunnableCommand)
       next[list].push(command!)
     }
-    keep({ commands, names })
-    if (LISTS.every(list => sameContent(next[list] as Json, here.filter(item => item.list === list).map(item => item.command) as Json))) return []
-    saveProjectChecks(deps.project(), { verification: next.verification, ...(next.setup.length ? { setup: next.setup } : {}) })
-    return ['checks']
+    return db.transaction(() => {
+      keep({ commands, names })
+      const checks = { verification: next.verification, ...(next.setup.length ? { setup: next.setup } : {}) } as unknown as ProjectChecks
+      return deps.commands.offer(checks, from === undefined ? undefined : { computer: from }, came) ? ['checks'] : []
+    })()
   }
 
   // ── The documents ────────────────────────────────────────────────────────────────────────
@@ -209,10 +220,10 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
     return { ...content, ...filled({ repositories: { ...set, ...Object.fromEntries(elsewhere.map(([id, said]) => [id, isObject(said) ? { ...said, ...part(set, id) } : said])) }, checks: readChecks(known) }) }
   }
 
-  function write(kind: ConfigurationKind, content: Json): void {
+  function write(kind: ConfigurationKind, content: Json, from?: string): void {
     const { checks, ...wanted } = isObject(content) ? content : {}
     if (kind === 'settings') {
-      const changed = [...applySettings(wanted), ...applyChecks(isObject(checks) ? checks : {})]
+      const changed = [...applySettings(wanted), ...applyChecks(isObject(checks) ? checks : {}, from)]
       if (changed.length) deps.settingsChanged(changed)
     } else if (kind === 'rules') {
       const before = rulesHere() ?? {}, travelled = outgoingText(before)
@@ -254,7 +265,7 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
     /** Changes when any of the documents may have. */
     version(): string {
       const stats = [agentRuntimeConfigPath(deps.project()), rulesFile, instructions.file].map(file => { const stat = fs.statSync(file, { throwIfNoEntry: false }); return stat ? `${stat.mtimeMs}:${stat.size}` : '' })
-      return JSON.stringify([stats, db.prepare("SELECT key, value FROM queue_state WHERE key LIKE 'config.%' OR key = ? ORDER BY key").all(KEPT_KEY), db.prepare('SELECT key, value FROM terminal_settings_override ORDER BY key').all(),
+      return JSON.stringify([stats, db.prepare("SELECT key, value FROM queue_state WHERE key LIKE 'config.%' OR key IN (?, ?) ORDER BY key").all(KEPT_KEY, WAITING_CHECKS_KEY), db.prepare('SELECT key, value FROM terminal_settings_override ORDER BY key').all(),
         deps.repositories().map(repository => [repository.id, describe(repository)])])
     },
   }

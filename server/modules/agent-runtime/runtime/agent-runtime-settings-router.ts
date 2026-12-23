@@ -6,11 +6,14 @@
  */
 import { existsSync } from 'node:fs'
 import type { ProjectRoutesDeps } from '../../../project-router-helpers'
+import { projectHomeDir } from '../../../install-config-path'
 import { getProjectRepositories } from '../../../project-repositories'
+import { commandLine } from '../../accepted-commands/domain/command-line'
+import { CHECK_LISTS, createProjectCommands, variablesShown, type ProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import { gateToVerificationCommand, type ProjectRulesInventory } from '../../project-rules/domain'
 import { readProjectRulesInventory } from '../../project-rules/runtime/rules-store'
 import { findCoreAgentRuntimeEntry } from './agent-runtime-loader'
-import { AgentRuntimeConfigError, agentRuntimeConfigPath, loadProjectChecks, saveProjectChecks, type ProjectChecks } from './agent-runtime-settings'
+import { AgentRuntimeConfigError, agentRuntimeConfigPath, type ProjectChecks } from './agent-runtime-settings'
 import { environmentPlanApplied, mergeEnvironmentPlan, pythonEnvironmentPlan, suggestVerificationCommands, type VerificationSuggestion } from './agent-runtime-verification-suggestions'
 import { corePhase3Capabilities } from './core-capabilities'
 
@@ -37,19 +40,41 @@ function fail(res: { status(code: number): { json(body: unknown): void } }, err:
 }
 
 export function registerAgentRuntimeSettingsRoutes({ router, ctx }: Pick<ProjectRoutesDeps, 'router' | 'ctx'>): void {
+  type Request = Parameters<typeof ctx>[0]
+  const commandsOf = (req: Request): ProjectCommands => { const { db, project } = ctx(req); return createProjectCommands({ db, project: () => project, projectHome: projectHomeDir(project.slug) }) }
+  /** `waiting`: the checks in `config` came from another computer or a phone, and until they are accepted here `inUse` are the ones that run. `commands`: the ones to accept, as they are shown. */
+  function shown(req: Request): object {
+    const commands = commandsOf(req), waiting = commands.waiting()
+    return {
+      configured: existsSync(agentRuntimeConfigPath(ctx(req).project)), config: withSetupList(commands.published()), runtimeAvailable: findCoreAgentRuntimeEntry() !== null,
+      ...(waiting ? { waiting: { id: waiting.id, at: waiting.at, from: waiting.from, inUse: withSetupList(commands.inUse()), commands: commands.waitingChecks().map(({ list, check }) => ({ list, line: commandLine({ ...check, env: variablesShown(check.env ?? {}, waiting.from) }) })) } } : {}),
+    }
+  }
+  const tell = (req: Request): void => { const { broadcast, project } = ctx(req); broadcast({ type: 'project.settings_changed', projectId: project.id, keys: ['checks'], timestamp: new Date().toISOString() }) }
   /** The project's checks. `runtimeAvailable` says whether the paired Core that runs them was found. */
   router.get('/:projectId/agent-runtime/config', (req, res) => {
-    try {
-      const project = ctx(req).project
-      res.json({ configured: existsSync(agentRuntimeConfigPath(project)), config: withSetupList(loadProjectChecks(project)), runtimeAvailable: findCoreAgentRuntimeEntry() !== null })
-    } catch (err) { fail(res, err, 'read') }
+    try { res.json(shown(req)) } catch (err) { fail(res, err, 'read') }
   })
-  /** Saves the checks: only `verification` and `setup` are read from the body, and only they change in the file. */
+  /**
+   * Saves the checks: only `verification` and `setup` are read from the body, and only they change in the file. `only`: the
+   * lists that this writes, when the other one stays as it is. Whoever writes a command here accepts it, but for a phone
+   * (`fromPhone`): what it writes waits.
+   */
   router.put('/:projectId/agent-runtime/config', (req, res) => {
     try {
-      const body = (req.body ?? {}) as { verification?: unknown; setup?: unknown }
-      const saved = saveProjectChecks(ctx(req).project, { verification: body.verification ?? [], ...(body.setup !== undefined ? { setup: body.setup } : {}) })
-      res.json({ configured: true, config: withSetupList(saved), runtimeAvailable: findCoreAgentRuntimeEntry() !== null })
+      const { verification = [], setup, only, fromPhone } = (req.body ?? {}) as { verification?: unknown; setup?: unknown; only?: unknown; fromPhone?: unknown }, commands = commandsOf(req)
+      const lists = CHECK_LISTS.filter(list => !Array.isArray(only) || only.includes(list)), sent = Object.fromEntries(Object.entries({ verification, setup }).filter(([list]) => (lists as string[]).includes(list))) as Partial<ProjectChecks>
+      if (fromPhone === true) { if (commands.offer({ ...commands.published(), ...sent }, { phone: true })) tell(req) }
+      else commands.change(checks => ({ ...checks, ...sent }), checks => lists.flatMap(list => checks[list] ?? []))
+      res.json(shown(req))
+    } catch (err) { fail(res, err, 'write') }
+  })
+  /** The person accepts the checks that wait, as they were shown (`id`): from here on they are the ones that run. */
+  router.post('/:projectId/agent-runtime/config/accept', (req, res) => {
+    try {
+      if (!commandsOf(req).acceptWaiting(String(req.body?.id ?? ''))) { res.status(409).json({ error: 'checks_changed', message: 'These checks are not the ones that wait any more. Look at them again.' }); return }
+      tell(req)
+      res.json(shown(req))
     } catch (err) { fail(res, err, 'write') }
   })
   /** Offline detection of each repository's own checks; never invokes a model.
@@ -78,7 +103,7 @@ export function registerAgentRuntimeSettingsRoutes({ router, ctx }: Pick<Project
   router.get('/:projectId/agent-runtime/environment-plan', (req, res) => {
     try {
       const project = ctx(req).project
-      const checks = loadProjectChecks(project)
+      const checks = commandsOf(req).published()
       res.json({ plans: environmentPlans(project).map(({ repositoryId, name, plan }) => ({ repositoryId, name, ...plan, applied: environmentPlanApplied(checks, plan) })) })
     } catch { res.status(500).json({ error: 'environment_plan_failed', message: 'Could not inspect the project repositories' }) }
   })
@@ -89,7 +114,7 @@ export function registerAgentRuntimeSettingsRoutes({ router, ctx }: Pick<Project
       const repositoryId = typeof req.body?.repositoryId === 'string' ? req.body.repositoryId : ''
       const entry = environmentPlans(project).find((item) => item.repositoryId === repositoryId)
       if (!entry) { res.status(404).json({ error: 'environment_plan_unavailable', message: 'No environment plan applies to this repository' }); return }
-      const saved = saveProjectChecks(project, mergeEnvironmentPlan(loadProjectChecks(project), entry.plan))
+      const saved = commandsOf(req).change(checks => mergeEnvironmentPlan(checks, entry.plan), () => [...entry.plan.setup, ...entry.plan.verification])
       res.json({ applied: true, config: withSetupList(saved) })
     } catch (err) { fail(res, err, 'write') }
   })

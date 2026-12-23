@@ -10,6 +10,7 @@ import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { chainOfConversation, chainViews, launchChainByPerson, loadChain } from './chain-service'
 import { draftPlanOf, presentPlanStep } from './plan-service'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 const intent = (title: string) => ({ title, problem: 'P', outcome: 'O', criteria: [{ text: `${title} is there.` }] })
@@ -19,7 +20,7 @@ const code = (act: () => unknown): string | undefined => { try { act(); return u
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn() } }
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted, verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn() } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 

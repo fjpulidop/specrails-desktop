@@ -9,6 +9,7 @@ import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 let conversations: Record<string, ConversationFacts>
@@ -31,7 +32,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-view-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   conversations = {}
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

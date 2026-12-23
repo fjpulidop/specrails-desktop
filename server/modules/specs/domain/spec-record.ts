@@ -749,15 +749,18 @@ export function followCardMove(record: SpecRecord, status: BoardStatus, now: str
 }
 
 interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
-export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[] }
+export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true }
+/** Why these criteria count as unproven here, whatever another computer saw. */
+export const notAcceptedText = (criteria: readonly string[]): string => `What proves ${criteria.join(', ')} is a command that was written on another computer and is not accepted on this one, so it does not run here. Register a proof of your own, or let the person accept that command when they launch the Spec here.`
 /**
  * What stands between this Spec and a delivery, in the order the gate checks it.
- * `candidateHash` is the content as it is now; `verification` the last result known.
+ * `candidateHash` is the content as it is now; `verification` the last result known; `notAccepted` the criteria whose proof this computer does not run.
  */
-export function deliveryGaps(record: SpecRecord, candidateHash: string | undefined, verification: VerificationStanding | undefined): DeliveryGap[] {
+export function deliveryGaps(record: SpecRecord, candidateHash: string | undefined, verification: VerificationStanding | undefined, notAccepted: readonly string[] = []): DeliveryGap[] {
   const gaps: DeliveryGap[] = []
   const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
   if (unproven.length) gaps.push({ kind: 'proof', refs: unproven, text: `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet.` })
+  if (notAccepted.length) gaps.push({ kind: 'proof', refs: [...notAccepted], text: notAcceptedText(notAccepted), notAccepted: true })
   const pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) gaps.push({ kind: 'amendment', refs: pending, text: `${pending.join(', ')} ${pending.length === 1 ? 'is' : 'are'} waiting for the person's answer.` })
   if (!verification || !candidateHash || verification.candidateHash !== candidateHash) gaps.push({ kind: 'verification', text: 'The current content has not been verified.' })

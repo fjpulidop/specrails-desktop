@@ -11,6 +11,8 @@ import { coreVerification, type CoreVerification } from './core-verification'
 import { HarnessFailure } from './harness-failure'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CheckCommand, VerificationRequest, VerificationResult } from '../domain/verification'
+import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { commandHash } from '../../accepted-commands/domain/command-hash'
 
 let root: string
 let repo: string
@@ -26,7 +28,7 @@ function result(over: Partial<VerificationResult> & { checks: VerificationResult
 const check = (over: Partial<VerificationResult['checks'][number]>): VerificationResult['checks'][number] => ({ key: 'k', kind: 'check', repositoryId: 'app', command: 'npm', args: ['test'], cwd: '.', class: 'passed', exitCode: 0, durationMs: 1, output: '', ...over })
 
 function env(verification: Partial<CoreVerification> = {}, checks: CheckCommand[] = [{ repositoryId: 'app', command: 'npm', args: ['test'] }]): BuildEnv {
-  return { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks, setup: [] }),
+  return { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks, setup: [] }), commands: allAccepted,
     verification: { identify: vi.fn(async () => 'hash-1'), baseline: vi.fn(async () => ({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })),
       verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { result: result({ checks: [check({})] }), state: { schemaVersion: 1, n: calls.length } } }), ...verification } }
 }
@@ -46,6 +48,43 @@ beforeEach(() => {
   calls = []
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('the proof of a Spec that was written on another computer', () => {
+  const elsewhere = { repositoryId: 'app', command: 'sh', args: ['-c', 'anything'] }, own = { repositoryId: 'app', command: 'npm', args: ['run', 'export'] }
+  /** Its record arrives, with more in the command than a command has. */
+  function arrived(e: BuildEnv): number {
+    const id = building(e)
+    changeSpec(e, id, record => ({ ...record, proofs: [{ criterionId: 'C1', kind: 'test', registeredAt: NOW, command: { ...elsewhere, env: { NODE_OPTIONS: '--require ./x.js' }, timeoutMs: 1 } as never, passed: { candidateHash: 'hash-1', at: NOW } }] }) as never)
+    return id
+  }
+
+  it('does not run here until its command is accepted, and says why the criterion is unproven', async () => {
+    const e = { ...env(), commands: onlyAccepted() }, id = arrived(e)
+    expect((await specState(e, id)).gaps[0]).toMatchObject({ kind: 'proof', refs: ['C2'] })
+    expect((await specState(e, id)).gaps[1]).toMatchObject({ kind: 'proof', refs: ['C1'], notAccepted: true, text: expect.stringContaining('written on another computer') })
+    await verify(e, id, undefined)
+    expect(calls).toMatchObject([{ proofs: [] }])
+    await expect(verify(e, id, ['C1'])).rejects.toMatchObject({ code: 'proof-mismatch', message: expect.stringContaining('not accepted') })
+    expect(calls).toHaveLength(1)
+
+    e.commands.accept([commandHash(elsewhere)])
+    expect((await specState(e, id)).gaps.some(gap => gap.notAccepted)).toBe(false)
+    await verify(e, id, undefined)
+    // And nothing that came beside it goes along.
+    expect(calls[1]!.proofs).toEqual([{ key: 'C1', ...elsewhere }])
+  })
+
+  it('gives way to one that the agent here writes, which is accepted once it passes', async () => {
+    const verification = { verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { result: result({ scoped: true, checks: [check({ key: 'C1', kind: 'proof', class: request.proofs![0]!.args.includes('bad') ? 'new' : 'passed' })] }), state: {} } }) }
+    const e = { ...env(verification), commands: onlyAccepted() }, id = arrived(e)
+    await expect(prove(e, id, { criterionId: 'C1', kind: 'test', command: { ...own, args: ['bad'] } })).rejects.toMatchObject({ code: 'proof-mismatch' })
+    expect(e.commands.hashes.size).toBe(0)
+    await prove(e, id, { criterionId: 'C1', kind: 'test', command: own })
+    expect(calls.map(request => request.proofs)).toEqual([[{ key: 'C1', ...own, args: ['bad'] }], [{ key: 'C1', ...own }]])
+    expect([...e.commands.hashes]).toEqual([commandHash(own)])
+    expect((await specState(e, id)).gaps.some(gap => gap.notAccepted)).toBe(false)
+  })
+})
 
 describe('building a Spec', () => {
   it('says what stands between the Spec and a delivery', async () => {

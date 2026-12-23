@@ -1,4 +1,25 @@
 {
+  "accepted-commands": {
+    "publicEntries": [
+      "domain/command-hash.ts",
+      "domain/command-line.ts",
+      "runtime/project-commands.ts"
+    ],
+    "dependencies": {
+      "domain/command-hash.ts": [
+        "crypto"
+      ],
+      "domain/command-line.ts": [],
+      "runtime/project-commands.ts": [
+        "../../../db/types",
+        "../../agent-runtime/runtime/agent-runtime-settings",
+        "../../specs/runtime/spec-record-store",
+        "../domain/command-hash",
+        "crypto",
+        "util"
+      ]
+    }
+  },
   "accounting": {
     "publicEntries": [
       "domain/spend-sum.ts",
@@ -244,8 +265,11 @@
         "node:path"
       ],
       "runtime/agent-runtime-settings-router.ts": [
+        "../../../install-config-path",
         "../../../project-repositories",
         "../../../project-router-helpers",
+        "../../accepted-commands/domain/command-line",
+        "../../accepted-commands/runtime/project-commands",
         "../../project-rules/domain",
         "../../project-rules/runtime/rules-store",
         "./agent-runtime-loader",
@@ -637,6 +661,8 @@
         "../../../db",
         "../../../project-repositories",
         "../../../providers/registry",
+        "../../accepted-commands/domain/command-hash",
+        "../../accepted-commands/runtime/project-commands",
         "../../agent-instructions",
         "../../agent-instructions/adapters/file-store",
         "../../agent-runtime/runtime/agent-runtime-settings",
@@ -660,6 +686,8 @@
         "../../../jira/jira-db",
         "../../../jira/types",
         "../../../project-repositories",
+        "../../accepted-commands/domain/command-hash",
+        "../../accepted-commands/runtime/project-commands",
         "../../harness/runtime/build-service",
         "../../harness/runtime/chain-service",
         "../../harness/runtime/rail-supervisor",
@@ -1222,6 +1250,7 @@
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
+      "runtime/launch-commands.ts",
       "runtime/ownership-handover.ts",
       "runtime/plan-auto-check-service.ts",
       "runtime/plan-service.ts",
@@ -1262,6 +1291,8 @@
         "./intent-service"
       ],
       "runtime/build-service.ts": [
+        "../../accepted-commands/domain/command-hash",
+        "../../accepted-commands/runtime/project-commands",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
@@ -1365,6 +1396,15 @@
         "./harness-failure",
         "./pure-model",
         "crypto"
+      ],
+      "runtime/launch-commands.ts": [
+        "../../accepted-commands/domain/command-hash",
+        "../../accepted-commands/domain/command-line",
+        "../../accepted-commands/runtime/project-commands",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./chain-service"
       ],
       "runtime/ownership-handover.ts": [
         "../../specs/domain/spec-chain",

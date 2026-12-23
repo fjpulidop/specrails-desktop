@@ -196,6 +196,8 @@ export function createDocuments(deps: DocumentsDeps) {
     return undefined
   }
 
+  /** The name of the other computer that wrote last. Each one says it of itself, sealed with the content: who the server says that brought it is not proof of anything. */
+  const lastWriter = (writes: Writes): string => { const [last] = Object.entries(writes).filter(([computer]) => !deps.isOurs(computer)).sort(([, a], [, b]) => b - a); return last ? deps.computerName(last[0]) : '' }
   /** What is here stands whole, and what the cloud has different is told. */
   function takeMine(kind: DocumentKind, mine: Json, theirs: Json): MergeResult {
     const { conflicts } = takeTheirs(kind, mine, theirs, mine)
@@ -205,7 +207,7 @@ export function createDocuments(deps: DocumentsDeps) {
    * Makes the files have a document. `ground`: what both had in common before it came. `diverged`: the server went back to a
    * copy and another computer wrote this on top of it, so nothing is in common, and every difference is told. False: it waits.
    */
-  function put(source: ProjectFiles, project: OpenProject, document: { name: string; recordId: string; content: Json }, ground: Json | undefined, coming: readonly Coming[], diverged: boolean): boolean {
+  function put(source: ProjectFiles, project: OpenProject, document: Pick<StoredDocument, 'name' | 'recordId' | 'content' | 'writes'>, ground: Json | undefined, coming: readonly Coming[], diverged: boolean): boolean {
     const { name, content } = document, { local, kind } = parseDocumentName(name)!, item = itemOf(local)
     let mine = source.readOne(local, known(project))
     // A deletion written in another past says that the number was left there, not that this one was seen and deleted. What is under way goes on as it is, below.
@@ -229,10 +231,10 @@ export function createDocuments(deps: DocumentsDeps) {
           : (elsewhere ? takeTheirs : mergeDocument)(kind, ground, alike, content)
     if (merged.conflicts.length) store.saveConflicts(project.projectId, local, merged.conflicts, at())
     if (merged.replaced) deps.notice({ code: 'settings', at: at(), projectId: project.projectId, kind, names: merged.replaced })
-    if (!sameContent(merged.content, orNull(alike)) || (own === undefined && content === null)) source.write(local, merged.content)
+    if (!sameContent(merged.content, orNull(alike)) || (own === undefined && content === null)) source.write(local, merged.content, lastWriter(document.writes))
     return true
   }
-  function apply(project: OpenProject, document: { name: string; recordId: string; content: Json }, ground: Json | undefined, coming: readonly Coming[], diverged = false): boolean {
+  function apply(project: OpenProject, document: Pick<StoredDocument, 'name' | 'recordId' | 'content' | 'writes'>, ground: Json | undefined, coming: readonly Coming[], diverged = false): boolean {
     return within(project, source => {
       try { return put(source, project, document, ground, coming, diverged) }
       catch (error) { trouble(project.profileId).set(document.name, { code: 'local', detail: `${labelOf(document.name)}: ${messageOf(error)}` }); return false }

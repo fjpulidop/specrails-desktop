@@ -12,6 +12,7 @@ import { createBuildTurnContext } from './build-turns'
 import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 const context = (prepareTurn?: () => void) => createBuildTurnContext({ conversationProject: id => id.startsWith('conv') ? 'p1' : null, envFor: id => id === 'p1' ? env : null, ...(prepareTurn ? { prepareTurn } : {}) })
@@ -27,7 +28,7 @@ function spec(conversationId: string, mode?: SpecMode, repositories = 1): number
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'build-turns-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn() } }
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted, verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn() } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 

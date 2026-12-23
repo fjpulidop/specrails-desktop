@@ -2,7 +2,7 @@ import { deliveryGaps, nextReview, pendingAmendments, undeliveredChanges, type S
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { chainViews } from '../../harness/runtime/chain-service'
-import type { BuildEnv } from '../../harness/runtime/build-service'
+import { proofsNotAccepted, type BuildEnv } from '../../harness/runtime/build-service'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { readStoredVerification } from '../../harness/runtime/spec-workspace'
 import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../domain'
@@ -47,7 +47,7 @@ function deliveryWaiting(handle: SpecInboxHandle, record: SpecRecord): InboxItem
   const standing = readStoredVerification(handle.env.projectHome, record.id).standing
   if (!standing) return null
   if (redelivery && !undeliveredChanges(record, standing.candidateHash)) return null
-  const gaps = deliveryGaps(record, standing.candidateHash, standing)
+  const gaps = deliveryGaps(record, standing.candidateHash, standing, proofsNotAccepted(handle.env, record))
   if (gaps.length === 0) return { waits: 'word' }
   if (nextReview(record) === 'exhausted' && gaps.every(gap => gap.kind === 'findings')) return { waits: 'findings', findings: gaps.flatMap(gap => gap.refs ?? []) }
   return null

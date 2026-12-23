@@ -9,6 +9,7 @@ import { createChain } from './chain-service'
 import { CHECKOUT_GRACE_MS, releaseFinishedCheckouts, releasableSpecs, type CheckoutReleasePorts } from './checkout-release'
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 const DAY = CHECKOUT_GRACE_MS
@@ -40,7 +41,7 @@ function ports(over: Partial<CheckoutReleasePorts> = {}, after = DAY + 60_000): 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'checkout-release-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn() } } as unknown as BuildEnv
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

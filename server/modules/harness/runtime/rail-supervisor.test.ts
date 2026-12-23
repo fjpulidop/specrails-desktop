@@ -11,6 +11,7 @@ import { presentIntent } from './intent-service'
 import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, writeRailState, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv, content: string, clock: number
 let talks: Array<{ kind: 'say' | 'note' | 'interrupt'; to: string; text?: string; key?: string }>
@@ -43,7 +44,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-supervisor-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set(); closedUrls = new Set(); deliveringNow = new Set(); unattended = {}
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => content) } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

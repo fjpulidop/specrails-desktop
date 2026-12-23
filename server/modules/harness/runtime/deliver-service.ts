@@ -10,12 +10,12 @@
  *
  * "Done" is this gate letting the work through, never the agent saying so.
  */
-import { SpecRecordError, activeCriteria, markDelivered, nextReview, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { VerificationResult } from '../domain/verification'
-import { verify, type BuildEnv, type RunOptions } from './build-service'
+import { proofsNotAccepted, verify, type BuildEnv, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, type SpecWorkspace } from './spec-workspace'
@@ -85,6 +85,8 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
 
   const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
   if (unproven.length) return refused('proofs', `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet. Say how each is shown to be met.`, { refs: unproven })
+  const elsewhere = proofsNotAccepted(env, record)
+  if (elsewhere.length) return refused('proofs', notAcceptedText(elsewhere), { refs: elsewhere })
 
   options.onProgress?.('Verifying the content as it is.')
   const verified = await verify(env, id, undefined, options)

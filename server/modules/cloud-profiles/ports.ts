@@ -134,8 +134,11 @@ export interface ProjectFiles {
   /**
    * Makes the local files be this content (`null`: deletes it), keeping what never travels, and tells the open windows.
    * A number that was used, even by something deleted, is never given again. `meta` only says which repository is which.
+   * `from`: the name of the computer that wrote it. A command that is not accepted here is written, and does not run (`accepted-commands`).
    */
-  write(local: LocalName, content: Json): void
+  write(local: LocalName, content: Json, from?: string): void
+  /** The person opens the project here with what these documents say: the commands in them are accepted with it. */
+  acceptCommands(contents: ReadonlyMap<LocalName, Json>): void
   /** A Spec or a chain that is not under way gets another name everywhere. False when it cannot. */
   rename(from: LocalName, to: LocalName): boolean
   /** Whether `rename` would do it: nothing is changed. */

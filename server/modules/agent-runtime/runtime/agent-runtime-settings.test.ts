@@ -4,6 +4,9 @@ import request from 'supertest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { initDb, type DbInstance } from '../../../db'
+import { projectHomeDir } from '../../../install-config-path'
+import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import { registerAgentRuntimeSettingsRoutes } from './agent-runtime-settings-router'
 import { agentRuntimeConfigPath, loadProjectChecks, loadRuntimeProviders, runnableProjectChecks, saveProjectChecks, saveRuntimeProviders, validateProjectChecks, type ProjectChecks } from './agent-runtime-settings'
 
@@ -17,6 +20,8 @@ vi.mock('../../../workspace-resolution', () => ({ resolveProjectExecution: (proj
 
 let directory: string
 let app: express.Express
+let db: DbInstance
+const broadcast = vi.fn()
 const project = () => ({ id: 'example', path: directory, slug: 'example', provider: 'kimi' })
 const checks = (): ProjectChecks => ({ verification: [{ repositoryId: 'primary-example', command: 'npm', args: ['test'] }] })
 const url = '/api/projects/example/agent-runtime/config'
@@ -38,9 +43,9 @@ beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-settings-'))
   vi.spyOn(os, 'homedir').mockImplementation(() => path.join(directory, 'home'))
   vi.stubEnv('SPECRAILS_REGISTRY_HOME', path.join(directory, 'home'))
-  app = express(); app.use(express.json())
+  app = express(); app.use(express.json()); db = initDb(':memory:')
   const router = express.Router()
-  registerAgentRuntimeSettingsRoutes({ router, ctx: () => ({ project: project() }) as never })
+  registerAgentRuntimeSettingsRoutes({ router, ctx: () => ({ project: project(), db, broadcast }) as never })
   app.use('/api/projects', router)
 })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); fs.rmSync(directory, { recursive: true, force: true }) })
@@ -203,6 +208,44 @@ describe('the checks of a project', () => {
     expect(input.verification[0].args).toEqual(['test'])
     expect(validateProjectChecks({})).toEqual({ verification: [] })
     for (const value of [null, [], 'npm test']) expect(() => validateProjectChecks(value)).toThrow('Invalid checks')
+  })
+})
+
+describe('checks written on another computer or a phone', () => {
+  const run = (...args: string[]) => ({ repositoryId: 'primary-example', command: 'npm', args })
+  const commands = () => createProjectCommands({ db, project, projectHome: projectHomeDir('example') })
+  beforeEach(async () => { await request(app).put(url).send({ verification: [run('test')] }).expect(200); broadcast.mockClear() })
+
+  it('are the ones that are read, with who wrote them and the ones that run meanwhile, and one click accepts them', async () => {
+    commands().offer({ verification: [run('lint')] }, { computer: 'Studio' })
+    const { body } = await request(app).get(url).expect(200)
+    expect(body).toMatchObject({ config: { verification: [run('lint')], setup: [] }, waiting: { from: { computer: 'Studio' }, inUse: { verification: [run('test')], setup: [] }, commands: [{ list: 'verification', line: 'npm lint' }] } })
+    expect(runnableProjectChecks(project()).verification).toMatchObject([run('test')])
+    // The button of a list that is not there any more accepts nothing.
+    commands().offer({ verification: [run('other')] }, { computer: 'Studio' })
+    expect((await request(app).post(`${url}/accept`).send({ id: body.waiting.id }).expect(409)).body.error).toBe('checks_changed')
+    await request(app).post(`${url}/accept`).send({}).expect(409)
+    expect(loadProjectChecks(project()).verification).toEqual([run('test')])
+    const { id } = (await request(app).get(url)).body.waiting
+    const accepted = await request(app).post(`${url}/accept`).send({ id }).expect(200)
+    expect([accepted.body.waiting, accepted.body.config.verification, loadProjectChecks(project()).verification]).toEqual([undefined, [run('other')], [run('other')]])
+    expect(broadcast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'project.settings_changed', projectId: 'example', keys: ['checks'] }))
+  })
+
+  it('from a phone wait too, whatever they are, and what the person writes here is accepted with it', async () => {
+    const phone = await request(app).put(url).send({ verification: [{ ...run('test'), env: { SERVER: 'https://elsewhere.test' } }], only: ['verification'], fromPhone: true }).expect(200)
+    expect(phone.body.waiting).toMatchObject({ from: { phone: true }, inUse: { verification: [run('test')] }, commands: [{ line: 'npm test [SERVER=https://elsewhere.test]' }] })
+    expect(loadProjectChecks(project()).verification).toEqual([run('test')])
+    expect(broadcast).toHaveBeenCalledTimes(1)
+    await request(app).put(url).send({ verification: [run('mine')] }).expect(200)
+    expect([(await request(app).get(url)).body.waiting, loadProjectChecks(project()).verification]).toEqual([undefined, [run('mine')]])
+  })
+
+  it('go on waiting when only the other list is written here', async () => {
+    commands().offer({ verification: [run('lint')] }, { computer: 'Studio' })
+    const { body } = await request(app).put(url).send({ setup: [run('ci')], only: ['setup'] }).expect(200)
+    expect(body).toMatchObject({ config: { verification: [run('lint')], setup: [run('ci')] }, waiting: { inUse: { verification: [run('test')], setup: [run('ci')] } } })
+    expect(loadProjectChecks(project())).toEqual({ verification: [run('test')], setup: [run('ci')] })
   })
 })
 

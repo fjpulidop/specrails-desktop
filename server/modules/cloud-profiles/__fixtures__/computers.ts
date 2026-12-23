@@ -7,6 +7,7 @@ import type { DbInstance } from '../../../db'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from '../../agents/runtime/mission-home'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError } from '../../specs/domain/spec-record'
+import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles } from '../ports'
@@ -35,6 +36,9 @@ export class MemoryProject implements ProjectFiles {
   withoutValue: string[] = []
   /** Stops the app at the n-th write from now: before it is done. */
   crashAtWrite: number | null = null
+  /** What it may run here, by hash, and who wrote each thing that was written. */
+  accepted: string[] = []
+  writers: Array<[LocalName, string | undefined]> = []
   /** Its missions, which are in the database of its computer. */
   missions: DocumentSource | undefined
   /** The same ones, in the words of the tests of who has each. */
@@ -64,9 +68,11 @@ export class MemoryProject implements ProjectFiles {
     const content = this.documents.get(local)
     return content === undefined ? undefined : local.startsWith('spec/') ? { ...copy(content) as JsonObject, uid: ((known(local) ?? {}) as { uid?: string }).uid ?? '' } : copy(content)
   }
-  write(local: LocalName, content: Json): void {
+  acceptCommands(contents: ReadonlyMap<LocalName, Json>): void { this.accepted.push(...commandHashes({ settings: contents.get('settings'), specs: [...contents].flatMap(([name, content]) => name.startsWith('spec/') ? [content] : []) })) }
+  write(local: LocalName, content: Json, from?: string): void {
     if (this.crashAtWrite !== null && --this.crashAtWrite < 0) throw new Error('the app was closed')
     this.writes.push(local)
+    this.writers.push([local, from])
     if (local.startsWith('mission/')) this.missions?.write(local, content); else if (local !== 'meta') this.set(local, content)
   }
   canRename(from: LocalName): boolean {

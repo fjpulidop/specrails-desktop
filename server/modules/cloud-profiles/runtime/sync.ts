@@ -424,6 +424,8 @@ export function createCloudSync(deps: SyncDeps) {
             return mine !== undefined && isAnother(mine, document.content) && !source.canRename(local) ? [local] : []
           })
           if (taken.length) throw new NumbersTaken(taken)
+          // Opening it is accepting what it runs, as it is now: what another computer writes in it later waits to be accepted here.
+          source.acceptCommands(new Map(store.documents(profileId, documentName(cloudProjectId, '')).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place && content !== null ? [[place.local, content] as const] : [] })))
         } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }
         return settle(profileId)
       })

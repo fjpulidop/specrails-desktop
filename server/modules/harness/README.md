@@ -19,7 +19,10 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/build-service.ts](runtime/build-service.ts): what the agent asks for while
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (the proof is run first; one that does not pass is
-  not registered) and `verify`.
+  not registered) and `verify`. A verification leaves out the proofs whose command came from
+  elsewhere and is [not accepted here](../accepted-commands/README.md): their criteria are not proved.
+- [runtime/launch-commands.ts](runtime/launch-commands.ts): the commands from elsewhere that
+  building a Spec or a chain would use, for the person to read before launching it, and accepting them.
 - [domain/reviewer.ts](domain/reviewer.ts): the independent review. Pure: what the
   reviewer is told (the Spec as agreed and as amended, the work, the tests that
   existed and were touched, the verification) and how its answer is read. One full

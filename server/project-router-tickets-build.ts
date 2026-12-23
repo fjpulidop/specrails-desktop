@@ -54,6 +54,8 @@ import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
 import type { ChainEngine } from './modules/specs/domain/spec-chain'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
+import { acceptCommands, commandsToAccept, type CommandToAccept } from './modules/harness/runtime/launch-commands'
+import { createProjectCommands } from './modules/accepted-commands/runtime/project-commands'
 import { projectHomeDir } from './install-config-path'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
@@ -77,8 +79,9 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
 }
 
 /** What building a Spec of this project needs: where it is kept, and how its checks are run. */
-export function buildEnvOf(project: { id: string; slug: string; path: string; provider?: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
-  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), repositories: () => buildableRepositoriesOf(project), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
+export function buildEnvOf({ project, db }: { project: { id: string; slug: string; path: string; provider?: string }; db: DbInstance }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
+  const projectHome = projectHomeDir(project.slug)
+  return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), repositories: () => buildableRepositoriesOf(project), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
 }
 
 /** What a Spec's screen shows of the project's repositories: their ids and names, when there are several a Spec can be built in. */
@@ -185,9 +188,16 @@ export function mergePortsFor(cwd: string, desktopDb: DbInstance): ResolvePorts 
   }
 }
 
+/** Accepts what the person was shown of what a launch would run, and tells the windows when the checks in use are others. What is left to accept. */
+export function acceptShownCommands({ project, broadcast }: Pick<ReturnType<ProjectRoutesDeps['ctx']>, 'project' | 'broadcast'>, env: BuildEnv, item: Parameters<typeof acceptCommands>[1], body: unknown): CommandToAccept[] {
+  const { commands } = (body ?? {}) as { commands?: unknown }
+  if (acceptCommands(env, item, Array.isArray(commands) ? commands.map(String) : [])) broadcast({ type: 'project.settings_changed', projectId: project.id, keys: ['checks'], timestamp: new Date().toISOString() })
+  return commandsToAccept(env, item)
+}
+
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): BuildEnv => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+  const envOf = (req: Request): BuildEnv => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
   /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
   const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }
   const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
@@ -249,6 +259,19 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
 
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
   const limitSpent = (req: Request): string | null => ctx(req).dailyBudgetRejection?.()?.detail ?? null
+
+  // GET /:projectId/tickets/:id/build/commands: what building it here would run that was written elsewhere and is not accepted on this computer.
+  router.get('/:projectId/tickets/:id/build/commands', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json({ commands: commandsToAccept(envOf(req), { spec: id }) }) } catch (error) { fail(res, error, 'read the commands of') }
+  })
+  // POST /:projectId/tickets/:id/build/commands/accept { commands: [hash…] }: the person accepts the ones they were shown. It answers with what is left.
+  router.post('/:projectId/tickets/:id/build/commands/accept', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json({ commands: acceptShownCommands(ctx(req), envOf(req), { spec: id }, req.body) }) } catch (error) { fail(res, error, 'accept the commands of') }
+  })
 
   // POST /:projectId/tickets/:id/build/start { mode: live | alone, conversationId? }: the person starts building, or goes on.
   router.post('/:projectId/tickets/:id/build/start', async (req: Request, res: Response) => {

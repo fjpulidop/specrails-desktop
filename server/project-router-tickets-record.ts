@@ -128,7 +128,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
       const { broadcast, ticketWatcher, project } = ctx(req)
       const planned = step !== undefined || plan !== undefined
       if (planned && !(typeof conversationId === 'string' && conversationId)) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
-      const buildEnv = buildEnvOf(project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+      const buildEnv = buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
       // `spec`: an existing card taken up as the Intent of this conversation.
       const outcome: IntentStanding & { created: boolean; chain?: SpecChain; chainChanged?: boolean } = planned
         ? presentPlanStep(buildEnv, conversationId as string, step ?? 1, input, actor(by), plan)

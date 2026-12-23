@@ -16,6 +16,7 @@ import { superviseRails, type RailPorts } from './rail-supervisor'
 import { runningJob, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 // A Spec changes hands between two computers: what the one that takes it finds, and what the one that loses it stops.
 
@@ -45,7 +46,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownership-handover-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   ownership = new FakeOwnership()
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), ownership,
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted, ownership,
     verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') } }
   ports = { projects: () => [{ projectId: 'p1', env }], interrupt: vi.fn(async () => undefined), changed: vi.fn(), chainMoved: vi.fn() }
 })

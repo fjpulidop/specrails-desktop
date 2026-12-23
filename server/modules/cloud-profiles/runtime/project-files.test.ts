@@ -75,8 +75,8 @@ function workedIn(on: Computer): void {
   writeText(path.join(on.projectHome, 'agent-instructions.md'), 'Speak plainly.\n')
 }
 const plain = (documents: Map<LocalName, Json>): Record<string, Json> => Object.fromEntries([...documents].sort(([a], [b]) => a.localeCompare(b)))
-/** As the sync engine does it: what the project is first, then the rest. */
-function carry(from: Map<LocalName, Json>, to: Computer): void { for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
+/** As when the person opens the project there: what it runs is accepted, and what the project is comes first, then the rest. */
+function carry(from: Map<LocalName, Json>, to: Computer): void { to.files.acceptCommands(from); for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
 const spec = (on: Computer, id: number): SpecDocument => on.files.readOne(`spec/${id}`, none) as unknown as SpecDocument
 /** The person writes a card, which takes the next number. */
 function newCard(on: Computer, title = 'By the person'): number {
@@ -211,6 +211,7 @@ describe('what arrives', () => {
 
     const settings = structuredClone(known.get('settings')) as { checks: { verification: JsonObject[] }; terminal: JsonObject }
     settings.checks.verification[0]!.args = ['run', 'test:all']; settings.terminal.fontSize = 18
+    a.files.acceptCommands(new Map([['settings', settings as unknown as Json]]))
     a.files.write('settings', settings as unknown as Json)
     expect(loadProjectChecks(a.project).verification[0]).toMatchObject({ args: ['run', 'test:all'], env: { TEST_DATABASE: 'very-secret-value' } })
     expect(a.files.readOne('settings', none)).toEqual(settings)
@@ -447,6 +448,7 @@ describe('what this computer cannot accept', () => {
       checks: { verification: [{ key: 'one', repositoryId: shop, command: 'npm', args: ['test'], env: ['TEST_DATABASE'] }, { key: 'odd', repositoryId: shop, command: 'npm', args: 'no' }, { key: 'two', repositoryId: shop, command: 'npm', args: ['run', 'lint'] }] },
     }
     const rules = { budget: { minutes: 30, spendUsd: null }, keepTheBar: 'sometimes', quiet: true }
+    b.files.acceptCommands(new Map([['settings', settings]]))
     b.files.write('settings', settings); b.files.write('rules', rules)
     expect(b.files.readOne('settings', none)).toEqual(settings)
     expect(b.files.readOne('rules', none)).toEqual(rules)
