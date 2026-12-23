@@ -99,7 +99,7 @@
     "with": "Comparer les lettres avec {{computer}}…",
     "title": "Comparer les lettres avec {{computer}}",
     "body": "Sur {{computer}}, ouvrez Paramètres > Profils et choisissez de comparer les lettres avec cet ordinateur. Les deux doivent afficher les mêmes.",
-    "bodyPhone": "Ouvrez l’app sur {{computer}} : pour cet ordinateur, elle doit afficher les mêmes lettres.",
+    "bodyPhone": "Sur {{computer}}, ouvrez Paramètres > Cloud dans l’app et touchez cet ordinateur. Les deux doivent afficher les mêmes lettres.",
     "why": "Cela se fait une fois sur chacun des deux. D’ici là, aucun ne donne à l’autre les nouvelles clés quand celles d’un profil changent, et aucun n’accepte les demandes de l’autre.",
     "whyPhone": "Jusque-là, le téléphone ne reçoit pas les nouvelles clés quand cet ordinateur change celles d’un profil, et cet ordinateur n’accepte aucune demande de sa part.",
     "differ": "Si elles ne sont pas identiques, n’allez pas plus loin : quelqu’un pourrait s’être interposé. Retirez {{computer}} de votre compte.",
@@ -133,7 +133,10 @@
     "replacesNone": "Aucun",
     "replacesHint": "L’autre est retiré dès que celui-ci est entré : les clés changent, et le code de récupération aussi si vous en avez un.",
     "noLetters": "Ouvrez l’app sur ce téléphone pour voir les lettres.",
-    "renameTitle": "Renommer le téléphone"
+    "renameTitle": "Renommer le téléphone",
+    "orders": "Le laisser demander des choses à cet ordinateur",
+    "ordersLater": "Vous pourrez le changer plus tard, sur cette page.",
+    "one": "Téléphone"
   },
   "untrusted": {
     "title": "Ordinateurs et téléphones à vérifier",
@@ -427,21 +430,21 @@
     "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
   },
   "orders": {
-    "title": "Demandes de vos autres ordinateurs",
-    "body": "Un ordinateur que vous activez ici peut faire travailler celui-ci : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, ils sont tous désactivés.",
+    "title": "Demandes de vos ordinateurs et téléphones",
+    "body": "Un ordinateur ou un téléphone que vous activez ici peut faire travailler cet ordinateur : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, ils sont tous désactivés.",
     "notYet": "Le cloud ne transmet pas encore de demandes entre ordinateurs. D’ici là, chaque ordinateur ne fait que ce que vous lui demandez sur place.",
-    "nobody": "Il n’y a pas d’autre ordinateur dans votre compte.",
+    "nobody": "Il n’y a pas d’autre ordinateur ni de téléphone dans votre compte.",
     "accept": "Accepter les demandes de {{computer}}",
     "on": "Cet ordinateur fait ce que vous demandez depuis là-bas.",
     "off": "Cet ordinateur ne fait rien de ce que vous demandez depuis là-bas.",
-    "needsLetters": "Comparez d’abord les lettres des deux ordinateurs.",
+    "needsLetters": "Comparez d’abord les lettres des deux.",
     "acceptTitle": "Accepter les demandes de {{computer}} ?",
     "acceptBody": "Toute personne qui utilise {{computer}} pourra construire, arrêter, livrer et abandonner des Specs sur cet ordinateur, répondre à ce qu’elles demandent, lancer ses chaînes et les mettre en pause, et écrire aux agents de ses missions. Le travail est fait par les agents de cet ordinateur et compte dans ses dépenses.",
     "acceptCommands": "Un lancement depuis là-bas accepte aussi ici les commandes du projet que vous aviez déjà acceptées là-bas.",
     "acceptNever": "Depuis là-bas, rien ne peut être fusionné, et aucun réglage, aucune règle ni aucune limite ne peut être modifié.",
     "acceptConfirm": "Accepter ses demandes",
     "history": {
-      "title": "Ce qui a été demandé entre ordinateurs",
+      "title": "Demandes envoyées et reçues",
       "body": "Pour les 90 derniers jours. Le contenu des messages n’est pas conservé.",
       "empty": "Rien n’a encore été demandé.",
       "more": "Voir les plus anciennes",
@@ -487,11 +490,11 @@
     "why": {
       "not_opened": "L’ordinateur qui l’a reçue n’a pas pu l’ouvrir : comparez-y les lettres des deux ordinateurs.",
       "bad_order": "L’ordinateur qui l’a reçue ne l’a pas comprise. Les deux ont peut-être des versions différentes de Specrails.",
-      "clock": "Les horloges des deux ordinateurs ne concordent pas. Vérifiez l’heure sur les deux.",
+      "clock": "Les horloges des deux ne concordent pas. Vérifiez l’heure sur les deux.",
       "expired": "Elle est arrivée trop tard.",
       "out_of_order": "Avant son arrivée, quelque chose que vous avez demandé plus tard était déjà fait.",
       "not_accepted": "L’ordinateur qui l’a reçue n’accepte pas les demandes de celui qui l’a envoyée. Cela s’active là-bas, dans Paramètres > Profils.",
-      "too_many": "Trop de choses avaient été demandées dans la dernière heure.",
+      "too_many": "Trop de choses avaient été demandées en peu de temps.",
       "project_closed": "Ce projet n’est pas ouvert sur l’ordinateur qui l’a reçue.",
       "not_there": "L’ordinateur qui l’a reçue ne l’a pas encore.",
       "elsewhere": "Un autre ordinateur l’a.",
@@ -553,7 +556,8 @@
       "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas encore envoyé reste ici, à vous de décider. Là-bas, on continue à partir de la dernière chose envoyée.",
       "confirm": "Lancer sur {{computer}}"
     },
-    "comes": "Elle vient avec toute sa chaîne ({{chain}}) : {{specs}}. Lancez plutôt la chaîne."
+    "comes": "Elle vient avec toute sa chaîne ({{chain}}) : {{specs}}. Lancez plutôt la chaîne.",
+    "acceptCommandsPhone": "Un lancement depuis le téléphone n’exécute que les commandes du projet déjà acceptées sur cet ordinateur."
   },
   "item": {
     "titled": "{{name}} « {{title}} »",
@@ -608,7 +612,7 @@
     "server": "Le cloud n’a pas pu le faire. Réessayez dans un moment.",
     "not_invited": "Ce compte GitHub n’a pas encore d’invitation. Connectez-vous avec un autre ou demandez-en une.",
     "refused": "Le cloud ne l’a pas accepté.",
-    "letters_differ": "Les lettres sont différentes. N’allez pas plus loin : quelqu’un pourrait s’interposer. Retirez cet ordinateur et recommencez.",
+    "letters_differ": "Les lettres sont différentes. N’allez pas plus loin : quelqu’un pourrait s’interposer. Retirez l’autre de votre compte et recommencez.",
     "only_key": "C’est le seul ordinateur qui peut ouvrir vos profils. Créez d’abord un code de récupération.",
     "no_recovery": "Ce compte n’a pas de code de récupération.",
     "wrong_recovery_code": "Ce n’est pas le code de récupération. Vérifiez qu’il est complet.",
@@ -628,7 +632,7 @@
     "no_key": "Cet ordinateur n’a jamais eu les clés de ce profil. Comparez les lettres avec un ordinateur qui les a.",
     "keys_busy": "Les clés n’ont pas pu être changées, car vos autres ordinateurs continuaient d’écrire. Rien n’est perdu : réessayez dans un instant.",
     "only_key_there": "C’est le seul à pouvoir ouvrir l’un de vos profils, il n’a donc pas été retiré. Ouvrez-y Specrails pour qu’il donne ses clés à cet ordinateur, ou supprimez ce profil, puis réessayez.",
-    "not_compared": "Comparez d’abord les lettres des deux ordinateurs, dans Paramètres > Profils.",
+    "not_compared": "Comparez d’abord les lettres des deux, dans Paramètres > Profils.",
     "not_yet": "Le cloud ne transmet pas encore de demandes entre ordinateurs.",
     "nothing_asked": "Cela a changé depuis que vous l’avez regardé. Regardez à nouveau, et redemandez si vous le voulez toujours.",
     "too_many_orders": "Trop de choses attendent déjà cet ordinateur. Annulez-en une, ou attendez qu’il revienne."

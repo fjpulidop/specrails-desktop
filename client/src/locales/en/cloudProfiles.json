@@ -99,7 +99,7 @@
     "with": "Compare letters with {{computer}}…",
     "title": "Compare the letters with {{computer}}",
     "body": "On {{computer}}, open Settings > Profiles and choose to compare letters with this computer. Both have to show the same ones.",
-    "bodyPhone": "Open the app on {{computer}}: for this computer, it has to show the same letters.",
+    "bodyPhone": "On {{computer}}, open Settings > Cloud in the app and tap this computer. Both have to show the same letters.",
     "why": "It is done once on each of the two. Until then, neither gives the other the new keys when the ones of a profile change, and neither accepts orders from the other.",
     "whyPhone": "Until then, the phone does not get the new keys when this computer changes the ones of a profile, and this computer accepts no orders from it.",
     "differ": "If they are not the same, do not go on: someone could be getting in the middle. Remove {{computer}} from your account.",
@@ -133,7 +133,10 @@
     "replacesNone": "None",
     "replacesHint": "The other one is removed as soon as this one is in: the keys change, and the recovery code with them if you have one.",
     "noLetters": "Open the app on that phone to see the letters.",
-    "renameTitle": "Rename the phone"
+    "renameTitle": "Rename the phone",
+    "orders": "Let it ask this computer for things",
+    "ordersLater": "You can change it later, on this page.",
+    "one": "Phone"
   },
   "untrusted": {
     "title": "Computers and phones to look at",
@@ -427,21 +430,21 @@
     "confirmFiles": "Changes that are not committed stay on that computer."
   },
   "orders": {
-    "title": "Orders from your other computers",
-    "body": "A computer you turn on here can make this one work: build and stop Specs, answer what they ask, deliver them, launch chains and write in missions. All of them start turned off.",
+    "title": "Orders from your computers and phones",
+    "body": "A computer or phone you turn on here can make this computer work: build and stop Specs, answer what they ask, deliver them, launch chains and write in missions. All of them start turned off.",
     "notYet": "The cloud does not carry orders between computers yet. Until it does, each computer only does what you ask on it.",
-    "nobody": "There is no other computer in your account.",
+    "nobody": "There is no other computer or phone in your account.",
     "accept": "Accept orders from {{computer}}",
     "on": "This computer does what you ask from there.",
     "off": "This computer does nothing you ask from there.",
-    "needsLetters": "First compare the letters of both computers.",
+    "needsLetters": "First compare the letters of both.",
     "acceptTitle": "Accept orders from {{computer}}?",
     "acceptBody": "Whoever uses {{computer}} will be able to build, stop, answer, deliver and discard Specs on this computer, to launch and hold its chains, and to write to the agents of its missions. The agents of this computer do the work, and it counts in its spending.",
     "acceptCommands": "A launch from there also accepts here the commands of the project that you had accepted there.",
     "acceptNever": "From there nothing can be merged, and no setting, rule or limit can be changed.",
     "acceptConfirm": "Accept its orders",
     "history": {
-      "title": "What was asked between computers",
+      "title": "Orders sent and received",
       "body": "Of the last 90 days. What a message said is not kept.",
       "empty": "Nothing has been asked yet.",
       "more": "Show older ones",
@@ -487,11 +490,11 @@
     "why": {
       "not_opened": "The computer that received it could not open it: compare the letters of both computers on that one.",
       "bad_order": "The computer that received it did not understand it. The two may have different versions of Specrails.",
-      "clock": "The clocks of the two computers do not agree. Check the time on both.",
+      "clock": "The clocks of the two do not agree. Check the time on both.",
       "expired": "It arrived too late.",
       "out_of_order": "Something you asked later had been done before it arrived.",
       "not_accepted": "The computer that received it does not accept orders from the one that sent it. That is turned on there, in Settings > Profiles.",
-      "too_many": "Too many things had been asked in the last hour.",
+      "too_many": "Too many things had been asked in a short time.",
       "project_closed": "That project is not open on the computer that received it.",
       "not_there": "The computer that received it does not have it yet.",
       "elsewhere": "Another computer has it.",
@@ -553,7 +556,8 @@
       "begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed.",
       "confirm": "Launch on {{computer}}"
     },
-    "comes": "It comes with its whole chain ({{chain}}): {{specs}}. Launch the chain instead."
+    "comes": "It comes with its whole chain ({{chain}}): {{specs}}. Launch the chain instead.",
+    "acceptCommandsPhone": "A launch from the phone only runs the commands of the project that are already accepted on this computer."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -608,7 +612,7 @@
     "server": "The cloud could not do it. Try again in a while.",
     "not_invited": "This GitHub account is not invited yet. Sign in with another one or ask for an invitation.",
     "refused": "The cloud did not accept it.",
-    "letters_differ": "The letters are not the same. Do not go on: someone could be getting in the middle. Remove that computer and start again.",
+    "letters_differ": "The letters are not the same. Do not go on: someone could be getting in the middle. Remove the other one from your account and start again.",
     "only_key": "This is the only computer that can open your profiles. Create a recovery code first.",
     "no_recovery": "There is no recovery code in this account.",
     "wrong_recovery_code": "That is not the recovery code. Check that it is complete.",
@@ -628,7 +632,7 @@
     "no_key": "This computer never had the keys of that profile. Compare letters with a computer that has them.",
     "keys_busy": "The keys could not be changed because your other computers kept writing meanwhile. Nothing was lost: try again in a moment.",
     "only_key_there": "It is the only one that can open one of your profiles, so it has not been removed. Open Specrails on it so that it gives its keys to this computer, or delete that profile, and try again.",
-    "not_compared": "First compare the letters of both computers, in Settings > Profiles.",
+    "not_compared": "First compare the letters of both, in Settings > Profiles.",
     "not_yet": "The cloud does not carry orders between computers yet.",
     "nothing_asked": "It has changed since you looked at it. Look again, and ask once more if you still want it.",
     "too_many_orders": "Too many things are already waiting for that computer. Cancel one, or wait until it is back."

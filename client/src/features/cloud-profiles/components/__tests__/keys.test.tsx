@@ -19,6 +19,7 @@ const NO_KEYS = { kept: [], without: [], stops: [] }
 /** `then`: how the view is after each thing that is asked. */
 function section(view: Partial<CloudView>, then: Record<string, Partial<CloudView> | { status: number; error: string; detail?: string }> = {}) {
   const server = fakeCloud(cloudView(view), ({ method, path }) => {
+    if (method === 'GET' && path === '/orders') return { body: { orders: [], next: null } }
     const after = then[`${method} ${path}`]
     if (after && 'error' in after) return { status: after.status as number, body: { error: after.error, detail: after.detail ?? '' } }
     if (after) server.view = { ...server.view, ...after as Partial<CloudView> }
@@ -107,6 +108,53 @@ describe('a phone', () => {
     expect(screen.queryByTestId('let-phone-in')).toBeNull()
   })
 
+  it('asks this computer for nothing unless that is turned on too, and only once it is in', async () => {
+    const ready = { ready: true, from: [], sent: [] }, view = { computers: [HERE, NEW, OLD], keys: NO_KEYS, orders: ready }
+    let server = section(view, LETS)
+    click('look-new')
+    expect(await screen.findByRole('switch', { name: 'Let it ask this computer for things' })).toHaveAttribute('aria-checked', 'false')
+    click('let-phone-in-confirm')
+    await waitFor(() => expect(screen.queryByTestId('let-phone-in')).toBeNull())
+    expect(asked(server)).toEqual(['POST /computers/new/approve'])
+
+    cleanup()
+    server = section(view, LETS)
+    click('look-new')
+    const dialog = await screen.findByTestId('let-phone-in')
+    for (const words of ['Whoever uses My phone will be able to build, stop, answer, deliver and discard Specs on this computer', 'counts in its spending', 'You can change it later, on this page.']) expect(dialog).toHaveTextContent(words)
+    click('phone-asks')
+    expect(dialog).toHaveTextContent('only runs the commands of the project that are already accepted on this computer')
+    expect(dialog).toHaveTextContent('nothing can be merged')
+    fireEvent.click(screen.getByTestId('phone-replaces'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+    expect(asked(server)).toEqual([])
+    click('let-phone-in-confirm')
+    await waitFor(() => expect(asked(server)).toEqual(['POST /computers/new/approve', 'PUT /computers/new/orders', 'DELETE /computers/old']))
+    expect(server.calls[1]!.body).toEqual({ accept: true })
+  })
+
+  it('that does not come in is not accepted anything, and one whose orders could not be turned on is in all the same', async () => {
+    const view = { computers: [HERE, NEW], keys: NO_KEYS, orders: { ready: true, from: [], sent: [] } }
+    let server = section(view, { 'POST /computers/new/approve': { status: 409, error: 'letters_differ' } })
+    click('look-new'); fireEvent.click(await screen.findByTestId('phone-asks')); click('let-phone-in-confirm')
+    await waitFor(() => expect(notifyError).toHaveBeenCalled())
+    expect(asked(server)).toEqual(['POST /computers/new/approve'])
+
+    cleanup(); notifyError.mockClear()
+    server = section(view, { ...LETS, 'PUT /computers/new/orders': { status: 409, error: 'not_compared' } })
+    click('look-new'); fireEvent.click(await screen.findByTestId('phone-asks')); click('let-phone-in-confirm')
+    await waitFor(() => expect(screen.queryByTestId('let-phone-in')).toBeNull())
+    expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('First compare the letters of both'), expect.anything())
+    expect(screen.getByTestId('accept-new')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('is asked nothing about it with a cloud that does not carry orders', async () => {
+    section({ computers: [HERE, NEW], keys: NO_KEYS })
+    click('look-new')
+    await screen.findByTestId('let-phone-in')
+    expect(screen.queryByTestId('phone-asks')).toBeNull()
+  })
+
   it('that is not let in leaves the old one where it was', async () => {
     const server = section({ computers: [HERE, NEW, OLD], keys: NO_KEYS }, { 'POST /computers/new/approve': { status: 409, error: 'keys_busy' } })
     click('look-new')
@@ -123,10 +171,10 @@ describe('a phone', () => {
     const server = section({ computers: [HERE, computer('old', 'Old phone', { phone: true, compare: 'KQXM-ABCD' })], keys: NO_KEYS }, { 'POST /computers/old/compare': { computers: [HERE, OLD] } })
     await more('old', 'compare')
     const dialog = await screen.findByTestId('compare-letters')
-    expect(dialog).toHaveTextContent('Open the app on Old phone')
+    expect(dialog).toHaveTextContent('On Old phone, open Settings > Cloud in the app and tap this computer.')
     expect(dialog).toHaveTextContent('the phone does not get the new keys')
     expect(dialog).toHaveTextContent('accepts no orders from it')
-    expect(dialog).not.toHaveTextContent('Settings')
+    expect(dialog).not.toHaveTextContent('Settings > Profiles')
     click('compare-letters-same')
     await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/computers/old/compare', body: { letters: 'KQXM-ABCD' } }]))
   })

@@ -4,6 +4,7 @@ import { Loader2, Smartphone } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
+import { Switch } from '../../../components/ui/switch'
 import { SettingsCard } from '../../settings/components/SettingsCard'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
@@ -13,6 +14,7 @@ import type { ComputerView, Named } from '../lib/types'
 import { LeftOutByKeys } from './ChangeKeys'
 import { InsideList } from './InsideList'
 import { Letters } from './Letters'
+import { AcceptedMeans } from './OrdersCard'
 import { useRemoval } from './RemoveComputerDialog'
 
 /** A phone of the person asks to come in. What it means is in the dialog, with the letters. */
@@ -38,17 +40,22 @@ export function WaitingPhonesCard({ onLook }: { onLook: (phone: ComputerView) =>
 }
 
 const NONE = 'none'
-/** What a phone will read, what changes for the computers, and the letters. `replaces`: the old one goes once this one is in. */
+/**
+ * What a phone will read, what changes for the computers, and the letters. `replaces`: the old one goes once this one is in. Coming in does
+ * not let it ask this computer for anything: that is another yes, and it is no until the person says it.
+ */
 export function LetPhoneInDialog({ phone: asked, onClose, onCode }: { phone: ComputerView; onClose: () => void; onCode: (code: string) => void }) {
   const { t } = useTranslation('cloudProfiles')
   const id = useId()
   const computers = useCloud((cloud) => cloud.computers), phone = computers.find((one) => one.id === asked.id) ?? asked
   const old = computers.filter((other) => other.phone && other.state === 'approved' && other.id !== phone.id)
-  const [replaces, setReplaces] = useState(NONE)
+  const [replaces, setReplaces] = useState(NONE), canAsk = useCloud((cloud) => cloud.orders.ready), [asks, setAsks] = useState(false)
   const { busy: entering, run } = useCloudAction()
   const removal = useRemoval(onCode), busy = entering !== null || removal.busy
   const letIn = async (): Promise<void> => {
     if (!await run('let-in', () => cloudApi.letIn(phone.id, phone.letters!))) return
+    // It is in whatever becomes of this: if it fails that is said, and it is left turned off.
+    if (canAsk && asks) await run('accept', () => cloudApi.acceptOrders(phone.id, true))
     if (replaces !== NONE) await removal.remove(replaces)
     onClose()
   }
@@ -73,6 +80,16 @@ export function LetPhoneInDialog({ phone: asked, onClose, onCode }: { phone: Com
                 </SelectContent>
               </Select>
               {replaces !== NONE && <p className="text-caption text-muted-foreground">{t('phones.replacesHint')}</p>}
+            </div>
+          )}
+          {canAsk && (
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <div className="flex items-center justify-between gap-3">
+                <p id={`${id}-asks`} className="text-label">{t('phones.orders')}</p>
+                <Switch checked={asks} disabled={busy} onCheckedChange={setAsks} aria-labelledby={`${id}-asks`} aria-describedby={`${id}-means`} data-testid="phone-asks" />
+              </div>
+              <p id={`${id}-means`} className="text-caption text-muted-foreground">{t('orders.acceptBody', { computer: phone.name })} {t('phones.ordersLater')}</p>
+              {asks && <ul className="list-disc space-y-1 pl-4 text-caption text-muted-foreground"><AcceptedMeans phone /></ul>}
             </div>
           )}
           <div className="border-t border-border pt-3">

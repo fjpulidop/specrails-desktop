@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Smartphone } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { Switch } from '../../../components/ui/switch'
@@ -16,7 +16,13 @@ import { CompareLettersDialog } from './CompareLettersDialog'
 import { CancelOrder } from './OrderStatus'
 
 /** Another computer of the person, or a phone of theirs. */
-type Sender = Pick<ComputerView, 'id' | 'name' | 'compared' | 'compare'>
+type Sender = Pick<ComputerView, 'id' | 'name' | 'compared' | 'compare' | 'phone'>
+
+/** What accepting its orders brings and what it never does. A phone has accepted no commands anywhere. */
+export function AcceptedMeans({ phone }: { phone?: boolean }) {
+  const { t } = useTranslation('cloudProfiles')
+  return <><li>{t(phone ? 'orders.acceptCommandsPhone' : 'orders.acceptCommands')}</li><li>{t('orders.acceptNever')}</li></>
+}
 
 /** Who this computer takes orders from: nobody, until the person says so here. It takes having compared the letters of both, on this one. */
 function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; ready: boolean }) {
@@ -31,6 +37,7 @@ function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; rea
   const words = on ? t('orders.on') : [t('orders.off'), !sender.compared && t('orders.needsLetters')].filter(Boolean).join(' ')
   return (
     <li className="flex items-center gap-3 py-2" data-testid={`accepts-${sender.id}`}>
+      {sender.phone && <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" role="img" aria-label={t('phones.one')} />}
       <div className="min-w-0 flex-1">
         <p className="break-words text-label text-foreground">{sender.name}</p>
         <p className="text-caption text-muted-foreground">{words}</p>
@@ -41,15 +48,14 @@ function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; rea
       <ConfirmDialog open={asking === 'accept'} onOpenChange={(open) => { if (!open) setAsking(null) }} busy={busy !== null} tone="default" title={t('orders.acceptTitle', { computer: sender.name })}
         description={t('orders.acceptBody', { computer: sender.name })} confirmLabel={t('orders.acceptConfirm')} onConfirm={accept} testId="accept-orders-dialog" confirmTestId="accept-orders-confirm">
         <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
-          <li>{t('orders.acceptCommands')}</li>
-          <li>{t('orders.acceptNever')}</li>
+          <AcceptedMeans phone={sender.phone} />
         </ul>
       </ConfirmDialog>
     </li>
   )
 }
 
-/** Which of the person's other computers this one works for. */
+/** Which of the person's other computers and phones this one works for. */
 export function OrdersCard() {
   const { t } = useTranslation('cloudProfiles')
   const { computers, orders: { ready, from } } = useCloud()
@@ -72,7 +78,7 @@ function withNewest(before: Page | null, newest: Page): Page {
 }
 interface Page { orders: OrderView[]; next: string | null }
 
-/** Everything that was asked between the person's computers, in both directions: who, what, when and how it ended. */
+/** Everything that was asked between the person's computers and phones, in both directions: who, what, when and how it ended. */
 export function OrdersHistoryCard() {
   const { t } = useTranslation('cloudProfiles')
   const { orders: { ready, sent }, recent } = useCloud()

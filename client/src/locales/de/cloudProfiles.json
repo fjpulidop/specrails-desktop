@@ -99,7 +99,7 @@
     "with": "Buchstaben mit {{computer}} vergleichen…",
     "title": "Buchstaben mit {{computer}} vergleichen",
     "body": "Öffne auf {{computer}} Einstellungen > Profile und wähle dort, die Buchstaben mit diesem Computer zu vergleichen. Beide müssen dieselben zeigen.",
-    "bodyPhone": "Öffne die App auf {{computer}}: Für diesen Computer muss sie dieselben Buchstaben zeigen.",
+    "bodyPhone": "Öffne auf {{computer}} in der App Einstellungen > Cloud und tippe auf diesen Computer. Beide müssen dieselben Buchstaben zeigen.",
     "why": "Das geschieht einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen neue Schlüssel, wenn sich die eines Profils ändern, und keiner nimmt Aufträge des anderen an.",
     "whyPhone": "Bis dahin bekommt das Telefon die neuen Schlüssel nicht, wenn dieser Computer die eines Profils wechselt, und dieser Computer nimmt keine Aufträge von ihm an.",
     "differ": "Wenn sie nicht gleich sind, mach nicht weiter: Jemand könnte sich dazwischengeschaltet haben. Entferne {{computer}} aus deinem Konto.",
@@ -133,7 +133,10 @@
     "replacesNone": "Keines",
     "replacesHint": "Das andere wird entfernt, sobald dieses drin ist: Die Schlüssel ändern sich und, falls vorhanden, auch der Wiederherstellungscode.",
     "noLetters": "Öffne die App auf diesem Telefon, um die Buchstaben zu sehen.",
-    "renameTitle": "Telefon umbenennen"
+    "renameTitle": "Telefon umbenennen",
+    "orders": "Darf diesem Computer Aufträge geben",
+    "ordersLater": "Du kannst das später auf dieser Seite ändern.",
+    "one": "Telefon"
   },
   "untrusted": {
     "title": "Computer und Telefone, die du prüfen solltest",
@@ -427,21 +430,21 @@
     "confirmFiles": "Nicht committete Änderungen bleiben auf jenem Computer."
   },
   "orders": {
-    "title": "Aufträge von deinen anderen Computern",
-    "body": "Ein Computer, den du hier einschaltest, kann diesen arbeiten lassen: Specs bauen und stoppen, ihre Fragen beantworten, sie liefern, Ketten starten und in Missionen schreiben. Am Anfang sind alle ausgeschaltet.",
+    "title": "Aufträge von deinen Computern und Telefonen",
+    "body": "Was du hier einschaltest, ob Computer oder Telefon, kann diesen Computer arbeiten lassen: Specs bauen und stoppen, ihre Fragen beantworten, sie liefern, Ketten starten und in Missionen schreiben. Am Anfang ist alles ausgeschaltet.",
     "notYet": "Die Cloud überträgt noch keine Aufträge zwischen Computern. Bis dahin macht jeder Computer nur, was du an ihm verlangst.",
-    "nobody": "In deinem Konto gibt es keinen anderen Computer.",
+    "nobody": "In deinem Konto gibt es keinen anderen Computer und kein Telefon.",
     "accept": "Aufträge von {{computer}} annehmen",
     "on": "Dieser Computer macht, was du von dort verlangst.",
     "off": "Dieser Computer macht nichts, was du von dort verlangst.",
-    "needsLetters": "Vergleiche zuerst die Buchstaben beider Computer.",
+    "needsLetters": "Vergleiche zuerst die Buchstaben auf beiden.",
     "acceptTitle": "Aufträge von {{computer}} annehmen?",
     "acceptBody": "Wer {{computer}} benutzt, kann dann auf diesem Computer Specs bauen, stoppen, beantworten, liefern und verwerfen, seine Ketten starten und anhalten und den Agenten seiner Missionen schreiben. Die Arbeit machen die Agenten dieses Computers, und sie zählt zu seinen Ausgaben.",
     "acceptCommands": "Ein Start von dort akzeptiert hier auch die Befehle des Projekts, die du dort schon akzeptiert hattest.",
     "acceptNever": "Von dort kann nichts zusammengeführt und keine Einstellung, keine Regel und kein Limit geändert werden.",
     "acceptConfirm": "Seine Aufträge annehmen",
     "history": {
-      "title": "Was zwischen Computern verlangt wurde",
+      "title": "Erteilte und erhaltene Aufträge",
       "body": "Aus den letzten 90 Tagen. Was in einer Nachricht stand, wird nicht aufbewahrt.",
       "empty": "Bisher wurde nichts verlangt.",
       "more": "Ältere anzeigen",
@@ -487,11 +490,11 @@
     "why": {
       "not_opened": "Der Computer, der ihn bekam, konnte ihn nicht öffnen: Vergleiche dort die Buchstaben beider Computer.",
       "bad_order": "Der Computer, der ihn bekam, hat ihn nicht verstanden. Vielleicht haben beide verschiedene Versionen von Specrails.",
-      "clock": "Die Uhren der beiden Computer stimmen nicht überein. Prüfe die Uhrzeit auf beiden.",
+      "clock": "Die beiden Uhren stimmen nicht überein. Prüfe die Uhrzeit auf beiden.",
       "expired": "Er kam zu spät an.",
       "out_of_order": "Bevor er ankam, war schon etwas gemacht, das du später verlangt hast.",
       "not_accepted": "Der Computer, der ihn bekam, nimmt keine Aufträge von dem an, der ihn geschickt hat. Das wird dort eingeschaltet, unter Einstellungen > Profile.",
-      "too_many": "In der letzten Stunde wurde zu viel verlangt.",
+      "too_many": "In kurzer Zeit wurde zu viel verlangt.",
       "project_closed": "Das Projekt ist auf dem Computer, der ihn bekam, nicht geöffnet.",
       "not_there": "Der Computer, der ihn bekam, hat es noch nicht.",
       "elsewhere": "Ein anderer Computer hat es.",
@@ -553,7 +556,8 @@
       "begunHere": "Dieser Computer hört auf, sie zu bauen. Was er noch nicht hochgeladen hatte, bleibt hier, und du entscheidest darüber. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
       "confirm": "Auf {{computer}} starten"
     },
-    "comes": "Sie kommt mit ihrer ganzen Kette ({{chain}}): {{specs}}. Starte stattdessen die Kette."
+    "comes": "Sie kommt mit ihrer ganzen Kette ({{chain}}): {{specs}}. Starte stattdessen die Kette.",
+    "acceptCommandsPhone": "Ein Start vom Telefon führt nur die Befehle des Projekts aus, die auf diesem Computer schon akzeptiert sind."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -608,7 +612,7 @@
     "server": "Die Cloud konnte es nicht ausführen. Versuche es später noch einmal.",
     "not_invited": "Dieses GitHub-Konto ist noch nicht eingeladen. Melde dich mit einem anderen an oder bitte um eine Einladung.",
     "refused": "Die Cloud hat es nicht angenommen.",
-    "letters_differ": "Die Buchstaben sind nicht gleich. Mach nicht weiter: Jemand könnte dazwischen sein. Entferne diesen Computer und fang von vorn an.",
+    "letters_differ": "Die Buchstaben sind nicht gleich. Mach nicht weiter: Jemand könnte dazwischen sein. Entferne die andere Seite aus deinem Konto und fang von vorn an.",
     "only_key": "Nur dieser Computer kann deine Profile öffnen. Erstelle zuerst einen Wiederherstellungscode.",
     "no_recovery": "Dieses Konto hat keinen Wiederherstellungscode.",
     "wrong_recovery_code": "Das ist nicht der Wiederherstellungscode. Prüfe, ob er vollständig ist.",
@@ -628,7 +632,7 @@
     "no_key": "Dieser Computer hatte nie die Schlüssel dieses Profils. Vergleiche die Buchstaben mit einem Computer, der sie hat.",
     "keys_busy": "Die Schlüssel konnten nicht gewechselt werden, weil deine anderen Computer währenddessen weitergeschrieben haben. Nichts ist verloren: Versuch es gleich noch einmal.",
     "only_key_there": "Nur dort lässt sich eines deiner Profile öffnen, deshalb wurde nichts entfernt. Öffne Specrails dort, damit dieser Computer die Schlüssel bekommt, oder lösche das Profil, und versuch es noch einmal.",
-    "not_compared": "Vergleiche zuerst die Buchstaben beider Computer unter Einstellungen > Profile.",
+    "not_compared": "Vergleiche zuerst die Buchstaben auf beiden, unter Einstellungen > Profile.",
     "not_yet": "Die Cloud überträgt noch keine Aufträge zwischen Computern.",
     "nothing_asked": "Es hat sich geändert, seit du es angesehen hast. Sieh es dir noch einmal an und verlange es erneut, wenn du es noch willst.",
     "too_many_orders": "Auf diesen Computer wartet schon zu viel. Brich etwas ab oder warte, bis er wieder da ist."

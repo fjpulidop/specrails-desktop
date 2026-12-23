@@ -99,7 +99,7 @@
     "with": "Confronta le lettere con {{computer}}…",
     "title": "Confronta le lettere con {{computer}}",
     "body": "Su {{computer}}, apri Impostazioni > Profili e scegli di confrontare le lettere con questo computer. Entrambi devono mostrare le stesse.",
-    "bodyPhone": "Apri l’app su {{computer}}: per questo computer deve mostrare le stesse lettere.",
+    "bodyPhone": "Su {{computer}}, apri Impostazioni > Cloud nell’app e tocca questo computer. Entrambi devono mostrare le stesse lettere.",
     "why": "Si fa una volta su ciascuno dei due. Fino ad allora, nessuno dà all’altro le chiavi nuove quando cambiano quelle di un profilo, e nessuno accetta richieste dall’altro.",
     "whyPhone": "Fino ad allora, il telefono non riceve le chiavi nuove quando questo computer cambia quelle di un profilo, e questo computer non accetta sue richieste.",
     "differ": "Se non sono uguali, non proseguire: qualcuno potrebbe essersi messo in mezzo. Rimuovi {{computer}} dal tuo account.",
@@ -133,7 +133,10 @@
     "replacesNone": "Nessuno",
     "replacesHint": "L’altro viene rimosso appena questo è entrato: cambiano le chiavi e, se ne hai uno, anche il codice di recupero.",
     "noLetters": "Apri l’app su quel telefono per vedere le lettere.",
-    "renameTitle": "Rinomina il telefono"
+    "renameTitle": "Rinomina il telefono",
+    "orders": "Lascia che chieda cose a questo computer",
+    "ordersLater": "Puoi cambiarlo più avanti, in questa pagina.",
+    "one": "Telefono"
   },
   "untrusted": {
     "title": "Computer e telefoni da controllare",
@@ -427,21 +430,21 @@
     "confirmFiles": "Le modifiche non committate restano su quel computer."
   },
   "orders": {
-    "title": "Richieste dai tuoi altri computer",
-    "body": "Un computer che attivi qui può far lavorare questo: costruire e fermare Spec, rispondere a ciò che chiedono, consegnarle, lanciare catene e scrivere nelle missioni. All’inizio sono tutti disattivati.",
+    "title": "Richieste dai tuoi computer e telefoni",
+    "body": "Un computer o un telefono che attivi qui può far lavorare questo computer: costruire e fermare Spec, rispondere a ciò che chiedono, consegnarle, lanciare catene e scrivere nelle missioni. All’inizio sono tutti disattivati.",
     "notYet": "Il cloud non trasporta ancora richieste tra computer. Fino ad allora, ogni computer fa solo ciò che gli chiedi direttamente.",
-    "nobody": "Nel tuo account non c’è nessun altro computer.",
+    "nobody": "Nel tuo account non c’è nessun altro computer né telefono.",
     "accept": "Accetta richieste da {{computer}}",
     "on": "Questo computer fa ciò che chiedi da lì.",
     "off": "Questo computer non fa nulla di ciò che chiedi da lì.",
-    "needsLetters": "Prima confronta le lettere dei due computer.",
+    "needsLetters": "Prima confronta le lettere di entrambi.",
     "acceptTitle": "Accettare richieste da {{computer}}?",
     "acceptBody": "Chi usa {{computer}} potrà costruire, fermare, consegnare e scartare Spec su questo computer, rispondere a ciò che chiedono, lanciare e mettere in pausa le sue catene e scrivere agli agenti delle sue missioni. Il lavoro lo fanno gli agenti di questo computer e conta nella sua spesa.",
     "acceptCommands": "Un lancio da lì accetta anche qui i comandi del progetto che lì avevi già accettato.",
     "acceptNever": "Da lì non si può unire nulla, né cambiare impostazioni, regole o limiti.",
     "acceptConfirm": "Accetta le sue richieste",
     "history": {
-      "title": "Cosa è stato chiesto tra computer",
+      "title": "Richieste inviate e ricevute",
       "body": "Degli ultimi 90 giorni. Il testo dei messaggi non viene conservato.",
       "empty": "Non è ancora stato chiesto nulla.",
       "more": "Mostra le precedenti",
@@ -487,11 +490,11 @@
     "why": {
       "not_opened": "Il computer che l’ha ricevuta non è riuscito ad aprirla: confronta lì le lettere dei due computer.",
       "bad_order": "Il computer che l’ha ricevuta non l’ha capita. I due potrebbero avere versioni diverse di Specrails.",
-      "clock": "Gli orologi dei due computer non coincidono. Controlla l’ora su entrambi.",
+      "clock": "Gli orologi dei due non coincidono. Controlla l’ora su entrambi.",
       "expired": "È arrivata troppo tardi.",
       "out_of_order": "Prima che arrivasse era già stato fatto qualcosa che hai chiesto dopo.",
       "not_accepted": "Il computer che l’ha ricevuta non accetta richieste da quello che l’ha inviata. Si attiva lì, in Impostazioni > Profili.",
-      "too_many": "Nell’ultima ora erano state chieste troppe cose.",
+      "too_many": "Erano state chieste troppe cose in poco tempo.",
       "project_closed": "Quel progetto non è aperto sul computer che l’ha ricevuta.",
       "not_there": "Il computer che l’ha ricevuta non ce l’ha ancora.",
       "elsewhere": "Ce l’ha un altro computer.",
@@ -553,7 +556,8 @@
       "begunHere": "Questo computer smette di costruirla. Quello che non aveva ancora caricato resta qui, e decidi tu. Lì si continua dall’ultima cosa caricata.",
       "confirm": "Lancia su {{computer}}"
     },
-    "comes": "Viene con tutta la sua catena ({{chain}}): {{specs}}. Lancia invece la catena."
+    "comes": "Viene con tutta la sua catena ({{chain}}): {{specs}}. Lancia invece la catena.",
+    "acceptCommandsPhone": "Un lancio dal telefono esegue solo i comandi del progetto già accettati su questo computer."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -608,7 +612,7 @@
     "server": "Il cloud non è riuscito a farlo. Riprova tra un po’.",
     "not_invited": "Questo account GitHub non ha ancora un invito. Accedi con un altro o chiedine uno.",
     "refused": "Il cloud non lo ha accettato.",
-    "letters_differ": "Le lettere non sono uguali. Non continuare: qualcuno potrebbe essere in mezzo. Rimuovi quel computer e ricomincia.",
+    "letters_differ": "Le lettere non sono uguali. Non continuare: qualcuno potrebbe essere in mezzo. Rimuovi l’altro dal tuo account e ricomincia.",
     "only_key": "Questo è l’unico computer che può aprire i tuoi profili. Crea prima un codice di recupero.",
     "no_recovery": "Questo account non ha un codice di recupero.",
     "wrong_recovery_code": "Questo non è il codice di recupero. Controlla che sia completo.",
@@ -628,7 +632,7 @@
     "no_key": "Questo computer non ha mai avuto le chiavi di quel profilo. Confronta le lettere con un computer che le ha.",
     "keys_busy": "Non è stato possibile cambiare le chiavi perché gli altri tuoi computer continuavano a scrivere. Non si è perso nulla: riprova tra un momento.",
     "only_key_there": "È l’unico che può aprire uno dei tuoi profili, quindi non è stato rimosso. Apri Specrails lì perché dia le sue chiavi a questo computer, oppure elimina quel profilo, e riprova.",
-    "not_compared": "Prima confronta le lettere dei due computer, in Impostazioni > Profili.",
+    "not_compared": "Prima confronta le lettere di entrambi, in Impostazioni > Profili.",
     "not_yet": "Il cloud non trasporta ancora richieste tra computer.",
     "nothing_asked": "È cambiata da quando l’hai guardata. Guardala di nuovo e chiedila ancora se la vuoi sempre.",
     "too_many_orders": "Ci sono già troppe cose in attesa di quel computer. Annullane una o aspetta che torni."

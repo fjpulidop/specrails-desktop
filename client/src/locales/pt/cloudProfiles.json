@@ -99,7 +99,7 @@
     "with": "Comparar letras com {{computer}}…",
     "title": "Comparar as letras com {{computer}}",
     "body": "Em {{computer}}, abra Definições > Perfis e escolha comparar letras com este computador. Os dois têm de mostrar as mesmas.",
-    "bodyPhone": "Abra a app em {{computer}}: para este computador, tem de mostrar as mesmas letras.",
+    "bodyPhone": "Em {{computer}}, abra Definições > Nuvem na app e toque neste computador. Os dois têm de mostrar as mesmas letras.",
     "why": "Faz-se uma vez em cada um dos dois. Até lá, nenhum dá ao outro as chaves novas quando mudam as de um perfil, e nenhum aceita pedidos do outro.",
     "whyPhone": "Até lá, o telefone não recebe as chaves novas quando este computador mudar as de um perfil, e este computador não aceita pedidos dele.",
     "differ": "Se não forem as mesmas, não continue: alguém pode estar no meio. Retire {{computer}} da sua conta.",
@@ -133,7 +133,10 @@
     "replacesNone": "Nenhum",
     "replacesHint": "O outro é retirado assim que este entrar: mudam as chaves e, se tiver um, também o código de recuperação.",
     "noLetters": "Abra a app nesse telefone para ver as letras.",
-    "renameTitle": "Mudar o nome do telefone"
+    "renameTitle": "Mudar o nome do telefone",
+    "orders": "Deixar que peça coisas a este computador",
+    "ordersLater": "Pode mudar isso mais tarde, nesta página.",
+    "one": "Telefone"
   },
   "untrusted": {
     "title": "Computadores e telefones a verificar",
@@ -427,21 +430,21 @@
     "confirmFiles": "As alterações sem commit ficam nesse computador."
   },
   "orders": {
-    "title": "Pedidos dos seus outros computadores",
-    "body": "Um computador que ative aqui pode pôr este a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início estão todos desativados.",
+    "title": "Pedidos dos seus computadores e telefones",
+    "body": "Um computador ou telefone que ative aqui pode pôr este computador a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início estão todos desativados.",
     "notYet": "A nuvem ainda não leva pedidos entre computadores. Até lá, cada computador só faz o que lhe pede nele.",
-    "nobody": "Não há mais nenhum computador na sua conta.",
+    "nobody": "Não há mais nenhum computador nem telefone na sua conta.",
     "accept": "Aceitar pedidos de {{computer}}",
     "on": "Este computador faz o que pedir a partir de lá.",
     "off": "Este computador não faz nada do que pedir a partir de lá.",
-    "needsLetters": "Primeiro, compare as letras dos dois computadores.",
+    "needsLetters": "Primeiro, compare as letras dos dois.",
     "acceptTitle": "Aceitar pedidos de {{computer}}?",
     "acceptBody": "Quem usar {{computer}} poderá construir, parar, entregar e descartar Specs neste computador, responder ao que pedem, lançar e pausar as suas cadeias e escrever aos agentes das suas missões. O trabalho é feito pelos agentes deste computador e conta nos seus gastos.",
     "acceptCommands": "Ao lançar a partir de lá, aceitam-se também aqui os comandos do projeto que já tinha aceitado lá.",
     "acceptNever": "A partir de lá não se pode integrar nada nem mudar nenhuma definição, regra ou limite.",
     "acceptConfirm": "Aceitar os seus pedidos",
     "history": {
-      "title": "O que se pediu entre computadores",
+      "title": "Pedidos enviados e recebidos",
       "body": "Dos últimos 90 dias. O que dizia uma mensagem não é guardado.",
       "empty": "Ainda não se pediu nada.",
       "more": "Ver anteriores",
@@ -487,11 +490,11 @@
     "why": {
       "not_opened": "O computador que o recebeu não o conseguiu abrir: compare nele as letras dos dois computadores.",
       "bad_order": "O computador que o recebeu não o compreendeu. Os dois podem ter versões diferentes do Specrails.",
-      "clock": "Os relógios dos dois computadores não coincidem. Verifique as horas nos dois.",
+      "clock": "Os relógios dos dois não coincidem. Verifique as horas nos dois.",
       "expired": "Chegou tarde demais.",
       "out_of_order": "Antes de chegar já se tinha feito algo que pediu depois.",
       "not_accepted": "O computador que o recebeu não aceita pedidos do que o enviou. Ativa-se lá, em Definições > Perfis.",
-      "too_many": "Tinham-se pedido demasiadas coisas na última hora.",
+      "too_many": "Tinham-se pedido demasiadas coisas em pouco tempo.",
       "project_closed": "Esse projeto não está aberto no computador que o recebeu.",
       "not_there": "O computador que o recebeu ainda não a tem.",
       "elsewhere": "Está noutro computador.",
@@ -553,7 +556,8 @@
       "begunHere": "Este computador deixa de a construir. O que ainda não tinha enviado fica aqui, para decidir. Lá continua-se a partir da última coisa enviada.",
       "confirm": "Lançar em {{computer}}"
     },
-    "comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia."
+    "comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia.",
+    "acceptCommandsPhone": "Ao lançar a partir do telefone, só se executam os comandos do projeto já aceites neste computador."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -608,7 +612,7 @@
     "server": "A nuvem não conseguiu fazê-lo. Tente daqui a pouco.",
     "not_invited": "Esta conta do GitHub ainda não tem convite. Entre com outra ou peça um.",
     "refused": "A nuvem não aceitou.",
-    "letters_differ": "As letras não são as mesmas. Não continue: alguém pode estar no meio. Retire esse computador e comece de novo.",
+    "letters_differ": "As letras não são as mesmas. Não continue: alguém pode estar no meio. Retire o outro da sua conta e comece de novo.",
     "only_key": "Este é o único computador que consegue abrir os seus perfis. Crie primeiro um código de recuperação.",
     "no_recovery": "Esta conta não tem código de recuperação.",
     "wrong_recovery_code": "Esse não é o código de recuperação. Verifique se está completo.",
@@ -628,7 +632,7 @@
     "no_key": "Este computador nunca teve as chaves desse perfil. Compare as letras com um computador que as tenha.",
     "keys_busy": "Não foi possível mudar as chaves porque os seus outros computadores continuavam a escrever. Nada se perdeu: tente de novo daqui a pouco.",
     "only_key_there": "É o único que pode abrir um dos seus perfis, por isso não foi retirado. Abra o Specrails nele para que dê as suas chaves a este computador, ou elimine esse perfil, e tente de novo.",
-    "not_compared": "Primeiro, compare as letras dos dois computadores em Definições > Perfis.",
+    "not_compared": "Primeiro, compare as letras dos dois em Definições > Perfis.",
     "not_yet": "A nuvem ainda não leva pedidos entre computadores.",
     "nothing_asked": "Mudou desde que a viu. Veja outra vez e volte a pedir se ainda quiser.",
     "too_many_orders": "Já há demasiadas coisas à espera desse computador. Cancele uma ou espere que volte."

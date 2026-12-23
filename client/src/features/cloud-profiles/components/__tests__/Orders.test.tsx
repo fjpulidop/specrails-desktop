@@ -48,7 +48,7 @@ describe('who this computer takes orders from', () => {
   })
   it('one that nobody compared shows both letters first, and accepts nothing by comparing them', async () => {
     const { server, orders } = section(askableView({}, { compared: undefined, compare: 'QRST-7788' }))
-    expect(screen.getByTestId('accepts-office')).toHaveTextContent('First compare the letters of both computers.')
+    expect(screen.getByTestId('accepts-office')).toHaveTextContent('First compare the letters of both.')
     click('accept-office')
     const letters = await screen.findByTestId('compare-letters')
     expect(within(letters).getByText('Letters: Q R S T - 7 7 8 8')).toBeInTheDocument()
@@ -73,6 +73,17 @@ describe('who this computer takes orders from', () => {
     section({ ...view, computers: [...view.computers, third] })
     expect(screen.getByTestId('accept-office')).toBeEnabled()
     expect(screen.queryByTestId('accept-mini')).toBeNull()
+  })
+  it('a phone is one more, named as what it is, and its launches accept no commands here', async () => {
+    const view = askableView(), phone = { ...view.computers[1]!, id: 'phone', name: 'My phone', phone: true as const }, { server } = section({ ...view, computers: [...view.computers, phone] })
+    expect(within(screen.getByTestId('accepts-phone')).getByRole('img', { name: 'Phone' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('accepts-office')).queryByRole('img')).toBeNull()
+    click('accept-phone')
+    const dialog = await screen.findByTestId('accept-orders-dialog')
+    expect(dialog).toHaveTextContent('only runs the commands of the project that are already accepted on this computer')
+    expect(dialog).not.toHaveTextContent('that you had accepted there')
+    click('accept-orders-confirm')
+    await waitFor(() => expect(server.calls).toEqual([{ method: 'PUT', path: '/computers/phone/orders', body: { accept: true } }]))
   })
   it('the letters of a computer are compared from its own row too', async () => {
     section(askableView({}, { compared: undefined, compare: 'QRST-7788' }))
@@ -100,6 +111,11 @@ describe('what was asked between the computers', () => {
     fireEvent.click(within(out!).getByRole('button', { name: 'Cancel: Stop Spec #7 «Export»' }))
     await waitFor(() => expect(screen.getAllByTestId('orders-history-row')[0]).toHaveTextContent('Cancelled'))
     expect(orders.cancelled).toEqual(['o1'])
+  })
+  it('says each Spec that would come with the one that was asked for', async () => {
+    const chain = { id: 'K1', name: 'Shop' }, comes = [{ spec: 7, title: 'Export', chain }, { spec: 8, title: 'Import', chain }]
+    section(askableView({ orders: { ready: true, from: [], sent: [orderView({ kind: 'spec.start', state: 'refused', code: 'more_comes', comes })] } }))
+    expect(await screen.findByTestId('orders-history-row')).toHaveTextContent('It comes with its whole chain (Chain K1 «Shop»): Spec #7 «Export», Spec #8 «Import». Launch the chain instead.')
   })
   it('is empty at first, and older ones come by pages without repeating any', async () => {
     const { orders } = section(askableView())
