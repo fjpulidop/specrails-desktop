@@ -5,6 +5,7 @@
  * a later session takes them up instead of starting again.
  */
 import { execFileSync } from 'child_process'
+import { randomUUID } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { SpecRecordError, applyReview, nextReview, openFindings, type ReviewRound } from '../../specs/domain/spec-record'
@@ -105,7 +106,8 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   for (let attempt = 1; attempt <= 2; attempt++) {
     const startedAt = new Date()
     try {
-      const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}${attempt > 1 ? `:${attempt}` : ''}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
+      // A name of its own each time: Core never opens one again, and a round whose review failed or was cut is reviewed again.
+      const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}:${randomUUID()}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd: workspace.repositories[0]!.path, systemPrompt: reviewSystemPrompt(next), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
         ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(options.signal ? { signal: options.signal } : {}) })
       const parsed = parseReview(answer.text, material)
