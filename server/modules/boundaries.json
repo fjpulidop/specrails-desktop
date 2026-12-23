@@ -567,6 +567,7 @@
       ],
       "runtime/documents.ts": [
         "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/merge",
         "../ports",
@@ -743,6 +744,7 @@
         "../../../db",
         "../../specs/domain/spec-progress",
         "../domain/contract",
+        "./sealed",
         "crypto"
       ],
       "runtime/sync.ts": [

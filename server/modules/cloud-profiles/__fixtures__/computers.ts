@@ -9,7 +9,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { Computers, DocumentSource, MissionAway, ProjectFiles } from '../ports'
+import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
@@ -140,7 +140,7 @@ export interface TestComputer {
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** Which of the computers of the account it is, as its projects are told. */
-  who: Computers
+  who: ProjectComputers
   /** How wrong its clock is, in ms. */
   clock: number
   /** Runs before each of its requests leaves (`POST /v1/profiles`). */
@@ -169,7 +169,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const changing = (projectId: string, item: Buildable): number[] => specsOf(projects.get(projectId)!, item).filter(spec => 'spec' in item || !self.cloud.ownership(projectId).builds({ spec }))
   const start = (): CloudProfiles => {
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
-    const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), changed: () => { service?.changed() } })
+    const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
     const service: CloudProfiles = createCloudProfiles({
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => true, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },

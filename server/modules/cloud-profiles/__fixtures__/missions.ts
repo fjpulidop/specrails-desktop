@@ -2,7 +2,7 @@
 import type { DbInstance } from '../../../db'
 import { missionElsewhere } from '../../agents/runtime/mission-home'
 import type { Json, JsonObject, MissionDocument, MissionMessage } from '../domain/contract'
-import type { Computers, DocumentSource, SharedNames } from '../ports'
+import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { createMissionFiles } from '../runtime/mission-files'
 
 export interface Missions {
@@ -13,7 +13,7 @@ export interface Missions {
   told: Array<{ type: string; conversationId: string }>
   lost: Array<{ id: string; computer: string }>
   taken: string[]
-  source(projectId: string, computers: Computers, names?: SharedNames): DocumentSource
+  source(projectId: string, computers: ProjectComputers, names?: SharedNames): DocumentSource
   open(id: string, projectId: string, change?: Record<string, string | null>): void
   /** `at`: as SQLite says it, to the second. */
   say(mission: string, id: string, content: string, change?: Record<string, string | null>): void

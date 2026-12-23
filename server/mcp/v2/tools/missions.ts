@@ -242,11 +242,11 @@ async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: strin
   } catch { return null }
 }
 
-/** The computer that has it, when it is not this one: its name, since when its agent works there, or that it is on its way here. */
+/** The computer that has it, when it is not this one: its name, since when its agent works there while that computer is being seen, or that it is on its way here. */
 function elsewhereOf(ctx: V2CallContext, conversation: Row): NonNullable<MissionFacts['elsewhere']> | null {
   const there = record(conversation.elsewhere)
   if (typeof there.computerId !== 'string') return null
-  return { computer: excerpt(there.name, 80) || ctx.v2.t('core.refused.another_computer'), workingSince: str(minute(there.workingSince)), coming: there.coming === true }
+  return { computer: excerpt(there.name, 80) || ctx.v2.t('core.refused.another_computer'), workingSince: there.gone === true ? null : str(minute(there.workingSince)), coming: there.coming === true }
 }
 const ELSEWHERE_MARKS = ['/data/elsewhere/computer', '/state/hold/reason', '/state/offers/*/effect'] as const
 const elsewhereField = (there: ReturnType<typeof elsewhereOf>): Row => there ? { elsewhere: { computer: there.computer, ...(there.workingSince ? { workingSince: there.workingSince } : {}), ...(there.coming ? { coming: true } : {}) } } : {}

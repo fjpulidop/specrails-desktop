@@ -225,9 +225,9 @@ versions when an Intent paused) still seed the next session. Routes:
 ## Missions on the person's other computers
 
 A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on one computer at a time.
-`AgentConversation.elsewhere` (`{ computerId, name, workingSince?, coming? }`, from
+`AgentConversation.elsewhere` (`{ computerId, name, workingSince?, gone?, coming? }`, from
 [mission-home.ts](../agents/runtime/mission-home.ts)) is set while another one has it, or while it is on its way here
-(`coming`). Meanwhile:
+(`coming`). `gone` beside `workingSince`: that computer is not being seen, so nobody shows that its agent works. Meanwhile:
 
 - **The routes**: `missionElsewhereGate` stands before every `/conversations/:id…` that is not a GET and answers 409
   `{ error: 'mission-elsewhere', code, detail, details: [computer], coming? }`. It lets through only what says nothing in the

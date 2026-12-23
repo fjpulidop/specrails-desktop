@@ -6,10 +6,13 @@
  * written down before they lose it, so stopping anywhere and doing it again gives the same result.
  */
 import type { Buildable } from '../../specs/domain/spec-ownership'
-import { PREFERENCES_NAME, documentName, parseDocumentName, prefixesOf, type CloudNotice, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeResult, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
+import { PREFERENCES_NAME, documentName, parseDocumentName, prefixesOf, type CloudNotice, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeResult, type MissionDocument, type SpecDocument, type SyncProblem } from '../domain/contract'
 import { chainsWithoutRepeats, mergeDocument, sameContent, takeTheirs } from '../domain/merge'
 import type { CloudKeys, ProjectFiles } from '../ports'
 import type { CloudStore, StoredDocument, StoredProject, Writes } from './store'
+
+const NOTHING_DONE: SpecProgress = { workedMs: 0, spentUsd: null, turns: 0 }
 
 export type OpenProject = StoredProject & { projectId: string }
 /** A document as its record brings it. */
@@ -30,6 +33,8 @@ export interface DocumentsDeps {
   elsewhere: (profileId: string, recordId: string) => string | null
   /** This computer has its turn, so nobody else can have changed it. */
   isHere: (profileId: string, recordId: string) => boolean
+  /** This computer, also under the identity it had before signing in again. */
+  isOurs: (deviceId: string) => boolean
   now: () => Date
 }
 
@@ -254,7 +259,32 @@ export function createDocuments(deps: DocumentsDeps) {
       else if (place.kind === 'meta' && !project) store.saveProject(project = { id: place.cloudProjectId, profileId, projectId: null })
       if (project?.projectId) applied = apply({ ...project, projectId: project.projectId }, record, ground, coming, diverged)
     }
-    store.saveDocument(profileId, { name, recordId, rev, changedAt, content, applied, ...(ground === undefined ? {} : { ground }), owed: false, fresh: true, writes })
+    const quiet = atRest(profileId, record)
+    store.saveDocument(profileId, { name, recordId, rev, changedAt, content: quiet ?? content, applied, ...(ground === undefined ? {} : { ground }), owed: quiet !== null, fresh: true, writes })
+  }
+  /**
+   * Nobody tells from here how anything goes in a project that is not open here, so the cloud must not have it as being worked on
+   * by this computer: what it should have instead of `content`, or null when nothing of it says so. What this computer builds
+   * stays its own, and what it did stays told. Its rails say that they wait for a connection, as those of a computer nobody can see.
+   */
+  function atRest(profileId: string, { name, recordId, content }: Pick<StoredDocument, 'name' | 'recordId' | 'content'>): Json | null {
+    const here = keys.deviceId(), place = parseDocumentName(name), project = place && store.project(place.cloudProjectId)
+    if (!here || !project || project.projectId || content === null) return null
+    if (place.kind === 'mission') { const { workingSince, ...mission } = content as unknown as MissionDocument; return workingSince && deps.isOurs(mission.home) ? mission as unknown as Json : null }
+    if (place.kind !== 'spec' || !deps.isHere(profileId, recordId)) return null
+    const { progress = {}, record, rail } = content as unknown as SpecDocument
+    const next = Object.fromEntries(Object.entries(progress).map(([computer, part]) => [computer, deps.isOurs(computer) && isGoingOn(part) ? whatItDid(part) : part]))
+    const said = leavingSaid(next[here] ?? NOTHING_DONE, record ?? {}, !rail || rail.finished === true)
+    if (next[here] || isGoingOn(said)) next[here] = said
+    return sameContent(next as unknown as Json, progress as unknown as Json) ? null : { ...content as JsonObject, progress: next as unknown as Json }
+  }
+  /** A project that is not open here any more: what is known of it is put `atRest`, and the next rounds take it to the cloud. */
+  function rest({ id, profileId }: StoredProject): void {
+    const claimed = store.claims(profileId).flatMap(claim => parseDocumentName(store.nameOf(profileId, claim.id) ?? '')?.cloudProjectId === id ? store.documentByRecord(profileId, claim.id) ?? [] : [])
+    for (const document of [...claimed, ...store.workingMissions(profileId, documentName(id, 'mission/'))]) {
+      const quiet = atRest(profileId, document)
+      if (quiet !== null) store.saveDocument(profileId, { ...document, content: quiet, owed: true })
+    }
   }
   /** Another computer took it out of the cloud: here it goes on as a local project. */
   function takenOut(project: StoredProject, computer: string): void {
@@ -366,5 +396,5 @@ export function createDocuments(deps: DocumentsDeps) {
 
   const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
 
-  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }

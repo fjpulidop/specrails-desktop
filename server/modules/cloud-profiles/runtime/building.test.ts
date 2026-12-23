@@ -394,11 +394,106 @@ describe('how a Spec goes on the computer that builds it', () => {
     turn(ana, 5, 1); await both()
     expect([buildOf(bea).progress, ana.env.ownership!.told!(3)]).toEqual([{ workedMs: 25 * 60_000, spentUsd: 3, turns: 2 }, {}])
   })
+  const onRail = (who: Builder): void => writeRailState(who.env, 3, { started: true, finished: false, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2])
+  /** The rail goes on after its delivery: it follows its pull request. */
+  const delivered = (who: Builder): void => { deliver(who, 3); onRail(who) }
+  const railOn = (who: Builder) => railRows(who.env, { facts: () => who.facts, delivering: () => who.delivering })[0]!
+  /** Everything has been said: more rounds send nothing and write nothing. */
+  const quiet = async (): Promise<void> => {
+    await both()
+    const sent = asked(), said = [ana, bea].map(({ disk }) => disk.said.length), shown = [ana, bea].map(({ on }) => on.shown.length)
+    for (let time = 0; time < 3; time++) for (const { on } of [ana, bea]) await on.cloud.sync()
+    expect([asked(), [ana, bea].map(({ disk }) => disk.said.length), [ana, bea].map(({ on }) => on.shown.length)]).toEqual([sent, said, shown])
+  }
+  const minutes = (count: number): number => count * 60_000
+  /** As the cloud has it, on the other computer. */
+  const said = (): unknown[] => Object.values(JSON.parse((bea.on.db.prepare("SELECT json_extract(content, '$.progress') AS progress FROM cloud_documents WHERE name LIKE '%/spec/3'").get() as { progress: string }).progress) as object)
+
+  it.each([
+    ['its agent was working', { workingSince: '2026-12-22T11:00:00.000Z', step }, () => undefined],
+    ['it was being delivered', { delivering: true, workingSince: '2026-12-22T11:00:00.000Z' }, () => { ana.delivering = true }],
+    ['it was waiting for its quota', { held: 'quota' }, () => { ana.facts = { ...ana.facts, held: 'quota' } }],
+  ])('is told again by the computer that takes it back, also when it was taken while %s', async (_name, there, set) => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); set(); await both()
+    expect(buildOf(bea).progress).toMatchObject(there)
+    // The other one takes it and never starts it: here its agent is cut, and the turn is over.
+    await bea.on.cloud.takeOver('shop', { spec: 3 }); await both()
+    ana.delivering = false; ana.facts = { ...ana.facts, held: 'no', step: undefined }; turn(ana, 5, 1); await both()
+    await ana.on.cloud.takeOver('shop', { spec: 3 }); await both()
+    expect([states(ana)[2], buildOf(bea).computer.name, buildOf(bea).progress, bea.env.ownership!.told!(3)]).toEqual(['stopped', 'ana', { workedMs: minutes(25), spentUsd: 3, turns: 2 }, { there: { workedMs: minutes(25), spentUsd: 3, turns: 2 } }])
+    await quiet()
+  })
+  it('stands the same on both when one that is delivered comes back', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); delivered(ana); working(ana); await both()
+    expect(railOn(bea).standing).toBe('working')
+    await bea.on.cloud.takeOver('shop', { spec: 3 }); await both(); turn(ana, 1, null); await both()
+    await ana.on.cloud.takeOver('shop', { spec: 3 }); await both()
+    expect([railOn(ana).standing, railOn(bea).standing, railOn(bea).workingSince]).toEqual(['watching-ci', 'watching-ci', undefined])
+    await quiet()
+  })
+  it('is not working where nothing is known of its conversation any more, and what it did stays', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()
+    ana.disk.progress = () => null; await both()
+    expect(buildOf(bea).progress).toEqual({ workedMs: minutes(20), spentUsd: 2, turns: 1 })
+    await quiet()
+  })
+  it('is what it did, and no step, of a computer that is not in the account any more', async () => {
+    expect(await ana.start(3)).toBe('ok'); onRail(ana); turn(ana, 20, 2); working(ana); await both()
+    await bea.on.cloud.removeComputer(buildOf(bea).computer.id)
+    expect([buildOf(bea).computer.lastSeenAt, buildOf(bea).progress, bea.env.ownership!.told!(3)]).toEqual([null, { workedMs: minutes(20), spentUsd: 2, turns: 1 }, { there: { workedMs: minutes(20), spentUsd: 2, turns: 1 }, gone: true }])
+    expect(railOn(bea)).toMatchObject({ standing: 'paused-network' }); expect(railOn(bea)).not.toHaveProperty('workingSince')
+  })
+  it('is what it did, and no step, while this computer has not been able to ask who is there', async () => {
+    expect(await ana.start(3)).toBe('ok'); onRail(ana); turn(ana, 20, 2); working(ana); await both()
+    server.offline = true; bea.on.restart(); await bea.on.cloud.sync().catch(() => undefined)
+    expect([buildOf(bea).progress, bea.env.ownership!.told!(3).gone, railOn(bea).standing]).toEqual([{ workedMs: minutes(20), spentUsd: 2, turns: 1 }, true, 'paused-network'])
+    server.offline = false; await both()
+    expect([buildOf(bea).progress!.step, railOn(bea).standing]).toEqual([step, 'working'])
+  })
+  it.each([['ahead', 1], ['behind', -1]])('is told for as long as its computer is seen, also where the clock is a quarter of an hour %s', async (_name, sign) => {
+    bea.on.clock = sign * minutes(15)
+    const time = (count: number): void => { server.pass(minutes(count)); ana.on.clock += minutes(count); bea.on.clock += minutes(count) }
+    expect(await ana.start(3)).toBe('ok'); onRail(ana); turn(ana, 20, 2); working(ana); time(2); await both()
+    expect([buildOf(bea).progress!.step, bea.env.ownership!.told!(3).gone, railOn(bea).standing]).toEqual([step, undefined, 'working'])
+    const seen = buildOf(bea).computer.lastSeenAt
+    // The next looks move it only as that computer is seen again.
+    await bea.on.cloud.sync(); expect(buildOf(bea).computer.lastSeenAt).toBe(seen)
+    for (let time_ = 0; time_ < 4; time_++) { time(3); await bea.on.cloud.sync() }
+    expect([buildOf(bea).progress, bea.env.ownership!.told!(3).gone, railOn(bea).standing]).toEqual([{ workedMs: minutes(20), spentUsd: 2, turns: 1 }, true, 'paused-network'])
+  })
+  it.each<[string, () => Promise<unknown>]>([
+    ['takes the project out of its cloud', () => ana.on.cloud.leave(ana.on.cloud.view().projects[0]!.id)],
+    ['removes the project', async () => { ana.on.db.prepare('DELETE FROM projects WHERE id = ?').run('shop'); ana.on.projects.delete('shop'); ana.on.cloud.projectGone('shop') }],
+    ['signs out', () => ana.on.cloud.signOut(false)],
+  ])('is not working any more on a computer that %s in the middle of a turn', async (name, leave) => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); delivered(ana); working(ana); ana.delivering = true; await both()
+    expect(railOn(bea).standing).toBe('delivering')
+    await leave(); if (name !== 'signs out') await ana.on.cloud.sync(); await bea.on.cloud.sync()
+    // It said so itself, before nobody could see it.
+    expect([buildOf(bea).computer.here, said()]).toEqual([false, [{ workedMs: minutes(20), spentUsd: 2, turns: 1, held: 'network' }]])
+    expect(railOn(bea)).toMatchObject({ standing: 'paused-network', workedMs: minutes(20), spentUsd: 2 })
+    expect(railOn(bea)).not.toHaveProperty('workingSince')
+    if (name !== 'signs out') await quiet()
+  })
+  it.each([[false], [true]])('is not working any more on a computer that leaves without a connection, once it has one (taken meanwhile: %s)', async taken => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()
+    server.offline = true
+    ana.on.db.prepare('DELETE FROM projects WHERE id = ?').run('shop'); ana.on.projects.delete('shop'); ana.on.cloud.projectGone('shop'); await ana.on.cloud.sync().catch(() => undefined)
+    expect(ana.on.cloud.view().profiles[0]!.sync.pending).toBe(1)
+    server.offline = false
+    if (taken) await bea.on.cloud.takeOver('shop', { spec: 3 })
+    await both()
+    const did = { workedMs: minutes(20), spentUsd: 2, turns: 1 }
+    if (taken) expect([bea.env.ownership!.told!(3), railOn(bea)]).toMatchObject([{ others: did }, { standing: 'stopped' }])
+    else expect([buildOf(bea).progress, railOn(bea).standing]).toEqual([{ ...did, held: 'network' }, 'paused-network'])
+    // What it left said waits for nothing more, whoever has it now.
+    expect(ana.on.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'synced', pending: 0 })
+    await quiet()
+  })
   it('says once what it took when it is over, and then nothing more', async () => {
     expect(await ana.start(3)).toBe('ok'); working(ana); await both()
     turn(ana, 20, 2); deliver(ana, 3); working(ana); await both(); merge(ana, 3); await both()
-    const said = (): unknown => (bea.on.db.prepare("SELECT json_extract(content, '$.progress') AS progress FROM cloud_documents WHERE name LIKE '%/spec/3'").get() as { progress: string }).progress
-    expect(Object.values(JSON.parse(String(said())) as object)).toEqual([{ workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }])
+    expect(said()).toEqual([{ workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }])
     const before = asked(); turn(ana, 30, 3); await both()
     expect(asked()).toBe(before)
   })

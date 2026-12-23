@@ -79,10 +79,10 @@ export function railStanding(record: Pick<SpecRecord, 'state'>, rail: Pick<RailS
   if (record.state === 'delivered') return rail?.finished ? 'delivered' : usage?.turnLive ? 'working' : 'watching-ci'
   return rail?.started ? 'working' : 'queued'
 }
-/** The same of a rail that another computer has, as that one says. One that is not seen any more is not working: it waits for its connection. */
+/** The same of a rail that another computer has, as that one says. One that is not seen any more neither works nor follows its pull request: it waits for its connection. */
 export function railStandingThere(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, { there, gone }: ToldOfSpec): RailStanding {
   const standing = railStanding(record, rail, there ? { turnLive: !!there.workingSince, held: there.held ?? 'no' } : undefined, !!there?.delivering, !!there?.limitSpent)
-  return gone && standing === 'working' ? 'paused-network' : standing
+  return gone && (standing === 'working' || standing === 'watching-ci') ? 'paused-network' : standing
 }
 
 interface RailRow {

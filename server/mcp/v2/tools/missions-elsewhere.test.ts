@@ -100,6 +100,30 @@ describe('a mission that another computer has', () => {
   })
 })
 
+describe('a mission whose computer is not seen any more', () => {
+  const seen = (lastSeenAt: string | null): void => {
+    cloud.view = signedInView({ computers: signedInView().computers.flatMap((item) => (item.id !== BEA ? [item] : lastSeenAt ? [{ ...item, lastSeenAt }] : [])) })
+    bindMissionHomes({ isHere: (id) => id === ANA, nameOf: () => 'Tower', isGone: () => true })
+    setMissionHome(h.db, mission, BEA, SINCE)
+  }
+  it('is not said to be worked on there: in the lists, in itself or on the phone', async () => {
+    seen('2026-12-20T08:00:00.000Z')
+    expect((await missions({ action: 'list' })).data.items[0].elsewhere).toEqual({ computer: 'Tower' })
+    const { data, state } = await missions({ action: 'get', ref })
+    expect([data.elsewhere, state.status, state.hold.reason]).toEqual([{ computer: 'Tower' }, 'succeeded', expect.stringMatching(/^This mission is on Tower/)])
+    const phone = await missions({ action: 'get', ref, options: { view: 'mobile', cards: 'all' } })
+    expect(phone.data.conversation.elsewhere).toEqual({ name: 'Tower' })
+  })
+  it('is asked about all the same before going on with it, with when that computer was last seen', async () => {
+    seen('2026-12-20T08:00:00.000Z')
+    const { error } = await goOn()
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/as soon as it finds out\. That computer was last seen at 2026-12-20T08:00Z\. It changes/) } })
+    seen(null)
+    expect((await goOn()).error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/as soon as it finds out\. It changes/) } })
+    expect(cloud.calls).toEqual([])
+  })
+})
+
 describe('what cannot be done from here', () => {
   const REFUSED: Array<[string, Record<string, unknown>]> = [
     ['send', { message: 'Go on' }], ['ask', { message: 'Why?' }], ['abort', {}], ['renew', { confirm: 'x' }], ['network_wait', { options: { op: 'resume' } }], ['update', { model: 'opus' }], ['update', { options: { plan: { planNudge: false } } }],

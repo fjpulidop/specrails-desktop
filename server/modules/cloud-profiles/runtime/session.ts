@@ -45,6 +45,8 @@ type SignInResult = 'in' | 'waiting' | 'failed'
 type KnownComputer = CloudIdentity['computers'][string]
 
 const ATTEMPT_MS = 10 * 60_000
+/** The server marks when it saw a computer once a minute: only what is well over that is a clock that is wrong, and what is shown does not move with each answer. */
+const CLOCKS_APART_MS = 2 * 60_000
 const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
 const bytes = (text: string): Uint8Array<ArrayBuffer> => new Uint8Array(Buffer.from(text, 'base64'))
 const secret = (): string => randomBytes(32).toString('base64url')
@@ -63,6 +65,8 @@ const nothingYet = () => ({
   /** It does, but there are profiles and none opens: nobody gave them yet, or it was a computer the person did not confirm here. The recovery code opens them too. */
   locked: false,
   devices: [] as Listed[],
+  /** How far ahead of the clock of the server the one of this computer is, in ms: when each computer was seen is said by that one, and read by this one. */
+  ahead: 0,
   approvers: [] as Array<{ id: string; name: string; publicKey: string }>,
   /** Null: not known. It never means that there are none. */
   profiles: null as Array<{ id: string; format: number; seq: number; tag: string | null }> | null,
@@ -178,6 +182,9 @@ export function createCloudSession(deps: SessionDeps) {
     }
     const [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(), api.missingEnvelopes()])
     known.devices = devices
+    // This request is something that was seen of this computer, at most a minute ago: what is more than that is of the clocks.
+    const seen = devices.find(({ id }) => id === signedIn().device.id)?.seenAt, ahead = seen === undefined ? known.ahead : now() - seen
+    if (Math.abs(ahead - known.ahead) > CLOCKS_APART_MS) known.ahead = ahead
     known.approvers = devices.filter(device => device.state === 'approved' && device.id !== signedIn().device.id)
     known.profiles = listed.map(({ id, format, seq, tag }) => ({ id, format, seq, tag }))
     for (const { id, publicKey, state: listed } of devices) if (listed !== 'revoked' && (keyOf(id) ?? publicKey) !== publicKey) warnOnce(`the server lists computer ${id} with a key that is not its own: it is not used`)
@@ -425,7 +432,7 @@ export function createCloudSession(deps: SessionDeps) {
       computers: known.devices.flatMap(({ id, name, platform, state: listed, seenAt }) => {
         if (listed === 'revoked') return []
         const read = session === 'in' && listed === 'pending' ? lettersWith(id) : undefined
-        return [{ id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt).toISOString(), ...(read && { letters: read }) }]
+        return [{ id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(read && { letters: read }) }]
       }),
       approvers: session === 'waiting' ? known.approvers.flatMap(({ id, name, publicKey }) => { const read = lettersWith(id); return read ? [{ id, name, letters: read, confirmed: own.trusted[id] === publicKey }] : [] }) : [],
       // While it waits, whose code it is cannot be known: a new computer trusts nobody yet. The person knows if they have it, and it proves itself.
