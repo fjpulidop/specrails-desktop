@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process'
 import express from 'express'
 import fs from 'fs'
 import os from 'os'
@@ -6,13 +7,18 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The app calls its own routes with the token of whoever runs it: never the real one here.
 vi.mock('./auth', async original => ({ ...await original<typeof import('./auth')>(), loadOrGenerateToken: () => 'cloud-setup-test-token' }))
+// What is installed on the computer that runs the tests does not matter, and finding it out is slow.
+vi.mock('./setup-prerequisites', async original => ({ ...await original<typeof import('./setup-prerequisites')>(), getSetupPrerequisitesStatus: async () => ({ prerequisites: [{ key: 'gh', kind: 'tool', label: 'GitHub CLI', required: false, installed: true, executable: true, meetsMinimum: true, authenticated: false }] }) }))
+vi.mock('./provider-detection', async original => ({ ...await original<typeof import('./provider-detection')>(), getDetectionSnapshot: async () => ({ providers: { claude: { id: 'claude', displayName: 'Claude Code', installed: false, executable: false, authState: 'unknown' } }, detected: [], at: 0 }) }))
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import type { DbInstance } from './db'
+import { getDesktopSetting } from './desktop-db'
 import { createDesktopRouter } from './desktop-router'
 import { isCloudProfilesEnabled } from './feature-flags'
 import { projectHomeDir } from './install-config-path'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
+import type { MissingView } from './modules/cloud-profiles/domain/contract'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
 import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
@@ -217,6 +223,37 @@ describe('switched on', () => {
     expect(await opened([409, { error: 'The destination already exists.', code: 'clone_destination_exists' }])).toEqual([502, 'The destination already exists.', [https]])
     expect(await opened(unread, unread)).toEqual([502, 'Clone failed.', [https, ssh]])
     expect(await opened(unread, [201, { path: repository('api') }])).toEqual([200, 'api', [https, ssh]])
+  })
+  it('opens a whole profile with real folders and the real Git: what is here is linked and the rest is cloned', async () => {
+    const here = app(), { pc, profile } = await shared(here), code = path.join(home, 'work')
+    for (const name of ['api', 'notes']) { pc.addProject(name); await pc.cloud.share(name, profile) }
+    pc.projects.get('notes')!.set('settings', { settings: { worktreeEnvPassthrough: ['NOTES_TOKEN'] } })
+    await pc.cloud.sync(); await here.cloud.sync()
+    const git = (folder: string, ...args: string[]) => execFileSync('git', ['-C', folder, '-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' })
+    // Where they are cloned from, and one that the person had already cloned by hand under another name.
+    const origin = path.join(home, 'origin'); fs.mkdirSync(origin); git(origin, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(origin, 'README.md'), 'Hello'); git(origin, 'add', '.'); git(origin, 'commit', '-qm', 'First')
+    const copy = (folder: string, name: string): void => { git(home, 'clone', '-q', origin, folder); git(folder, 'remote', 'set-url', 'origin', `https://github.com/acme/${name}.git`) }
+    fs.mkdirSync(code); copy(path.join(code, 'my-notes'), 'notes'); fs.mkdirSync(path.join(code, 'api'))
+    const cloned: string[] = [], quiet: unknown[] = []
+    asked.mockImplementation(async (input, init) => {
+      const [, route] = /^http:\/\/127\.0\.0\.1:4200\/api(.*)$/.exec(String(input)) ?? []
+      if (!route) return server.fetch(input, init)
+      const body = JSON.parse(String(init!.body)) as { url: string; destination: string; path: string; name: string; quiet?: boolean }
+      if (route === '/projects') quiet.push(body.quiet)
+      if (route === '/projects') return Response.json({ project: here.registry.addProject({ id: body.name, slug: body.name, name: body.name, path: body.path }).project })
+      cloned.push(body.url); copy(body.destination, path.basename(body.url))
+      return Response.json({ path: body.destination })
+    })
+    expect((await request(here.http).post(`/api/cloud/profiles/${profile}/open`).send({ folder: code })).status).toBe(200)
+    await vi.waitFor(() => expect(here.cloud.view().opening!.running).toBe(false), { timeout: 10_000 })
+    expect(here.cloud.view().opening!.items.map(({ name, state }) => [name, state]).sort()).toEqual([['api', 'opened'], ['notes', 'opened']])
+    expect([cloned, quiet]).toEqual([['https://github.com/acme/api'], [true, true]])
+    // Compared as they are on the disk: Windows and macOS have two names for some folders.
+    expect(['api', 'notes'].map(id => fs.realpathSync(here.registry.getProjectRow(id)!.path))).toEqual(['api-2', 'my-notes'].map(name => fs.realpathSync(path.join(code, name))))
+    expect(getDesktopSetting(here.registry.desktopDb, 'cloud_cloning')).toBe('[]')
+    // What this computer lacks is told by name.
+    const missing = (await request(here.http).get(`/api/cloud/profiles/${profile}/missing`)).body.missing as MissingView
+    expect(missing).toMatchObject({ tools: [{ id: 'gh', why: 'signed_out' }], providers: [{ id: 'claude', name: 'Claude Code', why: 'not_installed' }], projects: [{ projectId: 'notes', name: 'notes', variables: ['NOTES_TOKEN'], repositories: [] }] })
   })
   it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
     const first = app(), { pc, pcProject } = await shared(first); first.cloud.start()

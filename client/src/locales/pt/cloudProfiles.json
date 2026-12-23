@@ -181,6 +181,72 @@
     "confirm": "Abrir",
     "confirmClone": "Clonar e abrir"
   },
+  "openAll": {
+    "action": "Abrir tudo aqui…",
+    "actionOf": "Abrir tudo de {{profile}} aqui…",
+    "title": "Abrir {{profile}} neste computador",
+    "titleRunning": "A abrir {{profile}}",
+    "body": "Os seus projetos abrem-se um a seguir ao outro, com as suas Specs, cadeias e definições.",
+    "folder": "Pasta para as cópias",
+    "folderHint": "Cada projeto clonado terá lá dentro a sua própria pasta.",
+    "looking": "A ver o que este computador já tem…",
+    "clone_one": "{{count}} projeto será clonado com as credenciais Git deste computador.",
+    "clone_other": "{{count}} projetos serão clonados com as credenciais Git deste computador.",
+    "link_one": "{{count}} projeto já está neste computador e será ligado.",
+    "link_other": "{{count}} projetos já estão neste computador e serão ligados.",
+    "linkHint": "As Specs que têm aqui juntam-se às da nuvem. Se duas tiverem o mesmo número, as daqui recebem outro.",
+    "manual": "Estes são consigo: clone cada um e escolha a sua pasta.",
+    "noRemote": "Não tem um endereço a partir do qual o clonar.",
+    "notGithub": "Está em {{remote}}, e o Specrails só clona do GitHub.",
+    "nothing": "Todos os seus projetos estão abertos neste computador.",
+    "other": "{{profile}} está a ser aberto agora. Poderá abrir este quando terminar.",
+    "confirm_one": "Abrir {{count}} projeto",
+    "confirm_other": "Abrir {{count}} projetos",
+    "running": "{{done}} de {{total}} abertos. Continua mesmo que feche esta janela.",
+    "ended": "{{done}} de {{total}} projetos estão abertos neste computador.",
+    "list": "Projetos",
+    "state": {
+      "waiting": "Em espera",
+      "opening": "A abrir",
+      "opened": "Aberto",
+      "manual": "À mão",
+      "failed": "Não foi possível abrir",
+      "stopped": "Ainda por abrir"
+    },
+    "choose": "Abri-lo de outra forma…",
+    "stop": "Parar depois deste",
+    "again": "Tentar de novo",
+    "done": "Concluído",
+    "line": {
+      "running": "A abrir {{profile}}: {{done}} de {{total}}",
+      "left_one": "{{profile}}: {{count}} projeto por abrir",
+      "left_other": "{{profile}}: {{count}} projetos por abrir",
+      "done": "{{profile}} está aberto aqui"
+    }
+  },
+  "missing": {
+    "title": "O que falta neste computador",
+    "body": "Para os projetos de {{profile}} que estão abertos aqui.",
+    "checking": "A verificar…",
+    "again": "Verificar de novo",
+    "nothing": "Não falta nada neste computador.",
+    "unchecked": "Algumas verificações não terminaram a tempo, por isso pode faltar mais alguma coisa.",
+    "tools": "Programas",
+    "why": {
+      "not_installed": "Não instalado",
+      "signed_out": "Sem sessão iniciada",
+      "too_old": "Versão demasiado antiga"
+    },
+    "signInGh": "Execute gh auth login num terminal",
+    "get": "Obter",
+    "goTo": "Ir para {{place}}",
+    "variables_one": "Variável de ambiente sem valor",
+    "variables_other": "Variáveis de ambiente sem valor",
+    "ofChecks_one": "Variável dos seus comandos de verificação sem valor",
+    "ofChecks_other": "Variáveis dos seus comandos de verificação sem valor",
+    "repositories_one": "Repositório que não está aqui",
+    "repositories_other": "Repositórios que não estão aqui"
+  },
   "share": {
     "title": "Mover um projeto para {{profile}}",
     "body": "Todos os seus computadores com este perfil poderão abri-lo.",
@@ -322,6 +388,7 @@
     "folder": "Essa pasta não pode ser usada.",
     "numbers_taken": "Há Specs em curso com números que outro computador já usou. Termine-as ou feche-as e tente outra vez.",
     "cannot_choose": "Esse texto já não tem um lugar para onde voltar. Pode copiá-lo e fechar a alteração.",
+    "opening": "Está a ser aberto outro perfil neste computador. Tente de novo quando terminar.",
     "spec": "Esta Spec não aceita essa alteração agora."
   }
 }

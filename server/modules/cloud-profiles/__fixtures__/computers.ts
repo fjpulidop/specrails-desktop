@@ -11,6 +11,8 @@ import type { CriterionChange } from '../domain/merge'
 import type { ProjectFiles } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
+import type { Equipment } from '../runtime/missing'
+import type { RepositoryFolder } from '../runtime/open-profile'
 import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
 import { createCloudSession } from '../runtime/session'
 import type { FakeCloud } from './fake-cloud'
@@ -27,6 +29,8 @@ export class MemoryProject implements ProjectFiles {
   boardRevision = 1
   highest = { spec: 0, chain: 0 }
   writes: LocalName[] = []
+  /** Variables that its checks need and have no value here. */
+  withoutValue: string[] = []
   /** Stops the app at the n-th write from now: before it is done. */
   crashAtWrite: number | null = null
   constructor(readonly name: string, readonly remote: string | null) {}
@@ -94,6 +98,7 @@ export class MemoryProject implements ProjectFiles {
     }
     return null
   }
+  unset(): string[] { return this.withoutValue }
 }
 
 export interface TestComputer {
@@ -110,6 +115,18 @@ export interface TestComputer {
   clones: string[]
   /** Repositories it cannot clone. */
   unreadable: string[]
+  /** What is on its disk beside its projects: a folder, and the remote of the repository in it (null: it is something else). */
+  disk: Map<string, string | null>
+  /** The other repositories its projects were registered with. */
+  others: RepositoryFolder[]
+  /** The folders of the new projects that the person was taken to. */
+  takenTo: string[]
+  /** Folders it made for the copies. */
+  made: Set<string>
+  /** Runs before each clone. */
+  cloning: ((remote: string, destination: string) => Promise<void> | void) | null
+  /** What it does not have. */
+  equipment: { [Part in keyof Equipment]: Awaited<ReturnType<Equipment[Part]>> }
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** How wrong its clock is, in ms. */
@@ -146,9 +163,17 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
         at: folder => folders.get(folder) ?? null,
         remoteOf: folder => /remote=(.*)$/.exec(folder)?.[1] ?? null,
-        clone: async (remote, destination) => { self.clones.push(remote); if (self.unreadable.includes(remote)) throw new Error('no access'); return `${destination}?remote=${remote}` },
-        register: async (folder, title) => { add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
+        clone: async (remote, destination) => { self.clones.push(remote); await self.cloning?.(remote, destination); if (self.unreadable.includes(remote)) throw new Error('no access'); return `${destination}?remote=${remote}` },
+        register: async (folder, title, others, quiet) => { self.others.push(...others); if (!quiet) self.takenTo.push(folder); add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
       },
+      // Its folders are `/PC/code/shop?remote=…`: what a folder is, is in its name.
+      folders: {
+        check: folder => { if (!folder.startsWith('/')) throw new Error('Choose a folder by its whole path.'); return folder },
+        make: folder => { self.made.add(folder) },
+        repositories: async folder => [...self.disk].flatMap(([place, remote]) => remote && place.startsWith(`${folder}/`) ? [{ path: `${place}?remote=${remote}`, remote }] : []),
+        free: (folder, wanted) => { for (let time = 1; ; time++) { const place = `${folder}/${wanted}${time === 1 ? '' : `-${time}`}`; if (!self.disk.has(place) && ![...folders.keys()].some(known => known.split('?')[0] === place)) return place } },
+      },
+      equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, ofChecks: checks }) },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
       amend: (projectId, spec, change) => {
         const { id, change: what, text } = change, isNew = what === 'added' || what === 'restored', project = projects.get(projectId)!
@@ -183,7 +208,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },

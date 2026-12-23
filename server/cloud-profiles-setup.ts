@@ -8,10 +8,12 @@ import type { ProjectRegistry } from './project-registry'
 import type { WsMessage } from './types'
 import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import { cloudProfilesServer } from './feature-flags'
+import { createEquipment } from './cloud-profiles-equipment'
 import { projectHomeDir } from './install-config-path'
 import { createInternalApi } from './internal-api'
 import { canonicalRepositoryPath, getProjectRepositories, repositoryPathKey } from './project-repositories'
 import { refreshProjectEnv } from './project-env'
+import { isPathSafe } from './util/path-safety'
 import { resolveSpecrailsHome } from './util/specrails-home'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attention-prefs'
@@ -24,6 +26,7 @@ import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
+import { clearingCutClones, createCloneFolders } from './modules/cloud-profiles/runtime/clone-folders'
 import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
@@ -120,9 +123,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       },
       at: folder => { const key = repositoryPathKey(canonicalRepositoryPath(folder)); return registry.listProjects().find(project => repositoryPathKey(canonicalRepositoryPath(project.path)) === key)?.id ?? null },
       remoteOf,
-      clone,
-      register: async (folder, name, others) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}) })).project as { id: string }).id),
+      clone: clearingCutClones(settings, clone),
+      register: async (folder, name, others, quiet) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}), ...(quiet ? { quiet } : {}) })).project as { id: string }).id),
     },
+    folders: createCloneFolders(isPathSafe),
+    equipment: createEquipment(registry),
     preferences: createAppPreferences({
       desktopDb: db,
       changed: keys => {

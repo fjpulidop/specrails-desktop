@@ -11,19 +11,22 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
-import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
+import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type MissingView, type OpeningPlan, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
+import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
+import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
+import { createProfileOpener, type OpenFrom, type RepositoryFolder } from './open-profile'
+import { CloudError } from './refusal'
 import { matchRepositories } from './repository-match'
 import type { CloudSession } from './session'
 import { createCloudStore, type StoredProject } from './store'
 import { NumbersTaken, ProjectGone, createCloudSync } from './sync'
 import { asOwnership, isAboutSession } from './turns'
 
-/** An action that could not be done, in a word the window and MCP can explain. */
-export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '') { super(detail || code); this.name = 'CloudError' } }
+export { CloudError } from './refusal'
 
 /** Which repository of this computer each one of the cloud is. */
 export interface RepositoryPairs { pairs(): Array<{ sharedId: string; localId: string }>; savePairs(pairs: Array<{ sharedId: string; localId: string }>): void }
@@ -49,8 +52,13 @@ export interface CloudProfilesDeps {
     remoteOf(folder: string): string | null
     /** Both through the app's own routes, with their checks. They throw with the reason in the message. */
     clone(remote: string, destination: string): Promise<string>
-    register(folder: string, name: string, others: Array<{ path: string; name: string }>): Promise<string>
+    /** `quiet`: the person is not taken to it. */
+    register(folder: string, name: string, others: RepositoryFolder[], quiet: boolean): Promise<string>
   }
+  /** Where the copies of a whole profile go. */
+  folders: CloneFolders
+  /** What this computer has to work with. */
+  equipment: Equipment
   preferences: { read(): JsonObject; write(content: JsonObject): void }
   /** The person changes a criterion of a saved Spec, as an amendment. Throws when the app does not take it. */
   amend(projectId: string, spec: number, change: CriterionChange): void
@@ -286,7 +294,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
-    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: null, builds: builds(), conflicts: open, recent: recent() }
+    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), conflicts: open, recent: recent() }
   }
 
   // ── What the person can do ───────────────────────────────────────────────────────────────
@@ -355,28 +363,62 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const expected = mainOf(meta?.repositories)?.remote
     if (expected && (!remote || !matchRepositories([{ id: 'a', name: 'a', remote: expected, primary: false }], [{ id: 'b', name: 'b', remote, primary: false }], []).length)) throw new CloudError('other_repository', expected)
   }
-  async function addFolder(meta: ProjectMeta | null, folder: string, others: Array<{ path: string; name: string }> = []): Promise<string> {
+  async function addFolder(meta: ProjectMeta | null, folder: string, others: RepositoryFolder[], quiet: boolean): Promise<string> {
     sameRepository(meta, projects.remoteOf(folder))
-    try { return projects.at(folder) ?? await projects.register(folder, meta?.name || path.basename(folder), others) } catch (error) { throw new CloudError('folder', messageOf(error)) }
+    try { return projects.at(folder) ?? await projects.register(folder, meta?.name || path.basename(folder), others, quiet) } catch (error) { throw new CloudError('folder', messageOf(error)) }
   }
-  async function cloneInto(meta: ProjectMeta | null, destination: string): Promise<string> {
+  async function cloneInto(meta: ProjectMeta | null, destination: string, here: RepositoryFolder[], quiet: boolean): Promise<string> {
     const main = mainOf(meta?.repositories)
     if (!main?.remote) throw new CloudError('clone_failed', 'This project has no remote repository to clone.')
     let folder: string
     try { folder = await projects.clone(main.remote, destination) } catch (error) { throw new CloudError('clone_failed', messageOf(error)) }
     // Its other repositories go beside it. One that cannot be cloned now can be added to the project later, and is recognised then: the person is told which.
-    const others: Array<{ path: string; name: string }> = [], names: string[] = []
+    const others = [...here], names: string[] = []
     for (const { name, remote, primary } of meta!.repositories) {
-      if (primary) continue
+      if (primary || here.some(folder => folder.name === name)) continue
       try {
         if (!remote) throw new Error('It has no remote repository to clone.')
         others.push({ name, path: await projects.clone(remote, path.join(path.dirname(folder), path.basename(remote))) })
       } catch (error) { names.push(name); console.warn(`[cloud-profiles] ${name} was not cloned:`, messageOf(error)) }
     }
-    const projectId = await addFolder(meta, folder, others)
+    const projectId = await addFolder(meta, folder, others, quiet)
     if (names.length) note({ code: 'not_cloned', at: now().toISOString(), projectId, names })
     return projectId
   }
+
+  const open = (id: string, from: OpenFrom, quiet = false): Promise<string> => once(`open ${id}`, async () => {
+    needIn()
+    const project = store.project(id)
+    if (!project) throw new CloudError('not_found')
+    if (project.projectId || ('projectId' in from && store.projectOf(from.projectId))) throw new CloudError('already_shared')
+    await inStep(project.profileId, id)
+    // Before any folder is touched: another computer may have taken it out of the cloud.
+    if (!store.project(id)) throw new CloudError('not_found')
+    const meta = metaOf(project)
+    let projectId: string
+    if ('projectId' in from) {
+      const local = projects.describe(from.projectId)
+      if (!local) throw new CloudError('not_found')
+      sameRepository(meta, mainOf(local.repositories)?.remote)
+      projectId = from.projectId
+    } else projectId = 'path' in from ? await addFolder(meta, from.path, from.others ?? [], quiet) : await cloneInto(meta, from.destination, from.others ?? [], quiet)
+    await inTurn(() => link(id, projectId))
+    return projectId
+  }, JSON.stringify(from))
+  /** Every project of a profile at once (`open-profile.ts`). */
+  const opener = createProfileOpener({
+    projects: profileId => store.profile(profileId) && store.projects().filter(project => project.profileId === profileId).map(project => { const meta = metaOf(project); return { id: project.id, name: meta?.name ?? '', projectId: project.projectId, repositories: meta?.repositories ?? [] } }),
+    locals: () => projects.ids().filter(id => !store.projectOf(id)).flatMap(projectId => { const local = projects.describe(projectId); return local ? [{ projectId, name: local.name, remote: mainOf(local.repositories)?.remote ?? null }] : [] }),
+    isTaken: folder => { const projectId = projects.at(folder); return projectId !== null && store.projectOf(projectId) !== undefined },
+    open: (id, from) => open(id, from, true), folders: deps.folders, changed: announce,
+  })
+  /** Of the projects of a profile that are open here. */
+  const openedOf = (profileId: string): OpenedProject[] => store.projects().filter(project => project.profileId === profileId).flatMap(project => {
+    const { id, projectId } = project, local = projectId && projects.describe(projectId), shared = metaOf(project)?.repositories ?? []
+    if (!projectId || !local) return []
+    const here = matchRepositories(shared, local.repositories, store.repositories(id))
+    return [{ projectId, name: local.name, unset: filesOf(projectId).unset(), repositories: shared.filter(repository => !here.some(pair => pair.sharedId === repository.id)).map(({ name }) => name) }]
+  })
 
   /**
    * Who may work on what in a project. A project that is in no profile is only on this computer. Signed out, it is too for
@@ -401,6 +443,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true
+      opener.stop()
       clearTimeout(timer)
       let limit: NodeJS.Timeout | undefined
       await Promise.race([current, new Promise(resolve => { limit = setTimeout(resolve, STOP_MS) })])
@@ -476,25 +519,17 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await orLater(sync.sync(profileId), () => true)
       return id
     }, profileId),
-    open: (id: string, from: { projectId: string } | { path: string } | { destination: string }): Promise<string> => once(`open ${id}`, async () => {
+    open,
+    /** What opening a whole profile would do, with this folder for its copies. */
+    planOpening: (profileId: string, folder: string): Promise<OpeningPlan> => { needIn(); return opener.plan(profileId, folder) },
+    /** Begins to open every project of a profile. How it goes is in the view. */
+    openProfile(profileId: string, folder: string): void { needIn(); opener.start(profileId, folder) },
+    closeOpening(profileId: string): void { opener.close(profileId) },
+    missing: async (profileId: string, again = false): Promise<MissingView> => {
       needIn()
-      const project = store.project(id)
-      if (!project) throw new CloudError('not_found')
-      if (project.projectId || ('projectId' in from && store.projectOf(from.projectId))) throw new CloudError('already_shared')
-      await inStep(project.profileId, id)
-      // Before any folder is touched: another computer may have taken it out of the cloud.
-      if (!store.project(id)) throw new CloudError('not_found')
-      const meta = metaOf(project)
-      let projectId: string
-      if ('projectId' in from) {
-        const local = projects.describe(from.projectId)
-        if (!local) throw new CloudError('not_found')
-        sameRepository(meta, mainOf(local.repositories)?.remote)
-        projectId = from.projectId
-      } else projectId = 'path' in from ? await addFolder(meta, from.path) : await cloneInto(meta, from.destination)
-      await inTurn(() => link(id, projectId))
-      return projectId
-    }, JSON.stringify(from)),
+      if (!store.profile(profileId)) throw new CloudError('not_found')
+      return whatIsMissing(openedOf(profileId), deps.equipment, again)
+    },
     /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
     notOpened(id: string, why: CloudErrorCode, detail: string): void {
       const project = store.project(id), name = project && metaOf(project)?.name

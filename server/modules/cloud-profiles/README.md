@@ -28,6 +28,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
+| Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |
+| The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
+| What this computer lacks for the projects of a profile | [runtime/missing.ts](runtime/missing.ts), looked for by [cloud-profiles-equipment.ts](../../cloud-profiles-equipment.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts) |
 | Who may work on a Spec, as the rest of the app asks it | [spec-ownership.ts](../specs/domain/spec-ownership.ts) (port, in `specs`), given by [runtime/binding.ts](runtime/binding.ts) |
@@ -84,6 +87,20 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **Cloning** is only from GitHub, as in the rest of the app: over https, and once over SSH when that cannot read
   the repository. Of another server the person clones it and opens its folder. A secondary repository that cannot
   be cloned does not stop the project from opening: a notice says which (`not_cloned`).
+- **Opening a whole profile** goes through its projects that are not here, one at a time and without anybody
+  waiting: what this computer already has (one of its projects, or a folder directly in the chosen one) is linked,
+  what is on GitHub is cloned under a free name, and the rest is `manual`. Each one is opened as when it is opened alone,
+  so a failure is of that one. Without a session or a connection it stops, and asked again it goes on with what is not
+  open. Closing the list finishes the one it is with. Only one profile is opened at a time (`opening`). The list
+  (`CloudView.opening`) changes with the state of a project, never with the percentage of a clone, and lives as long as
+  the app: after a restart what was opened stays open and the rest is not here. These projects are registered `quiet`:
+  no window goes to them.
+- **A clone that was cut** (the app was killed) would leave half a folder in the way. Where one is being made is written
+  down first (`cloud_cloning`), and what is still half there is removed when the app starts again: only a folder that
+  this app made and that has no index yet, which Git writes last.
+- **What is missing** is asked for (`GET /profiles/:id/missing`), never pushed: programs, agents those projects are set
+  to use, variables without a value and repositories that are not here. It uses what the app remembers of its own
+  detections unless it is asked `?again=1`, and says `unchecked` when something did not answer in time.
 - **Signed out**, or waiting to be let in, every project behaves as a local one for what the person does.
   By itself this computer goes on with nothing that another one had when it was last seen, or that the person
   was only taking from it (`builds`); starting it here makes it of this one. What was known is kept, so signing in again merges instead of
@@ -112,7 +129,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 
 Where the project and the person's home are, conversations, checkouts, attachments, proofs' output,
 environment **values**, tokens, plugin and webhook settings, the port, execution slots, the companion's
-pairing. Names of environment variables do travel, so the other computer can say which one is missing.
+pairing. Names of environment variables do travel, so the other computer can say which one is missing: only their names
+are ever in `MissingView`.
 
 What a person wrote travels as it is, also a path to anywhere else (one inside the project is told from its
 root, one of the home as `~`, both with `/` also when they come from Windows) and the arguments of a check: a secret belongs in a variable.

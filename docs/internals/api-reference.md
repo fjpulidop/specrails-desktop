@@ -88,7 +88,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 |---|---|---|
 | GET | `/projects` | Registered projects |
 | PUT | `/projects/order` | `{ ids }`: the person's order of projects |
-| POST | `/projects` | Register a project by path (with optional extra repositories) |
+| POST | `/projects` | Register a project by path (with optional extra repositories). `quiet: true`: no window goes to it (`quiet` in `desktop.project_added`) |
 | DELETE | `/projects/:id` | Unregister a project (its folders are kept) |
 | GET | `/projects/:projectId/repositories` | Repositories of a project |
 | POST | `/projects/:projectId/repositories` | Add a repository |
@@ -242,6 +242,10 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/recovery/use` | Let this computer in with `{ code }` |
 | POST | `/profiles` | Create a profile |
 | PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |
+| POST | `/profiles/:id/open/plan` | `{ folder }` → `{ plan }`: what opening it whole would do with each project (`link`, `clone`, `manual`). Nothing is done |
+| POST | `/profiles/:id/open` | `{ folder }`: open here every project of the profile, one after another. Answers at once; `cloud.opening` says how it goes, and asked again it goes on with what is left (`opening`: another profile is being opened) |
+| POST | `/profiles/:id/open/close` | Stop after the one it is with, or forget a list that ended |
+| GET | `/profiles/:id/missing` | `{ missing }`: programs, agents, names of variables without a value and repositories that this computer lacks for its open projects. `?again=1` looks again |
 | POST | `/projects` | Put a project of this computer in a profile; what could not go up yet is in the profile's `sync` |
 | POST | `/projects/:id/open` | Open one here: `{ projectId }`, `{ path }` or `{ destination }` |
 | POST | `/projects/:id/leave` | Local again on this computer only |

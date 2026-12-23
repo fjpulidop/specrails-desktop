@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1479 source/build files. Nearby tests are linked where names
+Includes 1488 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -294,13 +294,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ConflictsCard.tsx](../../client/src/features/cloud-profiles/components/ConflictsCard.tsx)
 - [EntryCard.tsx](../../client/src/features/cloud-profiles/components/EntryCard.tsx)
 - [Letters.tsx](../../client/src/features/cloud-profiles/components/Letters.tsx)
+- [MissingHere.tsx](../../client/src/features/cloud-profiles/components/MissingHere.tsx)
 - [MissionElsewhere.tsx](../../client/src/features/cloud-profiles/components/MissionElsewhere.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionElsewhere.test.tsx)
 - [NameDialog.tsx](../../client/src/features/cloud-profiles/components/NameDialog.tsx)
 - [NoticesCard.tsx](../../client/src/features/cloud-profiles/components/NoticesCard.tsx)
+- [OpenProfileDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProfileDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProfileDialog.test.tsx)
 - [OpenProjectDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProjectDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProjectDialog.test.tsx)
 - [ProfileCards.tsx](../../client/src/features/cloud-profiles/components/ProfileCards.tsx)
 - [ProfileEmptyScreen.tsx](../../client/src/features/cloud-profiles/components/ProfileEmptyScreen.tsx)
 - [ProfileMenu.tsx](../../client/src/features/cloud-profiles/components/ProfileMenu.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/ProfileMenu.test.tsx)
+- [ProfileOpening.tsx](../../client/src/features/cloud-profiles/components/ProfileOpening.tsx)
 - [ProfileProjectRows.tsx](../../client/src/features/cloud-profiles/components/ProfileProjectRows.tsx)
 - [ProfilesSection.tsx](../../client/src/features/cloud-profiles/components/ProfilesSection.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/ProfilesSection.test.tsx)
 - [RecoveryCard.tsx](../../client/src/features/cloud-profiles/components/RecoveryCard.tsx)
@@ -319,6 +322,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [cloud-api.ts](../../client/src/features/cloud-profiles/lib/cloud-api.ts)
 - [cloud-store.ts](../../client/src/features/cloud-profiles/lib/cloud-store.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/cloud-store.test.ts)
 - [cloud-words.ts](../../client/src/features/cloud-profiles/lib/cloud-words.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/cloud-words.test.ts)
+- [opening-dialog.ts](../../client/src/features/cloud-profiles/lib/opening-dialog.ts)
 - [pick-folder.ts](../../client/src/features/cloud-profiles/lib/pick-folder.ts)
 - [profile-projects.ts](../../client/src/features/cloud-profiles/lib/profile-projects.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/profile-projects.test.ts)
 - [types.ts](../../client/src/features/cloud-profiles/lib/types.ts)
@@ -1144,6 +1148,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [build-dirs.ts](../../server/build-dirs.ts) · [test](../../server/build-dirs.test.ts)
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
+- [cloud-profiles-equipment.ts](../../server/cloud-profiles-equipment.ts) · [test](../../server/cloud-profiles-equipment.test.ts)
 - [cloud-profiles-setup.ts](../../server/cloud-profiles-setup.ts) · [test](../../server/cloud-profiles-setup.test.ts)
 - [config.ts](../../server/config.ts) · [test](../../server/config.test.ts)
 - [core-compat.ts](../../server/core-compat.ts) · [test](../../server/core-compat.test.ts)
@@ -1541,18 +1546,22 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [app-preferences.ts](../../server/modules/cloud-profiles/runtime/app-preferences.ts) · [test](../../server/modules/cloud-profiles/runtime/app-preferences.test.ts)
 - [binding.ts](../../server/modules/cloud-profiles/runtime/binding.ts)
+- [clone-folders.ts](../../server/modules/cloud-profiles/runtime/clone-folders.ts) · [test](../../server/modules/cloud-profiles/runtime/clone-folders.test.ts)
 - [cloud-api.ts](../../server/modules/cloud-profiles/runtime/cloud-api.ts) · [test](../../server/modules/cloud-profiles/runtime/cloud-api.test.ts)
 - [conflicts.ts](../../server/modules/cloud-profiles/runtime/conflicts.ts)
 - [documents.ts](../../server/modules/cloud-profiles/runtime/documents.ts)
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)
+- [missing.ts](../../server/modules/cloud-profiles/runtime/missing.ts) · [test](../../server/modules/cloud-profiles/runtime/missing.test.ts)
+- [open-profile.ts](../../server/modules/cloud-profiles/runtime/open-profile.ts) · [test](../../server/modules/cloud-profiles/runtime/open-profile.test.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
 - [project-configuration.ts](../../server/modules/cloud-profiles/runtime/project-configuration.ts)
 - [project-files.ts](../../server/modules/cloud-profiles/runtime/project-files.ts) · [test](../../server/modules/cloud-profiles/runtime/project-files.test.ts)
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
+- [refusal.ts](../../server/modules/cloud-profiles/runtime/refusal.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
-- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts)
+- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)

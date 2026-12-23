@@ -181,6 +181,72 @@
     "confirm": "Öffnen",
     "confirmClone": "Klonen und öffnen"
   },
+  "openAll": {
+    "action": "Alle hier öffnen…",
+    "actionOf": "Alles aus {{profile}} hier öffnen…",
+    "title": "{{profile}} auf diesem Computer öffnen",
+    "titleRunning": "{{profile}} wird geöffnet",
+    "body": "Die Projekte werden nacheinander geöffnet, mit ihren Specs, Ketten und Einstellungen.",
+    "folder": "Ordner für die Kopien",
+    "folderHint": "Jedes geklonte Projekt bekommt darin seinen eigenen Ordner.",
+    "looking": "Es wird nachgesehen, was dieser Computer schon hat…",
+    "clone_one": "{{count}} Projekt wird mit den Git-Zugangsdaten dieses Computers geklont.",
+    "clone_other": "{{count}} Projekte werden mit den Git-Zugangsdaten dieses Computers geklont.",
+    "link_one": "{{count}} Projekt ist schon auf diesem Computer und wird verbunden.",
+    "link_other": "{{count}} Projekte sind schon auf diesem Computer und werden verbunden.",
+    "linkHint": "Die Specs, die sie hier haben, kommen zu denen in der Cloud. Haben zwei dieselbe Nummer, bekommen die von hier eine neue.",
+    "manual": "Diese sind für dich: Klone jedes und wähle seinen Ordner.",
+    "noRemote": "Es hat keine Adresse, von der es geklont werden kann.",
+    "notGithub": "Es liegt auf {{remote}}, und Specrails klont nur von GitHub.",
+    "nothing": "Alle seine Projekte sind auf diesem Computer geöffnet.",
+    "other": "Gerade wird {{profile}} geöffnet. Danach kann dieses geöffnet werden.",
+    "confirm_one": "{{count}} Projekt öffnen",
+    "confirm_other": "{{count}} Projekte öffnen",
+    "running": "{{done}} von {{total}} geöffnet. Es geht weiter, auch wenn du dieses Fenster schließt.",
+    "ended": "{{done}} von {{total}} Projekten sind auf diesem Computer geöffnet.",
+    "list": "Projekte",
+    "state": {
+      "waiting": "Wartet",
+      "opening": "Wird geöffnet",
+      "opened": "Geöffnet",
+      "manual": "Von Hand",
+      "failed": "Konnte nicht geöffnet werden",
+      "stopped": "Noch nicht geöffnet"
+    },
+    "choose": "Anders öffnen…",
+    "stop": "Nach diesem anhalten",
+    "again": "Erneut versuchen",
+    "done": "Fertig",
+    "line": {
+      "running": "{{profile}} wird geöffnet: {{done}} von {{total}}",
+      "left_one": "{{profile}}: {{count}} Projekt nicht geöffnet",
+      "left_other": "{{profile}}: {{count}} Projekte nicht geöffnet",
+      "done": "{{profile}} ist hier geöffnet"
+    }
+  },
+  "missing": {
+    "title": "Was auf diesem Computer fehlt",
+    "body": "Für die Projekte von {{profile}}, die hier geöffnet sind.",
+    "checking": "Wird geprüft…",
+    "again": "Erneut prüfen",
+    "nothing": "Auf diesem Computer fehlt nichts.",
+    "unchecked": "Einige Prüfungen wurden nicht rechtzeitig fertig, es kann also noch etwas fehlen.",
+    "tools": "Programme",
+    "why": {
+      "not_installed": "Nicht installiert",
+      "signed_out": "Nicht angemeldet",
+      "too_old": "Version zu alt"
+    },
+    "signInGh": "Führe gh auth login in einem Terminal aus",
+    "get": "Herunterladen",
+    "goTo": "{{place}} öffnen",
+    "variables_one": "Umgebungsvariable ohne Wert",
+    "variables_other": "Umgebungsvariablen ohne Wert",
+    "ofChecks_one": "Variable seiner Verifikationsbefehle ohne Wert",
+    "ofChecks_other": "Variablen seiner Verifikationsbefehle ohne Wert",
+    "repositories_one": "Repository, das nicht hier ist",
+    "repositories_other": "Repositories, die nicht hier sind"
+  },
   "share": {
     "title": "Projekt nach {{profile}} verschieben",
     "body": "Alle deine Computer mit diesem Profil können es dann öffnen.",
@@ -322,6 +388,7 @@
     "folder": "Dieser Ordner lässt sich nicht verwenden.",
     "numbers_taken": "Einige laufende Specs haben Nummern, die ein anderer Computer schon vergeben hat. Beende oder schließe sie und versuche es noch einmal.",
     "cannot_choose": "Für diesen Text gibt es keinen Platz mehr. Du kannst ihn kopieren und die Änderung schließen.",
+    "opening": "Auf diesem Computer wird gerade ein anderes Profil geöffnet. Versuche es danach erneut.",
     "spec": "Diese Spec nimmt die Änderung gerade nicht an."
   }
 }

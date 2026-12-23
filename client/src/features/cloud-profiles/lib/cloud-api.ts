@@ -4,16 +4,16 @@
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import { API_ORIGIN } from '../../../lib/origin'
 import { cloudStore } from './cloud-store'
-import type { Buildable, CloudErrorCode } from './types'
+import type { Buildable, CloudErrorCode, MissingView, OpeningPlan } from './types'
 
 export class CloudError extends Error {
   /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). */
   constructor(readonly code: CloudErrorCode | 'unreachable', readonly detail = '', readonly details: readonly string[] = []) { super(detail || code); this.name = 'CloudError' }
 }
 
-async function ask<Answer extends object = object>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: object = {}): Promise<Answer> {
+async function ask<Answer extends object = object>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: object = {}): Promise<Answer> {
   try {
-    const answer = await requestJson<Answer & { cloud?: unknown }>(`${API_ORIGIN}/api/cloud${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const answer = await requestJson<Answer & { cloud?: unknown }>(`${API_ORIGIN}/api/cloud${path}`, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     cloudStore.apply(answer.cloud)
     return answer
   } catch (error) {
@@ -42,6 +42,14 @@ export const cloudApi = {
   createProfile: (name: string) => ask<{ id: string }>('POST', '/profiles', { name }),
   renameProfile: (id: string, name: string) => ask('PATCH', `/profiles/${at(id)}`, { name }),
   deleteProfile: (id: string) => ask('DELETE', `/profiles/${at(id)}`),
+  /** What opening it whole would do. Nothing is done. */
+  planOpening: (id: string, folder: string) => ask<{ plan: OpeningPlan }>('POST', `/profiles/${at(id)}/open/plan`, { folder }),
+  /** Answers at once: how it goes is in the view. Asked again, it goes on with what is left. */
+  openProfile: (id: string, folder: string) => ask('POST', `/profiles/${at(id)}/open`, { folder }),
+  /** Nothing more of it is opened after the one it is with. */
+  closeOpening: (id: string) => ask('POST', `/profiles/${at(id)}/open/close`),
+  /** What this computer lacks for its projects. `again`: without what the app remembers of a moment ago. */
+  missing: (id: string, again: boolean) => ask<{ missing: MissingView }>('GET', `/profiles/${at(id)}/missing${again ? '?again=1' : ''}`),
   shareProject: (projectId: string, profileId: string) => ask('POST', '/projects', { projectId, profileId }),
   /** Opens here a project of the cloud: one this computer has, a folder that has it, or a new copy. */
   openProject: (id: string, from: { projectId: string } | { path: string } | { destination: string }) => ask<{ projectId: string }>('POST', `/projects/${at(id)}/open`, from),

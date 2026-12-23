@@ -181,6 +181,72 @@
     "confirm": "打开",
     "confirmClone": "克隆并打开"
   },
+  "openAll": {
+    "action": "全部在这里打开…",
+    "actionOf": "在这里打开 {{profile}} 的全部项目…",
+    "title": "在这台电脑上打开 {{profile}}",
+    "titleRunning": "正在打开 {{profile}}",
+    "body": "其项目会逐个打开，连同它们的 Spec、链和设置。",
+    "folder": "存放副本的文件夹",
+    "folderHint": "每个克隆的项目都会在其中有自己的文件夹。",
+    "looking": "正在查看这台电脑已有的内容…",
+    "clone_one": "将使用这台电脑的 Git 凭据克隆 {{count}} 个项目。",
+    "clone_other": "将使用这台电脑的 Git 凭据克隆 {{count}} 个项目。",
+    "link_one": "{{count}} 个项目已在这台电脑上，将直接关联。",
+    "link_other": "{{count}} 个项目已在这台电脑上，将直接关联。",
+    "linkHint": "它们在这里的 Spec 会与云端的合在一起。如果编号相同，这里的会获得新的编号。",
+    "manual": "这些需要你来处理：逐个克隆，然后选择其文件夹。",
+    "noRemote": "它没有可供克隆的地址。",
+    "notGithub": "它位于 {{remote}}，而 Specrails 只能从 GitHub 克隆。",
+    "nothing": "它的所有项目都已在这台电脑上打开。",
+    "other": "正在打开 {{profile}}。结束后可以打开这一个。",
+    "confirm_one": "打开 {{count}} 个项目",
+    "confirm_other": "打开 {{count}} 个项目",
+    "running": "已打开 {{done}}/{{total}}。关闭此窗口后仍会继续。",
+    "ended": "{{done}}/{{total}} 个项目已在这台电脑上打开。",
+    "list": "项目",
+    "state": {
+      "waiting": "等待中",
+      "opening": "正在打开",
+      "opened": "已打开",
+      "manual": "手动处理",
+      "failed": "无法打开",
+      "stopped": "尚未打开"
+    },
+    "choose": "用其他方式打开…",
+    "stop": "完成当前项目后停止",
+    "again": "再试一次",
+    "done": "完成",
+    "line": {
+      "running": "正在打开 {{profile}}：{{done}}/{{total}}",
+      "left_one": "{{profile}}：{{count}} 个项目未打开",
+      "left_other": "{{profile}}：{{count}} 个项目未打开",
+      "done": "{{profile}} 已在这里打开"
+    }
+  },
+  "missing": {
+    "title": "这台电脑还缺什么",
+    "body": "针对在这里打开的 {{profile}} 项目。",
+    "checking": "正在检查…",
+    "again": "重新检查",
+    "nothing": "这台电脑什么都不缺。",
+    "unchecked": "有些检查未能及时完成，可能还缺其他内容。",
+    "tools": "程序",
+    "why": {
+      "not_installed": "未安装",
+      "signed_out": "未登录",
+      "too_old": "版本过旧"
+    },
+    "signInGh": "请在终端中运行 gh auth login",
+    "get": "获取",
+    "goTo": "前往{{place}}",
+    "variables_one": "没有值的环境变量",
+    "variables_other": "没有值的环境变量",
+    "ofChecks_one": "验证命令中没有值的变量",
+    "ofChecks_other": "验证命令中没有值的变量",
+    "repositories_one": "不在这里的仓库",
+    "repositories_other": "不在这里的仓库"
+  },
   "share": {
     "title": "把项目移到 {{profile}}",
     "body": "你所有拥有这个配置档的电脑都能打开它。",
@@ -322,6 +388,7 @@
     "folder": "无法使用那个文件夹。",
     "numbers_taken": "有正在进行的 Spec 使用了另一台电脑已用过的编号。请完成或关闭它们，然后再试。",
     "cannot_choose": "这段文字已没有可以放回的位置。你可以复制它，然后关闭这项更改。",
+    "opening": "这台电脑正在打开另一个配置档。请等它结束后再试。",
     "spec": "这个 Spec 现在不接受该更改。"
   }
 }

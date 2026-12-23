@@ -451,5 +451,6 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const delivery = recordOf(number)?.delivery, prUrl = isObject(delivery) && typeof delivery.prUrl === 'string' ? delivery.prUrl : undefined
       return { number, ...(prUrl ? { prUrl } : {}) }
     },
+    unset() { ready(); return configuration.unset() },
   }
 }

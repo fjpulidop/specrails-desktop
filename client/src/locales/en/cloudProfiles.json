@@ -181,6 +181,72 @@
     "confirm": "Open",
     "confirmClone": "Clone and open"
   },
+  "openAll": {
+    "action": "Open all here…",
+    "actionOf": "Open all of {{profile}} here…",
+    "title": "Open {{profile}} on this computer",
+    "titleRunning": "Opening {{profile}}",
+    "body": "Its projects are opened one after another, with their Specs, chains and settings.",
+    "folder": "Folder for the copies",
+    "folderHint": "Each project that is cloned gets its own folder in it.",
+    "looking": "Looking at what this computer already has…",
+    "clone_one": "{{count}} project will be cloned with the Git credentials of this computer.",
+    "clone_other": "{{count}} projects will be cloned with the Git credentials of this computer.",
+    "link_one": "{{count}} project is already on this computer and will be linked.",
+    "link_other": "{{count}} projects are already on this computer and will be linked.",
+    "linkHint": "The Specs they have here join the ones in the cloud. If two have the same number, the ones here get a new one.",
+    "manual": "These are for you: clone each one and choose its folder.",
+    "noRemote": "It has no address to clone it from.",
+    "notGithub": "It is at {{remote}}, and Specrails only clones from GitHub.",
+    "nothing": "All its projects are open on this computer.",
+    "other": "{{profile}} is being opened now. This one can be opened when it ends.",
+    "confirm_one": "Open {{count}} project",
+    "confirm_other": "Open {{count}} projects",
+    "running": "{{done}} of {{total}} open. It goes on even if you close this window.",
+    "ended": "{{done}} of {{total}} projects are open on this computer.",
+    "list": "Projects",
+    "state": {
+      "waiting": "Waiting",
+      "opening": "Opening",
+      "opened": "Open",
+      "manual": "By hand",
+      "failed": "Could not be opened",
+      "stopped": "Not opened yet"
+    },
+    "choose": "Open it another way…",
+    "stop": "Stop after this one",
+    "again": "Try again",
+    "done": "Done",
+    "line": {
+      "running": "Opening {{profile}}: {{done}} of {{total}}",
+      "left_one": "{{profile}}: {{count}} project not opened",
+      "left_other": "{{profile}}: {{count}} projects not opened",
+      "done": "{{profile}} is open here"
+    }
+  },
+  "missing": {
+    "title": "What is missing on this computer",
+    "body": "For the projects of {{profile}} that are open here.",
+    "checking": "Checking…",
+    "again": "Check again",
+    "nothing": "Nothing is missing on this computer.",
+    "unchecked": "Some checks did not finish in time, so something else may be missing.",
+    "tools": "Programs",
+    "why": {
+      "not_installed": "Not installed",
+      "signed_out": "Signed out",
+      "too_old": "Version too old"
+    },
+    "signInGh": "Run gh auth login in a terminal",
+    "get": "Get it",
+    "goTo": "Go to {{place}}",
+    "variables_one": "Environment variable without a value",
+    "variables_other": "Environment variables without a value",
+    "ofChecks_one": "Variable of its verification commands without a value",
+    "ofChecks_other": "Variables of its verification commands without a value",
+    "repositories_one": "Repository that is not here",
+    "repositories_other": "Repositories that are not here"
+  },
   "share": {
     "title": "Move a project to {{profile}}",
     "body": "All your computers with this profile will be able to open it.",
@@ -322,6 +388,7 @@
     "folder": "That folder cannot be used.",
     "numbers_taken": "Some Specs under way use numbers that another computer already used. Finish or close them, and try again.",
     "cannot_choose": "That text no longer has a place to go back to. You can copy it and close the change.",
+    "opening": "Another profile is being opened on this computer. Try again when it ends.",
     "spec": "This Spec does not accept that change now."
   }
 }

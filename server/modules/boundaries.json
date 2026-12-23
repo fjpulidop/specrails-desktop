@@ -470,9 +470,11 @@
       "domain/contract.ts",
       "runtime/app-preferences.ts",
       "runtime/binding.ts",
+      "runtime/clone-folders.ts",
       "runtime/cloud-api.ts",
       "runtime/identity-file.ts",
       "runtime/machine-id.ts",
+      "runtime/missing.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/service.ts",
@@ -484,7 +486,7 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../domain/contract",
-        "../ports",
+        "../runtime/refusal",
         "../runtime/service",
         "express"
       ],
@@ -524,6 +526,13 @@
       "runtime/binding.ts": [
         "../../specs/domain/spec-ownership"
       ],
+      "runtime/clone-folders.ts": [
+        "../../../util/git-invocation",
+        "./repository-match",
+        "child_process",
+        "fs",
+        "path"
+      ],
       "runtime/cloud-api.ts": [
         "../ports",
         "zod"
@@ -557,6 +566,17 @@
         "child_process",
         "crypto",
         "fs"
+      ],
+      "runtime/missing.ts": [
+        "../domain/contract"
+      ],
+      "runtime/open-profile.ts": [
+        "../../../util/github-url",
+        "../domain/contract",
+        "./clone-folders",
+        "./refusal",
+        "./repository-match",
+        "path"
       ],
       "runtime/portable.ts": [
         "../domain/contract",
@@ -628,6 +648,10 @@
         "fs",
         "path"
       ],
+      "runtime/refusal.ts": [
+        "../domain/contract",
+        "../ports"
+      ],
       "runtime/repository-match.ts": [
         "../../../util/git-invocation",
         "../domain/contract",
@@ -643,8 +667,12 @@
         "../domain/contract",
         "../domain/merge",
         "../ports",
+        "./clone-folders",
         "./conflicts",
         "./documents",
+        "./missing",
+        "./open-profile",
+        "./refusal",
         "./repository-match",
         "./session",
         "./store",

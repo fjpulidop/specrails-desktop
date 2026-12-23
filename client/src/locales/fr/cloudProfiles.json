@@ -181,6 +181,72 @@
     "confirm": "Ouvrir",
     "confirmClone": "Cloner et ouvrir"
   },
+  "openAll": {
+    "action": "Tout ouvrir ici…",
+    "actionOf": "Ouvrir tout {{profile}} ici…",
+    "title": "Ouvrir {{profile}} sur cet ordinateur",
+    "titleRunning": "Ouverture de {{profile}}",
+    "body": "Ses projets s’ouvrent l’un après l’autre, avec leurs Specs, leurs chaînes et leurs paramètres.",
+    "folder": "Dossier pour les copies",
+    "folderHint": "Chaque projet cloné y reçoit son propre dossier.",
+    "looking": "Recherche de ce que cet ordinateur a déjà…",
+    "clone_one": "{{count}} projet sera cloné avec les identifiants Git de cet ordinateur.",
+    "clone_other": "{{count}} projets seront clonés avec les identifiants Git de cet ordinateur.",
+    "link_one": "{{count}} projet est déjà sur cet ordinateur et sera relié.",
+    "link_other": "{{count}} projets sont déjà sur cet ordinateur et seront reliés.",
+    "linkHint": "Les Specs qu’ils ont ici rejoignent celles du cloud. Si deux ont le même numéro, celles d’ici en reçoivent un nouveau.",
+    "manual": "Ceux-ci sont pour vous : clonez chacun et choisissez son dossier.",
+    "noRemote": "Il n’a pas d’adresse depuis laquelle le cloner.",
+    "notGithub": "Il est sur {{remote}}, et Specrails ne clone que depuis GitHub.",
+    "nothing": "Tous ses projets sont ouverts sur cet ordinateur.",
+    "other": "{{profile}} est en cours d’ouverture. Vous pourrez ouvrir celui-ci à la fin.",
+    "confirm_one": "Ouvrir {{count}} projet",
+    "confirm_other": "Ouvrir {{count}} projets",
+    "running": "{{done}} sur {{total}} ouverts. Cela continue même si vous fermez cette fenêtre.",
+    "ended": "{{done}} projets sur {{total}} sont ouverts sur cet ordinateur.",
+    "list": "Projets",
+    "state": {
+      "waiting": "En attente",
+      "opening": "Ouverture",
+      "opened": "Ouvert",
+      "manual": "À la main",
+      "failed": "N’a pas pu être ouvert",
+      "stopped": "Pas encore ouvert"
+    },
+    "choose": "L’ouvrir autrement…",
+    "stop": "Arrêter après celui-ci",
+    "again": "Réessayer",
+    "done": "Terminé",
+    "line": {
+      "running": "Ouverture de {{profile}} : {{done}} sur {{total}}",
+      "left_one": "{{profile}} : {{count}} projet non ouvert",
+      "left_other": "{{profile}} : {{count}} projets non ouverts",
+      "done": "{{profile}} est ouvert ici"
+    }
+  },
+  "missing": {
+    "title": "Ce qui manque sur cet ordinateur",
+    "body": "Pour les projets de {{profile}} ouverts ici.",
+    "checking": "Vérification…",
+    "again": "Vérifier à nouveau",
+    "nothing": "Il ne manque rien sur cet ordinateur.",
+    "unchecked": "Certaines vérifications n’ont pas abouti à temps : il peut manquer autre chose.",
+    "tools": "Programmes",
+    "why": {
+      "not_installed": "Non installé",
+      "signed_out": "Non connecté",
+      "too_old": "Version trop ancienne"
+    },
+    "signInGh": "Exécutez gh auth login dans un terminal",
+    "get": "L’obtenir",
+    "goTo": "Aller à {{place}}",
+    "variables_one": "Variable d’environnement sans valeur",
+    "variables_other": "Variables d’environnement sans valeur",
+    "ofChecks_one": "Variable de ses commandes de vérification sans valeur",
+    "ofChecks_other": "Variables de ses commandes de vérification sans valeur",
+    "repositories_one": "Dépôt qui n’est pas ici",
+    "repositories_other": "Dépôts qui ne sont pas ici"
+  },
   "share": {
     "title": "Déplacer un projet vers {{profile}}",
     "body": "Tous vos ordinateurs qui ont ce profil pourront l’ouvrir.",
@@ -322,6 +388,7 @@
     "folder": "Ce dossier ne peut pas être utilisé.",
     "numbers_taken": "Des Specs en cours utilisent des numéros qu’un autre ordinateur a déjà pris. Terminez-les ou fermez-les, puis réessayez.",
     "cannot_choose": "Ce texte n’a plus de place où revenir. Vous pouvez le copier et fermer la modification.",
+    "opening": "Un autre profil est en cours d’ouverture sur cet ordinateur. Réessayez à la fin.",
     "spec": "Cette Spec n’accepte pas cette modification maintenant."
   }
 }
