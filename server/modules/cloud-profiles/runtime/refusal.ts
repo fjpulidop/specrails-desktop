@@ -1,0 +1,16 @@
+/** Why something of the cloud could not be done, in the words of `CloudErrorCode`. */
+import type { CloudErrorCode } from '../domain/contract'
+import { CloudRefusal, CloudUnreachable } from '../ports'
+
+/** An action that could not be done, in a word the window and MCP can explain. */
+export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '') { super(detail || code); this.name = 'CloudError' } }
+
+const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
+/** Null for what is not of the cloud, or nobody foresaw. */
+export function refusalOf(error: unknown): { code: CloudErrorCode; detail: string } | null {
+  if (error instanceof CloudError) return { code: error.code, detail: error.detail }
+  if (error instanceof CloudUnreachable) return { code: 'offline', detail: error.message }
+  if (!(error instanceof CloudRefusal)) return null
+  if (error.code === 'device_pending') return { code: 'waiting', detail: '' }
+  return SAME_WORD.has(error.code) ? { code: error.code as CloudErrorCode, detail: '' } : { code: error.status >= 500 ? 'server' : 'refused', detail: error.code }
+}

@@ -416,6 +416,14 @@ describe('what this computer cannot accept', () => {
     expect(loadProjectChecks(b.project).verification.map(check => check.key)).toEqual(['one', 'two'])
     b.restart()
     expect(b.files.readOne('settings', none)).toEqual(settings)
+    // The value of a variable is only on the other computer, until the person gives it one here or takes the command away.
+    expect(b.files.unset()).toEqual(['TEST_DATABASE'])
+    const checks = loadProjectChecks(b.project), [one, ...others] = checks.verification
+    saveProjectChecks(b.project, { ...checks, verification: [{ ...one!, env: { TEST_DATABASE: 'postgres://here' } }, ...others] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, { ...checks, verification: [] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, checks)
     // Once the person decides here, theirs is what counts, and the rest is still kept.
     settingsOf(b).updateSettings({ agentAuditRetentionDays: 60 })
     expect(b.files.readOne('settings', none)).toEqual({ ...settings, settings: { ...settings.settings, agentAuditRetentionDays: 60 } })

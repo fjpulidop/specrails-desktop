@@ -1,5 +1,5 @@
 import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
-import type { CloudErrorCode, CloudView } from '../../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudView, MissingView, OpeningPlan } from '../../../../modules/cloud-profiles/domain/contract'
 import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
 
 /**
@@ -39,6 +39,9 @@ export interface CloudStub {
   refuse: Error | null
   /** What a change does to the view. */
   then: ((name: string) => void) | null
+  /** What opening a whole profile would do. */
+  plan: OpeningPlan['items']
+  missing: MissingView
   /** Holds a clone until it is called. */
   cloning: Promise<void> | null
   service: CloudProfiles
@@ -62,7 +65,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     stub.then?.(name)
   }
   const stub: CloudStub = {
-    view, calls: [], refuse: null, then: null, cloning: null,
+    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] },
     announce(bus, over) { stub.view = { ...stub.view, ...over }; bus.publish({ type: 'desktop.cloud', cloud: stub.view, timestamp: SEEN }) },
     service: {
       view: () => stub.view,
@@ -73,6 +76,16 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       renameComputer: change('renameComputer', undefined), removeComputer: change('removeComputer', undefined),
       createRecovery: change('createRecovery', RECOVERY_CODE), recoveryKept: change('recoveryKept', undefined), useRecovery: change('useRecovery', undefined),
       createProfile: change('createProfile', HOME), renameProfile: change('renameProfile', undefined), deleteProfile: change('deleteProfile', undefined),
+      planOpening: async (_profileId: string, folder: string): Promise<OpeningPlan> => {
+        const refused = stub.refuse
+        stub.refuse = null
+        if (refused) throw refused
+        return { folder, items: stub.plan }
+      },
+      // The ones of the real service answer at once.
+      openProfile: (...args: unknown[]) => { stub.calls.push(['openProfile', ...args]); stub.then?.('openProfile') },
+      closeOpening: (...args: unknown[]) => { stub.calls.push(['closeOpening', ...args]); stub.then?.('closeOpening') },
+      missing: async (...args: unknown[]) => { stub.calls.push(['missing', ...args]); return stub.missing },
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
       resolve: change('resolve', undefined), takeOver: change('takeOver', undefined),
     } as unknown as CloudProfiles,

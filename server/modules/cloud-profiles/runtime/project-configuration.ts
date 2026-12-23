@@ -243,6 +243,14 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
     write,
     /** There may be room now for something that was kept, or that was set before a repository was taken out of the project here. */
     tryAgain: (repositories: readonly string[]): void => { tried.clear(); arrived = repositories },
+    /** The variables of its checks that have no value here: neither came with the command, nor has the person given one since. */
+    unset(): string[] {
+      const here = checksHere() ?? []
+      return [...new Set((kept().names ?? []).flatMap(item => {
+        const mine = here.find(({ list, at, shared }) => counterpart(shared, list, at, [item], ({ command }) => command))
+        return item.names.filter(name => mine && !Object.hasOwn(mine.command.env ?? {}, name))
+      }))].sort()
+    },
     /** Changes when any of the documents may have. */
     version(): string {
       const stats = [agentRuntimeConfigPath(deps.project()), rulesFile, instructions.file].map(file => { const stat = fs.statSync(file, { throwIfNoEntry: false }); return stat ? `${stat.mtimeMs}:${stat.size}` : '' })

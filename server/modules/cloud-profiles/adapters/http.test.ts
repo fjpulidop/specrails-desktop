@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CloudView, Json } from '../domain/contract'
+import type { CloudView, Json, OpeningPlan } from '../domain/contract'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { CloudError } from '../runtime/service'
@@ -39,6 +39,24 @@ describe('/api/cloud', () => {
     web.use('/api', router)
     expect((await request(web).get('/api/cloud')).body.cloud).toMatchObject({ enabled: false, session: 'out', profiles: [] })
     expect(await request(web).post('/api/cloud/sync')).toMatchObject({ status: 404, body: { error: 'disabled' } })
+  })
+  it('opens a whole profile without anybody waiting, and says what is missing', async () => {
+    const mac = app('Mac'), pc = app('PC')
+    await mac.signIn()
+    const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Work' })
+    for (const [name, remote] of [['shop', undefined], ['notes', 'git.example.com/team/notes']] as const) { mac.computer.addProject(name, remote).set('spec/1', spec(1)); await mac.call('post', '/projects', { projectId: name, profileId: profile }) }
+    await pc.signIn(); await letIn(mac.computer, pc.computer); await pc.call('post', '/sync')
+    const at = `/profiles/${String(profile)}`, hows = (plan: unknown) => Object.fromEntries((plan as OpeningPlan).items.map(({ name, how }) => [name, how]))
+    expect(await pc.call('post', `${at}/open`, {})).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect(await pc.call('post', `${at}/open`, { folder: 'code' })).toMatchObject({ status: 409, body: { error: 'folder', detail: 'Choose a folder by its whole path.' } })
+    expect(await pc.call('post', '/profiles/gone/open', { folder: '/PC/code' })).toMatchObject({ status: 404, body: { error: 'not_found' } })
+    const planned = await pc.call('post', `${at}/open/plan`, { folder: '/PC/code' })
+    expect([hows(planned.body.plan), planned.body.cloud.opening]).toEqual([{ shop: 'clone', notes: 'manual' }, null])
+    expect(await pc.call('post', `${at}/open`, { folder: '/PC/code' })).toMatchObject({ status: 200, body: { cloud: { opening: { profileId: profile, folder: '/PC/code', running: true } } } })
+    await vi.waitFor(async () => expect((await pc.call('get', '')).body.cloud.opening!.running).toBe(false))
+    pc.computer.projects.get('PC-shop')!.withoutValue = ['STRIPE_KEY']
+    expect((await pc.call('get', `${at}/missing?again=1`)).body.missing).toEqual({ tools: [], providers: [], projects: [{ projectId: 'PC-shop', name: 'PC-shop', variables: ['STRIPE_KEY'], repositories: [] }] })
+    expect((await pc.call('post', `${at}/open/close`)).body.cloud.opening).toBeNull()
   })
   it('takes two computers from signing in to working on the same project', async () => {
     const mac = app('Mac'), pc = app('PC')

@@ -10,7 +10,7 @@ import { createDesktopRouter } from '../../../desktop-router'
 import { testComputer } from '../../../modules/cloud-profiles/__fixtures__/computers'
 import { startFakeCloud } from '../../../modules/cloud-profiles/__fixtures__/fake-cloud'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
-import type { CloudView, ConflictView } from '../../../modules/cloud-profiles/domain/contract'
+import type { CloudView, ConflictView, OpeningItem } from '../../../modules/cloud-profiles/domain/contract'
 import { OwnershipError } from '../../../modules/specs/domain/spec-ownership'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
@@ -450,6 +450,57 @@ describe('profiles and their projects', () => {
     expect((await confirmed({ op: 'open' }, { path: '/tmp/v2-notes' })).done.ok).toBe(true)
   })
 
+  it('opens a whole profile after one yes to all of it, tells each time one is done, and ends with what is left and why', async () => {
+    const items = [{ id: NOTES, name: 'Notes' }, { id: HOME, name: 'Ledger' }, { id: SHOP, name: 'Site' }]
+    cloud.view = signedInView({ projects: items.map((item) => ({ ...item, profileId: WORK, projectId: null, remote: null })) })
+    cloud.plan = [{ ...items[0]!, how: 'clone' }, { ...items[1]!, how: 'link' }, { ...items[2]!, how: 'manual' }]
+    const opening = (running: boolean, states: Array<Partial<OpeningItem>>): Partial<CloudView> => ({ opening: { profileId: WORK, folder: '/tmp/v2-code', running, items: items.map((item, at) => ({ ...item, state: 'waiting', ...states[at] })) } })
+    cloud.then = (name) => { if (name === 'openProfile') cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opening' }])) }
+    const { effect, done } = await confirmed({ op: 'open_all', folder: '/tmp/v2-code' })
+    expect(effect).toMatch(/projects of the profile Work.*Clones into new folders of \/tmp\/v2-code.*: 1 \(Notes\)\. Links with what this computer already has: 1 \(Ledger\)\..*go to the person's other computers.*only clones from GitHub: 1 \(Site\)/s)
+    expect(done).toMatchObject({ ok: true, summary: expect.stringContaining('on this computer: 2.'), data: { profile: WORK, folder: '/tmp/v2-code', status: 'running', wait: { args: { options: { op: 'list' } } } } })
+    expect(cloud.calls).toEqual([['openProfile', WORK, '/tmp/v2-code']])
+    // Which one it is with is not worth an answer; that one is done, it is.
+    const waiting = call(client, done.data.wait.tool, done.data.wait.args)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opening' }, {}, { state: 'waiting' }]))
+    cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opened', projectId: 'p2' }, { state: 'opening' }]))
+    expect((await waiting).envelope).toMatchObject({ summary: expect.stringContaining('1 of 3 projects so far'), data: { openingProfile: { profile: 'Work', folder: '/tmp/v2-code', status: 'running', opened: 1, projects: [{ name: 'Ledger', state: 'opening' }, { name: 'Site', state: 'waiting' }] } } })
+    cloud.view = { ...cloud.view, ...opening(false, [{ state: 'opened', projectId: 'p2' }, { state: 'failed', why: 'numbers_taken', detail: '#12' }, { state: 'manual' }]) }
+    const ended = (await profiles({ op: 'list', waitMs: 5_000 })).envelope
+    expect(ended.summary).toContain('ended with 1 of 3 projects. Not opened: Ledger, Site.')
+    expect(ended.data.openingProfile).toMatchObject({ status: 'ended', projects: [{ state: 'failed', reason: expect.stringContaining('(#12)') }, { state: 'manual' }] })
+    for (const pointer of ['/data/openingProfile/projects/0/name', '/data/openingProfile/projects/0/reason', '/data/openingProfile/profile']) expect(ended.untrusted.some((pattern: string) => matchesPointer(pattern, pointer)), pointer).toBe(true)
+    expect((await profiles({ op: 'close_opening' })).envelope.summary).toBe('The list of Work is closed. What was opened stays open.')
+    expect(cloud.calls.at(-1)).toEqual(['closeOpening', WORK])
+    cloud.view = signedInView()
+    expect((await profiles({ op: 'close_opening' })).envelope.error.message).toBe('No profile is being opened on this computer.')
+  })
+
+  it('a yes to opening a profile does not cover what changed meanwhile, and nothing is asked when there is nothing it can do', async () => {
+    const asked = await profiles({ op: 'open_all', folder: '/tmp/v2-code' })
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'link' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' }, { confirm: asked.envelope.error.confirmToken })).envelope.error.code).toBe('stale')
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/what is left of Work \(Notes\).*from its folder/) })
+    cloud.plan = []
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error.message).toBe('Every project of Work is already open on this computer.')
+    expect((await profiles({ op: 'open_all' })).envelope.error.message).toContain('options.folder')
+    expect((await profiles({ op: 'open_all', folder: 'code' })).envelope.error.message).toContain('absolute path')
+    cloud.refuse = new CloudError('folder', 'It does not exist.')
+    expect((await profiles({ op: 'open_all', folder: '/tmp/nowhere/code' })).envelope.error).toMatchObject({ code: 'invalid_input', backendCode: 'folder', message: expect.stringContaining('It does not exist.') })
+    expect(cloud.calls).toEqual([])
+  })
+
+  it('says what this computer lacks for a profile, by its name and with what to do', async () => {
+    expect((await profiles({ op: 'missing' })).envelope).toMatchObject({ summary: 'Nothing is missing on this computer for the projects of Work that are open here.', data: { profile: WORK, projects: [] } })
+    cloud.missing = { tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [{ id: 'codex', name: 'Codex', why: 'not_installed' }], projects: [{ projectId: 'p1', name: 'Shop API', variables: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true }
+    const { envelope } = await profiles({ op: 'missing', recheck: true })
+    expect(envelope.summary).toMatch(/Programs: GitHub CLI \(signed out\)\. Agents: Codex \(not installed\)\. Environment variables without a value, in Shop API:.*never in the conversation\. Repositories that are not here, in Shop API:.*did not end in time/)
+    expect(envelope.data).toMatchObject({ projects: [{ project: 'project:shop-api', variables: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true, next: [{ tool: 'specrails_projects', args: { action: 'prerequisites' } }, { tool: 'specrails_providers' }, { args: { options: { op: 'missing', profile: WORK, recheck: true } } }] })
+    expect(cloud.calls).toEqual([['missing', WORK, false], ['missing', WORK, true]])
+  })
+
   it('leaves, takes out of the cloud and deletes a profile saying what happens on every computer', async () => {
     const left = await confirmed({ op: 'leave' }, { project: 'shop-api' })
     expect(left.effect).toContain('The cloud and the person\'s other computers keep it')
@@ -575,7 +626,7 @@ describe('an agent of a mission', () => {
     agent('live')
     cloud.view = withPending()
     expect((await profiles()).envelope.ok).toBe(true)
-    for (const options of [{ op: 'sign_in' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
+    for (const options of [{ op: 'sign_in' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
       const { envelope } = await profiles(options, { project: 'shop-api' })
       expect(envelope.error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person does this') })
     }

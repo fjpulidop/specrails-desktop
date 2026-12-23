@@ -133,4 +133,6 @@ export interface ProjectFiles {
   underWay(): Array<{ item: Buildable; here: boolean }>
   /** What another computer built before this in the same chain and is not merged yet: it cannot be continued from here. */
   earlierWork(item: Buildable): { number: number; prUrl?: string } | null
+  /** The variables that its checks need and whose value is only on another computer. Their names. */
+  unset(): string[]
 }

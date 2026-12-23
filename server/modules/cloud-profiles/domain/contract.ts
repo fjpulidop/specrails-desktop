@@ -215,6 +215,8 @@ export interface ConflictView {
  */
 export interface OpeningItem { /** In the cloud. */ id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
 export interface OpeningView { profileId: string; /** The folder where each copy gets its own. */ folder: string; running: boolean; items: OpeningItem[] }
+/** What opening a whole profile would do with each project that is not open here. Nothing is touched to know it. `manual`: only the person can bring its repository. */
+export interface OpeningPlan { folder: string; items: Array<{ id: string; name: string; how: 'link' | 'clone' | 'manual' }> }
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** Programs every project needs (`git`, `gh`…), by their id in the setup prerequisites. */
@@ -222,6 +224,8 @@ export interface MissingView {
   /** The agents those projects are set to use. */
   providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
   projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
+  /** Something could not be found out in time, and is not in these lists: asked again, it usually is. */
+  unchecked?: true
 }
 /** Something is being built in a cloud project. */
 export interface BuildView {
@@ -321,12 +325,13 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more |
  * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain it builds. Done also when it was already here |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
+ * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
- * | `GET /profiles/:id/missing` | | `{ missing: MissingView }` |
+ * | `GET /profiles/:id/missing` | `?again=1` | `{ missing: MissingView }`, with names of variables and never their values. `again`: nothing remembered is used |
  *
  * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
  * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`
- * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, `/leave`, `/conflicts/:id`.
+ * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, the ones about opening a whole profile (what goes wrong with a project is in its list), `/leave`, `/conflicts/:id`.
  */
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'
@@ -343,6 +348,8 @@ export type CloudErrorCode =
   | 'already_shared'
   /** The folder is not the same project: `detail` says which repository was expected. */
   | 'other_repository' | 'clone_failed' | 'folder'
+  /** The projects of another profile are being opened here: one profile at a time. */
+  | 'opening'
   /** Specs under way with a number the cloud uses for another one: they cannot be renumbered. */
   | 'numbers_taken'
   /** The other side of a conflict has no place to be put in: it can be read, copied and closed. */
