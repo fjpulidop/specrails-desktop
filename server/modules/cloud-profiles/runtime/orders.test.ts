@@ -102,6 +102,21 @@ describe('a build that is asked of another computer', () => {
     expect(ended(await carry())).toBe('done')
     expect(pc.cloud.view().recent[0]).toMatchObject({ code: 'order', phone: true, computer: 'Mac' })
   })
+  it('does not begin again what that computer is already at, nor what is over: whoever is at it there would lose it', async () => {
+    const all = await pair(), { mac, pc, onPc, ask, carry, pcProject } = all
+    await buildingThere(all)
+    await ask({ kind: 'spec.start', item: 'spec/15', engine: { provider: 'codex' } })
+    expect([ended(await carry()), pc.host.calls]).toEqual([['refused', 'not_to_start'], []])
+    build(onPc, 15, 'delivered')
+    await settle(pc, mac)
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    expect([ended(await carry()), pc.host.calls]).toEqual([['refused', 'not_to_start'], []])
+    await pc.cloud.ownership(pcProject).claim({ chain: 'K1' })
+    moveChain(onPc, 'K1', { state: 'running' })
+    await settle(pc, mac)
+    await ask({ kind: 'chain.launch', item: 'chain/K1', engine: { provider: 'codex' } })
+    expect([ended(await carry()), pc.host.calls]).toEqual([['refused', 'not_to_start'], []])
+  })
   it('launches a chain, which is one thing, and holds it there', async () => {
     const { pc, onPc, mac, ask, carry, pcProject } = await pair(), at = `POST /projects/${encodeURIComponent(pcProject)}/spec-chains/K1`
     await ask({ kind: 'chain.launch', item: 'chain/K1', engine: { provider: 'claude' } })

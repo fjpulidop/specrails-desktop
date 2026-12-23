@@ -275,6 +275,7 @@
   "order.why.elsewhere": "Another computer has it.",
   "order.why.interrupted": "Specrails was closed there before it began. Nothing was done.",
   "order.why.changed": "It was no longer as you had seen it. Look at it again, and ask once more if you still want it.",
+  "order.why.not_to_start": "Only a Spec that is saved or stopped can begin there, or a chain that is waiting.",
   "order.why.more_comes": "It comes with its whole chain. Launch the chain instead.",
   "order.why.commands": "It would run commands that nobody has accepted on the computer that received it. Accept them there.",
   "order.why.agent": "The agent is not installed there, or is signed out.",

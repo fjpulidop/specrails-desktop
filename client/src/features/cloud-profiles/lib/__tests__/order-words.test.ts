@@ -16,7 +16,7 @@ const KINDS: Record<OrderKind, [item: string, words: string]> = {
   'chain.launch': ['chain/K1', 'Launch the chain K1 «Export»'], 'chain.hold': ['chain/K1', 'Hold the chain K1 «Export»'],
   'mission.send': ['mission/m1', 'Write in the mission «Export»'], 'mission.card': ['mission/m1', 'Answer a question of the mission «Export»'], 'mission.stop': ['mission/m1', 'Interrupt the agent of the mission «Export»'],
 }
-const REFUSALS = ['not_opened', 'bad_order', 'clock', 'expired', 'out_of_order', 'not_accepted', 'too_many', 'project_closed', 'not_there', 'elsewhere', 'interrupted', 'changed', 'more_comes', 'commands', 'agent', 'repository', 'fetch', 'base_branch', 'limit', 'findings', 'only_there', 'built_alone']
+const REFUSALS = ['not_opened', 'bad_order', 'clock', 'expired', 'out_of_order', 'not_accepted', 'too_many', 'project_closed', 'not_there', 'elsewhere', 'interrupted', 'changed', 'not_to_start', 'more_comes', 'commands', 'agent', 'repository', 'fetch', 'base_branch', 'limit', 'findings', 'only_there', 'built_alone']
 afterEach(() => setLanguage('en'))
 
 describe('what is asked of another computer, in the person’s words', () => {

@@ -99,6 +99,9 @@ describe('a Spec that another computer builds', () => {
   it('that stopped is discarded, or built again there with the rules it has', async () => {
     const { orders, asked, ofProject } = shown(askableView({ builds: [there()] }), { state: 'stopped', mode: 'alone', stop: { rule: 'person', reason: 'The person stopped the build.', at: '' } })
     expect(await screen.findByTestId('spec-order-stopped')).toHaveTextContent('You stopped it.')
+    // Nothing here says that it is still being built.
+    expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('This Spec is stopped on Office.')
+    expect(screen.getByTestId('built-elsewhere')).toHaveTextContent(/^On Office$/)
     click('spec-order-discard')
     fireEvent.click(await screen.findByTestId('spec-order-discard-confirm'))
     await waitFor(() => expect(asked()).toEqual([{ ...ofSpec, kind: 'spec.discard' }]))

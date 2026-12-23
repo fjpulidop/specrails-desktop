@@ -302,7 +302,8 @@ another one until its person says so on it.**
 
 - **Whom it accepts** is of each computer (`cloud_order_senders`), nobody to begin with, and only its own window changes it
   (`PUT /computers/:id/orders`, `onlyWindow`): no agent, no MCP client and no order. It asks for letters compared on this very
-  computer. A computer that leaves, or comes back with another key, is not accepted any more. What was sent before the yes is not done.
+  computer. A computer that leaves, or comes back with another key, is not accepted any more. What was sent before the yes is not done,
+  and one that waits its turn is looked at again when it comes: taking the yes back, or the computer out, stops it too.
 - **An order never says how**: a word of a closed list, what it is about, and a hash of what the person had in front (`seen…`).
   The computer that gets it knows which of its own routes that is, and goes through it as if it were the window, with one difference: the
   caller is an order (`callerOf`), so whatever is only for the person in front of the screen is refused.
@@ -313,8 +314,11 @@ another one until its person says so on it.**
 - **The server is not trusted with any of it.** It carries sealed bodies. One that repeats, reorders, keeps for later, changes whom it is from
   or for, or answers for a computer, is told by the seal (account, both computers and the id of the order), the number, the times and the
   ledger. The one thing it decides is who was first between taking an order and taking it back, and when it says that it was taken back nothing is done.
+  Once the other computer has said that it began, only that computer says how it ended: without its word it is `unknown`, never cancelled or refused.
 - **Times.** One lives an hour, and ten minutes when it stops something. What stops waits behind nothing. From one sender,
   60 an hour and 10 launches.
+- **What begins** is a Spec that is saved or stopped, or a chain that waits. What is under way begins only when it is taken from the computer that asks for it: one
+  that somebody is at here is not begun again (`not_to_start`).
 - **What it would run.** A launch brings the hashes of the commands that were accepted where it was sent, and those are accepted here with it. Anything
   else that is not accepted here refuses it (`commands`) and names it. The hashes that a phone sends are not looked at.
 - **It is never the person being here.** A message that came by order is marked (`by_order`): it goes to the agent, and it is not the yes that a
@@ -322,7 +326,8 @@ another one until its person says so on it.**
 - **`asks`**, beside the progress of a Spec and in the document of a mission, is what can be answered from elsewhere, each with its `seen`. Earlier versions ignore it.
   An answer to something that is not as it was is refused (`changed`).
 - **Told on both sides.** Each order that was carried out is a notice here that names who sent it, and both computers keep for 90 days what was asked
-  and how it ended (`GET /orders`), never what a message said.
+  and how it ended (`GET /orders`), never what a message said. What never left this computer says so (`not_sent`): it is not that the other one was not there.
+- **Signing out, or in as somebody else**, ends all of them here: what waited is `interrupted`, and what was sent and not answered is `unknown`. None goes on in another account.
 - **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved. One that waits for an answer looks
   every 3 s for two minutes, and then every 10 s; once it is done, a few seconds more, until what was done has come.
 - **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.

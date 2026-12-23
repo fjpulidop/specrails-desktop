@@ -8,7 +8,7 @@ import type { ChainEngine } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
-import { ORDER_KINDS, ORDER_LIMITS, isRead, seenToDiscard, seenToHold, seenToLaunch, seenToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, seenToDiscard, seenToHold, seenToLaunch, seenToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import type { CloudApi, MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -136,6 +136,7 @@ export function createOrders(deps: OrdersDeps) {
       if (mission) return no('elsewhere')
     } else if (isElsewhere && !('from' in order && order.from === holder)) return no('elsewhere')
     if (!isAsSeen(order, project)) return no('changed')
+    if (isLaunch(order.kind) && !isToStart(content, isElsewhere)) return no('not_to_start', false)
     if (order.kind === 'mission.card') {
       const { options, dismiss } = cardOf(project, order)!
       if (order.answer === 'dismiss' ? !dismiss : options[order.answer] === undefined) return no('only_there', false)

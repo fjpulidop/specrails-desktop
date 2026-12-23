@@ -275,6 +275,7 @@
   "order.why.elsewhere": "Ce l’ha un altro computer.",
   "order.why.interrupted": "Specrails è stato chiuso lì prima di iniziare. Non è stato fatto nulla.",
   "order.why.changed": "Non era più come l’avevi vista. Guardala di nuovo e chiedila ancora se la vuoi sempre.",
+  "order.why.not_to_start": "Lì può iniziare solo una Spec salvata o fermata, oppure una catena in attesa.",
   "order.why.more_comes": "Viene con tutta la sua catena. Lancia invece la catena.",
   "order.why.commands": "Eseguirebbe comandi che nessuno ha accettato sul computer che l’ha ricevuta. Accettali lì.",
   "order.why.agent": "Lì l’agente non è installato o non ha effettuato l’accesso.",

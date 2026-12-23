@@ -96,6 +96,8 @@ export const ORDER_REFUSALS = [
   'interrupted',
   /** It is not as it was when it was sent. */
   'changed',
+  /** Somebody is at it on that computer already, or it is over: only what is saved or stopped begins. */
+  'not_to_start',
   /** It comes with its whole chain (`comes`): then the chain is what has to be asked for. */
   'more_comes',
   /** Something it would run is not accepted on that computer. */
@@ -165,6 +167,11 @@ export const seenToStop = (spec: unknown): string => text('stop', ...standing(sp
 export const seenToDiscard = (spec: unknown): string => text('discard', isObject(spec) ? spec.uid ?? null : null, ...standing(spec))
 /** One proposed change of its criteria (`SpecAmendment`). */
 export const seenToAnswer = (change: unknown): string => text('answer', change)
+/** Whether it begins with an order: a Spec that is saved or stopped, a chain that waits. What is under way only when it is taken from the computer that is at it. */
+export function isToStart(document: unknown, isTaken: boolean): boolean {
+  const state = isObject(document) && isObject(document.record) ? document.record.state : (document as Fields).state
+  return ['saved', 'stopped', 'draft', 'held', ...(isTaken ? ['building', 'running'] : [])].includes(String(state))
+}
 /** `content`: what was verified. `findings`: the ones that block. */
 export const seenToDeliver = (content: string, findings: readonly string[]): string => text('deliver', content, [...findings].sort())
 /** Each Spec of it with its own rules: launching it launches them. */

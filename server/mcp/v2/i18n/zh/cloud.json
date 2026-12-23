@@ -275,6 +275,7 @@
   "order.why.elsewhere": "它在另一台电脑上。",
   "order.why.interrupted": "开始之前那里的 Specrails 已被关闭。什么都没有执行。",
   "order.why.changed": "它已不是你看到时的样子。请再看一次，如果仍然需要，请重新请求。",
+  "order.why.not_to_start": "在那里只能启动已保存或已停止的 Spec，或正在等待的链。",
   "order.why.more_comes": "它会连同整条链一起转移。请改为启动该链。",
   "order.why.commands": "它会运行收到请求的电脑上无人接受过的命令。请在那里接受它们。",
   "order.why.agent": "那里没有安装该代理，或者它已退出登录。",
