@@ -18,7 +18,8 @@
  *   (a mission never continues on its own).
  *
  * Stored in desktop_settings (no migration): `mission_network_wait:<id>` survives a
- * restart, so a wait that outlives the app still resumes.
+ * restart: a wait that outlives the app still resumes, inside its window. In a project of the
+ * cloud it first waits to know whether another computer went on with the mission (`holdRestoredWaits`).
  */
 import dns from 'node:dns'
 import net from 'node:net'

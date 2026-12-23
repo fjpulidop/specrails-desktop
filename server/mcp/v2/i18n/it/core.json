@@ -127,6 +127,8 @@
   "hold.stopped_why.noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
   "hold.stopped_why.specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
   "hold.stopped_why.prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
+  "hold.stopped_why.missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilanciala e la costruisce una nuova missione.",
+  "hold.stopped_why.missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilanciala, oppure rilanciala e basta e la costruisce una nuova missione.",
   "hold.chain.pr_closed": "La sua pull request è stata chiusa senza essere unita: rilanci la catena per ricostruire le sue Spec in una nuova, oppure la scarti.",
   "offer.chain.discard": "Scarta la catena",
   "choice.chain.discard": "Le Spec aperte vengono scartate e la catena sparisce; il lavoro resta nel branch.",

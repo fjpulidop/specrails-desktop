@@ -351,7 +351,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
-| POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }` |
+| POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted |
 | GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery |
 | POST | `/tickets/:id/build/decisions` | The agent records a decision |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion |

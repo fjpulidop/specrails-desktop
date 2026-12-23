@@ -17,12 +17,14 @@ import { missionElsewhereGate } from './mission-elsewhere-gate'
 let db: DbInstance, app: express.Express, mission: string, message: string
 /** What the manager was asked to do. */
 let reached: string[]
+/** Whether a turn of the mission was running here when it was asked to stop. */
+let runsHere: boolean
 let routes: Array<{ method: string; path: string }>
 
 const QUIET = new Set(['isBusy', 'isFlowActive', 'pendingMessages', 'conversationLive', 'supervisorState', 'sessionState', 'limitContinueAt', 'missionPlanReminder', 'sessionRenewal', 'activeTurns', 'closeCoreSession', 'notifyConversationCreated', 'notifyTitle', 'keepAwakeMissions'])
 beforeEach(() => {
-  db = initDesktopDb(':memory:'); reached = []
-  const manager = new Proxy({}, { get: (_target, name) => (id: unknown) => { if (!QUIET.has(String(name))) reached.push(`${String(name)} ${String(id)}`); return name === 'pendingMessages' ? [] : name === 'closeCoreSession' ? Promise.resolve() : name === 'conversationLive' ? { isStreaming: false, streamingText: '' } : false } })
+  db = initDesktopDb(':memory:'); reached = []; runsHere = false
+  const manager = new Proxy({}, { get: (_target, name) => (id: unknown) => { if (!QUIET.has(String(name))) reached.push(`${String(name)} ${String(id)}`); return name === 'abort' ? runsHere : name === 'pendingMessages' ? [] : name === 'closeCoreSession' ? Promise.resolve() : name === 'conversationLive' ? { isStreaming: false, streamingText: '' } : false } })
   const router = createAgentChatRouter({ desktopDb: db, manager: manager as AgentChatManager })
   routes = (router.stack as unknown as Array<{ route?: { path: string; methods: Record<string, boolean> } }>).flatMap(({ route }) => route ? Object.keys(route.methods).map(method => ({ method, path: route.path })) : []).filter(({ path }) => path.startsWith('/conversations/:id'))
   app = express().use(express.json()).use('/api/agent', router)
@@ -49,9 +51,19 @@ describe('the routes of a mission that another computer has', () => {
     }
     expect(open.sort()).toEqual(['delete /conversations/:id', 'post /conversations/:id/archive', 'post /conversations/:id/branch', 'post /conversations/:id/restore', 'post /conversations/:id/unarchive'])
     // The ones the person meets, by name: a route that is renamed is noticed here.
-    expect(refused).toEqual(expect.arrayContaining(['send', 'abort', 'side-questions', 'session/renew', 'session/renewal', 'limit-continue', 'network-wait', 'subagents/stop', 'attachments'].map(name => `post /conversations/:id/${name}`)))
+    expect(refused).toEqual(expect.arrayContaining(['send', 'side-questions', 'session/renew', 'session/renewal', 'limit-continue', 'network-wait', 'subagents/stop', 'attachments'].map(name => `post /conversations/:id/${name}`)))
     expect(refused).toEqual(expect.arrayContaining(['patch /conversations/:id', 'patch /conversations/:id/plan-reminder', 'patch /conversations/:id/messages/:messageId/intent', 'patch /conversations/:id/queue/:queueId', 'delete /conversations/:id/queue/:queueId', 'post /conversations/:id/queue/:queueId/steer']))
-    expect(reached).toEqual([])
+    // Stopping it is asked of what may still run here, and nothing else is.
+    expect(refused).toContain('post /conversations/:id/abort')
+    expect(reached).toEqual([`abort ${mission}`])
+  })
+
+  it('what still runs of it here is stopped; when nothing does, the answer is who has it', async () => {
+    runsHere = true
+    expect(await send('post', '/conversations/:id/abort')).toMatchObject({ status: 200, body: { aborted: true } })
+    runsHere = false
+    expect(await send('post', '/conversations/:id/abort')).toMatchObject({ status: 409, body: REFUSAL })
+    expect(reached).toEqual([`abort ${mission}`, `abort ${mission}`])
   })
 
   it('it is read', async () => {
@@ -96,7 +108,7 @@ describe('the routes of a mission that another computer has', () => {
 
   it('one on its way here is refused too, and says that it is enough to wait; one of here is not', async () => {
     setMissionHome(db, mission, 'laptop')
-    expect((await send('post', '/conversations/:id/abort')).body).toMatchObject({ code: MISSION_ELSEWHERE, coming: true, details: ['Laptop'], detail: expect.stringContaining('is being brought to this computer') })
+    expect((await send('post', '/conversations/:id/session/renew')).body).toMatchObject({ code: MISSION_ELSEWHERE, coming: true, details: ['Laptop'], detail: expect.stringContaining('is being brought to this computer') })
     db.prepare('UPDATE agent_conversations SET home_computer = NULL WHERE id = ?').run(mission)
     expect((await send('post', '/conversations/:id/abort')).status).toBe(200)
     expect(reached).toEqual([`abort ${mission}`])

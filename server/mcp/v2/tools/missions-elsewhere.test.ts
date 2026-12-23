@@ -137,7 +137,8 @@ describe('what cannot be done from here', () => {
       code: 'conflict', backendCode: MISSION_ELSEWHERE, message: expect.stringMatching(/^This mission is on Tower: here it can only be read/),
       next: [{ tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'continue_mission' } } }],
     })
-    expect(reached).toEqual([])
+    // Only a stop is asked here first: a turn of it may still be ending.
+    expect(reached).toEqual(action === 'abort' ? [`abort ${mission}`] : [])
   })
 
   it('is renamed, archived and forked as any other', async () => {

@@ -251,7 +251,9 @@
       "noProgress": "Sin avance",
       "specrailsFailure": "Fallo de Specrails",
       "person": "tu propia decisión",
-      "prClosed": "Pull request cerrada"
+      "prClosed": "Pull request cerrada",
+      "missionElsewhere": "Su misión está en otro ordenador",
+      "missionArchived": "Su misión está archivada"
     },
     "hint": {
       "budget": "Lo máximo que el agente puede trabajar y gastar en esta Spec. El tiempo esperando un límite de uso o la red no cuenta.",
@@ -315,7 +317,9 @@
       "budget": "Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.",
       "noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
       "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
-      "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala."
+      "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala.",
+      "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lánzala de nuevo y la construye una misión nueva.",
+      "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lánzala de nuevo, o lánzala sin más y la construye una misión nueva."
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "Entregada y sus comprobaciones pasan: el rail ha terminado.",
     "ended-budget": "Su límite se agotó después de entregar: el rail termina y la entrega se queda como está.",
     "ended-failure": "El propio Specrails seguía fallando después de entregar: el rail termina y la entrega se queda como está.",
+    "ended-mission": "Las comprobaciones de la pull request fallan, y su misión no está aquí o está archivada, así que nadie puede arreglarlas: el rail termina y la entrega se queda como está.",
     "waiting-quota": "Esperando a que se renueve el límite de uso del proveedor.",
     "waiting-network": "Esperando a que vuelva la conexión.",
     "waiting-limit": "Esperando a que se renueve o se suba un límite de gasto.",

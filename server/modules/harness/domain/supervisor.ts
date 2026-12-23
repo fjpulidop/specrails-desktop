@@ -5,7 +5,7 @@
  * model, and writes no code itself: it keeps the agent going and makes the rules
  * of the Spec hold. Every stop names the rule that caused it.
  */
-import type { SpecMode, SpecRuleName, SpecRules, SpecState } from '../../specs/domain/spec-record'
+import type { SpecMode, SpecRules, SpecState, SpecStop } from '../../specs/domain/spec-record'
 
 export type CiState = 'none' | 'pending' | 'passing' | 'failing' | 'conflict'
 export interface RailFacts {
@@ -36,6 +36,8 @@ export interface RailFacts {
   harnessFailures: number
   /** What the agent was already told, so it is told once. */
   told: { budget?: boolean; noProgress?: boolean }
+  /** Nobody can go on in its mission until the person does something about it: why. Whatever it was told would be lost. */
+  unattended?: Pick<SpecStop, 'rule' | 'reason'>
   /** After a delivery: what the pull request's checks say for the delivered commit, and whether the agent was already woken for it. */
   ci?: { state: CiState; wokenForThis: boolean; detail?: string }
 }
@@ -47,13 +49,14 @@ export type RailAction =
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
-  | { kind: 'stop'; rule: SpecRuleName; reason: string; interrupt: boolean }
+  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: boolean }
   /**
    * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
    * `budget`, `specrailsFailure`: a rule ran out after the delivery; nothing is undone, the
-   * supervisor only stops looking after it. `interrupt`: a turn is running and has to be cut first.
+   * supervisor only stops looking after it. `mission`: its checks fail and there is nobody to put
+   * them right. `interrupt`: a turn is running and has to be cut first.
    */
-  | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure'; interrupt: boolean }
+  | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure' | 'mission'; interrupt: boolean }
 
 const BUDGET_WARNING_AT = 0.8
 
@@ -102,6 +105,11 @@ export function superviseRail(facts: RailFacts): RailAction {
     if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: true }
     if (budget.fraction >= BUDGET_WARNING_AT && !facts.told.budget) return { kind: 'tell', about: 'budget', text: RAIL_TEXTS.budget }
     return { kind: 'none' }
+  }
+  if (facts.unattended) {
+    if (building) return { kind: 'stop', ...facts.unattended, interrupt: false }
+    if (facts.ci?.state === 'pending') return { kind: 'wait', why: 'ci' }
+    return { kind: 'finish', why: facts.ci?.state === 'failing' || facts.ci?.state === 'conflict' ? 'mission' : 'passing', interrupt: false }
   }
   if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
   if (!facts.started) return facts.queued ? { kind: 'wait', why: 'queue' } : { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }

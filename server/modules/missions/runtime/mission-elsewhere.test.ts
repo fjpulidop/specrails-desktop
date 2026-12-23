@@ -14,18 +14,20 @@ import { spawn as mockSpawn } from 'child_process'
 import '../../../providers'
 import type { DbInstance } from '../../../db'
 import { getDesktopSetting, initDesktopDb } from '../../../desktop-db'
-import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
+import { _resetAgentCapabilitiesForTest, revokeAgentCapability, verifyAgentCapability } from '../../../mcp/agent-capability'
 import { getAdapter } from '../../../providers/registry'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { runPortLeases } from '../../terminals/runtime/run-port-leases'
 import { bindMissionHomes, MISSION_ELSEWHERE, MissionElsewhereError, setMissionHome, settleMissionHome } from '../../agents/runtime/mission-home'
 import { AgentChatManager } from './agent-chat-manager'
 import { setAgentChatManager } from './agent-chat-registry'
+import { FLOW_SESSION_BOUNDARY } from './flow-turn-context'
 import { decorateAgentInputMessages, getAgentInput } from './agent-input-store'
 import { getMissionCoreSession, setSessionContextUsage } from './agent-session-store'
 import { MissionCoreSessions } from './mission-core-sessions'
-import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits } from './mission-network-wait'
+import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits, writeNetworkWait } from './mission-network-wait'
 import { currentMissionPlan, publishMissionPlan, type MissionPlanRow, type PlanStepStatus } from './mission-plan'
 import { buildMovedMissionSeed, MOVED_SEED_CHARS, SESSION_SUMMARY_KIND } from './mission-session-summary'
 
@@ -69,7 +71,7 @@ class FakeCoreHost implements SessionHostClient {
       if (this.closed.has(sessionId)) throw new SessionRequestError('Closed', { code: 'session_closed', retryable: false })
       const { inputId, text, delivery } = params.input as { inputId: string; text: string; delivery: 'queue' }
       const turnId = `t${++this.turn}`, { failure, endless } = this
-      this.emit(sessionId, [{ type: 'input.accepted', inputId, delivery, text }])
+      this.emit(sessionId, [{ type: 'input.accepted', inputId, delivery, text }, { type: 'session.provider-ref', providerSessionRef: `thread of ${sessionId}` }] as Body[])
       if (endless) this.open = { sessionId, turnId, inputId }
       setImmediate(() => this.emit(sessionId, [
         { type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
@@ -99,15 +101,21 @@ async function waitFor(condition: () => boolean): Promise<void> {
 }
 
 let db: DbInstance, host: FakeCoreHost, manager: AgentChatManager, told: Array<Record<string, unknown>>, mission: string
+/** Core takes this long to start. */
+let launching: Promise<unknown>
+let cores: MissionCoreSessions
+/** Whether its API answers. */
+let provider: 'up' | 'down'
 
 const startManager = (): AgentChatManager => {
   const made = new AgentChatManager(message => told.push(message as unknown as Record<string, unknown>), db, 4200, null)
-  const registry = new SessionHostRegistry({ launcher: { launch: async () => host }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
-  made.setCoreSessions(new MissionCoreSessions({
+  const registry = new SessionHostRegistry({ launcher: { launch: async () => { await launching; return host } }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+  cores = new MissionCoreSessions({
     db, registry, port: 4200, broadcast: message => told.push(message), adapterFor: getAdapter, availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null,
     revokeCapability: revokeAgentCapability, subagentPolicy: () => 'enabled', promptGraceMs: 30,
-  }))
-  made.setNetworkProbe(async () => 'down')
+  })
+  made.setCoreSessions(cores)
+  made.setNetworkProbe(async () => provider)
   setAgentChatManager(made)
   return made
 }
@@ -122,7 +130,7 @@ beforeEach(() => {
   }) as never)
   vi.stubEnv('SPECRAILS_MISSION_SUPERVISOR_MS', '0')
   bindMissionHomes({ isHere: id => id === 'laptop', nameOf: id => ({ laptop: 'Laptop', tower: 'Tower' })[id] ?? '' })
-  db = initDesktopDb(':memory:'); host = new FakeCoreHost(); told = []
+  db = initDesktopDb(':memory:'); host = new FakeCoreHost(); told = []; launching = Promise.resolve(); provider = 'down'
   manager = startManager()
   mission = createAgentConversation(db, { title: 'Checkout', provider: 'claude', model: 'haiku' }).id
 })
@@ -205,6 +213,147 @@ describe('another computer goes on with it', () => {
   })
 })
 
+describe('a turn that is still being prepared', () => {
+  /** Holds what a turn waits for before anything is sent. */
+  const held = (): { until: Promise<void>; release: () => void } => { let release!: () => void; const until = new Promise<void>(resolve => { release = resolve }); return { until, release } }
+  const settled = (): unknown[] => db.prepare('SELECT status, tokens_out FROM agent_invocations WHERE conversation_id = ?').all(mission) as unknown[]
+  const errors = (): unknown[] => told.filter(({ type }) => type === 'agent_error')
+
+  it('sends nothing when another computer goes on with the mission meanwhile', async () => {
+    const core = held()
+    launching = core.until
+    const prepare = vi.spyOn(cores, 'prepareTurn')
+    void manager.sendMessage(mission, 'Build the checkout')
+    await waitFor(() => prepare.mock.calls.length === 1)
+    goesTo('tower')
+    core.release()
+    await waitFor(() => !manager.isBusy(mission))
+    expect([sent(), said(), errors()]).toEqual([[], [['user', 'Build the checkout']], []])
+    expect(settled()).toEqual([{ status: 'aborted', tokens_out: null }])
+    expect(cores.activeConversationIds()).toEqual([])
+    // Nobody can use what it had been given.
+    expect(verifyAgentCapability(prepare.mock.calls[0]![2].capability)).toBeNull()
+    expect(getAgentConversation(db, mission)).toMatchObject({ session_id: null, elsewhere: { name: 'Tower' } })
+  })
+
+  it('nor when the person stops it, who is told that it stopped, and the next one runs', async () => {
+    const core = held()
+    launching = core.until
+    const prepare = vi.spyOn(cores, 'prepareTurn')
+    void manager.sendMessage(mission, 'Build the checkout')
+    await waitFor(() => prepare.mock.calls.length === 1)
+    expect(manager.abort(mission)).toBe(true)
+    core.release()
+    await waitFor(() => !manager.isBusy(mission))
+    expect([sent(), errors()]).toEqual([[], []])
+    await say('Build the invoices')
+    expect(sent().map(({ text }) => text.includes('Build the invoices'))).toEqual([true])
+    expect(said().at(-1)).toEqual(['assistant', 'reply t1'])
+  })
+
+  it('nor when Core fails to start after it was stopped: there is nothing to say about it', async () => {
+    const core = held(), prepare = vi.spyOn(cores, 'prepareTurn').mockImplementationOnce(async () => { await core.until; throw new Error('Core did not start') })
+    void manager.sendMessage(mission, 'Build the checkout')
+    await waitFor(() => prepare.mock.calls.length === 1)
+    manager.abort(mission)
+    core.release()
+    await waitFor(() => !manager.isBusy(mission))
+    expect(errors()).toEqual([])
+  })
+
+  it('nor in the second try, after the session it had turned out to be closed', async () => {
+    await say('Build the checkout')
+    const second = held(), real = cores.prepareTurn.bind(cores)
+    const { mock: { calls } } = vi.spyOn(cores, 'prepareTurn').mockImplementation(async (...args) => { if (calls.length === 2) await second.until; return real(...args) })
+    const request = host.request.bind(host)
+    host.request = async (method, params) => { if (method === 'session.send' && calls.length === 1) throw new SessionRequestError('Closed', { code: 'session_closed', retryable: false }); return request(method, params) }
+    void manager.sendMessage(mission, 'And the invoices')
+    await waitFor(() => calls.length === 2)
+    goesTo('tower')
+    second.release()
+    await waitFor(() => !manager.isBusy(mission))
+    expect(sent()).toHaveLength(1)
+    expect(said().at(-1)).toEqual(['user', 'And the invoices'])
+    expect(errors()).toEqual([])
+  })
+
+  it('nor in the checkout of a Spec, which waits for its ports', async () => {
+    const ports = held(), ensure = vi.spyOn(runPortLeases, 'ensure').mockImplementation(async () => { await ports.until; return null as never })
+    manager.setFlowTurnContext({ forConversation: () => ({ flowId: 'spec:1', coreSessionId: 'flow:spec:1:build:0', cwd: '/tmp/agent-cwd-test/spec', branch: 'spec/1', systemPrompt: 'Build it', policy: FLOW_SESSION_BOUNDARY }) })
+    void manager.sendMessage(mission, 'Build the checkout')
+    await waitFor(() => ensure.mock.calls.length === 1)
+    goesTo('tower')
+    ports.release()
+    await waitFor(() => !manager.isBusy(mission))
+    expect(sent()).toEqual([])
+    expect(errors()).toEqual([])
+  })
+})
+
+describe('the app is opened with a mission that waits for the network', () => {
+  const PROJECT = 'p-shop'
+  /** Closed so long after the network was lost, with a message that waits to be sent. */
+  async function closedFor(minutes: number): Promise<void> {
+    updateAgentConversation(db, mission, { pinned_project_id: PROJECT })
+    host.failure = 'API Error: Connection error.'
+    await manager.sendMessage(mission, 'Build the checkout')
+    await waitFor(() => manager.networkWait(mission) !== null)
+    void manager.sendMessage(mission, 'And the invoices', { queueId: 'q-held' })
+    await manager.shutdown()
+    const [{ state }] = listNetworkWaits(db), past = (iso: string): string => new Date(Date.parse(iso) - minutes * 60_000).toISOString()
+    writeNetworkWait(db, mission, { ...state, since: past(state.since), deadline: past(state.deadline), nextProbeAt: past(state.nextProbeAt!) })
+    host.failure = null
+    provider = 'up'
+  }
+  const later = (ms = 60): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+
+  it('a week later the person decides, wherever its project is: nothing is sent', async () => {
+    await closedFor(7 * 24 * 60)
+    manager = startManager()
+    await waitFor(() => manager.networkWait(mission)?.mode === 'manual')
+    await later()
+    expect(sent()).toHaveLength(1)
+    expect(manager.pendingMessages(mission)).toMatchObject([{ queueId: 'q-held' }])
+    expect(rows(MISSION_NETWORK_WAIT_KIND).at(-1)).toMatchObject({ status: 'expired' })
+    // And the person may.
+    manager.controlNetworkWait(mission, 'resume')
+    await waitFor(() => sent().length === 3)
+  })
+
+  it('soon after, it goes on by itself as always, in a project that is only here', async () => {
+    await closedFor(5)
+    manager = startManager()
+    manager.holdRestoredWaits(() => false, new Promise(() => {}))
+    await waitFor(() => sent().length === 3)
+  })
+
+  it('of a project of the cloud, not before it is known whether another computer went on with it', async () => {
+    await closedFor(5)
+    let known!: () => void
+    manager = startManager()
+    manager.holdRestoredWaits(id => id === PROJECT, new Promise(resolve => { known = resolve }))
+    await later()
+    expect(sent()).toHaveLength(1)
+    goesTo('tower')
+    known()
+    await later()
+    expect(sent()).toHaveLength(1)
+    expect([manager.networkWait(mission), manager.pendingMessages(mission)]).toEqual([null, []])
+  })
+
+  it('and when nobody did, or there is no connection to ask, it goes on then', async () => {
+    await closedFor(5)
+    let known!: () => void
+    manager = startManager()
+    manager.holdRestoredWaits(id => id === PROJECT, new Promise(resolve => { known = resolve }))
+    await later()
+    known()
+    await waitFor(() => sent().length === 3)
+    expect(sent()[1]!.text).toContain('The connection is back')
+    expect(sent()[2]!.text).toContain('And the invoices')
+  })
+})
+
 describe('this computer goes on with it', () => {
   const HEADING = '## The mission so far (it comes from another computer)'
 
@@ -278,6 +427,85 @@ describe('this computer goes on with it', () => {
     expect(getDesktopSetting(db, mark)).toBeDefined()
     manager.forgetMission(mission)
     expect(getDesktopSetting(db, mark)).toBeUndefined()
+  })
+})
+
+describe('what the other computer had said and arrives once it goes on here', () => {
+  const LATE = '## Said in another computer (it has just arrived)', SEED = 'The mission so far'
+  /** As it enters: in its place by date, and then its agent is told which ones are new. */
+  function arrives(...messages: Array<['user' | 'assistant', string]>): string[] {
+    const ids = messages.map(([role, content]) => addAgentMessage(db, { conversationId: mission, role, content }).id)
+    for (const id of ids) db.prepare("UPDATE agent_messages SET created_at = '2026-12-01 10:00:00', remote_files = '[]' WHERE id = ?").run(id)
+    manager.missionCaughtUp(mission, ids)
+    return ids
+  }
+  const texts = (): string[] => sent().map(({ text }) => text)
+  beforeEach(async () => { setMissionHome(db, mission, 'tower'); addAgentMessage(db, { conversationId: mission, role: 'user', content: 'Build the checkout' }); comesBack(); await say('Go on here') })
+
+  it('is told once, at the head of the next turn, in the same session, and starts none by itself', async () => {
+    arrives(['user', 'Take only cards'], ['assistant', 'I propose two payment steps'])
+    await new Promise(resolve => setTimeout(resolve, 40))
+    expect(texts()).toHaveLength(1)
+    await say('Do what you just proposed')
+    await say('And the receipts')
+    expect(texts()[1]!.startsWith(LATE)).toBe(true)
+    for (const words of ['Take only cards', 'I propose two payment steps']) expect(texts()[1]).toContain(words)
+    expect(texts()[1]!.indexOf('I propose two payment steps')).toBeLessThan(texts()[1]!.indexOf('Do what you just proposed'))
+    expect(texts()[1]).not.toContain(SEED)
+    expect(texts()[2]).not.toContain('two payment steps')
+    expect(new Set(sent().map(({ session }) => session)).size).toBe(1)
+  })
+
+  it('also when the app is closed before that turn; a message that was completed since is told as it is now, and not again', async () => {
+    const [, last] = arrives(['user', 'Take only cards'], ['assistant', 'I propose'])
+    await manager.shutdown()
+    manager = startManager()
+    db.prepare("UPDATE agent_messages SET content = 'I propose two payment steps' WHERE id = ?").run(last)
+    await say('Do it')
+    expect(texts()[1]).toContain('I propose two payment steps')
+    db.prepare("UPDATE agent_messages SET content = 'I propose three payment steps' WHERE id = ?").run(last)
+    await say('And now?')
+    expect(texts()[2]).not.toContain(LATE)
+    expect(db.prepare("SELECT key FROM desktop_settings WHERE key LIKE '%' || ? || '%'").all(mission)).toEqual([])
+  })
+
+  it('while a turn is running, the one after it is told; what the first turn here carried already is not told again', async () => {
+    goesTo('tower'); comesBack()
+    arrives(['assistant', 'The cards are done'])
+    host.endless = true
+    void manager.sendMessage(mission, 'Go on')
+    await waitFor(() => String(manager.conversationLive(mission).streamingText).includes('Half'))
+    arrives(['assistant', 'The invoices too'])
+    host.endless = false
+    manager.abort(mission)
+    await waitFor(() => !manager.isBusy(mission))
+    await say('What is left?')
+    const [, first, second] = texts()
+    expect(first).toContain(SEED)
+    expect([first!.split('The cards are done').length, first!.includes('The invoices too')]).toEqual([2, false])
+    expect([second!.includes(LATE), second!.includes('The invoices too')]).toEqual([true, true])
+  })
+
+  it('a turn that got nowhere does not use it up, and one that goes to another computer and back is told all of it at once', async () => {
+    arrives(['user', 'Take only cards'])
+    const request = host.request.bind(host)
+    host.request = async (method, params) => { if (method === 'session.send') throw new SessionRequestError('No room', { code: 'busy', retryable: false }); return request(method, params) }
+    await Promise.resolve(manager.sendMessage(mission, 'Go on')).catch(() => {})
+    await waitFor(() => !manager.isBusy(mission))
+    host.request = request
+    await say('Go on, please')
+    expect(texts()[1]!.split('Take only cards')).toHaveLength(2)
+    arrives(['user', 'And transfers'])
+    goesTo('tower'); comesBack()
+    await say('And now the rest')
+    expect(texts()[2]).toContain(SEED)
+    expect([texts()[2]!.includes(LATE), texts()[2]!.split('And transfers').length]).toEqual([false, 2])
+  })
+
+  it('a mission that is deleted forgets it', () => {
+    arrives(['user', 'Take only cards'])
+    manager.forgetMission(mission)
+    expect(db.prepare("SELECT key FROM desktop_settings WHERE key LIKE '%' || ? || '%'").all(mission)).toEqual([])
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SPEC_RULES } from '../../specs/domain/spec-record'
-import { RAIL_TEXTS, superviseRail, type RailFacts } from './supervisor'
+import { RAIL_TEXTS, superviseRail, type RailAction, type RailFacts } from './supervisor'
 
 const facts = (over: Partial<RailFacts> = {}): RailFacts => ({ state: 'building', mode: 'alone', rules: DEFAULT_SPEC_RULES, turnLive: false, started: true, held: 'no', workedMs: 10 * 60_000, spentUsd: 1, idleTurns: 0, sameFailure: 0, harnessFailures: 0, told: {}, ...over })
 
@@ -34,6 +34,17 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(facts({ started: false, queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
     // A rail that already started is never sent back to the queue.
     expect(superviseRail(facts({ queued: true }))).toMatchObject({ kind: 'tell', about: 'continue' })
+  })
+
+  it('with nobody to go on in its mission, what is being built stops, and a delivery is looked after until somebody would have to put it right', () => {
+    const unattended = { rule: 'missionArchived' as const, reason: 'Its mission was archived.' }
+    for (const over of [{}, { started: false }, { started: false, queued: true }, { held: 'quota' as const }]) expect(superviseRail(facts({ unattended, ...over }))).toEqual({ kind: 'stop', ...unattended, interrupt: false })
+    // What it is saying is not cut: it may be about to deliver.
+    expect(superviseRail(facts({ unattended, turnLive: true }))).toEqual({ kind: 'none' })
+    const delivered = (ci?: RailFacts['ci']): RailAction => superviseRail(facts({ state: 'delivered', unattended, ...(ci ? { ci } : {}) }))
+    expect(delivered({ state: 'pending', wokenForThis: false })).toEqual({ kind: 'wait', why: 'ci' })
+    for (const ci of [undefined, { state: 'passing' as const, wokenForThis: false }]) expect(delivered(ci)).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    for (const state of ['failing', 'conflict'] as const) for (const wokenForThis of [false, true]) expect(delivered({ state, wokenForThis })).toEqual({ kind: 'finish', why: 'mission', interrupt: false })
   })
 
   it('waits while the provider or the network holds the work', () => {

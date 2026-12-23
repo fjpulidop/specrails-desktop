@@ -11,7 +11,7 @@ export type SpecT = TFunction<'specPanel'>
 export const stateLabel = (t: SpecT, state: SpecState): string => t(`state.${state}`)
 export const standingLabel = (t: SpecT, standing: RailStanding): string => t(`standing.${standing}`)
 export const stepWords = (t: SpecT, step: PlanStep): string => t('rails.step', { ...step })
-export const ruleLabel = (t: SpecT, rule: SpecRuleName | 'person' | 'prClosed'): string => t(`rules.name.${rule}`)
+export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.name.${rule}`)
 
 /** Why a Spec stopped: the rule in the person's words, and what was written about it when somebody wrote it. */
 export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string } {

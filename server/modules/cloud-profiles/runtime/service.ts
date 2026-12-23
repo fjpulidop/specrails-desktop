@@ -560,7 +560,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computers,
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
-    start(): void { tellWhatIsNew(); started = true; void run() },
+    /** Until the first round has ended: from then on it is known what the other computers did, or that they cannot be asked. */
+    start(): Promise<void> { tellWhatIsNew(); started = true; return run() },
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true

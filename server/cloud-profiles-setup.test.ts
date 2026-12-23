@@ -61,7 +61,7 @@ function app({ on = true, warm = true } = {}) {
   if (warm) registry.loadAll()
   let service: CloudProfiles | null = null
   if (on) {
-    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) } }, rails: { conversation: () => undefined, delivering: () => false }, announce: () => {}, working: id => working.get(id) ?? null })
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) }, late: (id, messages) => { moved.push(['late', id, messages.join()]) } }, rails: { conversation: () => undefined, delivering: () => false }, announce: () => {}, working: id => working.get(id) ?? null })
     bindProjectOwnership(cloud.ownership)
     registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
   }
@@ -166,7 +166,7 @@ describe('switched off, as it is unless somebody turns it on', () => {
     expect(source.split('setUpCloudProfiles(').length - 1).toBe(1)
     const behind = /\n {2}if \(isCloudProfilesEnabled\(\)\) \{\n([\s\S]*?)\n {2}\}\n/.exec(source)![1]!
     // Who may build each Spec is known before the supervisor starts, and rounds begin once every project is loaded.
-    for (const part of ['setUpCloudProfiles(', 'bindProjectOwnership(', 'onProjectRemoved(', 'whenWarm().then(() => cloudProfiles.start())']) expect(behind).toContain(part)
+    for (const part of ['setUpCloudProfiles(', 'bindProjectOwnership(', 'onProjectRemoved(', 'whenWarm().then(() => cloudProfiles.start())', 'holdRestoredWaits(cloudProfiles.isShared, inStep)']) expect(behind).toContain(part)
     expect(source.indexOf(behind)).toBeLessThan(source.indexOf('startRailSupervisor(railPorts'))
     expect(source.indexOf("app.get('/api/cloud/callback', requireLoopback")).toBeLessThan(source.indexOf("\napp.use('/api', requireAuth)"))
   })
@@ -204,6 +204,8 @@ describe('switched on', () => {
     working.delete(id); await here.cloud.sync(); await pc.cloud.sync(); said = []
     pc.missions.say(id, 'from-the-pc', 'And from here', { created_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await new Promise(done => setImmediate(done))
     expect(missionsOf(db).said(id)).toEqual(['It is slow', 'And from here'])
+    // Its agent has a session here that knows nothing of it.
+    expect(moved).toEqual([['late', id, 'from-the-pc']])
     expect(said.filter(({ type }) => type.startsWith('agent_conversation'))).toEqual([{ type: 'agent_conversation_changed', conversationId: id, timestamp: expect.any(String) }])
   })
   it('goes on after a restart, also with a project that is not loaded yet', async () => {
@@ -273,6 +275,22 @@ describe('switched on', () => {
     // The next round says it, and it is here.
     await again.cloud.sync()
     expect([getAgentConversation(again.registry.desktopDb, mission)!.elsewhere, moved]).toEqual([undefined, [['taken', mission, null]]])
+  })
+  it('when its first round has ended it is known who went on with a mission while the app was closed, or that nobody can be asked', async () => {
+    const first = app(), { pc } = await shared(first)
+    const mission = createAgentConversation(first.registry.desktopDb, { provider: 'claude', pinnedProjectId: 'shop' }).id
+    await first.cloud.sync(); await pc.cloud.sync(); await first.close()
+    await pc.cloud.continueMission(mission); await pc.cloud.sync()
+    asked.mockImplementation(async () => { throw new TypeError('fetch failed') })
+    const offline = app()
+    // Known before its first round: a wait of one of its missions is held from the start.
+    expect(offline.cloud.isShared('shop')).toBe(true)
+    await offline.cloud.start()
+    expect([homeOf(offline.registry, mission), moved]).toEqual([null, []])
+    await offline.close()
+    asked.mockImplementation((input, init) => server.fetch(input, init))
+    const again = app(); await again.cloud.start()
+    expect([homeOf(again.registry, mission), moved]).toEqual(['PC', [['lost', mission, 'PC']]])
   })
   it('a mission of another computer whose project is removed from this one is of here', async () => {
     const here = app(); await shared(here)

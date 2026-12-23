@@ -251,7 +251,9 @@
       "noProgress": "没有进展",
       "specrailsFailure": "Specrails 故障",
       "person": "你自己的决定",
-      "prClosed": "拉取请求已关闭"
+      "prClosed": "拉取请求已关闭",
+      "missionElsewhere": "它的任务在另一台电脑上",
+      "missionArchived": "它的任务已归档"
     },
     "hint": {
       "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
@@ -315,7 +317,9 @@
       "budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
       "noProgress": "同一个失败反复出现，毫无进展。",
       "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
-      "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。"
+      "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。",
+      "missionElsewhere": "另一台电脑正在继续它的任务，所以这里没有人在构建它。它的工作还在原处：先在这里继续该任务，或重新启动它，由新的任务来构建。",
+      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。"
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "已交付且检查通过：这条 Rail 结束了。",
     "ended-budget": "交付后上限用完：这条 Rail 结束，交付保留。",
     "ended-failure": "交付后 Specrails 自身持续出故障：这条 Rail 结束，交付保留。",
+    "ended-mission": "拉取请求的检查失败，而它的任务不在这里或已归档，没有人能修复：这条 Rail 结束，交付保留。",
     "waiting-quota": "正在等待提供商的用量上限重置。",
     "waiting-network": "正在等待连接恢复。",
     "waiting-limit": "正在等待支出上限重置或提高。",

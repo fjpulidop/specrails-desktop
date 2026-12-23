@@ -251,7 +251,9 @@
       "noProgress": "Sem progresso",
       "specrailsFailure": "Falha do Specrails",
       "person": "a sua própria decisão",
-      "prClosed": "Pull request fechada"
+      "prClosed": "Pull request fechada",
+      "missionElsewhere": "A sua missão está noutro computador",
+      "missionArchived": "A sua missão está arquivada"
     },
     "hint": {
       "budget": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar nesta Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
@@ -315,7 +317,9 @@
       "budget": "Esgotou-se o tempo ou o gasto definido para esta Spec. O trabalho ficou onde estava.",
       "noProgress": "A mesma falha voltava uma e outra vez e nada avançava.",
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
-      "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a."
+      "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
+      "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "Entregue e os checks passam: o rail terminou.",
     "ended-budget": "O limite esgotou-se depois da entrega: o rail terminou e a entrega mantém-se.",
     "ended-failure": "O próprio Specrails continuava a falhar depois da entrega: o rail terminou e a entrega mantém-se.",
+    "ended-mission": "Os checks do pull request falham, e a sua missão não está aqui ou está arquivada, por isso ninguém os pode corrigir: o rail terminou e a entrega mantém-se.",
     "waiting-quota": "A aguardar que o limite de utilização do fornecedor seja reposto.",
     "waiting-network": "A aguardar que a ligação volte.",
     "waiting-limit": "A aguardar que um limite de gastos seja reposto ou aumentado.",

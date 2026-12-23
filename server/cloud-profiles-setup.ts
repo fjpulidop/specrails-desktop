@@ -52,8 +52,8 @@ export interface CloudProfilesSetup {
   watched: () => boolean
   envOf: (projectId: string) => BuildEnv | null
   handover: HandoverPorts
-  /** What the conversations do when another computer goes on with one of them, and when this one does. */
-  missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void }
+  /** What the conversations do when another computer goes on with one of them, when this one does, and when something that was said in the other one arrives after that. */
+  missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void; late: (conversationId: string, messageIds: string[]) => void }
   /** How the builds of this computer go: the other ones are told. */
   rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
   announce: (projectId: string, change: SpecChange) => void
@@ -159,7 +159,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
           sources: names => [
             spendOf(projectId),
             createMissionFiles({
-              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken,
+              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken, late: missions.late,
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
               // A mission is of the app, not of the project that is open.
               broadcast: message => broadcast({ ...message, timestamp: stamp() }),

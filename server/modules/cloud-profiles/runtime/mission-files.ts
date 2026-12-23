@@ -39,6 +39,8 @@ export interface MissionFilesDeps {
   lost(conversationId: string, computerId: string): void
   /** What came says that this computer has a mission that another one had. */
   taken(conversationId: string): void
+  /** What came has messages that another computer had said in a mission that is already here. Said once of each, however it changes later. */
+  late(conversationId: string, messageIds: string[]): void
   now?: () => number
 }
 
@@ -229,31 +231,30 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       for (const row of right) db.prepare('UPDATE agent_messages SET rowid = (SELECT MAX(rowid) + 1 FROM agent_messages) WHERE id = ?').run(row.id)
     }
   }
-  /** `onlyLost`: what is not here is put back, and the rest stays as it is. Whether anything of it changed. */
-  function enterMessages(id: string, messages: readonly MissionMessage[], onlyLost = false): boolean {
+  /** `onlyLost`: what is not here is put back, and the rest stays as it is. The ones that somebody said and were not here. */
+  function enterMessages(id: string, messages: readonly MissionMessage[], onlyLost = false): string[] {
     const mine = new Map(saidIn(id).map(message => [message.id, message])), coming = new Set(messages.map(message => message.id))
-    let changed = false, plan = false
+    const added: string[] = []
+    let plan = false
     const isPlan = (message: { role: string; content: string }): boolean => message.role === 'system' && message.content.includes(`"${MISSION_PLAN_KIND}"`)
     for (const message of messages) {
       const before = mine.get(message.id)
       if (onlyLost && (before || message.role === 'system')) continue
       const row = entering(id, message, before)
-      if (!before) insert.run({ ...row, mission: id })
-      else {
+      if (!before) { insert.run({ ...row, mission: id }); if (row.role !== 'system') added.push(row.id) } else {
         const { attachments: _files, delivery: _said, ...known } = before, isSaid = row.content !== before.content || row.role !== before.role
         if (sameContent(row as unknown as Json, known as unknown as Json)) continue
         if (isSaid) rewrite.run(row.role, row.content, row.id, id)
         const { role: _role, content: _content, ...rest } = row
         annotate.run({ ...rest, mission: id })
       }
-      changed = true
       plan ||= isPlan(message)
     }
     // What somebody said here and is not in it goes up in the next round. What the app wrote was taken back.
-    if (!onlyLost) for (const message of mine.values()) if (message.role === 'system' && !coming.has(message.id)) { db.prepare('DELETE FROM agent_messages WHERE id = ?').run(message.id); changed = true; plan ||= isPlan(message) }
+    if (!onlyLost) for (const message of mine.values()) if (message.role === 'system' && !coming.has(message.id)) { db.prepare('DELETE FROM agent_messages WHERE id = ?').run(message.id); plan ||= isPlan(message) }
     putInOrder(id, messages)
     if (plan) forgetMissionPlan(id)
-    return changed
+    return added
   }
   const enterMission = db.prepare(`INSERT INTO agent_conversations (id, title, provider, model, reasoning_effort, origin, origin_client, archived_at, favorited_at, pinned_project_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, provider = excluded.provider, model = excluded.model, reasoning_effort = excluded.reasoning_effort, origin = excluded.origin, origin_client = excluded.origin_client, archived_at = excluded.archived_at,
@@ -265,7 +266,9 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       if (before?.project && before.project !== projectId) noteGone(db, `${before.project}/${id}`)
       enterMission.run(id, document.title, document.provider, document.model, document.effort ?? null, document.origin === 'mcp' ? 'mcp' : null, document.originClient ?? null, document.archivedAt ?? null, document.favoritedAt ?? null, projectId, document.createdAt, lastActivity(document))
       setMissionHome(db, id, here ? null : document.home, document.workingSince ?? null)
-      enterMessages(id, document.messages)
+      const added = enterMessages(id, document.messages)
+      // With the messages or not at all: nothing would say later that its agent has not heard them.
+      if (before && !wasElsewhere && here && added.length) deps.late(id, added)
     })()
     tell(id, !before || !!before.deleted)
     if (!before) return
