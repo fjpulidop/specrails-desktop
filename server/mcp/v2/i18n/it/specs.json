@@ -61,6 +61,10 @@
   "summary.merge_state": "Merge di {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request unite, {{closed}} Spec chiuse.",
   "confirm.merge_delivery": "Unisce {{prs}} in {{base}} per {{target}}, così come i loro controlli sono passati (una bozza viene prima segnata come pronta).",
+  "confirm.accept_commands": "Accetta comandi scritti altrove, per costruire {{target}} su questo computer: {{commands}}. Da ora vengono eseguiti qui.",
+  "summary.commands": "Comandi scritti altrove in attesa di essere accettati su questo computer: {{count}}.",
+  "summary.commands_none": "Qui non aspetta nessun comando scritto altrove.",
+  "summary.launched_without": "Comandi scritti altrove che non sono accettati su questo computer e non vengono eseguiti: {{count}}. Si usano gli ultimi controlli accettati, e un criterio dimostrato da uno di essi resta non dimostrato.",
   "summary.resolve": "{{target}}: è stato chiesto al suo agente di sistemarlo ({{reason}}).",
   "summary.chain_discarded": "La catena {{chain}} viene scartata: {{count}} Spec scartate."
 }

@@ -61,6 +61,10 @@
   "summary.merge_state": "{{target}} のマージ: {{state}}。",
   "summary.merged": "{{target}}: プルリクエスト {{merged}} 件をマージし、Spec {{closed}} 件を閉じました。",
   "confirm.merge_delivery": "{{target}} の {{prs}} を {{base}} にマージします。チェックが通ったコミットのままで(下書きは先に準備完了にします)。",
+  "confirm.accept_commands": "{{target}}をこのコンピューターで構築するために、別の場所で書かれたコマンドを承認します：{{commands}}。今後はここで実行されます。",
+  "summary.commands": "このコンピューターで承認を待っている、別の場所で書かれたコマンド：{{count}}件。",
+  "summary.commands_none": "ここで承認を待っているコマンドはありません。",
+  "summary.launched_without": "別の場所で書かれ、このコンピューターで承認されていないため実行されないコマンド：{{count}}件。最後に承認されたチェックを使い、そのコマンドで証明される基準は未証明のままになります。",
   "summary.resolve": "{{target}}: エージェントに修正を依頼しました({{reason}})。",
   "summary.chain_discarded": "チェーン {{chain}} を破棄しました: {{count}} 件の Spec を破棄。"
 }

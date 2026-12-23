@@ -61,6 +61,10 @@
   "summary.merge_state": "Merge de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) integrado(s), {{closed}} Spec(s) fechada(s).",
   "confirm.merge_delivery": "Integra {{prs}} em {{base}} para {{target}}, tal como as verificações passaram (um rascunho é marcado como pronto antes).",
+  "confirm.accept_commands": "Aceita comandos escritos noutro lugar, para construir {{target}} neste computador: {{commands}}. A partir de agora são executados aqui.",
+  "summary.commands": "Comandos escritos noutro lugar à espera de serem aceites neste computador: {{count}}.",
+  "summary.commands_none": "Aqui não há nenhum comando escrito noutro lugar à espera.",
+  "summary.launched_without": "Comandos escritos noutro lugar que não estão aceites neste computador e não são executados: {{count}}. São usadas as últimas verificações aceites, e um critério provado por um deles fica por provar.",
   "summary.resolve": "{{target}}: foi pedido ao seu agente que o corrija ({{reason}}).",
   "summary.chain_discarded": "A cadeia {{chain}} é descartada: {{count}} Specs descartadas."
 }

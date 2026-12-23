@@ -61,6 +61,10 @@
   "summary.merge_state": "{{target}} 的合并:{{state}}。",
   "summary.merged": "{{target}}:已合并 {{merged}} 个拉取请求,已关闭 {{closed}} 个 Spec。",
   "confirm.merge_delivery": "为 {{target}} 将 {{prs}} 合并到 {{base}},使用检查已通过的提交(草稿会先标记为就绪)。",
+  "confirm.accept_commands": "为在这台电脑上构建 {{target}}，接受在别处编写的命令：{{commands}}。从现在起它们会在这里运行。",
+  "summary.commands": "在别处编写、等待在这台电脑上接受的命令：{{count}} 条。",
+  "summary.commands_none": "这里没有等待接受的命令。",
+  "summary.launched_without": "在别处编写、未在这台电脑上接受因而不会运行的命令：{{count}} 条。将使用上次接受的检查，由其中某条命令证明的标准仍为未证明。",
   "summary.resolve": "{{target}}:已请其代理修复({{reason}})。",
   "summary.chain_discarded": "链 {{chain}} 已放弃：{{count}} 个 Spec 已丢弃。"
 }

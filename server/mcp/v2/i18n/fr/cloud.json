@@ -96,6 +96,7 @@
   "word.nothing": "(rien : supprimé ou vide)",
   "word.from_here": "cet ordinateur",
   "word.from_other": "un autre ordinateur",
+  "word.from_phone": "un téléphone",
   "word.not_installed": "non installé",
   "word.signed_out": "non connecté",
   "word.too_old": "version trop ancienne",

@@ -96,6 +96,7 @@
   "word.nothing": "（なし: 削除済みまたは空）",
   "word.from_here": "このコンピューター",
   "word.from_other": "別のコンピューター",
+  "word.from_phone": "スマートフォン",
   "word.not_installed": "未インストール",
   "word.signed_out": "未サインイン",
   "word.too_old": "バージョンが古い",

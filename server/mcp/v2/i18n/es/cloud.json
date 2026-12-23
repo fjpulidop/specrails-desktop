@@ -96,6 +96,7 @@
   "word.nothing": "(nada: borrado o vacío)",
   "word.from_here": "este ordenador",
   "word.from_other": "otro ordenador",
+  "word.from_phone": "un teléfono",
   "word.not_installed": "sin instalar",
   "word.signed_out": "sin sesión iniciada",
   "word.too_old": "versión demasiado antigua",

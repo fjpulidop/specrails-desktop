@@ -96,6 +96,7 @@
   "word.nothing": "(nothing: deleted or empty)",
   "word.from_here": "this computer",
   "word.from_other": "another computer",
+  "word.from_phone": "a phone",
   "word.not_installed": "not installed",
   "word.signed_out": "signed out",
   "word.too_old": "too old",
