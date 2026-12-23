@@ -11,21 +11,25 @@ const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
 const LONGEST_BYTES = 32 * 1024 * 1024
 
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-/** What a phone that reads says to the server. `self`: only of itself. */
+/** What a phone says to the server: it reads, asks computers for things in sealed orders, and leaves. `self`: only of itself. */
 const LEAVES: ReadonlyArray<{ method: string; path: RegExp; self?: true }> = [
   { method: 'POST', path: /^\/auth\/token$/ },
   { method: 'GET', path: /^\/(?:me|devices|profiles)$/ },
   { method: 'GET', path: new RegExp(`^/profiles/${ID}/changes\\?since=\\d{1,16}(?:&past=\\d{1,16})?(?:&tag=[A-Za-z0-9_-]{1,64})?$`) },
+  { method: 'POST', path: /^\/orders$/ },
+  { method: 'GET', path: /^\/orders\?since=\d{1,16}(?:&after=\d{1,16})?$/ },
+  { method: 'DELETE', path: new RegExp(`^/orders/${ID}$`) },
   { method: 'DELETE', path: new RegExp(`^/devices/(${ID})$`), self: true },
 ]
 
 const Id = z.guid(), Key = z.base64().min(1).max(4096), Name = z.string().max(1000), Count = z.int().min(0), Time = Count.max(8.64e15), Tag = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 /** Which key it is. Absent on a server from before keys changed. */
 const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullish()
+const OrderState = z.enum(['waiting', 'taken', 'answered', 'cancelled'])
 const State = z.enum(['pending', 'approved']), Account = z.object({ id: Id, name: Name })
 const Answers = {
   token: z.object({ token: z.string().min(1).max(4096), account: Account, device: z.object({ id: Id, state: State }) }),
-  me: z.object({ account: Account, device: z.object({ id: Id, state: State }), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).max(100).optional() }),
+  me: z.object({ account: Account, device: z.object({ id: Id, state: State }), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).max(100).optional(), features: z.array(Name).max(100).optional() }),
   devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: Name, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), seenAt: Time, kind: z.enum(['computer', 'phone']).optional() })).max(1000) }),
   profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: z.base64().min(1).max(100_000), format: Count, keyVersion: Count, keyId: KeyId, seq: Count, tag: Tag, sealedKey: Key.nullable(), sealedBy: Id.nullable() })).max(1000) }),
   changes: z.object({
@@ -33,10 +37,15 @@ const Answers = {
     records: z.array(z.object({ id: z.string().max(100), rev: Count, seq: Count, keyVersion: Count, body: z.string(), changedAt: Time })),
     claims: z.array(z.object({ id: z.string().max(100), device: Id.nullable() })),
   }).refine(page => page.more ? page.past : page.tag !== null),
+  sent: z.object({ state: OrderState }), cancelled: z.object({ cancelled: z.boolean() }),
+  /** What came for this phone is left out: nobody asks it for anything. */
+  orders: z.object({ sent: z.array(z.object({ id: z.string().max(100), to: Id, state: OrderState, reply: z.base64().max(200_000).nullable() })).max(1000), since: Time, more: z.boolean() }),
 }
 export type Listed = z.infer<typeof Answers.devices>['devices'][number]
 export type ListedProfile = z.infer<typeof Answers.profiles>['profiles'][number]
 export type Page = z.infer<typeof Answers.changes>
+/** What the mailbox says of an order that left from here. */
+export type HeardOrder = z.infer<typeof Answers.orders>['sent'][number]
 
 async function textOf(answer: Response): Promise<string> {
   const reader = answer.body?.getReader()
@@ -98,6 +107,12 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
     /** What came after `since`. `past`: where the profile was when that was read; the server refuses it (`rewound`) if it is no longer there. */
     changes: (who: Credentials, profile: string, since: number, past: Past | null) =>
       send(Answers.changes, 'GET', `/profiles/${profile}/changes?since=${since}${past ? `${past.since === since ? '' : `&past=${past.since}`}&tag=${past.tag}` : ''}`, { who, slow: true }),
+    /** The same one, with the same bytes, as many times as it takes. */
+    sendOrder: async (who: Credentials, order: { id: string; to: string; urgent: boolean; body: string; expiresInMs: number }) => (await send(Answers.sent, 'POST', '/orders', { who, body: order })).state,
+    /** What became of the ones that left from here. `after`: where the page before ended. */
+    orders: (who: Credentials, since: number, after?: number) => send(Answers.orders, 'GET', `/orders?since=${since}${after === undefined ? '' : `&after=${after}`}`, { who }),
+    /** False: a computer had already taken it. */
+    cancelOrder: async (who: Credentials, id: string): Promise<boolean> => (await send(Answers.cancelled, 'DELETE', `/orders/${id}`, { who })).cancelled,
     /** This phone leaves the account. */
     leave: async (who: Credentials): Promise<void> => { await send(z.unknown(), 'DELETE', `/devices/${who.device}`, { who }) },
   }

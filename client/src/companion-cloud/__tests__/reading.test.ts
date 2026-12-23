@@ -388,7 +388,7 @@ describe('the browser', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { phone } = await readingPhone(atlas())
     if (isLost) phone.db.lose()
-    phone.db.factory.open('specrails-cloud', 2)
+    phone.db.factory.open('specrails-cloud', 99)
     await later()
     await phone.door.refresh()
     await vi.waitFor(() => expect(phone.state().needsUpdate).toBe(true))

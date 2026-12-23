@@ -86,7 +86,7 @@ export function createIndexedDb() {
 
   const factory = {
     open(_name: string, wanted: number) {
-      const request = { result: undefined as unknown, error: null as Error | null, onupgradeneeded: null as (() => void) | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null }
+      const request = { result: undefined as unknown, error: null as Error | null, onupgradeneeded: null as ((event: { oldVersion: number }) => void) | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null }
       let closed = false
       const db = {
         onversionchange: null as (() => void) | null,
@@ -99,7 +99,7 @@ export function createIndexedDb() {
         if (wanted < version) { request.error = failure('VersionError'); request.onerror?.(); return }
         if (wanted > version) for (const other of [...open]) other.onversionchange?.()
         request.result = db
-        if (version === 0) request.onupgradeneeded?.()
+        if (wanted > version) request.onupgradeneeded?.({ oldVersion: version })
         version = wanted; open.add(db)
         request.onsuccess?.()
       })
