@@ -13,7 +13,7 @@ const Id = z.guid(), Key = z.base64().min(1), Name = z.string(), Count = z.int()
 const Account = z.object({ id: Id, name: Name }), Device = z.object({ id: Id, state: z.enum(['pending', 'approved']) }), Claim = z.object({ id: z.string(), device: Id.nullable(), epoch: Count })
 const Answers = {
   token: z.object({ token: z.string().min(1), account: Account, device: Device }),
-  me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional() }),
+  me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional(), features: z.array(z.string()).optional() }),
   devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time })) }),
   removed: z.object({ recovery: z.boolean() }),
   missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),

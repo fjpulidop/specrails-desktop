@@ -12,7 +12,7 @@ export interface Past { since: number; tag: string }
 /** The server, one method per request. Refusals throw `CloudRefusal`; no answer, `CloudUnreachable`. */
 export interface CloudApi {
   token(input: { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }): Promise<{ token: string; account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' } }>
-  me(): Promise<{ account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' }; recovery: { publicKey: string } | null; approvers?: Array<{ id: string; name: string; publicKey: string }> }>
+  me(): Promise<{ account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' }; recovery: { publicKey: string } | null; approvers?: Array<{ id: string; name: string; publicKey: string }>; /** What this server knows how to do beyond the first version. */ features?: string[] }>
   devices(): Promise<Array<{ id: string; name: string; platform: string; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number }>>
   renameDevice(id: string, name: string): Promise<void>
   approveDevice(id: string): Promise<void>

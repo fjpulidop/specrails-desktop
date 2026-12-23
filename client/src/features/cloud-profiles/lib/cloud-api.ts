@@ -33,6 +33,8 @@ export const cloudApi = {
   confirmLetters: (computerId: string, letters: string) => ask('POST', `/approvers/${at(computerId)}/confirm`, { letters }),
   /** On the one that lets it in. */
   letIn: (computerId: string, letters: string) => ask('POST', `/computers/${at(computerId)}/approve`, { letters }),
+  /** Of one that is in already: these are the letters both show. */
+  compare: (computerId: string, letters: string) => ask('POST', `/computers/${at(computerId)}/compare`, { letters }),
   renameComputer: (id: string, name: string) => ask('PATCH', `/computers/${at(id)}`, { name }),
   removeComputer: (id: string) => ask('DELETE', `/computers/${at(id)}`),
   createRecoveryCode: () => ask<{ code: string }>('POST', '/recovery'),

@@ -407,6 +407,48 @@ describe('a dishonest host', () => {
     expect(mac.session.untrusted()).toEqual([])
   })
 
+  it('lets the person compare the letters of two computers that are in already', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mini')
+    await mini.signIn(); await letIn(mac, mini); await syncTrust(mac, pc, mini); await syncTrust(mac, pc, mini)
+    await Promise.all([pc, mini].map(each => each.session.refresh()))
+    const row = (of: Computer, who: Computer) => of.session.view().computers.find(({ id }) => id === who.own().device.id)!, id = mini.own().device.id
+    // The one that let both in has nothing left to compare; these two know of each other only because it said so.
+    expect([row(mac, pc), row(mac, mini)].map(({ compared, compare }) => [compared, compare])).toEqual([[true, undefined], [true, undefined]])
+    const read = row(pc, mini).compare!
+    expect(read).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/)
+    expect(row(mini, pc).compare).toBe(read)
+    expect(pc.session.compared(id)).toBeNull()
+    expect(await outcome(pc.session.compare(id, 'AAAA-AAAA-AAAA-AAAA'))).toBe('letters_differ')
+    expect(await outcome(pc.session.compare(pc.own().device.id, read))).toBe('not_found')
+    expect(await outcome(pc.session.compare(crypto.randomUUID(), read))).toBe('not_found')
+    await pc.session.compare(id, read)
+    expect(pc.session.compared(id)).toMatchObject({ id, name: 'Mini' })
+    expect(row(pc, mini)).toMatchObject({ compared: true })
+    expect(row(pc, mini).compare).toBeUndefined()
+    // Only here: on the other one the person has not said anything yet.
+    expect(mini.session.compared(pc.own().device.id)).toBeNull()
+    await pc.session.compare(id, 'anything: it was said already')
+  })
+
+  it('shows other letters when the server gives another key for one that is in, and that key is not taken', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mini')
+    await mini.signIn(); await letIn(mac, mini)
+    deviceOf(mini).publicKey = b64((await encryption.createKeyPair()).publicKey)
+    await pc.session.refresh()
+    const of = (who: Computer, other: Computer) => who.session.view().computers.find(({ id }) => id === other.own().device.id)?.compare
+    deviceOf(mini).publicKey = mini.own().publicKey
+    await Promise.all([pc, mini].map(each => each.session.refresh()))
+    expect(of(mini, pc)).toBeDefined()
+    expect(of(pc, mini)).not.toBe(of(mini, pc))
+    expect(await outcome(pc.session.compare(mini.own().device.id, of(mini, pc)!))).toBe('letters_differ')
+  })
+
+  it('says what the server knows how to do, and nothing when it is the first version', async () => {
+    const mac = computer('Mac')
+    await mac.signIn()
+    expect(mac.session.offers('orders')).toBe(false)
+  })
+
   it('gives nobody to write to but a computer whose letters were compared here, and that is still in', async () => {
     const { mac, pc } = await twoComputers(), [macId, pcId] = [mac, pc].map(each => each.own().device.id) as [string, string]
     expect(mac.session.self()).toMatchObject({ id: macId, accountId: mac.own().account.id, publicKey: bytes(mac.own().publicKey) })

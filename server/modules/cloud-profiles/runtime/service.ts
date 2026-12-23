@@ -671,6 +671,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       try { if (isIn() && !away) { leaving = true; await run() } await session.signOut({ force }) } finally { leaving = false }
     }),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
+    compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.compare))),
     approve: (id: string, letters: string): Promise<void> => done(() => session.approve(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.letters))),
     renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
     removeComputer: (id: string): Promise<void> => done(() => session.removeDevice(id)),

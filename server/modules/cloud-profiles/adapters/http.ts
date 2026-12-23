@@ -47,6 +47,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/sign-in', cloud => cloud.signIn())
   route('post', '/sign-out', (cloud, body) => cloud.signOut(body.force === true))
   route('post', '/approvers/:id/confirm', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
+  route('post', '/computers/:id/compare', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
   route('post', '/computers/:id/approve', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
   route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
   route('delete', '/computers/:id', (cloud, _body, id) => cloud.removeComputer(id))

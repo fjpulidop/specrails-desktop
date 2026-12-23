@@ -12,7 +12,7 @@
  * or a restart goes on with the same one. So is whom the person removes.
  */
 import { createHash, randomBytes, randomUUID } from 'crypto'
-import { createKeyPair, createProfileKey, createRecovery as makeRecovery, enteringLetters, firstKeys, openProfileKeys, openRecovery, profileCipher, recoveryProof, sealProfileKeys, type KeyPair, type ProfileCipher } from '../domain/encryption'
+import { createKeyPair, createProfileKey, createRecovery as makeRecovery, enteringLetters, firstKeys, lettersBetween, openProfileKeys, openRecovery, profileCipher, recoveryProof, sealProfileKeys, type KeyPair, type ProfileCipher } from '../domain/encryption'
 import { FORMAT, type CloudView } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type DeviceKeys } from '../ports'
 import type { CloudIdentity, IdentityStore } from './identity-file'
@@ -65,6 +65,8 @@ const nothingYet = () => ({
   /** It does, but there are profiles and none opens: nobody gave them yet, or it was a computer the person did not confirm here. The recovery code opens them too. */
   locked: false,
   devices: [] as Listed[],
+  /** What the server knows how to do beyond the first version. */
+  features: [] as string[],
   /** How far ahead of the clock of the server the one of this computer is, in ms: when each computer was seen is said by that one, and read by this one. */
   ahead: 0,
   approvers: [] as Array<{ id: string; name: string; publicKey: string }>,
@@ -171,6 +173,7 @@ export function createCloudSession(deps: SessionDeps) {
     // Asked also when the server says it is in already: it may have been closed just after.
     const entered = signedIn().device.state === 'pending' && await enterWithCopy()
     known.heldBack = me.device.state === 'pending' && !entered
+    known.features = me.features ?? []
     known.recoveryKey = me.recovery?.publicKey ?? null
     known.recoveryInDoubt = false
     update({ account: { id: signedIn().account.id, name: me.account.name } })
@@ -297,8 +300,16 @@ export function createCloudSession(deps: SessionDeps) {
     return state() === 'waiting' ? [other, own] : [own, other]
   }
   const lettersWith = (id: string): string | undefined => keyOf(id) && letters.get(pairWith(id).join())
+  /** Of one that is in already and whose letters were not compared here: another computer let it in, or the recovery code did. */
+  const comparable = ({ id, state: listed }: Listed): boolean => { const own = signedIn(); return listed === 'approved' && id !== own.device.id && !own.compared.includes(id) && !own.computers[id]?.removed }
+  const betweenName = (id: string): string => `between ${keyOf(id)}`
   async function spellLetters(): Promise<void> {
-    const waiting = state() === 'waiting'
+    const waiting = state() === 'waiting', own = signedIn()
+    if (!waiting) await Promise.all(known.devices.filter(comparable).map(async ({ id, publicKey }) => {
+      if (!keyOf(id)) known.seen.set(id, publicKey)
+      const name = betweenName(id)
+      if (!letters.has(name)) letters.set(name, await lettersBetween({ publicKey: bytes(own.publicKey), kind: 'computer' }, { publicKey: bytes(keyOf(id)!), kind: 'computer' }, own.account.id))
+    }))
     await Promise.all((waiting ? known.approvers : known.devices.filter(device => device.state === 'pending')).map(async ({ id, publicKey }) => {
       if (!known.seen.has(id)) known.seen.set(id, publicKey)
       const pair = pairWith(id), name = pair.join()
@@ -434,7 +445,11 @@ export function createCloudSession(deps: SessionDeps) {
       computers: known.devices.flatMap(({ id, name, platform, state: listed, seenAt }) => {
         if (listed === 'revoked') return []
         const read = session === 'in' && listed === 'pending' ? lettersWith(id) : undefined
-        return [{ id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(read && { letters: read }) }]
+        const compare = session === 'in' && listed === 'approved' ? letters.get(betweenName(id)) : undefined
+        return [{
+          id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(read && { letters: read }),
+          ...(id !== own.device.id && (own.compared.includes(id) ? { compared: true as const } : compare && { compare })),
+        }]
       }),
       left: removedIn(own),
       approvers: session === 'waiting' ? known.approvers.flatMap(({ id, name, publicKey }) => { const read = lettersWith(id); return read ? [{ id, name, letters: read, confirmed: own.trusted[id] === publicKey }] : [] }) : [],
@@ -506,6 +521,8 @@ export function createCloudSession(deps: SessionDeps) {
     /** The computers whose files these were, when they were copied here. What they hold is theirs: they may be working. */
     copiedFrom: (): string[] => identity.copies().map(({ device }) => device.id),
     accountId: (): string | null => current()?.account.id ?? null,
+    /** Whether the server knows how to do that, as of the last round. */
+    offers: (feature: 'orders' | 'keys' | 'phones'): boolean => known.features.includes(feature),
     /** Also without a network, and of one that was removed: a claim may still name it. Empty when it was never seen. */
     computerName: (id: string): string => current()?.computers[id]?.name ?? '',
 
@@ -600,6 +617,15 @@ export function createCloudSession(deps: SessionDeps) {
       letIn()
       trust(id, read)
       await api.approveDevice(id)
+      await catchUp()
+    }),
+    /** On either of two that are in already. It says nothing to the other one: each person's yes is of the screen they read. */
+    compare: (id: string, read: string): Promise<void> => exclusive(async () => {
+      const own = letIn(), key = keyOf(id)
+      if (own.compared.includes(id)) return
+      if (!key || !known.devices.some(device => device.id === id && comparable(device))) throw new CloudRefusal(404, 'not_found')
+      if (read !== letters.get(betweenName(id))) throw new CloudRefusal(409, 'letters_differ')
+      update({ trusted: { ...own.trusted, [id]: key }, compared: [...own.compared, id] })
       await catchUp()
     }),
     renameDevice: (id: string, name: string): Promise<void> => exclusive(async () => {

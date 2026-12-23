@@ -58,7 +58,8 @@ interface Asked { device: FakeDevice; body: unknown; params: string[]; query: UR
 type Route = [method: string, path: RegExp, level: Level, bodyLimit: number, answer: (asked: Asked) => { status?: number; json?: unknown }]
 
 export type FakeCloud = ReturnType<typeof startFakeCloud>
-export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS> } = {}) {
+/** `features`: what it says it knows how to do. None: the first version. */
+export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; features?: string[] } = {}) {
   const limits = { ...FAKE_LIMITS, ...options.limits }
   const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map() }
   const failures: Array<{ when: 'before' | 'after' | 'broken'; path?: RegExp }> = []
@@ -151,6 +152,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS> }
       return { json: {
         account: { id: device.accountId, name: data.accounts.get(device.accountId)!.name }, device: { id: device.id, state: device.state },
         recovery: recovery ? { publicKey: recovery.publicKey } : null,
+        ...(options.features && { features: options.features }),
         ...(device.state === 'pending' && { approvers: devicesOf(device.accountId).filter(other => other.state === 'approved').map(({ id, name, publicKey }) => ({ id, name, publicKey })) }),
       } }
     }],

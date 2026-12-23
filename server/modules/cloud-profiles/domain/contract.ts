@@ -252,7 +252,13 @@ export interface BuildView {
   /** Of a Spec that another computer builds: what that one says of now, with what all of them have worked and spent in it. */
   progress?: SpecProgress
 }
-export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; /** The letters to compare, for one that waits to be let in. */ letters?: string }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string
+  /** The letters to compare, for one that waits to be let in. */
+  letters?: string
+  /** The person compared its letters on this computer. Of one that is in without it, `compare` has the ones to read on both. */
+  compared?: true
+  compare?: string
+}
 /**
  * A computer of the account that this one gives nothing to, and why.
  * - `other_key`: the server gives another key for it than the one it had. It has no honest reason to.
@@ -348,6 +354,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /sign-out` | `{ force? }` | |
  * | `POST /approvers/:id/confirm` | `{ letters }` | on the new computer: these are the letters the other one shows |
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
+ * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
  * | `PATCH /computers/:id` | `{ name }` | |
  * | `DELETE /computers/:id` | | |
  * | `POST /recovery` | | `{ code }`: the same one until it is kept |
