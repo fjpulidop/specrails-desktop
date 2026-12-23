@@ -54,6 +54,17 @@ describe('a project that was taken out of the cloud', () => {
     await pc.cloud.remove(id); goBackTo(before); await settle(pc); await mac.cloud.sync()
     isOut()
   })
+  it('and when it goes up again in two parts, and who took it out looks in between', async () => {
+    const before = copyOf(), many = LIMITS.batchRecords + 20
+    await shareBeta(); for (let more = 3; more <= many; more++) beta.set(`spec/${more}`, spec(more, `Number ${more}`)); await settle(mac, pc)
+    await pc.cloud.remove(id); goBackTo(before)
+    let parts = 0
+    mac.before = async request => { if (/^POST .*changes/.test(request) && ++parts === 2) await pc.cloud.sync() }
+    await settle(mac, pc)
+    for (let more = 3; more <= many; more++) { expect(title(beta, more)).toBe(`Number ${more}`); beta.set(`spec/${more}`, null) }
+    expect(parts).toBeGreaterThan(1)
+    isOut()
+  })
   it('and while there is no room to say that it is out', async () => {
     const before = copyOf(); await shareBeta()
     await pc.cloud.remove(id); goBackTo(before)
