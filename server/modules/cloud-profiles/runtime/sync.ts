@@ -165,6 +165,11 @@ export function createCloudSync(deps: SyncDeps) {
     turns.tellLosses(profileId)
     if (rewound) {
       const there = new Set([...records, ...unread].map(record => record.recordId))
+      // A project that was deleted and that somebody has brought back since is as that one has it. What was deleted with it would be deleted again there, one thing after another and with nobody told.
+      for (const { name, content, writes } of records) {
+        const place = parseDocumentName(name), before = place?.kind === 'meta' && content !== null ? store.document(profileId, name) : undefined
+        if (before?.content === null && !before.owed && !comesFrom(before.writes, writes)) store.forgetDocuments(profileId, prefixesOf(place!.cloudProjectId))
+      }
       for (const document of store.documents(profileId)) if (!there.has(document.recordId)) store.saveDocument(profileId, { ...document, rev: 0, changedAt: 0, owed: true, fresh: true })
       for (const { recordId } of store.asides(profileId)) if (!there.has(recordId)) store.forgetAside(profileId, recordId)
     }

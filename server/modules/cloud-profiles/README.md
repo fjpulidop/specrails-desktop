@@ -234,8 +234,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
-  after the copy. Each write, take-over and release says which past it was decided on, so one decided before
-  the server went back is refused by the server itself (`rewound`), read again and decided again.
+  after the copy. A project deleted here that another computer has brought back since is as that one has it:
+  nothing of it is deleted again. Each write, take-over and release says which past it was decided on, so one
+  decided before the server went back is refused by the server itself (`rewound`), read again and decided again.
   Two things may still need the person after it. A Spec can end up twice, under two numbers, on every
   computer: when its title was changed on one before it heard of the new number, or when the server goes
   back more than once and a computer publishes it again under a newer number, because it does not have the
