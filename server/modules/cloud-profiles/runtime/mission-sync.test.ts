@@ -49,6 +49,27 @@ describe('the missions of a project', () => {
     expect([pc.missions.row(idOf('m1'))!.deleted_at, status(mac), status(pc)]).toEqual([null, { state: 'synced', pending: 0 }, { state: 'synced', pending: 0 }])
   })
 
+  it('put away, brought back or asked for without a connection, while the other computer goes on with them, both end the same and quiet', async () => {
+    const [m1, m2, m3] = ['m1', 'm2', 'm3'].map(idOf) as [string, string, string], here = pc.identity.read()!.device.id, there = mac.identity.read()!.device.id
+    for (const name of ['m1', 'm2', 'm3']) talk(name, 3)
+    mac.missions.set(m2, { archived_at: day(3) })
+    await settle(mac, pc)
+    // The connection goes while one is asked for: it is on its way, and nothing of it got there.
+    pc.before = request => { if (!request.startsWith('GET')) { server.offline = true; throw new TypeError('fetch failed') } }
+    await expect(pc.cloud.continueMission(m3)).rejects.toThrow()
+    expect([server.offline, pc.missions.row(m3)!.home_computer]).toEqual([true, here])
+    pc.before = null
+    pc.missions.set(m1, { archived_at: day(5) }); pc.missions.set(m2, { archived_at: null })
+    for (const id of [m1, m2, m3]) mac.missions.say(id, `${id}-more`, 'Meanwhile', { created_at: day(4) })
+    await mac.cloud.sync(); await pc.cloud.sync()
+    server.offline = false
+    await settle(mac, pc)
+    for (const computer of [mac, pc]) expect([m1, m2, m3].map(id => [computer.missions.said(id), !!computer.missions.row(id)!.archived_at, computer.missions.row(id)!.home_computer])).toEqual([true, false, false].map(archived => [['Hello', 'Meanwhile'], archived, computer === mac ? null : there]))
+    server.requests.length = 0
+    await settle(pc, mac)
+    expect([server.requests.filter(request => !request.startsWith('GET')), status(mac), status(pc)]).toEqual([[], { state: 'synced', pending: 0 }, { state: 'synced', pending: 0 }])
+  })
+
   it('are there when the project is opened on one more, and stay as they are where it leaves the cloud', async () => {
     talk('m1', 3); talk('m2', 4); await settle(mac, pc)
     await pc.cloud.leave(atlas.cloudId); await settle(mac, pc)

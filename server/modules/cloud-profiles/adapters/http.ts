@@ -70,6 +70,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
     return cloud.resolve(id, body.keep)
   })
   route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
+  route('get', '/missions/:id/continue', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
   route('post', '/missions/:id/continue', (cloud, _body, id) => cloud.continueMission(id))
 }
 function buildable(value: unknown): Buildable {

@@ -43,6 +43,7 @@ import {
   MISSION_SEARCH_DEFAULT_LIMIT,
   MISSION_SEARCH_MAX_LIMIT,
 } from '../../agents/runtime/agent-store'
+import { missionLiveElsewhere } from '../../agents/runtime/mission-home'
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
@@ -250,7 +251,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const session = manager.sessionState(id)
     const liveSession = session && (session.residentPhase !== 'idle' || session.liveSubagents > 0)
     const liveProcess = listBackgroundProcesses({ chatId: id }).some((process) => process.status === 'starting' || process.status === 'running')
-    if (manager.isBusy(id) || liveSession || liveProcess) {
+    if (manager.isBusy(id) || liveSession || liveProcess || missionLiveElsewhere(id)) {
       res.status(409).json({ error: 'This mission is live. Wait for its work to finish before archiving.', code: 'MISSION_LIVE' })
       return
     }

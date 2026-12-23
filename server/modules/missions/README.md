@@ -231,7 +231,8 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
 
 - **The routes**: `missionElsewhereGate` stands before every `/conversations/:id…` that is not a GET and answers 409
   `{ error: 'mission-elsewhere', code, detail, details: [computer], coming? }`. It lets through only what says nothing in the
-  mission: its title, its star, archive, unarchive, branch, delete and restore. A new route is refused until it is added there. Side
+  mission: its title, its star, archive (not while that computer is at work in it, see below), unarchive, branch, delete and
+  restore. A new route is refused until it is added there. Side
   questions are refused too: they start the provider and spend here.
 - **Below them**: `sendMessage` and `delegateSubagent` throw `MissionElsewhereError`, `renewSessionWithSummary` refuses with 409,
   and what starts by itself is skipped (`startAutomaticTurn` answers `skipped`; system rows, plan rows and notes, the limit and network
@@ -252,7 +253,8 @@ Both are called once the row says who has it, because the windows that hear `age
 
 - **Archive.** The list takes `archiveScope` (active by default, archived, all;
   trash excluded). Archive returns 409 `MISSION_LIVE` while a turn, a non-idle
-  Core session, live sub-agents or a background process are active, without
+  Core session, live sub-agents or a background process are active, or while
+  another computer that has it works in it or builds a Spec in it, without
   stopping anything. Archived missions stay readable; send and queue routes
   return 409 `MISSION_ARCHIVED` before writing anything. The manager
   constructor calls `settleOrphanedSessionCursors`, since no Core host survives

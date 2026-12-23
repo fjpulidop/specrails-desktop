@@ -41,6 +41,8 @@ export interface SyncDeps {
   computerName: (deviceId: string) => string
   /** It has not been seen for a while (`GONE_AFTER_MS`). */
   isGone: (deviceId: string) => boolean
+  /** What the cloud has of a profile is here, and nothing that follows from it has been published yet. */
+  brought?: (profileId: string) => void
   /** Who this computer was in the account before signing in again: what it was building is still its own. */
   formerly?: () => string[]
   profileName?: (profileId: string) => string | null
@@ -317,6 +319,7 @@ export function createCloudSync(deps: SyncDeps) {
     if (await turns.finishTaking(profileId)) return null
     documents.forgetGone(profileId)
     documents.tidy(profileId)
+    deps.brought?.(profileId)
     const standing = documents.standing(profileId)
     if (!await turns.claimUnderWay(profileId, cipher) || !await publish(profileId, cipher)) return null
     const unsent = await outgoing(profileId, cipher)

@@ -21,7 +21,8 @@ import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attenti
 import { readDisclosure } from './modules/disclosure/application'
 import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
 import { amend } from './modules/specs/domain/spec-record'
-import { changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
+import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
+import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
@@ -160,6 +161,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
             spendOf(projectId),
             createMissionFiles({
               db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken,
+              building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
               // A mission is of the app, not of the project that is open.
               broadcast: message => broadcast({ ...message, timestamp: stamp() }),
@@ -208,8 +210,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       taken: (projectId, item, computer) => { takenOver(needEnv(projectId), item, computer, handover) },
     },
   })
-  bindMissionHomes(service.computers)
   const cloud = service
+  bindMissionHomes({ ...cloud.computers, isLive: cloud.isMissionLive })
   bindSpentElsewhere({
     isShared: cloud.isShared,
     between: (projectId, from, to, inApp) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to, inApp) : [] },

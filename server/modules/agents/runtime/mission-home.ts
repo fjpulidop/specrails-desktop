@@ -19,6 +19,8 @@ export interface MissionHomes {
   /** Also under the identity this computer had before signing in again. */
   isHere(computerId: string): boolean
   nameOf(computerId: string): string
+  /** Another computer is working in it, or is building a Spec in it. Absent: nobody knows of any. */
+  isLive?(conversationId: string): boolean
 }
 const NOBODY: MissionHomes = { isHere: () => false, nameOf: () => '' }
 let homes: MissionHomes | 'all-here' = NOBODY
@@ -34,6 +36,8 @@ export function missionElsewhere(row: { home_computer?: string | null; home_work
   if (!computerId || homes === 'all-here') return undefined
   return { computerId, name: homes.nameOf(computerId), ...(homes.isHere(computerId) ? { coming: true as const } : since ? { workingSince: since } : {}) }
 }
+/** It is live, and not here: like one that is live here, it cannot be put away. */
+export const missionLiveElsewhere = (conversationId: string): boolean => homes !== 'all-here' && homes.isLive?.(conversationId) === true
 /**
  * `null`: this computer has it; one that is being taken stays so until `settleMissionHome`. It is not activity of the mission: its
  * place in the lists stays. Whether anything changed.

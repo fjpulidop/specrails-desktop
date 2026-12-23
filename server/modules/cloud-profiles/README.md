@@ -81,7 +81,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   taken back, and when two computers changed one the cloud's stays. A deletion is a row in the trash, or a
   mission deleted for good that `cloud_missions_gone` remembers until the cloud knows; a mission that is in
   another project is deleted from this one only by the computer that moved it. What is received deleted goes to
-  the trash, unless its agent is working here: then it goes up again. Messages of the same second keep the order
+  the trash, and what is received archived is archived, unless its agent is working here or this computer builds a Spec
+  in it: then it stays, and goes up again as it is here. Messages of the same second keep the order
   of the document (their rows are numbered again). While an agent works, what it says goes up once a minute;
   that it starts and that it ends, in the next round.
 - **What missions may take.** They go after everything else, the ones where something was said last first, and have
@@ -90,8 +91,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   cloud already has is not taken out to make room, because that would delete it everywhere. One that grows too
   much goes on saying everything but its new messages: above all, who has it.
 - **Reading them costs little.** A mission is read again only when something of it changed here (counts, lengths and
-  what the app rewrites in place, from indexed queries) or there (`versions` of `read`), and the store parses what
-  the cloud has of one only when somebody looks at it.
+  what the app rewrites in place, from indexed queries that start from the missions of the project, whose plan is
+  tested) or there (`versions` of `read`), and the store parses what the cloud has of one only when somebody looks at it.
 - **Turns.** Each Spec and each chain has its own, and nothing else covers it. Building takes it before
   anything starts, and needs a connection for it; launching a chain takes the chain's and that of each
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can
@@ -105,16 +106,22 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   favourite, archived, deleted and forked; nothing is said in it and nothing starts in it (what
   [missions](../missions/README.md#missions-on-the-persons-other-computers) refuses). Continuing it here needs a connection:
   the profile is brought up to date, the Specs that the other computer builds in it are taken over first, and this one
-  publishes itself as its home on top of the last version there is. The cloud refuses that when another computer got there
+  publishes itself as its home on top of the last version there is. Those are the ones that somebody has begun: one that
+  waits its turn in a chain opens a conversation of its own and stays with its chain, whatever mission it was defined in.
+  With one that is being built in a chain comes the whole chain, and the person is told so before (`comesWithMission`). The cloud refuses that when another computer got there
   first, and then that one has it (`mission-elsewhere`, with its name). Until the cloud has taken note the row holds
   this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
-  cut in between leaves it on one computer, and the rounds finish what was sent (`settleMissions`); what was never sent
-  is put back. The computer that loses it finds out in its next round. What it said until then is not lost: the
+  cut in between leaves it on one computer: the rounds finish what the cloud accepted, or still accepts (`settleMissions`),
+  and what never got there is given up in the round that finds that the cloud has moved on, before anything is published
+  (`giveUpOnTheWay`). The person asks again if they still want it. The computer that loses it finds out in its next round. What it said until then is not lost: the
   messages of both are kept.
 - **A Spec and its mission** go together as far as they can. `SpecDocument.mission` is the conversation of the Spec, linked
-  on each computer once both are there. Whoever takes a Spec or a chain over, or starts building it, continues its
-  missions too, unless the other computer builds something else in them or the cloud does not let it: then the Spec is
-  built in a new conversation.
+  on each computer once both are there. Whoever takes a Spec or a chain over continues its missions too, and whoever starts
+  a Spec, the one of that Spec, unless the other computer builds something else in it, its agent is working in it (as far as
+  that computer is seen, and unless what it was doing is what was taken) or the cloud does not let it: then the Spec is built
+  in a new conversation. Launching a chain continues none, nor does each Spec that it goes on with.
+- **A mission that is live on another computer is not archived from here** (`isMissionLive`): its agent is working there, or a
+  Spec is being built in it. It is refused as one that is live here is.
 - **In a project that is only on this computer every mission is of this one**: after leaving the profile, being taken out
   of it or deleting the project. Signing out frees none. A mission whose computer is not in the account any more is
   continued like any other: it is not waited for.

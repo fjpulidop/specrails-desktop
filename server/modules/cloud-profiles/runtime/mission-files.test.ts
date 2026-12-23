@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbInstance } from '../../../db'
 import { addProject, initDesktopDb } from '../../../desktop-db'
 import { addAgentMessage, archiveAgentConversation, deleteAgentConversation, findMcpLogMission, listAgentConversations, listAgentMessages, listDeletedAgentConversations, restoreAgentConversation, searchAgentConversations, setAgentConversationFavorite, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
@@ -300,6 +300,36 @@ describe('a deletion', () => {
     expect([mac.missions.row(M)!.deleted_at, pc.missions.row(M)!.deleted_at]).toEqual([null, null])
   })
 
+  it('is not followed either where a Spec is being built in it, nor is that it was archived: it is as it was for everybody', () => {
+    for (const change of [{ archived_at: at(5) }, { archived_at: at(5), deleted_at: at(6) }] as Array<Record<string, string>>) {
+      cloud = new Map()
+      const mac = side('mac'), pc = side('pc')
+      mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Hello')
+      settle(mac, pc)
+      // Between one turn of its agent and the next.
+      mac.missions.building = id => id === M
+      pc.missions.set(M, change)
+      expect(settle(pc, mac)).toBe(2)
+      for (const { missions } of [mac, pc]) expect(missions.row(M)).toMatchObject({ archived_at: null, deleted_at: null })
+      // One that was already archived here can be brought back from any of them.
+      mac.missions.set(M, { archived_at: at(7) }); settle(mac, pc)
+      expect(pc.missions.row(M)!.archived_at).toBe(at(7))
+      pc.missions.set(M, { archived_at: null }); settle(pc, mac)
+      expect(mac.missions.row(M)!.archived_at).toBeNull()
+    }
+  })
+
+  it('that it was archived is followed where the mission is of another computer, whatever is built here', () => {
+    const mac = side('mac'), pc = side('pc')
+    mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Hello')
+    settle(mac, pc)
+    pc.missions.building = () => true
+    mac.missions.set(M, { archived_at: at(5) }); settle(mac, pc)
+    expect(pc.missions.row(M)!.archived_at).toBe(at(5))
+    mac.missions.set(M, { deleted_at: at(6) }); settle(mac, pc)
+    expect(pc.missions.row(M)!.deleted_at).toEqual(expect.any(String))
+  })
+
   it('one that goes to another project leaves this one, and its rows stay where they are', () => {
     const { mac, pc } = shared()
     addProject(mac.db, { id: 'notes', slug: 'notes', name: 'Notes', path: '/mac/notes' })
@@ -392,6 +422,17 @@ describe('while its agent works', () => {
 })
 
 describe('what it costs', () => {
+  it('counting what there is starts from the missions of the project, and never reads the messages of all the others', () => {
+    const { db, missions } = side('mac'), prepared = vi.spyOn(db, 'prepare')
+    missions.source('shop-mac', { here: () => 'mac', isHere: id => id === 'mac', nameOf: id => id })
+    const counting = prepared.mock.calls.map(([sql]) => sql).filter(sql => sql.startsWith('WITH mine'))
+    prepared.mockRestore()
+    expect(counting).toHaveLength(4)
+    for (const sql of counting) {
+      const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('shop-mac') as Array<{ detail: string }>).map(({ detail }) => detail).filter(detail => /^(SCAN|SEARCH) /.test(detail))
+      expect(plan, sql).toEqual([expect.stringMatching(/ agent_conversations/), 'SCAN mine', expect.stringMatching(/^SEARCH [miv] USING .*\(conversation_id=\?\)$/)])
+    }
+  })
   it('a mission is only read again when something of it changed, here or there', () => {
     const mac = side('mac')
     for (let one = 0; one < 5; one++) { mac.missions.open(idOf(`m${one}`), 'shop-mac'); mac.missions.say(idOf(`m${one}`), `a${one}`, 'Hello') }

@@ -308,6 +308,14 @@ export type CloudNotice = { at: string; projectId: string } & (
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
 
+/** A Spec that another computer is building in one of its missions: it comes to the computer that continues the mission. */
+export interface ComesWithMission {
+  spec: number
+  title: string
+  /** It comes with its whole chain. Of a chain with several Specs in the mission, only the one in hand is said. */
+  chain?: { id: string; name: string }
+}
+
 // ── What clients can ask ───────────────────────────────────────────────────────────────────
 
 /**
@@ -339,7 +347,8 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
  * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can |
- * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain it builds. Done also when it was already here |
+ * | `GET /missions/:id/continue` | | `{ comes: ComesWithMission[] }`: what that would bring besides the mission, as this computer knows it, for the person to know first |
+ * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
  * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
@@ -347,7 +356,7 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  *
  * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
  * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`
- * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `/active`, the ones about opening a whole profile (what goes wrong with a project is in its list), `/leave`, `/conflicts/:id`.
+ * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `GET /missions/:id/continue`, `/active`, the ones about opening a whole profile (what goes wrong with a project is in its list), `/leave`, `/conflicts/:id`.
  */
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'

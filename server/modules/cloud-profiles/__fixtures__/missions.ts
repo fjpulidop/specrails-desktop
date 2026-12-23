@@ -8,6 +8,8 @@ import { createMissionFiles } from '../runtime/mission-files'
 export interface Missions {
   /** By mission, since when its agent is working here. */
   working: Map<string, string>
+  /** Whether this computer builds a Spec in that mission. */
+  building(id: string): boolean
   /** By id, what an attached file is called. */
   files: Map<string, string>
   told: Array<{ type: string; conversationId: string }>
@@ -30,9 +32,9 @@ export const SAID_AT = '2026-12-22 10:00:00'
 export function missionsOf(db: DbInstance, now: () => number = Date.now, heard: (news: string) => void = () => {}): Missions {
   const put = (table: string, row: Record<string, string | null>): void => { const names = Object.keys(row); db.prepare(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(name => `@${name}`).join(', ')})`).run(row) }
   const self: Missions = {
-    working: new Map(), files: new Map(), told: [], lost: [], taken: [],
+    working: new Map(), building: () => false, files: new Map(), told: [], lost: [], taken: [],
     source: (projectId, computers, names = SAME_NAMES) => createMissionFiles({
-      db, projectId, computers, names, now, working: id => self.working.get(id) ?? null, fileName: (_id, attachment) => self.files.get(attachment) ?? null,
+      db, projectId, computers, names, now, working: id => self.working.get(id) ?? null, building: id => self.building(id), fileName: (_id, attachment) => self.files.get(attachment) ?? null,
       broadcast: message => { self.told.push(message) }, lost: (id, computer) => { self.lost.push({ id, computer }); heard(`lost ${id}`) }, taken: id => { self.taken.push(id); heard(`taken ${id}`) },
     }),
     open: (id, projectId, change = {}) => put('agent_conversations', { id, title: `Mission ${id}`, provider: 'claude', model: 'opus', pinned_project_id: projectId, created_at: SAID_AT, updated_at: SAID_AT, ...change }),

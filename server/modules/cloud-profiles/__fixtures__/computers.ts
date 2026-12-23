@@ -158,7 +158,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const projects = new Map<string, MemoryProject>(), folders = new Map<string, string>()
   const pairs = new Map<string, RepositoryPairs>()
   // One process, several computers: the names are those of whoever is asked.
-  const bind = (): void => bindMissionHomes(self.cloud.computers)
+  const bind = (): void => bindMissionHomes({ ...self.cloud.computers, isLive: self.cloud.isMissionLive })
   const add = (id: string, remote: string | null, folder: string): MemoryProject => {
     addProject(db, { id, slug: id, name: id, path: folder })
     folders.set(folder, id)
@@ -176,7 +176,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       projects: {
-        files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); project.missions = self.missions.source(id, computers); self.who = computers; return project },
+        files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); const source = self.missions.source(id, computers); project.missions = { ...source, write: (local, content) => { bind(); source.write(local, content) } }; self.who = computers; return project },
         ids: () => [...projects.keys()],
         describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
         at: folder => folders.get(folder) ?? null,
@@ -238,6 +238,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },
   }
+  self.missions.building = id => [...projects].some(([projectId, project]) => [...project.documents].some(([name, content]) => { const { mission, record } = content as { mission?: string; record?: JsonObject }; return name.startsWith('spec/') && mission === id && record?.state === 'building' && self.cloud.ownership(projectId).builds({ spec: Number(name.slice(5)) }) }))
   self.cloud = start()
   return self
 }

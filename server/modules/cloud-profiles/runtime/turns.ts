@@ -66,6 +66,8 @@ export const asOwnership = (error: unknown): unknown => error instanceof CloudUn
 
 type Known = { specs?: number[]; state?: string; record?: { state?: string } } | null | undefined
 const isOver = (state: string | undefined): boolean => state === 'closed' || state === 'discarded'
+/** Somebody has worked on that Spec, and it is not over. */
+export const isBegun = (state: string | undefined): boolean => state === 'building' || state === 'stopped' || state === 'delivered'
 
 export function createTurns(deps: TurnsDeps) {
   const { api, store, keys, documents, holders } = deps
@@ -82,7 +84,6 @@ export function createTurns(deps: TurnsDeps) {
     return !content || (local.startsWith('chain/') ? content.state !== 'draft' : isOver(content.record?.state) || documents.underWay(source, project).some(one => one.local === local))
   }
   const chainOf = (source: ProjectFiles, local: LocalName): LocalName | null => { const item = itemOf(local), chain = item && 'spec' in item ? source.chainOf(item.spec) : null; return chain && `chain/${chain}` }
-  const isBegun = (state: string | undefined): boolean => state === 'building' || state === 'stopped' || state === 'delivered'
   /** A Spec that nobody has begun, of a chain that another computer has: it is for whoever has the chain. */
   const waitsForAnother = (source: ProjectFiles, project: StoredProject, local: LocalName): boolean => { const chain = chainOf(source, local), id = chain && recordId(project, chain); return !!id && elsewhere(project.profileId, id) !== null && !isBegun(contentOf(source, project, local)?.record?.state) }
 

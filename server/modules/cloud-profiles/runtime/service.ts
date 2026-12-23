@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, prefixesOf, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, prefixesOf, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
@@ -25,7 +25,7 @@ import { matchRepositories } from './repository-match'
 import type { CloudSession } from './session'
 import { createCloudStore, type StoredProject } from './store'
 import { NumbersTaken, ProjectGone, createCloudSync } from './sync'
-import { asOwnership, isAboutSession } from './turns'
+import { asOwnership, isAboutSession, isBegun } from './turns'
 
 export { CloudError } from './refusal'
 
@@ -126,8 +126,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     notice: noteOnce,
     computerName: session.computerName,
     profileName: deps.profileName,
-    isGone: deviceId => { const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt; return !!seen && at() - Date.parse(seen) > GONE_AFTER_MS },
+    isGone: deviceId => { const ago = unseenFor(deviceId); return ago !== null && ago > GONE_AFTER_MS },
+    brought: giveUpOnTheWay,
   })
+  /** For how long, in ms. Null: it is not in the account any more. */
+  function unseenFor(deviceId: string): number | null { const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt; return seen ? at() - Date.parse(seen) : null }
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
   const computers: Computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName }
   function filesOf(projectId: string): ProjectFiles {
@@ -364,17 +367,54 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
    */
   function settleMissions(): void {
     if (stopped) return
+    // A mission is long to read: only one that is on its way is.
+    const isOursThere = (project: StoredProject, id: string): boolean => { const stored = store.document(project.profileId, documentName(project.id, missionName(id))); return !!stored && stored.rev > 0 && !stored.owed && isOurs((stored.content as MissionDocument | null)?.home ?? '') }
     for (const { id, projectId, coming } of deps.missions.away()) {
-      const project = projectId === null ? undefined : store.projectOf(projectId), stored = project && store.document(project.profileId, documentName(project.id, missionName(id)))
-      if (!project || (coming && stored && stored.rev > 0 && !stored.owed && isOurs((stored.content as MissionDocument | null)?.home ?? ''))) deps.missions.arrived(id)
+      const project = projectId === null ? undefined : store.projectOf(projectId)
+      if (!project || (coming && isOursThere(project, id))) deps.missions.arrived(id)
     }
   }
-  /** The Specs that the computer that has a mission builds in it. */
+  /** The ones that the person is bringing now. */
+  const bringing = new Set<string>()
+  /**
+   * One was asked for and it never got to the cloud, which has moved on since: that was asked of what there was then, and nobody
+   * is waiting for it now. It stays where the cloud says, and the person asks again if they still want it. Called in every round,
+   * before anything is published.
+   */
+  function giveUpOnTheWay(profileId: string): void {
+    for (const { id, projectId, coming } of deps.missions.away()) {
+      const project = coming && !bringing.has(id) && projectId !== null ? store.projectOf(projectId) : undefined
+      const said = project?.profileId === profileId ? documentOf<MissionDocument>(project, missionName(id)) : undefined
+      if (said && !isOurs(said.home)) deps.missions.giveUp(id, said.home, said.workingSince)
+    }
+  }
+  const recordThere = (project: StoredProject, spec: number): { state?: string; title?: string } => documentOf<{ record?: object }>(project, `spec/${spec}`)?.record ?? {}
+  const chainThere = (project: StoredProject, spec: number): { id: string; name: string } | undefined => store.documents(project.profileId, documentName(project.id, 'chain/')).map(({ content }) => content as unknown as { id: string; name?: string; specs?: number[] } | null).filter(chain => chain?.specs?.includes(spec)).map(chain => ({ id: chain!.id, name: chain!.name ?? '' }))[0]
+  /**
+   * The Specs that the computer that has a mission really builds in it. That it has the turn of one is not enough: whoever moves a
+   * chain has the turns of all its Specs, and one that has not begun opens a conversation of its own when it does.
+   */
   function builtThere(project: StoredProject, mission: MissionAway): number[] {
     return store.claims(project.profileId).flatMap(({ id, deviceId }) => {
-      const place = deviceId === mission.computerId && !mission.coming ? parseDocumentName(store.nameOf(project.profileId, id) ?? '') : null
-      return place?.kind === 'spec' && place.cloudProjectId === project.id && documentOf<SpecDocument>(project, place.local)?.mission === mission.id ? [Number(place.key)] : []
+      const place = deviceId === mission.computerId && !mission.coming ? parseDocumentName(store.nameOf(project.profileId, id) ?? '') : null, spec = Number(place?.key)
+      return place?.kind === 'spec' && place.cloudProjectId === project.id && isBegun(recordThere(project, spec).state) && documentOf<SpecDocument>(project, place.local)?.mission === mission.id ? [spec] : []
     })
+  }
+  /** Its agent is in the middle of something there, as far as that can be said: of a computer that is not seen, what it was doing is not what it does. */
+  function isWorkingThere(project: StoredProject, { id, computerId, coming }: MissionAway): boolean {
+    const unseen = coming ? null : unseenFor(computerId)
+    return unseen !== null && unseen <= GONE_AFTER_MS && !!documentOf<MissionDocument>(project, missionName(id))?.workingSince
+  }
+  /** What comes to this computer with a mission, for the person to know before they say yes. */
+  function comesWith(project: StoredProject, mission: MissionAway): ComesWithMission[] {
+    const has = (local: LocalName): boolean => { const record = store.recordOf(project.profileId, documentName(project.id, local)); return !!record && store.claim(project.profileId, record.recordId)?.deviceId === mission.computerId }
+    const all = new Map<string, ComesWithMission & { state: string | undefined }>()
+    for (const spec of builtThere(project, mission).sort((a, b) => a - b)) {
+      // Of a chain that the same computer moves comes all of it (`takeOver` in `turns.ts`): the one in hand is named.
+      const found = chainThere(project, spec), chain = found && has(`chain/${found.id}`) ? found : undefined, { state, title = '' } = recordThere(project, spec), key = chain?.id ?? `${spec}`
+      if (!all.has(key) || (state === 'building' && all.get(key)!.state !== state)) all.set(key, { spec, title, state, ...(chain && { chain }) })
+    }
+    return [...all.values()].map(({ state: _, ...one }) => one)
   }
   /**
    * This computer goes on with a mission. It says so in what it publishes, on top of the last thing the cloud has: when another
@@ -382,9 +422,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
    */
   async function bringMission({ id, projectId, computerId }: MissionAway, here: string): Promise<void> {
     const project = store.projectOf(projectId!)!, name = documentName(project.id, missionName(id))
+    bringing.add(id)
     deps.missions.bring(id, here)
     let problem: SyncProblem | undefined, failure: unknown
-    try { problem = await sync.upToDate(project.profileId, project.id, missionName(id)) } catch (error) { failure = error }
+    try { problem = await sync.upToDate(project.profileId, project.id, missionName(id)) } catch (error) { failure = error } finally { bringing.delete(id) }
     settleMissions()
     const after = deps.missions.find(id)
     if (after === null) return
@@ -400,21 +441,34 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return new CloudError('mission-elsewhere', `${name || 'Another computer'} has just gone on with this mission.`, name ? [name] : [])
   }
   /**
-   * Whoever goes on with a Spec, or with a chain, goes on with its missions, as far as it can: a Spec whose mission stays there is
-   * built in another one. A mission in which that computer builds something else stays with it.
+   * Whoever goes on with a Spec goes on with its mission, as far as it can: a Spec whose mission stays there is built in another
+   * one. It stays with that computer when it builds something else in it, and when its agent is working there on something else.
    */
-  async function withItsMissions(projectId: string, item: Buildable): Promise<void> {
+  async function withItsMissions(projectId: string, specs: (project: StoredProject) => readonly number[], isTaken: boolean): Promise<void> {
     try {
       const project = store.projectOf(projectId), here = session.deviceId()
       if (!project || !here || !deps.missions.away().some(mission => mission.projectId === projectId)) return
-      // A Spec of a chain comes with the whole chain. What is over is nobody's, so nobody goes on with it.
-      const chain = 'chain' in item ? item.chain : filesOf(projectId).chainOf(item.spec), members = chain ? documentOf<{ specs?: number[] }>(project, `chain/${chain}`)?.specs ?? [] : []
-      const specs = [...new Set(['spec' in item ? [item.spec] : [], members].flat())].filter(spec => sync.builds(projectId, { spec }))
-      for (const id of new Set(specs.flatMap(spec => documentOf<SpecDocument>(project, `spec/${spec}`)?.mission ?? []))) {
-        const mission = deps.missions.find(id)
-        if (mission?.projectId === projectId && !builtThere(project, mission).length) await bringMission(mission, here).catch(notBrought)
-      }
+      const wanted = specs(project).flatMap(spec => {
+        const id = documentOf<SpecDocument>(project, `spec/${spec}`)?.mission, mission = id ? deps.missions.find(id) : null
+        // What is over is nobody's, so nobody goes on with it.
+        if (mission?.projectId !== projectId || !sync.builds(projectId, { spec }) || builtThere(project, mission).length) return []
+        // What its agent was doing there with a Spec that was taken over is what was taken.
+        return isWorkingThere(project, mission) && !(isTaken && isBegun(recordThere(project, spec).state)) ? [] : [mission]
+      })
+      for (const mission of new Map(wanted.map(mission => [mission.id, mission])).values()) await bringMission(mission, here).catch(notBrought)
     } catch (error) { notBrought(error) }
+  }
+  /** A Spec of a chain comes with the whole chain. */
+  function takenWith(project: StoredProject, item: Buildable): number[] {
+    const chain = 'chain' in item ? item.chain : chainThere(project, item.spec)?.id
+    return ['spec' in item ? [item.spec] : [], chain ? documentOf<{ specs?: number[] }>(project, `chain/${chain}`)?.specs ?? [] : []].flat()
+  }
+  /** Launching a chain brings none: each of its Specs is built in a conversation of its own, also the ones that a running one goes on with. */
+  function startedWith(project: StoredProject, item: Buildable): number[] {
+    if ('chain' in item) return []
+    const files = filesOf(project.projectId!), chain = files.chainOf(item.spec), read = <T>(local: LocalName): T | undefined => files.readOne(local, name => documentOf(project, name)) as T | undefined
+    const isNext = !!chain && read<{ state?: string }>(`chain/${chain}`)?.state === 'running' && !isBegun(read<{ record?: { state?: string } }>(`spec/${item.spec}`)?.record?.state)
+    return isNext ? [] : [item.spec]
   }
   const notBrought = (error: unknown): void => { console.warn('[cloud-profiles] a mission was not brought with its Spec:', messageOf(error)) }
   /** Another computer was building it, and this one goes on with it. */
@@ -515,7 +569,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
       claim: item => {
-        if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, item); return turn }).finally(() => { announce(); soon() })
+        if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, project => startedWith(project, item), false); return turn }).finally(() => { announce(); soon() })
         sync.startApart(projectId, item)
         return LOCAL_OWNERSHIP.claim(item)
       },
@@ -664,8 +718,20 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       needIn()
       if (!store.projectOf(projectId)) throw new CloudError('not_found')
       await takeBuild(projectId, item)
-      await withItsMissions(projectId, item)
+      await withItsMissions(projectId, project => takenWith(project, item), true)
     }),
+    /** What going on here with that mission would bring besides it, as this computer knows it now. Nothing is asked of the network. */
+    comesWithMission(id: string): ComesWithMission[] {
+      needIn()
+      const mission = deps.missions.find(id), project = mission?.projectId ? store.projectOf(mission.projectId) : undefined
+      if (mission === undefined) throw new CloudError('not_found')
+      return mission && project ? comesWith(project, mission) : []
+    },
+    /** Another computer is working in that mission, or building a Spec in it. */
+    isMissionLive(id: string): boolean {
+      const mission = deps.missions.find(id), project = mission?.projectId && isShared(mission.projectId) ? store.projectOf(mission.projectId) : undefined
+      return !!mission && !!project && (isWorkingThere(project, mission) || builtThere(project, mission).some(spec => recordThere(project, spec).state === 'building'))
+    },
     /** The person goes on here with a mission of another computer, and with what is being built in it there. */
     continueMission: (id: string): Promise<void> => once(`mission ${id}`, async () => {
       if (deps.missions.find(id) === null) return

@@ -1650,6 +1650,7 @@
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/mission-usage",
         "../../agents/runtime/agent-store",
+        "../../agents/runtime/mission-home",
         "./agent-chat-manager",
         "./agent-input-store",
         "./agent-operator-prompt",

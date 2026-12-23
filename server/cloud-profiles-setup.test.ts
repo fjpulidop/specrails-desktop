@@ -20,7 +20,7 @@ import { projectHomeDir } from './install-config-path'
 import { recordInvocation } from './modules/accounting/runtime/ai-invocations'
 import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { addAgentMessage, createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
-import { bindMissionHomes, setMissionHome } from './modules/agents/runtime/mission-home'
+import { bindMissionHomes, missionLiveElsewhere, setMissionHome } from './modules/agents/runtime/mission-home'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { MissingView, SpendDocument } from './modules/cloud-profiles/domain/contract'
@@ -188,6 +188,21 @@ describe('switched on', () => {
     pc.missions.say(id, 'from-the-pc', 'And from here', { created_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await new Promise(done => setImmediate(done))
     expect(missionsOf(db).said(id)).toEqual(['It is slow', 'And from here'])
     expect(said.filter(({ type }) => type.startsWith('agent_conversation'))).toEqual([{ type: 'agent_conversation_changed', conversationId: id, timestamp: expect.any(String) }])
+  })
+  it('a mission is not put away from another computer while a Spec is being built in it here, nor from here while one is there', async () => {
+    const here = app(), { pc, pcProject } = await shared(here), db = here.registry.desktopDb, { id } = createAgentConversation(db, { pinnedProjectId: 'shop', title: 'Checkout' }), projectHome = projectHomeDir('shop')
+    addAgentMessage(db, { conversationId: id, role: 'user', content: 'Build it' })
+    await ownershipOf('shop').claim({ spec: 1 })
+    writeSpecRecord(projectHome, { ...record(1), conversationId: id, state: 'building' })
+    await here.cloud.sync(); await pc.cloud.sync()
+    expect([pc.cloud.isMissionLive(id), here.cloud.isMissionLive(id)]).toEqual([true, false])
+    pc.missions.set(id, { archived_at: '2099-01-01 00:00:00' }); await pc.cloud.sync(); await here.cloud.sync(); await pc.cloud.sync()
+    expect([getAgentConversation(db, id)!.archivedAt, pc.missions.row(id)!.archived_at]).toEqual([null, null])
+    // The PC goes on with both, and now it is this one that asks.
+    await pc.cloud.continueMission(id)
+    pc.projects.get(pcProject)!.edit(1, document => { document.record.state = 'building' }); await pc.cloud.sync(); await here.cloud.sync(); await here.close()
+    const again = app()
+    expect([homeOf(again.registry, id), missionLiveElsewhere(id)]).toEqual(['PC', true])
   })
   it('goes on after a restart, also with a project that is not loaded yet', async () => {
     const first = app(), { pc, pcProject } = await shared(first); await first.close()

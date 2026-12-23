@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net'
 import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CloudView, Json, OpeningPlan } from '../domain/contract'
+import type { CloudView, Json, JsonObject, OpeningPlan } from '../domain/contract'
+import * as atlas from '../__fixtures__/atlas'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
@@ -164,6 +165,22 @@ describe('/api/cloud', () => {
     expect(await goOn()).toMatchObject({ status: 409, body: { error: 'built-elsewhere', details: ['Tower'] } })
     expect(await goOn()).toMatchObject({ status: 200, body: { cloud: { session: 'in' } } })
     expect(pc.computer.missionNews).toEqual([`taken ${mission}`])
+  })
+  it('says what would come with a mission before anybody goes on with it, also without a connection', async () => {
+    const mac = app('Mac'), pc = app('PC'), mission = '11111111-1111-4111-8111-111111111111', asked = () => pc.call('get', `/missions/${mission}/continue`), onMac = mac.computer.addProject('atlas')
+    onMac.said.add(mission, 'Hello')
+    onMac.set('spec/1', { ...atlas.spec(1, 'Checkout') as JsonObject, mission })
+    expect(await asked()).toMatchObject({ status: 409, body: { error: 'signed_out' } })
+    await mac.signIn()
+    const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Personal' }), { body: { id: project } } = await mac.call('post', '/projects', { projectId: 'atlas', profileId: profile })
+    await pc.signIn(); await letIn(mac.computer, pc.computer)
+    expect(await asked()).toMatchObject({ status: 404, body: { error: 'not_found' } })
+    await pc.call('post', `/projects/${project}/open`, { destination: '/PC/atlas' }); await pc.call('post', '/sync')
+    expect(await asked()).toMatchObject({ status: 200, body: { comes: [], cloud: { session: 'in' } } })
+    await mac.computer.cloud.ownership('atlas').claim({ spec: 1 }); atlas.build(onMac, 1)
+    await mac.call('post', '/sync'); await pc.call('post', '/sync')
+    server.offline = true
+    expect(await asked()).toMatchObject({ status: 200, body: { comes: [{ spec: 1, title: 'Checkout' }] } })
   })
   it('keeps as a notice the failure of a clone that nobody waits for any more, and only then', async () => {
     const mac = app('Mac'), pc = app('PC')

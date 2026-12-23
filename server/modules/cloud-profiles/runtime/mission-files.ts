@@ -32,6 +32,8 @@ export interface MissionFilesDeps {
   names: SharedNames
   /** Since when its agent is working here (ISO), or null. */
   working(conversationId: string): string | null
+  /** This computer is building a Spec in it. */
+  building(conversationId: string): boolean
   /** What a file attached here is called. Null when it is not there any more. */
   fileName(conversationId: string, attachmentId: string): string | null
   broadcast(message: { type: 'agent_conversation_created' | 'agent_conversation_changed'; conversationId: string }): void
@@ -97,14 +99,15 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
 
   // ── What changed ─────────────────────────────────────────────────────────────────────────
 
+  // It starts from the missions of the project (`CROSS JOIN`): left to choose, SQLite reads every message of the app once for each project.
   const MINE = 'WITH mine AS MATERIALIZED (SELECT id FROM agent_conversations WHERE pinned_project_id = ?)'
   const changes = db.prepare('SELECT total_changes() AS made'), counted = [
     // The length of a text is in the header of its row: the text is not read.
-    `${MINE} SELECT m.conversation_id AS id, COUNT(*), MAX(m.rowid), SUM(octet_length(m.content)), SUM(octet_length(m.intent)) FROM agent_messages m JOIN mine ON mine.id = m.conversation_id GROUP BY m.conversation_id`,
-    `${MINE} SELECT i.conversation_id AS id, SUM(i.status = 'interrupted'), SUM(i.status = 'cancelled') FROM agent_inputs i JOIN mine ON mine.id = i.conversation_id WHERE i.message_id IS NOT NULL GROUP BY i.conversation_id`,
-    `${MINE} SELECT v.conversation_id AS id, COUNT(*), SUM(v.duration_ms), SUM(v.total_cost_usd) FROM agent_invocations v JOIN mine ON mine.id = v.conversation_id WHERE v.finished_at IS NOT NULL GROUP BY v.conversation_id`,
+    `${MINE} SELECT m.conversation_id AS id, COUNT(*), MAX(m.rowid), SUM(octet_length(m.content)), SUM(octet_length(m.intent)) FROM mine CROSS JOIN agent_messages m ON m.conversation_id = mine.id GROUP BY m.conversation_id`,
+    `${MINE} SELECT i.conversation_id AS id, SUM(i.status = 'interrupted'), SUM(i.status = 'cancelled') FROM mine CROSS JOIN agent_inputs i ON i.conversation_id = mine.id WHERE i.message_id IS NOT NULL GROUP BY i.conversation_id`,
+    `${MINE} SELECT v.conversation_id AS id, COUNT(*), SUM(v.duration_ms), SUM(v.total_cost_usd) FROM mine CROSS JOIN agent_invocations v ON v.conversation_id = mine.id WHERE v.finished_at IS NOT NULL GROUP BY v.conversation_id`,
     // What is changed where it stands, and may be as long as before: the rows of the app, and what a message names.
-    `${MINE} SELECT m.conversation_id AS id, CASE WHEN m.role = 'system' THEN m.content END, m.context_refs FROM agent_messages m JOIN mine ON mine.id = m.conversation_id WHERE m.role = 'system' OR m.context_refs IS NOT NULL ORDER BY m.conversation_id, m.rowid`,
+    `${MINE} SELECT m.conversation_id AS id, CASE WHEN m.role = 'system' THEN m.content END, m.context_refs FROM mine CROSS JOIN agent_messages m ON m.conversation_id = mine.id WHERE m.role = 'system' OR m.context_refs IS NOT NULL ORDER BY m.conversation_id, m.rowid`,
   ].map(sql => db.prepare(sql).raw())
   let counts: { made: string; versions: Map<string, string> } | undefined
   /** By mission of the project, deleted ones too, all that its document is made of, in a short text. Nothing is asked twice while nobody writes in the database. */
@@ -257,11 +260,15 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, provider = excluded.provider, model = excluded.model, reasoning_effort = excluded.reasoning_effort, origin = excluded.origin, origin_client = excluded.origin_client, archived_at = excluded.archived_at,
       favorited_at = excluded.favorited_at, pinned_project_id = excluded.pinned_project_id, created_at = excluded.created_at, updated_at = MAX(updated_at, excluded.updated_at), deleted_at = NULL`)
 
+  /** Its agent works here, or this computer builds a Spec in it, also between one turn and the next. */
+  const isInUse = (row: Row): boolean => !!working(row.id) || (!isElsewhere(row) && deps.building(row.id))
   function enter(id: string, document: MissionDocument): void {
     const before = rowOf(id), here = computers.isHere(document.home), wasElsewhere = !!before && isElsewhere(before)
+    // Archived, nothing is said in it any more: while this computer is at work in it, it goes up again as it is here.
+    const isKept = !!document.archivedAt && here && !!before && !before.archived && isInUse(before)
     db.transaction(() => {
       if (before?.project && before.project !== projectId) noteGone(db, `${before.project}/${id}`)
-      enterMission.run(id, document.title, document.provider, document.model, document.effort ?? null, document.origin === 'mcp' ? 'mcp' : null, document.originClient ?? null, document.archivedAt ?? null, document.favoritedAt ?? null, projectId, document.createdAt, lastActivity(document))
+      enterMission.run(id, document.title, document.provider, document.model, document.effort ?? null, document.origin === 'mcp' ? 'mcp' : null, document.originClient ?? null, isKept ? null : document.archivedAt ?? null, document.favoritedAt ?? null, projectId, document.createdAt, lastActivity(document))
       setMissionHome(db, id, here ? null : document.home, document.workingSince ?? null)
       enterMessages(id, document.messages)
     })()
@@ -273,8 +280,8 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   /** Another computer deleted it: it can be restored here for as long as any other. */
   function remove(id: string): void {
     const row = rowOf(id)
-    // It may be in another project already. And what an agent is working on here is not taken from under it: it goes up again.
-    if (!row || row.deleted || row.project !== projectId || working(id)) return
+    // It may be in another project already. And what this computer is at work in is not taken from under it: it goes up again.
+    if (!row || row.deleted || row.project !== projectId || isInUse(row)) return
     db.transaction(() => { archiveAgentConversation(db, id); softDeleteAgentConversation(db, id) })()
     tell(id, false)
   }
