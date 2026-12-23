@@ -17,6 +17,8 @@ export type JsonObject = { [key: string]: Json }
 export const FORMAT = 1
 export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024 } as const
 export const SYNC_INTERVAL_MS = 10_000
+/** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
+export const GONE_AFTER_MS = 10 * 60_000
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────
 

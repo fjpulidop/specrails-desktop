@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn } from '../../specs/domain/spec-progress'
-import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
 import { NoPlace, createConflicts } from './conflicts'
@@ -75,7 +75,6 @@ const SOON_MS = 300
 const REFRESH_MS = 60_000
 /** A computer that another one has just let in is not known here until it says so. Only when it lasts there is something to tell. */
 const UNKNOWN_MS = 10 * 60_000
-const SEEN_NEWS_MS = 5 * 60_000
 /** Closing does not wait for a server that does not answer: a round can be cut anywhere. */
 const STOP_MS = 3_000
 
@@ -115,6 +114,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     tookOver: (projectId, item, computer) => { needIn(); deps.handover.taken(projectId, item, computer) },
     notice: note,
     computerName: session.computerName,
+    isGone: deviceId => { const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt; return !!seen && at() - Date.parse(seen) > GONE_AFTER_MS },
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
   const computers: Computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName }
@@ -235,9 +235,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   }
   const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
 
-  /** That a round found nothing new is not news, nor that this computer was seen; of the others, every five minutes: the windows take one for gone after ten. */
+  /** That a round found nothing new is not news, nor that this computer was seen; of the others, often enough for nobody to take them for gone. */
   const newsOf = (view: CloudView): string => JSON.stringify({ ...view, profiles: view.profiles.map(({ sync: { at: _, ...sync }, ...profile }) => ({ ...profile, sync })) }, function (this: { here?: boolean }, key, value: unknown) {
-    return key !== 'lastSeenAt' || typeof value !== 'string' ? value : this.here ? undefined : Math.floor(Date.parse(value) / SEEN_NEWS_MS)
+    return key !== 'lastSeenAt' || typeof value !== 'string' ? value : this.here ? undefined : Math.floor(Date.parse(value) / (GONE_AFTER_MS / 2))
   })
   /** Whoever is looking is told, if there is something to tell. What was done stays done if they cannot be. */
   function announce(): void {

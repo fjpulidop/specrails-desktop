@@ -371,16 +371,22 @@ describe('how a Spec goes on the computer that builds it', () => {
     turn(bea, 10, null); await both()
     const facts = (): ConversationFacts => bea.facts
     expect(bea.env.ownership!.told!(3)).toEqual({ others: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1 } })
-    expect(railRows(bea.env, { facts, delivering: () => false })).toMatchObject([{ id: 3, workedMs: 30 * 60_000, spentUsd: 2, counted: { workedMs: 10 * 60_000, spentUsd: null } }])
+    expect(railRows(bea.env, { facts, delivering: () => false })).toMatchObject([{ id: 3, workedMs: 10 * 60_000, spentUsd: null, total: { workedMs: 30 * 60_000, spentUsd: 2, turns: 2 } }])
     // On the one that lost it, the row is of what the other one says: its own agent, its limits and its delivery have nothing to do with it.
     working(bea); await both()
-    expect(railRows(ana.env, { facts: () => ana.facts, delivering: () => true, limitSpent: () => 'spent' })).toMatchObject([{ id: 3, standing: 'queued', spentUsd: 2, workingSince: '2026-12-22T11:00:00.000Z', step }])
+    expect(railRows(ana.env, { facts: () => ana.facts, delivering: () => true, limitSpent: () => 'spent' })).toMatchObject([{ id: 3, standing: 'queued', spentUsd: null, workingSince: '2026-12-22T11:00:00.000Z', step, total: { spentUsd: 2 } }])
     // Nobody goes on writing what is not theirs.
     const before = asked(); turn(ana, 90, 9); await both(); await both()
     expect([asked(), buildOf(ana).progress!.spentUsd]).toEqual([before, 2])
     // And back again: each one still has one part.
     await ana.on.cloud.takeOver('shop', { spec: 3 }); await both(); expect(await ana.start(3)).toBe('ok'); await both()
     expect(buildOf(bea).progress).toEqual({ workedMs: 120 * 60_000, spentUsd: 11, turns: 3 })
+  })
+  it('is not told as what it does now once its computer has not been seen for a while', async () => {
+    expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); working(ana); await both()
+    expect(bea.env.ownership!.told!(3)).toEqual({ there: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1, workingSince: '2026-12-22T11:00:00.000Z', step } })
+    bea.on.clock = 11 * 60_000
+    expect(bea.env.ownership!.told!(3)).toEqual({ there: { workedMs: 20 * 60_000, spentUsd: 2, turns: 1 }, gone: true })
   })
   it('is still the same computer after signing in again', async () => {
     expect(await ana.start(3)).toBe('ok'); turn(ana, 20, 2); await both()

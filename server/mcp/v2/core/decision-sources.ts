@@ -1,5 +1,5 @@
 import type { InboxItem } from '../../../modules/inbox'
-import type { Elsewhere } from './cloud'
+import { holdParams, type Elsewhere } from './cloud'
 import type { HoldDraft, OfferDraft } from './decision-state'
 import type { Ref } from './refs'
 import { statusFromChain, type CanonicalStatus } from './status-map'
@@ -35,7 +35,7 @@ const open = (ref: Ref): OfferDraft => ({ id: 'open', labelKey: 'core.offer.spec
 export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsewhere, spec: Ref | null = ref): Projected {
   return {
     status,
-    hold: { kind: 'elsewhere', ...(there.chain ? { code: 'chain' } : {}), params: { computer: there.computer, chain: there.chain ?? '' }, since: null },
+    hold: { kind: 'elsewhere', ...(there.chain ? { code: 'chain' } : {}), params: holdParams(there), since: null },
     offers: [
       { id: 'take_over', labelKey: there.chain ? 'core.offer.chain.take_over' : 'core.offer.spec.take_over', labelParams: { computer: there.computer }, call: { tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'take_over' } } } },
       ...(spec ? [open(spec)] : []),

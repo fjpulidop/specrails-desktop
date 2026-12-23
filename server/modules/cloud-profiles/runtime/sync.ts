@@ -38,6 +38,8 @@ export interface SyncDeps {
   tookOver: (projectId: string, item: Buildable, computer: string) => void
   notice: (notice: CloudNotice) => void
   computerName: (deviceId: string) => string
+  /** It has not been seen for a while (`GONE_AFTER_MS`). */
+  isGone: (deviceId: string) => boolean
   /** Who this computer was in the account before signing in again: what it was building is still its own. */
   formerly?: () => string[]
   now?: () => Date

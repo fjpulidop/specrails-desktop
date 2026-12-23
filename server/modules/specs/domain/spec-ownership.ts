@@ -11,11 +11,13 @@ import { SpecRecordError } from './spec-record'
 /** What has a turn. Launching a chain takes its own and the one of every Spec it still has to build; asking about a Spec or about a chain is only about itself. */
 export type Buildable = { spec: number } | { chain: string }
 
-/** What the other computers say of a Spec that more than one has worked on. */
+/** What the other computers say of a Spec. */
 export interface ToldOfSpec {
-  /** Another computer has it: how it goes there, with what all of them have worked and spent in it. Null: it says nothing of it. Absent: nobody else has it. */
+  /** Another computer has it: how it goes there. Null: it says nothing of it. Absent: nobody else has it. */
   there?: SpecProgress | null
-  /** What the others did in it before it was this computer's. */
+  /** That one has not been seen for a while: what it was doing then is not what it does now. */
+  gone?: true
+  /** What the computers that worked on it and do not have it now did. Absent: none did. */
   others?: TotalProgress
 }
 

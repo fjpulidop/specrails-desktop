@@ -11,7 +11,7 @@ import { apiCall, McpApiError } from '../../tools/types'
 import { waitMsOf } from '../core/bus'
 import { shortHash } from '../core/canonical'
 import { readChoicesInClient, type Choice, type ChoicePoint } from '../core/choices'
-import { cloudFrom, cloudName, inLine, strangerName, type Elsewhere } from '../core/cloud'
+import { cloudFrom, cloudName, goneSince, inLine, minute, progressLine, strangerName, type Elsewhere } from '../core/cloud'
 import { bindingArgs } from '../core/confirm'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, result } from '../core/envelope'
@@ -71,7 +71,6 @@ const nextCall = (why: string, options: Row, args?: Row): NextCall => ({ ...call
 const tag = (parts: unknown): string => `c${shortHash(parts)}`
 const WAIT_MAX_MS = 45_000
 const list = (why: string, options: Row = {}): NextCall[] => [nextCall(why, { op: 'list', ...options })]
-const minute = (iso: string | null): string | null => iso ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z') : null
 
 /** Which op this is, and whether it may run at all. */
 function begin(ctx: V2CallContext, args: Args): string {
@@ -305,7 +304,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
 
 const LISTED = [
   '/data/account', '/data/computers/*/name', '/data/notTrusted/*/name', '/data/letInBy/*/name', '/data/profiles/*/name', '/data/profiles/*/standing', '/data/projects/*/profile', '/data/notOpened/*/name', '/data/notOpened/*/profile', '/data/notOpened/*/remote',
-  '/data/builds/*/computer', '/data/conflicts/*/about', '/data/conflicts/*/path', '/data/conflicts/*/inForce/value', '/data/conflicts/*/other/value', '/data/recent/*/text', '/data/opening/*/reason', '/data/opening/*/name', '/summary',
+  '/data/builds/*/computer', '/data/builds/*/step', '/data/conflicts/*/about', '/data/conflicts/*/path', '/data/conflicts/*/inForce/value', '/data/conflicts/*/other/value', '/data/recent/*/text', '/data/opening/*/reason', '/data/opening/*/name', '/summary',
 ]
 function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> {
   const { t } = ctx.v2, detail = ctx.v2.view === 'detail'
@@ -329,7 +328,7 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
     ...some('projects', here, (item) => ({ project: projectRef(item.projectId), profile: profileName(cloud, item.profileId), cloudProject: item.id }), detail ? 100 : 25),
     ...some('notOpened', away, (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), profile: profileName(cloud, item.profileId), ...(item.remote ? { remote: inLine(item.remote, 200) } : {}) }), detail ? 50 : 10),
     ...some('opening', opening, (item) => ({ cloudProject: item.id, name: item.name, destination: item.destination, status: item.failedAt === undefined ? 'running' : 'failed', ...(item.failedAt !== undefined ? { reason: reasonOf(ctx, item.error) } : {}) }), 10),
-    ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt) }) }), detail ? 50 : 15),
+    ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt), ...progressLine({ progress: item.progress, ...goneSince(ctx, item.computer.lastSeenAt) }) }) }), detail ? 50 : 15),
     ...some('conflicts', cloud.conflicts, (item) => ({ id: item.id, about: conflictTitle(ctx, item), project: projectRef(item.projectId), path: pathOf(item, '.'), at: minute(item.at), inForce: { from: from(ctx, item.inForce), value: value(item.kept) }, ...(item.canChoose ? {} : { onlyRead: true }), other: { from: from(ctx, item.inForce === 'here' ? 'cloud' : 'here'), value: value(otherOf(item)) } }), detail ? 20 : 4),
     ...some('recent', cloud.recent, (item) => ({ at: minute(item.at), project: projectRef(item.projectId), text: noticeText(ctx, item) }), detail ? 20 : 4),
     ...(Object.keys(more).length ? { more } : {}),
