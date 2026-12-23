@@ -134,8 +134,8 @@ export function createCloudSync(deps: SyncDeps) {
     if (!feed || whole) feed = await read(profileId, cipher, 0, null)
     const { records, claims } = feed, writers = new Map(records.map(record => [record.recordId, record.device]))
     // Who holds what first: it decides how the records are merged.
-    turns.heard(profileId, claims, { fresh: true, writer: id => { const device = writers.get(id); return device && !holders.isOurs(device) ? device : undefined } })
-    if (whole) { const claimed = new Set(claims.map(claim => claim.id)); turns.heard(profileId, store.allClaims(profileId).filter(claim => !claimed.has(claim.id)).map(({ id }) => ({ id, device: null, epoch: 0 })), { fresh: true }) }
+    turns.heard(profileId, claims, { writer: id => { const device = writers.get(id); return device && !holders.isOurs(device) ? device : undefined } })
+    if (whole) { const claimed = new Set(claims.map(claim => claim.id)); turns.heard(profileId, store.allClaims(profileId).filter(claim => !claimed.has(claim.id)).map(({ id }) => ({ id, device: null, epoch: 0 }))) }
     turns.tellLosses(profileId)
     if (rewound) {
       const there = new Set(records.map(record => record.recordId))
@@ -159,8 +159,8 @@ export function createCloudSync(deps: SyncDeps) {
     const otherPast = rewound || before.rev === 0
     // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.
     if (otherPast && itemOf(parseDocumentName(record.name)?.local ?? 'meta') && before.content !== null && record.content !== null && isAnother(before.content, record.content)) return documents.arrive(profileId, record, coming, true)
-    // The same content, whatever its number: it is only noted.
-    if (sameContent(record.content, before.content)) return store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: false, fresh: true })
+    // The same content, whatever its number: it is only noted. Not a chain whose numbers are now of other Specs.
+    if (sameContent(record.content, before.content) && !(otherPast && documents.wentWithItsSpec(profileId, record.name))) return store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: false, fresh: true })
     // Written after the server went back, by a computer that did not know what this one did: they have nothing in common.
     if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
     // An older one than this computer knew. Where the files have the newer one, the older is the common ground, so what is here is published again.

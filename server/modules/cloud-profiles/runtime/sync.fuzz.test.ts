@@ -86,11 +86,11 @@ class World {
     for (const [mark, what] of this.written) if (!present.has(mark) && !this.replaced.has(mark) && !this.told.has(mark) && ![...this.swapped].some(part => what.startsWith(`${part} by`))) { this.problems.push(`lost: ${mark} ${what} (after ${this.ending ? 'the end began' : `step ${this.log.length}`})`); this.replaced.add(mark) }
     this.turns()
   }
-  /** Whoever knows how the server is now does not believe that it has what the server says is somebody else's. */
+  /** Whoever knows how the server is now, with nothing fresh that it still has to see come back, does not believe that it has what the server says is somebody else's. */
   private turns(): void {
     for (const { cloud, store, projects, known, name } of this.computers) for (const { id, projectId, profileId } of cloud.view().projects) {
       const there = this.server.data.profiles.get(profileId), here = store.profile(profileId)
-      if (!projectId || !there || there.seq !== here?.seq || there.tag !== here.tag) continue
+      if (!projectId || !there || there.seq !== here?.seq || there.tag !== here.tag || store.hasFresh(profileId)) continue
       for (const item of itemsOf(projects.get(projectId)!)) {
         const record = store.recordOf(profileId, documentName(id, key(item))), holder = record?.applied ? there.claims.get(record.recordId)?.device : null
         if (holder && !known.has(holder) && cloud.ownership(projectId).builds(item)) this.problems.push(`believes: ${name} has ${key(item)}, and the server says that it is another's`)

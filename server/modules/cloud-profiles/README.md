@@ -95,6 +95,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
   after the copy. Each write, take-over and release says which past it was decided on, so one decided before
   the server went back is refused by the server itself (`rewound`), read again and decided again.
+  Two things may still need the person after it. A Spec can end up twice, under two numbers, on every
+  computer: when the server goes back more than once and a computer publishes it again under a newer
+  number, because it does not have the project open, cannot read it, or has something under way with
+  the old one. Nothing is merged by itself, and the person deletes the one that is not needed. And a
+  chain that two computers changed on their own, with different Specs under the same number, is told
+  as a conflict.
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
   are: this computer when it has any of its own, and the first profile when it has none.
 

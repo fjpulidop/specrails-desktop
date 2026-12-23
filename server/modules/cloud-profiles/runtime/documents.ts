@@ -15,7 +15,7 @@ export type OpenProject = StoredProject & { projectId: string }
 /** A document as its record brings it. */
 export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes }
 /** What is about to enter, all of it at once. */
-export interface Coming { name: string; content: Json; changedAt: number }
+export interface Coming { name: string; content: Json }
 /** What a document should be in the cloud, and what is known of it there. */
 export interface Desired { name: string; content: Json; stored: StoredDocument | undefined }
 
@@ -119,8 +119,11 @@ export function createDocuments(deps: DocumentsDeps) {
 
   /** By cloud project, the Specs and chains here that are under a name the cloud does not know, or no longer, or is about to use for something else. */
   const misplaced = new Map<string, Set<LocalName>>()
+  /** By profile, the chains that went with a Spec of theirs to its new number: the same numbers in what comes are not the same Specs. */
+  const followers = new Map<string, Set<string>>()
   /** Before all of that enters. */
   function expect(profileId: string, coming: readonly Coming[]): void {
+    followers.set(profileId, new Set())
     const next = new Map(coming.map(({ name, content }) => [name, content]))
     if (coming.length) for (const project of open(profileId)) within(project, source => {
       const isMisplaced = (local: LocalName): boolean => {
@@ -140,10 +143,12 @@ export function createDocuments(deps: DocumentsDeps) {
     const number = (name: LocalName): number => { const [place, id] = name.split('/'); return place === kind ? Number(id!.replace(/^K/, '')) : 0 }
     const used = [...source.names(), ...[...store.documents(profileId, `${prefixOf(project.id)}${kind}/`), ...coming].flatMap(({ name }) => { const place = parseDocumentName(name); return place?.cloudProjectId === project.id ? [place.local] : [] })]
     const to: LocalName = `${kind}/${kind === 'chain' ? 'K' : ''}${Math.max(0, ...used.map(number)) + 1}`
-    // What came from the cloud and names that number means the cloud's: the renaming must not take it along. What the server went back
-    // to before is not the cloud's any more: a chain that was written then means the one that is here, and follows it.
-    const isThere = ({ name, rev, changedAt }: StoredDocument): boolean => { const now = coming.find(other => other.name === name); return now ? now.changedAt >= changedAt : rev > 0 }
-    const asItCame = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)).filter(isThere).map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content)) : []
+    // A chain that came from the cloud means what the cloud has under that number. When that was this one, until the server went back
+    // and somebody used the number again, it goes with it; when this one was only waiting for a number, the renaming must not take it along.
+    const naming = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)) : [], before = store.document(profileId, documentName(project.id, local)), mine = source.readOne(local, () => undefined)
+    const wasThere = !!before && mine !== undefined && !isAnother(mine, before.content)
+    if (wasThere) for (const { name } of naming) followers.get(profileId)?.add(name)
+    const asItCame = wasThere ? [] : naming.map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content))
     if (!source.rename(local, to)) throw new Error(`${shortName(local)} could not be given another number`)
     for (const other of asItCame) if (!sameContent(orNull(source.readOne(other.local, known(project))), other.content)) source.write(other.local, other.content)
     noteRenamed(project, local, to)
@@ -339,5 +344,7 @@ export function createDocuments(deps: DocumentsDeps) {
     })
   }
 
-  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
+
+  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, wentWithItsSpec, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }

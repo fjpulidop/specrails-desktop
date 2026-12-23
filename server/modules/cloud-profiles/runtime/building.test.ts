@@ -255,6 +255,17 @@ describe('a Spec that the person was taking when they signed out', () => {
   })
 })
 
+it('a chain launched while signed out leaves nothing being built that nobody builds, when the person was taking it', async () => {
+  await ana.launch(); await ana.pass(); await both()
+  let asked = 0
+  bea.on.before = request => { if (/takeover/.test(request)) asked++; else if (asked === 3) server.offline = true }
+  expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+  bea.on.before = null; await bea.on.cloud.signOut(true)
+  expect([await bea.launch(), await bea.pass(), bea.env.ownership!.builds({ chain: 'K1' }), bea.env.ownership!.builds({ spec: 1 })]).toEqual(['ok', [], true, false])
+  server.offline = false; await bea.on.signIn(); await letIn(ana.on, bea.on); await both()
+  expect([states(ana), states(bea), chainOn(bea).state, ana.cut, [1, 2].map(spec => bea.env.ownership!.builds({ spec }))]).toEqual([['stopped', 'saved', 'saved'], ['stopped', 'saved', 'saved'], 'running', ['ana-builds-1'], [true, true]])
+  expect([await bea.start(1), states(bea)[0]]).toEqual(['ok', 'building'])
+})
 it('a chain launched while signed out is still of this computer once it is signed in, also before its first Spec', async () => {
   await bea.on.cloud.signOut(false)
   expect(await bea.launch()).toBe('ok')
@@ -275,6 +286,16 @@ describe('a project that goes on only on this computer', () => {
     await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
     expect([states(ana), states(bea), chainOn(bea).state, readSpecWorkspace(bea.disk.projectHome, 1)?.left, bea.cut, ana.cut]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved'], 'held', undefined, [], ['ana-builds-1']])
     expect([1, 2].map(spec => bea.env.ownership!.builds({ spec }))).toEqual([true, true])
+  })
+  it('the same with one that nobody had begun, and whose turn the other computer gave back', async () => {
+    await ana.launch(); await both()
+    server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    const { id } = bea.on.cloud.view().projects[0]!
+    server.offline = true; await bea.on.cloud.leave(id); server.offline = false; await settle(ana.on)
+    expect(await bea.start(1)).toBe('ok')
+    await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
+    expect([states(ana), states(bea), chainOn(bea).state, bea.cut, bea.env.ownership!.builds({ spec: 1 }), bea.env.ownership!.builds({ chain: 'K1' })]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved'], 'held', [], true, true])
   })
   it('the same with a Spec that is in no chain', async () => {
     await ana.start(3); await both()

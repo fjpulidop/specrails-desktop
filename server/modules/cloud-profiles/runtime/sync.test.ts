@@ -552,6 +552,20 @@ describe('a server that went back to a copy', () => {
     await settle(mac, pc)
     expect([differences(onMac, onPc), title(onMac, 16), status(mac), status(pc)]).toMatchObject([[], 'Lost', { state: 'synced' }, { state: 'synced' }])
   })
+  it.each(['the turn was of this computer', 'the turn was of another one'])('and forward again does not leave in force what it said of a turn in between: %s', async said => {
+    const { onMac, onPc, pcProject } = atlas, wasMine = said.endsWith('this computer')
+    if (wasMine) { await here().claim({ spec: 15 }); build(onMac, 15) } else { await there().claim({ spec: 15 }); build(onPc, 15) }
+    await settle(mac, pc); const before = structuredClone(server.data)
+    if (wasMine) { await pc.cloud.takeOver(pcProject, { spec: 15 }); await there().claim({ spec: 15 }); build(onPc, 15) } else finish(onPc, 15)
+    await settle(pc, mac); const after = structuredClone(server.data)
+    // It is back just when the Mac asks for the turn, and forward before it asks anything else.
+    mac.before = request => { if (/takeover|acquire/.test(request)) { mac.before = null; goBackTo(before) } }
+    await code(wasMine ? mac.cloud.takeOver('atlas', { spec: 15 }) : here().claim({ spec: 15 }))
+    expect([mac.before, onServer()]).toEqual([null, [wasMine ? 'Mac' : 'PC']])
+    goBackTo(after); await settle(mac, pc)
+    expect([here().builds({ spec: 15 }), here().elsewhere({ spec: 15 }), there().builds({ spec: 15 }), pc.lost]).toEqual([false, wasMine ? 'PC' : null, wasMine, []])
+    expect(await code(here().claim({ spec: 15 }))).toBe(wasMine ? 'built-elsewhere' : 'ok')
+  })
 })
 
 describe('nothing disappears, and nothing is twice', () => {
@@ -594,6 +608,27 @@ describe('nothing disappears, and nothing is twice', () => {
     await pc.cloud.sync()
     goBackTo(neither); onMac.set('spec/18', spec(18, 'Of the Mac')); await mac.cloud.sync(); await settle(pc, mac)
     expect([differences(onMac, onPc), [18, 19].map(number => title(onPc, number)), (onPc.documents.get(`chain/${id}`) as { specs?: unknown }).specs]).toEqual([[], ['Of the Mac', 'Of the PC'], named])
+  })
+  it('a chain of another computer goes on naming its Spec, and not the one that was waiting here for a number', async () => {
+    const { onMac, onPc } = atlas
+    await mac.cloud.signOut(false); onMac.set('spec/18', spec(18, 'Of the Mac')); build(onMac, 18)
+    onPc.set('spec/18', spec(18, 'Of the PC')); await pc.cloud.sync()
+    await mac.signIn(); await letIn(pc, mac); await settle(mac, pc)
+    const copy = structuredClone(server.data)
+    onPc.set('chain/K2', chain('K2', 'Of the PC', [15, 18])); await settle(pc, mac)
+    // It ends just before the round that finds out.
+    finish(onMac, 18); goBackTo(copy); await settle(mac, pc)
+    expect([differences(onMac, onPc), [18, 19].map(id => title(onPc, id)), (onPc.documents.get('chain/K2') as { specs?: unknown }).specs]).toEqual([[], ['Of the PC', 'Of the Mac'], [15, 18]])
+  })
+  it('two computers that put their own Spec in a chain, under the same number, are told that it is not the same chain', async () => {
+    const { onMac, onPc } = atlas, copy = structuredClone(server.data)
+    onMac.set('spec/18', spec(18, 'Of the Mac')); moveChain(onMac, 'K1', { specs: [16, 17, 18] }); await mac.cloud.sync()
+    goBackTo(copy); onPc.set('spec/18', spec(18, 'Of the PC')); moveChain(onPc, 'K1', { specs: [16, 17, 18] }); await pc.cloud.sync()
+    await settle(mac, pc)
+    expect([differences(onMac, onPc), [18, 19].map(id => title(onPc, id)), (onPc.documents.get('chain/K1') as { specs?: unknown }).specs]).toEqual([[], ['Of the PC', 'Of the Mac'], [16, 17, 18]])
+    expect(mac.cloud.view().conflicts).toMatchObject([{ inForce: 'cloud', kept: [16, 17, 18], other: [16, 17, 19] }])
+    expect(await code(mac.cloud.resolve(mac.cloud.view().conflicts[0]!.id, 'other'))).toBe('ok'); await settle(mac, pc)
+    expect([differences(onMac, onPc), (onPc.documents.get('chain/K1') as { specs?: unknown }).specs]).toEqual([[], [16, 17, 19]])
   })
   it('what got another number while the project could not be read here is one thing', async () => {
     const { onMac, onPc, cloudId } = atlas, { computer: mini, project: onMini } = await another('Mini', server, mac, cloudId), copy = structuredClone(server.data)

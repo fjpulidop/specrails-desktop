@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import type { ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import request from 'supertest'
@@ -145,10 +146,10 @@ describe('/api/cloud', () => {
     await once(listening, 'listening')
     try {
       for (const time of [1, 2]) {
-        const window = new AbortController(), asked = fetch(`http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/cloud${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: window.signal }).catch(() => null)
+        const window = new AbortController(), arrives = once(listening, 'request') as Promise<[unknown, ServerResponse]>, asked = fetch(`http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/cloud${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: window.signal }).catch(() => null)
         await vi.waitFor(() => expect(fail).toHaveLength(time + 1))
-        window.abort(); await asked
-        await vi.waitFor(async () => expect(await new Promise(resolve => { listening.getConnections((_, open) => resolve(open)) })).toBe(0))
+        const [, answer] = await arrives, closed = once(answer, 'close')
+        window.abort(); await asked; await closed
         const told = pc.computer.shown.length
         fail[time]!()
         await vi.waitFor(() => expect(pc.computer.shown.length).toBeGreaterThan(told))

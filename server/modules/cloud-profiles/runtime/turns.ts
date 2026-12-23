@@ -85,12 +85,13 @@ export function createTurns(deps: TurnsDeps) {
 
   /**
    * Who holds what now. One this computer had, or was taking, and somebody else took is written down as lost until what it was
-   * doing here stops. `fresh`: the next feed has to have it. `writer`: who wrote last the document of one that is free again.
+   * doing here stops. What is not as it was known is `fresh`: the next feed has to have it. Else it was said by a server that had
+   * gone back and is again where this computer knows it, and nothing else would ever correct it. `writer`: who wrote last the document of one that is free again.
    */
-  function heard(profileId: string, claims: readonly WireClaim[], { fresh = false, writer = () => undefined }: { fresh?: boolean; writer?: (id: string) => string | undefined } = {}): void {
+  function heard(profileId: string, claims: readonly WireClaim[], { writer = () => undefined }: { writer?: (id: string) => string | undefined } = {}): void {
     for (const claim of claims) store.transaction(() => {
       const before = store.claim(profileId, claim.id)
-      store.saveClaim(profileId, { id: claim.id, deviceId: claim.device, epoch: claim.epoch }, fresh)
+      store.saveClaim(profileId, { id: claim.id, deviceId: claim.device, epoch: claim.epoch }, !!before?.fresh || claim.device !== (before?.deviceId ?? null) || claim.epoch !== (before?.epoch ?? 0))
       const was = !!before && ((!!before.deviceId && holders.isOurs(before.deviceId)) || (before.takenFrom !== null && claim.epoch > before.epoch)), is = !!claim.device && holders.isOurs(claim.device)
       if (is) store.noteLost(profileId, claim.id, null)
       else if (was && (claim.device || claim.epoch > before!.epoch)) store.noteLost(profileId, claim.id, claim.device ?? writer(claim.id) ?? '')
@@ -102,10 +103,10 @@ export function createTurns(deps: TurnsDeps) {
     heard(profileId, (error.details.claims as WireClaim[] | undefined) ?? [{ id, device: null, epoch: 0 }])
   }
   async function acquire(profileId: string, id: string): Promise<boolean> {
-    try { heard(profileId, [await api.acquire(profileId, id)], { fresh: true }); return true } catch (error) { refused(profileId, id, error); return false }
+    try { heard(profileId, [await api.acquire(profileId, id)]); return true } catch (error) { refused(profileId, id, error); return false }
   }
   async function takeFrom(profileId: string, claim: StoredClaim): Promise<boolean> {
-    try { heard(profileId, [await api.takeover(profileId, claim.id, claim.epoch)], { fresh: true }); return true } catch (error) { refused(profileId, claim.id, error); return false }
+    try { heard(profileId, [await api.takeover(profileId, claim.id, claim.epoch)]); return true } catch (error) { refused(profileId, claim.id, error); return false }
   }
   async function release(profileId: string, { id, epoch }: StoredClaim): Promise<void> {
     // From the moment it is asked, and until there is an answer, it may be somebody else's.
@@ -188,8 +189,10 @@ export function createTurns(deps: TurnsDeps) {
       if (store.claim(profileId, claim.id)?.takenFrom === null || !isReady(local)) return
       const under = documents.underWay(source, project), specs = local.startsWith('chain/') ? (contentOf(source, project, local)?.specs ?? []).map((spec): LocalName => `spec/${spec}`) : [local]
       const settled = (spec: LocalName): void => { const id = recordId(project, spec); if (id && store.claim(profileId, id)?.deviceId === keys.deviceId()) store.noteTaking(profileId, id, null) }
-      // One that is being built here was started since it was asked for, as when the project was only on this computer for a while: it goes on.
-      for (const spec of specs) if (under.some(one => one.here && one.local === spec)) settled(spec)
+      // One that is being built here was started since it was asked for, as when the project was only on this computer for a while: it goes on, and what is left waits until it has its turn (`claimUnderWay`).
+      const own = specs.filter(spec => under.some(one => one.here && one.local === spec))
+      own.forEach(settled)
+      if (own.some(spec => !holders.isHere(profileId, recordId(project, spec) ?? ''))) return
       if (store.claim(profileId, claim.id)?.takenFrom !== null && under.some(one => one.local === local)) {
         const name = documentName(project.id, local)
         try { deps.tookOver(project.projectId, itemOf(local)!, nameOf(claim.takenFrom!)) } catch (error) { documents.trouble(profileId).set(name, { code: 'local', detail: `${documents.labelOf(name)}: ${messageOf(error)}` }); return }
@@ -387,7 +390,11 @@ export function createTurns(deps: TurnsDeps) {
       const project = store.projectOf(projectId)
       if (!project) return
       const { profileId } = project
-      const names = reading({ ...project, projectId }, source => neededFor(source, project, localOf(item)), () => [localOf(item)])
+      const asked = localOf(item), names = reading({ ...project, projectId }, source => {
+        // Launching a chain does not start the Spec that was being built there: it is still to be put in order, or to be started here.
+        const under = documents.underWay(source, project), isTheirs = (name: LocalName): boolean => contentOf(source, project, name)?.record?.state === 'building' && !under.some(one => one.here && one.local === name)
+        return neededFor(source, project, asked).filter(name => name === asked || !isTheirs(name))
+      }, () => [asked])
       store.transaction(() => {
         for (const name of names) {
           const id = recordId(project, name), claim = id ? store.claim(profileId, id) : undefined
