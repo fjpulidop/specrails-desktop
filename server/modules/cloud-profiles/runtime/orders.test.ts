@@ -382,6 +382,18 @@ describe('what goes wrong', () => {
     void pc.cloud.start()
     expect([await carry(id), pc.host.calls.length]).toMatchObject([{ state: 'unknown' }, 1])
   })
+  it('does not take for cut what the person had it begin while Specrails was still opening', async () => {
+    const { mac, pc, ask, carry } = await pair(), id = await ask({ kind: 'spec.start', item: 'spec/15' }), begun: { go?: () => void } = {}
+    pc.restart()
+    pc.host.answer = () => new Promise(resolve => { begun.go = () => { resolve({ status: 200 }) } })
+    // The window asks for a round before its projects are ready, which is when the rounds of the app begin.
+    await pc.cloud.sync(); await vi.waitFor(() => expect(begun.go).toBeDefined())
+    void pc.cloud.start(); await pc.cloud.sync(); await mac.cloud.sync()
+    expect([mac, pc].map(({ cloud }) => ended(cloud.orders.one(id)))).toEqual(['running', 'running'])
+    begun.go!()
+    expect([ended(await carry(id)), pc.host.calls.length]).toEqual(['done', 1])
+    await pc.cloud.stop()
+  })
   it('stops listening when the person signs out, and starts from nothing with another account', async () => {
     const { mac, pc, ask } = await pair()
     await ask({ kind: 'spec.start', item: 'spec/15' })

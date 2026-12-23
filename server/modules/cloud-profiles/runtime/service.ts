@@ -175,6 +175,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     },
     note, changed: announce, soon: () => soon(),
   })
+  // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.
+  orders.recover()
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
   const computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName, isGone } satisfies Computers & { isGone: typeof isGone }
   /** The person is signing out: the last round says that nothing goes on here. */
@@ -707,7 +709,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
     /** Until the first round has ended: from then on it is known what the other computers did, or that they cannot be asked. */
-    start(): Promise<void> { tellWhatIsNew(); orders.recover(); started = true; return run() },
+    start(): Promise<void> { tellWhatIsNew(); started = true; return run() },
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true
