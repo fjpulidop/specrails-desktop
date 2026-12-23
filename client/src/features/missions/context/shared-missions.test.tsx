@@ -229,10 +229,10 @@ describe('a mission that changes hands', () => {
     await act(async () => { chat.setMissionPlace!('c1', tower) })
     expect(chat.attentionConversationIds.size).toBe(0)
     // That computer is not in the account any more: nobody answers there.
-    const computers = (...ids: string[]) => ({ enabled: true, session: 'in', computers: ids.map((id) => ({ id })) })
-    await act(async () => { cloudStore.apply(computers('here')) })
+    const left = (...ids: string[]) => ({ enabled: true, session: 'in', left: ids })
+    await act(async () => { cloudStore.apply(left('tower')) })
     expect([...chat.attentionConversationIds]).toEqual(['c1'])
-    await act(async () => { cloudStore.apply(computers('here', 'tower')) })
+    await act(async () => { cloudStore.apply(left('office')) })
     expect(chat.attentionConversationIds.size).toBe(0)
     act(() => cloudStore.reset())
     at()

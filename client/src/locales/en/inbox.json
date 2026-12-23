@@ -21,7 +21,8 @@
     "deliveryWord": "Ready: waits for your word",
     "deliveryFindings": "Review findings still block it",
     "chainStopped": "Chain waiting on a stopped Spec",
-    "chainHeld": "Chain held"
+    "chainHeld": "Chain held",
+    "abandoned": "Nobody is building it any more"
   },
   "actions": {
     "open": "Open",
@@ -33,6 +34,7 @@
   },
   "working": "Working…",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "{{computer}} was building it and is no longer one of your computers. You can continue it here.",
   "snooze": {
     "hour": "Snooze 1 hour",
     "tomorrow": "Snooze until tomorrow"

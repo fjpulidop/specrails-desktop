@@ -21,7 +21,8 @@
     "deliveryWord": "Prêt : attend votre accord",
     "deliveryFindings": "Des remarques de revue bloquent encore",
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
-    "chainHeld": "Chaîne retenue"
+    "chainHeld": "Chaîne retenue",
+    "abandoned": "Plus personne ne la construit"
   },
   "actions": {
     "open": "Ouvrir",
@@ -33,6 +34,7 @@
   },
   "working": "En cours…",
   "rowLabel": "{{action}} : {{title}}",
+  "abandoned": "{{computer}} la construisait et n’est plus l’un de vos ordinateurs. Vous pouvez continuer ici.",
   "snooze": {
     "hour": "Reporter d'1 heure",
     "tomorrow": "Reporter à demain"

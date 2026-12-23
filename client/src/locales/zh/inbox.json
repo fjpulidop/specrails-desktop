@@ -21,7 +21,8 @@
     "deliveryWord": "就绪：等待你的确认",
     "deliveryFindings": "审查发现仍在阻止它",
     "chainStopped": "链在等待一个已停止的 Spec",
-    "chainHeld": "链已暂缓"
+    "chainHeld": "链已暂缓",
+    "abandoned": "已没有电脑在构建"
   },
   "actions": {
     "open": "打开",
@@ -33,6 +34,7 @@
   },
   "working": "处理中…",
   "rowLabel": "{{action}}：{{title}}",
+  "abandoned": "之前构建它的 {{computer}} 已不再是你的电脑。你可以在这里继续。",
   "snooze": {
     "hour": "1 小时后提醒",
     "tomorrow": "明天再提醒"

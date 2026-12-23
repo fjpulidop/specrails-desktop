@@ -597,7 +597,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         if (isV2Result(value) && value.bounded === true) return reply(envelope)
         return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
-        return fail(explainOwnership(callCtx, args, err))
+        return fail(await explainOwnership(callCtx, args, err))
       }
     }
 

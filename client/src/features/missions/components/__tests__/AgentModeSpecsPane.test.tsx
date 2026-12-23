@@ -160,7 +160,8 @@ describe('AgentModeSpecsPane', () => {
     const left = { seen: '', left: true }
     expect(specRowTone('stopped', { state: 'stopped', ...quiet }, left)).toBe('blocked')
     expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 1 } }, left)).toBe('needs-input')
-    expect(specRowTone('building', { state: 'building', ...quiet }, left)).toBeNull()
+    expect(specRowTone('building', { state: 'building', ...quiet }, left)).toBe('blocked')
+    expect(specRowTone('saved', { state: 'saved', ...quiet }, left)).toBeNull()
     expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 2 } })).toBe('needs-input')
   })
 

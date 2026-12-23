@@ -8,7 +8,7 @@ import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-owne
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
-import { ANA, buildOnTower, CID, createCloudStub, SEEN, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, BEA, buildOnTower, CID, createCloudStub, SEEN, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // What another of the person's computers builds, as every read of Specs, chains, rails, the inbox and the
@@ -215,10 +215,11 @@ describe('the inbox and the overview', () => {
   })
 
   it('an item of a computer that is not in the account any more says so, and is answered by continuing it here', async () => {
-    // Nobody could be asked yet who is in the account: that is not known of anybody.
-    cloud.view = signedInView({ computers: [], builds: cloud.view.builds })
+    // Nobody could be asked yet who is in the account: nobody is taken for having left, and one that did is known all the same.
+    const builds = cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } }))
+    cloud.view = signedInView({ computers: [], builds })
     expect((await call(client, 'specrails_inbox', { action: 'open', ref: 'inbox:p1:stopped:7' })).envelope.state.hold.reason).toBe(HOLD)
-    cloud.view = signedInView({ computers: signedInView().computers.filter(({ id }) => id === ANA), builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
+    cloud.view = signedInView({ computers: [], left: [BEA], builds })
     const LEFT = 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
     const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
     const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It goes on here; what Tower had not published stays there.' }]
@@ -232,7 +233,29 @@ describe('the inbox and the overview', () => {
     const phone = envelope.data.items.find(({ ref }: { ref: string }) => ref === 'inbox:p1:stopped:7')
     expect(phone.state).toMatchObject({ status: 'needs_you', hold: { kind: 'elsewhere', reason: LEFT } })
     expect(phone.state.offers.map(({ id }: { id: string }) => id)).toEqual(['open', 'take_over'])
+    // Nothing of it is running, wherever it is read.
+    expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'chains' } })).envelope.data.chains[0].state).toMatchObject({ status: 'needs_you', hold: { reason: LEFT_CHAIN } })
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails[0].hold.reason).toBe(LEFT)
+  })
+
+  it('what nobody builds any more is one item for each Spec or chain, and it is continued from there', async () => {
+    const abandoned = (specId: number, over: Partial<InboxItem> = {}) => stoppedItem(specId, { id: `p1:abandoned:${specId}`, kind: 'abandoned', detail: null, version: 'abandoned:Tower', computer: 'Tower', stop: undefined, ...over })
+    desktop.on('GET', '/inbox', { items: [abandoned(7), abandoned(9, { id: 'p1:abandoned:K1', action: 'open-chain', subjectId: 'K1', title: 'Milestone 1' })], projects: [], generatedAt: AT })
+    cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list' })
+    expect(envelope.summary).toContain('2 left by their computer')
+    expect(envelope.data.items).toMatchObject([
+      { ref: 'inbox:p1:abandoned:7', kind: 'abandoned', status: 'needs_you', subject: 'spec:shop-api/7', why: expect.stringMatching(/^Tower had it and is not one of the person's computers any more/), choices: [{ id: 'take_over' }] },
+      { ref: 'inbox:p1:abandoned:K1', kind: 'abandoned', status: 'needs_you', subject: 'chain:shop-api/K1', why: expect.stringMatching(/^Tower had the whole chain K1/), choices: [{ id: 'take_over' }] },
+    ])
+    expect((await call(client, 'specrails_inbox', { action: 'list', filter: { kind: 'abandoned' } })).envelope.data.total).toBe(2)
+    // Named by what it is about: the Spec, or the chain.
+    for (const [subject, words] of [['spec:shop-api/7', 'Spec #7'], ['chain:shop-api/K1', 'Chain K1']] as const) {
+      const { envelope: opened } = await call(client, 'specrails_inbox', { action: 'open', ref: subject })
+      expect(opened).toMatchObject({ summary: expect.stringMatching(/^Left by its computer in Shop API/), state: { status: 'needs_you', offers: [{ id: 'open' }, { id: 'take_over', call: { args: { ref: subject, options: { op: 'take_over' } } } }] } })
+      const { envelope: asked } = await call(client, 'specrails_inbox', { action: 'act', ref: subject, offerId: 'take_over' })
+      expect(asked.error.preview.effect).toContain(`Continues ${words} on this computer. Tower, which was building it, is not one of the person's computers any more: what it had not uploaded will not be here`)
+    }
   })
 
   it('taking over from the inbox asks as the action itself does', async () => {
@@ -267,6 +290,19 @@ describe('a change that meets another computer', () => {
       next: [{ tool: 'specrails_projects', args: { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } } }, { args: { options: { op: 'list' } } }],
     })
     expect((await start({ lang: 'de' })).envelope.error.message).toContain('Tower baut daran')
+  })
+
+  it('of a computer that is not in the account any more sends nobody there', async () => {
+    cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
+    refuse('built-elsewhere', ['Tower'])
+    expect((await start()).envelope.error).toMatchObject({
+      code: 'conflict', backendCode: 'built-elsewhere', message: 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.',
+      next: [{ args: { ref: 'spec:shop-api/7', options: { op: 'take_over' } }, why: 'Only if the person wants it here.' }, { args: { options: { op: 'list' } } }],
+    })
+    expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'launch_chain', chain: 'K1' } })).envelope.error.message).toContain('Tower had the whole chain K1')
+    // Another one that is only asleep goes on having it.
+    cloud.view = signedInView({ left: [CID], builds: cloud.view.builds })
+    expect((await start()).envelope.error.message).toMatch(/^Tower is building it/)
   })
 
   it('no connection, and a profile not up to date, lead to syncing; nothing is worked around', async () => {

@@ -609,6 +609,14 @@ describe('taking over what another computer builds', () => {
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })
 
+  it('from a computer that is not in the account any more, says neither that it stops nor that it is seen', async () => {
+    cloud.view = signedInView({ computers: [signedInView().computers[0]!], left: [BEA], builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
+    const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
+    expect(effect).toBe('Continues Spec #7 on this computer. Tower, which was building it, is not one of the person\'s computers any more: what it had not uploaded will not be here, and it goes on from the last thing it uploaded. It cannot be undone. Go ahead?')
+    expect(done).toMatchObject({ ok: true, summary: 'Spec #7 goes on on this computer. Nothing has started here yet: it waits for the person to start it.' })
+    expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
+  })
+
   it('takes a chain whole, also when one of its Specs is named', async () => {
     expect((await agreed({ op: 'take_over' }, { ref: 'chain:shop-api/K1' })).effect).toContain('Continues Chain K1')
     const member = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/9' })

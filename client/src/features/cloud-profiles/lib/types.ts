@@ -118,6 +118,8 @@ export interface CloudView {
   account: { name: string } | null
   signInError?: 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_computers' | 'failed' | 'signed_out'
   computers: ComputerView[]
+  /** The computers that are not in the account any more, known without a connection too. */
+  left: string[]
   /** Only the ones worth telling. */
   untrusted: UntrustedView[]
   approvers: Array<{ id: string; name: string; letters: string; confirmed: boolean }>

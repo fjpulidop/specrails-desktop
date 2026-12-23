@@ -21,7 +21,8 @@
     "deliveryWord": "Bereit: wartet auf dein Wort",
     "deliveryFindings": "Review-Befunde blockieren noch",
     "chainStopped": "Kette wartet auf einen gestoppten Spec",
-    "chainHeld": "Kette angehalten"
+    "chainHeld": "Kette angehalten",
+    "abandoned": "Niemand baut mehr daran"
   },
   "actions": {
     "open": "Öffnen",
@@ -33,6 +34,7 @@
   },
   "working": "Läuft …",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "{{computer}} hat daran gebaut und ist keiner deiner Computer mehr. Du kannst hier weitermachen.",
   "snooze": {
     "hour": "1 Stunde zurückstellen",
     "tomorrow": "Bis morgen zurückstellen"

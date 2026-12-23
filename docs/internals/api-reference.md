@@ -170,7 +170,7 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `delivery`, `chain`, `limit`, `jira`, `mission` |
+| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `delivery`, `chain`, `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
 | GET | `/execution-slots` | Core execution slots: classes, holders, queue |
 | POST | `/execution-slots/release` | `{ mode: 'stale' }` or `{ mode: 'force', class, slot, pid }`, with `confirmed: true` |
 | GET | `/continuity/resume-offers` | Mission turns a previous server process left interrupted |
@@ -228,7 +228,7 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/` | Session, computers, profiles, projects, who builds what, conflicts |
+| GET | `/` | Session, computers, the ones that left (`left`, known without a connection), profiles, projects, who builds what, conflicts |
 | POST | `/sync` | Bring and publish everything now |
 | PUT | `/active` | Which profile the project list shows |
 | POST | `/sign-in` | `{ url }` to open in the browser |

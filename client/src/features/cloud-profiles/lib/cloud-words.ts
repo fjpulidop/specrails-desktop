@@ -53,9 +53,11 @@ export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionP
   return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }
 
-/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. */
-export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string): string {
-  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { spec: named(t, { spec }, title), chain: chain && named(t, { chain: chain.id }, chain.name), computer })
+/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. `computer`: the one that stops building it, if any does. */
+export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string | null): string {
+  const what = { spec: named(t, { spec }, title), chain: chain && named(t, { chain: chain.id }, chain.name) }
+  if (computer === null) return t(chain ? 'mission.comesChain' : 'mission.comesSpec', what)
+  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { ...what, computer })
 }
 /** Why the whole chain is asked about, to who named only one of its Specs; null when that is all that comes. */
 export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: named(t, { spec }, title), chain: named(t, { chain: chain.id }, chain.name) }) : null

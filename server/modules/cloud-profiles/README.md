@@ -153,7 +153,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   one's: the session corrects it by what the server says of this very computer, when they are over two minutes apart.
 - **What it left waiting for the person** is another question: one that is only asleep answers for it when it is back, and one
   that is not in the account any more never does (`hasLeft`, `SpecOwnership.abandoned`). Only then what it asks is
-  listed on the others. While nobody could be asked who is in the account, nobody has left.
+  listed on the others. Who left is written down in the identity file, so it is known from the start of the app and
+  without a connection (`CloudView.left`, the one answer that the window and the MCP read too): an empty
+  `computers` says nothing about anybody.
 - **A computer that stops taking part says so first**: what it did stays told, a rail of its own waits for a connection,
   and none of its missions has an agent working. Signing out, the last round says it (`isLeaving`). In a project that
   is not open here any more (left, or removed) what is stored is put so and goes up from there (`atRest`), also without a

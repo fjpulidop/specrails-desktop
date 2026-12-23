@@ -311,6 +311,13 @@ export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps' | 'un
   }
   return tasks
 }
+/**
+ * Of these, what is asked here once the computer that was building it is not in the account any more.
+ * What a delivery would take out, and what its reviews read, is only on that one.
+ */
+export function abandonedTasks(standing: Parameters<typeof personTasks>[0]): PersonTask[] {
+  return personTasks(standing).filter(({ kind }) => kind === 'amendment' || kind === 'stopped')
+}
 /** One full review and at most two that only check: after that no review is left, until a delivery opens one more check. */
 export function reviewsExhausted(record: Pick<SpecRecord, 'reviews' | 'delivery'>): boolean {
   const lastFull = record.reviews.map((round) => round.kind).lastIndexOf('full')
@@ -321,6 +328,10 @@ export function reviewsExhausted(record: Pick<SpecRecord, 'reviews' | 'delivery'
 /** What a summary alone says waits for the person (the mission list's attention dot). */
 export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {
   return summary.state === 'stopped' || summary.amendments.pending > 0
+}
+/** The same once the computer that was building it is not in the account any more: one that is half built waits too, as nobody goes on with it. */
+export function abandonedNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {
+  return summary.state === 'building' || summaryNeedsPerson(summary)
 }
 
 /** How much of each limit is used, 0 to 1; null where there is no limit or the figure is unknown. */

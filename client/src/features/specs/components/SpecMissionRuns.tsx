@@ -14,6 +14,8 @@
 //   the mission is on another computer → calm, with that computer's mark: it runs
 //                 and waits for the person there, not here.
 //   another computer builds the Spec or the chain → calm too: it is decided there.
+//   that computer is not in the account any more → what it asked is a decision here,
+//                 and so is what it left half built: nobody goes on with it.
 // The panel is the Spec panel itself: person and agent look at the same record.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -33,7 +35,7 @@ import { useChainBuiltElsewhere, useSpecBuiltElsewhere, useSpecTurnElsewhere } f
 import { useConversationPlan } from '../hooks/useSpecChains'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { chainNeedsPerson, chainRunState, intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { useBuildableRepositories } from './spec-panel/SpecRepositories'
@@ -48,26 +50,28 @@ const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: 
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held
  * together by a chain. While it is a plan the panel is where each step is corrected and
- * saved; once launched it says how far the chain is. `there`: another computer builds it, and when that one was last seen.
- * `asksThere`: what the chain waits for is decided on another computer.
+ * saved; once launched it says how far the chain is. `there`: another computer builds it, when that one was last seen, and
+ * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer.
  */
-function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, there: { mark: string; seen: string | null } | null, asksThere: boolean): MissionLiveRun {
+function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const draft = chain.state === 'draft'
   const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
+  // Nobody goes on with it.
+  const abandoned = !!there?.left && moves
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined
-  const tone: MissionLiveRunTone = there ? 'info' : waits ? 'decision' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     tone,
-    state: draft && unsaved > 0 ? 'review' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
+    state: draft && unsaved > 0 ? 'review' : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
     meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total }) : draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, and whenever the chain waits for the person.
-    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}` : null,
+    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : abandoned ? `chain:${chain.id}:abandoned` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}` : null,
     mode: { label: t('chain.label'), icon: Link2 },
     attributes: { 'data-chain-id': chain.id, 'data-chain-standing': chain.standing },
   }
@@ -104,46 +108,52 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const plan = useConversationPlan(projectId, conversationId)
   // The same of its chain, which may also wait for a Spec that another computer has by itself.
   const planBuilt = useChainBuiltElsewhere(projectId ?? '', plan?.id ?? ''), planSeen = useLastSeen(planBuilt)
-  const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0) !== null
+  const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0)
+  // What waited on a computer that is not in the account any more waits here.
+  const hasLeft = useHasLeft()
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
   // Another computer has the mission: it is only read here.
   const place = active?.id === conversationId ? active?.elsewhere : undefined
   const buildable = useBuildableRepositories(projectId ?? '').length
   return useMemo((): readonly MissionLiveRun[] => {
+    const inPlace = (run: MissionLiveRun): MissionLiveRun => place
+      ? { ...run, ...(run.tone === 'decision' && hasLeft(place.computerId) ? {} : CALM), meta: <><MissionElsewhereMark place={place} />{run.meta}</> } : run
     // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
     if (plan && plan.state !== 'done' && projectId && conversationId) {
-      const run = planRun(t, plan, projectId, conversationId, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen }, !!planBuilt || waitsThere)
-      return [place ? { ...run, ...CALM, meta: <><MissionElsewhereMark place={place} />{run.meta}</> } : run]
+      const asksThere = [planBuilt, waitsThere].some((build) => build && !hasLeft(build.computer.id))
+      return [inPlace(planRun(t, plan, projectId, conversationId, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere))]
     }
     if (!spec || !projectId) return []
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
     const known = standing && standing.record.id === spec.id ? standing : null
     const summary = known?.summary ?? spec.summary
     if (summary.state === 'closed' || summary.state === 'discarded') return []
-    const tasks = known && !built && !place ? personTasks(known) : []
+    const left = !!built && hasLeft(built.computer.id)
+    const tasks = !known || (built && !left) || (place && !hasLeft(place.computerId)) ? [] : left ? abandonedTasks(known) : personTasks(known)
     const building = summary.state === 'building'
-    const watching = summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = built ? 'info' : tasks.length ? 'decision' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
-    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind]
-      : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, known?.standing)
+    // Half built, and nobody goes on with it.
+    const abandoned = left && building && !summaryNeedsPerson(summary)
+    const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
+      : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built) || known?.usage?.turnLive === true || known?.delivering === true)
-    return [{
+    return [inPlace({
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       tone, state, working,
-      headline: <span data-testid="spec-strip-headline">{built && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, known, tasks)}</span>,
+      headline: <span data-testid="spec-strip-headline">{abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
       meta: meta(t, summary, known, buildable) || undefined,
       panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
-      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : summary.state === 'intent' && summary.criteria.total > 0 && !built ? `intent:${spec.id}` : null,
+      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built ? `intent:${spec.id}` : null,
       // Build and Deliver stay one click away while the panel is folded.
       wantsPrimary: summary.state === 'saved' && !built,
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
-      ...(place ? { ...CALM, meta: <><MissionElsewhereMark place={place} />{meta(t, summary, known, buildable)}</> } : {}),
-    }]
-  }, [spec, standing, built, seen, plan, planBuilt, planSeen, waitsThere, projectId, conversationId, streaming, place, buildable, t, tc])
+    })]
+  }, [spec, standing, built, seen, plan, planBuilt, planSeen, waitsThere, hasLeft, projectId, conversationId, streaming, place, buildable, t, tc])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */
@@ -160,7 +170,7 @@ export function useSpecConversationMode(conversationId: string | null, projectId
 const buildsOf = (cloud: CloudView): BuildView[] => cloud.builds
 /**
  * Conversations whose Spec waits for the person here (the mission list's attention dot), in every project whose Specs are known.
- * One that another computer builds waits there, unless that computer is not in the account any more.
+ * One that another computer builds waits there, unless that computer is not in the account any more: then also what it left half built waits here.
  */
 export function useSpecRunAttention(conversations: readonly MissionConversationRef[]): ReadonlyMap<string, ReadonlySet<string>> {
   const version = useSyncExternalStore(specSummariesStore.subscribeAll, specSummariesStore.version), builds = useCloud(buildsOf), hasLeft = useHasLeft()
@@ -171,9 +181,9 @@ export function useSpecRunAttention(conversations: readonly MissionConversationR
     const listed = new Set(conversations.map((conversation) => conversation.id))
     for (const projectId of projects.split('\n').filter(Boolean)) {
       for (const summary of specSummariesStore.read(projectId).values()) {
-        if (!summary.conversationId || !listed.has(summary.conversationId) || !summaryNeedsPerson(summary)) continue
+        if (!summary.conversationId || !listed.has(summary.conversationId) || !abandonedNeedsPerson(summary)) continue
         const there = builtElsewhere({ builds }, projectId, { spec: summary.id })
-        if (!there || hasLeft(there.computer.id)) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
+        if (there ? hasLeft(there.computer.id) : summaryNeedsPerson(summary)) waiting.set(summary.conversationId, new Set([specRunKey(summary.id)]))
       }
     }
     return waiting

@@ -124,6 +124,14 @@ describe('a mission whose computer is not seen any more', () => {
     expect((await goOn()).error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/as soon as it finds out\. It changes/) } })
     expect(cloud.calls).toEqual([])
   })
+  it('is not told that it stops there once that computer is not in the account any more', async () => {
+    seen(null)
+    cloud.view = { ...cloud.view, left: [BEA] }
+    cloud.comes = [{ spec: 12, title: 'Export' }]
+    const { effect } = (await goOn()).error.preview as { effect: string }
+    expect(effect).toMatch(/goes on on this computer\. Tower, which had it, is not one of the person's computers any more: what it had not uploaded will not be here\. Spec #12 .*Export.* comes with it\./)
+    expect(effect).not.toContain('stops')
+  })
 })
 
 describe('what cannot be done from here', () => {

@@ -176,6 +176,39 @@ describe('a Spec another computer builds', () => {
     await waitFor(() => expect(calls.map(({ body }) => (body as { item: object }).item)).toEqual([{ spec: 7 }, { chain: 'K1' }]))
   })
 
+  it('of a computer that left says who was building it and what is asked, with nothing to press but to go on here', async () => {
+    const usage = { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: false, held: 'no' as const }
+    let standing = standingOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'person', reason: 'Not this week.', at: '' }, amendments: [{ id: 'A1', change: 'changed', criterionId: 'C1', before: 'Old words', after: 'New words', reason: 'There is no such button', at: '', by: 'agent', state: 'pending' }] }), { usage })
+    fakeServer(() => standing)
+    const gone = elsewhere({ spec: 7 }); gone.computer.lastSeenAt = null
+    cloudStore.apply(building(gone))
+    render(<SpecPanel projectId="p1" specId={7} />)
+    // Nobody has said that it left: it is asked there.
+    expect(await screen.findByTestId('built-elsewhere-note')).toHaveTextContent('This Spec is being built on Office.')
+    expect(screen.queryByTestId('spec-person-tasks')).toBeNull()
+
+    act(() => cloudStore.apply(cloudView({ builds: [gone], left: ['office'] })))
+    const note = screen.getByTestId('built-elsewhere-note'), tasks = screen.getByTestId('spec-person-tasks')
+    expect(note).toHaveTextContent('Office was building this Spec and is no longer one of your computers. You can read it here; to change it, continue on this computer.')
+    expect(screen.getByTestId('built-elsewhere')).toHaveAttribute('title', 'Was being built on Office')
+    expect(tasks).toHaveTextContent('The agent asks to change C1')
+    expect(tasks).toHaveTextContent('There is no such button')
+    expect(tasks).toHaveTextContent('Not this week.')
+    expect(tasks.querySelector('button')).toBeNull()
+    expect(tasks.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('take-over'))
+    const dialog = await screen.findByTestId('take-over-dialog')
+    expect(dialog).toHaveTextContent('Here it continues from the last thing Office uploaded. What it had not uploaded will not be here.')
+    expect(dialog).not.toHaveTextContent('stops building')
+
+    // Ready to deliver there: its work is not here, so nothing offers to deliver it.
+    standing = standingOf(specRecord({ state: 'building', mode: 'live' }), { usage, gaps: [] })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.queryByTestId('spec-person-tasks')).toBeNull()
+    expect(screen.getByTestId('built-elsewhere-note')).toBeInTheDocument()
+  })
+
   it('a take over that is refused says why, in words', async () => {
     cloudStore.apply(building(elsewhere({ spec: 7 })))
     fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error: 'cloud-offline', detail: 'SERVER WORDS' } } : undefined)
@@ -255,6 +288,19 @@ describe('a chain another computer builds', () => {
     await waitFor(() => expect(answers).toHaveLength(2))
     await act(async () => answers[1]!('working'))
     await waitFor(() => expect(screen.getByTestId('chain-standing')).toHaveTextContent('Working'))
+  })
+
+  it('of a computer that left says that it was building it, and what does not come', async () => {
+    const chain = chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing: 'working' })] }), gone = elsewhere({ chain: 'K1' })
+    fakeChainServer(() => [chain])
+    gone.computer.lastSeenAt = null
+    cloudStore.apply(cloudView({ builds: [gone], left: ['office'] }))
+    render(<ChainCard projectId="p1" chain={chain} onOpenSpec={vi.fn()} />)
+    expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('Office was building the chain K1 and is no longer one of your computers.')
+    fireEvent.click(screen.getByTestId('take-over'))
+    const dialog = await screen.findByTestId('take-over-dialog')
+    expect(dialog).toHaveTextContent('Here the whole chain continues from the last thing Office uploaded. What it had not uploaded will not be here.')
+    expect(dialog).not.toHaveTextContent('stops building')
   })
 
   it('offers only to go on with it here', async () => {

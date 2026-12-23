@@ -1,5 +1,6 @@
 // What waits for the person on a Spec: one row for each thing, with what they can do
-// about it. Nothing here is decided by the agent.
+// about it. Nothing here is decided by the agent. `readOnly`: the computer that was building it is not
+// in the account any more, so what it asked is read here and answered once the Spec is continued here.
 
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +14,7 @@ import { notifyError } from '../../../../lib/notify-error'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { specApi, untilDone } from '../../lib/spec-record-api'
-import { personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
+import { abandonedTasks, personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
@@ -23,15 +24,16 @@ function Task({ state, children, actions, testId }: { state: 'review' | 'blocked
     <li data-testid={testId} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
       <RunStateGlyph state={state} size="sm" className="mt-0.5" />
       <div className="min-w-[12rem] flex-1 text-body text-foreground">{children}</div>
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>}
     </li>
   )
 }
 
-export function SpecPersonTasks({ projectId, standing, conversationId, onChanged, onRelaunch, onStarted }: {
+export function SpecPersonTasks({ projectId, standing, conversationId, readOnly = false, onChanged, onRelaunch, onStarted }: {
   projectId: string
   standing: SpecStanding
   conversationId?: string | null
+  readOnly?: boolean
   onChanged: () => void
   /** Opens the launch dialog to send a stopped Spec out again with other rules. */
   onRelaunch: () => void
@@ -42,7 +44,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, onChanged
   const [elapsed, setElapsed] = useState(0)
   const [confirm, setConfirm] = useState<'findings' | 'discard' | null>(null)
   const { record } = standing
-  const tasks = personTasks(standing)
+  const tasks = readOnly ? abandonedTasks(standing) : personTasks(standing)
   if (!tasks.length) return null
 
   const deliver = (acceptOpenFindings: boolean): void => {
@@ -64,7 +66,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, onChanged
     if (task.kind === 'amendment') {
       const { amendment } = task
       return (
-        <Task key={amendment.id} state="needs-input" testId="spec-task-amendment" actions={<>
+        <Task key={amendment.id} state="needs-input" testId="spec-task-amendment" actions={!readOnly && <>
           <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-amendment-reject" onClick={() => void run(`reject:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, false))}>{t('tasks.amendment.reject')}</Button>
           <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-amendment-accept" onClick={() => void run(`accept:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, true))}>{spinner(`accept:${amendment.id}`)}{t('tasks.amendment.accept')}</Button>
         </>}>
@@ -113,7 +115,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, onChanged
     }
     const words = stopWords(t, task.stop)
     return (
-      <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={<>
+      <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={!readOnly && <>
         <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-stopped-discard" onClick={() => setConfirm('discard')}>{t('tasks.stopped.discard')}</Button>
         <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={onRelaunch}>{t('tasks.stopped.relaunch')}</Button>
         <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>

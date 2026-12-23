@@ -103,6 +103,21 @@ describe('the strip in the mission', () => {
     expect(onContinued).toHaveBeenCalledTimes(1)
   })
 
+  it.each([['', undefined], [' and so does its whole chain (Chain K1 «First steps»)', { id: 'K1', name: 'First steps' }]])('of a computer that left says so, and nothing of what it would stop doing%s', async (_, chain) => {
+    const gone = { computerId: 'tower', name: 'Tower', workingSince: ago(80) }
+    const server = cloud(ago(0), ({ method }) => (method === 'GET' ? { body: { comes: [{ spec: 15, title: 'Slow checkout', ...(chain && { chain }) }] } } : undefined))
+    strip(gone)
+    expect(screen.queryByTestId('mission-elsewhere-note')).toBeNull()
+    server.view = { ...server.view, left: ['tower'] }
+    act(() => cloudStore.apply(server.view))
+    expect(screen.getByTestId('mission-elsewhere-note')).toHaveTextContent(/^Tower is no longer one of your computers\. What it had not uploaded will not be here\.$/)
+    await goOn()
+    const dialog = screen.getByTestId('continue-here-dialog')
+    expect(dialog).toHaveTextContent('Tower is no longer one of your computers. What it had not uploaded will not be here.')
+    expect(screen.getByTestId('continue-here-comes')).toHaveTextContent(chain ? /^Spec #15 «Slow checkout» comes with it, and so does its whole chain \(Chain K1 «First steps»\)\.$/ : /^Spec #15 «Slow checkout» comes with it\.$/)
+    expect(dialog).not.toHaveTextContent(/stops|finds out/)
+  })
+
   it.each([
     ['it was seen a moment ago', ago(2), office, false], ['its agent is working', ago(2), { ...office, workingSince: ago(80) }, true],
     // Nobody can say that it goes on, so what is said is when that computer was last seen.

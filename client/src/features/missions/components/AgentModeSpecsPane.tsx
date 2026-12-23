@@ -53,12 +53,12 @@ const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 
  * The tone a row is outlined in, when its Spec is being built or waits for the person;
  * null for one at rest (its badge already says where it stands). One that another computer builds (`there`) waits for
  * the person there, and is being built for as long as that computer is seen (`useLastSeen`). Once that one is not in the
- * account any more (`left`) it waits here.
+ * account any more (`left`) it waits here, also when it is only half built: nobody goes on with it.
  */
 export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
-  if (there && !(there.left && summary && summaryNeedsPerson(summary))) return state === 'building' && there.seen === null ? specRunState(state) : null
+  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state) : null
   if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
-  return state === 'building' ? specRunState(state) : null
+  return state !== 'building' ? null : there ? 'blocked' : specRunState(state)
 }
 
 function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentConversationId, onOpenMission, onPrefetchMission }: {

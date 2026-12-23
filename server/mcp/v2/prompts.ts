@@ -49,7 +49,7 @@ export const V2_PROMPTS: readonly V2Prompt[] = [
     args: { project: 'Only this project (optional)' },
     render: ({ project }) => user([
       'Walk me through what waits for my word.',
-      `1. specrails_inbox(action:"list", filter:{kind:["amendment","delivery","stopped","chain"]}${projectArg(project)}).`,
+      `1. specrails_inbox(action:"list", filter:{kind:["amendment","delivery","stopped","chain","abandoned"]}${projectArg(project)}).`,
       '2. Take them one at a time and read the Spec with specrails_specs(action:"record", ref): for an amendment, the criterion as it is and as it would read, and why; for a delivery, each criterion with its proof, the verification and the review findings; for a stopped Spec, the rule that stopped it and why.',
       '3. Tell me in a few lines, then the decisions as a menu (label and effect, recommended first).',
       '4. Act only on my word: an amendment with specrails_specs(action:"record", ref, options:{op:"answer", amendment, accept}); a delivery with options:{op:"deliver"}; a stopped Spec stays as it is until I choose how to take it up.',

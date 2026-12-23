@@ -9,7 +9,7 @@ import { notifyError } from '../../../lib/notify-error'
 import { cn } from '../../../lib/utils'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
-import { useSeenPlace } from '../hooks/useLastSeen'
+import { useHasLeft, useSeenPlace } from '../hooks/useLastSeen'
 import { cloudApi, CloudError } from '../lib/cloud-api'
 import { comesWords, elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
 import type { ComesWithMission } from '../lib/types'
@@ -63,11 +63,14 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const gone = goneSince(computer?.lastSeenAt)
   // On its way here, the computer that is named is this one.
   const that = (place.coming ? asked.from : place.name) || t('mission.that')
+  // Not in the account any more: nobody stops there, and what it did not upload does not come.
+  const left = useHasLeft()(place.computerId)
   const said = missionPlaceWords(t, seen)
   const note = place.coming ? [t('mission.comingNote'), draftKept && t('mission.draftKept')].filter(Boolean).join(' ') : [
     lost && t('mission.lost', { computer: that }),
     draftKept && t('mission.draftKept'),
     !lost && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) }),
+    left && t('mission.left', { computer: that }),
   ].filter(Boolean).join(' ')
 
   const refused = (error: CloudError): boolean => {
@@ -116,13 +119,13 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
         {t('elsewhere.confirm')}
       </Button>
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
-        description={[t('mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
+        description={[t(left ? 'mission.left' : 'mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
         confirmLabel={t('elsewhere.confirm')} onConfirm={() => goOn(true)}
         // Gone on with, the focus is of the composer. If not, of the button: it was disabled while it looked what comes, so the dialog did not see it there.
         onCloseAutoFocus={(event) => { event.preventDefault(); if (!continued.current) button.current?.focus() }} testId="continue-here-dialog" confirmTestId="continue-here-confirm">
         {asked.hasChanged && <p role="alert" className="text-foreground" data-testid="continue-here-changed">{t('mission.confirmChanged')}</p>}
         <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
-          {asked.comes.map((one) => <li key={one.spec} className="text-foreground" data-testid="continue-here-comes">{comesWords(t, one, that)}</li>)}
+          {asked.comes.map((one) => <li key={one.spec} className="text-foreground" data-testid="continue-here-comes">{comesWords(t, one, left ? null : that)}</li>)}
           <li>{t('mission.confirmMemory')}</li>
           <li>{t('mission.confirmFiles')}</li>
         </ul>

@@ -56,6 +56,7 @@
       "deliver": "Pronta per la consegna: aspetta il tuo via libera",
       "findings": "Le revisioni sono esaurite con rilievi che bloccano",
       "stopped": "La Spec si è fermata",
+      "abandoned": "Non la costruisce più nessuno: puoi continuare qui",
       "redeliver": "Lavoro dalla consegna in attesa di essere pubblicato"
     }
   },
