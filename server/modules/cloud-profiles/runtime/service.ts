@@ -239,11 +239,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     queued ??= current.then(() => { queued = null; return run() })
     return queued
   }
+  /** Nobody was looking when the next round was planned. */
+  let unhurried = false
   function schedule(ms?: number): void {
     clearTimeout(timer)
     if (!started || stopped || state() === 'out') return
     const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
-    timer = setTimeout(() => { void run() }, ms ?? (isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS))
+    const wait = ms ?? (isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS)
+    timer = setTimeout(() => { void run() }, wait)
+    unhurried = wait === IDLE_INTERVAL_MS
     timer.unref()
   }
   const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
@@ -538,6 +542,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await Promise.race([current, new Promise(resolve => { limit = setTimeout(resolve, STOP_MS) })])
       clearTimeout(limit)
     },
+    /** A window has been opened: whoever looks at it does not wait for the round of when nobody did. */
+    looked(): void { if (unhurried && !current) schedule(SOON_MS) },
     /** Everything up to date, now. */
     sync: async (): Promise<void> => { refreshedAt = null; await run() },
     /** A project was removed from this computer: the cloud and the other computers keep it. */
