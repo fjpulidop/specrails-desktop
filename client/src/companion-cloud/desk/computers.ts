@@ -58,7 +58,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
           const id = holderOf(project, item)
           if (!id) return []
           const said = 'spec' in item ? progressOn(id, readProgress(project.specs.get(item.spec)?.content.progress)) : null, progress = said && isGone(id) ? whatItDid(said) : said
-          return [{ projectId: project.row.id, item, computer: { id, name: called(id), here: false, lastSeenAt: known.get(id)?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
+          return [{ projectId: project.row.id, item, computer: { id, name: nameOf(id), here: false, lastSeenAt: known.get(id)?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
         }
         return [...[...project.specs.keys()].flatMap(spec => build({ spec })), ...[...project.chains.keys()].flatMap(chain => build({ chain }))]
       })

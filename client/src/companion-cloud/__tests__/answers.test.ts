@@ -81,7 +81,7 @@ describe('Specs', () => {
 
   it('of a computer that left can only be read until another one goes on', async () => {
     const { data: { records } } = ok(await all().ask('specs', { action: 'record', project: 'atlas', options: { op: 'summaries' } })) as unknown as { data: { records: Array<{ id: number; hold?: { reason: string } }> } }
-    expect(records.find(({ id }) => id === 4)!.hold!.reason).toBe('Another computer had it and is not one of the person\'s computers any more: it can only be read until one of them continues it.')
+    expect(records.find(({ id }) => id === 4)!.hold!.reason).toBe('The computer that had it is not one of the person\'s any more: it can only be read until one of them continues it.')
   })
 })
 
@@ -179,6 +179,8 @@ describe('every answer', () => {
     expect(await reason('es')).toContain('otro ordenador')
     for (const wrong of ['xx', 7, { a: 1 }]) expect(await reason(wrong)).toBe(ELSEWHERE)
     for (const lang of ['de', 'fr', 'it', 'ja', 'pt', 'zh']) expect(await reason(lang)).not.toBe(ELSEWHERE)
+    // Also what a tool says by itself of a part that is missing: it is said once, and not again as if it had failed.
+    for (const lang of ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'zh']) expect(ok(await ask('insights', { action: 'spend', project: 'atlas', lang })).warnings).toEqual(['partial: only the computers know the spending limits'])
   })
 
   it('names the texts that somebody else wrote', async () => {

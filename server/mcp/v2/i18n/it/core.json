@@ -136,6 +136,8 @@
   "hold.elsewhere.chain": "{{computer}}, un altro computer della persona, sta costruendo tutta la catena {{chain}}: qui si può solo leggere.{{seen}}",
   "hold.elsewhere.left": "L’aveva {{computer}}, che non è più un computer della persona: si può solo leggere finché non la si continua su uno dei suoi.",
   "hold.elsewhere.left_chain": "{{computer}}, che non è più un computer della persona, aveva tutta la catena {{chain}}: si può solo leggere finché non la si continua su uno dei suoi.",
+  "hold.elsewhere.left_nameless": "Il computer che l’aveva non è più un computer della persona: si può solo leggere finché non la si continua su uno dei suoi.",
+  "hold.elsewhere.left_nameless_chain": "Il computer che aveva tutta la catena {{chain}} non è più un computer della persona: si può solo leggere finché non la si continua su uno dei suoi.",
   "offer.spec.take_over": "Continua su questo computer",
   "choice.spec.take_over": "{{computer}} smette di costruirla; ciò che non ha pubblicato resta lì.",
   "offer.chain.take_over": "Continua qui la catena",

@@ -23,6 +23,8 @@ export interface Elsewhere {
   id: string
   /** Its name, as the person gave it. */
   computer: string
+  /** Nobody knows its name any more: its id is there instead, which says nothing to a person. */
+  nameless?: true
   /** What it holds is this whole chain. */
   chain?: string
   lastSeenAt: string | null
@@ -103,7 +105,7 @@ export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): Clo
     const specs = new Map<number, Elsewhere>(), held = new Map<string, Elsewhere>()
     for (const { projectId: at, item, computer, progress } of cloud.builds) {
       if (at !== projectId || computer.here) continue
-      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(cloud.left.includes(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
+      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), ...(computer.name ? {} : { nameless: true as const }), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(cloud.left.includes(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
       if ('chain' in item) held.set(item.chain, { ...there, chain: item.chain })
       else specs.set(item.spec, there)
     }
@@ -135,8 +137,8 @@ export const profileField = (profile: string | null): { profile?: string } => pr
 export const cloudPointers = (cloud: CloudProject, ...paths: string[]): string[] => cloud.profile ? ['/data/profile', ...paths] : []
 
 /** Which words say that another computer has it: that it builds it, or that it had it and is not one of the person's any more. */
-export const holdKey = ({ chain, left }: Pick<Elsewhere, 'chain' | 'left'>): string =>
-  left ? chain ? 'core.hold.elsewhere.left_chain' : 'core.hold.elsewhere.left' : chain ? 'core.hold.elsewhere.chain' : 'core.hold.elsewhere'
+export const holdKey = ({ chain, left, nameless }: Pick<Elsewhere, 'chain' | 'left' | 'nameless'>): string =>
+  left ? `core.hold.elsewhere.left${nameless ? '_nameless' : ''}${chain ? '_chain' : ''}` : chain ? 'core.hold.elsewhere.chain' : 'core.hold.elsewhere'
 /** The words of the hold of what another computer has. */
 export const holdParams = (there: Elsewhere): { computer: string; chain: string; seen: string } => ({ computer: there.computer, chain: there.chain ?? '', seen: there.gone ?? '' })
 

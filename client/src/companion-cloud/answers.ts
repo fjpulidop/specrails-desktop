@@ -8,7 +8,7 @@
  */
 import '../server-in-page/node-globals'
 import type { V2ToolDef } from '../../../server/mcp/v2/core/registry'
-import { SUPPORTED_LANGS } from '../../../server/mcp/v2/core/lang'
+import { SUPPORTED_LANGS, translator, type Lang } from '../../../server/mcp/v2/core/lang'
 import { inboxTool } from '../../../server/mcp/v2/tools/inbox'
 import { insightsTool } from '../../../server/mcp/v2/tools/insights'
 import { missionsTool } from '../../../server/mcp/v2/tools/missions'
@@ -106,10 +106,10 @@ export function createAnswers({ desk, language, acts = {}, missing = () => [] }:
     const { value, unknown, partial } = await desk.during((desktopPort, desktopDb) => call(tool, args, { desktopPort, desktopDb }))
     const apart = unknown.map(path => APART.find(([pattern]) => pattern.test(path))?.[1])
     if (apart.includes(undefined)) return notAvailable(`${tool}(${action})`)
-    const envelope = value.structuredContent as Args, said = Array.isArray(envelope.warnings) ? envelope.warnings as unknown[] : []
+    const envelope = value.structuredContent as Args, said = Array.isArray(envelope.warnings) ? envelope.warnings as unknown[] : [], failed = translator(args.lang as Lang)('insights.warning.partial', { source: '' }).trim()
     const warnings = [
       // The tool says in its own words that something did not answer: here it is known what, and why.
-      ...said.filter(warning => !(unknown.length && typeof warning === 'string' && /\b501\b|unavailable/.test(warning))),
+      ...said.filter(warning => !(unknown.length && typeof warning === 'string' && (/\b501\b|unavailable/.test(warning) || warning.endsWith(failed)))),
       ...[...new Set(apart), ...(ONLY_THERE[`${tool} ${action}`] ? [ONLY_THERE[`${tool} ${action}`]] : [])].map(what => `partial: only the computers know ${what}`),
       ...[...partial, ...missing()].map(what => `partial: ${what}`),
     ]

@@ -136,6 +136,8 @@
   "hold.elsewhere.chain": "{{computer}}, ein anderer Computer der Person, baut die ganze Kette {{chain}}: Hier ist sie nur lesbar.{{seen}}",
   "hold.elsewhere.left": "{{computer}} hatte es und ist kein Computer der Person mehr: Es ist nur lesbar, bis es auf einem ihrer Computer fortgesetzt wird.",
   "hold.elsewhere.left_chain": "{{computer}} hatte die ganze Kette {{chain}} und ist kein Computer der Person mehr: Sie ist nur lesbar, bis sie auf einem ihrer Computer fortgesetzt wird.",
+  "hold.elsewhere.left_nameless": "Der Computer, der es hatte, ist kein Computer der Person mehr: Es ist nur lesbar, bis es auf einem ihrer Computer fortgesetzt wird.",
+  "hold.elsewhere.left_nameless_chain": "Der Computer, der die ganze Kette {{chain}} hatte, ist kein Computer der Person mehr: Sie ist nur lesbar, bis sie auf einem ihrer Computer fortgesetzt wird.",
   "offer.spec.take_over": "Auf diesem Computer fortsetzen",
   "choice.spec.take_over": "{{computer}} hört auf zu bauen; nicht Veröffentlichtes bleibt dort.",
   "offer.chain.take_over": "Kette hier fortsetzen",
