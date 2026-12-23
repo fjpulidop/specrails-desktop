@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1503 source/build files. Nearby tests are linked where names
+Includes 1504 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1550,6 +1550,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [contract.ts](../../server/modules/cloud-profiles/domain/contract.ts)
 - [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts)
+- [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
 
 ## server/modules/cloud-profiles/runtime

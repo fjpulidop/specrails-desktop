@@ -137,6 +137,45 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Office.')
   })
 
+  it('asks again for the whole chain when it comes with one that was not known here, and only then takes it', async () => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    const comes = [{ spec: 7, title: 'Export', chain: { id: 'K1', name: 'First steps' } }]
+    const { calls } = fakeServer(() => standingOf(specRecord()), (call) => !call.path.endsWith('/cloud/takeover') ? undefined
+      : 'spec' in (call.body as { item: object }).item ? { status: 409, body: { error: 'more_comes', details: ['Tower'], comes } } : { body: { cloud: building() } })
+    render(<SpecPanel projectId="p1" specId={7} />)
+    fireEvent.click(await screen.findByTestId('take-over'))
+    const dialog = await screen.findByTestId('take-over-dialog')
+    expect(dialog).toHaveTextContent('Office stops building it as soon as it finds out.')
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(screen.getByTestId('take-over-confirm'))
+    // It is the same question, that now says all that comes and from whom.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Spec #7 «Export» is part of a chain (Chain K1 «First steps»), and all of it comes.')
+    expect(dialog).toHaveTextContent('Tower stops building the whole chain as soon as it finds out.')
+    expect(notifyError).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByTestId('take-over-confirm')).toHaveFocus())
+    fireEvent.click(screen.getByTestId('take-over-confirm'))
+    expect(await screen.findByTestId('spec-panel-build')).toBeInTheDocument()
+    expect(calls.map(({ body }) => (body as { item: object }).item)).toEqual([{ spec: 7 }, { chain: 'K1' }])
+  })
+
+  it('takes what the question said, also when more is known of it while it is read', async () => {
+    const chains = [chainOf({ state: 'draft', members: [member(7, 'building'), member(12, 'saved')] })]
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    const { calls } = fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error: 'cloud-offline' } } : undefined)
+    render(<SpecPanel projectId="p1" specId={7} />)
+    fireEvent.click(await screen.findByTestId('take-over'))
+    act(() => cloudStore.apply(building(elsewhere({ spec: 7 }), elsewhere({ chain: 'K1' }))))
+    await waitFor(() => expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Office.'))
+    expect(screen.getByTestId('take-over-dialog')).toHaveTextContent('Office stops building it as soon as it finds out.')
+    fireEvent.click(screen.getByTestId('take-over-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('take-over-dialog')).toBeNull())
+    // Asked now, it is about the chain from the start, although nobody has launched it.
+    fireEvent.click(screen.getByTestId('take-over'))
+    expect(await screen.findByTestId('take-over-dialog')).toHaveTextContent('Office stops building the whole chain')
+    fireEvent.click(screen.getByTestId('take-over-confirm'))
+    await waitFor(() => expect(calls.map(({ body }) => (body as { item: object }).item)).toEqual([{ spec: 7 }, { chain: 'K1' }]))
+  })
+
   it('a take over that is refused says why, in words', async () => {
     cloudStore.apply(building(elsewhere({ spec: 7 })))
     fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error: 'cloud-offline', detail: 'SERVER WORDS' } } : undefined)

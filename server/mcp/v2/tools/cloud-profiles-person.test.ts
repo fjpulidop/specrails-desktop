@@ -8,6 +8,7 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { setDesktopSetting } from '../../../desktop-db'
 import { createDesktopRouter } from '../../../desktop-router'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
+import { MoreComes } from '../../../modules/cloud-profiles/runtime/refusal'
 import type { CloudErrorCode, CloudNotice, CloudView, DocumentKind, SyncProblem, SyncState, UntrustedView } from '../../../modules/cloud-profiles/domain/contract'
 import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-ownership'
 import { phoneSession } from '../../phone-session'
@@ -133,6 +134,35 @@ describe('what only the person may do', () => {
       expect(phone.asked).toEqual([])
       expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
     } finally { await phone.client.close() }
+  })
+
+  describe('one Spec of a chain that nobody here knew was being built there', () => {
+    const take = { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } }
+    beforeEach(() => {
+      cloud.view = onTower()
+      cloud.refuse = new MoreComes([{ spec: 7, title: 'Export', chain: { id: 'K1', name: 'First steps' } }], 'Tower')
+      desktop.on('GET', '/projects/p1/spec-chains', { chains: [{ id: 'K1', state: 'draft', members: [{ id: 7 }, { id: 8 }] }] })
+    })
+    it('is not taken on the yes to that one: the person is asked in a dialog about the whole chain, with no token', async () => {
+      form.replies = ['yes', 'yes']
+      const first = await ask(form.client, { op: 'take_over' }, { ref: 'spec:shop-api/7' })
+      expect(form.asked[0]).toContain('Continues Spec #7 on this computer.')
+      expect(first.error).toMatchObject({ code: 'stale', message: expect.stringContaining('Make the same call again'), preview: { effect: expect.stringContaining('Continues Chain K1') } })
+      expect(JSON.stringify(first)).not.toMatch(/confirmToken|"resend"/)
+      expect((await ask(form.client, { op: 'take_over' }, { ref: 'spec:shop-api/7' })).ok).toBe(true)
+      expect(form.asked[1]).toContain('Continues Chain K1 on this computer.')
+      expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }], ['takeOver', 'p1', { chain: 'K1' }]])
+    })
+    it('the phone is asked again in its own sheet', async () => {
+      const phone = await connectFormClient(h, phoneSession('d1'))
+      try {
+        const asked = (await call(phone.client, 'specrails_projects', take)).envelope
+        const again = (await call(phone.client, 'specrails_projects', { ...take, confirm: asked.error.confirmToken })).envelope
+        expect(again.error).toMatchObject({ code: 'stale', confirmToken: expect.any(String), preview: { effect: expect.stringContaining('Continues Chain K1') } })
+        expect((await call(phone.client, 'specrails_projects', { ...take, confirm: again.error.confirmToken })).envelope.ok).toBe(true)
+        expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }], ['takeOver', 'p1', { chain: 'K1' }]])
+      } finally { await phone.client.close() }
+    })
   })
 
   it('choosing the offer in the inbox is not the yes', async () => {
@@ -281,7 +311,8 @@ describe('a yes does not outlive what it was given for', () => {
 
 describe('no dead end', () => {
   /** Every code of the cloud: with the words that say what to do, or `true` when the answer carries the next call. */
-  const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere'>, string | true> = {
+  // That more comes with a mission is asked again: missions-elsewhere.test.ts.
+  const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
     profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true, opening: true,
     disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'on the other computer', clone_failed: 'open it from its folder', folder: 'Name another one', numbers_taken: 'Finish or close them',

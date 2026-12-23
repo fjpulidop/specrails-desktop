@@ -1,5 +1,5 @@
 /** A project named Atlas and the computers that have it, for the tests of the engine and of the service. */
-import type { Json, JsonObject, LocalName } from '../domain/contract'
+import type { Json, JsonObject, LocalName, ToldToCome } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from './computers'
 import type { FakeCloud } from './fake-cloud'
@@ -57,3 +57,7 @@ export async function another(name: string, server: FakeCloud, approver: TestCom
   await settle(computer)
   return { computer, projectId, project: computer.projects.get(projectId)! }
 }
+/** What this computer would tell the person that comes with a mission, as they say it back with their yes. */
+export const told = (computer: TestComputer, mission: string): ToldToCome[] => computer.cloud.comesWithMission(mission).map(({ spec, chain }) => ({ spec, ...(chain && { chain: chain.id }) }))
+/** The person goes on with it here, having read what comes with it. */
+export const goOn = (computer: TestComputer, mission: string): Promise<void> => computer.cloud.continueMission(mission, told(computer, mission))

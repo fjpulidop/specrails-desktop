@@ -1,3 +1,4 @@
+import { MoreComes } from '../../../../modules/cloud-profiles/runtime/refusal'
 import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
 import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, OpeningPlan } from '../../../../modules/cloud-profiles/domain/contract'
 import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
@@ -57,7 +58,15 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     if (name === 'open' && (args[1] as { destination?: string }).destination && stub.cloning) await stub.cloning
     const refused = stub.refuse
     stub.refuse = null
-    if (refused) throw refused
+    if (refused) {
+      // It was brought up to date before it refused: from now on what comes is known, and who has that chain.
+      if (refused instanceof MoreComes) {
+        stub.comes = [...refused.comes]
+        const { builds } = stub.view, chains = refused.comes.flatMap(({ spec, chain }) => builds.filter(({ item }) => chain && 'spec' in item && item.spec === spec).map((build) => ({ ...build, item: { chain: chain!.id } })))
+        stub.view = { ...stub.view, builds: [...builds, ...chains] }
+      }
+      throw refused
+    }
     stub.then?.(name)
     return answer
   }

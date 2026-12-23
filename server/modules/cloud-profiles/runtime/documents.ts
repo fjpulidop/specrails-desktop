@@ -8,6 +8,7 @@
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import { PREFERENCES_NAME, documentName, parseDocumentName, prefixesOf, type CloudNotice, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeResult, type MissionDocument, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { asIfNotLeft, leftAlone } from '../domain/left-alone'
 import { chainsWithoutRepeats, mergeDocument, sameContent, takeTheirs } from '../domain/merge'
 import type { CloudKeys, ProjectFiles } from '../ports'
 import type { CloudStore, StoredDocument, StoredProject, Writes } from './store'
@@ -224,7 +225,7 @@ export function createDocuments(deps: DocumentsDeps) {
       : apart && item && alike !== null && !diverged && deps.isHere(project.profileId, document.recordId) ? { content: alike, conflicts: [] }
       // What is being built here goes on here, unless somebody else has it.
       : apart && item && alike !== null && !elsewhere && underWay(source, project).some(one => one.here && one.local === local) ? takeMine(kind, alike, content)
-        : apart ? takeTheirs(kind, content, alike, content)
+        : apart ? takeTheirs(kind, content, asIfNotLeft(kind, alike, content), content)
           : (elsewhere ? takeTheirs : mergeDocument)(kind, ground, alike, content)
     if (merged.conflicts.length) store.saveConflicts(project.projectId, local, merged.conflicts, at())
     if (merged.replaced) deps.notice({ code: 'settings', at: at(), projectId: project.projectId, kind, names: merged.replaced })
@@ -352,16 +353,19 @@ export function createDocuments(deps: DocumentsDeps) {
   }
   /**
    * From here on it is a local project. A round that was cut may have brought only one of the two chains that a Spec moved
-   * between. And a chain that this computer was not moving waits here for the person: two would start its next Spec.
+   * between. And what this computer was not building waits here for the person (`leftAlone`): two would start the next Spec of
+   * a chain, and a Spec would be being built by nobody, which this computer would say of itself once this copy is shared again.
    */
   function letGo(project: StoredProject): void {
     const { projectId, profileId } = project
     if (projectId) within({ ...project, projectId }, source => {
       oneChainEach(source, { ...project, projectId }, true)
       for (const { local, here } of underWay(source, project)) {
-        const id = local.startsWith('chain/') ? store.recordOf(profileId, documentName(project.id, local))?.recordId : undefined, holder = id && (deps.elsewhere(profileId, id) ?? store.claim(profileId, id)?.takenFrom)
-        const content = id && !deps.isHere(profileId, id) && (holder || !here) ? source.readOne(local, known(project)) as JsonObject | undefined : undefined, computer = holder && deps.computerName(holder)
-        if (content?.state === 'running') source.write(local, { ...content, state: 'held', heldReason: `${computer ? `${computer} was building it` : 'It was not being built here'} when this project went on only on this computer. Launch it to build it here.` })
+        const { kind } = parseDocumentName(documentName(project.id, local))!, id = store.recordOf(profileId, documentName(project.id, local))?.recordId, holder = id && (deps.elsewhere(profileId, id) ?? store.claim(profileId, id)?.takenFrom)
+        // A Spec with its checkout here is really being built here, whoever has its turn.
+        if (!id || deps.isHere(profileId, id) || (here && !(kind === 'chain' && holder))) continue
+        const content = source.readOne(local, known(project)), waiting = content && leftAlone(kind, content, holder ? deps.computerName(holder) : '', at())
+        if (waiting) source.write(local, waiting)
       }
     })
   }

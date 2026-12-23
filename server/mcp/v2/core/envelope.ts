@@ -143,6 +143,9 @@ export class V2ToolError extends Error {
   }
 }
 
+/** Only doing it told that the preview did not say it all, and nothing was done: the registry asks with the preview as it is now: with a token, or in the person's own dialog (`ownYes`). */
+export class PreviewOutdated extends V2ToolError { constructor() { super('stale', 'Something changed since the preview.') } }
+
 /** Any thrown value → a v2 failure. v1 errors (McpToolError, McpApiError) keep their mapping. */
 export function failure(err: unknown, label: string, summary?: string): V2Failure {
   if (err instanceof V2ToolError) {

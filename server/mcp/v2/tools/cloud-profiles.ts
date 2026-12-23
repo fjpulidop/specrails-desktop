@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
-import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView } from '../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView, ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
 import type { ProjectRow } from '../../../desktop-db'
 import { canClone } from '../../../util/github-url'
 import type { McpTier } from '../../mcp-tiers'
@@ -15,7 +15,7 @@ import { readChoicesInClient, type Choice, type ChoicePoint } from '../core/choi
 import { cloudFrom, cloudName, goneSince, inLine, minute, progressLine, strangerName, type Elsewhere } from '../core/cloud'
 import { bindingArgs } from '../core/confirm'
 import type { ConfirmClass } from '../core/decision-state'
-import { V2ToolError, result } from '../core/envelope'
+import { PreviewOutdated, V2ToolError, result } from '../core/envelope'
 import { hasMessage } from '../core/lang'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2ActionDef, V2CallContext } from '../core/registry'
@@ -88,7 +88,7 @@ function begin(ctx: V2CallContext, args: Args): string {
 // ── The app's routes, and their refusals in words ───────────────────────────
 
 /** What comes next after each refusal; nothing where its own sentence says it. */
-const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere'>, NextCall[]> = {
+const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, NextCall[]> = {
   disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [],
   signed_out: [nextCall('Gives the address the person signs in at.', { op: 'sign_in' })],
   not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })],
@@ -112,7 +112,7 @@ const CODES: Partial<Record<CloudErrorCode, ConstructorParameters<typeof V2ToolE
 }
 /** One that the cloud's server says ("internal"): for whoever looks into it, never in a sentence for the person. */
 const CODE = /^[a-z]+(_[a-z]+)*$/
-/** A refusal about which computer builds a Spec or has a mission passes through: the registry words those for every action (core/ownership-refusals.ts). */
+/** That more comes with a mission is asked again (`continueHere`). A refusal about which computer builds a Spec or has a mission passes through: the registry words those for every action (core/ownership-refusals.ts). */
 function refusal(ctx: V2CallContext, error: unknown): unknown {
   if (!(error instanceof McpApiError)) return error
   const { error: code, detail } = asRecord(error.data)
@@ -234,6 +234,15 @@ async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMissio
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
   return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null }
+}
+
+/** What this call told the person that comes with a mission: `ctx.v2` is made for each one. */
+const toldOf = new WeakMap<object, ToldToCome[]>()
+/** Nothing comes to this computer that the preview did not name: when there is more, nothing is taken and the person is asked with it. */
+async function bringHere(ctx: V2CallContext, route: string, body: Row): Promise<void> {
+  try { await send(ctx, 'POST', route, body) } catch (error) {
+    throw error instanceof McpApiError && asRecord(error.data).error === 'more_comes' ? new PreviewOutdated() : error
+  }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -552,6 +561,7 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   if (op === 'continue_mission') {
     const { id, ref, title, there, computer, lastSeenAt } = await missionNamed(ctx, args), since = there?.workingSince
     const comes = there && !there.coming ? (await send(ctx, 'GET', `/missions/${enc(id)}/continue`)).comes as ComesWithMission[] : []
+    toldOf.set(ctx.v2, comes.map(({ spec, chain }) => ({ spec, ...(chain && { chain: chain.id }) })))
     const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
     // Of one that is not seen nobody knows whether its agent still works: it is asked all the same, with when it was last seen.
     const working = [there?.gone ? goneSince(ctx, lastSeenAt).gone ?? '' : since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
@@ -645,13 +655,13 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
   }
   if (op === 'take_over') {
     const { ref, row, there, item, words } = await takenThere(ctx, args)
-    await send(ctx, 'POST', '/takeover', { projectId: row.id, item })
+    await bringHere(ctx, '/takeover', { projectId: row.id, item })
     const fresh = ref.startsWith('spec:') ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
     return result({ taken: ref, from: there.computer }, { summary: t('cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
   }
   if (op === 'continue_mission') {
     const { id, ref, title, there, computer } = await missionNamed(ctx, args)
-    if (there) await send(ctx, 'POST', `/missions/${enc(id)}/continue`)
+    if (there) await bringHere(ctx, `/missions/${enc(id)}/continue`, { told: toldOf.get(ctx.v2) ?? [] })
     return done(there ? 'continue_mission' : 'mission_here', { mission: title, computer }, { mission: ref, ...(there && !there.coming ? { from: computer } : {}) }, { refs: { mission: ref }, untrusted: ['/data/from'] })
   }
   const cloud = await signedIn(ctx)

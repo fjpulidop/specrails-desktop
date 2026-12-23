@@ -315,13 +315,15 @@ export type CloudNotice = { at: string; projectId: string } & (
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
 
-/** A Spec that another computer is building in one of its missions: it comes to the computer that continues the mission. */
+/** A Spec that another computer is building in one of its missions: it comes to the computer that continues the mission. Also how a take-over of a Spec says that its chain comes. */
 export interface ComesWithMission {
   spec: number
   title: string
   /** It comes with its whole chain. Of a chain with several Specs in the mission, only the one in hand is said. */
   chain?: { id: string; name: string }
 }
+/** Of what comes with a mission, what the person was told before they said yes. `chain`: that all of it comes. */
+export interface ToldToCome { spec: number; chain?: string }
 
 // ── What clients can ask ───────────────────────────────────────────────────────────────────
 
@@ -353,9 +355,9 @@ export interface ComesWithMission {
  * | `POST /projects/:id/leave` | | here it goes on as a local project; the cloud and the other computers keep it |
  * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
  * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |
- * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can |
+ * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more. The missions of its Specs come too, when they can. For a Spec that comes with its whole chain, nothing is taken: `more_comes`, with `{ comes: ComesWithMission[] }` beside the refusal; then `{ chain }` is what is asked for |
  * | `GET /missions/:id/continue` | | `{ comes: ComesWithMission[] }`: what that would bring besides the mission, as this computer knows it, for the person to know first |
- * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here |
+ * | `POST /missions/:id/continue` | `{ told?: ToldToCome[] }` | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here. With something else in it than what the person was told, nothing is taken: `more_comes`, with `{ comes: ComesWithMission[] }` beside the refusal, and the computer that has it in `details` |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned, when there is no doubt that it is that one |
  * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |
  * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
@@ -388,3 +390,5 @@ export type CloudErrorCode =
   | 'cannot_choose'
   /** Another computer has just gone on with the mission: its name goes in `details`, when it is known. */
   | 'mission-elsewhere'
+  /** Something comes with the mission that the person was not told of: they are asked again. The refusal carries `comes`. */
+  | 'more_comes'

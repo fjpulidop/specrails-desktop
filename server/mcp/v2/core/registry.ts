@@ -15,7 +15,7 @@ import { shortHash } from './canonical'
 import { askPerson, bindingArgs, carriesSecret, confirmationLedger, conversationConfirmationKey, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
 import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
-import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
+import { PreviewOutdated, V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
 import { resolveNamedRef } from './named-refs'
 import { explainOwnership } from './ownership-refusals'
 import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
@@ -480,6 +480,14 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         // The exact call that confirms: the same arguments (no dryRun) plus the token.
         // Never echoed when the arguments carry a write-only value (a secret stays out of the transcript).
         const resend = (confirmToken: string) => carriesSecret(args) ? undefined : { tool: def.name, args: { ...Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'dryRun' && key !== 'confirm')), confirm: confirmToken } }
+        const outdated = (now: Preview): CallToolResult => {
+          const fresh = ledger.issue(binding(now.version))
+          return reply(failure(new V2ToolError('stale', t('core.confirm.stale'), { preview: now, confirmToken: fresh, resend: resend(fresh), reason: 'stale' }), label, `${label}: ${now.effect}`))
+        }
+        // Of what only the person's own dialog can confirm, a token is never given: the same call asks them again.
+        const ownOutdated = (now: Preview): CallToolResult => reply(failure(new V2ToolError('stale', t('core.confirm.own_stale'), { preview: now, reason: 'stale' }), label, `${label}: ${now.effect}`))
+        const required = (preview: Preview, confirmToken: string, declined = false): CallToolResult =>
+          reply(failure(new V2ToolError('confirmation_required', t(declined ? 'core.confirm.declined' : 'core.confirm.required'), { preview, confirmToken, resend: resend(confirmToken), ...(declined ? { reason: 'declined' } : {}) }), label, `${label}: ${preview.effect}`))
         const costOf = (preview: Preview) => ({ highUsd: preview.cost ? preview.cost.forecastUsd?.[1] ?? null : undefined, runs: preview.cost?.runs })
 
         if (args.dryRun === true) {
@@ -522,7 +530,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
             const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
             if (asked !== 'accept') return reply(failure(new V2ToolError('unauthorized', t('core.confirm.own_yes', { where: own }), { preview, reason: asked === 'decline' ? 'declined' : 'not_asked' }), label, `${label}: ${preview.effect}`))
             const now = await buildPreview()
-            if (now.version !== preview.version) return reply(failure(new V2ToolError('stale', t('core.confirm.own_stale'), { preview: now, reason: 'stale' }), label, `${label}: ${now.effect}`))
+            if (now.version !== preview.version) return ownOutdated(now)
             confirmedInClient = true
           } else if (needed) {
             const confirmToken = ledger.issue(binding(preview.version))
@@ -532,15 +540,9 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
               if (asked === 'accept') {
                 // The dialog may stay open for minutes: the yes holds only for the state the person saw.
                 const now = await buildPreview()
-                if (now.version !== preview.version) {
-                  const fresh = ledger.issue(binding(now.version))
-                  return reply(failure(new V2ToolError('stale', t('core.confirm.stale'), { preview: now, confirmToken: fresh, resend: resend(fresh), reason: 'stale' }), label, `${label}: ${now.effect}`))
-                }
+                if (now.version !== preview.version) return outdated(now)
                 confirmedInClient = true
-              } else {
-                const declined = asked === 'decline'
-                return reply(failure(new V2ToolError('confirmation_required', t(declined ? 'core.confirm.declined' : 'core.confirm.required'), { preview, confirmToken, resend: resend(confirmToken), ...(declined ? { reason: 'declined' } : {}) }), label, `${label}: ${preview.effect}`))
-              }
+              } else return required(preview, confirmToken, asked === 'decline')
             } else {
               const verdict = ledger.verify(args.confirm, binding(preview.version))
               if (!verdict.ok) {
@@ -575,7 +577,11 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         } catch (err) {
           stopBeat()
           if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } })
-          throw err
+          if (!(err instanceof PreviewOutdated)) throw err
+          // Without a yes to void, because there was nothing to ask, it is asked for the first time.
+          const now = await buildPreview()
+          if (own !== null) return ownOutdated(now)
+          return confirmedInClient || present(args.confirm) ? outdated(now) : required(now, ledger.issue(binding(now.version)))
         }
         stopBeat()
         if (journaled) {

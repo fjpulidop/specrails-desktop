@@ -7,8 +7,8 @@ import { cloudStore } from './cloud-store'
 import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, OpeningPlan } from './types'
 
 export class CloudError extends Error {
-  /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). */
-  constructor(readonly code: CloudErrorCode | 'unreachable', readonly detail = '', readonly details: readonly string[] = []) { super(detail || code); this.name = 'CloudError' }
+  /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). `comes`: what would come with that mission, when the person was not told of all of it. */
+  constructor(readonly code: CloudErrorCode | 'unreachable', readonly detail = '', readonly details: readonly string[] = [], readonly comes: readonly ComesWithMission[] | null = null) { super(detail || code); this.name = 'CloudError' }
 }
 
 async function ask<Answer extends object = object>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: object = {}): Promise<Answer> {
@@ -17,8 +17,8 @@ async function ask<Answer extends object = object>(method: 'GET' | 'POST' | 'PUT
     cloudStore.apply(answer.cloud)
     return answer
   } catch (error) {
-    const said = error instanceof ApiResponseError ? error.body as { error?: unknown; detail?: unknown; details?: unknown } | null | undefined : null
-    if (typeof said?.error === 'string') throw new CloudError(said.error as CloudErrorCode, typeof said.detail === 'string' ? said.detail : '', Array.isArray(said.details) ? said.details.map(String) : [])
+    const said = error instanceof ApiResponseError ? error.body as { error?: unknown; detail?: unknown; details?: unknown; comes?: ComesWithMission[] } | null | undefined : null
+    if (typeof said?.error === 'string') throw new CloudError(said.error as CloudErrorCode, typeof said.detail === 'string' ? said.detail : '', Array.isArray(said.details) ? said.details.map(String) : [], said.comes)
     throw new CloudError('unreachable', error instanceof Error ? error.message : String(error))
   }
 }
@@ -59,6 +59,6 @@ export const cloudApi = {
   takeOver: (projectId: string, item: Buildable) => ask('POST', '/takeover', { projectId, item }),
   /** What going on with it would bring besides it. Nothing is done, and it needs no connection. */
   comesWithMission: (id: string) => ask<{ comes: ComesWithMission[] }>('GET', `/missions/${at(id)}/continue`),
-  /** This computer goes on with a mission that another one has, and with what it builds. */
-  continueMission: (id: string) => ask('POST', `/missions/${at(id)}/continue`),
+  /** This computer goes on with a mission that another one has, and with what it builds. `told`: what the person was told that comes; with more than that it is refused, and the refusal says what (`comes`). */
+  continueMission: (id: string, told: readonly ComesWithMission[]) => ask('POST', `/missions/${at(id)}/continue`, { told: told.map(({ spec, chain }) => ({ spec, chain: chain?.id })) }),
 }

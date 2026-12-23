@@ -181,6 +181,20 @@ describe('/api/cloud', () => {
     await mac.call('post', '/sync'); await pc.call('post', '/sync')
     server.offline = true
     expect(await asked()).toMatchObject({ status: 200, body: { comes: [{ spec: 1, title: 'Checkout' }] } })
+    // Who does not say what the person was told, as a window from before, told them nothing.
+    server.offline = false
+    const goOn = (body?: object) => pc.call('post', `/missions/${mission}/continue`, body)
+    expect(await goOn()).toMatchObject({ status: 409, body: { error: 'more_comes', details: ['Mac'], comes: [{ spec: 1, title: 'Checkout' }] } })
+    for (const told of ['1', [1], [{ spec: '1' }], [{ spec: 1, chain: 'one' }]]) expect(await goOn({ told })).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect(mac.computer.lost).toEqual([])
+    expect(await goOn({ told: [{ spec: 1 }] })).toMatchObject({ status: 200, body: { cloud: { session: 'in' } } })
+    expect(pc.computer.missionNews).toEqual([`taken ${mission}`])
+    // A Spec alone, when all its chain comes with it: the same refusal, until the chain is asked for.
+    onMac.set('spec/2', atlas.spec(2, 'Cart')); onMac.set('chain/K1', atlas.chain('K1', 'First steps', [2]))
+    await mac.call('post', '/sync'); await mac.computer.cloud.ownership('atlas').claim({ spec: 2 }); atlas.build(onMac, 2); await mac.call('post', '/sync')
+    const take = (item: object) => pc.call('post', '/takeover', { projectId: 'PC-atlas', item })
+    expect(await take({ spec: 2 })).toMatchObject({ status: 409, body: { error: 'more_comes', details: ['Mac'], comes: [{ spec: 2, title: 'Cart', chain: { id: 'K1', name: 'First steps' } }] } })
+    expect(await take({ chain: 'K1' })).toMatchObject({ status: 200, body: { cloud: { session: 'in' } } })
   })
   it('keeps as a notice the failure of a clone that nobody waits for any more, and only then', async () => {
     const mac = app('Mac'), pc = app('PC')

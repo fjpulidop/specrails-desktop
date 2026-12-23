@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindMissionHomes } from '../../agents/runtime/mission-home'
 import { GONE_AFTER_MS, type JsonObject } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
-import { another, build, chain, code, settle } from '../__fixtures__/atlas'
+import { another, build, chain, code, goOn, settle, told } from '../__fixtures__/atlas'
 import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import type { ProjectMissions } from '../__fixtures__/missions'
@@ -122,7 +122,7 @@ describe('which computer has a mission', () => {
       await settle(pc, mac)
       expect(server.requests.filter(isWrite)).toEqual([])
       // Asked again it does come, with what is built in it.
-      await pc.cloud.continueMission(M)
+      await goOn(pc, M)
       expect([there.homeOf(M), pc.cloud.ownership(pcProject).builds({ spec: 15 })]).toEqual([null, true])
     }
   })
@@ -147,7 +147,7 @@ describe('a mission and the Spec it builds', () => {
   it('come together when the person continues the mission', async () => {
     const all = await shared(), { mac, pc, here, there, onPc, pcProject } = all
     await building(all)
-    await pc.cloud.continueMission(M)
+    await goOn(pc, M)
     expect([there.homeOf(M), pc.cloud.ownership(pcProject).builds({ spec: 15 }), onPc.spec(15).record.state]).toEqual([null, true, 'stopped'])
     await settle(mac, pc)
     expect([here.homeOf(M), mac.lost, mac.missionNews]).toEqual(['PC', [{ projectId: 'atlas', item: { spec: 15 }, computer: 'PC' }], [`lost ${M}`]])
@@ -159,7 +159,7 @@ describe('a mission and the Spec it builds', () => {
     await mac.cloud.ownership('atlas').claim({ chain: 'K1' })
     onMac.set('chain/K1', { ...onMac.documents.get('chain/K1') as JsonObject, state: 'running' })
     await building(all, 16)
-    await pc.cloud.takeOver(pcProject, { spec: 16 })
+    await pc.cloud.takeOver(pcProject, { chain: 'K1' })
     expect([there.homeOf(M), there.homeOf(N)]).toEqual([null, null])
   })
   it('take the Spec and leave the mission when it cannot come, or when it builds something else there', async () => {
@@ -180,7 +180,7 @@ describe('a mission and the Spec it builds', () => {
     await pc.cloud.takeOver(pcProject, { spec: 16 })
     expect([pc.cloud.ownership(pcProject).builds({ spec: 16 }), there.homeOf(N)]).toEqual([true, 'Mac'])
     // Continuing the mission brings the other one as well.
-    await pc.cloud.continueMission(N)
+    await goOn(pc, N)
     expect([pc.cloud.ownership(pcProject).builds({ spec: 17 }), there.homeOf(N)]).toEqual([true, null])
   })
   it('continuing it takes what is built in it, and leaves alone a chain that was only planned in it', async () => {
@@ -200,9 +200,69 @@ describe('a mission and the Spec it builds', () => {
     expect([onPc.spec(16).record.state, (onPc.documents.get('chain/K1') as JsonObject).state]).toEqual(['building', 'running'])
     // The one where it works brings the Spec, and the chain with it, and that is said before.
     expect([pc.cloud.comesWithMission(M), pc.cloud.comesWithMission(N)]).toEqual([[], [{ spec: 16, title: 'Sixteen', chain: { id: 'K1', name: 'First steps' } }]])
-    await pc.cloud.continueMission(N)
+    await goOn(pc, N)
     await settle(pc, mac)
     expect([there.homeOf(N), pc.cloud.ownership(pcProject).builds({ chain: 'K1' }), onPc.spec(16).record.state, (onPc.documents.get('chain/K1') as JsonObject).state]).toEqual([null, true, 'stopped', 'held'])
+  })
+  it('takes nothing that the person was not told of, also what began before anything of it arrived here', async () => {
+    for (const isOnItsWay of [false, true]) {
+      server = startFakeCloud()
+      const all = await shared(), { mac, pc, onMac, here, there, pcProject } = all, nothing = (): unknown[] => [mac.lost, mac.missionNews, there.homeOf(M), mac.cloud.ownership('atlas').builds({ chain: 'K1' }), onMac.spec(16).record.state]
+      if (isOnItsWay) {
+        pc.before = request => { if (isWrite(request) && there.homeOf(M) === 'coming') throw new Error('no network') }
+        expect([await code(pc.cloud.continueMission(M)), there.homeOf(M)]).toEqual([expect.stringContaining('unexpected'), 'coming'])
+        pc.before = null
+      }
+      // The PC has had no round since.
+      here.say(M, 'Build it')
+      await building({ ...all, pc: mac }, 16)
+      expect(told(pc, M)).toEqual([])
+      const comes = [{ spec: 16, title: 'Sixteen', chain: { id: 'K1', name: 'First steps' } }]
+      await expect(pc.cloud.continueMission(M)).rejects.toMatchObject({ code: 'more_comes', details: ['Mac'], comes })
+      await settle(mac, pc, mac)
+      expect(nothing()).toEqual([[], [], 'Mac', true, 'building'])
+      // The Spec is not all that comes: its chain does too.
+      expect(await refusal(pc.cloud.continueMission(M, [{ spec: 16 }]))).toEqual(['more_comes', 'Mac'])
+      expect(nothing()).toEqual([[], [], 'Mac', true, 'building'])
+      expect(pc.cloud.comesWithMission(M)).toEqual(comes)
+      await goOn(pc, M)
+      expect([there.homeOf(M), pc.cloud.ownership(pcProject).builds({ chain: 'K1' })]).toEqual([null, true])
+    }
+  })
+  it('the yes is still good when the chain is with its next Spec, or when what was told is over', async () => {
+    const all = await shared(), { mac, pc, onMac, there, pcProject } = all
+    onMac.edit(17, document => { document.mission = M })
+    await building(all); await building(all, 16)
+    const known = told(pc, M)
+    expect(known).toEqual([{ spec: 15 }, { spec: 16, chain: 'K1' }])
+    build(onMac, 15, 'closed'); build(onMac, 16, 'closed')
+    await building({ ...all, pc: mac }, 17)
+    await pc.cloud.continueMission(M, known)
+    expect([there.homeOf(M), pc.cloud.ownership(pcProject).builds({ chain: 'K1' }), pc.cloud.ownership(pcProject).builds({ spec: 17 })]).toEqual([null, true, true])
+  })
+  it('what begins there while the first one is being taken stays, and the person is asked about it', async () => {
+    const all = await shared(), { mac, pc, there, pcProject } = all
+    await building(all)
+    let taken = 0
+    pc.before = async request => { if (request.endsWith('/takeover') && !taken++) await building({ ...all, pc: mac }, 16) }
+    await expect(pc.cloud.continueMission(M, told(pc, M))).rejects.toMatchObject({ code: 'more_comes', comes: [{ spec: 16, chain: { id: 'K1' } }] })
+    pc.before = null
+    expect([taken > 0, there.homeOf(M), pc.cloud.ownership(pcProject).builds({ spec: 15 }), mac.cloud.ownership('atlas').builds({ chain: 'K1' })]).toEqual([true, 'Mac', true, true])
+  })
+  it('a Spec that joins a chain while it is being taken stays, and the person is asked about the chain', async () => {
+    const all = await shared(), { mac, pc, onMac, there } = all, planned = onMac.documents.get('chain/K1')!
+    onMac.set('chain/K1', null)
+    await building(all, 16)
+    const known = told(pc, M)
+    expect(known).toEqual([{ spec: 16 }])
+    // It looks at what there is twice: to compare it with what was told, and again before it asks for the turn.
+    let looks = 0
+    pc.before = async request => { if (/^GET .*\/changes/.test(request) && ++looks === 2) { onMac.set('chain/K1', planned); await mac.cloud.sync() } }
+    await expect(pc.cloud.continueMission(M, known)).rejects.toMatchObject({ code: 'more_comes', details: ['Mac'], comes: [{ spec: 16, chain: { id: 'K1' } }] })
+    pc.before = null
+    expect([looks, there.homeOf(M), mac.lost, mac.cloud.ownership('atlas').builds({ spec: 16 }), mac.cloud.ownership('atlas').builds({ chain: 'K1' })]).toEqual([2, 'Mac', [], true, true])
+    await goOn(pc, M)
+    expect([there.homeOf(M), pc.cloud.ownership(all.pcProject).builds({ chain: 'K1' })]).toEqual([null, true])
   })
   it('it is known before what would come with one, and of a chain the Spec in hand', async () => {
     const all = await shared(), { mac, pc, onMac } = all, chained = { id: 'K1', name: 'First steps' }
@@ -294,8 +354,16 @@ describe('a mission that is put away on another computer', () => {
     pc.clock = 0
     mac.missions.working.clear(); await building(all)
     expect(live()).toEqual([false, true])
+    // The same for what it was building: nobody would ever see it end.
+    pc.clock = GONE_AFTER_MS + 60_000
+    expect(live()).toEqual([false, false])
+    pc.clock = 0
     build(onMac, 15, 'stopped'); await settle(mac, pc)
     expect([live(), pc.cloud.isMissionLive(N)]).toEqual([[false, false], false])
+    build(onMac, 15); await settle(mac, pc)
+    expect(live()).toEqual([false, true])
+    await pc.cloud.removeComputer(mac.cloud.computers.here()!); await settle(pc)
+    expect(pc.cloud.isMissionLive(M)).toBe(false)
   })
   it('stays where this computer is at work in it, is brought back for everybody, and both end quiet', async () => {
     for (const isWorking of [true, false]) {

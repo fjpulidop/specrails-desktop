@@ -1,9 +1,11 @@
 /** Why something of the cloud could not be done, in the words of `CloudErrorCode`. */
-import type { CloudErrorCode } from '../domain/contract'
+import type { CloudErrorCode, ComesWithMission } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable } from '../ports'
 
 /** An action that could not be done, in a word the window and MCP can explain. */
 export class CloudError extends Error { constructor(readonly code: CloudErrorCode, readonly detail = '', readonly details?: string[]) { super(detail || code); this.name = 'CloudError' } }
+/** `comes`: all that would come now with that mission, or with that Spec, for the person to be asked again. Nothing of it was taken. */
+export class MoreComes extends CloudError { constructor(readonly comes: readonly ComesWithMission[], computer: string) { super('more_comes', 'More comes with it than what was said.', computer ? [computer] : []) } }
 
 const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
 /** Null for what is not of the cloud, or nobody foresaw. */

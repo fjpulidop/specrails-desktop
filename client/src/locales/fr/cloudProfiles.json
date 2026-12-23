@@ -316,9 +316,12 @@
     "confirmTitle": "Continuer sur cet ordinateur ?",
     "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
     "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
+    "confirmWhole": "{{spec}} fait partie d’une chaîne ({{chain}}), qui vient tout entière.",
     "confirm": "Continuer ici",
     "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été envoyé reste sur cet ordinateur-là.",
-    "takenWork": "Reprise depuis {{computer}}. Le travail déjà fait est dans {{place}}."
+    "takenWork": "Reprise depuis {{computer}}. Le travail déjà fait est dans {{place}}.",
+    "leftThere": "{{computer}} la construisait quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici.",
+    "leftAlone": "Elle n’était pas en construction ici quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici."
   },
   "mission": {
     "other": "un autre ordinateur",
@@ -336,6 +339,7 @@
     "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
     "confirmSpec": "{{spec}} vient avec elle, et {{computer}} arrête de la construire.",
     "confirmChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
+    "confirmChanged": "Ce qui vient avec elle a changé. Vérifiez-le avant de continuer.",
     "confirmMemory": "Ici, l’agent repart des messages, pas de sa mémoire exacte.",
     "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
   },

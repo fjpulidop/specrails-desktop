@@ -5,9 +5,10 @@ import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { cn } from '../../../lib/utils'
 import { useCloudAction } from '../hooks/useCloudAction'
-import { cloudApi } from '../lib/cloud-api'
+import { cloudApi, CloudError } from '../lib/cloud-api'
 import { useLastSeen } from '../hooks/useLastSeen'
-import type { BuildView } from '../lib/types'
+import { wholeChainWords } from '../lib/cloud-words'
+import type { Buildable, BuildView, ComesWithMission } from '../lib/types'
 
 /**
  * "Being built on X", at a glance: a card, the head of a Spec, a chain. `narrow`: the classes that leave only the icon where the
@@ -35,30 +36,44 @@ export function BuiltElsewhereMark({ build, step = false, short = false, narrow,
 
 /**
  * In place of what starts, edits or delivers a Spec or a chain that another computer builds:
- * why it is not here, and the way to go on with it on this computer.
+ * why it is not here, and the way to go on with it on this computer. What is asked for is what the question
+ * says: when the Spec turns out to come with its chain, nothing is taken and it asks again, for the whole chain.
  */
 export function BuiltElsewhereNote({ build, onTaken, className }: { build: BuildView; onTaken?: () => void; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
   const [asking, setAsking] = useState(false)
   const { item, computer } = build
-  const kind = 'spec' in item ? 'Spec' : 'Chain'
+  /** What the question is about. The build may change under it, and the person said yes to what they read. `comes`, `from`: what a refusal said that comes, and from which computer. */
+  const [asked, setAsked] = useState<{ item: Buildable; comes?: ComesWithMission; from?: string }>({ item })
+  const kindOf = (one: Buildable): 'Spec' | 'Chain' => 'spec' in one ? 'Spec' : 'Chain'
   // It is why somebody would go on here.
   const seen = useLastSeen(build)
   const take = async (): Promise<void> => {
-    const taken = await run('takeover', () => cloudApi.takeOver(build.projectId, item))
+    const taken = await run('takeover', async () => {
+      try { await cloudApi.takeOver(build.projectId, asked.item) } catch (error) {
+        const more = error instanceof CloudError ? error.comes?.[0] : undefined
+        if (!more?.chain) throw error
+        setAsked({ item: { chain: more.chain.id }, comes: more, from: (error as CloudError).details[0] })
+        return 'asked'
+      }
+      return 'done'
+    })
+    if (taken === 'asked') return
     setAsking(false)
     if (taken) onTaken?.()
   }
   return (
     <div className={cn('flex flex-wrap items-center justify-end gap-2', className)} data-testid="built-elsewhere-note">
       <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">
-        {t(`elsewhere.note${kind}`, { computer: computer.name, chain: 'chain' in item ? item.chain : '' })}
+        {t(`elsewhere.note${kindOf(item)}`, { computer: computer.name, chain: 'chain' in item ? item.chain : '' })}
         {seen && ` ${t('elsewhere.lastSeen', { when: seen })}`}
       </p>
-      <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)} data-testid="take-over">{t('elsewhere.takeOver')}</Button>
-      <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} title={t('elsewhere.confirmTitle')} description={t(`elsewhere.confirm${kind}`, { computer: computer.name })}
-        confirmLabel={t('elsewhere.confirm')} onConfirm={take} testId="take-over-dialog" confirmTestId="take-over-confirm" />
+      <Button type="button" variant="outline" size="sm" onClick={() => { setAsked({ item }); setAsking(true) }} data-testid="take-over">{t('elsewhere.takeOver')}</Button>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} title={t('elsewhere.confirmTitle')} description={t(`elsewhere.confirm${kindOf(asked.item)}`, { computer: asked.from || computer.name })}
+        confirmLabel={t('elsewhere.confirm')} onConfirm={take} testId="take-over-dialog" confirmTestId="take-over-confirm">
+        {asked.comes && <p role="alert" className="text-foreground" data-testid="take-over-whole">{wholeChainWords(t, asked.comes)}</p>}
+      </ConfirmDialog>
     </div>
   )
 }

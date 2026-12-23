@@ -55,9 +55,11 @@ export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionP
 
 /** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. */
 export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string): string {
-  const named = (item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
-  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { spec: named({ spec }, title), chain: chain && named({ chain: chain.id }, chain.name), computer })
+  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { spec: named(t, { spec }, title), chain: chain && named(t, { chain: chain.id }, chain.name), computer })
 }
+/** Why the whole chain is asked about, to who named only one of its Specs; null when that is all that comes. */
+export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: named(t, { spec }, title), chain: named(t, { chain: chain.id }, chain.name) }) : null
+const named = (t: T, item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
 /** What a clash is about: "Spec #12 «title»". */
@@ -199,8 +201,12 @@ export function ownershipWords(t: TFunction<never>, code: string, [first = '']: 
 
 /** What the server writes when this computer goes on with what another one was building (`takenReason`, in `ownership-handover.ts`). */
 const TAKEN = /^Taken over from (.+)\. (?:Its work so far is in (?:the branch )?(.+)\.|What it had not delivered stays on that computer\.)$/
-/** Why a Spec or a chain waits, in the app's language when it is that. Anything else is as somebody wrote it. */
+/** What it writes when a project goes on only on this computer, and what somebody else was building in it waits (`left-alone.ts`). */
+const LEFT = /^(?:(.+) was building it|It was not being built here) when this project went on only on this computer\. (?:Start|Launch) it to build it here\.$/
+/** Why a Spec or a chain waits, in the app's language when it is one of those. Anything else is as somebody wrote it. */
 export function reasonWords(t: TFunction<never>, reason: string): string {
+  const left = LEFT.exec(reason)
+  if (left) return left[1] ? t('cloudProfiles:elsewhere.leftThere', { computer: left[1] }) : t('cloudProfiles:elsewhere.leftAlone')
   const [, computer, place] = TAKEN.exec(reason) ?? []
   return !computer ? reason : place ? t('cloudProfiles:elsewhere.takenWork', { computer, place }) : t('cloudProfiles:elsewhere.taken', { computer })
 }

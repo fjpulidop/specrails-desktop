@@ -316,9 +316,12 @@
     "confirmTitle": "Auf diesem Computer weitermachen?",
     "confirmSpec": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
     "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
+    "confirmWhole": "{{spec}} gehört zu einer Kette ({{chain}}), und die kommt ganz mit.",
     "confirm": "Hier weitermachen",
     "taken": "Von {{computer}} übernommen. Was noch nicht hochgeladen war, bleibt auf jenem Computer.",
-    "takenWork": "Von {{computer}} übernommen. Der bisherige Stand liegt in {{place}}."
+    "takenWork": "Von {{computer}} übernommen. Der bisherige Stand liegt in {{place}}.",
+    "leftThere": "{{computer}} hat daran gebaut, als dieses Projekt nur noch auf diesem Computer weiterging. Starte den Bau, um hier weiterzumachen.",
+    "leftAlone": "Hier wurde nicht daran gebaut, als dieses Projekt nur noch auf diesem Computer weiterging. Starte den Bau, um hier weiterzumachen."
   },
   "mission": {
     "other": "einem anderen Computer",
@@ -336,6 +339,7 @@
     "confirmWorking": "Der Agent arbeitet dort gerade und wird unterbrochen.",
     "confirmSpec": "{{spec}} kommt mit, und {{computer}} hört auf, sie zu bauen.",
     "confirmChain": "{{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
+    "confirmChanged": "Was mitkommt, hat sich geändert. Sieh es dir an, bevor du weitermachst.",
     "confirmMemory": "Hier beginnt der Agent mit den Nachrichten, nicht mit seinem genauen Gedächtnis.",
     "confirmFiles": "Nicht committete Änderungen bleiben auf jenem Computer."
   },

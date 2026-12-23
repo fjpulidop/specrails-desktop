@@ -95,12 +95,15 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   private file you name, outside any project or repository, and read from one.
 - **One computer at a time builds a Spec or a chain.** What another one is
   building says so, with its name, and can only be read here until you have it
-  taken over: that computer stops, and what it had not published stays there.
+  taken over: that computer stops, and what it had not published stays there. A
+  Spec of a chain comes with the whole chain, and you are asked about the chain.
 - **A mission is on one computer at a time.** On the others it can be read,
   renamed, archived, deleted and forked, and says which one has it.
   `continue_mission` goes on with it on this one, together with a Spec that is
   being built in it; you are asked first when there is one, or while its agent is
-  working on the other. While the other is at work in it, it cannot be archived.
+  working on the other, and nothing comes that you were not told of. While the
+  other is at work in it, it cannot be archived, unless that computer has not been
+  seen for a while.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

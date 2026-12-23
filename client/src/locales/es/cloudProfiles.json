@@ -316,9 +316,12 @@
     "confirmTitle": "¿Seguir en este ordenador?",
     "confirmSpec": "{{computer}} deja de construirla en cuanto se entere. Lo que aún no hubiera subido se queda allí, para que decidas. Aquí se sigue desde lo último que subió.",
     "confirmChain": "{{computer}} deja de construir toda la cadena en cuanto se entere. Lo que aún no hubiera subido se queda allí, para que decidas. Aquí se sigue desde lo último que subió.",
+    "confirmWhole": "{{spec}} es parte de una cadena ({{chain}}), y viene toda.",
     "confirm": "Seguir aquí",
     "taken": "La tenía {{computer}}. Lo que no hubiera subido se queda en ese ordenador.",
-    "takenWork": "La tenía {{computer}}. Lo que llevaba hecho está en {{place}}."
+    "takenWork": "La tenía {{computer}}. Lo que llevaba hecho está en {{place}}.",
+    "leftThere": "{{computer}} la estaba construyendo cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí.",
+    "leftAlone": "No se estaba construyendo aquí cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí."
   },
   "mission": {
     "other": "otro ordenador",
@@ -336,6 +339,7 @@
     "confirmWorking": "Su agente está trabajando allí ahora, y se interrumpe.",
     "confirmSpec": "{{spec}} viene con ella, y {{computer}} deja de construirla.",
     "confirmChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
+    "confirmChanged": "Lo que viene con ella ha cambiado. Revísalo antes de seguir.",
     "confirmMemory": "Aquí el agente parte de los mensajes, no de su memoria exacta.",
     "confirmFiles": "Los cambios sin commitear se quedan en ese ordenador."
   },

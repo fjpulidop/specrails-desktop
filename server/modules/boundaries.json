@@ -516,6 +516,11 @@
         "../../specs/domain/spec-progress"
       ],
       "domain/encryption.ts": [],
+      "domain/left-alone.ts": [
+        "../../specs/domain/spec-record",
+        "./contract",
+        "./merge"
+      ],
       "domain/merge.ts": [
         "../../specs/domain/spec-record",
         "./contract"
@@ -570,6 +575,7 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-progress",
         "../domain/contract",
+        "../domain/left-alone",
         "../domain/merge",
         "../ports",
         "./store"
@@ -769,6 +775,7 @@
         "../domain/encryption",
         "../ports",
         "./documents",
+        "./refusal",
         "./store"
       ]
     }

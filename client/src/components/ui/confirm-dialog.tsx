@@ -50,8 +50,8 @@ interface ConfirmDialogProps {
 /**
  * Shared confirmation (modal standard): header with title + consequence, an
  * optional body, then Cancel (ghost) → Confirm on the right, both default
- * size. Initial focus goes to the confirm button; Escape and Cancel dismiss
- * unless `busy`.
+ * size. Initial focus goes to the confirm button, and comes back to it after
+ * an action that leaves the dialog open; Escape and Cancel dismiss unless `busy`.
  */
 export function ConfirmDialog({
   open,
@@ -75,6 +75,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const { t } = useTranslation('common')
   const confirmRef = React.useRef<HTMLButtonElement>(null)
+  // A browser takes the focus from a button that is disabled: when the action has ended and the question is still there, the button has it again.
+  const wasBusy = React.useRef(busy)
+  React.useEffect(() => {
+    if (wasBusy.current && !busy && open && document.activeElement === document.body) confirmRef.current?.focus()
+    wasBusy.current = busy
+  }, [busy, open])
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
       <DialogContent

@@ -17,6 +17,8 @@ import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, c
 import { sameContent } from '../domain/merge'
 import { CloudUnreachable } from '../ports'
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { told } from '../__fixtures__/atlas'
+import { MoreComes } from './refusal'
 import { createCloudStore, type CloudStore } from './store'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from '../../agents/runtime/agent-store'
@@ -62,7 +64,6 @@ class World {
   written = new Map<string, string>()
   copies: Array<FakeCloud['data']> = []
   profile = ''
-  erased = false
   ending = false
   wentBack = false
   wasFull = false
@@ -214,8 +215,8 @@ class World {
       if ((state !== 'building' && state !== 'delivered') || record?.applied === false) continue
       const holder = this.server.data.profiles.get(profileId)?.claims.get(record?.recordId ?? '')?.device, computer = this.computers.find(({ known }) => holder && known.has(holder))
       if (state === 'delivered') { if (!computer) this.problems.push(`unwatched: ${name} sees spec/${id} delivered, and nobody has it`); continue }
-      // Taken out of the cloud in the middle of it, each computer has its own copy, and whoever shares it again has it all. A server that went back may give it to who had it before, or to nobody: there the person takes it, or goes on with it.
-      if (this.erased || this.wentBack) continue
+      // A server that went back may give it to who had it before, or to nobody: there the person takes it, or goes on with it.
+      if (this.wentBack) continue
       const there = computer?.cloud.view().projects.find(project => project.id === cloudId)?.projectId
       if (!computer || (there && !computer.projects.get(there)!.checkouts.has(`spec/${id}`))) this.problems.push(`nobody: ${name} sees spec/${id} building, and ${computer?.name ?? 'nobody'} has it`)
     }
@@ -440,7 +441,9 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     const at = mine(computer, r), mission = at && r.pick(missionsIn(computer, at[0]).filter(({ home, deleted }) => home && !deleted))
     if (!mission) return
     say(mission.id.slice(0, 8))
-    await computer.cloud.continueMission(mission.id)
+    // Asked again when more comes than what they were told, they say yes, or leave it there.
+    const goOn = (): Promise<void> => computer.cloud.continueMission(mission.id, told(computer, mission.id))
+    await goOn().catch(error => { if (!(error instanceof MoreComes) || r.chance(.3)) throw error; say('more comes'); return goOn() })
     say('-> ok')
   }],
   archive: [6, (_, computer, r, say) => {
@@ -521,7 +524,8 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     const [projectId, project] = at, own = computer.cloud.ownership(projectId), item = r.pick(itemsOf(project).filter(one => own.elsewhere(one) !== null))
     if (!item) return
     say(key(item))
-    await computer.cloud.takeOver(projectId, item)
+    // Told that its chain comes too, the person says yes to all of it.
+    await computer.cloud.takeOver(projectId, item).catch(async error => { if (!(error instanceof MoreComes)) throw error; const { id } = error.comes[0]!.chain!; say(`with chain/${id}`); await computer.cloud.takeOver(projectId, { chain: id }) })
     say('-> ok')
   }],
   leave: [3, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => projectId)); if (project) { say(project.name); await computer.cloud.leave(project.id) } }],
@@ -539,7 +543,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     say('-> ok')
   }],
   shareAgain: [3, async (world, computer, r, say) => { const id = r.pick([...computer.projects.keys()].filter(id => !computer.cloud.view().projects.some(({ projectId }) => projectId === id))); if (id) { say(id); await computer.cloud.share(id, world.profile) } }],
-  erase: [1, async (world, computer, r, say) => { const project = r.pick(computer.cloud.view().projects); if (project) { say(project.name); world.erased = true; await computer.cloud.remove(project.id) } }],
+  erase: [1, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects); if (project) { say(project.name); await computer.cloud.remove(project.id) } }],
   // More than what fits in a record, until somebody makes it shorter.
   swell: [2, (world, computer, r, say) => {
     const at = mine(computer, r), id = at && r.pick(freeSpecs(computer, at))
@@ -619,3 +623,14 @@ it(`agrees after anything that may happen, and nothing is lost in silence (${SEE
   }
   expect(failed.join('\n\n')).toBe('')
 }, 3_600_000)
+
+/** Lives that failed once, as short as they were. One computer builds a Spec; another leaves the project, and shares its own copy of it again. */
+it.each<[number, number, Array<[who: number, does: string, seed: number]>]>([
+  [5173, 3, [[0, 'start', 897087770], [0, 'sync', 1801463515], [1, 'leave', 1700736918], [1, 'shareAgain', 36885615]]],
+  [5213, 3, [[2, 'start', 1161205200], [2, 'signOut', 1191331060], [1, 'leave', 122285382], [1, 'shareAgain', 1797866545]]],
+  [5266, 3, [[0, 'start', 139839201], [0, 'start', 1383187502], [2, 'leave', 1701834040], [2, 'shareAgain', 57997626]]],
+  [110, 2, [[0, 'start', 1982408855], [0, 'signOut', 343240116], [1, 'leave', 1563173704], [1, 'shareAgain', 606775617]]],
+])('nobody has a Spec as being built that nobody builds (seed %i, %i computers)', async (_seed, computers, steps) => {
+  const { problems, log } = await play(computers, steps.map(([who, does, seed]) => ({ who, does, seed })))
+  expect(problems, log.join('\n')).toEqual([])
+})

@@ -22,6 +22,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Who this computer is, whom it trusts, signing in and out | [runtime/session.ts](runtime/session.ts), kept on disk by [runtime/identity-file.ts](runtime/identity-file.ts); which machine it is, by [runtime/machine-id.ts](runtime/machine-id.ts) |
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
 | What the files say, and making them have what the cloud has | [runtime/documents.ts](runtime/documents.ts) |
+| What waits in a copy that goes on only on this computer, and what of that is undone when it is opened again | [domain/left-alone.ts](domain/left-alone.ts) (pure) |
 | Whose turn it is, taking over, losing a turn, what the others say of a Spec | [runtime/turns.ts](runtime/turns.ts) |
 | Which computer has a mission: continuing it here, with its Spec, and what leaving the cloud does to it | `continueMission`, `withItsMissions` and `settleMissions` in [runtime/service.ts](runtime/service.ts), over the port `MissionHomes` in [ports.ts](ports.ts); whose it is, [mission-home.ts](../agents/runtime/mission-home.ts) |
 | Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
@@ -98,7 +99,10 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can
   change, build or deliver it until it is closed. Before something leaves the computer (push, pull
   request, merge) the turn is confirmed. A person may take over from another computer: that one stops
-  and keeps its branch, and what it had not published becomes conflicts there. A turn is lost by looking
+  and keeps its branch, and what it had not published becomes conflicts there. A Spec whose chain that computer
+  has too, launched or a draft with a Spec under way, comes with the whole chain. So it is the chain that has to be asked
+  for: when only the Spec was, once this computer is up to date it is refused with `more_comes`, nothing is taken, and the
+  person is asked about the chain. A turn is lost by looking
   at who has it, not by being told, and a take-over is written down before it is asked for: a lost
   answer or a restart leaves nothing half done.
 - **A mission is on one computer at a time**: the one where it began, or the last one where the person continued it
@@ -108,7 +112,13 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   the profile is brought up to date, the Specs that the other computer builds in it are taken over first, and this one
   publishes itself as its home on top of the last version there is. Those are the ones that somebody has begun: one that
   waits its turn in a chain opens a conversation of its own and stays with its chain, whatever mission it was defined in.
-  With one that is being built in a chain comes the whole chain, and the person is told so before (`comesWithMission`). The cloud refuses that when another computer got there
+  With one that is being built in a chain comes the whole chain.
+  **Nothing comes that the person was not told of.** They are told from what is stored here (`comesWithMission`), which may be
+  old, so their yes brings what they were told (`ToldToCome`), and it is compared with what there is once the profile is up to
+  date, and again before each Spec is taken, also when that one joins a chain at the last moment. With something else in it nothing more is taken: `more_comes`, with the whole
+  list, and they are asked again. A chain is the same one whichever of its Specs it is with, and something that was told and
+  is over by now stops nothing. Who says nothing (a window or a client from before) told them nothing.
+  The cloud refuses the mission when another computer got there
   first, and then that one has it (`mission-elsewhere`, with its name). Until the cloud has taken note the row holds
   this computer's own id, `coming`: what is published already says so, and nothing can be said in it yet. So whatever is
   cut in between leaves it on one computer: the rounds finish what the cloud accepted, or still accepts (`settleMissions`),
@@ -122,7 +132,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   that computer is seen, and unless what it was doing is what was taken) or the cloud does not let it: then the Spec is built
   in a new conversation. Launching a chain continues none, nor does each Spec that it goes on with.
 - **A mission that is live on another computer is not archived from here** (`isMissionLive`): its agent is working there, or a
-  Spec is being built in it. It is refused as one that is live here is.
+  Spec is being built in it, as far as that computer is seen: of one that is gone nobody would ever see the end. If it comes
+  back and still builds, the mission goes on there. It is refused as one that is live here is.
 - **In a project that is only on this computer every mission is of this one**: after leaving the profile, being taken out
   of it or deleting the project. Signing out frees none. A mission whose computer is not in the account any more is
   continued like any other: it is not waited for.
@@ -147,6 +158,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   and none of its missions has an agent working. Signing out, the last round says it (`isLeaving`). In a project that
   is not open here any more (left, or removed) what is stored is put so and goes up from there (`atRest`), also without a
   connection at that moment. The turns stay with it: whoever goes on with it takes it over.
+- **A copy that goes on only here** (the project was left, or another computer took it out of the cloud, or somebody else signs in)
+  has nothing being built by another computer: nobody would ever finish it there, and shared again it would say that
+  this one builds it. So a chain that was moving there is held, and a Spec that was being built there is stopped, with a
+  reason that names that computer (`leftAlone`, called by `letGo`); what has its checkout here goes on. In the cloud nothing changes:
+  the computer that builds keeps its turn and its work. Opened from there again, that wait is nobody's choice: it gives
+  way to what the cloud says and is not told as a conflict (`asIfNotLeft`). What the person decided meanwhile is.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.
