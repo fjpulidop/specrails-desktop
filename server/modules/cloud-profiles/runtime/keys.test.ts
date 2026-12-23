@@ -5,11 +5,12 @@ import { documentName, type CloudNotice, type Json } from '../domain/contract'
 import { firstKeys, profileCipher } from '../domain/encryption'
 import { another, code, differences, settle, spec, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { letIn, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
-import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { ALL_FEATURES, FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { phone } from '../__fixtures__/phones'
 import { createCloudApi } from './cloud-api'
 import type { HeldProfile } from './identity-file'
 import { keysOf, olderOf } from './profile-keys'
+import { refusalOf } from './refusal'
 import { writeSealed } from './sealed'
 import { createCloudSession, type CloudSession } from './session'
 
@@ -394,6 +395,92 @@ describe('a phone', () => {
 
     await mac.cloud.removeComputer(mobile.id); await settle(mac, pc, mini)
     expect([profileThere().keyVersion, versions(), status(pc)]).toEqual([3, [3], FINE])
+  })
+
+  it('more than the account can have is told in its own words', async () => {
+    const letsIn = async (id: string): Promise<string> => {
+      await mac.cloud.sync()
+      return mac.cloud.approve(id, mac.cloud.view().computers.find(known => known.id === id)!.letters!).then(() => 'ok', error => refusalOf(error)!.code)
+    }
+    // It was waiting already when the last of the others came in.
+    const late = await phone(server)
+    for (let one = 0; one < FAKE_LIMITS.phones; one++) expect(await letsIn((await phone(server)).id)).toBe('ok')
+    expect(await letsIn(late.id)).toBe('too_many_phones')
+  })
+
+  it('does not change the keys of a profile that was made elsewhere before having what is in it', async () => {
+    const mobile = await phone(server)
+    await mobile.letters(idOf(mac)); await mac.cloud.sync()
+    await mac.cloud.approve(mobile.id, mac.cloud.view().computers.find(({ id }) => id === mobile.id)!.letters!); await settle(mac, pc)
+    // The PC never compared the letters of the phone. It makes a profile with a project, and is switched off.
+    const team = await pc.cloud.createProfile('Team'), project = pc.addProject('beta')
+    project.set('spec/1', spec(1, 'One')); await pc.cloud.share('beta', team); await settle(pc); await pc.cloud.stop()
+    for (let time = 0; time < 3; time++) { mac.clock += 61_000; await mac.cloud.sync() }
+    const { problem } = mac.cloud.view().profiles.find(({ id }) => id === team)!.sync
+    expect([problem, server.data.profiles.get(team)!.keyVersion]).toEqual([undefined, 2])
+    expect((await mobile.read(team, idOf(mac))).some(({ name }) => name.endsWith('/spec/1'))).toBe(true)
+  })
+})
+
+/** Everything the phone can read, now and in what was sealed again. */
+const opened = async (from: HeldProfile): Promise<string> => {
+  const cipher = await profileCipher(atlas.profile, await keysOf(atlas.profile, from), olderOf(from))
+  return (await Promise.all([...profileThere().records.values()].filter(({ keyVersion }) => keyVersion === cipher.version).map(async ({ id, rev, body, keyVersion }) => Buffer.from(await cipher.open(id, rev, Buffer.from(body, 'base64'), keyVersion)).toString()))).join('\n')
+}
+describe('how to seal for the recovery code', () => {
+  // A phone has the keys of now, and with it could pass for the code.
+  it('is said to nobody in clear once the keys change, whatever is known here of the code', async () => {
+    const secret = await mac.cloud.createRecovery(); await mac.cloud.recoveryKept(secret); await settle(mac, pc, mini)
+    const { seal } = mac.identity.read()!.recovery!
+    await mac.cloud.stop(); await mini.cloud.stop()
+    // The cloud says that another code is in force, which nobody here made.
+    const real = [...server.data.recovery.values()][0]!
+    real.publicKey = 'AAAA' + real.publicKey.slice(4)
+    await pc.cloud.changeKeys(); await settle(pc)
+    expect(profileThere().keyVersion).toBe(2)
+    expect(await opened(held(pc))).not.toContain(`"seal":`)
+  })
+
+  it('nor when the document was written again there without anybody saying so', async () => {
+    const secret = await mac.cloud.createRecovery(); await mac.cloud.recoveryKept(secret); await settle(mac, pc, mini)
+    const { seal, publicKey } = mac.identity.read()!.recovery!
+    await mac.cloud.stop(); await mini.cloud.stop()
+    const real = [...server.data.recovery.values()][0]!
+    real.publicKey = 'AAAA' + real.publicKey.slice(4)
+    const first = held(pc), id = await (await profileCipher(atlas.profile, await firstKeys(atlas.profile, Buffer.from(first.key, 'base64')), [])).id('trust/recovery'), before = profileThere().records.get(id)!
+    await plant('trust/recovery', { publicKey, seal: seal.slice(0, -8) + 'AAAAAAA=' }, first, { rev: before.rev, changedAt: before.changedAt })
+    await pc.cloud.changeKeys(); await settle(pc)
+    expect(await opened(held(pc))).not.toContain(`"seal":`)
+  })
+
+  it('goes hidden with the keys of now, never with the ones of before', async () => {
+    const secret = await mac.cloud.createRecovery(); await mac.cloud.recoveryKept(secret); await settle(mac, pc, mini)
+    await mac.cloud.changeKeys(); await settle(mac, pc, mini)
+    const { publicKey } = mac.identity.read()!.recovery!, real = [...server.data.recovery.values()][0]!
+    await mac.cloud.stop(); await mini.cloud.stop()
+    // The PC does not know which code is in force while it seals everything again.
+    real.publicKey = 'AAAA' + publicKey.slice(4)
+    await pc.cloud.changeKeys(); await settle(pc)
+    expect(await opened(held(pc))).not.toContain('hidden')
+    real.publicKey = publicKey
+    mac.restart(); mini.restart(); await settle(mac, mini, pc)
+    expect((await opened(held(pc))).match(/hidden/g)).toHaveLength(1)
+    expect([status(mac), status(pc), status(mini), pc.identity.read()!.recovery?.publicKey]).toEqual([FINE, FINE, FINE, publicKey])
+  })
+})
+
+describe('a server that says no longer that it can change keys', () => {
+  it('is not written to nor read, and the person knows why until it can again', async () => {
+    await mac.cloud.changeKeys(); await settle(mac, pc, mini)
+    server.features = undefined
+    atlas.onMac.set('spec/20', spec(20, 'Meanwhile'))
+    const { seq } = profileThere()
+    mac.clock += 61_000; await mac.cloud.sync()
+    expect([status(mac), profileThere().seq]).toEqual([expect.objectContaining({ problem: 'older_cloud' }), seq])
+    expect(await mac.cloud.removeComputer(idOf(pc)).catch(error => refusalOf(error))).toMatchObject({ code: 'refused', detail: 'older_cloud' })
+    server.features = [...ALL_FEATURES]
+    mac.clock += 61_000; await settle(mac, pc, mini)
+    expect([status(mac), title(onMini, 20)]).toEqual([FINE, 'Meanwhile'])
   })
 })
 

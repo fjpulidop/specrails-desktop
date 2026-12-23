@@ -187,9 +187,10 @@ export type SyncState = 'synced' | 'syncing' | 'offline' | 'attention'
  * `waiting_key`: the keys of the profile changed, and no computer that this one trusts has given it the new ones. Nothing goes up or comes until the
  * person compares letters with one that has them, or changes the keys here. `waiting_seal`: something was written with the keys of before, which whoever
  * was removed may have, and this computer never saw it. It waits for one that did, which seals it again, or for the person to go on without it.
+ * `older_cloud`: the server could change keys and says now that it cannot: nothing it says is believed until it can again.
  * `detail`: what it is about, its project first (`Shop #12`, `Shop: ENOENT…`), or only the word of whoever failed.
  */
-export type SyncProblem = { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal'; detail?: string }
+export type SyncProblem = { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal' | 'older_cloud'; detail?: string }
 export interface ProfileView {
   id: string
   /** Null while this computer has no key for it. */
@@ -415,7 +416,7 @@ export type CloudErrorCode =
   | 'keys_unsupported' | 'no_key' | 'keys_busy'
   /** The one that is being removed is the only one that can open some profile: it would be lost with it. */
   | 'only_key_there'
-  | 'profile_exists' | 'too_many_profiles'
+  | 'profile_exists' | 'too_many_profiles' | 'too_many_phones'
   /** The project is already in a profile. */
   | 'already_shared'
   /** The folder is not the same project: `detail` says which repository was expected. */

@@ -15,6 +15,7 @@ export function refusalOf(error: unknown): { code: CloudErrorCode; detail: strin
   if (!(error instanceof CloudRefusal)) return null
   if (error.code === 'device_pending') return { code: 'waiting', detail: '' }
   if (error.code === 'not_offered') return { code: 'keys_unsupported', detail: '' }
+  if (error.code === 'too_many_devices') return { code: 'too_many_phones', detail: '' }
   // Asked again, it finds the ones of now.
   if (error.code === 'keys_changed' || error.code === 'key_changed') return { code: 'keys_busy', detail: '' }
   return SAME_WORD.has(error.code) ? { code: error.code as CloudErrorCode, detail: '' } : { code: error.status >= 500 ? 'server' : 'refused', detail: error.code }

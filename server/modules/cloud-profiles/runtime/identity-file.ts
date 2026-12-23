@@ -66,7 +66,7 @@ export interface CloudIdentity {
    * `dismissed`: it is not only the server who says so, but the person, on a trusted computer: the profiles tell the others.
    * `leaving`: the person asked for it and the answer did not arrive; `changes`: with new keys. `entered`: it has opened a profile, so the keys are there too.
    * `keyless`: it was removed while it waited, and never had a key. `keeps`: the profiles that had their first key when it was removed, and
-   * did not change it then. `phone`: the letters compared here were those of a phone.
+   * did not change it then, or whose keys this computer did not have. `phone`: the letters compared here were those of a phone.
    */
   computers: Record<string, { name: string; removed: boolean; dismissed?: boolean; leaving?: boolean; changes?: boolean; entered?: boolean; keyless?: boolean; keeps?: string[]; phone?: boolean }>
   /** The server has said that keys can be changed. If it stops saying so, it is not believed in anything. */

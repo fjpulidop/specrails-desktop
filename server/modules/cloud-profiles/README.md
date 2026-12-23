@@ -258,7 +258,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **When they change.** Removing a computer or a phone changes the keys of every profile whose keys are held here, in the same request that removes
   it, so whoever is out reads nothing written afterwards. The person can also ask for it (`POST /keys`; `POST /profiles/:id/keys` for one that waits
   for keys this computer was not given). The first phone changes them too, because a phone is only let in where the keys of reading and writing are apart
-  (version 2 on). Who was removed without a change, with a cloud that did not know how to or with an earlier version, is in `keys.kept` until the person asks for one.
+  (version 2 on). While there is one, a profile that was made elsewhere changes its first keys here once all that is in it was read, and not before: who wrote it may be off for days.
+  Who was removed without a change, with a cloud that did not know how to, with an earlier version or while a profile did not open here, is in `keys.kept` until the person asks for one.
 - **The new version** is one more than the highest ever seen here (`highest`) or there, and nothing is written with keys below it: a server that goes back
   to a copy cannot bring back the ones of somebody who is out. Then they are changed again before anything goes up (`mayBeOut`).
 - **Which ones are good.** A server can only name keys. They are taken when a computer that is trusted here sealed them, they are the ones it names, their ring opens,
@@ -270,13 +271,14 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **What does not open** with the keys of now is put aside (`cloud_aside`) and the rest goes on. What was known of it here stays and is not published over it by itself: the person
   is told (`unopened`, `ProfileView.sync.unopened`) and may put back what this computer has (`writeOver`).
 - **The recovery code** goes on working when the person changes the keys. When somebody is removed it stops, because they knew something of it: the window makes the new one
-  right after. What the documents say of it (`trust/recovery`) is written again after each change, before anything is sealed again, because what is sealed from then on is also for phones.
+  right after. One that somebody who is out knew of and that is still in force is to be replaced (`recovery.renew`). `trust/recovery` is never sealed again as it was, because what is sealed
+  from then on is also for phones: it is written again, hidden from them, by a computer that has the code in force.
 - **A phone** gets keys that read and cannot sign, and its letters say that it is a phone, so a server that says that it is a computer shows others. Another computer that changes the keys gives it the new ones only once their letters were compared there too.
 - **Cut at any point** (`owed` in the identity file) the change is finished in the next round. New and old keys are kept in one write, next to the first one, which
   an earlier Specrails goes on finding where it was: there it reads, says that it needs an update, and writes nothing.
 - **The only one that opens a profile** is not removed (`only_key_there`): what is in it would be lost.
 - **A cloud that does not change keys** (it does not say `keys` in its `features`): removing works as it did and `CloudView.keys` is not there, which is how the window
-  knows what to say. Once a cloud has said it, one that no longer does is refused.
+  knows what to say. Once a cloud has said it, one that no longer does is not believed in anything (`older_cloud`): nothing goes up or arrives until it says so again.
 - **Not from a phone, by an agent or for an order from elsewhere** (`onlyPersonHere`): comparing, changing the keys, going on without something, writing over it and letting a phone in.
 
 ## Spending

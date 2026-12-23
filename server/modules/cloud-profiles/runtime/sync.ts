@@ -26,7 +26,7 @@ import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFil
 import { breather, createDocuments, inOrderOfNeed, isAnother, isHistory, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { writeSealed } from './sealed'
-import { KeysChanged, WaitsForSeal, createSealedRecords, isUnread, type Unread } from './sealed-records'
+import { KeysChanged, RECOVERY_DOCUMENT, WaitsForSeal, createSealedRecords, isUnread, type Unread } from './sealed-records'
 import type { CloudStore, OutboxBatch, StoredAside, StoredDocument, StoredProject, Writes } from './store'
 import { createHolders, createTurns, isAboutSession } from './turns'
 
@@ -227,8 +227,9 @@ export function createCloudSync(deps: SyncDeps) {
   /** What the cloud should have and does not. */
   async function outgoing(profileId: string, cipher: ProfileCipher): Promise<Outgoing[]> {
     const files = documents.readAll(profileId).filter(({ stored }) => !stored || stored.applied), names = new Set(files.map(document => document.name))
-    // What another computer has by now waits for nothing here: it is as that one says.
-    const owed = store.owedDocuments(profileId).filter(document => !names.has(document.name) && holders.elsewhere(profileId, document.recordId) === null)
+    // What another computer has by now waits for nothing here: it is as that one says. And how to seal for the recovery code is only told as the session
+    // says it: as it was before the keys changed, whoever only reads would have it.
+    const owed = store.owedDocuments(profileId).filter(document => !names.has(document.name) && (document.name !== RECOVERY_DOCUMENT || keys.keyId(profileId) === null) && holders.elsewhere(profileId, document.recordId) === null)
     const all = [...files, ...owed.map(stored => ({ name: stored.name, content: stored.content, stored }))]
     const changed = all.filter(({ content, stored }) => stored ? stored.rev === 0 || stored.owed || !sameContent(content, stored.content) : content !== null)
     return Promise.all(changed.map(async document => ({ ...document, recordId: document.stored?.recordId ?? await cipher.id(document.name) })))

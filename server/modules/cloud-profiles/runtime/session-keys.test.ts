@@ -7,7 +7,7 @@ import * as encryption from '../domain/encryption'
 import { CloudRefusal, CloudUnreachable } from '../ports'
 import { accountOf, b64, bytes, type Computer } from '../__fixtures__/accounts'
 import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
-import { phone } from '../__fixtures__/phones'
+import { phone, type TestPhone } from '../__fixtures__/phones'
 import { createIdentityFile, createMemoryIdentity, type CloudIdentity, type IdentityStore } from './identity-file'
 
 const outcome = (work: Promise<unknown>): Promise<string> => work.then(() => 'ok', error => error instanceof CloudRefusal ? error.code : error instanceof CloudUnreachable ? 'unreachable' : `unexpected ${String(error)}`)
@@ -36,6 +36,14 @@ async function threeComputers(): Promise<{ mac: Computer; pc: Computer; mini: Co
   const { mac, pc, profile } = await twoComputers(), mini = computer('Mac mini')
   await mini.signIn(); await letIn(mac, mini); await compareLetters(pc, mini)
   return { mac, pc, mini, profile }
+}
+/** This computer again. Whoever it removes is gone from the server just before the keys change. */
+async function thatFindsGone(mac: Computer, gone: Computer): Promise<Computer> {
+  const real = cloud.fetch
+  cloud.fetch = (async (...args) => { if (/keys$/.test(String(args[0])) && args[1]?.method === 'POST') cloud.data.devices.delete(idOf(gone)); return real(...args) }) as typeof fetch
+  const again = computer('Mac', mac.identity)
+  await again.session.refresh()
+  return again
 }
 const backup = () => structuredClone(cloud.data)
 const goBackTo = (copy: ReturnType<typeof backup>): void => { Object.assign(cloud.data, structuredClone(copy)) }
@@ -100,6 +108,43 @@ describe('removing a computer', () => {
     expect(held(again, profile).now!.out).toContain(idOf(other))
   })
 
+  it('leaves them as they are too when it was waiting and the answer does not arrive', async () => {
+    const { mac, profile } = await twoComputers(), late = computer('Late')
+    await mac.session.changeKeys()
+    await late.signIn(); await mac.session.refresh()
+    cloud.failNext('after', { path: /^DELETE/ })
+    expect(await outcome(mac.session.removeDevice(idOf(late)))).toBe('unreachable')
+    await mac.session.refresh(); await mac.session.refresh()
+    expect([there(profile).keyVersion, mac.own().computers[idOf(late)]]).toEqual([2, { name: 'Late', removed: true, dismissed: true, keyless: true, keeps: [] }])
+  })
+
+  it('changes them when it was seen in once, although the server says that it waits', async () => {
+    const { mac, pc, profile } = await twoComputers(), mini = computer('Mac mini')
+    await mini.signIn(); await letIn(pc, mini); await mac.session.refresh()
+    cloud.data.devices.get(idOf(mini))!.state = 'pending'
+    await mac.session.refresh()
+    await mac.session.removeDevice(idOf(mini))
+    expect([there(profile).keyVersion, held(mac, profile).now?.out]).toEqual([2, [idOf(mini)]])
+  })
+
+  it('changes nothing when it does not go through and another computer lets it in after all', async () => {
+    const { mac, pc, profile } = await twoComputers(), late = computer('Late')
+    await late.signIn(); await mac.session.refresh()
+    for (const when of ['before', 'refused'] as const) {
+      const real = cloud.fetch
+      if (when === 'before') cloud.failNext('before', { path: /^DELETE/ })
+      else cloud.fetch = (async (...args) => args[1]?.method === 'DELETE' ? new Response(JSON.stringify({ error: { code: 'slow_down', message: '' } }), { status: 429, headers: { 'content-type': 'application/json' } }) : real(...args)) as typeof fetch
+      const again = computer('Mac', mac.identity)
+      await again.session.refresh()
+      expect(await outcome(again.session.removeDevice(idOf(late)))).not.toBe('ok')
+      cloud.fetch = real
+    }
+    await letIn(pc, late)
+    await mac.session.refresh(); await mac.session.refresh()
+    expect([there(profile).keyVersion, mac.session.standing(profile)]).toEqual([1, 'good'])
+    expect(mac.own().computers[idOf(late)]).not.toHaveProperty('keyless')
+  })
+
   it('is refused when it is the only one that opens a profile, and nothing changes', async () => {
     const { mac, pc, profile } = await twoComputers(), team = await pc.session.createProfile('Team')
     envelopesOf(team).delete(idOf(mac))
@@ -112,6 +157,16 @@ describe('removing a computer', () => {
     await mac.session.refresh()
     expect(mac.own().trusted[idOf(pc)]).toBeDefined()
     expect(mac.own().computers[idOf(pc)]!.leaving).toBeUndefined()
+  })
+
+  it('takes the recovery code with it also when it had left already', async () => {
+    const { mac, pc, mini, profile } = await threeComputers()
+    await newCode(mac); await syncTrust(mac, pc, mini); await refresh(mac, mini)
+    const again = await thatFindsGone(mac, pc)
+    await again.session.removeDevice(idOf(pc))
+    expect(again.session.view().recovery).toEqual({ exists: false })
+    expect(cloud.data.recovery.size).toBe(0)
+    expect(held(again, profile).now!.out).toEqual([idOf(pc)])
   })
 
   it('does not go over what was not read: whoever asked reads it first', async () => {
@@ -159,6 +214,39 @@ describe('removing a computer', () => {
     expect([there(profile).keyVersion, mac.session.view().keys!.kept]).toEqual([2, []])
     await mini.session.refresh()
     expect([await reads(mac, mini, profile), mini.session.view().keys!.kept]).toEqual([true, []])
+  })
+
+  it('asks for another recovery code when it had been done before the keys could change', async () => {
+    cloud.features = undefined
+    const { mac, pc, profile } = await twoComputers()
+    await newCode(mac); await syncTrust(mac, pc)
+    await mac.session.removeDevice(idOf(pc))
+    expect(mac.session.view().recovery).toEqual({ exists: true })
+    cloud.features = [...ALL_FEATURES]
+    await mac.session.changeKeys()
+    expect([held(mac, profile).now!.out, mac.session.view().recovery]).toEqual([[idOf(pc)], { exists: true, renew: true }])
+    await newCode(mac); await mac.session.changeKeys()
+    expect(mac.session.view().recovery).toEqual({ exists: true })
+  })
+
+  it.each(['removed', 'gone already'] as const)('says who has the first keys of a profile that comes here after it was %s', async how => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mac mini')
+    await mini.signIn(); await letIn(pc, mini); await mac.session.refresh()
+    // The Mac does not have this one yet: nobody compared its letters with those of the Mac mini.
+    const team = await mini.session.createProfile('Team')
+    await refresh(mini, mac)
+    expect([envelopesOf(team).has(idOf(pc)), !!held(mac, team)]).toEqual([true, false])
+    const again = how === 'gone already' ? await thatFindsGone(mac, pc) : mac
+    await again.session.removeDevice(idOf(pc))
+    // The Mac mini gives them before it hears of the removal, and is switched off.
+    const lettersOn = (of: Computer, other: Computer): string => of.session.view().computers.find(({ id }) => id === idOf(other))!.compare!
+    await refresh(mini, again)
+    await mini.session.compare(idOf(again), lettersOn(again, mini)); await mini.session.refresh()
+    await again.session.compare(idOf(mini), lettersOn(again, mini)); await again.session.refresh()
+    expect([held(again, team).now, there(team).keyVersion]).toEqual([undefined, 1])
+    expect(again.session.view().keys!.kept.map(({ name }) => name)).toEqual(['PC'])
+    await again.session.changeKeys()
+    expect([held(again, team).now!.out, again.session.view().keys!.kept]).toEqual([[idOf(pc)], []])
   })
 })
 
@@ -289,6 +377,26 @@ describe('a server that goes back to a copy', () => {
     }
   })
 
+  it('has again, as one that waits, somebody who was removed with keys: they are still theirs', async () => {
+    const { mac, pc, mini, profile } = await threeComputers()
+    await syncTrust(pc, mac)
+    const before = backup()
+    await mac.session.removeDevice(idOf(pc))
+    // The server has it again, as one that waits to be let in.
+    goBackTo(before); cloud.data.devices.get(idOf(pc))!.state = 'pending'
+    await mac.session.refresh()
+    expect(mac.own().computers[idOf(pc)]).not.toHaveProperty('keyless')
+    expect(mac.session.trustDocuments(profile).map(({ name }) => name)).toContain(`trust/${idOf(pc)}`)
+    // And to the Mac mini, which never heard of the removal, as one that is in.
+    goBackTo(before)
+    for (let time = 0; time < 4; time++) await mini.session.changeKeys()
+    expect(envelopesOf(profile).has(idOf(pc))).toBe(true)
+    cloud.data.devices.delete(idOf(pc))
+    const { keyVersion } = there(profile)
+    await mac.session.refresh()
+    expect([there(profile).keyVersion, held(mac, profile).now!.out]).toEqual([keyVersion + 1, [idOf(pc)]])
+  })
+
   it('does not have the person compare the letters of one that was removed and is there again', async () => {
     const { mac, pc } = await twoComputers(), mini = computer('Mac mini'), seen = () => mac.session.view().computers.find(({ id }) => id === idOf(mini))
     await mini.signIn(); await letIn(pc, mini); await mac.session.refresh()
@@ -329,10 +437,10 @@ describe('a server that goes back to a copy', () => {
     await mac.session.refresh()
     const before = structuredClone(mac.own()), asked = cloud.requests.length
     cloud.features = undefined
-    for (const work of [() => mac.session.refresh(), () => mac.session.removeDevice(idOf(pc)), () => mac.session.changeKeys()]) expect(await outcome(work())).toBe('older_server')
+    for (const work of [() => mac.session.refresh(), () => mac.session.removeDevice(idOf(pc)), () => mac.session.changeKeys()]) expect(await outcome(work())).toBe('older_cloud')
     expect(cloud.requests.slice(asked)).toEqual(['GET /v1/me', 'GET /v1/me', 'GET /v1/me'])
     mac.restart()
-    expect(await outcome(mac.session.refresh())).toBe('older_server')
+    expect(await outcome(mac.session.refresh())).toBe('older_cloud')
     expect(mac.own()).toEqual(before)
     cloud.features = [...ALL_FEATURES]
     await mac.session.removeDevice(idOf(pc))
@@ -349,37 +457,48 @@ describe('stopping in the middle', () => {
     }
     return self
   }
-  async function world(): Promise<{ mac: Computer; pc: Computer; mini: Computer; disk: ReturnType<typeof fragile>; profile: string }> {
+  interface World { mac: Computer; pc: Computer; mini: Computer; mobile: TestPhone; disk: ReturnType<typeof fragile>; profile: string }
+  async function world(): Promise<World> {
     cloud = startFakeCloud({ features: [...ALL_FEATURES] })
     const disk = fragile(), mac = computer('Mac', disk), pc = computer('PC'), mini = computer('Mac mini')
     await mac.signIn()
     const profile = await mac.session.createProfile('Personal')
     for (const each of [pc, mini]) { await each.signIn(); await letIn(mac, each) }
     await newCode(mac)
-    return { mac, pc, mini, disk, profile }
+    return { mac, pc, mini, mobile: await phone(cloud), disk, profile }
   }
-  async function settles({ mac, pc, mini, disk, profile }: Awaited<ReturnType<typeof world>>, isRemoval: boolean): Promise<void> {
+  async function settles(now: World, askAgain?: (world: World) => Promise<void>): Promise<void> {
+    const { mac, mini, disk, profile } = now
     disk.stopAt = null
     mac.restart()
     await refresh(mac, mini, mac, mini)
     // Whatever was done, whoever is in goes on with the same keys, and it can be asked for again.
     expect([mac, mini].map(each => each.session.standing(profile))).toEqual(['good', 'good'])
     expect([mac, mini].map(each => each.session.keyId(profile))).toEqual([there(profile).keyId, there(profile).keyId])
-    if (isRemoval) {
-      await outcome(mac.session.removeDevice(idOf(pc)))
-      await refresh(mini, mac)
-      expect([mac, mini].map(each => [held(each, profile).now!.out, each.own().trusted[idOf(pc)], each.session.standing(profile)])).toEqual([[[idOf(pc)], undefined, 'good'], [[idOf(pc)], undefined, 'good']])
-      expect(envelopesOf(profile).has(idOf(pc))).toBe(false)
-      expect(await pc.session.refresh()).toBe('out')
-      expect(mac.session.view().recovery.exists).toBe(false)
-    }
+    await askAgain?.(now)
     expect(await reads(mac, mini, profile)).toBe(true)
   }
-  const ACTIONS: Array<[string, boolean, (world: { mac: Computer; pc: Computer }) => Promise<unknown>]> = [
-    ['removing a computer', true, ({ mac, pc }) => mac.session.removeDevice(idOf(pc))], ['changing the keys', false, ({ mac }) => mac.session.changeKeys()],
+  async function isOut({ mac, pc, mini, profile }: World): Promise<void> {
+    await outcome(mac.session.removeDevice(idOf(pc)))
+    await refresh(mini, mac)
+    expect([mac, mini].map(each => [held(each, profile).now!.out, each.own().trusted[idOf(pc)], each.session.standing(profile)])).toEqual([[[idOf(pc)], undefined, 'good'], [[idOf(pc)], undefined, 'good']])
+    expect(envelopesOf(profile).has(idOf(pc))).toBe(false)
+    expect(await pc.session.refresh()).toBe('out')
+    expect(mac.session.view().recovery.exists).toBe(false)
+  }
+  /** Never in without keys that only read, and never with the first ones, which write. */
+  async function readsOnly({ mac, mini, mobile, profile }: World): Promise<void> {
+    if (cloud.data.devices.get(mobile.id)!.state !== 'approved') await letPhoneIn(mac, mobile)
+    await refresh(mini, mac)
+    const keys = (await mobile.keys(profile, idOf(mac)))!
+    expect([b64(keys.key), keys.writers, held(mac, profile).now!.version > 1, mac.session.compared(mobile.id)?.kind]).toEqual([held(mac, profile).now!.key, null, true, 'phone'])
+    expect(JSON.stringify(mac.session.trustDocuments(profile))).not.toContain(mac.own().recovery!.seal)
+  }
+  const ACTIONS: Array<[string, (world: World) => Promise<unknown>, ((world: World) => Promise<void>)?]> = [
+    ['removing a computer', ({ mac, pc }) => mac.session.removeDevice(idOf(pc)), isOut], ['changing the keys', ({ mac }) => mac.session.changeKeys()], ['letting a phone in', ({ mac, mobile }) => letPhoneIn(mac, mobile), readsOnly],
   ]
 
-  it.each(ACTIONS)('between any two requests while %s loses nothing', async (_what, isRemoval, act) => {
+  it.each(ACTIONS)('between any two requests while %s loses nothing', async (_what, act, askAgain) => {
     for (const when of ['before', 'after'] as const) {
       for (let request = 0; ; request++) {
         const now = await world(), from = cloud.requests.length
@@ -388,22 +507,22 @@ describe('stopping in the middle', () => {
         let asked = 0
         cloud.fetch = (async (...args) => { if (asked++ === request) cloud.failNext(when); if (asked > request + 1) throw new TypeError('fetch failed'); return real(...args) }) as typeof fetch
         const mac = computer('Mac', now.disk)
-        const result = await outcome(act({ mac, pc: now.pc }))
+        const result = await outcome(act({ ...now, mac }))
         cloud.fetch = real
         const isWhole = cloud.requests.length - from <= request
-        await settles(now, isRemoval)
+        await settles(now, askAgain)
         if (isWhole) { expect(result).toBe('ok'); expect(request).toBeGreaterThan(3); break }
       }
     }
   }, 60_000)
 
-  it.each(ACTIONS)('at any write on the disk while %s loses nothing', async (_what, isRemoval, act) => {
+  it.each(ACTIONS)('at any write on the disk while %s loses nothing', async (_what, act, askAgain) => {
     for (let write = 1; ; write++) {
       const now = await world(), before = now.disk.writes
       now.disk.stopAt = before + write
       await act(now).catch(() => undefined)
       const isWhole = now.disk.writes < now.disk.stopAt
-      await settles(now, isRemoval)
+      await settles(now, askAgain)
       if (isWhole) { expect(write).toBeGreaterThan(1); break }
     }
   }, 60_000)

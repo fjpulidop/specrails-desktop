@@ -215,6 +215,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return [...waiting.values()].some(since => Math.abs(at() - since) < PAIRING_MS)
   }
 
+  /** What this computer has of a profile. Undefined: something stops it from having all of it. */
+  const readUntil = (id: string): ReadUntil | undefined => { const known = store.profile(id); return known && !sync.problemOf(id) ? { seq: known.seq, tag: known.tag } : undefined }
   type Standing = { id: string; seq: number; tag: string | null }
   /** One request is enough to know that nothing has changed. Null: it is time to look at everything, or something is different. */
   async function latest(): Promise<Standing[] | null> {
@@ -229,7 +231,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function everything(): Promise<Standing[]> {
     // Before asking: what is done meanwhile asks for another one.
     refreshedAt = at()
-    try { await session.refresh() } catch (error) { refreshedAt = null; throw error }
+    try { await session.refresh(readUntil) } catch (error) { refreshedAt = null; throw error }
     if (!isIn()) return []
     await noteProfiles()
     return session.profiles()
@@ -259,7 +261,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         away = true
         for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id)
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
-      else failure = error instanceof CloudRefusal ? { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
+      else failure = error instanceof CloudRefusal ? error.code === 'older_cloud' ? { code: error.code } : { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
     } finally { settleMissions(); announce() }
     conflicts.forgetSettled()
@@ -393,8 +395,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const read = new Map<string, ReadUntil>()
       for (const { id, name } of session.profiles()) if (name !== null && session.standing(id) !== 'waiting') {
         await sync.sync(id)
-        const known = store.profile(id)
-        if (known && !sync.problemOf(id)) read.set(id, { seq: known.seq, tag: known.tag })
+        const until = readUntil(id)
+        if (until) read.set(id, until)
       }
       try { return await work(read) } catch (error) {
         if (!(error instanceof CloudRefusal) || !['keys_changed', 'envelopes_missing', 'key_changed'].includes(error.code)) throw error

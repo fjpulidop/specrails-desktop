@@ -16,6 +16,9 @@ import { breather, type Arrived } from './documents'
 import { readSealed } from './sealed'
 import type { CloudStore } from './store'
 
+/** How to seal for the recovery code, as the session says it. */
+export const RECOVERY_DOCUMENT = 'trust/recovery'
+
 type Listed = Awaited<ReturnType<CloudApi['changes']>>['records'][number]
 /** One that is not used. `unopened`: nobody can. `older`: it was written with earlier keys, and this computer does not know it. */
 export interface Unread extends Pick<Arrived, 'recordId' | 'rev' | 'changedAt' | 'device'> { why: 'unopened' | 'older' }
@@ -60,8 +63,8 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
     }
     let name: string | undefined
     try { ({ name } = await older(cipher, record)) } catch (error) { if (!(error instanceof KeyNotHeld)) return { ...place, why: 'unopened' } }
-    // What it says of the recovery code is written again, never sealed again, by whoever knows it: nobody waits for that.
-    if (without || name === 'trust/recovery') return { ...place, why: 'older' }
+    // That one is never sealed again: nobody waits for it.
+    if (without || name === RECOVERY_DOCUMENT) return { ...place, why: 'older' }
     throw new WaitsForSeal()
   }
 
@@ -104,6 +107,8 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
         await breathe()
         left.add(record.id)
         const before = store.documentByRecord(profileId, record.id)
+        // It says how to seal for the recovery code, hidden with the keys it was written with, or not at all. It is written again, never sealed again.
+        if (before?.name === RECOVERY_DOCUMENT) continue
         // Of another revision, the feed says. One that was put aside is not what is known here.
         if (!before || before.owed || before.rev !== record.rev || store.aside(profileId, record.id)) continue
         const found = await older(cipher, record).catch(() => null)
@@ -113,8 +118,6 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
           again = true
           continue
         }
-        // It says how to seal for the recovery code, and what is sealed now is also for phones. It is written again without that.
-        if (found.name === 'trust/recovery' && found.content !== null && typeof found.content === 'object' && 'seal' in found.content) continue
         const body = Buffer.from(await cipher.seal(record.id, record.rev, found.text)).toString('base64'), size = found.text.length
         if (batch.length >= LIMITS.batchRecords || bytes + size > LIMITS.batchBytes) await send()
         batch.push({ id: record.id, rev: record.rev, body }); bytes += size

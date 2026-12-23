@@ -48,6 +48,7 @@ type ListedProfile = Awaited<ReturnType<CloudApi['profiles']>>[number]
 type SignInError = NonNullable<CloudView['signInError']>
 type SignInResult = 'in' | 'waiting' | 'failed'
 type KnownComputer = CloudIdentity['computers'][string]
+type UntilOf = (profileId: string) => ReadUntil | undefined
 
 const ATTEMPT_MS = 10 * 60_000
 /** The server marks when it saw a computer once a minute: only what is well over that is a clock that is wrong, and what is shown does not move with each answer. */
@@ -171,13 +172,13 @@ export function createCloudSession(deps: SessionDeps) {
 
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
-  async function round(): Promise<void> {
+  async function round(readUntil?: UntilOf): Promise<void> {
     if (!current()) return
     const me = await api.me(), features = me.features ?? []
     out = null
     signInError = undefined
     // It would let whoever is removed go on reading.
-    if (signedIn().changesKeys && !features.includes('keys')) throw new CloudRefusal(409, 'older_server')
+    if (signedIn().changesKeys && !features.includes('keys')) throw new CloudRefusal(409, 'older_cloud')
     known.features = features
     // Asked also when the server says it is in already: it may have been closed just after.
     const entered = signedIn().device.state === 'pending' && await enterWithCopy()
@@ -204,7 +205,7 @@ export function createCloudSession(deps: SessionDeps) {
 
     noteComputers()
     // Nothing else depends on these, and they are looked at again in the next round.
-    for (const work of [removeAgain, changeOwed, () => fillGaps(missing)]) try { await work() } catch (error) { if (!(error instanceof CloudRefusal) || isOut(error)) throw error }
+    for (const work of [removeAgain, () => changeOwed(readUntil), () => fillGaps(missing)]) try { await work() } catch (error) { if (!(error instanceof CloudRefusal) || isOut(error)) throw error }
     await hideSeals()
     await spellLetters()
   }
@@ -241,6 +242,7 @@ export function createCloudSession(deps: SessionDeps) {
         // What was being made there is not known to be in force.
         recoveryKeys: { ...without(copy.recoveryKeys, copy.pendingRecovery?.publicKey ?? ''), ...own.recoveryKeys },
         profiles: { ...Object.fromEntries(Object.entries(profiles).filter(([, { unanswered }]) => !unanswered)), ...own.profiles },
+        ...(copy.renewRecovery && { renewRecovery: copy.renewRecovery }),
       })
       return true
     }
@@ -299,9 +301,9 @@ export function createCloudSession(deps: SessionDeps) {
     const own = signedIn(), computers = { ...own.computers }, first = Object.keys(own.profiles).filter(id => !own.profiles[id]!.now)
     let hadKeys = false
     for (const { id, name, state: listed } of known.devices) if (listed !== 'pending') {
-      // Another computer was letting it in when it was removed here: it was not only waiting.
       const { keyless, ...before } = computers[id] ?? { removed: false }
-      hadKeys ||= !!keyless
+      // Another computer was letting it in when it was removed here: it was not only waiting.
+      hadKeys ||= !!keyless && (!!before.dismissed || listed === 'revoked')
       computers[id] = { ...before, name, removed: listed === 'revoked' || before.removed }
     }
     for (const [id, computer] of Object.entries(computers)) if (computer.dismissed && !computer.keeps) computers[id] = { ...computer, keeps: computer.keyless ? [] : first }
@@ -356,16 +358,17 @@ export function createCloudSession(deps: SessionDeps) {
 
   /**
    * Other keys for these profiles, sealed for every computer and phone that is trusted here. The rest are given nothing until somebody compares
-   * letters with them. All of it is done or none. `remove` leaves in the same step, and with it the recovery code: whoever has the
-   * files of that computer knows how to seal for it. `gone`: it left before. `read`: until where each profile was read here, when that is
-   * known. If there is more there, `keys_changed`.
+   * letters with them. All of it is done or none. `remove` leaves in the same step (`gone`: it left before), and with it the recovery code:
+   * whoever has the files of that computer knows how to seal for it. When it left without that, the person is asked for another code.
+   * `read`: until where each profile was read here, when that is known. If there is more there, `keys_changed`.
    */
-  async function changeKeys(only: readonly string[], { remove, gone, renew, read }: { remove?: string; gone?: string; renew?: boolean; read?: ReadonlyMap<string, ReadUntil> } = {}): Promise<void> {
-    const own = signedIn(), listed = known.profiles ?? [], out = [...Object.keys(own.computers).filter(id => own.computers[id]!.dismissed && id !== own.device.id), ...(remove ? [remove] : []), ...(gone ? [gone] : [])]
+  async function changeKeys(only: readonly string[], { remove, gone, read }: { remove?: string; gone?: string; read?: ReadonlyMap<string, ReadUntil> } = {}): Promise<void> {
+    const own = signedIn(), listed = known.profiles ?? [], leaves = remove ?? gone, out = [...Object.keys(own.computers).filter(id => own.computers[id]!.dismissed && id !== own.device.id), ...(leaves ? [leaves] : [])]
     const staying = known.devices.filter(({ id, state: listed }) => listed === 'approved' && id !== remove && id !== own.device.id)
     const able = await Promise.all(staying.map(({ id, publicKey }) => own.trusted[id] === publicKey && !out.includes(id) && isPublicKey(publicKey)))
     const given = [own.device, ...staying.filter((_, at) => able[at])].map(({ id }) => ({ recipientId: id, publicKey: bytes(id === own.device.id ? own.publicKey : own.trusted[id]!), kind: own.computers[id]?.phone ? 'phone' as const : 'computer' as const }))
-    const code = remove ? null : own.recovery
+    const skipped = listed.filter(({ id }) => !only.includes(id)).map(({ id }) => id)
+    const code = leaves ? null : own.recovery, renew = !!code && only.some(id => removedWithKeys(own).some(removed => !own.profiles[id]!.now?.out.includes(removed)))
     const made = await Promise.all(listed.filter(({ id }) => only.includes(id)).map(async ({ id, seq, tag, keyVersion }) => {
       const held = own.profiles[id]!, until = read?.get(id) ?? { seq, tag }, { next, keys, ring } = await renewed(id, held, Math.max(highestOf(held), keyVersion) + 1, [...new Set([...held.now?.out ?? [], ...out])])
       const envelopes = await Promise.all([
@@ -376,16 +379,16 @@ export function createCloudSession(deps: SessionDeps) {
       return { id, next, change }
     }))
     const { recovery } = await api.changeKeys({
-      ...(remove && { remove }), recovery: remove ? 'drop' : 'keep', profiles: made.map(({ change }) => change), skipped: listed.filter(({ id }) => !only.includes(id)).map(({ id }) => id),
-      without: [...staying.filter((_, at) => !able[at]).map(({ id }) => id), ...(!remove && !code && known.recoveryKey !== null ? [own.account.id] : [])],
+      ...(remove && { remove }), recovery: leaves ? 'drop' : 'keep', profiles: made.map(({ change }) => change), skipped,
+      without: [...staying.filter((_, at) => !able[at]).map(({ id }) => id), ...(!leaves && !code && known.recoveryKey !== null ? [own.account.id] : [])],
     })
-    // The keys of before and the new ones in one write, with who left.
+    // The keys of before and the new ones in one write, with who left. It may have those of the profiles that this computer does not open.
     const after = signedIn()
     update({
       profiles: { ...after.profiles, ...Object.fromEntries(made.map(({ id, next }) => [id, next])) },
-      ...(remove && dismissedIn(after, remove, { keeps: [] })),
+      ...(leaves && dismissedIn(after, leaves, { keeps: skipped })),
       ...(!recovery && retiredIn(after, null)),
-      ...(renew && recovery && code && { renewRecovery: code.publicKey }),
+      ...(renew && recovery && { renewRecovery: code.publicKey }),
     })
     // It counts as one more change of each.
     known.profiles = known.profiles?.map(profile => { const now = made.find(({ id }) => id === profile.id)?.change; return now ? { ...profile, seq: now.seq + 1, tag: null, keyVersion: now.to, keyId: now.keyId, back: false } : profile }) ?? null
@@ -394,28 +397,33 @@ export function createCloudSession(deps: SessionDeps) {
   }
   /** The profiles whose keys are here. The others keep theirs: whoever has them changes them. */
   const changeable = (): string[] => (known.profiles ?? []).map(({ id }) => id).filter(id => standing(id) !== 'waiting')
-  /** Nothing goes on with keys that somebody who was removed may have. And a phone is given none while a profile has its first one, which would let it write. */
-  async function changeOwed(): Promise<void> {
+  /**
+   * Nothing goes on with keys that somebody who was removed may have. And a phone is given none while a profile has its first one, which would
+   * let it write: that waits for this computer to have what is in the profile, because who wrote it may be off for days.
+   */
+  async function changeOwed(readUntil?: UntilOf): Promise<void> {
     const own = signedIn()
     if (!own.changesKeys) return
     const phone = known.devices.some(({ id, state: listed }) => listed === 'approved' && own.trusted[id] && own.computers[id]?.phone), owed = (known.profiles ?? []).filter(({ id }) => standing(id) === 'owed').map(({ id }) => id)
-    const first = phone ? changeable().filter(id => !own.profiles[id]!.now && !owed.includes(id)) : []
-    if (owed.length || first.length) await changeKeys([...owed, ...first], { renew: owed.length > 0 && removedWithKeys(own).length > 0 })
+    const isRead = ({ id, seq, tag }: { id: string; seq: number; tag: string | null }): boolean => { const read = readUntil?.(id); return seq === 0 || (read?.seq === seq && read.tag === tag) }
+    const first = phone ? (known.profiles ?? []).filter(profile => standing(profile.id) === 'good' && !own.profiles[profile.id]!.now && isRead(profile)).map(({ id }) => id) : []
+    if (owed.length || first.length) await changeKeys([...owed, ...first])
   }
   /** Somebody the person removes leaves the account, and the keys change unless it was still waiting for them. */
   async function takeOut(id: string, read?: ReadonlyMap<string, ReadUntil>): Promise<void> {
-    const own = signedIn(), waits = known.devices.find(device => device.id === id)?.state === 'pending' && !own.trusted[id] && !own.computers[id]?.entered, changes = !!own.changesKeys && !waits
-    noteComputer(id, { leaving: true, ...(changes && { changes: true }) })
+    const own = signedIn(), before = own.computers[id]
+    // One that was ever seen in, or was removed with keys, had them, although the server says now that it waits.
+    const waits = known.devices.find(device => device.id === id)?.state === 'pending' && !own.trusted[id] && (!before || !!before.keyless), changes = !!own.changesKeys && !waits
+    noteComputer(id, { leaving: true, ...(waits && { keyless: true }), ...(changes && { changes: true }) })
     try {
       if (changes) await changeKeys(changeable(), { remove: id, read })
       else {
         const { recovery } = await api.removeDevice(id)
         settleRemoval(id, recovery)
-        if (waits) noteComputer(id, { keyless: true, keeps: [] })
       }
     } catch (error) {
       if (!refusedWith(error, 'not_found')) {
-        if (isNo(error)) noteComputer(id, { leaving: undefined, changes: undefined })
+        if (isNo(error)) update({ computers: { ...without(signedIn().computers, id), ...(before && { [id]: { ...before, leaving: undefined, changes: undefined } }) } })
         throw error
       }
       // It is gone already. The keys change as well, if they were to: the server only says that it is not there.
@@ -704,10 +712,10 @@ export function createCloudSession(deps: SessionDeps) {
 
     /**
      * One round of everything that is kept in step with the server. `out` and `waiting` are answers, not failures;
-     * it throws `CloudUnreachable` without one, and then nothing it had is given for lost.
+     * it throws `CloudUnreachable` without one, and then nothing it had is given for lost. `readUntil`: until where each profile was read here.
      */
-    async refresh(): Promise<CloudView['session']> {
-      try { await exclusive(round) } catch (error) { if (!isOut(error)) throw error }
+    async refresh(readUntil?: UntilOf): Promise<CloudView['session']> {
+      try { await exclusive(() => round(readUntil)) } catch (error) { if (!isOut(error)) throw error }
       return state()
     },
 
@@ -795,7 +803,7 @@ export function createCloudSession(deps: SessionDeps) {
       trust(id, read)
       if (kindOf(id) === 'phone') {
         await round()
-        const { profiles } = letIn(), first = changeable().filter(profile => !profiles[profile]!.now)
+        const { profiles } = letIn(), first = changeable().filter(profile => !profiles[profile]!.now && (!until || until.has(profile)))
         if (first.length) await changeKeys(first, { read: until })
       }
       await api.approveDevice(id)
