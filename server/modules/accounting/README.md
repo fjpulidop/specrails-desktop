@@ -7,6 +7,7 @@ Runtime files hold effectful coordination; `domain/` is pure.
 
 ## Reviewed public entry points
 
+- [domain/spend-sum.ts](domain/spend-sum.ts)
 - [runtime/ai-invocations.ts](runtime/ai-invocations.ts)
 - [runtime/cost-backfill.ts](runtime/cost-backfill.ts)
 - [runtime/desktop-analytics.ts](runtime/desktop-analytics.ts)
@@ -17,6 +18,8 @@ Runtime files hold effectful coordination; `domain/` is pure.
 - [runtime/session-cost.ts](runtime/session-cost.ts)
 - [runtime/spend-categories.ts](runtime/spend-categories.ts)
 - [runtime/spending.ts](runtime/spending.ts)
+- [runtime/spend-sums.ts](runtime/spend-sums.ts)
+- [runtime/spent-elsewhere.ts](runtime/spent-elsewhere.ts)
 
 The [boundary manifest](../boundaries.json) records dependencies for every
 production file and subpaths consumed outside this capability. The architecture
@@ -51,6 +54,26 @@ category mapping (implementation, missions, specs, code, support) behind
 nothing is dropped. The client mirrors it in
 `client/src/features/analytics/types/spending.ts`; keep both in sync (each side
 has a test that every surface maps to exactly one category).
+
+## What the other computers spent
+
+Both ledgers say what **this** computer spent. In a project that is in a cloud profile, the person's other computers
+spend too, and each one says its own sums (see [cloud-profiles](../cloud-profiles/README.md#spending)).
+
+- [spend-sums.ts](runtime/spend-sums.ts) adds up the ledgers of a project by local day, category, engine and model
+  ([domain/spend-sum.ts](domain/spend-sum.ts)), with the definitions of `getSpending`: finished runs, the estimated part
+  inside the cost, runs without a price counted apart. Sums are made in whole nano-dollars and told with at most six
+  decimals, so the same runs always read the same. `ledgersTouched` and `spendingMark` say, without adding anything up,
+  whether there is something new; a cost corrected later changes the mark of its month.
+- [spent-elsewhere.ts](runtime/spent-elsewhere.ts) is the port: accounting does not know where the sums come from
+  (`bindSpentElsewhere`, at startup). `getSpending`, `getDesktopAnalytics` and `GET /budget` add `elsewhere` /
+  `elsewhereToday` beside their own fields, **which stay of this computer**; whoever shows a total adds both and says how much
+  is of each computer. Without anything spent elsewhere the answers are what they were.
+- Only whole days are told, so a rolling period leaves out the part of its first day and no day is in two periods. A filter that
+  the sums cannot answer (surface, status, a minimum cost, a Spec) gives `elsewhereLeftOut` instead of a wrong figure.
+- `elsewhere` also has what this computer spent and its ledgers no longer have (`here: true`): set up again, or the project
+  added again. That is why it is not lost, and why every computer shows the same total.
+- Spend limits count only this computer (`onlyThisComputer` in `/budget` and `/budget/caps`): each one stops itself.
 
 ## App-wide analytics
 

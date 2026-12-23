@@ -253,7 +253,7 @@
     "project": "Projet",
     "none": "Tous les projets de cet ordinateur sont déjà dans un profil.",
     "travels": "Ce qui part dans le cloud",
-    "travelsList": "Les Specs, les chaînes, les missions avec tout ce qui s’y est dit, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
+    "travelsList": "Les Specs, les chaînes, les missions avec tout ce qui s’y est dit, ce que dépense chaque ordinateur, additionné par jour, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
     "stays": "Ce qui reste sur cet ordinateur",
     "staysList": "Les fichiers joints à une mission, ce que son agent retient au-delà des messages, le détail des coûts et les valeurs des variables d’environnement. Le code reste dans votre dépôt.",
     "confirm": "Déplacer vers le profil",

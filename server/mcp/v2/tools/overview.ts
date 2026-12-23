@@ -122,7 +122,10 @@ async function appOverview(ctx: V2CallContext) {
   const quota = (quotaRead.ok ? quotaRead.value.providers ?? [] : [])
     .filter((view) => view.level === 'warning' || view.level === 'critical' || view.level === 'rejected')
     .map((view) => ({ provider: view.providerId, level: view.level, ...(view.usedPercent !== null ? { usedPercent: Math.round(view.usedPercent) } : {}), ...(view.rejectedUntil ? { until: view.rejectedUntil } : view.rejectedIndefinitely ? { until: null } : {}) }))
-  const costToday = spendRead.ok && typeof spendRead.value.costToday === 'number' ? spendRead.value.costToday : null
+  // Of all the person's computers, as the app shows it, and how much is of this one when it is not all.
+  const costHere = spendRead.ok && typeof spendRead.value.costToday === 'number' ? spendRead.value.costToday : null
+  const costElsewhere = spendRead.ok ? (spendRead.value.elsewhereToday as { costUsd?: number } | undefined)?.costUsd ?? 0 : 0
+  const costToday = costHere === null ? null : costHere + costElsewhere
 
   // Recommended next actions: the domain's recommended offer (or the first) of the most urgent items, runnable as is.
   const next: Row[] = []
@@ -149,7 +152,7 @@ async function appOverview(ctx: V2CallContext) {
     building: await Promise.all(building.slice(0, limit).map(line)),
     delivered: await Promise.all(delivered.slice(0, limit).map(line)),
     ...(conflicts || computers ? { cloud: { ...(conflicts ? { conflicts } : {}), ...(computers ? { computersToLetIn: computers } : {}) } } : {}),
-    spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(limitsReached.length ? { limitsReached } : {}) },
+    spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(costHere !== null && costElsewhere > 0 ? { todayHereUsd: Math.round(costHere * 100) / 100 } : {}), ...(limitsReached.length ? { limitsReached } : {}) },
     ...(quota.length ? { quota } : {}),
     ...(turns.length ? { missions: turns.slice(0, limit).map((turn) => formatRef('mission', String(turn.conversationId))) } : {}),
     next,

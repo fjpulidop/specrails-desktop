@@ -26,6 +26,8 @@
   "summary.spend_unavailable": "Les dépenses{{where}} {{period}} sont indisponibles pour le moment.",
   "summary.spend_unpriced": "{{count}} exécutions n'ont signalé aucun coût, le total est donc un minimum.",
   "summary.spend_unpriced_one": "1 exécution n'a signalé aucun coût, le total est donc un minimum.",
+  "summary.computers": "Cet ordinateur : {{here}} ; vos autres ordinateurs : {{others}}.",
+  "summary.limits_here": "Seules les dépenses de cet ordinateur comptent pour les plafonds.",
   "summary.top_category": "La plus grande part est allée à {{category}} ({{usd}}).",
   "summary.cap": "Plafond {{period}} ({{scope}}) : {{pct}} de {{budget}} utilisé, réinitialisation {{reset}}.",
   "summary.cap_exhausted": "La limite {{period}} {{scope}} de {{budget}} est atteinte : aucune Spec n’est construite seule et aucune chaîne ne démarre avant {{reset}} ou son relèvement.",

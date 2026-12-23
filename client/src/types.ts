@@ -53,6 +53,16 @@ interface DesktopProjectStats {
   agentTurns?: number
 }
 
+/** What was spent, added up. `costUsd` has the estimated part in it. */
+export interface Spent { costUsd: number; estimatedCostUsd: number; count: number; unpricedCount: number; tokens: number }
+type SpentCategory = 'implementation' | 'missions' | 'specs' | 'code' | 'support'
+export interface SpentElsewhere extends Spent {
+  /** Costliest first. `name` is empty for one that is not in the account any more; `here`: this one, before it was set up again. */
+  computers: Array<Spent & { id: string; name: string; here?: true }>
+  byDay: Array<Spent & { date: string; byCategory: Record<SpentCategory, number> }>
+  byCategory: Array<Spent & { category: SpentCategory }>
+}
+
 export interface DesktopAnalyticsResponse {
   period: {
     label: string
@@ -86,6 +96,8 @@ export interface DesktopAnalyticsResponse {
     tokens: number
     unpricedCount: number
   }>
+  /** What the person's other computers spent in the same days; everything else is of this one. Absent when they spent nothing. */
+  elsewhere?: SpentElsewhere & { today: Spent; byProject: Array<Spent & { projectId: string }> }
 }
 
 // ─── Local Tickets ───────────────────────────────────────────────────────────

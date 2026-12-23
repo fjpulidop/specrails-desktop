@@ -29,6 +29,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | The missions of a project as documents, and back | [runtime/mission-files.ts](runtime/mission-files.ts), a `DocumentSource` that [project-files.ts](runtime/project-files.ts) is given; whose a mission is, [mission-home.ts](../agents/runtime/mission-home.ts) |
 | Which missions fit in a profile | [runtime/mission-space.ts](runtime/mission-space.ts); how a long one is written, [runtime/sealed.ts](runtime/sealed.ts) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
+| What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
 | Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |
 | The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
@@ -146,11 +147,31 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
   are: this computer when it has any of its own, and the first profile when it has none.
 
+## Spending
+
+`spend/<computer key>/<YYYY-MM>`, inside a project: what one computer spent in one month, added up by day, category, engine
+and model. Only that computer writes it, so there is nothing to merge. The others read it from `cloud_documents`; it is not
+copied anywhere else, and leaving the cloud is enough for it to stop being shown.
+
+- **The key** comes from the account and the machine through a hash: the same after signing out and in, another on another
+  computer with the same home folder, and it says nothing about the machine. The name is not in it: the document has the
+  id of the computer, and one that is not in the account any more is "another computer".
+- **Days** are the ones of the computer that spent, in its time zone. A month is added up again only when its mark
+  changes, also a closed one whose costs were corrected.
+- **Ledgers.** A document has a part for each ledger it was made from. This computer only ever writes the part of the
+  ledger it has: after setting it up again, or adding the project again, the earlier part stays and is told as its own. A
+  ledger that went back to an older copy is known because the last runs it told are missing and some day has less than
+  it said: the difference is kept apart, and dropped if those runs come back.
+- **Known limits.** Of a home folder copied to another computer, what was spent on the day of the copy may count twice, and
+  everything before it if the two computers are in different time zones. A machine that cannot be told apart gets another
+  key when it signs in again; days that are identical count once.
+
 ## What never travels
 
-Where the project and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin
-and webhook settings, the port, execution slots, the companion's pairing. Names of environment variables do
-travel, so the other computer can say which one is missing: only their names are ever in `MissingView`.
+Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
+and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin and webhook settings, the
+port, execution slots, the companion's pairing. Names of environment variables do travel, so the other computer can say
+which one is missing: only their names are ever in `MissingView`.
 
 Of a mission: the files attached to it (only what they are called), the session of its agent and what that
 remembers, its turns, the detail of what each one cost, its sub-agents, and what is waiting to be sent. What a

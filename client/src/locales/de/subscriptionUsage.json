@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "Heute ausgegeben",
-    "estimated": "Enthält Schätzungen für Anbieter, die keinen Preis melden"
+    "estimated": "Enthält Schätzungen für Anbieter, die keinen Preis melden",
+    "split": "{{here}} auf diesem Computer, {{others}} auf deinen anderen Computern"
   }
 }

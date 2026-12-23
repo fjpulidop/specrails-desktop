@@ -13,10 +13,12 @@ vi.mock('./setup-prerequisites', async original => ({ ...await original<typeof i
 vi.mock('./provider-detection', async original => ({ ...await original<typeof import('./provider-detection')>(), getDetectionSnapshot: async () => ({ providers: { claude: { id: 'claude', displayName: 'Claude Code', installed: false, executable: false, authState: 'unknown' } }, detected: [], at: 0 }) }))
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import type { DbInstance } from './db'
-import { getDesktopSetting } from './desktop-db'
+import { getDesktopSetting, recordAgentInvocation } from './desktop-db'
 import { createDesktopRouter } from './desktop-router'
 import { isCloudProfilesEnabled } from './feature-flags'
 import { projectHomeDir } from './install-config-path'
+import { recordInvocation } from './modules/accounting/runtime/ai-invocations'
+import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { MissingView } from './modules/cloud-profiles/domain/contract'
@@ -33,7 +35,9 @@ import { mutateStore } from './modules/specs/runtime/ticket-store'
 import { TicketWatcher } from './modules/specs/runtime/ticket-watcher'
 import { resetProcessAdmissionForTests } from './process-admission'
 import { ProjectRegistry } from './project-registry'
+import { createProjectRouter } from './project-router'
 import type { WsMessage } from './types'
+import { localDayOf } from './util/local-day'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 
 /** The app as `index.ts` puts it together, without its processes: real projects in a folder of the test, and the cloud in memory. */
@@ -62,7 +66,7 @@ function app({ on = true, warm = true } = {}) {
   http.get('/api/cloud/callback', (req, res) => { void cloudCallback(() => service, () => 'es')(req, res) })
   http.use('/api', createDesktopRouter(registry, broadcast, undefined, { cloudProfiles: () => service }))
   const close = async (): Promise<void> => {
-    await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null)
+    await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null); bindSpentElsewhere(null)
     // The app leaves these to the end of its process. Here it goes on, and Windows does not let go of an open file.
     for (const { db } of registry.listContexts()) db.close()
     registry.desktopDb.close()
@@ -273,6 +277,35 @@ describe('switched on', () => {
     // What this computer lacks is told by name.
     const missing = (await request(here.http).get(`/api/cloud/profiles/${profile}/missing`)).body.missing as MissingView
     expect(missing).toMatchObject({ tools: [{ id: 'gh', why: 'signed_out' }], providers: [{ id: 'claude', name: 'Claude Code', why: 'not_installed' }], projects: [{ projectId: 'notes', name: 'notes', variables: ['NOTES_TOKEN'], repositories: [] }] })
+  })
+
+  it('adds what was spent on another computer to the analytics, and tells it what was spent here', async () => {
+    const here = app(), { pc, cloudId, pcProject } = await shared(here), pcFiles = pc.projects.get(pcProject)!, now = new Date(), at = now.toISOString(), today = localDayOf(now), month = today.slice(0, 7), key = '1'.repeat(36)
+    here.http.use('/api/projects', createProjectRouter(here.registry))
+    const get = async (route: string): Promise<Record<string, any>> => (await request(here.http).get(`/api${route}${route.includes('?') ? '&' : '?'}tzOffsetMinutes=${-now.getTimezoneOffset()}`)).body // eslint-disable-line @typescript-eslint/no-explicit-any
+    recordInvocation(here.registry.getContext('shop')!.db, { id: 'one', project_id: 'shop', provider: 'claude', surface: 'job', status: 'success', started_at: at, total_cost_usd: 3 })
+    recordAgentInvocation(here.registry.desktopDb, { id: 'two', conversation_id: null, project_id: 'shop', provider: 'claude', surface: 'flow', status: 'success', started_at: at, total_cost_usd: 2 })
+    await here.cloud.sync()
+    expect([(await get('/projects/shop/spending')).elsewhere, (await get('/analytics')).elsewhere, (await get('/projects/shop/budget')).elsewhereToday]).toEqual([undefined, undefined, undefined])
+
+    pcFiles.set(`spend/${key}/${month}`, { computer: pc.cloud.computers.here()!, ledgers: { a: { last: 'x', rows: [{ day: today, category: 'missions', provider: 'claude', model: 'opus', usd: 7, estimatedUsd: 0, unpriced: 0, runs: 2, workedMs: 0, tokensIn: 5, tokensOut: 0, cacheRead: 0, cacheCreate: 0 }] } } })
+    said = []; await pc.cloud.sync(); await here.cloud.sync(); await new Promise(resolve => setImmediate(resolve))
+    expect(said.filter(({ type }) => type === 'spending.invalidated')).toEqual([{ type: 'spending.invalidated', projectId: 'shop' }])
+    const mine = [...pcFiles.documents].filter(([name]) => name.startsWith('spend/') && !name.includes(key))
+    expect(mine.map(([name]) => name.slice(-7))).toEqual([month]); expect(JSON.stringify(mine)).toMatch(/"usd":5/)
+
+    expect(await get('/projects/shop/spending')).toMatchObject({ summary: { totalCostUsd: 5 }, elsewhere: { costUsd: 7, count: 2, computers: [{ id: key, name: 'PC', costUsd: 7 }], byDay: [{ date: today, byCategory: { missions: 7 } }] } })
+    expect(await get('/projects/shop/spending?status=failed')).toMatchObject({ elsewhereLeftOut: true })
+    expect(await get('/analytics')).toMatchObject({ kpi: { totalCostUsd: 5, costToday: 5 }, elsewhere: { costUsd: 7, today: { costUsd: 7 }, byProject: [{ projectId: 'shop', costUsd: 7 }] } })
+    // The limits are held against what is spent here, and say so.
+    for (const [route, today] of [['/projects/shop/budget', { costToday: 5, elsewhereToday: { costUsd: 7 } }], ['/budget', { costToday: 5, elsewhereToday: { costUsd: 7 } }], ['/projects/shop/budget/caps', { spend: { day: { usd: 5 } } }], ['/budget/caps', { spend: { day: { usd: 5 } } }]] as const) expect(await get(route), route).toMatchObject({ onlyThisComputer: true, ...today })
+    const csv = (await request(here.http).get('/api/projects/shop/analytics/export?format=csv&period=7d')).text
+    expect(csv).toContain('# Other computers\ncomputer,count,costUsd,estimatedCostUsd,tokens\nPC,2,7,0,5')
+
+    said = []; await here.cloud.leave(cloudId)
+    // An analytics page that is open asks again, and is of this computer alone.
+    expect(said).toContainEqual({ type: 'spending.invalidated', projectId: 'shop' })
+    expect((await get('/projects/shop/spending'))).not.toHaveProperty('elsewhere'); expect(await get('/projects/shop/budget')).not.toHaveProperty('onlyThisComputer')
   })
   it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
     const first = app(), { pc, pcProject } = await shared(first); first.cloud.start()

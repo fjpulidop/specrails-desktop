@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1490 source/build files. Nearby tests are linked where names
+Includes 1497 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -210,6 +210,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [PeriodSelector.tsx](../../client/src/features/analytics/components/PeriodSelector.tsx) · [test](../../client/src/features/analytics/components/__tests__/PeriodSelector.test.tsx)
 - [ProviderBreakdownCard.tsx](../../client/src/features/analytics/components/ProviderBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/ProviderBreakdownCard.test.tsx)
 - [SpendBreakdownCard.tsx](../../client/src/features/analytics/components/SpendBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendBreakdownCard.test.tsx)
+- [SpendByComputer.tsx](../../client/src/features/analytics/components/SpendByComputer.tsx)
 - [SpendingHero.tsx](../../client/src/features/analytics/components/SpendingHero.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingHero.test.tsx)
 - [SpendingTimeline.tsx](../../client/src/features/analytics/components/SpendingTimeline.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingTimeline.test.tsx)
 - [TopTicketsCrossSurface.tsx](../../client/src/features/analytics/components/TopTicketsCrossSurface.tsx) · [test](../../client/src/features/analytics/components/__tests__/TopTicketsCrossSurface.test.tsx)
@@ -219,6 +220,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [budget.ts](../../client/src/features/analytics/lib/budget.ts) · [test](../../client/src/features/analytics/lib/__tests__/budget.test.ts)
 - [category-colors.ts](../../client/src/features/analytics/lib/category-colors.ts)
+- [elsewhere.ts](../../client/src/features/analytics/lib/elsewhere.ts) · [test](../../client/src/features/analytics/lib/__tests__/elsewhere.test.ts)
 - [format.ts](../../client/src/features/analytics/lib/format.ts)
 - [use-billing.ts](../../client/src/features/analytics/lib/use-billing.ts)
 
@@ -1351,6 +1353,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/mcp/v2/tools
 
+- [all-computers.ts](../../server/mcp/v2/tools/all-computers.ts)
 - [cloud-profiles.ts](../../server/mcp/v2/tools/cloud-profiles.ts) · [test](../../server/mcp/v2/tools/cloud-profiles.test.ts)
 - [inbox.ts](../../server/mcp/v2/tools/inbox.ts) · [test](../../server/mcp/v2/tools/inbox.test.ts)
 - [index.ts](../../server/mcp/v2/tools/index.ts)
@@ -1396,6 +1399,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-usage.ts](../../server/modules/accounting/domain/agent-usage.ts) · [test](../../server/modules/accounting/domain/agent-usage.test.ts)
 - [cost-attribution.ts](../../server/modules/accounting/domain/cost-attribution.ts) · [test](../../server/modules/accounting/domain/cost-attribution.test.ts)
+- [spend-sum.ts](../../server/modules/accounting/domain/spend-sum.ts)
 
 ## server/modules/accounting/runtime
 
@@ -1409,7 +1413,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [result-event.ts](../../server/modules/accounting/runtime/result-event.ts) · [test](../../server/modules/accounting/runtime/result-event.test.ts)
 - [session-cost.ts](../../server/modules/accounting/runtime/session-cost.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)
+- [spend-sums.ts](../../server/modules/accounting/runtime/spend-sums.ts) · [test](../../server/modules/accounting/runtime/spend-sums.test.ts)
 - [spending.ts](../../server/modules/accounting/runtime/spending.ts) · [test](../../server/modules/accounting/runtime/spending.test.ts)
+- [spent-elsewhere.ts](../../server/modules/accounting/runtime/spent-elsewhere.ts) · [test](../../server/modules/accounting/runtime/spent-elsewhere.test.ts)
 - [what-if.ts](../../server/modules/accounting/runtime/what-if.ts) · [test](../../server/modules/accounting/runtime/what-if.test.ts)
 
 ## server/modules/agent-instructions
@@ -1566,6 +1572,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
+- [spend-files.ts](../../server/modules/cloud-profiles/runtime/spend-files.ts) · [test](../../server/modules/cloud-profiles/runtime/spend-files.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
 - [sync.ts](../../server/modules/cloud-profiles/runtime/sync.ts) · [test](../../server/modules/cloud-profiles/runtime/sync.test.ts)
 - [turns.ts](../../server/modules/cloud-profiles/runtime/turns.ts)

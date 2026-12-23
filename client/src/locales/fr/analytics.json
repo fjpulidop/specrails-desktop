@@ -67,6 +67,18 @@
     "withoutUsage_one": "{{count}} invocation sur {{total}} sans usage de tokens.",
     "withoutUsage_other": "{{count}} invocations sur {{total}} sans usage de tokens."
   },
+  "computers": {
+    "title": "Par ordinateur",
+    "label": "Quels ordinateurs",
+    "all": "Tous les ordinateurs",
+    "here": "Cet ordinateur",
+    "another": "Un autre ordinateur",
+    "others": "Autres ordinateurs",
+    "hereBefore": "Cet ordinateur, avant",
+    "hereBeforeHint": "Dépensé sur cet ordinateur avant que Specrails ou le projet n’y soit réinstallé. Les détails ne sont plus ici, seulement le coût.",
+    "leftOut": "Il s’agit uniquement des dépenses de cet ordinateur. Vos autres ordinateurs ont aussi dépensé dans ce projet, mais on ne sait pas quelle part correspond à ces filtres.",
+    "onlyHere": "À partir d’ici, uniquement cet ordinateur : vos autres ordinateurs partagent ce qu’ils ont dépensé, pas chaque invocation."
+  },
   "providerCard": {
     "title": "Par fournisseur",
     "description": "<tilde>~</tilde> = estimé d’après les tarifs locaux.",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Plafonds en dollars (fournisseurs à l’usage)",
     "planLimits": "Limites du forfait",
-    "turnsUnit": "tours"
+    "turnsUnit": "tours",
+    "onlyHere": "Seules les dépenses de cet ordinateur comptent pour ces plafonds. Celles de vos autres ordinateurs ne comptent pas."
   }
 }

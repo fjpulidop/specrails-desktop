@@ -253,7 +253,7 @@
     "project": "Project",
     "none": "All the projects of this computer are already in a profile.",
     "travels": "What goes to the cloud",
-    "travelsList": "Specs, chains, missions with everything said in them, the project's settings, its rules and its instructions. The verification commands go as they are written: keep no secret in them.",
+    "travelsList": "Specs, chains, missions with everything said in them, how much each computer spends, added up by day, the project's settings, its rules and its instructions. The verification commands go as they are written: keep no secret in them.",
     "stays": "What stays on this computer",
     "staysList": "The files attached to a mission, what its agent remembers beyond the messages, the detail of the costs and the values of environment variables. The code goes on living in your repository.",
     "confirm": "Move to the profile",

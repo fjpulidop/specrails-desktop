@@ -54,7 +54,7 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['PATCH', /^\/external-mcp$/, (b) => { state.externalMcp = b.servers; return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/settings$/, () => ({ body: { ...state.project } })],
   ['PATCH', /^\/projects\/p1\/settings$/, (b) => { Object.assign(state.project, b); return { body: { ok: true, settings: state.project } } }],
-  ['GET', /^\/projects\/p1\/budget$/, () => ({ body: { ...state.projectBudget, costToday: 0.4, budgetUtilizationPct: null } })],
+  ['GET', /^\/projects\/p1\/budget$/, () => ({ body: { ...state.projectBudget, costToday: 0.4, budgetUtilizationPct: null, onlyThisComputer: true } })],
   ['PATCH', /^\/projects\/p1\/budget$/, (b) => { Object.assign(state.projectBudget, b); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/integration-branch$/, () => ({ body: { configured: '', branch: 'main', source: 'repo-default' } })],
   ['GET', /^\/projects\/p1\/env-passthrough\/status$/, () => ({ body: { names: [{ name: 'NPM_TOKEN', status: 'inherited', value: 'leak' }] } })],
@@ -242,6 +242,7 @@ describe('specrails_settings get', () => {
 
   it('reports the effective project cap (the tighter of project and app) and where it comes from', async () => {
     const { envelope } = await call(client, T, { action: 'get', section: 'budget', project: 'shop-api' })
+    expect(envelope.data).toMatchObject({ spentTodayUsd: 0.4, onlyThisComputer: true })
     expect(envelope.data.scope).toBe('project')
     expect(envelope.data.effective).toMatchObject({ dailyBudgetUsd: { usd: 2, from: 'project' }, monthlyBudgetUsd: { usd: 100, from: 'app' }, weeklyBudgetUsd: { usd: null, from: 'none' } })
     const app = await call(client, T, { action: 'get', section: 'budget' })

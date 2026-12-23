@@ -1,6 +1,7 @@
 {
   "accounting": {
     "publicEntries": [
+      "domain/spend-sum.ts",
       "runtime/ai-invocations.ts",
       "runtime/cost-backfill.ts",
       "runtime/desktop-analytics.ts",
@@ -9,7 +10,9 @@
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/session-cost.ts",
+      "runtime/spend-sums.ts",
       "runtime/spending.ts",
+      "runtime/spent-elsewhere.ts",
       "runtime/what-if.ts"
     ],
     "dependencies": {
@@ -17,6 +20,7 @@
       "domain/cost-attribution.ts": [
         "../../../util/distribute-int"
       ],
+      "domain/spend-sum.ts": [],
       "runtime/ai-invocations.ts": [
         "../../../db",
         "./result-event"
@@ -43,7 +47,8 @@
         "../../../util/local-day",
         "./ai-invocations",
         "./spend-categories",
-        "./spending"
+        "./spending",
+        "./spent-elsewhere"
       ],
       "runtime/mission-cost.ts": [
         "../../../db",
@@ -71,9 +76,20 @@
       "runtime/spend-categories.ts": [
         "./ai-invocations"
       ],
+      "runtime/spend-sums.ts": [
+        "../../../db",
+        "../domain/spend-sum",
+        "./spend-categories",
+        "./spending"
+      ],
       "runtime/spending.ts": [
         "../../../db",
         "./ai-invocations",
+        "./spend-categories",
+        "./spent-elsewhere"
+      ],
+      "runtime/spent-elsewhere.ts": [
+        "../domain/spend-sum",
         "./spend-categories"
       ],
       "runtime/what-if.ts": [
@@ -481,6 +497,7 @@
       "runtime/repository-match.ts",
       "runtime/service.ts",
       "runtime/session.ts",
+      "runtime/spend-files.ts",
       "runtime/store.ts"
     ],
     "dependencies": {
@@ -493,6 +510,7 @@
         "express"
       ],
       "domain/contract.ts": [
+        "../../accounting/domain/spend-sum",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-progress"
       ],
@@ -708,6 +726,15 @@
         "../domain/encryption",
         "../ports",
         "./identity-file",
+        "crypto"
+      ],
+      "runtime/spend-files.ts": [
+        "../../accounting/domain/spend-sum",
+        "../../accounting/runtime/spend-sums",
+        "../../accounting/runtime/spent-elsewhere",
+        "../domain/contract",
+        "../ports",
+        "./kept-values",
         "crypto"
       ],
       "runtime/store.ts": [

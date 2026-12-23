@@ -26,6 +26,8 @@
   "summary.spend_unavailable": "{{period}}{{where}}の支出は現在利用できません。",
   "summary.spend_unpriced": "{{count}} 件の実行がコストを報告していないため、合計は下限値です。",
   "summary.spend_unpriced_one": "コストを報告していない実行があるため、合計は下限値です。",
+  "summary.computers": "このコンピューター: {{here}}、ほかのコンピューター: {{others}}。",
+  "summary.limits_here": "上限に数えられるのは、このコンピューターの支出だけです。",
   "summary.top_category": "最も多かったのは{{category}}です（{{usd}}）。",
   "summary.cap": "{{scope}}の{{period}}上限: {{budget}} 中 {{pct}} を使用、{{reset}} にリセット。",
   "summary.cap_exhausted": "{{scope}}の{{period}}上限 {{budget}} を使い切りました。{{reset}} まで、または上限を引き上げるまで、単独での Spec 構築とチェーンの起動は行われません。",

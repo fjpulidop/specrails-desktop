@@ -649,12 +649,14 @@ const APP_BUDGET_FIELD: Record<string, string> = { dailyBudgetUsd: 'desktopDaily
 
 async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
   const app = await get(ctx, '/budget')
+  /** In a shared project the other computers spend too, and only what this one spends counts. */
+  const only = (budget: Values): Values => budget.onlyThisComputer === true ? { onlyThisComputer: true } : {}
   const appCaps: Values = { dailyBudgetUsd: num(app.desktopDailyBudgetUsd), weeklyBudgetUsd: num(app.desktopWeeklyBudgetUsd), monthlyBudgetUsd: num(app.desktopMonthlyBudgetUsd) }
   if (!base) {
     const values: Values = { ...appCaps, confirmAboveUsd: readConfirmThreshold(ctx.desktopDb) }
     const source: Record<string, Source> = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === null ? 'default' : 'app']))
     source.confirmAboveUsd = stored(ctx, CONFIRM_ABOVE_USD_KEY) ? 'app' : 'default'
-    return { values, source, info: { spentTodayUsd: num(app.costToday), dailyUsedPct: num(app.budgetUtilizationPct), unpricedRunsToday: num(app.unpricedRuns) ?? 0 } }
+    return { values, source, info: { spentTodayUsd: num(app.costToday), dailyUsedPct: num(app.budgetUtilizationPct), unpricedRunsToday: num(app.unpricedRuns) ?? 0, ...only(app) } }
   }
   const project = await get(ctx, `${base}/budget`)
   const values: Values = { dailyBudgetUsd: num(project.dailyBudgetUsd), weeklyBudgetUsd: num(project.weeklyBudgetUsd), monthlyBudgetUsd: num(project.monthlyBudgetUsd) }
@@ -665,7 +667,7 @@ async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
     const usd = own === null ? wide : wide === null ? own : Math.min(own, wide)
     return [key, { usd, from: usd === null ? 'none' : usd === own ? 'project' : 'app' }]
   }))
-  return { values, source, info: { effective, spentTodayUsd: num(project.costToday), dailyUsedPct: num(project.budgetUtilizationPct) } }
+  return { values, source, info: { effective, spentTodayUsd: num(project.costToday), dailyUsedPct: num(project.budgetUtilizationPct), ...only(project) } }
 }
 
 /** Names and states only, rebuilt field by field (values never reach a client). */

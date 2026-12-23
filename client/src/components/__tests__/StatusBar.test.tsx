@@ -137,4 +137,16 @@ describe('TodaySpend (inside the usage popover)', () => {
     render(<TodaySpend />)
     expect(await screen.findByText('≥$1.50')).toBeInTheDocument()
   })
+
+  it('is of all the computers, as the analytics, and says how much is of this one', async () => {
+    global.fetch = stats({ costToday: 1.5, pricedRuns: 1, elsewhereToday: { costUsd: 4, estimatedCostUsd: 1, count: 3, unpricedCount: 0, tokens: 0 } })
+    const { unmount } = render(<TodaySpend />)
+    expect(await screen.findByText('~$5.50')).toHaveAttribute('data-estimated', 'true')
+    expect(screen.getByTestId('usage-today-computers')).toHaveTextContent('$1.50 on this computer, $4.00 on your other computers')
+    unmount()
+    // Nothing here yet today, and something on another one.
+    global.fetch = stats({ costToday: 0, elsewhereToday: { costUsd: 4, estimatedCostUsd: 0, count: 3, unpricedCount: 1, tokens: 0 } })
+    render(<TodaySpend />)
+    expect(await screen.findByText('≥$4.00')).toBeInTheDocument()
+  })
 })

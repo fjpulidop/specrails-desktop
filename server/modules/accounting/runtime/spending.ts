@@ -4,6 +4,7 @@ import {
   SPEND_CATEGORIES, buildCategoryBreakdown, categoryForSurface, isSpendCategory, surfacesForCategories,
   type CategoryBreakdownEntry, type SpendCategory, type SurfaceSpendAggregate,
 } from './spend-categories'
+import { projectSpentElsewhere, wholeDays, type ElsewhereSpending } from './spent-elsewhere'
 
 type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
 
@@ -175,6 +176,11 @@ interface SpendingResponse {
   rangeTo: string
   /** Top mission conversations (agent ledger), present when the ledger was readable. */
   agentMissions?: AgentMissionSpending
+  /** What the person's other computers spent in this project in the same period, whole days. Everything else in here is of
+   *  this computer. Absent when nobody else spent anything. */
+  elsewhere?: ElsewhereSpending
+  /** Somebody else did, and it cannot be told with these filters (surface, status, ticket, minimum cost). */
+  elsewhereLeftOut?: true
 }
 
 interface InvocationsResponse {
@@ -716,7 +722,7 @@ export function getSpending(
     const entry = dayMap.get(day)
     if (!entry) continue
     entry.missionCostUsd += row.total_cost_usd ?? 0
-    entry.byCategory.missions += row.total_cost_usd ?? 0
+    entry.byCategory[categoryForSurface(row.surface)] += row.total_cost_usd ?? 0
     entry.totalCostUsd += row.total_cost_usd ?? 0
     if (row.total_cost_usd == null) entry.unpricedCount = (entry.unpricedCount ?? 0) + 1
   }
@@ -1015,6 +1021,7 @@ export function getSpending(
     rangeFrom: range.from,
     rangeTo: range.to,
     ...(agentMissions ? { agentMissions } : {}),
+    ...projectSpentElsewhere(projectId, filters, wholeDays(range.from, range.to, tzOffset), wholeDays(range.prevFrom, range.prevTo, tzOffset)),
   }
 }
 

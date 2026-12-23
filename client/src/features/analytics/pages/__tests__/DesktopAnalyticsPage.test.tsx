@@ -431,4 +431,23 @@ describe('DesktopAnalyticsPage', () => {
     await screen.findByText('$2.50')
     expect(screen.queryByTestId('desktop-category-split')).not.toBeInTheDocument()
   })
+
+  it('adds what the other computers spent, says how much is of each one, and can show only this one', async () => {
+    const spent = (costUsd: number) => ({ costUsd, estimatedCostUsd: 0, count: 1, unpricedCount: 0, tokens: 0 })
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...mockAnalyticsData, elsewhere: { ...spent(6), today: spent(1), computers: [{ id: 'b', name: 'Tower', ...spent(6) }], byDay: [], byCategory: [], byProject: [{ projectId: 'proj-1', ...spent(6) }] } }),
+    })
+    const DesktopAnalyticsPage = (await import('../DesktopAnalyticsPage')).default
+    render(<DesktopAnalyticsPage />)
+    expect(await screen.findByText('$8.50')).toBeInTheDocument()
+    expect(screen.getByText(/\$1\.12/)).toBeInTheDocument()
+    expect(screen.getAllByTestId('spend-of-computer').map((item) => item.textContent)).toEqual(['This computer$2.50', 'Tower$6.00'])
+    expect(screen.getByText('$7.50')).toBeInTheDocument() // Project Alpha: 1.5 here and 6 there
+    fireEvent.click(screen.getByTestId('computers-here'))
+    expect(screen.getByText('$2.50')).toBeInTheDocument()
+    expect(screen.queryByTestId('spend-by-computer')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('computers-all'))
+    expect(screen.getByText('$8.50')).toBeInTheDocument()
+  })
 })

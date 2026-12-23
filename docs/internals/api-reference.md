@@ -134,8 +134,8 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | Method | Path | What |
 |---|---|---|
 | GET/PUT | `/settings` | App settings |
-| GET/PATCH | `/budget` | App-wide spending limits |
-| GET | `/budget/caps` | Every app-wide limit with what has been spent against it |
+| GET/PATCH | `/budget` | App-wide spending limits, and today's spending. `onlyThisComputer`: a project is shared, and what the other computers spend does not count towards them; `elsewhereToday`: what they spent today |
+| GET | `/budget/caps` | Every app-wide limit with what has been spent against it (`onlyThisComputer` as in `/budget`) |
 | GET/PATCH | `/theme` | Theme |
 | GET/PATCH | `/language` | Interface language |
 | GET/PATCH | `/terminal-settings` | Terminal defaults |
@@ -147,7 +147,7 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 | GET/PATCH | `/attention-prefs` | Notifications: categories, sound, dock badge, muted projects |
 | GET/PATCH | `/interface` | Interface level and first-use reveals |
 | GET/PATCH | `/user-environment` | How the person's own Claude Code / Codex setup is carried into sessions |
-| GET | `/analytics?period=&from=&to=` | Spending across projects |
+| GET | `/analytics?period=&from=&to=` | Spending across projects, of this computer. `elsewhere`, only when the person's other computers spent something: its totals, `today`, `computers`, `byDay`, `byCategory`, `byProject` |
 
 ### Webhooks
 
@@ -372,12 +372,12 @@ answer "still running" when the work goes on; calling again joins it.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/spending` | Spending of the project (Analytics) |
+| GET | `/spending` | Spending of the project (Analytics), of this computer. `elsewhere`, only when the person's other computers spent something in it: its totals, `prev`, `computers` (`name` empty: not in the account any more; `here`: this one, before it was set up again), `byDay`, `byCategory`, `byProvider`, `byModel`; `costUsd` has the estimated part in it. `elsewhereLeftOut`: they did, and it cannot be told with these filters (surface, status, minimum cost, Spec) |
 | GET | `/invocations` | Raw AI calls |
 | GET | `/tickets/:id/spending-summary` | Spending of one Spec |
-| GET | `/analytics/export?format=csv\|json&mode=summary\|raw` | Export |
-| GET/PATCH | `/budget` | The project's spending limits |
-| GET | `/budget/caps` | Every limit (project and app) with its spend and projection |
+| GET | `/analytics/export?format=csv\|json&mode=summary\|raw` | Export of this computer; `summary` adds what the others spent, by computer and by day |
+| GET/PATCH | `/budget` | The project's spending limits (`onlyThisComputer`, `elsewhereToday` as in the app's) |
+| GET | `/budget/caps` | Every limit (project and app) with its spend and projection (`onlyThisComputer`) |
 | GET | `/budget/what-if` | Re-price recorded usage as if another model had run it |
 
 A rail stops when a limit is reached; the inbox shows it as `limit`.

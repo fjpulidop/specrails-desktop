@@ -33,6 +33,8 @@ import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-fi
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
 import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
+import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
+import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
@@ -96,13 +98,31 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     }
   }
 
-  let service: CloudProfiles | undefined
+  let service: CloudProfiles | undefined, machine: string | null | undefined, shared = new Set<string>()
+  /** One for each project: what it has added up is for what travels and for the pages that show it. */
+  const spends = new Map<string, SpendFiles>()
+  function spendOf(projectId: string): SpendFiles {
+    const { computers } = service!, known = spends.get(projectId) ?? createSpendFiles({
+      computers,
+      ledgers: () => ({ projectId, db: contextOf(projectId).db, agentDb: db }),
+      key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
+      changed: () => broadcast({ type: 'spending.invalidated', projectId }),
+    })
+    spends.set(projectId, known)
+    return known
+  }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
-    changed: cloud => broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() }),
+    changed: cloud => {
+      broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() })
+      // While a project is shared its analytics are of all the computers, and of this one alone from the moment it is not.
+      const now = new Set(cloud.projects.flatMap(({ projectId }) => projectId ?? []))
+      for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
+      shared = now
+    },
     projects: {
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId)
@@ -124,6 +144,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
           },
           stopChecks: item => { const env = needEnv(projectId); void ('spec' in item ? stopAutoCheck(env, item.spec, 'edited') : stopPlanAutoCheck(env, item.chain)) },
           sources: names => [
+            spendOf(projectId),
             createMissionFiles({
               db, projectId, computers, names, working, lost: missionLost, taken: missionTaken,
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
@@ -164,6 +185,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       lost: (projectId, item, computer) => { lostTo(needEnv(projectId), item, computer, handover) },
       taken: (projectId, item, computer) => { takenOver(needEnv(projectId), item, computer, handover) },
     },
+  })
+  const cloud = service
+  bindSpentElsewhere({
+    isShared: cloud.isShared,
+    between: (projectId, from, to) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to) : [] },
   })
   return service
 }

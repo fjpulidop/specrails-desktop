@@ -9,3 +9,9 @@ export function localDayWindow(now: Date = new Date()): { from: string; to: stri
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
   return { from: start.toISOString(), to: end.toISOString() }
 }
+
+/** The day an instant is in on this machine, `YYYY-MM-DD`. */
+export function localDayOf(at: Date): string {
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`
+}

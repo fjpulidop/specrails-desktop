@@ -8,6 +8,7 @@
  * document remembers the content it last had in common with the cloud, so both sides' changes
  * can be told apart and merged.
  */
+import type { SpendSum } from '../../accounting/domain/spend-sum'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 
@@ -109,27 +110,20 @@ export interface MissionDocument {
   usage?: { [computerId: string]: MissionUsage }
   messages: MissionMessage[]
 }
-/** What was spent in one day, as the computer that spent it counts its days, for one use of one model. */
-export interface SpendRow {
-  /** `YYYY-MM-DD`. */
-  day: string
-  category: string
-  provider: string
-  model: string | null
-  /** Said by the provider. */
-  usd: number
-  /** Worked out by Specrails. It is not in `usd`. */
-  estimatedUsd: number
-  /** How many runs have no cost at all. */
-  unpriced: number
-  runs: number
-  workedMs: number
-  tokensIn: number
-  tokensOut: number
-  cacheRead: number
-  cacheCreate: number
+/**
+ * What one computer spent in a project in one month, by the ledger that says it: a computer that was set up again starts
+ * another one, and what the lost one said stays. A sum of all of them is what the computer spent.
+ */
+export interface SpendDocument {
+  /** Which one of the account it is, for its name. */
+  computer: string
+  ledgers: { [id: string]: SpendLedger }
 }
-export interface SpendDocument { rows: SpendRow[] }
+export interface SpendLedger {
+  /** Marks of its last runs of the month: a copy of it that does not have them is older than what is said here. */
+  last: string
+  rows: SpendSum[]
+}
 
 /** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */
 export interface SealedContent {
