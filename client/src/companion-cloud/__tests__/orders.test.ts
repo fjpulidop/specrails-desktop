@@ -608,6 +608,9 @@ describe('what a computer says in its own words', () => {
     for (const tab of [phone, other]) await tab.door.refresh()
     await account.answer(id, reply('done'))
     await phone.door.refresh()
+    // This tab knows by the browser that it is done, before it looks.
+    expect(await orderOf(other, id)).toMatchObject({ state: 'done' })
+    expect(await orderOf(other, id)).not.toHaveProperty('detail')
     account.mail.clear(); account.requests.length = 0
     for (let n = 0; n < 3; n++) await other.door.refresh()
     expect((await orderOf(other, id))).not.toHaveProperty('detail')
