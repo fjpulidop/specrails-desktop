@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { inZone, testLedgers, type TestLedgers } from './__fixtures__/ledgers'
+import { inZone, testLedgers, zoneCanChange, type TestLedgers } from './__fixtures__/ledgers'
 import type { ProjectRegistry } from '../../../project-registry'
 import type { SpendSum } from '../domain/spend-sum'
 import { getDesktopAnalytics } from './desktop-analytics'
@@ -63,7 +63,17 @@ describe('what a project spent, added up', () => {
     expect(mine![0]!.usd).toBe(Number(mine![0]!.usd.toFixed(6))); expect(mine![0]!.usd).toBeCloseTo(costs.reduce((a, b) => a + b), 5)
     others.close()
   })
-  it('a day is the one of the clock of the computer, as in the analytics of the app', () => {
+  it('a day is the one the clock of this computer shows, next to midnight and when the hour changes too', () => {
+    const shown = (at: string): string => { const day = new Date(at), two = (value: number): string => String(value).padStart(2, '0'); return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}` }
+    const expected = new Map<string, number>()
+    for (const day of ['2026-01-01', '2026-03-08', '2026-03-29', '2026-07-01', '2026-10-25', '2026-11-01', '2026-12-31']) for (let half = 0; half < 96; half++) {
+      const at = new Date(Date.parse(`${day}T00:00:00.000Z`) + half * 30 * 60_000).toISOString()
+      here.run('job', { at }); expected.set(shown(at), (expected.get(shown(at)) ?? 0) + 1)
+    }
+    const counted = [...spendingMonths(here).keys()].flatMap(month => monthSpent(here, month).rows.map(({ day, runs }): [string, number] => [day, runs]))
+    expect(counted).toEqual([...expected].sort(([a], [b]) => (a < b ? -1 : 1)))
+  })
+  it.skipIf(!zoneCanChange)('a day is the one of the clock of the computer, as in the analytics of the app', () => {
     // 23:30 in Madrid on the 30th, half past midnight of the 1st, and the last hours of the 31st in Los Angeles.
     here.run('job', { at: '2026-11-30T22:30:00.000Z', usd: 1 }); here.turn('agent-chat', { at: '2026-11-30T23:30:00.000Z', usd: 2 }); here.run('job', { at: '2027-01-01T05:00:00.000Z', usd: 4 })
     const days = (zone: string): Array<[string, number]> => inZone(zone, () => [...spendingMonths(here).keys()].flatMap(month => monthSpent(here, month).rows.map(({ day, usd }): [string, number] => [day, usd])))
@@ -86,7 +96,7 @@ describe('knowing what changed', () => {
     here.turn('flow', { at: '2026-12-10T12:00:00.000Z', usd: 1 }); expect(note()).toBe(3)
     here.db.prepare('UPDATE ai_invocations SET total_cost_usd = 0.5, total_cost_usd_estimated = 1 WHERE id = ?').run(id); expect(note()).toBe(4)
     here.db.prepare('UPDATE ai_invocations SET total_cost_usd_estimated = 0 WHERE id = ?').run(id); expect(note()).toBe(5)
-    inZone('Pacific/Auckland', () => { expect(note()).toBe(6) })
+    inZone(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Pacific/Auckland' ? 'UTC' : 'Pacific/Auckland', () => { expect(note()).toBe(6) })
   })
   it('only the month it is in', () => {
     here.run('job', { at: '2026-10-10T12:00:00.000Z' }); here.turn('flow', { at: '2026-11-10T12:00:00.000Z' })
@@ -95,7 +105,7 @@ describe('knowing what changed', () => {
     const after = spendingMonths(here)
     expect([...after.keys()]).toEqual(['2026-10', '2026-11']); expect(after.get('2026-10')).toBe(before.get('2026-10')); expect(after.get('2026-11')).not.toBe(before.get('2026-11'))
   })
-  it('the last run of each ledger is the last that started, and the ones of a month are found whatever clock it was counted with', () => {
+  it.skipIf(!zoneCanChange)('the last run of each ledger is the last that started, and the ones of a month are found whatever clock it was counted with', () => {
     here.run('job', { id: 'late', at: '2026-12-31T23:30:00.000Z' }); here.run('job', { id: 'early', at: '2026-12-01T00:30:00.000Z' })
     inZone('UTC', () => { expect(monthSpent(here, '2026-12').last).toEqual(['late', null]) })
     expect(runsAround(here, '2027-01').map(ids => ids.sort())).toEqual([['late'], []]); expect(runsAround(here, '2026-12')[0]!.sort()).toEqual(['early', 'late'])

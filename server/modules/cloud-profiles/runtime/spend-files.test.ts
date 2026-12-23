@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { inZone, testLedgers, type TestLedgers } from '../../accounting/runtime/__fixtures__/ledgers'
+import { inZone, testLedgers, zoneCanChange, type TestLedgers } from '../../accounting/runtime/__fixtures__/ledgers'
 import * as sums from '../../accounting/runtime/spend-sums'
 import type { ProjectLedgers } from '../../accounting/runtime/spend-sums'
 import type { ComputerSpend } from '../../accounting/runtime/spent-elsewhere'
@@ -109,7 +109,7 @@ describe('what this computer says', () => {
     laptop.ledgers.run('job', { at: at('2026-12-06') }); publish(laptop)
     expect(cloud.get(local)).toMatchObject({ later: 'x' }); expect(spentIn(local)).toBe(2)
   })
-  it('the days and the months are the ones of its clock, and a clock that changes moves what was spent without repeating it', () => {
+  it.skipIf(!zoneCanChange)('the days and the months are the ones of its clock, and a clock that changes moves what was spent without repeating it', () => {
     const laptop = computer('d1'), months = (): Array<[string, number]> => [...cloud.keys()].sort().map(local => [local.slice(-7), spentIn(local)])
     laptop.ledgers.run('job', { at: '2026-11-30T23:30:00.000Z', usd: 2 }); laptop.ledgers.run('job', { at: '2026-12-31T23:30:00.000Z', usd: 4 })
     inZone('Europe/Madrid', () => { publish(laptop); expect(months()).toEqual([['2026-12', 2], ['2027-01', 4]]) })

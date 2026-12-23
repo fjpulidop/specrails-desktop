@@ -30,7 +30,9 @@ export function testLedgers(projectId = 'shop', agentDb: DbInstance = initDeskto
     close() { db.close(); if (agentDb.open) agentDb.close() },
   }
 }
-/** Runs the work with another time zone in the clock of this computer. */
+/** SQLite takes the local day from the system. On Windows the system does not read `TZ` as it changes, so there the only zone is the one of the computer. */
+export const zoneCanChange = process.platform !== 'win32'
+/** Runs the work with another time zone in the clock of this computer, where `zoneCanChange`. */
 export function inZone<T>(zone: string, work: () => T): T {
   const before = process.env.TZ
   process.env.TZ = zone
