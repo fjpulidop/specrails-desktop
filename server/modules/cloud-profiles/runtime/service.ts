@@ -52,7 +52,8 @@ export interface CloudProfilesDeps {
     remoteOf(folder: string): string | null
     /** Both through the app's own routes, with their checks. They throw with the reason in the message. */
     clone(remote: string, destination: string): Promise<string>
-    register(folder: string, name: string, others: RepositoryFolder[]): Promise<string>
+    /** `quiet`: the person is not taken to it. */
+    register(folder: string, name: string, others: RepositoryFolder[], quiet: boolean): Promise<string>
   }
   /** Where the copies of a whole profile go. */
   folders: CloneFolders
@@ -362,11 +363,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const expected = mainOf(meta?.repositories)?.remote
     if (expected && (!remote || !matchRepositories([{ id: 'a', name: 'a', remote: expected, primary: false }], [{ id: 'b', name: 'b', remote, primary: false }], []).length)) throw new CloudError('other_repository', expected)
   }
-  async function addFolder(meta: ProjectMeta | null, folder: string, others: RepositoryFolder[] = []): Promise<string> {
+  async function addFolder(meta: ProjectMeta | null, folder: string, others: RepositoryFolder[], quiet: boolean): Promise<string> {
     sameRepository(meta, projects.remoteOf(folder))
-    try { return projects.at(folder) ?? await projects.register(folder, meta?.name || path.basename(folder), others) } catch (error) { throw new CloudError('folder', messageOf(error)) }
+    try { return projects.at(folder) ?? await projects.register(folder, meta?.name || path.basename(folder), others, quiet) } catch (error) { throw new CloudError('folder', messageOf(error)) }
   }
-  async function cloneInto(meta: ProjectMeta | null, destination: string, here: RepositoryFolder[] = []): Promise<string> {
+  async function cloneInto(meta: ProjectMeta | null, destination: string, here: RepositoryFolder[], quiet: boolean): Promise<string> {
     const main = mainOf(meta?.repositories)
     if (!main?.remote) throw new CloudError('clone_failed', 'This project has no remote repository to clone.')
     let folder: string
@@ -380,12 +381,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         others.push({ name, path: await projects.clone(remote, path.join(path.dirname(folder), path.basename(remote))) })
       } catch (error) { names.push(name); console.warn(`[cloud-profiles] ${name} was not cloned:`, messageOf(error)) }
     }
-    const projectId = await addFolder(meta, folder, others)
+    const projectId = await addFolder(meta, folder, others, quiet)
     if (names.length) note({ code: 'not_cloned', at: now().toISOString(), projectId, names })
     return projectId
   }
 
-  const open = (id: string, from: OpenFrom): Promise<string> => once(`open ${id}`, async () => {
+  const open = (id: string, from: OpenFrom, quiet = false): Promise<string> => once(`open ${id}`, async () => {
     needIn()
     const project = store.project(id)
     if (!project) throw new CloudError('not_found')
@@ -400,7 +401,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (!local) throw new CloudError('not_found')
       sameRepository(meta, mainOf(local.repositories)?.remote)
       projectId = from.projectId
-    } else projectId = 'path' in from ? await addFolder(meta, from.path, from.others) : await cloneInto(meta, from.destination, from.others)
+    } else projectId = 'path' in from ? await addFolder(meta, from.path, from.others ?? [], quiet) : await cloneInto(meta, from.destination, from.others ?? [], quiet)
     await inTurn(() => link(id, projectId))
     return projectId
   }, JSON.stringify(from))
@@ -409,7 +410,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     projects: profileId => store.profile(profileId) && store.projects().filter(project => project.profileId === profileId).map(project => { const meta = metaOf(project); return { id: project.id, name: meta?.name ?? '', projectId: project.projectId, repositories: meta?.repositories ?? [] } }),
     locals: () => projects.ids().filter(id => !store.projectOf(id)).flatMap(projectId => { const local = projects.describe(projectId); return local ? [{ projectId, name: local.name, remote: mainOf(local.repositories)?.remote ?? null }] : [] }),
     isTaken: folder => { const projectId = projects.at(folder); return projectId !== null && store.projectOf(projectId) !== undefined },
-    open, folders: deps.folders, changed: announce,
+    open: (id, from) => open(id, from, true), folders: deps.folders, changed: announce,
   })
   /** Of the projects of a profile that are open here. */
   const openedOf = (profileId: string): OpenedProject[] => store.projects().filter(project => project.profileId === profileId).flatMap(project => {

@@ -91,6 +91,13 @@ describe('a clone that was cut', () => {
     // Also when the next one goes elsewhere.
     await cut(begun); expect(await next(at('notes'))).toBeNull()
   })
+  it('is gone soon after the app starts again, so the next one has its own name', async () => {
+    await cut(begun)
+    expect(createCloneFolders(() => true).free(root, 'shop')).toBe(at('shop-2'))
+    clearingCutClones(settings, async (_remote, folder) => folder)
+    await vi.waitFor(() => expect(kept.get('cloud_cloning')).toBe('[]'))
+    expect(createCloneFolders(() => true).free(root, 'shop')).toBe(at('shop'))
+  })
   it('is not removed when it had finished after all, or when somebody has put anything else there', async () => {
     await cut(() => { repository('shop', `https://${REMOTE}.git`) })
     expect(await next(at('notes'))).toEqual(expect.arrayContaining(['.git', 'README.md']))

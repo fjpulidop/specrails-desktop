@@ -81,7 +81,8 @@ interface Cloning { folder: string; remote: string }
 type Clone = (remote: string, destination: string) => Promise<string>
 /**
  * A clone that fails takes its folder away. One that is cut cannot: its half folder would stay for ever in the place of the
- * next try. So where one is going is written down before it starts, and before the next one what is left of it is removed.
+ * next try. So where one is going is written down before it starts, and what is left of it is removed when the app starts
+ * again, so that the next one has its own name back, or before that one if it could not be.
  * Only that: a folder that was already there, that was finished after all or that holds anything else is never touched.
  */
 export function clearingCutClones(settings: { get(key: string): string | undefined; set(key: string, value: string): void }, clone: Clone): Clone {
@@ -94,10 +95,15 @@ export function clearingCutClones(settings: { get(key: string): string | undefin
     if (!inside?.length) return inside !== null
     return inside.includes('.git') && !isWhole(folder) && (inside.length === 1 || fs.existsSync(path.join(folder, '.git', 'index.lock'))) && sameRemote(readRemote(folder), remote)
   }
-  return async (remote, destination) => {
+  async function clear(): Promise<void> {
     for (const cut of noted()) if (!here.has(cut.folder)) {
       try { if (isHalf(cut)) await fs.promises.rm(cut.folder, { recursive: true, force: true, maxRetries: 3 }); forget(cut.folder) } catch (error) { console.warn('[cloud-profiles] what was left of a clone could not be removed:', error) }
     }
+  }
+  const atStart = clear()
+  return async (remote, destination) => {
+    await atStart
+    await clear()
     if (fs.existsSync(destination)) return clone(remote, destination)
     here.add(destination)
     settings.set(CLONING, JSON.stringify([...noted(), { folder: destination, remote }]))

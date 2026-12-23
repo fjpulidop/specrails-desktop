@@ -220,10 +220,10 @@ export interface OpeningPlan { folder: string; items: Array<{ id: string; name: 
 /** What the projects of a profile that are open here need and this computer does not have. */
 export interface MissingView {
   /** Programs every project needs (`git`, `gh`…), by their id in the setup prerequisites. */
-  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old'; /** Where the person gets it. */ url?: string }>
   /** The agents those projects are set to use. */
   providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
-  projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
+  projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Of those, the ones that only its verification commands have: another computer gave them a value there, which it does not send. */ ofChecks?: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
   /** Something could not be found out in time, and is not in these lists: asked again, it usually is. */
   unchecked?: true
 }

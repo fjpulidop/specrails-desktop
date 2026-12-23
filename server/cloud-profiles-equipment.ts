@@ -28,7 +28,7 @@ export function createEquipment(registry: Pick<ProjectRegistry, 'getContext'>, p
     async tools(again) {
       // Without the GitHub one, a Spec cannot be delivered as a pull request.
       const wanted = (await prerequisites({ refresh: again })).prerequisites.filter(({ kind, key, required }) => kind === 'tool' && (required || key === 'gh'))
-      return wanted.flatMap(tool => { const why = whyNot({ ...tool, signedIn: tool.authenticated }); return why ? [{ id: tool.key, name: tool.label, why }] : [] })
+      return wanted.flatMap(tool => { const why = whyNot({ ...tool, signedIn: tool.authenticated }); return why ? [{ id: tool.key, name: tool.label, why, ...(why !== 'signed_out' && tool.installUrl ? { url: tool.installUrl } : {}) }] : [] })
     },
     async providers(projectIds, again) {
       const wanted = [...new Set(projectIds.flatMap(agentsOf))]
@@ -39,10 +39,10 @@ export function createEquipment(registry: Pick<ProjectRegistry, 'getContext'>, p
     },
     async variables(projectId, checks, again) {
       const context = registry.getContext(projectId)
-      if (!context) return { names: checks, sure: false }
+      if (!context) return { names: [], ofChecks: checks, sure: false }
       await (again ? refreshProjectEnv : ensureProjectEnvFresh)(context.db)
       const seen = getProjectEnvStatus(context.db).names, has = (name: string): boolean => seen.some(one => one.name === name && (one.status === 'inherited' || one.status === 'recovered'))
-      return { names: [...seen.filter(({ status }) => status === 'not-defined').map(({ name }) => name), ...checks.filter(name => !has(name))], sure: seen.every(({ status }) => status === 'inherited' || status === 'recovered' || status === 'not-defined') }
+      return { names: seen.filter(({ status }) => status === 'not-defined').map(({ name }) => name), ofChecks: checks.filter(name => !has(name)), sure: seen.every(({ status }) => status === 'inherited' || status === 'recovered' || status === 'not-defined') }
     },
   }
 }

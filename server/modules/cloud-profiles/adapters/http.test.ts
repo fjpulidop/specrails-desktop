@@ -55,7 +55,7 @@ describe('/api/cloud', () => {
     expect(await pc.call('post', `${at}/open`, { folder: '/PC/code' })).toMatchObject({ status: 200, body: { cloud: { opening: { profileId: profile, folder: '/PC/code', running: true } } } })
     await vi.waitFor(async () => expect((await pc.call('get', '')).body.cloud.opening!.running).toBe(false))
     pc.computer.projects.get('PC-shop')!.withoutValue = ['STRIPE_KEY']
-    expect((await pc.call('get', `${at}/missing?again=1`)).body.missing).toEqual({ tools: [], providers: [], projects: [{ projectId: 'PC-shop', name: 'PC-shop', variables: ['STRIPE_KEY'], repositories: [] }] })
+    expect((await pc.call('get', `${at}/missing?again=1`)).body.missing).toEqual({ tools: [], providers: [], projects: [{ projectId: 'PC-shop', name: 'PC-shop', variables: ['STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: [] }] })
     expect((await pc.call('post', `${at}/open/close`)).body.cloud.opening).toBeNull()
   })
   it('takes two computers from signing in to working on the same project', async () => {

@@ -176,7 +176,7 @@ export function registerProjectRoutes(router: Router, deps: {
   })
 
   router.post('/projects', async (req, res) => {
-    const { path: projectPath, name, provider, providers: providersRaw, repositories: repositoriesRaw, workspacePaths } = req.body ?? {}
+    const { path: projectPath, name, provider, providers: providersRaw, repositories: repositoriesRaw, workspacePaths, quiet } = req.body ?? {}
     if (!projectPath || typeof projectPath !== 'string') {
       res.status(400).json({ error: 'path is required' })
       return
@@ -309,6 +309,7 @@ export function registerProjectRoutes(router: Router, deps: {
       broadcast({
         type: 'desktop.project_added',
         project: ctx.project,
+        ...(quiet === true ? { quiet } : {}),
         timestamp: new Date().toISOString(),
       })
       res.status(201).json({ project: ctx.project })

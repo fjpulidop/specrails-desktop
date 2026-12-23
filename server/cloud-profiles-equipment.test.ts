@@ -25,8 +25,8 @@ const detection = (...items: Array<ReturnType<typeof provider>>) => vi.fn(async 
 
 describe('what this computer has', () => {
   it('programs: the ones that are needed and the one that delivers, with what is wrong with each', async () => {
-    const seen = prerequisites(tool('node', { meetsMinimum: false }, true), tool('git', { installed: false, meetsMinimum: false }, true), tool('npx', { installed: false }), tool('gh', { authenticated: false }), { ...tool('claude', { installed: false }), kind: 'provider' })
-    expect(await createEquipment(registry, seen).tools(true)).toEqual([{ id: 'node', name: 'NODE', why: 'too_old' }, { id: 'git', name: 'GIT', why: 'not_installed' }, { id: 'gh', name: 'GH', why: 'signed_out' }])
+    const seen = prerequisites(tool('node', { meetsMinimum: false }, true), tool('git', { installed: false, meetsMinimum: false, installUrl: 'https://git-scm.com/downloads' }, true), tool('npx', { installed: false }), tool('gh', { authenticated: false, installUrl: 'https://cli.github.com' }), { ...tool('claude', { installed: false }), kind: 'provider' })
+    expect(await createEquipment(registry, seen).tools(true)).toEqual([{ id: 'node', name: 'NODE', why: 'too_old' }, { id: 'git', name: 'GIT', why: 'not_installed', url: 'https://git-scm.com/downloads' }, { id: 'gh', name: 'GH', why: 'signed_out' }])
     expect(seen).toHaveBeenCalledWith({ refresh: true })
     expect(await createEquipment(registry, prerequisites(tool('git', {}, true), tool('gh', { authenticated: true }))).tools(false)).toEqual([])
   })
@@ -47,16 +47,16 @@ describe('what this computer has', () => {
     vi.stubEnv('FROM_APP', 'secret-of-the-app')
     updateProjectSettings(db, { worktreeEnvPassthrough: ['FROM_APP', 'FROM_SHELL', 'NOWHERE'] })
     const answer = await createEquipment(registry).variables('shop', ['CHECK_TOKEN', 'FROM_SHELL', 'FROM_APP'], false)
-    expect(answer).toEqual({ names: ['NOWHERE', 'CHECK_TOKEN'], sure: true })
+    expect(answer).toEqual({ names: ['NOWHERE'], ofChecks: ['CHECK_TOKEN'], sure: true })
     expect(JSON.stringify(answer)).not.toContain('secret')
-    expect(await createEquipment(registry).variables('gone', ['CHECK_TOKEN'], false)).toEqual({ names: ['CHECK_TOKEN'], sure: false })
+    expect(await createEquipment(registry).variables('gone', ['CHECK_TOKEN'], false)).toEqual({ names: [], ofChecks: ['CHECK_TOKEN'], sure: false })
   })
   it('says when the variables could not be looked for', async () => {
     const { readEnvFromLoginShell } = await import('./path-resolver')
     vi.mocked(readEnvFromLoginShell).mockResolvedValueOnce({ status: 'timeout', values: {}, shell: '/bin/zsh', exitCode: null } as never)
     updateProjectSettings(db, { worktreeEnvPassthrough: ['NOWHERE'] })
     await refreshProjectEnv(db)
-    expect(await createEquipment(registry).variables('shop', [], false)).toEqual({ names: [], sure: false })
-    expect(await createEquipment(registry).variables('shop', [], true)).toEqual({ names: ['NOWHERE'], sure: true })
+    expect(await createEquipment(registry).variables('shop', [], false)).toEqual({ names: [], ofChecks: [], sure: false })
+    expect(await createEquipment(registry).variables('shop', [], true)).toEqual({ names: ['NOWHERE'], ofChecks: [], sure: true })
   })
 })

@@ -45,12 +45,16 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `lib/cloud-api.ts` | What can be asked. A refusal is a `CloudError`; its words are `errors.<code>` in `cloudProfiles.json`. |
 | `lib/profile-projects.ts` | Pure rules: which projects a profile shows, what can be cloned here, the order after a move, who builds what. |
 | `lib/cloud-words.ts` | Facts in the person's words. |
+| `lib/opening-dialog.ts` | Which profile the dialog that opens it whole is about, in this window. |
 | `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it, `cloudNow()` reads it once without following it; `useCloudConnection` asks and listens, once per window. |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
+| `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
+| `components/OpenProfileDialog.tsx` | Where the copies go and what will be done; then how each project goes. |
+| `components/MissingHere.tsx` | What this computer lacks for the projects of a profile, with the way to solve each thing. |
 | `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
 
 ## Rules
@@ -72,6 +76,12 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - Cloning is offered only for what the app can clone (`remoteToClone`): of another server, the person
   opens the folder. It can be left to finish by itself, and its failure is told all the same:
   by the page that asked, or as a notice (`not_opened`) when its window was closed meanwhile.
+- Opening a whole profile goes on in the server without its dialog, which is only shown again. The sidebar and the
+  empty screen change under it as projects arrive, so the title bar has it (`ProfileOpeningHost`); Settings has its own.
+  The rows that open it, and the menu, are the way back while `cloud.opening` is there, and it is there until everything was opened
+  and seen, or the person says they are done.
+- The projects it opens arrive `quiet`. The person goes to the first one only if what is shown had none here.
+- What is missing is asked for when it is shown, never kept: "Check again" asks without what the app remembers.
 - The profiles in the menu are menu items with `aria-current`: the menu of the app walks only
   menu items with the arrows.
 - What another computer builds is read here, not changed: the actions give way to one line

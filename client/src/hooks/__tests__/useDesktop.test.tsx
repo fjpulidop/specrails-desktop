@@ -263,6 +263,19 @@ describe('useDesktop', () => {
     expect(mockToastSuccess).toHaveBeenCalledTimes(1)
   })
 
+  it('WS desktop.project_added, quiet: it is in the list, and nobody is told nor taken to it', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ projects: [] }) })
+    const { result } = renderHook(() => useDesktop(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    await waitFor(() => MockWebSocket.instances.length > 0)
+    const ws = MockWebSocket.instances[0]
+    await act(async () => { ws.onopen?.() })
+    act(() => { ws.simulateMessage({ type: 'desktop.project_added', project: makeProject({ id: 'one-of-many' }), quiet: true }) })
+    expect(result.current.projects.map(({ id }) => id)).toEqual(['one-of-many'])
+    expect(result.current.activeProjectId).toBeNull()
+    expect(mockToastSuccess).not.toHaveBeenCalled()
+  })
+
   it('self-initiated addProject: echoed broadcast does NOT re-toast or re-activate (BUG-CLIENT-04)', async () => {
     const newProject = makeProject({ id: 'self-proj', name: 'Self Project' })
     ;(global.fetch as ReturnType<typeof vi.fn>)

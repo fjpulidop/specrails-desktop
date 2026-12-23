@@ -494,10 +494,10 @@ describe('profiles and their projects', () => {
 
   it('says what this computer lacks for a profile, by its name and with what to do', async () => {
     expect((await profiles({ op: 'missing' })).envelope).toMatchObject({ summary: 'Nothing is missing on this computer for the projects of Work that are open here.', data: { profile: WORK, projects: [] } })
-    cloud.missing = { tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [{ id: 'codex', name: 'Codex', why: 'not_installed' }], projects: [{ projectId: 'p1', name: 'Shop API', variables: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true }
+    cloud.missing = { tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [{ id: 'codex', name: 'Codex', why: 'not_installed' }], projects: [{ projectId: 'p1', name: 'Shop API', variables: ['API_URL', 'STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true }
     const { envelope } = await profiles({ op: 'missing', recheck: true })
     expect(envelope.summary).toMatch(/Programs: GitHub CLI \(signed out\)\. Agents: Codex \(not installed\)\. Environment variables without a value, in Shop API:.*never in the conversation\. Repositories that are not here, in Shop API:.*did not end in time/)
-    expect(envelope.data).toMatchObject({ projects: [{ project: 'project:shop-api', variables: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true, next: [{ tool: 'specrails_projects', args: { action: 'prerequisites' } }, { tool: 'specrails_providers' }, { args: { options: { op: 'missing', profile: WORK, recheck: true } } }] })
+    expect(envelope.data).toMatchObject({ projects: [{ project: 'project:shop-api', variables: ['API_URL', 'STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true, next: [{ tool: 'specrails_projects', args: { action: 'prerequisites' } }, { tool: 'specrails_providers' }, { args: { options: { op: 'missing', profile: WORK, recheck: true } } }] })
     expect(cloud.calls).toEqual([['missing', WORK, false], ['missing', WORK, true]])
   })
 

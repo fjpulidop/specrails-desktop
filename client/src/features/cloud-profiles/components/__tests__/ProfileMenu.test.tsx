@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../te
 import { OPEN_APP_SETTINGS_EVENT } from '../../../../lib/app-settings-events'
 import { cloudStore } from '../../lib/cloud-store'
 import type { CloudView } from '../../lib/types'
-import { cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
+import { cloudProject, cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
 
 const openExternalUrl = vi.hoisted(() => vi.fn(async () => true))
 vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl, isTauri: () => false }))
@@ -42,6 +42,16 @@ describe('the profile menu', () => {
       fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
       expect(screen.getByTestId(id)).toHaveFocus()
     }
+  })
+
+  it('is the way back to a profile that is being opened, also with the sidebar folded', async () => {
+    menu(cloudView({ projects: [cloudProject('shop', 'work', null), cloudProject('notes', 'work', null)], opening: { profileId: 'work', folder: '/code', running: true, items: [{ id: 'shop', name: 'shop', state: 'opening' }, { id: 'notes', name: 'notes', state: 'waiting' }] } }))
+    open()
+    expect(screen.getByTestId('profile-opening')).toHaveTextContent('Opening Work: 0 of 2')
+    fireEvent.click(screen.getByTestId('profile-opening'))
+    expect(await screen.findByTestId('open-profile-dialog')).toHaveTextContent('Opening Work')
+    fireEvent.click(screen.getByTestId('open-profile-leave'))
+    await waitFor(() => expect(screen.queryByTestId('open-profile-dialog')).toBeNull())
   })
 
   it('chooses a profile', async () => {

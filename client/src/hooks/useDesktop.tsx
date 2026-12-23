@@ -238,7 +238,8 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       // additions; peers still get both.
       if (justAddedRef.current.has(project.id)) {
         justAddedRef.current.delete(project.id)
-      } else if (!isolated) {
+      } else if (!isolated && msg.quiet !== true) {
+        // `quiet`: one of many that arrive by themselves. Nobody leaves what they are doing for each of them.
         toast.success(i18n.t('nav:projects.added', { name: project.name }))
         // Activate the newly added project
         setActiveProjectId(project.id)

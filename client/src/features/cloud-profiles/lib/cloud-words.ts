@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
-import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -122,6 +122,19 @@ export function otherInFull(t: T, { about: { kind }, path, other, together }: Co
   return path.length || other === null ? valueWords(t, other, path, kind) : documentWords(t, kind, other)
 }
 
+/** Why something was not done, where it is shown and not in a notification. */
+export function refusalWords(t: T, code: CloudErrorCode | 'unreachable', detail = ''): string {
+  // Behind these two comes a code of the cloud's server, which says nothing to a person.
+  return [t(`errors.${code}`, { defaultValue: '' }), code === 'server' || code === 'refused' ? undefined : humanDetail(detail)].filter(Boolean).join(' ')
+}
+/** Why the person has to bring the repository of a project. */
+export const byHandWords = (t: T, project: CloudProjectView | undefined): string => project?.remote ? t('openAll.notGithub', { remote: project.remote }) : t('openAll.noRemote')
+/** How the opening of a whole profile goes, in one line. */
+export function openingWords(t: T, { running, items }: OpeningView, profile: string): string {
+  const done = items.filter(({ state }) => state === 'opened').length, left = items.length - done
+  return running ? t('openAll.line.running', { profile, done, total: items.length }) : left ? t('openAll.line.left', { profile, count: left }) : t('openAll.line.done', { profile })
+}
+
 /** Something that happened by itself, in one or two sentences. */
 export function noticeWords(t: T, notice: CloudNotice): string {
   switch (notice.code) {
@@ -130,11 +143,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
     case 'not_cloned': return t('notices.notCloned', { names: notice.names.join(', ') })
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
-    case 'not_opened': {
-      // Behind these two comes a code of the cloud's server, which says nothing to a person.
-      const detail = notice.why === 'server' || notice.why === 'refused' ? undefined : humanDetail(notice.detail)
-      return [t('notices.notOpened', { name: notice.name }), t(`errors.${notice.why}`, { defaultValue: '' }), detail].filter(Boolean).join(' ')
-    }
+    case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })

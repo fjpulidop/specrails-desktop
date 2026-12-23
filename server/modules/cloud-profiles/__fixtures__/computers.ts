@@ -119,6 +119,8 @@ export interface TestComputer {
   disk: Map<string, string | null>
   /** The other repositories its projects were registered with. */
   others: RepositoryFolder[]
+  /** The folders of the new projects that the person was taken to. */
+  takenTo: string[]
   /** Folders it made for the copies. */
   made: Set<string>
   /** Runs before each clone. */
@@ -162,7 +164,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         at: folder => folders.get(folder) ?? null,
         remoteOf: folder => /remote=(.*)$/.exec(folder)?.[1] ?? null,
         clone: async (remote, destination) => { self.clones.push(remote); await self.cloning?.(remote, destination); if (self.unreadable.includes(remote)) throw new Error('no access'); return `${destination}?remote=${remote}` },
-        register: async (folder, title, others) => { self.others.push(...others); add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
+        register: async (folder, title, others, quiet) => { self.others.push(...others); if (!quiet) self.takenTo.push(folder); add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
       },
       // Its folders are `/PC/code/shop?remote=…`: what a folder is, is in its name.
       folders: {
@@ -171,7 +173,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         repositories: async folder => [...self.disk].flatMap(([place, remote]) => remote && place.startsWith(`${folder}/`) ? [{ path: `${place}?remote=${remote}`, remote }] : []),
         free: (folder, wanted) => { for (let time = 1; ; time++) { const place = `${folder}/${wanted}${time === 1 ? '' : `-${time}`}`; if (!self.disk.has(place) && ![...folders.keys()].some(known => known.split('?')[0] === place)) return place } },
       },
-      equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, names: [...self.equipment.variables.names, ...checks] }) },
+      equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, ofChecks: checks }) },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
       amend: (projectId, spec, change) => {
         const { id, change: what, text } = change, isNew = what === 'added' || what === 'restored', project = projects.get(projectId)!
@@ -206,7 +208,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], disk: new Map(), made: new Set(), others: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], sure: true } }, shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },

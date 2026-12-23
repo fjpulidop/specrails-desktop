@@ -44,6 +44,8 @@ describe('opening a whole profile', () => {
     expect(states()).toEqual({ shop: 'opened', notes: 'opened', blog: 'opened' })
     expect([openHere(), pc.clones.length, most, [...pc.made]]).toEqual([['blog', 'notes', 'shop'], 3, 1, [CODE]])
     expect(opening()!.items.map(({ projectId }) => projectId).sort()).toEqual(['PC-blog', 'PC-notes', 'PC-shop'])
+    // Nobody is taken from what they are doing to each project that arrives.
+    expect(pc.takenTo).toEqual([])
     expect(pc.projects.get('PC-shop')!.spec(1).record.title).toBe('First of shop')
     // Whoever looks sees each step and nothing in between: one of them being opened, or the next one.
     const steps = pc.shown.map(({ opening: at }) => at && at.items.map(({ state }) => state).join()).filter((step, index, all) => step !== all[index - 1])
@@ -208,7 +210,7 @@ describe('what is missing on this computer', () => {
     expect(await pc.cloud.missing(profile)).toEqual({ tools: [], providers: [], projects: [] })
     pc.projects.get('PC-shop')!.withoutValue = ['STRIPE_KEY']
     pc.equipment.tools = [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }]
-    expect(await pc.cloud.missing(profile)).toEqual({ tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [], projects: [{ projectId: 'PC-shop', name: 'PC-shop', variables: ['STRIPE_KEY'], repositories: [] }] })
+    expect(await pc.cloud.missing(profile)).toEqual({ tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [], projects: [{ projectId: 'PC-shop', name: 'PC-shop', variables: ['STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: [] }] })
     pc.equipment.variables.sure = false
     expect((await pc.cloud.missing(profile, true)).unchecked).toBe(true)
   })

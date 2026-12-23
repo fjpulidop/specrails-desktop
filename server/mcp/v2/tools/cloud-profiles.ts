@@ -721,11 +721,11 @@ async function missing(ctx: V2CallContext, args: Args, cloud: CloudView): Promis
   ]
   return result({
     profile: which.id, ...(found.tools.length ? { tools: found.tools } : {}), ...(found.providers.length ? { providers: found.providers } : {}),
-    projects: found.projects.map(({ projectId, name, ...lacks }) => { const slug = slugs.get(projectId); return { project: slug ? formatRef('project', slug) : null, name: cloudName(name, projectId), ...(lacks.variables.length ? { variables: lacks.variables } : {}), ...(lacks.repositories.length ? { repositories: lacks.repositories.map((item) => inLine(item, 200)) } : {}) } }),
+    projects: found.projects.map(({ projectId, name, ...lacks }) => { const slug = slugs.get(projectId); return { project: slug ? formatRef('project', slug) : null, name: cloudName(name, projectId), ...(lacks.variables.length ? { variables: lacks.variables } : {}), ...(lacks.ofChecks ? { ofChecks: lacks.ofChecks } : {}), ...(lacks.repositories.length ? { repositories: lacks.repositories.map((item) => inLine(item, 200)) } : {}) } }),
     ...(found.unchecked ? { unchecked: true } : {}), ...(next.length ? { next } : {}),
   }, {
     summary: [...(lines.length ? [t('cloud.missing.some', { profile: cloudName(which.name, which.id) }), ...lines] : found.unchecked ? [] : [t('cloud.missing.nothing', { profile: cloudName(which.name, which.id) })]), ...(found.unchecked ? [t('cloud.missing.unchecked')] : [])].join(' '),
-    untrusted: untrusted('/summary', '/data/projects/*/name', '/data/projects/*/variables', '/data/projects/*/repositories'),
+    untrusted: untrusted('/summary', '/data/projects/*/name', '/data/projects/*/variables', '/data/projects/*/ofChecks', '/data/projects/*/repositories'),
   })
 }
 
