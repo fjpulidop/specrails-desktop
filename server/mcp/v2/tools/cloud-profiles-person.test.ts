@@ -229,7 +229,7 @@ describe('the keys of the profiles', () => {
     cloud.view = withPhone({ computers: [...withPhone().computers, old] })
     form.replies = [{ type: 'WXYZ-1122' }, 'yes']
     const typed = await ask(form.client, { op: 'approve' })
-    expect(form.asked[0]).toContain('Which letters does the phone «Pocket» show? Read them on the phone, in the app: they show by themselves when it signs in, and later in Settings > Cloud, on this computer. Then type them.')
+    expect(form.asked[0]).toContain('Which letters does the phone «Pocket» show? Read them on the phone, in the app: they show by themselves when it signs in, and later in Settings > Cloud of the app, by tapping this computer. Then type them.')
     expect(form.asked.at(-1)).toContain('would stop receiving the profiles until it is updated: Tower.')
     expect(typed.data.next).toMatchObject([{ args: { options: { op: 'remove_computer', computer: 'p-1' } } }])
     expect((await ask(plain, {})).data.computers).toContainEqual(expect.objectContaining({ id: 'p-1', phone: true }))

@@ -173,7 +173,7 @@
     "changed": "Les clés de vos profils sont maintenant nouvelles.",
     "changedOne": "Les clés de {{profile}} sont maintenant nouvelles.",
     "without": "Leurs lettres n’ont pas été comparées sur cet ordinateur : ils ne reçoivent pas les nouvelles clés tant que vous ne les comparez pas : {{names}}.",
-    "stops": "Ils ont peut-être une version précédente de Specrails, qui s’arrête à vos profils tant que vous ne la mettez pas à jour : {{names}}."
+    "stops": "Ils ont peut-être une version précédente de Specrails : {{names}}. Tant que vous ne l’aurez pas mise à jour, vos profils n’y seront plus à jour."
   },
   "goOn": {
     "action": "Continuer sans…",
@@ -488,7 +488,7 @@
       "cancelled": "Annulée"
     },
     "why": {
-      "not_opened": "L’ordinateur qui l’a reçue n’a pas pu l’ouvrir : comparez-y les lettres des deux ordinateurs.",
+      "not_opened": "L’ordinateur qui l’a reçue n’a pas pu l’ouvrir. Comparez les lettres sur cet ordinateur-là, dans Paramètres > Profils.",
       "bad_order": "L’ordinateur qui l’a reçue ne l’a pas comprise. Les deux ont peut-être des versions différentes de Specrails.",
       "clock": "Les horloges des deux ne concordent pas. Vérifiez l’heure sur les deux.",
       "expired": "Elle est arrivée trop tard.",

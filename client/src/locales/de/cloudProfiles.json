@@ -173,7 +173,7 @@
     "changed": "Deine Profile haben jetzt neue Schlüssel.",
     "changedOne": "{{profile}} hat jetzt neue Schlüssel.",
     "without": "Ihre Buchstaben wurden auf diesem Computer nicht verglichen, also bekommen sie die neuen Schlüssel erst, wenn du sie vergleichst: {{names}}.",
-    "stops": "Sie haben vielleicht eine frühere Version von Specrails, die bei deinen Profilen anhält, bis du sie aktualisierst: {{names}}."
+    "stops": "Dort läuft vielleicht noch eine frühere Version von Specrails: {{names}}. Bis du sie aktualisierst, bleiben deine Profile dort auf dem Stand von jetzt."
   },
   "goOn": {
     "action": "Ohne es weitermachen…",
@@ -488,7 +488,7 @@
       "cancelled": "Abgebrochen"
     },
     "why": {
-      "not_opened": "Der Computer, der ihn bekam, konnte ihn nicht öffnen: Vergleiche dort die Buchstaben beider Computer.",
+      "not_opened": "Der Computer, der ihn bekam, konnte ihn nicht öffnen. Vergleiche die Buchstaben auf jenem Computer unter Einstellungen > Profile.",
       "bad_order": "Der Computer, der ihn bekam, hat ihn nicht verstanden. Vielleicht haben beide verschiedene Versionen von Specrails.",
       "clock": "Die beiden Uhren stimmen nicht überein. Prüfe die Uhrzeit auf beiden.",
       "expired": "Er kam zu spät an.",
@@ -560,7 +560,7 @@
     "acceptCommandsPhone": "Ein Start vom Telefon führt nur die Befehle des Projekts aus, die auf diesem Computer schon akzeptiert sind."
   },
   "item": {
-    "titled": "{{name}} «{{title}}»",
+    "titled": "{{name}} „{{title}}“",
     "spec": "Spec #{{key}}",
     "chain": "Kette {{key}}",
     "meta": "Projektangaben",

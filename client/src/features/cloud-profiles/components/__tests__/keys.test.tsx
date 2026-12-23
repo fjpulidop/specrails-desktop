@@ -45,7 +45,7 @@ describe('removing a computer', () => {
     expect(dialog).toHaveTextContent('The recovery code you kept stops working. You get the new one right after.')
     expect(screen.getByTestId('keys-without')).toHaveTextContent(/until you compare them: Tower\.$/)
     // The one that goes stops anyway.
-    expect(screen.getByTestId('keys-stops')).toHaveTextContent(/until you update it: Loft\.$/)
+    expect(screen.getByTestId('keys-stops')).toHaveTextContent('They may have an earlier version of Specrails: Loft. Until you update it')
     expect(asked(server)).toEqual([])
     click('remove-computer-confirm')
     expect(await screen.findByTestId('recovery-code')).toHaveTextContent('WXYZ-1234')

@@ -300,7 +300,7 @@
   "order.state.expired": "{{computer}} 当时不在线",
   "order.state.notSent": "未能发送，因此没有提出任何请求",
   "order.state.cancelled": "已取消",
-  "order.why.not_opened": "收到请求的电脑无法打开它：请在那台电脑上比较两台电脑的字母。",
+  "order.why.not_opened": "收到请求的电脑无法打开它。请在那台电脑的“设置 > 配置档”中比较字母。",
   "order.why.bad_order": "收到请求的电脑无法理解它。两台电脑的 Specrails 版本可能不同。",
   "order.why.clock": "两边的时钟不一致。请分别检查时间。",
   "order.why.expired": "到得太晚了。",

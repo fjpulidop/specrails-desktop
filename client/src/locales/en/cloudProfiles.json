@@ -173,7 +173,7 @@
     "changed": "The keys of your profiles are new ones now.",
     "changedOne": "The keys of {{profile}} are new ones now.",
     "without": "Their letters were not compared on this computer, so they do not get the new keys until you compare them: {{names}}.",
-    "stops": "They may have an earlier version of Specrails, which stops at your profiles until you update it: {{names}}."
+    "stops": "They may have an earlier version of Specrails: {{names}}. Until you update it, your profiles stop being up to date there."
   },
   "goOn": {
     "action": "Go on without it…",
@@ -488,7 +488,7 @@
       "cancelled": "Cancelled"
     },
     "why": {
-      "not_opened": "The computer that received it could not open it: compare the letters of both computers on that one.",
+      "not_opened": "The computer that received it could not open it. Compare the letters on that computer, in Settings > Profiles.",
       "bad_order": "The computer that received it did not understand it. The two may have different versions of Specrails.",
       "clock": "The clocks of the two do not agree. Check the time on both.",
       "expired": "It arrived too late.",

@@ -173,7 +173,7 @@
     "changed": "Le chiavi dei tuoi profili ora sono nuove.",
     "changedOne": "Le chiavi di {{profile}} ora sono nuove.",
     "without": "Le loro lettere non sono state confrontate su questo computer, quindi non ricevono le nuove chiavi finché non le confronti: {{names}}.",
-    "stops": "Potrebbero avere una versione precedente di Specrails, che si ferma ai tuoi profili finché non la aggiorni: {{names}}."
+    "stops": "Potrebbero avere una versione precedente di Specrails: {{names}}. Finché non la aggiorni, lì i tuoi profili non restano più aggiornati."
   },
   "goOn": {
     "action": "Vai avanti senza…",
@@ -488,7 +488,7 @@
       "cancelled": "Annullata"
     },
     "why": {
-      "not_opened": "Il computer che l’ha ricevuta non è riuscito ad aprirla: confronta lì le lettere dei due computer.",
+      "not_opened": "Il computer che l’ha ricevuta non è riuscito ad aprirla. Confronta le lettere su quel computer, in Impostazioni > Profili.",
       "bad_order": "Il computer che l’ha ricevuta non l’ha capita. I due potrebbero avere versioni diverse di Specrails.",
       "clock": "Gli orologi dei due non coincidono. Controlla l’ora su entrambi.",
       "expired": "È arrivata troppo tardi.",
