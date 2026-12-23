@@ -7,7 +7,7 @@ const testHome = vi.hoisted(() => {
   process.env.SPECRAILS_REGISTRY_HOME = dir
   return dir
 })
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'missions-v2-test-token' }))
+vi.mock('../../../auth', async original => ({ ...await original<typeof import('../../../auth')>(), loadOrGenerateToken: () => 'missions-v2-test-token' }))
 
 import fs from 'fs'
 import path from 'path'
