@@ -102,6 +102,10 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
   // server echoes a `desktop.project_added` broadcast back to the initiator;
   // we skip the redundant toast + re-activation for our own additions.
   const justAddedRef = useRef<Set<string>>(new Set())
+  // Where the person is has been settled in this window: a project was found for them, or somebody said which one or none.
+  // From then on nothing active is a place (Home, a profile with nothing here), not something still to be found out.
+  // A ref: the next message may come before this one is drawn.
+  const settledRef = useRef(false)
   const mountedRef = useRef(false)
   const projectsRevisionRef = useRef(0)
   const projectRequestRef = useRef<AbortController | null>(null)
@@ -109,6 +113,7 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
   const projectRetryCountRef = useRef(0)
 
   const setActiveProjectId = useCallback((id: string | null): void => {
+    settledRef.current = true
     persistSelection(id)
     setApiActiveProjectId(id)
     setActiveProjectIdRaw((prev) => {
@@ -140,13 +145,14 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       // A missed WebSocket snapshot must not prevent restoring the saved
       // project. Keep the explicit Home view when no project was saved.
       const incoming = data.projects
+      const settled = settledRef.current, saved = isolated ? null : readInitialProjectId()
+      const restored = saved && incoming.some((project) => project.id === saved) ? saved : null
+      settledRef.current ||= restored !== null
       setActiveProjectIdRaw((prev) => {
-        if (prev && incoming.some((project) => project.id === prev)) return prev
-        const saved = isolated ? null : readInitialProjectId()
-        const next = saved && incoming.some((project) => project.id === saved) ? saved : null
-        persistSelection(next)
-        setApiActiveProjectId(next)
-        return next
+        if (prev ? incoming.some((project) => project.id === prev) : settled) return prev
+        persistSelection(restored)
+        setApiActiveProjectId(restored)
+        return restored
       })
       projectRetryCountRef.current = 0
       setIsLoading(false)
@@ -206,10 +212,13 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       projectRetryCountRef.current = 0
       if (projectRetryRef.current) clearTimeout(projectRetryRef.current)
       const incoming = msg.projects as DesktopProject[]
+      const settled = settledRef.current
+      settledRef.current ||= incoming.length > 0
       setProjects(incoming)
       setActiveProjectIdRaw((prev) => {
         let next: string | null
-        if (prev && incoming.find((p) => p.id === prev)) {
+        if (prev ? incoming.find((p) => p.id === prev) : settled) {
+          // Each connection and each change of a repository sends this list: it takes nobody out of where they are.
           next = prev
         } else {
           // B22: on first resolution prefer the persisted last-active project,
@@ -228,6 +237,7 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       const project = msg.project as DesktopProject
       if (!project || typeof project.id !== 'string') return
       projectsRevisionRef.current++
+      settledRef.current = true
       setProjects((prev) => {
         if (prev.find((p) => p.id === project.id)) return prev
         return [...prev, project]
