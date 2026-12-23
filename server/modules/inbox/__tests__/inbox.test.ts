@@ -17,6 +17,7 @@ import { compareInboxItems, inboxItemId, oneLine, toIso, type InboxItem } from '
 import { createProjectInboxSource } from '../adapters/project-source'
 import { registerInboxRoutes } from '../adapters/http'
 import { listenOnLoopback } from '../../../__fixtures__/loopback-test-server'
+import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 const NOW = Date.parse('2026-12-18T12:00:00.000Z')
 const iso = (offsetMs: number): string => new Date(NOW + offsetMs).toISOString()
@@ -33,7 +34,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   conversations = {}
   facts = (id => conversations[id] ? { turnLive: false, held: 'no', workedMs: 0, spentUsd: 0, turnsEnded: 0, ...conversations[id] } : undefined) as ConversationFactsReader
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
@@ -97,6 +98,13 @@ describe('inbox projection: Specs', () => {
   it('an amendment made alone applies at once and asks nobody', () => {
     const id = spec('conv-1', 'alone')
     changeSpec(env, id, (record, at) => amend(record, { change: 'added', text: 'It shows totals.', reason: 'Needed.', by: 'agent' }, 'alone', at).record)
+    expect(specItems()).toEqual([])
+  })
+
+  it('does not ask for a delivery that rests on a proof this computer does not run', () => {
+    const id = spec('conv-1', 'live')
+    readyToDeliver(id)
+    env = { ...env, commands: onlyAccepted() }
     expect(specItems()).toEqual([])
   })
 

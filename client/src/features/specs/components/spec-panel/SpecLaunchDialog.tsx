@@ -10,6 +10,7 @@ import { specApi } from '../../lib/spec-record-api'
 import type { SpecRuleName, SpecRules, SpecStanding } from '../../lib/spec-record'
 import { Switch } from '../../../../components/ui/switch'
 import { applyRules, applyRulesToProject, rulesAreValid, SpecRulesEditor } from './SpecRulesEditor'
+import { CommandsInLaunch, useCommandsElsewhere } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
@@ -42,6 +43,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
   }, [open, projectId])
   const changed = useMemo(() => new Set(Object.keys(record.rules)), [record.rules])
   const valid = rulesAreValid(rules)
+  const commands = useCommandsElsewhere(projectId, { spec: record.id }, open && purpose !== 'rules')
 
   const confirm = (): void => {
     void run(purpose, async () => {
@@ -49,6 +51,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
       // Without the project's rules there is nothing to go back to: what moved is set for this Spec.
       else await applyRules(projectId, record.id, standing.rules, rules, project ?? standing.rules, project ? changed : new Set())
       if (purpose === 'rules') { onOpenChange(false); return }
+      if (commands?.length) await specApi.acceptCommands(projectId, { spec: record.id }, commands.map((command) => command.hash))
       const conversation = await startInConversation(projectId, record, 'alone', conversationId)
       onOpenChange(false)
       onStarted?.(conversation)
@@ -63,6 +66,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
           <DialogDescription>{t(`launch.description.${purpose}`)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="py-1">
+          <CommandsInLaunch commands={commands} />
           <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} />
           <details className="border-t border-border/50" data-testid="spec-launch-more">
             <summary className="cursor-pointer rounded-control py-2.5 text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('launch.moreRules')}</summary>
@@ -75,7 +79,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || !valid} data-testid="spec-launch-confirm" onClick={confirm}>
+          <Button type="button" disabled={busy !== null || !valid || !commands} data-testid="spec-launch-confirm" onClick={confirm}>
             {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{t(`launch.confirm.${purpose}`)}
           </Button>
         </DialogFooter>

@@ -17,6 +17,7 @@ import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import type { VerificationRequest, VerificationResult } from '../domain/verification'
+import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv, content: string, failing: boolean
 let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'>>
@@ -50,7 +51,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'h1'; failing = false; reviews = []
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [command], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [command], setup: [] }), commands: allAccepted,
     verification: { identify: vi.fn(async () => content), baseline: vi.fn(), verify: vi.fn(async (_request: VerificationRequest) => ({ result: verification(), state: {} })) } }
   reviewMock.mockReset()
   // The reviewer answers with the next scripted round, on the content as it is.
@@ -82,6 +83,13 @@ describe('delivering a Spec', () => {
     const reviewed = await deliver(env, id, d)
     expect(reviewed).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }] })
     expect(d.commit).not.toHaveBeenCalled()
+  })
+
+  it('does not go out with a proof that this computer does not run', async () => {
+    const id = building(), d = deps()
+    env = { ...env, commands: onlyAccepted() }
+    expect(await deliver(env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'], reason: expect.stringContaining('written on another computer') })
+    expect([env.verification.verify, d.commit].every(done => (done as ReturnType<typeof vi.fn>).mock.calls.length === 0)).toBe(true)
   })
 
   it('does not review again content the reviewer already refused', async () => {

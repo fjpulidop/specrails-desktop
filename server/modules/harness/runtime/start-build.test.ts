@@ -12,6 +12,7 @@ import { presentIntent } from './intent-service'
 import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string
 let env: BuildEnv
@@ -27,7 +28,7 @@ function savedSpec(repositoryIds?: string[]): number {
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'start-build-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), identify: vi.fn(async () => 'hash-0'), baseline: vi.fn(async () => ({ facts: { status: 'green' }, candidateHash: 'hash-0', planHash: 'p', state: { schemaVersion: 1 } })) } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

@@ -19,6 +19,7 @@ import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { untrusted } from '../core/untrusted'
+import { acceptingHere, commandLines, writtenBy } from '../core/commands-elsewhere'
 import { F, optionsOf } from '../core/views'
 
 const APP_SECTIONS = ['app', 'appearance', 'interface', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'user_environment'] as const
@@ -83,6 +84,8 @@ interface SectionDef {
   /** Numeric keys (dot paths into values) whose increase lets more money be spent. */
   caps?: readonly string[]
   destructive?(values: Values): boolean
+  /** What the confirmation says of this change when its values alone do not tell it. It throws when it cannot be done, and is asked again before doing it. */
+  effect?(io: IO, values: Values, current: SectionRead): string | null
   /** JSON pointers below `/data` of model/person-authored text. */
   untrusted?: readonly string[]
 }
@@ -156,15 +159,15 @@ interface ChecksRead { config: Values | null; info: Values }
 async function readChecks(io: IO): Promise<ChecksRead> {
   const body = await get(io.ctx, `${io.base}/agent-runtime/config`)
   const config = body.config && typeof body.config === 'object' ? body.config as Values : null
-  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true } }
+  // Written on another computer or a phone and not accepted here: `inUse` are the ones that run meanwhile.
+  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true, ...(body.waiting ? { waiting: body.waiting } : {}) } }
 }
 
-/** Saves the checks: the route reads only `verification` and `setup`, and only they change. */
+/** Saves the lists that are given, and the other one stays as it is. What a phone writes waits to be accepted on this computer. */
 async function writeChecks(io: IO, values: Values): Promise<void> {
-  const { config } = await readChecks(io)
-  const merged = { verification: Array.isArray(config?.verification) ? config.verification : [], setup: Array.isArray(config?.setup) ? config.setup : [], ...values }
-  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, merged)
+  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values), ...(io.ctx.sessionState.companion === true ? { fromPhone: true } : {}) })
 }
+const linesOf = (checks: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }))
 
 // ── Verification commands (the window's one-line editor) ────────────────────
 
@@ -576,7 +579,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   verification: {
     scope: 'project',
-    keys: async (io) => ({ verification: hostCommands(io.project), setup: hostCommands(io.project), useSuggestions: bool }),
+    keys: async (io) => ({ verification: hostCommands(io.project), setup: hostCommands(io.project), useSuggestions: bool, accept: text(100) }),
     async read(io) {
       const { config, info } = await readChecks(io)
       const values = { verification: Array.isArray(config?.verification) ? config.verification as unknown[] : [], setup: Array.isArray(config?.setup) ? config.setup as unknown[] : [] }
@@ -584,7 +587,12 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return { values, source: { verification: values.verification.length ? 'project' : 'default', setup: values.setup.length ? 'project' : 'default' }, info, detail }
     },
     async write(io, values) {
-      const { useSuggestions, ...rest } = values
+      const { useSuggestions, accept, ...rest } = values
+      if (accept !== undefined) {
+        if (Object.keys(values).length > 1) throw new CheckError('sent on its own')
+        await send(io.ctx, 'POST', `${io.base}/agent-runtime/config/accept`, { id: accept })
+        return
+      }
       if (useSuggestions === true) {
         const { suggestions } = await get(io.ctx, `${io.base}/agent-runtime/verification-suggestions`)
         rest.verification = (Array.isArray(suggestions) ? suggestions as Values[] : []).map(({ reason: _reason, ...command }) => command)
@@ -593,6 +601,15 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     },
     // These commands run on this machine at every verification (and setup before it).
     risks: () => ['commands_run'],
+    // The person says yes to commands that were written elsewhere, in front of the computer that runs them.
+    effect({ ctx }, values, current) {
+      if (values.accept === undefined) return null
+      acceptingHere(ctx)
+      const waiting = rec(current.info?.waiting)
+      if (waiting.id !== values.accept) throw new V2ToolError('stale', ctx.v2.t('settings.error.checks_changed'))
+      return ctx.v2.t('settings.effect.accept_checks', { from: writtenBy(ctx, waiting.from), commands: linesOf(current.values), inUse: linesOf(waiting.inUse) })
+    },
+    untrusted: ['/data/values/verification', '/data/values/setup', '/data/waiting'],
   },
   /** Per repository, the environment setup and checks its pinned interpreter calls for; `apply` adds one repository's plan to the project's checks. */
   environment_plan: {
@@ -797,6 +814,7 @@ async function applySet(ctx: V2CallContext, args: Values) {
   const io = ioFor(ctx, args, def)
   const values = await checkedValues(ctx, id, def, io, args.values)
   const current = await def.read(io)
+  def.effect?.(io, values, current)
   try { await def.write!(io, values, current) } catch (err) {
     if (err instanceof CheckError) throw new V2ToolError('invalid_input', ctx.v2.t('settings.error.invalid_value', { key: Object.keys(values).join(', '), expected: err.message }))
     throw err
@@ -805,6 +823,7 @@ async function applySet(ctx: V2CallContext, args: Values) {
   const changed = Object.keys(values).filter((key) => key in after.values)
   return result(envelopeOf(ctx, id, def, io, after, changed.length ? changed : Object.keys(after.values).slice(0, 10)), {
     summary: ctx.v2.t('settings.summary.set', { section: id, scope: io.project?.name ?? ctx.v2.t('settings.scope.app'), keys: Object.keys(values).join(', ') }),
+    ...(after.info?.waiting ? { warnings: [ctx.v2.t('settings.summary.checks_wait', { from: writtenBy(ctx, rec(after.info.waiting).from) })] } : {}),
     refs: refsOf(io.project),
     ...(def.untrusted?.length ? { untrusted: untrusted(...def.untrusted) } : {}),
   })
@@ -816,7 +835,8 @@ async function setPreview(ctx: V2CallContext, args: Values): Promise<PreviewInpu
   const values = await checkedValues(ctx, id, def, io, args.values)
   const current = await def.read(io)
   const changes = Object.entries(values).map(([key, value]) => `${key}: ${showValue(key, at(current.values, key))} → ${showValue(key, value)}`).join('; ')
-  const sentences = [ctx.v2.t('settings.effect.change', { section: id, project: io.project?.name ?? ctx.v2.t('settings.scope.app'), changes })]
+  const effect = def.effect?.(io, values, current)
+  const sentences = [effect ?? ctx.v2.t('settings.effect.change', { section: id, project: io.project?.name ?? ctx.v2.t('settings.scope.app'), changes })]
   for (const code of [...riskCodes(def, values), ...(def.external?.(values) ?? [])]) sentences.push(ctx.v2.t(`settings.risk.${code}`))
   if (def.destructive?.(values)) sentences.push(ctx.v2.t('settings.risk.delete'))
   const increase = (def.caps ?? []).some((path) => at(values, path) !== undefined) ? capIncrease(def, current.values, values) : undefined
@@ -908,7 +928,7 @@ export const settingsTool = defineTool({
       tier: tierFor,
       confirm: confirmFor,
       required: ['section', 'values'],
-      doc: 'Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external.',
+      doc: 'Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external. verification: checks from another computer or a phone wait (data.waiting; inUse are the ones that run) until the person accepts them with values.accept = waiting.id.',
       preview: setPreview,
       handler: (ctx, args) => applySet(ctx, args),
     },

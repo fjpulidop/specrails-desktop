@@ -61,6 +61,10 @@
   "summary.merge_state": "Merge of {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) merged, {{closed}} Spec(s) closed.",
   "confirm.merge_delivery": "Merges {{prs}} into {{base}} for {{target}}, exactly as their checks passed (a draft is made ready first).",
+  "confirm.accept_commands": "Accepts commands that were written elsewhere, to build {{target}} on this computer: {{commands}}. They run here from now on.",
+  "summary.commands": "{{count}} command(s) written elsewhere wait to be accepted on this computer.",
+  "summary.commands_none": "Nothing written elsewhere waits to be accepted here.",
+  "summary.launched_without": "{{count}} command(s) written elsewhere are not accepted on this computer and do not run: the last accepted checks are used, and a criterion proved by one of them stays unproven.",
   "summary.resolve": "{{target}}: its agent is asked to put it right ({{reason}}).",
   "summary.chain_discarded": "The chain {{chain}} is given up: {{count}} Specs discarded."
 }

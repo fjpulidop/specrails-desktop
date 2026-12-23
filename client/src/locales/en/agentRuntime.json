@@ -123,5 +123,16 @@
     "moveDown": "Move setup command down",
     "empty": "No setup commands. Verification runs directly in the checkout."
   },
+  "waiting": {
+    "title": "New commands from {{from}}",
+    "body": "They are the ones below, and they do not run on this computer until you accept them. Read them first: anything here runs with your permissions.",
+    "inUse": "Until then, these run here",
+    "inUseNone": "Until then, no command of the project runs here.",
+    "accept": "Accept the new ones",
+    "keep": "Keep the ones that run here",
+    "changed": "They changed while you were reading them. These are the ones that wait now.",
+    "phone": "a phone",
+    "anotherComputer": "another computer"
+  },
   "unsavedChanges": "Unsaved changes"
 }

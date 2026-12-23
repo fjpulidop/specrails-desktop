@@ -193,6 +193,9 @@
     "none": "Nichts: Jedes Kriterium ist nachgewiesen, verifiziert und im Review geprüft.",
     "proof_one": "{{refs}} hat noch keinen Nachweis.",
     "proof_other": "{{refs}} haben noch keinen Nachweis.",
+    "notAccepted_one": "Der Nachweis von {{refs}} führt einen anderswo geschriebenen Befehl aus, der auf diesem Computer nicht akzeptiert ist.",
+    "notAccepted_other": "Die Nachweise von {{refs}} führen anderswo geschriebene Befehle aus, die auf diesem Computer nicht akzeptiert sind.",
+    "seeCommands": "Befehle ansehen",
     "amendment_one": "{{refs}} wartet auf deine Antwort.",
     "amendment_other": "{{refs}} warten auf deine Antwort.",
     "findings_one": "{{refs}} ist ein blockierender Review-Befund.",
@@ -414,6 +417,20 @@
       "relaunch": "Erneut starten",
       "rules": "Regeln speichern"
     }
+  },
+  "commands": {
+    "heading": "Anderswo geschriebene Befehle",
+    "launchAccepts": "Beim Bauen laufen diese auf diesem Computer. Mit dem Start akzeptierst du sie.",
+    "ask": "Beim Bauen würden diese auf diesem Computer laufen. Lies sie, bevor du sie akzeptierst. Ohne sie laufen die zuletzt akzeptierten Prüfungen, und was sie belegen, bleibt unbelegt.",
+    "review": "Sie kommen von einem anderen deiner Computer oder einem Telefon und laufen hier erst, wenn du sie akzeptierst.",
+    "accept": "Akzeptieren",
+    "acceptAndBuild": "Akzeptieren und bauen",
+    "buildWithout": "Ohne sie bauen",
+    "proof": "Nachweis von {{criterion}} in #{{spec}}",
+    "verification": "Verifikationsbefehl",
+    "setup": "Setup-Befehl",
+    "phone": "auf einem Telefon geschrieben",
+    "anotherComputer": "ein anderer Computer"
   },
   "actions": {
     "more": "Weitere Aktionen",

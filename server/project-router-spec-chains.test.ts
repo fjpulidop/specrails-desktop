@@ -23,6 +23,9 @@ import { launchChainByPerson } from './modules/harness/runtime/chain-service'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
+import { commandHash } from './modules/accepted-commands/domain/command-hash'
+import { createProjectCommands } from './modules/accepted-commands/runtime/project-commands'
+import { loadProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import * as pureModel from './modules/harness/runtime/pure-model'
 
 // Chains of Specs over HTTP: the person's routes.
@@ -33,6 +36,7 @@ const api = '/api/projects/proj-1'
 
 const SPENT_LIMIT = { error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: '2026-12-19T00:00:00.000Z', detail: "Today's spend of $20.00 has reached the project's daily limit of $20.00.", action: 'Raise it.' }
 let spentLimit: typeof SPENT_LIMIT | null = null
+let context: ProjectContext
 function createApp(): express.Express {
   broadcast = vi.fn()
   const ctx = {
@@ -43,6 +47,7 @@ function createApp(): express.Express {
     broadcast,
     dailyBudgetRejection: () => spentLimit,
   } as unknown as ProjectContext
+  context = ctx
   desktopDb = initDesktopDb(':memory:')
   const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
@@ -73,6 +78,48 @@ afterEach(() => {
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
   fs.rmSync(tmpDir, { recursive: true, force: true })
   fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('commands that were written on another computer', () => {
+  const run = (...args: string[]) => ({ repositoryId: 'primary', command: 'npm', args })
+  /** Its proof arrives with its record. */
+  const proofArrives = (id: number, ...args: string[]): void => { const home = projectHomeDir('proj'), record = readSpecRecord(home, id)!; writeSpecRecord(home, { ...record, proofs: [{ criterionId: 'C1', kind: 'test', command: run(...args), registeredAt: '2026-12-23T10:00:00.000Z' }] }) }
+
+  it('are shown before launching a chain, or the Spec that starts it, and run once the person accepts what they were shown', async () => {
+    const commands = createProjectCommands({ db: context.db, project: () => context.project, projectHome: projectHomeDir('proj') })
+    commands.change(() => ({ verification: [run('test')] }), checks => checks.verification)
+    const [first, second, other, over] = [await spec('Export'), await spec('Import'), await spec('Alone'), await spec('Over')] as [number, number, number, number]
+    await request(app).post(`${api}/spec-chains`).send({ name: 'Plan', specs: [first, second, over] })
+    for (const [id, script] of [[first, 'export'], [second, 'import'], [other, 'alone'], [over, 'over']] as const) proofArrives(id, 'run', script)
+    writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), over)!, state: 'discarded' })
+    commands.offer({ verification: [run('test'), run('lint')], setup: [{ ...run('ci'), cwd: 'web' }] }, { computer: 'Studio' })
+
+    const checks = [
+      { hash: commandHash(run('lint')), kind: 'verification', ...run('lint'), from: { computer: 'Studio' }, line: 'npm lint' }, { hash: commandHash({ ...run('ci'), cwd: 'web' }), kind: 'setup', ...run('ci'), cwd: 'web', from: { computer: 'Studio' }, line: 'cd web && npm ci' },
+    ]
+    const proof = (id: number, script: string) => ({ hash: commandHash(run('run', script)), kind: 'proof', spec: id, criterionId: 'C1', ...run('run', script), line: `npm run ${script}` })
+    const ofChain = [...checks, proof(first, 'export'), proof(second, 'import')]
+    for (const at of [`spec-chains/K1`, `tickets/${first}/build`]) expect((await request(app).get(`${api}/${at}/commands`)).body.commands).toEqual(ofChain)
+    expect((await request(app).get(`${api}/tickets/${other}/build/commands`)).body.commands).toEqual([...checks, proof(other, 'alone')])
+
+    // One of them is not of this Spec, and another one was never shown to anybody: neither is accepted.
+    const strange = commandHash(run('strange'))
+    broadcast.mockClear()
+    expect((await request(app).post(`${api}/spec-chains/K1/commands/accept`).send({ commands: [checks[0]!.hash, ofChain[2]!.hash, proof(other, 'alone').hash, strange] })).body.commands).toEqual([checks[1], ofChain[3]])
+    expect([commands.isAccepted(run('run', 'alone')), commands.isAccepted(run('strange'))]).toEqual([false, false])
+    expect(loadProjectChecks(context.project).verification.map(item => item.args)).toEqual([['test']])
+    expect(frames('project.settings_changed')).toEqual([])
+    // Whoever is looking at the Spec sees at once that its proof counts now.
+    expect(frames('spec_record_updated')).toMatchObject([{ projectId: 'proj-1', ticketId: first, summary: { id: first } }])
+
+    expect((await request(app).post(`${api}/tickets/${second}/build/commands/accept`).send({ commands: ofChain.map(item => item.hash) })).body.commands).toEqual([])
+    expect(loadProjectChecks(context.project)).toMatchObject({ verification: [run('test'), run('lint')], setup: [run('ci')] })
+    expect(frames('project.settings_changed')).toEqual([expect.objectContaining({ keys: ['checks'] })])
+    // Nothing is accepted by asking for nothing, or for something that is not there.
+    proofArrives(first, 'run', 'later')
+    expect((await request(app).post(`${api}/spec-chains/K1/commands/accept`).send({})).body.commands).toMatchObject([{ spec: first, args: ['run', 'later'] }])
+    expect([(await request(app).get(`${api}/spec-chains/K9/commands`)).status, (await request(app).get(`${api}/tickets/99/build/commands`)).status]).toEqual([404, 404])
+  })
 })
 
 describe('chains of Specs', () => {

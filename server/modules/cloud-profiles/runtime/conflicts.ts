@@ -8,7 +8,7 @@ import { refuseElsewhere, type SpecOwnership } from '../../specs/domain/spec-own
 import { PREFERENCES_NAME, documentName, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeConflict } from '../domain/contract'
 import { canChoose, changedCriterion, chooseOther, sameContent, timeless, valueAt, type CriterionChange } from '../domain/merge'
 import type { ProjectFiles } from '../ports'
-import { itemOf, orNull } from './documents'
+import { itemOf, orNull, titleIn } from './documents'
 import type { CloudStore, StoredConflict } from './store'
 
 export interface ConflictsDeps {
@@ -22,9 +22,6 @@ export interface ConflictsDeps {
 }
 /** The other side has no place to be put in. The conflict stays. */
 export class NoPlace extends Error { constructor() { super('It can no longer be put where it was'); this.name = 'NoPlace' } }
-
-type Titled = { record?: { title?: string; state?: string }; card?: { title?: string }; name?: string } | null | undefined
-const titleOf = (content: Json | undefined): string | undefined => { const { record, card, name } = (typeof content === 'object' ? content as Titled : null) ?? {}; return record?.title || card?.title || name }
 
 const otherIn = (conflict: MergeConflict): Json => orNull(conflict[conflict.kept === 'mine' ? 'theirs' : 'mine'])
 /** Where they still differ. Two computers may have come to the same state later, each in its own way: then it is in what goes with it. */
@@ -62,7 +59,7 @@ export function createConflicts(deps: ConflictsDeps) {
     if (content !== undefined && isSettled(content, conflict)) return null
     const { path, other } = (content !== undefined && placeOf(content, conflict)) || { path: conflict.path, other: otherIn(conflict) }
     const [kind, key] = name === PREFERENCES_NAME ? ['preferences' as const] : name.split('/') as [DocumentKind, string?]
-    const title = kind === 'spec' || kind === 'chain' ? titleOf(content) ?? (path.length ? undefined : titleOf(conflict.mine) ?? titleOf(conflict.theirs)) : undefined
+    const title = kind === 'spec' || kind === 'chain' ? titleIn(content) ?? (path.length ? undefined : titleIn(conflict.mine) ?? titleIn(conflict.theirs)) : undefined
     return {
       id, projectId, path, at, about: { kind, ...(key ? { key } : {}), ...(title ? { title } : {}) },
       kept: orNull(content === undefined ? conflict[kept] : valueAt(content, path)), other, inForce: kept === 'mine' ? 'here' : 'cloud',
@@ -81,7 +78,7 @@ export function createConflicts(deps: ConflictsDeps) {
     let source: ProjectFiles, content: Json
     try { source = deps.files(projectId); content = orNull(source.readOne(name, known(projectId))) } catch { throw new NoPlace() }
     if (!canChoose(content, conflict)) throw new NoPlace()
-    const chosen = chooseOther(content, conflict), change = changedCriterion(content, chosen), state = (content as Titled)?.record?.state
+    const chosen = chooseOther(content, conflict), change = changedCriterion(content, chosen), state = (content as { record?: { state?: string } } | null)?.record?.state
     // The criteria of a saved Spec only change through an amendment, whoever changes them.
     if (item && 'spec' in item && state && state !== 'intent' && change && change.change !== 'none') deps.amend(projectId, item.spec, change)
     else source.write(name, chosen)

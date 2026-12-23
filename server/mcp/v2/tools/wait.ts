@@ -249,7 +249,8 @@ function currentState(ctx: V2CallContext, ref: WatchedRef): JournalEvent | null 
       const record = readSpecRecord(projectHomeDir(project.slug), Number(ref.id))
       if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record) }
     } else {
-      const chain = chainViews(buildEnvOf(project, resolveProjectTicketsPath({ slug: project.slug, path: project.path }), ctx.desktopDb)).find((candidate) => candidate.id === ref.id)
+      const context = ctx.registry.getContext(project.id)
+      const chain = context && chainViews(buildEnvOf(context, resolveProjectTicketsPath({ slug: project.slug, path: project.path }), ctx.desktopDb)).find((candidate) => candidate.id === ref.id)
       if (chain) message = { type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain }
     }
     const draft = message ? specJournalDrafts(message)[0] : undefined

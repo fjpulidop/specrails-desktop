@@ -14,7 +14,7 @@ const record = (id: number, title: string, state: string): JsonObject => ({
   criteria: [{ id: 'C1', text: `First of ${title}`, kind: 'checkable', accepted: true, proposedBy: 'agent' }, { id: 'C2', text: `Second of ${title}`, kind: 'checkable', accepted: true, proposedBy: 'agent' }], counters: { C: 2, D: 0, A: 0, R: 0, M: 0 }, createdAt: T0, updatedAt: T0,
 })
 export const spec = (id: number, title: string, state = 'saved'): Json => ({ uid: '', card: card(id, title), record: record(id, title, state) })
-export const chain = (id: string, name: string, specs: number[], state = 'draft'): Json => ({ id, createdAt: moment(), name, state, specs })
+export const chain = (id: string, name: string, specs: number[], state = 'draft'): Json => ({ id, createdAt: moment(), updatedAt: T0, name, state, specs })
 /** What an action answers: `ok`, or the word of its refusal. */
 export const code = (work: Promise<unknown>): Promise<string> => work.then(() => 'ok', error => (error as { code?: string }).code ?? `unexpected ${String(error)}`)
 

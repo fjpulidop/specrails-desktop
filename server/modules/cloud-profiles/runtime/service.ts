@@ -14,6 +14,7 @@ import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } f
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
 import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
+import { wrongIn } from '../domain/shapes'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
@@ -107,8 +108,16 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const list = (key: string): string[] => { try { const value: unknown = JSON.parse(settings.get(key) ?? '[]'); return Array.isArray(value) ? value as string[] : [] } catch { return [] } }
   const recent = (): CloudNotice[] => list(RECENT) as unknown as CloudNotice[]
   const note = (notice: CloudNotice): void => settings.set(RECENT, JSON.stringify([notice, ...recent()].slice(0, RECENT_KEPT)))
-  /** What goes on being so at every round is told once. */
-  function noteOnce(notice: CloudNotice): void { if (notice.code !== 'missions_out' || !recent().some(other => other.code === notice.code && other.why === notice.why && other.name === notice.name && other.projectId === notice.projectId)) note(notice) }
+  /** What goes on being so at every round is told once. Of what one computer writes that cannot be used there may be a lot: it is all one notice, which names as many as notices are kept. */
+  function noteOnce(notice: CloudNotice): void {
+    if (notice.code === 'unusable') {
+      const isOne = (other: CloudNotice): other is typeof notice => other.code === 'unusable' && other.computer === notice.computer && other.projectId === notice.projectId, told = recent().find(isOne)?.items ?? []
+      const items = notice.items.filter(({ kind, key }) => !told.some(other => other.kind === kind && other.key === key))
+      if (items.length && told.length < RECENT_KEPT) settings.set(RECENT, JSON.stringify([{ ...notice, items: [...told, ...items] }, ...recent().filter(other => !isOne(other))].slice(0, RECENT_KEPT)))
+      return
+    }
+    if (notice.code !== 'missions_out' || !recent().some(other => other.code === notice.code && other.why === notice.why && other.name === notice.name && other.projectId === notice.projectId)) note(notice)
+  }
   /** Who this computer was in the account before signing in again. Not what came with the files of another computer: that one may be working. */
   function formerly(): string[] {
     const last = settings.get(COMPUTER)
@@ -288,7 +297,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
   // ── What is shown ────────────────────────────────────────────────────────────────────────
 
-  const metaOf = (project: StoredProject): ProjectMeta | null => (store.document(project.profileId, documentName(project.id, 'meta'))?.content ?? null) as ProjectMeta | null
+  const metaOf = (project: StoredProject): ProjectMeta | null => { const name = documentName(project.id, 'meta'), content = store.document(project.profileId, name)?.content ?? null; return wrongIn(name, content) === null ? content as ProjectMeta | null : null }
   /** Of a project that is only here now, none. */
   const profileOf = (projectId: string | null): string | undefined => projectId === null ? store.profiles()[0]?.id : store.projectOf(projectId)?.profileId
   function profileViews(open: ConflictView[]): ProfileView[] {
@@ -503,10 +512,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   let linking: Promise<unknown> = Promise.resolve()
   /** Which project is which is decided by one action at a time. */
   function inTurn<T>(work: () => Promise<T>): Promise<T> { const mine = linking.then(work, work); linking = mine.catch(() => undefined); return mine }
-  /** A project of this computer becomes one that is already in the cloud. */
-  async function link(id: string, projectId: string): Promise<void> {
+  /** A project of this computer becomes one that is already in the cloud. `accepts`: the person asked to open that one, and with it what it runs. */
+  async function link(id: string, projectId: string, accepts: boolean): Promise<void> {
     if (store.projectOf(projectId) || store.project(id)?.projectId) throw new CloudError('already_shared')
-    try { await orLater(sync.open(id, projectId), () => store.projectOf(projectId)?.id === id) }
+    try { await orLater(sync.open(id, projectId, accepts), () => store.projectOf(projectId)?.id === id) }
     catch (error) { throw error instanceof NumbersTaken ? new CloudError('numbers_taken', error.message) : error instanceof ProjectGone ? new CloudError('not_found') : error }
   }
   /** The same for two computers that put their copy of a project in the same profile at once: it is one. One that was taken out of the cloud leaves its id used. */
@@ -560,7 +569,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       sameRepository(meta, mainOf(local.repositories)?.remote)
       projectId = from.projectId
     } else projectId = 'path' in from ? await addFolder(meta, from.path, from.others ?? [], quiet) : await cloneInto(meta, from.destination, from.others ?? [], quiet)
-    await inTurn(() => link(id, projectId))
+    await inTurn(() => link(id, projectId, true))
     return projectId
   }, JSON.stringify(from))
   /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
@@ -696,7 +705,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         if (store.projectOf(projectId)) throw new CloudError('already_shared')
         const unopened = store.projects().filter(project => project.profileId === profileId && !project.projectId).map(toOpen), here = locals()
         const twin = unopened.find(project => twinOf(project, here, unopened)?.projectId === projectId)
-        if (twin) { await link(twin.id, projectId); return twin.id }
+        if (twin) { await link(twin.id, projectId, false); return twin.id }
         const id = newId(profileId, mainOf(local.repositories)?.remote, local.name)
         store.saveProject({ id, profileId, projectId, adopt: true })
         return id
@@ -790,7 +799,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** What the cloud has of one, of one kind, for whoever only shows it. */
     documentsOf(projectId: string, kind: DocumentKind): Array<{ local: LocalName; content: Json }> {
       const project = isShared(projectId) ? store.projectOf(projectId) : undefined
-      return project ? store.documents(project.profileId, documentName(project.id, `${kind}/`)).map(({ name, content }) => ({ local: parseDocumentName(name)!.local, content })) : []
+      return project ? store.documents(project.profileId, documentName(project.id, `${kind}/`)).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place ? [{ local: place.local, content }] : [] }) : []
     },
   }
 }

@@ -144,6 +144,15 @@ describe('profiles list', () => {
     expect((await profiles()).envelope.data.recent.map((item: { text: string }) => item.text)).toEqual([expect.stringMatching(/^The missions of Work do not all fit .* goes on as usual\.$/), expect.stringMatching(/^The mission “Checkout” is too big .* goes on as usual\.$/)])
   })
 
+  it('says what of another computer is not used, and how much more there is', async () => {
+    const items = Array.from({ length: 8 }, (_, index) => ({ kind: 'spec' as const, key: String(index + 1), title: 'Export' }))
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: 'p1', code: 'unusable', computer: 'Tower', items }, { at: SEEN, projectId: '', code: 'unusable', computer: '', items: [{ kind: 'preferences' }] }] })
+    expect((await profiles()).envelope.data.recent.map((item: { text: string }) => item.text)).toEqual([
+      'Some of what Tower saved in the cloud is not valid and is not used here: Spec #1 «Export», Spec #2 «Export», Spec #3 «Export», Spec #4 «Export», Spec #5 «Export» and 3 more. What was on this computer stays as it was.',
+      'Some of what is saved in the cloud is not valid and is not used here: The person\'s preferences. What was on this computer stays as it was.',
+    ])
+  })
+
   it('stays under the summary cap however much there is, and says how much it left out', async () => {
     cloud.view = signedInView({
       projects: Array.from({ length: 80 }, (_, index) => ({ id: `${NOTES.slice(0, -3)}${100 + index}`, profileId: WORK, name: `Notes ${index}`, projectId: null, remote: `github.com/acme/notes-${index}` })),

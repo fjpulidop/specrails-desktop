@@ -15,6 +15,8 @@ import type { DbInstance } from '../../../db'
 import type { ProjectRepository, ProjectRepositoryInput } from '../../../project-repositories'
 import { getLinkByIssueId, getLinkByLocalId, relinkIssue, tombstoneLink } from '../../../jira/jira-db'
 import type { JiraDeployment } from '../../../jira/types'
+import { commandHashes } from '../../accepted-commands/domain/command-hash'
+import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { chainView } from '../../harness/runtime/chain-service'
 import { writeRailState, type RailState } from '../../harness/runtime/rail-supervisor'
@@ -85,7 +87,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const sources = deps.sources?.({ sharedOf: id => sharedOf(id), localOf: id => localOf(id), portable: text => portable(text) }) ?? []
   const sourceOf = (kind: string): DocumentSource | undefined => sources.find(({ kinds }) => (kinds as readonly string[]).includes(kind))
   const trashPath = trashPathFor(ticketStorePath)
-  const env = { projectHome, ticketStorePath, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as BuildEnv
+  const commands = createProjectCommands({ db, project: deps.project, projectHome })
+  const env = { projectHome, ticketStorePath, commands, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as Partial<BuildEnv> as BuildEnv
   const renaming = createProjectRename(deps)
 
   // ── Reading each file once ───────────────────────────────────────────────────────────────
@@ -196,7 +199,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   }
 
   const configuration = createProjectConfiguration({
-    ...deps, sharedOf, localOf, portable: (text, from) => portable(text, from),
+    ...deps, commands, sharedOf, localOf, portable: (text, from) => portable(text, from),
     instructionsChanged: () => deps.broadcast({ type: 'project.agent_instructions_changed' }),
   })
 
@@ -465,13 +468,15 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known, versions)])))
     },
     readOne(local, known) { ready(known('meta')); return readOne(local, known) },
-    write(local, content) {
+    write(local, content, from) {
       const [kind, key] = local.split('/') as [string, string], source = sourceOf(kind)
+      // What is here is known before anything enters: from then on, a command that comes is one that nobody has accepted.
+      commands.ready()
       ready(kind === 'meta' ? content : undefined)
       if (source) { source.write(local, content); return }
       if (kind === 'spec') { if (content === null) removeSpec(Number(key)); else writeSpec(Number(key), content as unknown as SpecDocument) }
       else if (kind === 'chain') writeChain(key, content)
-      else if (kind !== 'meta') configuration.write(kind as ConfigurationKind, content)
+      else if (kind !== 'meta') configuration.write(kind as ConfigurationKind, content, from)
     },
     canRename(from) { ready(); return renaming.can(from) },
     rename(from, to) {
@@ -516,5 +521,9 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       return { number, ...(prUrl ? { prUrl } : {}) }
     },
     unset() { ready(); return configuration.unset() },
+    acceptCommands(contents) {
+      const specs = [...contents].flatMap(([local, content]) => local.startsWith('spec/') ? [content] : [])
+      if (commands.accept(commandHashes({ settings: contents.get('settings'), specs }))) deps.settingsChanged(['checks'])
+    },
   }
 }

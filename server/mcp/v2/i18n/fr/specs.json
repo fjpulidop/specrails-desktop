@@ -61,6 +61,10 @@
   "summary.merge_state": "Fusion de {{target}} : {{state}}.",
   "summary.merged": "{{target}} : {{merged}} pull request(s) fusionnée(s), {{closed}} Spec(s) fermée(s).",
   "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt).",
+  "confirm.accept_commands": "Accepte des commandes écrites ailleurs, pour construire {{target}} sur cet ordinateur : {{commands}}. Elles s’exécutent ici dès maintenant.",
+  "summary.commands": "Commandes écrites ailleurs en attente d’être acceptées sur cet ordinateur : {{count}}.",
+  "summary.commands_none": "Aucune commande écrite ailleurs n’attend ici.",
+  "summary.launched_without": "Commandes écrites ailleurs qui ne sont pas acceptées sur cet ordinateur et ne s’exécutent pas : {{count}}. Les dernières vérifications acceptées sont utilisées, et un critère prouvé par l’une d’elles reste sans preuve.",
   "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}}).",
   "summary.chain_discarded": "La chaîne {{chain}} est abandonnée : {{count}} Specs abandonnées."
 }

@@ -85,8 +85,9 @@ export function CriteriaSection({ projectId, standing, editable, onChanged }: { 
   const active = activeCriteria(record)
   const retired = record.criteria.filter((criterion) => criterion.retiredBy)
   const built = record.state !== 'saved'
+  const notAccepted = standing.gaps.flatMap((gap) => gap.notAccepted ? gap.refs ?? [] : [])
   const row = (criterion: SpecCriterion): ReactNode => {
-    const where = criterionStanding(record, criterion, standing.candidateHash)
+    const where = criterionStanding(record, criterion, standing.candidateHash, notAccepted)
     const look = STANDING_LOOK[where]
     const Icon = look.icon
     const proof = proofOf(record, criterion.id)
@@ -146,14 +147,18 @@ export function SpecTextSection({ record }: { record: SpecRecord }) {
   )
 }
 
-export function DeliveryGapsSection({ standing }: { standing: SpecStanding }) {
+/** `onCommands`: shows the commands that hold a proof back, to accept them. */
+export function DeliveryGapsSection({ standing, onCommands }: { standing: SpecStanding; onCommands?: () => void }) {
   const { t } = useTranslation('specPanel')
   if (standing.record.state !== 'building') return null
   return (
     <Section title={t('gaps.heading')} testId="spec-gaps">
       {standing.gaps.length === 0
         ? <p className="inline-flex items-center gap-1.5 text-body text-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-accent-success" aria-hidden />{t('gaps.none')}</p>
-        : <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground">{standing.gaps.map((gap) => <li key={gap.kind}>{deliveryGapText(t, gap, standing)}</li>)}</ul>}
+        : <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground">{standing.gaps.map((gap) => (
+          <li key={`${gap.kind}${gap.notAccepted ? ':not-accepted' : ''}`}>{deliveryGapText(t, gap, standing)}
+            {gap.notAccepted && onCommands && <> <button type="button" data-testid="spec-gap-commands" onClick={onCommands} className="rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('gaps.seeCommands')}</button></>}
+          </li>))}</ul>}
     </Section>
   )
 }

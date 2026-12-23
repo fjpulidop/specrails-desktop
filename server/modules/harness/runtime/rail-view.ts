@@ -5,10 +5,10 @@
  */
 import type { ToldOfSpec } from '../../specs/domain/spec-ownership'
 import { totalProgress, type SpecProgress, type TotalProgress } from '../../specs/domain/spec-progress'
-import { activeCriteria, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { activeCriteria, unprovenCriteria, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { specRules } from '../../specs/runtime/spec-records'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
-import type { BuildEnv } from './build-service'
+import { proofsNotAccepted, type BuildEnv } from './build-service'
 import { readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
@@ -85,6 +85,12 @@ export function railStandingThere(record: Pick<SpecRecord, 'state'>, rail: Pick<
   return gone && (standing === 'working' || standing === 'watching-ci') ? 'paused-network' : standing
 }
 
+/** How far a Spec is. One that another computer has, by what is proven there; any other, by what this one accepts. */
+export function criteriaProven(env: BuildEnv, record: SpecRecord, told: ToldOfSpec | undefined): { total: number; proven: number } {
+  const total = activeCriteria(record).length
+  return { total, proven: total - unprovenCriteria(record, told?.there === undefined ? proofsNotAccepted(env, record) : []).length }
+}
+
 interface RailRow {
   id: number
   title: string
@@ -114,13 +120,13 @@ interface RailViewDeps { facts: ConversationFactsReader | null; delivering: (id:
 
 function railRow(env: BuildEnv, record: SpecRecord, deps: RailViewDeps): RailRow {
   const told = env.ownership?.told?.(record.id), rail = readRailState(env, record.id), usage = specUsage(record, deps.facts, told), { workingSince, step, total } = usage ?? {}
-  const criteria = activeCriteria(record), last = rail?.log[rail.log.length - 1]
+  const last = rail?.log[rail.log.length - 1]
   const { budget } = specRules(env, record).rules
   return {
     id: record.id, title: record.title, standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, usage, deps.delivering(record.id), !!deps.limitSpent?.()), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
     ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: usage?.workedMs ?? 0, spentUsd: usage?.spentUsd ?? null, limit: { minutes: budget.minutes, spendUsd: budget.spendUsd },
     ...(workingSince ? { workingSince } : {}), ...(total ? { total } : {}), ...(step ? { step } : {}),
-    criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
+    criteria: criteriaProven(env, record, told),
     ...(last ? { last } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt,
   }
 }

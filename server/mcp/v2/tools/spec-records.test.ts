@@ -39,7 +39,8 @@ describe('specrails_specs(record)', () => {
   })
 
   it('sends each change to its route', async () => {
-    const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls[api.mock.calls.length - 1]!.slice(1) }
+    // A launch asks afterwards what it goes on without.
+    const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls.filter(([, , path]) => !String(path).endsWith('/commands')).at(-1)!.slice(1) }
     expect(await call({ op: 'edit' }, { patch: { title: 'T' } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { title: 'T' }])
     // Inside options too, as every other op takes its input; and an edit with nothing in it is refused, never "updated".
     expect(await call({ op: 'edit', patch: { openQuestions: [{ question: 'Q?', delegated: true }] } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { openQuestions: [{ question: 'Q?', delegated: true }] }])
@@ -70,6 +71,41 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'close' })).toEqual(['POST', '/projects/p1/tickets/7/record/close', {}])
     await action.handler(ctx(), { options: { op: 'rule', rule: 'noProgress', value: null } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
+  })
+
+  it('shows what a launch would run that was written elsewhere, and accepts what the person was shown', async () => {
+    const waits = [{ hash: 'h1', kind: 'proof', spec: 7, criterionId: 'C1', repositoryId: 'r', command: 'npm', args: ['run', 'e2e'], cwd: 'web' }, { hash: 'h2', kind: 'verification', repositoryId: 'r', command: 'make', args: ['check'], env: ['DB'], from: { computer: 'Studio' } }]
+    api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)
+    expect([action.tier({ options: { op: 'commands' } }), action.tier({ options: { op: 'accept_commands' } }), action.confirm({ options: { op: 'commands' } }), action.confirm({ options: { op: 'accept_commands' } })]).toEqual(['read', 'write', null, 'risky'])
+    const listed = await action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'commands' } })
+    expect(listed).toMatchObject({ data: { commands: waits }, untrusted: ['/data/commands'] })
+    // A launch goes on, and says what it goes on without.
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { notAccepted: waits }, warnings: ['specs.summary.launched_without'] })
+    expect(api).toHaveBeenCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/start', { mode: 'alone', conversationId: undefined })
+    expect(await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1' } })).toMatchObject({ data: { notAccepted: waits } })
+    // It is launched all the same when that cannot be known.
+    api.mockImplementation(async (_ctx, _method, path: string) => { if (path.endsWith('/commands')) throw new Error('no answer'); return body })
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { ref: 'spec:proj/7' } })
+    api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)
+
+    const args = { ref: 'spec:proj/7', options: { op: 'accept_commands', commands: ['h1'] } }, words = { t: (key: string, values: Record<string, string> = {}) => `${key} ${values.commands ?? ''}`, project: () => row }
+    expect((await action.preview(ctx({ v2: words }), args)).effect).toBe('specs.confirm.accept_commands cd web && npm run e2e')
+    expect(await action.handler(ctx(), args)).toMatchObject({ data: { commands: [waits[1]] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/commands/accept', { commands: ['h1'] })
+    await action.handler(ctx(), { options: { op: 'accept_commands', chain: 'K1', commands: ['h1', 'h2'] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/commands/accept', { commands: ['h1', 'h2'] })
+    // The yes is to the commands as they were read, and to nothing in general.
+    await expect(action.preview(ctx(), { ...args, options: { op: 'accept_commands', commands: ['h1', 'h3'] } })).rejects.toMatchObject({ code: 'stale' })
+    await expect(action.handler(ctx(), { ...args, options: { op: 'accept_commands' } })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('never lets a phone or the agent of a mission accept them', async () => {
+    const args = { ref: 'spec:proj/7', options: { op: 'accept_commands', commands: ['h1'] } }
+    for (const caller of [ctx({ sessionState: { companion: true } }), ctx({ firstPartyAgent: true })]) {
+      await expect(action.preview(caller, args)).rejects.toMatchObject({ code: 'unauthorized' })
+      await expect(action.handler(caller, args)).rejects.toMatchObject({ code: 'unauthorized' })
+    }
+    expect(api).not.toHaveBeenCalled()
   })
 
   it('lists the rails of the project for anyone who asks, each with the ref of its Spec', async () => {
@@ -136,7 +172,7 @@ describe('specrails_specs(record)', () => {
     await action.handler(ctx(), { options: { op: 'chain', chain: 'K1', specs: [9, 7] } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-chains/K1', { specs: [9, 7] })
     await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1', rules: { budget: { minutes: 20, spendUsd: null } } } })
-    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
+    expect(api).toHaveBeenCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
     expect(action.tier({ options: { op: 'auto_check_chain' } })).toBe('ai-spawn')
     for (const [op, path] of [['auto_check_chain', 'auto-check'], ['stop_auto_check_chain', 'auto-check/stop']]) {
       await action.handler(ctx(), { options: { op, chain: 'K1' } })

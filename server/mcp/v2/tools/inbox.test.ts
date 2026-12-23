@@ -22,6 +22,7 @@ import type { BuildEnv } from '../../../modules/harness/runtime/build-service'
 import { compareUrgency, inboxStateInput, snoozeUntil, subjectRefOf } from './inbox'
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 import type { DbInstance } from '../../../db'
+import { allAccepted } from '../../../modules/accepted-commands/__fixtures__/all-accepted'
 
 // specrails_inbox over the REAL inbox route, project databases and Spec records
 // (fake desktop, a temporary Specrails home), so every item, hold and offer comes
@@ -39,7 +40,7 @@ let home: string
 function envOf(slug: string): BuildEnv {
   const projectHome = projectHomeDir(slug)
   fs.mkdirSync(path.join(home, 'repos', slug, '.specrails'), { recursive: true })
-  return { projectHome, ticketStorePath: path.join(home, 'repos', slug, '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  return { projectHome, ticketStorePath: path.join(home, 'repos', slug, '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
 }
 function spec(env: BuildEnv, conversationId: string, mode: SpecMode | null = 'alone', title = `Spec of ${conversationId}`): number {

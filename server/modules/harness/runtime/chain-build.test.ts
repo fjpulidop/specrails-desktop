@@ -14,6 +14,7 @@ import { adoptChainOf, chainOf, chainOfConversation, chainStartRefusal, chainVie
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 import { startBuild } from './start-build'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv, clock: number, head: string
 const NOW = '2026-12-19T10:00:00.000Z'
@@ -47,7 +48,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-build-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   clock = Date.parse(NOW); head = 'head-1'
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('no baseline in this test') }), identify: vi.fn(async () => 'c1') } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

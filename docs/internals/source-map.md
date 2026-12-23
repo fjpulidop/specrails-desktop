@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1510 source/build files. Nearby tests are linked where names
+Includes 1517 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -852,6 +852,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/specs/components/spec-panel
 
 - [AutoCheckReport.tsx](../../client/src/features/specs/components/spec-panel/AutoCheckReport.tsx)
+- [CommandsElsewhere.tsx](../../client/src/features/specs/components/spec-panel/CommandsElsewhere.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/CommandsElsewhere.test.tsx)
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
@@ -1328,6 +1329,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [choices.ts](../../server/mcp/v2/core/choices.ts) · [test](../../server/mcp/v2/core/choices.test.ts)
 - [clone-jobs.ts](../../server/mcp/v2/core/clone-jobs.ts)
 - [cloud.ts](../../server/mcp/v2/core/cloud.ts)
+- [commands-elsewhere.ts](../../server/mcp/v2/core/commands-elsewhere.ts)
 - [confirm.ts](../../server/mcp/v2/core/confirm.ts) · [test](../../server/mcp/v2/core/confirm.test.ts)
 - [cursor.ts](../../server/mcp/v2/core/cursor.ts) · [test](../../server/mcp/v2/core/cursor.test.ts)
 - [decision-sources.ts](../../server/mcp/v2/core/decision-sources.ts)
@@ -1399,6 +1401,15 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-webrtc-peer.ts](../../server/mobile/mobile-webrtc-peer.ts)
 - [mobile-webrtc.ts](../../server/mobile/mobile-webrtc.ts) · [test](../../server/mobile/mobile-webrtc.test.ts)
 - [mobile-ws.ts](../../server/mobile/mobile-ws.ts) · [test](../../server/mobile/mobile-ws.test.ts)
+
+## server/modules/accepted-commands/domain
+
+- [command-hash.ts](../../server/modules/accepted-commands/domain/command-hash.ts) · [test](../../server/modules/accepted-commands/domain/command-hash.test.ts)
+- [command-line.ts](../../server/modules/accepted-commands/domain/command-line.ts) · [test](../../server/modules/accepted-commands/domain/command-line.test.ts)
+
+## server/modules/accepted-commands/runtime
+
+- [project-commands.ts](../../server/modules/accepted-commands/runtime/project-commands.ts) · [test](../../server/modules/accepted-commands/runtime/project-commands.test.ts)
 
 ## server/modules/accounting/domain
 
@@ -1554,6 +1565,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts)
 - [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
+- [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 
 ## server/modules/cloud-profiles/runtime
 
@@ -1731,6 +1743,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
+- [launch-commands.ts](../../server/modules/harness/runtime/launch-commands.ts)
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)
 - [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
 - [plan-auto-check-service.ts](../../server/modules/harness/runtime/plan-auto-check-service.ts) · [test](../../server/modules/harness/runtime/plan-auto-check-service.test.ts)

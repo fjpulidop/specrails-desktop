@@ -13,8 +13,9 @@ import { SpecNotFoundError, summarizeSpec, type SpecChange } from './modules/spe
 import { chainOfConversation, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
 import { startPlanAutoCheck, stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { intentReaderDeps } from './intent-reader-deps'
+import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
-import { answerMerge, buildEnvOf, mergePortsFor, pullRequestsOf } from './project-router-tickets-build'
+import { acceptShownCommands, answerMerge, buildEnvOf, mergePortsFor, pullRequestsOf } from './project-router-tickets-build'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
 import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
@@ -24,7 +25,7 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request) => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+  const envOf = (req: Request) => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof SpecChainError || error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
@@ -83,6 +84,14 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
       announce(req, chain)
       res.json({ chain: chainView(envOf(req), chain) })
     } catch (error) { fail(res, error, 'change') }
+  })
+  // GET /:projectId/spec-chains/:chainId/commands: what building it here would run that was written elsewhere and is not accepted on this computer.
+  router.get('/:projectId/spec-chains/:chainId/commands', (req: Request, res: Response) => {
+    try { res.json({ commands: commandsToAccept(envOf(req), { chain: chainId(req) }) }) } catch (error) { fail(res, error, 'read the commands of') }
+  })
+  // POST /:projectId/spec-chains/:chainId/commands/accept { commands: [hash…] }: the person accepts the ones they were shown. It answers with what is left.
+  router.post('/:projectId/spec-chains/:chainId/commands/accept', (req: Request, res: Response) => {
+    try { res.json({ commands: acceptShownCommands(ctx(req), envOf(req), { chain: chainId(req) }, req.body) }) } catch (error) { fail(res, error, 'accept the commands of') }
   })
   // POST /:projectId/spec-chains/:chainId/launch { rules?: { <rule>: value }, engine? }: from here on each Spec starts when
   // the one before it has finished. `rules` are set on every Spec that has not started.

@@ -30,12 +30,12 @@ describe('what goes inside a record', () => {
   })
 })
 
-describe('the names of missions and of what was spent', () => {
+describe('the names of the documents', () => {
   it('reads them back', () => {
     expect(parseDocumentName(mission)).toMatchObject({ kind: 'mission', key: MISSION, local: `mission/${MISSION}`, cloudProjectId: PROJECT })
     expect(parseDocumentName(documentName(PROJECT, `spend/${MISSION}/2026-12`))).toMatchObject({ kind: 'spend', key: `${MISSION}/2026-12` })
   })
-  it.each(['mission/3', 'mission/../../etc', `spend/${MISSION}`, `spend/${MISSION}/2026-1`, `mission/${MISSION}/x`])('does not know %s', local => {
+  it.each(['mission/3', 'mission/../../etc', `spend/${MISSION}`, `spend/${MISSION}/2026-1`, `mission/${MISSION}/x`, 'spec/0', 'spec/1000000000', 'chain/K1000000'])('does not know %s', local => {
     expect(parseDocumentName(`project/${PROJECT}/${local}`)).toBeNull()
   })
 })

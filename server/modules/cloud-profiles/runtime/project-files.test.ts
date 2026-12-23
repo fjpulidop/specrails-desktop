@@ -53,9 +53,9 @@ function workedIn(on: Computer): void {
   writeSpecRecord(on.projectHome, record(1, {
     state: 'delivered', mode: 'alone', repositoryIds: [shop.id, api.id],
     proofs: [{ criterionId: 'C1', kind: 'test', command: { repositoryId: shop.id, command: 'npm', args: ['test', '--', `${checkout}/src/cart.test.ts`], cwd: `${shop.path}/web` }, artifact: path.join(specRecordDir(on.projectHome, 1), 'evidence', 'shot.png'), registeredAt: AT }],
-    delivery: { deliveredAt: AT, commits: ['c1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
+    delivery: { deliveredAt: AT, commits: ['c0de1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
   }))
-  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, text: `Checks passed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
+  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, code: 'stopped', detail: `Checks failed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
   writeText(path.join(specRecordDir(on.projectHome, 1), 'delivery.md'), `Done in ${checkout}\n`)
   on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2))
   writeText(path.join(specRecordDir(on.projectHome, 2), 'legacy-description.md'), 'As it was\n')
@@ -75,8 +75,8 @@ function workedIn(on: Computer): void {
   writeText(path.join(on.projectHome, 'agent-instructions.md'), 'Speak plainly.\n')
 }
 const plain = (documents: Map<LocalName, Json>): Record<string, Json> => Object.fromEntries([...documents].sort(([a], [b]) => a.localeCompare(b)))
-/** As the sync engine does it: what the project is first, then the rest. */
-function carry(from: Map<LocalName, Json>, to: Computer): void { for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
+/** As when the person opens the project there: what it runs is accepted, and what the project is comes first, then the rest. */
+function carry(from: Map<LocalName, Json>, to: Computer): void { to.files.acceptCommands(from); for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
 const spec = (on: Computer, id: number): SpecDocument => on.files.readOne(`spec/${id}`, none) as unknown as SpecDocument
 /** The person writes a card, which takes the next number. */
 function newCard(on: Computer, title = 'By the person'): number {
@@ -211,6 +211,7 @@ describe('what arrives', () => {
 
     const settings = structuredClone(known.get('settings')) as { checks: { verification: JsonObject[] }; terminal: JsonObject }
     settings.checks.verification[0]!.args = ['run', 'test:all']; settings.terminal.fontSize = 18
+    a.files.acceptCommands(new Map([['settings', settings as unknown as Json]]))
     a.files.write('settings', settings as unknown as Json)
     expect(loadProjectChecks(a.project).verification[0]).toMatchObject({ args: ['run', 'test:all'], env: { TEST_DATABASE: 'very-secret-value' } })
     expect(a.files.readOne('settings', none)).toEqual(settings)
@@ -447,6 +448,7 @@ describe('what this computer cannot accept', () => {
       checks: { verification: [{ key: 'one', repositoryId: shop, command: 'npm', args: ['test'], env: ['TEST_DATABASE'] }, { key: 'odd', repositoryId: shop, command: 'npm', args: 'no' }, { key: 'two', repositoryId: shop, command: 'npm', args: ['run', 'lint'] }] },
     }
     const rules = { budget: { minutes: 30, spendUsd: null }, keepTheBar: 'sometimes', quiet: true }
+    b.files.acceptCommands(new Map([['settings', settings]]))
     b.files.write('settings', settings); b.files.write('rules', rules)
     expect(b.files.readOne('settings', none)).toEqual(settings)
     expect(b.files.readOne('rules', none)).toEqual(rules)

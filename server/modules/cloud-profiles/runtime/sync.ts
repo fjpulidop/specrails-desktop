@@ -172,6 +172,11 @@ export function createCloudSync(deps: SyncDeps) {
     // One this computer wrote or has already brought.
     if (rev === before.rev && changedAt === before.changedAt) return
     const record = { ...arrived, writes: together(before.writes, arrived.writes) }, { writes } = record
+    if (!documents.isUsable(record)) {
+      // The server went back to it, and what came after is known here: that is sent again.
+      const isOlder = rewound && documents.isUsable(before) && comesFrom(before.writes, arrived.writes)
+      return isOlder ? store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: true, fresh: true }) : documents.arrive(profileId, record, coming, false)
+    }
     // What this computer knew is of another past: the server has just gone back, or it did before and did not have this any more.
     const otherPast = rewound || before.rev === 0
     // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.
@@ -406,8 +411,8 @@ export function createCloudSync(deps: SyncDeps) {
     /** Runs `work` when no round of the profile is running. */
     alone: <T>(profileId: string, work: () => Promise<T> | T): Promise<T> => inOrder(profileId, async () => work()),
 
-    /** A project of this computer becomes one that was already in the cloud: everything the cloud has of it is merged into its files. */
-    async open(cloudProjectId: string, projectId: string): Promise<SyncStatus> {
+    /** A project of this computer becomes one that was already in the cloud: everything the cloud has of it is merged into its files. `accepts`: the person asked to open it, and with it what it runs. */
+    async open(cloudProjectId: string, projectId: string, accepts: boolean): Promise<SyncStatus> {
       const profileId = store.project(cloudProjectId)?.profileId
       if (!profileId) throw new ProjectGone()
       return inOrder(profileId, async () => {
@@ -427,9 +432,10 @@ export function createCloudSync(deps: SyncDeps) {
           for (const { id, name } of moving) { store.nameClaim(profileId, id, name); store.noteAsked(profileId, id, true) }
         })
         try {
+          documents.leaveOutUnusable(profileId, cloudProjectId)
           // Which repository is which comes first: everything else names them.
-          const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content
-          if (meta) source.write('meta', meta)
+          const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))
+          if (meta?.content && documents.isUsable(meta)) source.write('meta', meta.content)
           // Before touching anything else: what is already under way here cannot take another number.
           const taken = store.documents(profileId, documentName(cloudProjectId, '')).flatMap(document => {
             const { local } = parseDocumentName(document.name) ?? {}
@@ -438,6 +444,8 @@ export function createCloudSync(deps: SyncDeps) {
             return mine !== undefined && isAnother(mine, document.content) && !source.canRename(local) ? [local] : []
           })
           if (taken.length) throw new NumbersTaken(taken)
+          // Opening it is accepting what it runs, as it is now: what another computer writes in it later waits to be accepted here.
+          if (accepts) source.acceptCommands(new Map(store.documents(profileId, documentName(cloudProjectId, '')).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place && content !== null ? [[place.local, content] as const] : [] })))
         } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }
         return settle(profileId)
       })

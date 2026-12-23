@@ -34,6 +34,12 @@ async function panel(initial: SpecStanding, answer?: (call: Call, now: { current
   await screen.findByTestId('spec-panel')
   return { ...server, now }
 }
+/** Confirms the launch dialog, once it has read what would run here. */
+const launch = async (): Promise<void> => {
+  const confirm = within(await screen.findByTestId('spec-launch-dialog')).getByTestId('spec-launch-confirm')
+  await waitFor(() => expect(confirm).toBeEnabled())
+  fireEvent.click(confirm)
+}
 const intent = (over: Partial<SpecRecord> = {}): SpecRecord => specRecord({ state: 'intent', savedAt: undefined, criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'It looks tidy.', kind: 'judgement', accepted: true, proposedBy: 'person' }], ...over })
 
 describe('an Intent in the panel', () => {
@@ -216,7 +222,7 @@ describe('a saved Spec in the panel', () => {
       return { body: { record: now.current.record, summary: now.current.summary, created: false } }
     })
     fireEvent.click(screen.getByTestId(button))
-    if (dialog) fireEvent.click(within(await screen.findByTestId('spec-launch-dialog')).getByTestId('spec-launch-confirm'))
+    if (dialog) await launch()
     await waitFor(() => expect(opened).toEqual(['conv-2']))
     expect(calls.at(-1)!.body).toMatchObject({ conversationId: 'conv-1' })
   })
@@ -229,7 +235,7 @@ describe('a saved Spec in the panel', () => {
     fireEvent.change(minutes, { target: { value: '' } })
     expect(within(dialog).getByTestId('spec-launch-confirm')).toBeDisabled()
     fireEvent.change(minutes, { target: { value: '30' } })
-    fireEvent.click(within(dialog).getByTestId('spec-launch-confirm'))
+    await launch()
     await waitFor(() => expect(calls).toHaveLength(2))
     expect(calls).toEqual([
       { method: 'PUT', path: '/tickets/7/record/rules/budget', body: { value: { minutes: 30, spendUsd: null } } },
@@ -279,7 +285,7 @@ describe('a saved Spec in the panel', () => {
     await waitFor(() => expect(within(dialog).getByTestId('spec-launch-for-project')).not.toBeDisabled())
     fireEvent.change(within(dialog).getByTestId('spec-rule-minutes'), { target: { value: '90' } })
     fireEvent.click(within(dialog).getByTestId('spec-launch-for-project'))
-    fireEvent.click(within(dialog).getByTestId('spec-launch-confirm'))
+    await launch()
     await waitFor(() => expect(calls).toHaveLength(2))
     // The project gets the rule; this Spec stops carrying its own and follows the project's.
     expect(calls).toEqual([

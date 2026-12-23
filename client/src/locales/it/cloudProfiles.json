@@ -302,7 +302,10 @@
     "notOpened": "Non è stato possibile aprire {{name}} su questo computer.",
     "missionsFull": "Le missioni di {{name}} non entrano più tutte nel cloud. Quelle in cui non si dice nulla da più tempo restano su questo computer; tutto il resto continua come sempre.",
     "missionTooLarge": "La missione “{{name}}” è troppo grande per il cloud. Ciò che ha di nuovo resta su questo computer; tutto il resto continua come sempre.",
-    "travelsMore": "Le missioni dei progetti che condividi, con tutto ciò che vi è stato detto, e quanto spende ogni computer al giorno ora arrivano anche sugli altri tuoi computer. Finora restavano su questo. Se smetti di condividere qui un progetto, da quel momento non ne esce più nulla."
+    "travelsMore": "Le missioni dei progetti che condividi, con tutto ciò che vi è stato detto, e quanto spende ogni computer al giorno ora arrivano anche sugli altri tuoi computer. Finora restavano su questo. Se smetti di condividere qui un progetto, da quel momento non ne esce più nulla.",
+    "unusable": "Una parte di ciò che è salvato nel cloud non è valida e qui non viene usata: {{items}}. Quello che c’era su questo computer resta com’era.",
+    "unusableBy": "Una parte di ciò che {{computer}} ha salvato nel cloud non è valida e qui non viene usata: {{items}}. Quello che c’era su questo computer resta com’era.",
+    "andMore": "{{names}} e {{more}} in più"
   },
   "elsewhere": {
     "mark": "In costruzione su {{computer}}",
@@ -359,7 +362,9 @@
     "settings": "Impostazioni del progetto",
     "rules": "Regole del progetto",
     "instructions": "Istruzioni del progetto",
-    "preferences": "Le tue preferenze"
+    "preferences": "Le tue preferenze",
+    "mission": "Missione",
+    "spend": "Spesa di un computer"
   },
   "field": {
     "title": "Titolo",

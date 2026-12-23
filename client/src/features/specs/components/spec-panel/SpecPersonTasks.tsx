@@ -16,6 +16,7 @@ import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/r
 import { specApi, untilDone } from '../../lib/spec-record-api'
 import { abandonedTasks, personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
+import { useCommandConsent } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
@@ -44,6 +45,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
   const [elapsed, setElapsed] = useState(0)
   const [confirm, setConfirm] = useState<'findings' | 'discard' | null>(null)
   const { record } = standing
+  const consent = useCommandConsent(projectId, { spec: record.id }, onChanged)
   const tasks = readOnly ? abandonedTasks(standing) : personTasks(standing)
   if (!tasks.length) return null
 
@@ -56,9 +58,9 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
     })
   }
   const resumeLive = (): void => {
-    void run('resume', async () => {
+    void consent.ask(() => void run('resume', async () => {
       onStarted?.(await startInConversation(projectId, record, 'live', conversationId))
-    })
+    }))
   }
   const spinner = (name: string): ReactNode => busy === name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null
 
@@ -129,6 +131,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
   return (
     <>
       <ul data-testid="spec-person-tasks" aria-label={t('tasks.heading')} className={cn('divide-y divide-border/50 rounded-card border border-border bg-muted/40 px-3')}>{tasks.map(row)}</ul>
+      {consent.dialog}
       <ConfirmDialog open={confirm === 'findings'} onOpenChange={(open) => { if (!open) setConfirm(null) }} tone="default" title={t('tasks.findings.confirmTitle')} description={t('tasks.findings.confirmBody')}
         confirmLabel={t('tasks.findings.action')} onConfirm={() => { setConfirm(null); deliver(true) }} testId="spec-findings-confirm" />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')}

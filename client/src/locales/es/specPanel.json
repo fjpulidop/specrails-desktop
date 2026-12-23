@@ -193,6 +193,9 @@
     "none": "Nada: cada criterio tiene su prueba, está verificado y revisado.",
     "proof_one": "{{refs}} no tiene prueba todavía.",
     "proof_other": "{{refs}} no tienen prueba todavía.",
+    "notAccepted_one": "La prueba de {{refs}} ejecuta un comando escrito en otro sitio que no se ha aceptado en este ordenador.",
+    "notAccepted_other": "Las pruebas de {{refs}} ejecutan comandos escritos en otro sitio que no se han aceptado en este ordenador.",
+    "seeCommands": "Ver los comandos",
     "amendment_one": "{{refs}} espera tu respuesta.",
     "amendment_other": "{{refs}} esperan tu respuesta.",
     "findings_one": "{{refs}} es un hallazgo de la review que bloquea.",
@@ -414,6 +417,20 @@
       "relaunch": "Relanzar",
       "rules": "Guardar las reglas"
     }
+  },
+  "commands": {
+    "heading": "Comandos escritos en otro sitio",
+    "launchAccepts": "Construirla aquí ejecuta estos en este ordenador. Al lanzar, los aceptas.",
+    "ask": "Construirla aquí ejecutaría estos en este ordenador. Léelos antes de aceptarlos. Sin ellos se usan las últimas comprobaciones aceptadas, y lo que demuestran queda sin demostrar.",
+    "review": "Llegaron de otro de tus ordenadores o de un teléfono, y no se ejecutan aquí hasta que los aceptes.",
+    "accept": "Aceptarlos",
+    "acceptAndBuild": "Aceptar y construir",
+    "buildWithout": "Construir sin ellos",
+    "proof": "Prueba de {{criterion}} en #{{spec}}",
+    "verification": "Comando de verificación",
+    "setup": "Comando de preparación",
+    "phone": "escrito en un teléfono",
+    "anotherComputer": "otro ordenador"
   },
   "actions": {
     "more": "Más acciones",

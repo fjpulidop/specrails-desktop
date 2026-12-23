@@ -302,7 +302,10 @@
     "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur.",
     "missionsFull": "Les missions de {{name}} ne tiennent plus toutes dans le cloud. Celles où rien n’a été dit depuis le plus longtemps restent sur cet ordinateur ; tout le reste continue comme d’habitude.",
     "missionTooLarge": "La mission « {{name}} » est trop grosse pour le cloud. Ce qu’elle a de nouveau reste sur cet ordinateur ; tout le reste continue comme d’habitude.",
-    "travelsMore": "Les missions des projets que vous partagez, avec tout ce qui s’y est dit, et ce que chaque ordinateur dépense par jour arrivent maintenant aussi sur vos autres ordinateurs. Jusqu’ici, elles restaient sur celui-ci. Si vous ne partagez plus un projet ici, plus rien n’en sort à partir de ce moment."
+    "travelsMore": "Les missions des projets que vous partagez, avec tout ce qui s’y est dit, et ce que chaque ordinateur dépense par jour arrivent maintenant aussi sur vos autres ordinateurs. Jusqu’ici, elles restaient sur celui-ci. Si vous ne partagez plus un projet ici, plus rien n’en sort à partir de ce moment.",
+    "unusable": "Une partie de ce qui est enregistré dans le cloud n’est pas valide et n’est pas utilisée ici : {{items}}. Ce qu’il y avait sur cet ordinateur reste tel quel.",
+    "unusableBy": "Une partie de ce que {{computer}} a enregistré dans le cloud n’est pas valide et n’est pas utilisée ici : {{items}}. Ce qu’il y avait sur cet ordinateur reste tel quel.",
+    "andMore": "{{names}} et {{more}} de plus"
   },
   "elsewhere": {
     "mark": "En construction sur {{computer}}",
@@ -359,7 +362,9 @@
     "settings": "Paramètres du projet",
     "rules": "Règles du projet",
     "instructions": "Instructions du projet",
-    "preferences": "Vos préférences"
+    "preferences": "Vos préférences",
+    "mission": "Mission",
+    "spend": "Dépenses d’un ordinateur"
   },
   "field": {
     "title": "Titre",

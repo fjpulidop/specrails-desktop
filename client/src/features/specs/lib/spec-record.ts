@@ -81,7 +81,12 @@ export interface SpecSummary {
 }
 
 type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
-export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[] }
+/** `notAccepted`: there is a proof, and its command came from another computer and is not accepted on this one. */
+export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[]; notAccepted?: true }
+/** What is launched, as its commands are asked for. */
+export type CommandTarget = { spec: number } | { chain: string }
+/** A command that building it here would run, written on another computer or a phone and not accepted on this one. `line`: all of it, as it is shown. */
+export interface CommandElsewhere { hash: string; kind: 'verification' | 'setup' | 'proof'; spec?: number; criterionId?: string; line: string; from?: { computer: string } | { phone: true } }
 export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
 export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
 interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
@@ -165,11 +170,12 @@ export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outco
 
 /** How a criterion stands: nothing shows it yet, something does, it passed on the content as it is now, or it is the person's to judge. */
 export type CriterionStanding = 'unproven' | 'proven' | 'verified' | 'judgement' | 'retired'
-export function criterionStanding(record: Pick<SpecRecord, 'proofs'>, criterion: SpecCriterion, candidateHash?: string): CriterionStanding {
+/** `notAccepted`: the criteria whose proof does not run on this computer. */
+export function criterionStanding(record: Pick<SpecRecord, 'proofs'>, criterion: SpecCriterion, candidateHash?: string, notAccepted: readonly string[] = []): CriterionStanding {
   if (criterion.retiredBy) return 'retired'
   if (criterion.kind === 'judgement') return 'judgement'
   const proof = record.proofs.find((item) => item.criterionId === criterion.id)
-  if (!proof) return 'unproven'
+  if (!proof || notAccepted.includes(criterion.id)) return 'unproven'
   return candidateHash && proof.passedOn === candidateHash ? 'verified' : 'proven'
 }
 export const proofOf = (record: Pick<SpecRecord, 'proofs'>, criterionId: string): SpecProof | undefined => record.proofs.find((item) => item.criterionId === criterionId)

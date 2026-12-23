@@ -65,7 +65,7 @@ const named = (t: T, item: Buildable, title: string): string => title ? t('item.
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
 /** What a clash is about: "Spec #12 «title»". */
-export function aboutWords(t: T, { about }: ConflictView): string {
+export function aboutWords(t: T, { about }: Pick<ConflictView, 'about'>): string {
   const name = about.kind === 'spec' || about.kind === 'chain' ? t(`item.${about.kind}`, { key: about.key ?? '' }) : t(`item.${about.kind}`)
   return about.title ? t('item.titled', { name, title: about.title }) : name
 }
@@ -167,6 +167,8 @@ export function openingWords(t: T, { running, items }: OpeningView, profile: str
   return running ? t('openAll.line.running', { profile, done, total: items.length }) : left ? t('openAll.line.left', { profile, count: left }) : t('openAll.line.done', { profile })
 }
 
+/** How many things a notice names one by one: how many more there are, it says. */
+const NAMED = 5
 /** Something that happened by itself, in one or two sentences. */
 export function noticeWords(t: T, notice: CloudNotice): string {
   switch (notice.code) {
@@ -178,6 +180,10 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
     case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
     case 'travels_more': return t('notices.travelsMore')
+    case 'unusable': {
+      const names = notice.items.slice(0, NAMED).map((about) => aboutWords(t, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('notices.andMore', { names, more }) : names
+      return notice.computer ? t('notices.unusableBy', { computer: notice.computer, items }) : t('notices.unusable', { items })
+    }
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })

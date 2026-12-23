@@ -302,7 +302,10 @@
     "notOpened": "Não foi possível abrir {{name}} neste computador.",
     "missionsFull": "As missões de {{name}} já não cabem todas na nuvem. Aquelas em que nada se diz há mais tempo ficam neste computador; tudo o resto continua como sempre.",
     "missionTooLarge": "A missão “{{name}}” é grande demais para a nuvem. O que ela tem de novo fica neste computador; tudo o resto continua como sempre.",
-    "travelsMore": "As missões dos projetos que partilha, com tudo o que nelas se disse, e quanto gasta cada computador por dia chegam agora também aos seus outros computadores. Até agora ficavam neste. Se deixar de partilhar aqui um projeto, a partir desse momento nada dele sai daqui."
+    "travelsMore": "As missões dos projetos que partilha, com tudo o que nelas se disse, e quanto gasta cada computador por dia chegam agora também aos seus outros computadores. Até agora ficavam neste. Se deixar de partilhar aqui um projeto, a partir desse momento nada dele sai daqui.",
+    "unusable": "Parte do que está guardado na nuvem não é válida e não é usada aqui: {{items}}. O que havia neste computador fica como estava.",
+    "unusableBy": "Parte do que {{computer}} guardou na nuvem não é válida e não é usada aqui: {{items}}. O que havia neste computador fica como estava.",
+    "andMore": "{{names}} e mais {{more}}"
   },
   "elsewhere": {
     "mark": "A ser construída em {{computer}}",
@@ -359,7 +362,9 @@
     "settings": "Definições do projeto",
     "rules": "Regras do projeto",
     "instructions": "Instruções do projeto",
-    "preferences": "As suas preferências"
+    "preferences": "As suas preferências",
+    "mission": "Missão",
+    "spend": "Despesa de um computador"
   },
   "field": {
     "title": "Título",

@@ -83,6 +83,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Repositories (add, edit, remove) | General ▸ Repositories | `projects(repository_add / repository_update / repository_remove)` | rw |
 | Verification commands | Agent runtime ▸ Verification | `settings(set, verification, {verification})` | rw, **policy** added: risky (they run on this machine) |
 | Setup commands | Agent runtime ▸ Verification | `settings(set, verification, {setup})` | rw, **policy** added: risky |
+| Accept the commands that wait (written on another computer or a phone) | Agent runtime ▸ Verification | `settings(set, verification, {accept: <id>})`; `get` says who wrote them, which ones they are and `inUse` | rw, **policy** added: risky; refused to a phone and to the agent of a mission |
 | Use the suggested commands | Agent runtime ▸ Verification | `settings(set, verification, {useSuggestions: true})`; `get` with `view: detail` lists them | rw, **policy** added: risky |
 | Environment plan | Agent runtime | `settings(set, environment_plan, {apply})` | rw |
 | Allow sub-agents (project) | Sub-agents | `settings(set, subagents, {allowSubagents})` (on: risky) | rw, **source** fixed: the default is on (it read as `project` when unset) |

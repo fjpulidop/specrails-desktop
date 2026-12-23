@@ -12,6 +12,7 @@ import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
 import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { writeSpecWorkspace } from './spec-workspace'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, repo: string, env: BuildEnv
 let prompts: Array<{ system: string; prompt: string; policy: unknown; sessionId: string; cwd: string }>
@@ -61,7 +62,7 @@ beforeEach(() => {
   execFileSync('git', ['init', '-q', repo]); git('add', '-A'); git('commit', '-q', '-m', 'base')
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   let content = 0
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => `hash-${fs.readdirSync(path.join(repo, 'src')).length}-${content++ > 99 ? 'x' : fs.statSync(path.join(repo, 'src')).mtimeMs}`) } }
   prompts = []; used = new Set(); answers = []
 })

@@ -123,5 +123,16 @@
     "moveDown": "Setup-Befehl nach unten",
     "empty": "Keine Setup-Befehle. Die Verifikation läuft direkt im Checkout."
   },
+  "waiting": {
+    "title": "Neue Befehle von: {{from}}",
+    "body": "Es sind die unten stehenden. Auf diesem Computer laufen sie erst, wenn du sie akzeptierst. Lies sie vorher: Was hier steht, läuft mit deinen Rechten.",
+    "inUse": "Bis dahin laufen hier diese",
+    "inUseNone": "Bis dahin läuft hier kein Befehl des Projekts.",
+    "accept": "Die neuen akzeptieren",
+    "keep": "Die hier laufenden behalten",
+    "changed": "Sie haben sich geändert, während du sie gelesen hast. Diese warten jetzt.",
+    "phone": "Telefon",
+    "anotherComputer": "anderer Computer"
+  },
   "unsavedChanges": "Ungespeicherte Änderungen"
 }

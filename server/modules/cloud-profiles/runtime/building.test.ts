@@ -23,6 +23,7 @@ import { code, settle } from '../__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { chain, disk, putIn, record, type Disk } from '../__fixtures__/disk'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 const PR = 'https://github.com/acme/shop/pull/7'
 interface Builder {
@@ -51,7 +52,7 @@ function builder(name: string): Builder {
   const self: Builder = {
     on, disk: real, cut, ports, facts: { turnLive: false, held: 'no', workedMs: 0, endedMs: 0, spentUsd: null, turnsEnded: 0 }, delivering: false,
     env: {
-      projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }),
+      projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
       verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') },
       // Asked each time: closing Specrails makes another service.
       ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), abandoned: item => on.cloud.ownership('shop').abandoned!(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec) },
@@ -74,7 +75,7 @@ function builder(name: string): Builder {
   return self
 }
 /** Its rail ends: delivered, and then merged. */
-function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `sha-${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
+function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `c0de${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
 const merge = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => closeSpec(spec, at)) }
 const states = ({ env }: Builder): string[] => [1, 2, 3].map(id => loadSpec(env, id).record.state)
 const chainOn = ({ disk: { projectHome } }: Builder) => readSpecChain(projectHome, 'K1')!

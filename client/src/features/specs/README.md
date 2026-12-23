@@ -79,6 +79,10 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   its rules ([`SpecRulesEditor`](components/spec-panel/SpecRulesEditor.tsx)); every Spec starts from the
   project's ([`ProjectSpecRulesSection`](components/spec-panel/ProjectSpecRulesSection.tsx), in project
   settings). Only the person changes rules: the agent has no path to them.
+- **Commands from elsewhere.** What another computer or a phone wrote and a launch would run is listed in the launch dialog
+  of a Spec or a chain, and launching accepts it; so does the panel of a Spec whose proof is not accepted yet
+  ([`CommandsElsewhere`](components/spec-panel/CommandsElsewhere.tsx)). What is accepted is what was on the screen: what
+  came after that goes on waiting.
 - **Words.** The server answers in codes; [`spec-words.ts`](components/spec-panel/spec-words.ts) words them
   in the app's language (stop reasons, supervisor lines, limits).
 - **Actions** run one at a time ([`spec-actions.ts`](components/spec-panel/spec-actions.ts)); a refusal is

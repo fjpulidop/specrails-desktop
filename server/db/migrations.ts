@@ -2484,6 +2484,10 @@ const MIGRATIONS: Migration[] = [
     if (cols.has('job_id') && cols.has('timestamp')) db.exec(`CREATE INDEX IF NOT EXISTS idx_events_job_timestamp ON events(job_id, timestamp)`)
   },
 
+  // Migration 110 (versions follow array position):
+  // the commands of the project that were accepted on this computer (server/modules/accepted-commands), each by its hash.
+  (db) => { db.exec('CREATE TABLE IF NOT EXISTS accepted_commands (hash TEXT PRIMARY KEY, accepted_at TEXT NOT NULL)') },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

@@ -61,6 +61,10 @@
   "summary.merge_state": "Fusión de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) fusionadas, {{closed}} Spec(s) cerradas.",
   "confirm.merge_delivery": "Fusiona {{prs}} en {{base}} para {{target}}, tal como pasaron sus comprobaciones (si es un borrador, antes lo marca como lista).",
+  "confirm.accept_commands": "Acepta comandos escritos en otro sitio, para construir {{target}} en este ordenador: {{commands}}. Desde ahora se ejecutan aquí.",
+  "summary.commands": "Comandos escritos en otro sitio que esperan a que se acepten en este ordenador: {{count}}.",
+  "summary.commands_none": "Aquí no espera ningún comando escrito en otro sitio.",
+  "summary.launched_without": "Comandos escritos en otro sitio que no están aceptados en este ordenador y no se ejecutan: {{count}}. Se usan las últimas comprobaciones aceptadas, y el criterio que dependa de uno de ellos queda sin demostrar.",
   "summary.resolve": "{{target}}: se le ha pedido a su agente que lo arregle ({{reason}}).",
   "summary.chain_discarded": "La cadena {{chain}} se descarta: {{count}} Specs descartadas."
 }

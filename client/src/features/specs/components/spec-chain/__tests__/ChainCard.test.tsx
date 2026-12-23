@@ -159,6 +159,7 @@ describe('a chain, as it is shown', () => {
     expect(within(dialog).getByTestId('agent-runtime-selector')).toBeInTheDocument()
     const minutes = await within(dialog).findByTestId('spec-rule-minutes')
     fireEvent.change(minutes, { target: { value: '20' } })
+    await waitFor(() => expect(screen.getByTestId('chain-launch-confirm')).toBeEnabled())
     fireEvent.click(screen.getByTestId('chain-launch-confirm'))
     await waitFor(() => expect(last(calls)).toMatchObject({ method: 'POST', path: '/spec-chains/K1/launch' }))
     // A rule that says what the project says goes back to the project's; the one that moved is set.

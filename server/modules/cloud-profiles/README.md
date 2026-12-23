@@ -18,6 +18,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | --- | --- |
 | Documents, views, routes and error words | [domain/contract.ts](domain/contract.ts) (also read by the client) |
 | How two versions of a document become one, and what is told as a conflict | [domain/merge.ts](domain/merge.ts) (pure) |
+| What shape a document must have to enter here | [domain/shapes.ts](domain/shapes.ts) (pure); what is done with one that has not, `leaveOut` in [runtime/documents.ts](runtime/documents.ts) |
+| Commands written on another computer: which ones run here | [accepted-commands](../accepted-commands/README.md) |
 | Keys, letters, recovery code, sealed records | [domain/encryption.ts](domain/encryption.ts): a verbatim copy of the server repository's `client/crypto.ts`; change it there first |
 | Who this computer is, whom it trusts, signing in and out | [runtime/session.ts](runtime/session.ts), kept on disk by [runtime/identity-file.ts](runtime/identity-file.ts); which machine it is, by [runtime/machine-id.ts](runtime/machine-id.ts) |
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
@@ -175,6 +177,16 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.
+- **A document that is not what it says it is** (a list that is not a list, a branch that Git would take for an option, no end)
+  is not used: that it opens only says that a computer of the account sealed it. None of it is written down, the person is told once
+  (`unusable`, one notice for each computer and project, which grows up to a hundred names), and the rest goes on. What this computer and the cloud had in
+  common goes on being that over the new revision, so it is not published over it by itself, what is changed here is, and a
+  later good one enters as always. Of a Spec, a chain or a mission that was never here, its number is taken. Fields, kinds and
+  labels that are not known are fine: they are of a newer version. A new field on which something is decided goes in
+  [shapes.ts](domain/shapes.ts) too, accepting what is already in the cloud.
+- **Commands** of a project (its checks, and the proofs of its Specs) run on the computer. The ones there are when a project is
+  opened from the cloud are accepted with it; what another computer writes later, or had there when this one shared its own
+  copy, [waits to be accepted here](../accepted-commands/README.md), and goes on travelling as it was written.
 - **What the person asks** is done when it is written down here: sharing answers done and the rounds
   take the rest, which the view says is pending. The same action asked twice at once is one; one that says
   something else (another profile, another folder) waits for it. Something that was already done, here or on
@@ -260,7 +272,7 @@ copied anywhere else, and leaving the cloud is enough for it to stop being shown
 
 Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
 and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin and webhook settings, the
-port, execution slots, the companion's pairing. Names of environment variables do travel, so the other computer can say
+port, execution slots, the companion's pairing, which commands were accepted here. Names of environment variables do travel, so the other computer can say
 which one is missing: only their names are ever in `MissingView`.
 
 Of a mission: the files attached to it (only what they are called), the session of its agent and what that
@@ -295,7 +307,7 @@ drives several computers at random and says how to repeat a seed. [__fixtures__/
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them
-offline. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

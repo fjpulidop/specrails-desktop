@@ -13,6 +13,7 @@ import { presentIntent } from './intent-service'
 import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
 import { readRailState } from './rail-supervisor'
 import { writeSpecWorkspace } from './spec-workspace'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 const PR = (n: number) => `https://github.com/acme/app/pull/${n}`
@@ -47,7 +48,7 @@ function github(states: Record<string, PrMergeState>, refuse: Record<string, PrM
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-merge-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: async () => { throw new Error('none') }, baseline: async () => { throw new Error('none') }, identify: async () => 'c1' } } as unknown as BuildEnv
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })

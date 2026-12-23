@@ -193,6 +193,9 @@
     "none": "没有：每条标准都已有证明、已验证并已评审。",
     "proof_one": "{{refs}} 尚无证明。",
     "proof_other": "{{refs}} 尚无证明。",
+    "notAccepted_one": "{{refs}} 的证明要运行一条在别处编写、尚未在这台电脑上接受的命令。",
+    "notAccepted_other": "{{refs}} 的证明要运行在别处编写、尚未在这台电脑上接受的命令。",
+    "seeCommands": "查看命令",
     "amendment_one": "{{refs}} 等待你的答复。",
     "amendment_other": "{{refs}} 等待你的答复。",
     "findings_one": "{{refs}} 是阻塞性的评审发现。",
@@ -414,6 +417,20 @@
       "relaunch": "重新启动",
       "rules": "保存规则"
     }
+  },
+  "commands": {
+    "heading": "在别处编写的命令",
+    "launchAccepts": "在这里构建会在这台电脑上运行这些命令。启动即表示接受。",
+    "ask": "在这里构建会在这台电脑上运行这些命令。接受前请先阅读。不接受时，将运行上次接受的检查，由这些命令证明的内容仍为未证明。",
+    "review": "它们来自你的另一台电脑或手机，在你接受之前不会在这里运行。",
+    "accept": "接受",
+    "acceptAndBuild": "接受并构建",
+    "buildWithout": "不接受，直接构建",
+    "proof": "#{{spec}} 中 {{criterion}} 的证明",
+    "verification": "验证命令",
+    "setup": "环境准备命令",
+    "phone": "在手机上编写",
+    "anotherComputer": "另一台电脑"
   },
   "actions": {
     "more": "更多操作",

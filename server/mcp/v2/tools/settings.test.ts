@@ -58,8 +58,9 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['PATCH', /^\/projects\/p1\/budget$/, (b) => { Object.assign(state.projectBudget, b); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/integration-branch$/, () => ({ body: { configured: '', branch: 'main', source: 'repo-default' } })],
   ['GET', /^\/projects\/p1\/env-passthrough\/status$/, () => ({ body: { names: [{ name: 'NPM_TOKEN', status: 'inherited', value: 'leak' }] } })],
-  ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true } })],
-  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, (b) => { state.runtime = b; return { body: { configured: true, config: b, runtimeAvailable: true } } }],
+  ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true, ...(state.waiting ? { waiting: state.waiting } : {}) } })],
+  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, ({ only, fromPhone, ...b }) => { state.runtime = { ...state.runtime, ...b }; if (fromPhone) state.waiting = { id: 'w1', from: { phone: true }, inUse: { verification: [], setup: [] } }; return { body: { configured: true, config: state.runtime, runtimeAvailable: true } } }],
+  ['POST', /^\/projects\/p1\/agent-runtime\/config\/accept$/, (b) => b.id === state.waiting?.id ? (delete state.waiting, { body: { configured: true, config: state.runtime } }) : { status: 409, body: { error: 'checks_changed' } }],
   ['PATCH', /^\/mcp-admin\/tiers$/, (b) => { for (const [key, tier] of [['write', 'write'], ['aiSpawn', 'ai-spawn'], ['destructive', 'destructive']] as const) if (key in b) setDesktopSetting(tierDb, TIER_SETTING_KEY[tier], b[key] ? 'true' : 'false'); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
   ['PUT', /^\/projects\/p1\/agent-instructions$/, (b) => { state.instructions = b.instructions.trim(); return { body: instructionsView() } }],
@@ -403,7 +404,40 @@ describe('specrails_settings set', () => {
     const first = await call(client, T, { action: 'set', section: 'verification', values })
     const done = await call(client, T, { action: 'set', section: 'verification', values, confirm: first.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
-    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/projects/p1/agent-runtime/config', body: { verification: [{ command: 'npm', args: ['test'], repositoryId: 'primary-p1' }], setup: [{ command: 'npm', args: ['install'], repositoryId: 'primary-p1' }] } })
+    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/projects/p1/agent-runtime/config', body: { setup: [{ command: 'npm', args: ['install'], repositoryId: 'primary-p1' }], only: ['setup'] } })
+    expect(state.runtime.verification).toHaveLength(1)
+  })
+
+  it('says which checks wait and what runs meanwhile, and accepts them once the person has read every one', async () => {
+    const command = (...args: string[]) => ({ command: 'npm', args, repositoryId: 'primary-p1' })
+    state.runtime = { verification: [command('test'), command('run', 'x\u202Ey')], setup: [] }; state.waiting = { id: 'w9', from: { computer: 'Studio' }, inUse: { verification: [command('test')], setup: [] } }
+    const read = await call(client, T, { action: 'get', section: 'verification' })
+    expect(read.envelope.data.waiting).toMatchObject({ id: 'w9', from: { computer: 'Studio' } })
+    expect(read.envelope.untrusted).toContain('/data/waiting')
+    const old = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w8' } })
+    expect(old.envelope.error.code).toBe('stale')
+    const first = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' } })
+    expect(first.envelope.error).toMatchObject({ code: 'confirmation_required' })
+    expect(first.envelope.error.preview.effect).toContain('Studio wrote: npm test · npm run "x\\u{202e}y"')
+    // Another list came between the question and the yes.
+    state.waiting.id = 'w10'
+    const late = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' }, confirm: first.envelope.error.confirmToken })
+    expect([late.envelope.ok, writes()]).toEqual([false, []])
+    const again = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w10' } })
+    const done = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w10' }, confirm: again.envelope.error.confirmToken })
+    expect(done.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'POST', path: '/projects/p1/agent-runtime/config/accept', body: { id: 'w10' } })
+  })
+
+  it('lets a phone write commands that wait, and never accept any', async () => {
+    h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'mobile:d1', companion: true } as typeof h.ctx.sessionState
+    const values = { verification: ['npm run lint'] }, first = await call(client, T, { action: 'set', section: 'verification', values })
+    const done = await call(client, T, { action: 'set', section: 'verification', values, confirm: first.envelope.error.confirmToken })
+    expect(writes().at(-1)?.body).toMatchObject({ fromPhone: true, only: ['verification'] })
+    expect(done.envelope.warnings?.join(' ')).toContain('a phone')
+    const accept = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w1' } })
+    expect(accept.envelope.error.code).toBe('unauthorized')
+    expect(writes()).toHaveLength(1)
   })
 
   it('confirms a webhook URL as external, keeps the secret write-only and deletes as destructive', async () => {

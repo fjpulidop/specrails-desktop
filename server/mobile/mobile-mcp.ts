@@ -117,7 +117,8 @@ const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>> = {
 /**
  * The project settings sections a phone may read and change: the project's
  * own Settings, as Desktop shows them. App-wide sections (webhooks, MCP,
- * pairing, appearance…) and the terminal stay on Desktop.
+ * pairing, appearance…) and the terminal stay on Desktop. The commands it
+ * writes in `verification` run on Desktop once they are accepted there.
  */
 const MOBILE_PROJECT_SETTINGS = new Set([
   'agent_instructions', 'verification', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules',

@@ -36,7 +36,7 @@ export function intentGapText(t: SpecT, gap: IntentGap): string {
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
   const refs = (gap.refs ?? []).join(', ')
   switch (gap.kind) {
-    case 'proof': return t('gaps.proof', { count: gap.refs?.length ?? 0, refs })
+    case 'proof': return t(gap.notAccepted ? 'gaps.notAccepted' : 'gaps.proof', { count: gap.refs?.length ?? 0, refs })
     case 'amendment': return t('gaps.amendment', { count: gap.refs?.length ?? 0, refs })
     case 'findings': return t('gaps.findings', { count: gap.refs?.length ?? 0, refs })
     case 'review': return standing.record.reviews.length ? t('gaps.reviewStale') : t('gaps.reviewNone')
