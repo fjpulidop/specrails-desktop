@@ -6,6 +6,7 @@ import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, star
 import { changeSpec } from '../../specs/runtime/spec-records'
 import { BUILD_INSTRUCTIONS, modeInstructions } from '../domain/instructions'
 import { DEFINE_INSTRUCTIONS } from '../../missions/runtime/agent-operator-prompt'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { createBuildTurnContext } from './build-turns'
 import { presentIntent } from './intent-service'
@@ -108,5 +109,17 @@ describe('a conversation that builds a Spec', () => {
       'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change them']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
     expect(BUILD_INSTRUCTIONS).not.toMatch(/orchestrat|delegate the|OpenSpec|scribe/i)
     for (const phrase of ['specrails_mission(intent)', 'what and why,\n  never how', 'none counts until the user accepts it', 'check true', 'is the user\'s act']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
+  })
+})
+
+describe('a conversation whose Spec another computer took', () => {
+  it('only reads again, and writes once more when it is back', () => {
+    const turns = context(), ownership = env.ownership = new FakeOwnership()
+    const id = spec('conv-1', 'alone')
+    expect(turns.forConversation('conv-1')).not.toBeNull()
+    ownership.away.set(`#${id}`, 'MacBook')
+    expect(turns.forConversation('conv-1')).toBeNull()
+    ownership.away.clear()
+    expect(turns.forConversation('conv-1')).not.toBeNull()
   })
 })

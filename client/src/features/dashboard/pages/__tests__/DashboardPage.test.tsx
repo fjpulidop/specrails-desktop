@@ -62,10 +62,11 @@ vi.mock('../../../specs/hooks/useTickets', () => ({
 // Mock SpecsBoard to expose onTicketClick for testing
 const mockOnTicketClick = vi.fn()
 vi.mock('../../../specs/components/SpecsBoard', () => ({
-  SpecsBoard: ({ tickets, isLoading, onTicketClick, bulk }: {
+  SpecsBoard: ({ tickets, isLoading, onTicketClick, onTicketDelete, bulk }: {
     tickets: LocalTicket[]
     isLoading: boolean
     onTicketClick: (t: LocalTicket) => void
+    onTicketDelete: (id: number) => void
     bulk?: import('../../../specs/lib/bulk-actions').SpecBulkHandlers
   }) => (
     <div data-testid="specs-board">
@@ -77,6 +78,7 @@ vi.mock('../../../specs/components/SpecsBoard', () => ({
       >
         open ticket
       </button>
+      <button data-testid="specs-board-delete-ticket" onClick={() => onTicketDelete(tickets[0].id)}>delete ticket</button>
       <span data-testid="bulk-handlers">{bulk ? Object.keys(bulk).sort().join(',') : 'none'}</span>
     </div>
   ),
@@ -95,6 +97,9 @@ vi.mock('../../../specs/components/TicketDetailModal', () => ({
     </div>
   ),
 }))
+
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('../../../../lib/notify-error', () => ({ notifyError }))
 
 describe('DashboardPage', () => {
   beforeEach(() => {
@@ -241,6 +246,17 @@ describe('DashboardPage', () => {
       fireEvent.click(screen.getByText('close'))
       expect(loc.search).toBe('?status=failed&sort=cost')
     })
+  })
+
+  it('a delete that fails can be tried again, unless it was already said who builds the Spec', async () => {
+    mockDeleteTicket.mockResolvedValue(false)
+    render(<DashboardPage />)
+    await act(async () => { fireEvent.click(screen.getByTestId('specs-board-delete-ticket')) })
+    expect(notifyError).toHaveBeenCalledWith('Could not delete the spec', { retry: expect.any(Function) as () => void })
+    notifyError.mockClear()
+    mockDeleteTicket.mockImplementation(async (_id: number, options: { refused: () => void }) => { options.refused(); return false })
+    await act(async () => { fireEvent.click(screen.getByTestId('specs-board-delete-ticket')) })
+    expect(notifyError).not.toHaveBeenCalled()
   })
 
   it('gives the page its single level-1 heading, naming the project', () => {

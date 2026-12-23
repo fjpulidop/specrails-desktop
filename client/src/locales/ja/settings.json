@@ -37,7 +37,8 @@
       "effects": "エフェクト",
       "subscriptionUsage": "サブスクリプション使用量",
       "notifications": "通知",
-      "storage": "ストレージ"
+      "storage": "ストレージ",
+      "profiles": "プロファイル"
     },
     "title": "設定",
     "description": "外観、AI プロバイダー、アップデート、Desktop 全体の設定。",

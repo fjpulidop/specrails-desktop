@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { DbInstance } from '../db'
+import { ownershipOf } from '../modules/cloud-profiles/runtime/binding'
 import { isFlowHeldTicket, mutateStore, readStore, resolveTicketStoragePath, type Ticket, type TicketStatus } from '../modules/specs/runtime/ticket-store'
 import type { WsMessage } from '../types'
 import { JiraClient, detectDeployment, type FetchImpl } from './jira-client'
@@ -45,10 +46,14 @@ import {
   enqueueOutbox,
   getConnection,
   getDecryptedToken,
+  getLinkByIssueId,
   getLinkByLocalId,
   insertLinkWithId,
+  issuesPending,
   listLinks,
+  listLinksBehind,
   listOutbox,
+  markLinkBehind,
   markOutboxDead,
   markOutboxDone,
   markOutboxRetry,
@@ -60,6 +65,7 @@ import {
   setHighWater,
   setSprintFieldId,
   setStatusMap,
+  supersedeTransitions,
   tombstoneLink,
   upsertConnection,
   type EnqueueOutboxInput,
@@ -627,6 +633,14 @@ export class JiraSyncManager {
     return { ok: true, issue: null }
   }
 
+  /**
+   * Another computer of the person is building this Spec: its card says what comes
+   * from there, and Jira is told from there. Here neither is written.
+   */
+  private isElsewhere(localId: number): boolean {
+    return ownershipOf(this.projectId).elsewhere({ spec: localId }) !== null
+  }
+
   // ─── Inbound poll ──────────────────────────────────────────────────────────
 
   /** The set of local ids with a pending/inflight outbox op (status is frozen). */
@@ -693,6 +707,20 @@ export class JiraSyncManager {
     let nextPageToken: string | undefined
     let totalUpserted = 0
     let maxUpdated = conn.highWaterMs ?? 0
+    const connection = conn
+    const apply = (issues: JiraIssue[]): void => {
+      const r = upsertIssuesIntoStore(this.db, this._artifactRoot(), connection, issues, frozen, (localId) => this.isElsewhere(localId))
+      // Suppress the watcher echo for our own write (avoids the full-board
+      // refresh flicker). When nothing changed, `wrote` is false and we also
+      // skip the granular broadcasts below — the board stays perfectly still.
+      if (r.wrote) this.notifyLocalWrite(r.revision)
+      totalUpserted += r.upserted
+      if (r.maxUpdatedMs > maxUpdated) maxUpdated = r.maxUpdatedMs
+      for (const localId of r.changedLocalIds) {
+        const t = readTicket(this._artifactRoot(), localId)
+        if (t) this.broadcast({ type: 'ticket_updated', ticket: t, projectId: this.projectId, timestamp: t.updated_at } as WsMessage)
+      }
+    }
     for (let page = 0; page < 50; page++) {
       const res = await client.searchJql({ jql, fields: searchFields, nextPageToken, maxResults: 100 })
       if (!res.ok) {
@@ -701,21 +729,18 @@ export class JiraSyncManager {
         return null
       }
       const issues: JiraIssue[] = res.data.issues ?? []
-      if (issues.length > 0) {
-        const r = upsertIssuesIntoStore(this.db, this._artifactRoot(), conn, issues, frozen)
-        // Suppress the watcher echo for our own write (avoids the full-board
-        // refresh flicker). When nothing changed, `wrote` is false and we also
-        // skip the granular broadcasts below — the board stays perfectly still.
-        if (r.wrote) this.notifyLocalWrite(r.revision)
-        totalUpserted += r.upserted
-        if (r.maxUpdatedMs > maxUpdated) maxUpdated = r.maxUpdatedMs
-        for (const localId of r.changedLocalIds) {
-          const t = readTicket(this._artifactRoot(), localId)
-          if (t) this.broadcast({ type: 'ticket_updated', ticket: t, projectId: this.projectId, timestamp: t.updated_at } as WsMessage)
-        }
-      }
+      if (issues.length > 0) apply(issues)
       nextPageToken = res.data.nextPageToken
       if (!nextPageToken || issues.length === 0) break
+    }
+
+    // What changed in Jira while another computer had it, now that nobody else does: the high-water is already past it.
+    for (const link of listLinksBehind(this.db)) {
+      if (frozen.has(link.localId) || this.isElsewhere(link.localId)) continue
+      const issue = await client.getIssue(link.jiraIssueId, searchFields)
+      if (issue.ok) apply([issue.data])
+      else if (issue.code === 'not_found') markLinkBehind(this.db, link.jiraIssueId, false)
+      else break
     }
 
     if (maxUpdated > (conn.highWaterMs ?? 0)) setHighWater(this.db, this.projectId, maxUpdated)
@@ -999,12 +1024,24 @@ export class JiraSyncManager {
       // request was in flight. Reconcile before each claim, including legacy
       // manual retries whose newer transition has already completed.
       if (reconcileSupersededTransitions(this.db) > 0) changed = true
-      const batch = claimDrainable(this.db, MAX_DRAIN_BATCH)
+      const waiting = new Set(issuesPending(this.db).filter((id) => this.isIssueElsewhere(id)))
+      for (const id of waiting) if (supersedeTransitions(this.db, id) > 0) changed = true
+      const batch = claimDrainable(this.db, MAX_DRAIN_BATCH, undefined, waiting)
       if (batch.length === 0) break
       changed = true
       await Promise.all(batch.map((op) => this.executeOp(client, conn, op)))
     }
     if (changed) this.broadcastOutboxState()
+  }
+
+  /**
+   * What was still to be sent about a Spec that another computer took: where its issue
+   * is, that one says now, so it is over here; what the person wrote waits until it is
+   * back. `local:<n>`: its issue does not exist yet.
+   */
+  private isIssueElsewhere(jiraIssueId: string): boolean {
+    const localId = jiraIssueId.startsWith('local:') ? Number(jiraIssueId.slice('local:'.length)) : getLinkByIssueId(this.db, jiraIssueId)?.localId
+    return localId !== undefined && this.isElsewhere(localId)
   }
 
   private async executeOp(client: JiraClient, conn: JiraConnection, op: OutboxRow): Promise<void> {

@@ -67,6 +67,13 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Update Core automatically | Updates ▸ Specrails Core | `settings(set, app, {coreAutoUpdate})`; state in `system(updates).core.auto` | rw |
 | App / Core update | Updates | `system(updates)` (apply: irreversible) | action |
 | Report a problem | About | `system(report)` | action |
+| Cloud account: sign in, sign out | Profiles | `projects(profiles, op sign_in / sign_out)`: the person opens the address it gives; `op list` with `waitMs` waits for them | action |
+| Computers: let one in, rename, remove | Profiles | `projects(profiles, op confirm / approve / rename_computer / remove_computer)`; the letters are the ones the person reads on the other computer | action |
+| Recovery code: create, use | Profiles | `projects(profiles, op recovery_create / recovery_use)`, to and from a private file the person names (`options.file`) | action |
+| Profiles: create, rename, delete, sync now | Profiles | `projects(profiles, op create / rename / delete / sync)` | rw |
+| Project in a profile: put it in, open one here, stop here, take it out of the cloud | Profiles; the project menu | `projects(profiles, op share / open / leave / remove)` | rw |
+| Which projects are shown (a profile, only this computer, all) | Title bar ▸ profile menu | `projects(profiles, op use)` | rw |
+| A change made on two computers | Profiles | `projects(profiles, op resolve)`; `op list` brings both texts | action |
 | Settings window size and position | the window | — | GUI-only: window geometry in window storage |
 
 ## Project Settings

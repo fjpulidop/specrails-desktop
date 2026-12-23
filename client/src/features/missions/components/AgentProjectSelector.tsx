@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import { Home, Folder, ChevronDown, Check, Search } from 'lucide-react'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { useShownProjects } from '../../cloud-profiles/hooks/useShownProjects'
 import {
   AGENT_SELECTOR_POPOVER_CLASS,
   AGENT_SELECTOR_ROW_CLASS,
@@ -19,6 +20,7 @@ interface Props {
 export function AgentProjectSelector({ pinnedProjectId, onSelect }: Props) {
   const { t } = useTranslation('agent')
   const { projects } = useDesktop()
+  const { projects: shown } = useShownProjects()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlighted, setHighlighted] = useState(0)
@@ -47,8 +49,8 @@ export function AgentProjectSelector({ pinnedProjectId, onSelect }: Props) {
   const current = projects.find((p) => p.id === pinnedProjectId) ?? null
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q ? projects.filter((p) => p.name.toLowerCase().includes(q)) : projects
-  }, [projects, query])
+    return q ? shown.filter((p) => p.name.toLowerCase().includes(q)) : shown
+  }, [shown, query])
 
   const optionCount = filtered.length + 1
 
@@ -89,7 +91,7 @@ export function AgentProjectSelector({ pinnedProjectId, onSelect }: Props) {
   }, [query, filtered.length])
 
   const openDropdown = () => {
-    const index = pinnedProjectId ? projects.findIndex((p) => p.id === pinnedProjectId) : -1
+    const index = pinnedProjectId ? shown.findIndex((p) => p.id === pinnedProjectId) : -1
     setHighlighted(index >= 0 ? index + 1 : 0)
     setOpen(true)
   }

@@ -98,6 +98,24 @@ describe('useTickets: undo instead of confirm', () => {
     expect(toastFn).not.toHaveBeenCalled()
   })
 
+  it('what another computer builds is refused saying who has it, once for them all, and whoever deletes knows there is nothing to retry', async () => {
+    const { result } = await setup()
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => ((init?.method ?? 'GET') === 'GET'
+      ? { ok: true, json: async () => ({ tickets: [ticket()] }) } : { ok: false, status: 409, json: async () => ({ error: 'built-elsewhere', detail: 'SERVER WORDS', details: ['Office'] }) }) as Response)
+    const said = expect.stringMatching(/being built on Office/) as string, refused = vi.fn()
+    await act(async () => { expect(await result.current.deleteTicket(7, { refused })).toBe(false) })
+    expect(refused).toHaveBeenCalledTimes(1)
+    await act(async () => { await result.current.updateTicket(7, { status: 'done' }); await result.current.updateTicketStatus(7, 'done'); await result.current.updateTicketPriority(7, 'high'); await result.current.bulkDelete([7]) })
+    expect(toastFn.error.mock.calls.map(([words]) => words as string)).toEqual([said, said, said, said, said])
+    // The same words are one toast.
+    expect(new Set(toastFn.error.mock.calls.map(([, options]) => (options as { id: string }).id)).size).toBe(1)
+    // Any other refusal is whoever asked's to tell.
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'invalid-state', detail: '' }) } as Response)
+    await act(async () => { expect(await result.current.deleteTicket(7, { refused })).toBe(false) })
+    expect(refused).toHaveBeenCalledTimes(1)
+    expect(toastFn.error).toHaveBeenCalledTimes(5)
+  })
+
   it('a status move offers Undo that moves it back', async () => {
     const { result } = await setup()
     await act(async () => { await result.current.updateTicketStatus(7, 'done') })

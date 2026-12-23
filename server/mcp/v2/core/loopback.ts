@@ -31,7 +31,10 @@ export function typedApiError(err: McpApiError): V2ToolError {
   const reasons = Array.isArray(data.details) ? data.details.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10) : []
   const action = typeof data.action === 'string' && data.action ? [data.action] : []
   const text = [head, ...reasons, ...action].filter(Boolean).join(' ').slice(0, 2000) || err.message
-  return new V2ToolError(codeForStatus(err.status, err.code), text, err.status >= 500 ? { retryable: true } : {})
+  const typed = new V2ToolError(codeForStatus(err.status, err.code), text, err.status >= 500 ? { retryable: true } : {})
+  // The route's own answer stays reachable: the registry words the refusals that name another computer from it.
+  typed.cause = err
+  return typed
 }
 
 export async function api(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown): Promise<Row> {

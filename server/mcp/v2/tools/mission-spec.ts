@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { McpApiError, apiCall, requireProject, type McpToolContext } from '../../tools/types'
 import { McpToolError, toolResponse } from '../../tools/envelope'
+import { inLine } from '../core/cloud'
 import { withPlanNudge } from './plan-nudge'
 
 /**
@@ -40,6 +41,13 @@ function scope(ctx: McpToolContext): { projectId: string; conversationId: string
   return { projectId: requireProject(ctx, undefined).project.id, conversationId: ctx.originConversationId }
 }
 
+/** What an agent does about a refusal that another computer of the person explains: nothing it can put right by itself. */
+const ELSEWHERE: Record<string, string> = {
+  'built-elsewhere': ' Only one computer builds it at a time. Stop here, change nothing more, and tell the person.',
+  'cloud-offline': ' This needs the connection of the person\'s cloud profile. Go on with what does not, and try it again later; there is no way around it.',
+  'cloud-not-ready': ' Tell the person, and try it again once it is up to date.',
+}
+
 /** A refusal the route gave becomes the agent's reason; anything else from Specrails is labelled as its own failure. */
 async function ask(ctx: McpToolContext, method: 'POST' | 'PUT', path: string, body: unknown, options: { timeoutMs?: number } = {}): Promise<Record<string, unknown>> {
   try {
@@ -49,8 +57,10 @@ async function ask(ctx: McpToolContext, method: 'POST' | 'PUT', path: string, bo
     const data = (error.data ?? {}) as { error?: unknown; detail?: unknown; details?: unknown }
     const detail = typeof data.detail === 'string' ? data.detail : typeof data.error === 'string' ? data.error : error.message
     if (error.status >= 500) throw new McpToolError('provider_unavailable', `${detail} ${SPECRAILS_FAILURE}`)
+    // It carries the name the person gave that computer: said on one line, as everything from elsewhere.
+    const elsewhere = typeof data.error === 'string' && Object.hasOwn(ELSEWHERE, data.error) ? ELSEWHERE[data.error] : null
     const details = Array.isArray(data.details) ? ' ' + data.details.filter((item): item is string => typeof item === 'string').join(' ') : ''
-    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', `Rejected: ${detail}${details}`)
+    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', elsewhere ? `Rejected: ${inLine(detail, 300)}${elsewhere}` : `Rejected: ${detail}${details}`)
   }
 }
 

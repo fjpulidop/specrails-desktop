@@ -57,7 +57,9 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // delivering, chains) and the project's Specs, rails and chains at a glance.
   specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
-  specrails_projects: new Set(['list', 'get', 'repositories']),
+  // `profiles`: how the cloud profiles stand, bringing them up to date, and going on with a Spec here
+  // that another computer builds (see MOBILE_CLOUD_OPS).
+  specrails_projects: new Set(['list', 'get', 'repositories', 'profiles']),
   // A provider's models.
   specrails_providers: new Set(['models']),
   // The Code explorer (read only) and the app's own tests of a mobile project.
@@ -81,11 +83,23 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
 function needsAllProjects(tool: string, action: string, args: Record<string, unknown>): boolean {
   const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
   if (tool === 'specrails_missions') return MISSION_CONVERSATION.has(action) || ((action === 'get' || action === 'list') && options.view === 'mobile')
+  // How the profiles stand names every project and every computer; one Spec taken over is of its project only.
+  if (tool === 'specrails_projects' && action === 'profiles') return options.op !== 'take_over'
   // Continuity resumes mission conversations across every project.
   return tool === 'specrails_system' && (action === 'background' || action === 'continuity')
 }
 const MISSION_CONVERSATION = new Set(['create', 'branch', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer'])
 export const MISSION_ACCESS_REASON = 'Mission agents can access more than their pinned project. Missions require an all-projects device grant; your permitted Specs and Rails remain available.'
+
+/**
+ * The cloud profile ops a phone runs. Reading and syncing change nothing the
+ * person decides, and `take_over` is one of the offers of a Spec the phone
+ * already drives (always confirmed). The rest belongs in front of a computer:
+ * who gets in is told by comparing letters on two screens, the recovery code
+ * goes to a file of that disk, a project is opened in one of its folders, and
+ * what leaves this computer, or stops being kept, is read whole before a yes.
+ */
+const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over'])
 
 /** The background-process ops a phone runs (never start: a mission's agent starts its own). */
 const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])
@@ -122,6 +136,10 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
     if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
       return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
     }
+  }
+  if (tool === 'specrails_projects' && action === 'profiles') {
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    if (!MOBILE_CLOUD_OPS.has(typeof options.op === 'string' ? options.op.trim() : options.op === undefined ? 'list' : '')) return `A phone reads the cloud profiles (${[...MOBILE_CLOUD_OPS].join(', ')}); signing in, computers, the recovery code and what goes in or out of a profile are decided on Desktop.`
   }
   if (tool === 'specrails_system' && action === 'background') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
@@ -256,7 +274,8 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     const device = (req as MobileAuthedRequest).mobileDevice!
     const allowed = getAllowedProjects(deps.db, device.id)
     if (allowed !== null && needsAllProjects(tool, action, body)) {
-      res.status(403).json({ error: 'missions_unavailable', detail: MISSION_ACCESS_REASON })
+      if (tool === 'specrails_projects') res.status(403).json({ error: 'project_not_allowed', detail: 'The cloud profiles name every project: this device is limited to some.' })
+      else res.status(403).json({ error: 'missions_unavailable', detail: MISSION_ACCESS_REASON })
       return
     }
     // A limited device lists projects like a full one; the answer keeps its own (below).

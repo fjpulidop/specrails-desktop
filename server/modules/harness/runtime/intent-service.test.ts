@@ -1,11 +1,13 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { createHash } from 'crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { acceptCriteria, dismissMark, proposeIntent } from '../../specs/domain/spec-record'
-import { readStore } from '../../specs/runtime/ticket-store'
+import { acceptCriteria, applyReaderPass, dismissMark, proposeIntent } from '../../specs/domain/spec-record'
+import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import { HarnessFailure, checkIntent, intentUnread, presentIntent, saveIntent, type ReaderDeps } from './intent-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 
@@ -100,6 +102,24 @@ describe('defining a Spec', () => {
     expect(asked).toHaveLength(1)
     expect(readStore(env.ticketStorePath).tickets[String(record.id)]!.status).toBe('todo')
     expect(loadSpec(env, record.id).record.marks[0]).toMatchObject({ state: 'dismissed' })
+  })
+
+  it('never saves the Spec that took its number while it was being read', async () => {
+    const mine = presentIntent(env, { conversationId: 'conv-1' }, INTENT, 'person').record.id
+    const d = deps()
+    d.runModel = vi.fn(async () => {
+      // Another computer had given the number to an Intent of its own, read and ready: this one moves to the next.
+      const { record } = loadSpec(env, mine), at = '2026-12-01T00:00:00.000Z'
+      mutateStore(env.ticketStorePath, store => {
+        store.tickets['9'] = { ...store.tickets[String(mine)]!, id: 9 }
+        store.tickets[String(mine)] = { ...store.tickets[String(mine)]!, title: 'Theirs', created_at: at }
+      })
+      writeSpecRecord(env.projectHome, { ...record, id: 9 })
+      writeSpecRecord(env.projectHome, applyReaderPass({ ...record, title: 'Theirs', createdAt: at }, [], text => createHash('sha256').update(text).digest('hex'), at))
+      return { ...usage, text: '{"marks":[]}' }
+    })
+    await expect(saveIntent(env, mine, d)).rejects.toMatchObject({ code: 'renumbered', details: ['9'] })
+    expect(loadSpec(env, mine).record).toMatchObject({ title: 'Theirs', state: 'intent' })
   })
 
   it('tries the reader once more, and then says it is Specrails that failed', async () => {

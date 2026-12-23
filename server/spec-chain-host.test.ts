@@ -36,6 +36,8 @@ describe('what a chain asks of git', () => {
     expect(await freeBranchName(defaultGitRunner, repo, 'feat/milestone-1')).toBe('feat/milestone-1-2')
     git('branch', 'feat/milestone-1-2')
     expect(await freeBranchName(defaultGitRunner, repo, 'feat/milestone-1')).toBe('feat/milestone-1-3')
+    // Names that were delivered on elsewhere count too, though nothing here has them.
+    expect(await freeBranchName(defaultGitRunner, repo, 'feat/milestone-2', new Set(['feat/milestone-2', 'feat/milestone-2-2']))).toBe('feat/milestone-2-3')
   })
 
   it('moves what nobody committed to a branch of its own and leaves the checkout clean where it was', async () => {

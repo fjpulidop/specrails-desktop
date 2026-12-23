@@ -472,7 +472,13 @@
     },
     "noRepository_one": "{{specs}} はどのリポジトリでビルドするかを示していません。Spec で選んでください。",
     "noRepository_other": "{{specs}} はどのリポジトリでビルドするかを示していません。各 Spec で選んでください。",
-    "noGitRepository": "このプロジェクトにはビルドできる Git リポジトリがありません。"
+    "noGitRepository": "このプロジェクトにはビルドできる Git リポジトリがありません。",
+    "cloudOffline": "クラウドに接続できません。このプロジェクトの開始には接続が必要です。接続が戻ってからお試しください。",
+    "cloudNotReady": "このコンピューターではクラウドの内容がまだ最新ではありません。少し待ってからお試しください。",
+    "builtElsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
+    "renumbered": "Spec #{{number}} になりました。別のコンピューターがその番号をすでに使っていました。",
+    "earlierWorkElsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。",
+    "openPullRequest": "プルリクエストを開く"
   },
   "chain": {
     "label": "チェーン",

@@ -13,9 +13,10 @@ import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type S
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import type { CoreVerification } from './core-verification'
 import type { ChainEngine } from '../../specs/domain/spec-chain'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { HarnessFailure } from './harness-failure'
 import { effectiveBase } from './change-measure'
-import { checkoutExclusions, mergeFlakeHistory, readFlakeHistory, readSpecWorkspace, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
+import { checkoutExclusions, checkoutsInUse, mergeFlakeHistory, readFlakeHistory, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
 
 export interface BuildEnv extends SpecRecordsEnv {
@@ -28,7 +29,7 @@ export interface BuildEnv extends SpecRecordsEnv {
    */
   chainEngine?: (conversationId: string | undefined) => ChainEngine | undefined
 }
-export interface RunOptions { onProgress?: (line: string) => void }
+export interface RunOptions { onProgress?: (line: string) => void; signal?: AbortSignal }
 
 interface SpecState {
   record: SpecRecord
@@ -44,7 +45,7 @@ interface SpecState {
 }
 
 function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
-  const workspace = readSpecWorkspace(env.projectHome, id)
+  const workspace = checkoutsInUse(env.projectHome, id)
   if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
   return workspace
 }
@@ -66,7 +67,7 @@ function request(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecW
 /** The Spec, the rules in force and what stands between it and a delivery. */
 export async function specState(env: BuildEnv, id: number, options: RunOptions = {}): Promise<SpecState> {
   const { record } = loadSpec(env, id)
-  const workspace = readSpecWorkspace(env.projectHome, id)
+  const workspace = checkoutsInUse(env.projectHome, id)
   const stored = readStoredVerification(env.projectHome, id)
   let candidateHash: string | undefined
   if (workspace) {
@@ -102,6 +103,7 @@ interface ProofOutcome { change: SpecChange; result?: VerificationResult }
  * registered, so a criterion never carries a proof that never passed.
  */
 export async function prove(env: BuildEnv, id: number, input: { criterionId: string; kind: ProofKind; command?: ProofCommand; artifact?: string; note?: string }, options: RunOptions = {}): Promise<ProofOutcome> {
+  refuseElsewhere(env.ownership, { spec: id })
   const { record } = loadSpec(env, id)
   // Refused for what the record alone can tell, before anything runs.
   const candidate = registerProof(record, input, new Date().toISOString())
@@ -117,6 +119,7 @@ export async function prove(env: BuildEnv, id: number, input: { criterionId: str
 
 /** Runs the project's checks and the proofs on the content as it is (or only `only`), and remembers what passed. */
 export async function verify(env: BuildEnv, id: number, only: string[] | undefined, options: RunOptions = {}): Promise<{ result: VerificationResult; change?: SpecChange }> {
+  refuseElsewhere(env.ownership, { spec: id })
   const { record } = loadSpec(env, id)
   if (record.state === 'intent') throw new SpecRecordError('not-saved', 'This is still an Intent: it has to be saved as a Spec first.')
   const workspace = requireWorkspace(env, id)

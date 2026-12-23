@@ -4,7 +4,10 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Trash2, ArrowUp } from 'lucide-react'
 import { Badge } from '../../../components/ui/badge'
+import { getActiveProjectId } from '../../../lib/api'
 import type { LocalTicket } from '../../../types'
+import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
+import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecStateBadge } from './SpecStateBadge'
 import { ChainChip } from './spec-chain/ChainChip'
@@ -44,11 +47,13 @@ export function SpecCard({
   selection,
 }: SpecCardProps) {
   const { t } = useTranslation('specs')
+  // One that another computer builds is only read here.
+  const elsewhere = useSpecBuiltElsewhere(getActiveProjectId(), ticket.id)
   // A delivered Spec waits for its pull request: its card does not move by hand.
-  const dragFrozen = dragDisabled || jiggleMode || ticket.status === 'on_review'
+  const dragFrozen = dragDisabled || jiggleMode || ticket.status === 'on_review' || !!elsewhere
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: ticket.id,
-    disabled: dragFrozen, // disable DnD while in jiggle mode / on review
+    disabled: dragFrozen, // disable DnD while in jiggle mode / on review / built elsewhere
   })
 
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -126,7 +131,7 @@ export function SpecCard({
   const isOnReview = ticket.status === 'on_review'
   const baseClass = 'relative flex items-center gap-2 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
   // No grab cursor when the card cannot actually be dragged.
-  const cursorClass = jiggleMode || isOnReview ? '' : 'cursor-grab active:cursor-grabbing'
+  const cursorClass = jiggleMode || isOnReview || elsewhere ? '' : 'cursor-grab active:cursor-grabbing'
   const variantClass = isDraft
     ? 'border-dashed border-accent-secondary/50 bg-accent-secondary/10 hover:bg-accent-secondary/15 hover:border-accent-secondary/70'
     : 'border-border/40 bg-card/60 hover:bg-card/80 hover:border-border/60'
@@ -231,10 +236,11 @@ export function SpecCard({
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
       <ChainChip specId={ticket.id} compact className="hidden shrink-0 @[22rem]/card:inline-flex" />
+      <BuiltElsewhereMark build={elsewhere} narrow="hidden @[30rem]/card:inline" className="shrink-0" />
       {ticket.priority ? <PriorityBadge priority={ticket.priority} /> : null}
 
       {/* Jiggle-mode delete button */}
-      {jiggleMode && onDelete && (
+      {jiggleMode && onDelete && !elsewhere && (
         <button
           type="button"
           onClick={handleDelete}

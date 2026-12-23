@@ -1,0 +1,103 @@
+/** `/api/cloud`: what a client can ask of cloud profiles (the table is in `domain/contract.ts`). */
+import type { Request, Response, Router } from 'express'
+import { SpecRecordError } from '../../specs/domain/spec-record'
+import type { Buildable } from '../../specs/domain/spec-ownership'
+import type { CloudErrorCode, CloudView } from '../domain/contract'
+import { CloudRefusal, CloudUnreachable } from '../ports'
+import { CloudError, type CloudProfiles } from '../runtime/service'
+
+const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], builds: [], conflicts: [], recent: [] }
+/** Never 401: that is this app's own token, and the window would start over. */
+const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
+const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
+
+function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[] } } {
+  const said = (code: CloudErrorCode, detail = ''): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail } })
+  if (error instanceof CloudError) return said(error.code, error.detail)
+  if (error instanceof CloudUnreachable) return said('offline', error.message)
+  if (error instanceof CloudRefusal) return error.code === 'device_pending' ? said('waiting') : SAME_WORD.has(error.code) ? said(error.code as CloudErrorCode) : said(error.status >= 500 ? 'server' : 'refused', error.code)
+  // What is being built, and the criteria of a Spec, are refused in the same words as everywhere else.
+  if (error instanceof SpecRecordError) return { status: 409, body: { error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) } }
+  console.error('[cloud-profiles] request failed:', error)
+  // Nobody foresaw it: what it says is for the log, not for the person.
+  return { status: 500, body: { error: 'server', detail: '' } }
+}
+
+export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
+  /** `unheard`: what is done with a refusal that nobody is left to hear, as the window that asked was closed meanwhile. */
+  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
+    router[method](`/cloud${path}`, async (request: Request, response: Response) => {
+      const cloud = service()
+      if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
+      try {
+        const extra = await work(cloud, request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {}, String(request.params.id ?? ''))
+        response.json({ ...extra, cloud: cloud.view() })
+      } catch (error) {
+        const { status, body } = answerFor(error)
+        if (response.destroyed) unheard?.(cloud, String(request.params.id ?? ''), body)
+        response.status(status).json(body)
+      }
+    })
+  }
+  const text = (value: unknown, what: string): string => { if (typeof value !== 'string' || !value.trim()) throw new CloudError('bad_request', `${what} is required`); return value.trim() }
+
+  router.get('/cloud', (_request, response) => { response.json({ cloud: service()?.view() ?? DISABLED }) })
+  route('post', '/sync', cloud => cloud.sync())
+  route('put', '/active', (cloud, body) => cloud.setActive(text(body.active, 'active')))
+  route('post', '/sign-in', cloud => cloud.signIn())
+  route('post', '/sign-out', (cloud, body) => cloud.signOut(body.force === true))
+  route('post', '/approvers/:id/confirm', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
+  route('post', '/computers/:id/approve', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
+  route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
+  route('delete', '/computers/:id', (cloud, _body, id) => cloud.removeComputer(id))
+  route('post', '/recovery', async cloud => ({ code: await cloud.createRecovery() }))
+  route('post', '/recovery/kept', (cloud, body) => cloud.recoveryKept(text(body.code, 'code')))
+  route('post', '/recovery/use', (cloud, body) => cloud.useRecovery(text(body.code, 'code')))
+  route('post', '/profiles', async (cloud, body) => ({ id: await cloud.createProfile(text(body.name, 'name')) }))
+  route('patch', '/profiles/:id', (cloud, body, id) => cloud.renameProfile(id, text(body.name, 'name')))
+  route('delete', '/profiles/:id', (cloud, _body, id) => cloud.deleteProfile(id))
+  route('post', '/projects', async (cloud, body) => ({ id: await cloud.share(text(body.projectId, 'projectId'), text(body.profileId, 'profileId')) }))
+  route('post', '/projects/:id/open', async (cloud, body, id) => ({
+    projectId: await cloud.open(id, body.projectId !== undefined ? { projectId: text(body.projectId, 'projectId') } : body.path !== undefined ? { path: text(body.path, 'path') } : { destination: text(body.destination, 'projectId, path or destination') }),
+  }), (cloud, id, { error, detail }) => cloud.notOpened(id, error as CloudErrorCode, detail))
+  route('post', '/projects/:id/leave', (cloud, _body, id) => cloud.leave(id))
+  route('delete', '/projects/:id', (cloud, _body, id) => cloud.remove(id))
+  route('post', '/conflicts/:id', (cloud, body, id) => {
+    if (body.keep !== 'in-force' && body.keep !== 'other') throw new CloudError('bad_request', 'keep is in-force or other')
+    return cloud.resolve(id, body.keep)
+  })
+  route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
+}
+function buildable(value: unknown): Buildable {
+  const { spec, chain } = (value ?? {}) as { spec?: unknown; chain?: unknown }
+  if (Number.isSafeInteger(spec) && (spec as number) > 0) return { spec: spec as number }
+  if (typeof chain === 'string' && /^K[1-9]\d*$/.test(chain)) return { chain }
+  throw new CloudError('bad_request', 'item is { spec: number } or { chain: "K1" }')
+}
+
+/**
+ * Where the browser comes back after signing in with GitHub. It carries no token of this app: what makes it
+ * good is the `state` this computer gave when it opened the browser, which nobody else knows.
+ */
+export function cloudCallback(service: () => CloudProfiles | null, language: () => string) {
+  return async (request: Request, response: Response): Promise<void> => {
+    const cloud = service(), one = (value: unknown): { [key: string]: string } | undefined => typeof value === 'string' ? { value } : undefined
+    const answer = { code: one(request.query.code)?.value, state: one(request.query.state)?.value, error: one(request.query.error)?.value }
+    let result: 'in' | 'waiting' | 'failed' = 'failed'
+    if (cloud) { try { result = await cloud.signedIn(answer) } catch { /* the window says why */ } }
+    const words = PAGE[language()] ?? PAGE.en!
+    response.status(result === 'failed' ? 400 : 200)
+      .set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
+      .send(`<!doctype html><html lang="${PAGE[language()] ? language() : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Specrails</title><style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;padding:24px;text-align:center}h1{font-size:20px;margin:0 0 4px}p{margin:0;opacity:.7}</style><main><h1>${words[result]}</h1><p>${words.back}</p></main></html>`)
+  }
+}
+const PAGE: Record<string, Record<'in' | 'waiting' | 'failed' | 'back', string>> = {
+  en: { in: 'You are signed in', waiting: 'Almost there: let this computer in from another one', failed: 'Signing in did not work', back: 'You can close this page and go back to Specrails.' },
+  es: { in: 'Has entrado', waiting: 'Casi está: dale acceso a este ordenador desde otro', failed: 'No se ha podido entrar', back: 'Puedes cerrar esta página y volver a Specrails.' },
+  fr: { in: 'Vous êtes connecté', waiting: 'Presque fini : autorisez cet ordinateur depuis un autre', failed: 'La connexion a échoué', back: 'Vous pouvez fermer cette page et revenir à Specrails.' },
+  de: { in: 'Sie sind angemeldet', waiting: 'Fast geschafft: Lassen Sie diesen Computer von einem anderen aus zu', failed: 'Die Anmeldung hat nicht geklappt', back: 'Sie können diese Seite schließen und zu Specrails zurückkehren.' },
+  pt: { in: 'Sessão iniciada', waiting: 'Quase lá: autorize este computador a partir de outro', failed: 'Não foi possível iniciar sessão', back: 'Pode fechar esta página e voltar ao Specrails.' },
+  it: { in: 'Accesso effettuato', waiting: 'Ci siamo quasi: autorizza questo computer da un altro', failed: 'Accesso non riuscito', back: 'Puoi chiudere questa pagina e tornare a Specrails.' },
+  zh: { in: '已登录', waiting: '就差一步：请在另一台电脑上允许这台电脑', failed: '登录未成功', back: '你可以关闭此页面并返回 Specrails。' },
+  ja: { in: 'サインインしました', waiting: 'あと少しです。別のコンピューターからこのコンピューターを許可してください', failed: 'サインインできませんでした', back: 'このページを閉じて Specrails に戻ってください。' },
+}

@@ -39,6 +39,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   app('missionAgent', 'specrailsAgents'),
   app('missionConnectors', 'specrailsAgents'),
   app('mobileCompanion', 'mobile'),
+  app('cloudProfiles', 'profiles'),
   app('registeredProjects', 'projects'),
   app('budgetAlerts', 'advanced'),
   app('sessionRenewal', 'advanced'),

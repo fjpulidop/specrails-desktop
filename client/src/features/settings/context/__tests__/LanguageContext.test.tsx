@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LanguageProvider, useLanguageOptional } from '../LanguageContext'
+import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
 import i18n, { DEFAULT_LANGUAGE, LANGUAGE_LOCAL_STORAGE_KEY } from '../../../../lib/i18n'
 
 afterEach(async () => {
@@ -19,6 +20,13 @@ function Probe() {
       <button onClick={() => void setLanguage('es').catch(() => {})}>switch-es</button>
     </div>
   )
+}
+
+/** The window's connection: `say` delivers one message to whoever listens. */
+function fakeConnection() {
+  const handlers = new Map<string, (message: unknown) => void>()
+  const value = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
+  return { value, say: (message: unknown) => { for (const fn of [...handlers.values()]) fn(message) } }
 }
 
 function mockFetchSequence(handlers: Array<(url: string, init?: RequestInit) => Response | Promise<Response>>) {
@@ -113,6 +121,17 @@ describe('LanguageProvider', () => {
     )
     await act(async () => {})
     expect(screen.getByTestId('lang').textContent).toBe('en')
+  })
+
+  it('adopts the language chosen on another computer, without saving it again', async () => {
+    mockFetchSequence([() => jsonResponse({ language: null }), () => jsonResponse({ language: 'es' })])
+    const connection = fakeConnection()
+    render(<SharedWebSocketContext.Provider value={connection.value}><LanguageProvider><Probe /></LanguageProvider></SharedWebSocketContext.Provider>)
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    act(() => connection.say({ type: 'desktop.settings_changed', keys: ['language'] }))
+    await waitFor(() => expect(screen.getByTestId('lang').textContent).toBe('es'))
+    expect(i18n.language).toBe('es')
+    expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
   it('setLanguage is a no-op when picking the active language', async () => {

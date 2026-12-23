@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { notifyError } from '../../../../lib/notify-error'
 import { openBudgetPanel } from '../../../../lib/app-settings-events'
 import { formatUsd } from '../../../../lib/format-usd'
+import { openExternalUrl } from '../../../../lib/tauri-shell'
+import { ownershipWords } from '../../../cloud-profiles/lib/cloud-words'
 import { SpecRefusal, type SpentLimit } from '../../lib/spec-record-api'
 
 /**
@@ -23,6 +25,7 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
     try {
       return await action()
     } catch (error) {
+      const shared = error instanceof SpecRefusal ? ownershipWords(t, error.code, error.details, error.detail) : null
       if (error instanceof SpecRefusal && error.code === 'daily_budget_exceeded') {
         // A spent limit: which one, in the person's words, and the way to raise it (or wait).
         const limit = error.limit
@@ -39,6 +42,14 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
         // A Spec that does not say where it is built: which ones, in the person's words; they choose on the Spec.
         const specs = error.details.map((id) => `#${id}`).join(', ')
         notifyError(t('errors.refused'), { detail: specs ? t('errors.noRepository', { count: error.details.length, specs }) : t('errors.noGitRepository'), id: `spec-action:${name}`, duration: 12_000 })
+      } else if (error instanceof SpecRefusal && shared !== null) {
+        // The project is in a profile, shared with the person's other computers: what stands in the way, and how to get past it.
+        const pullRequest = error.details[1]
+        notifyError(t('errors.refused'), {
+          detail: shared,
+          ...(pullRequest?.startsWith('https://') ? { action: { label: t('errors.openPullRequest'), onClick: () => void openExternalUrl(pullRequest) } } : {}),
+          id: `spec-action:${name}`, duration: 15_000,
+        })
       } else if (error instanceof SpecRefusal) {
         // A failure of Specrails stays long enough to be read: its detail says what to put right.
         notifyError(error.specrailsFailed ? t('errors.specrailsFailed') : t('errors.refused'), { detail: [error.detail, ...error.details].filter(Boolean).join(' '), id: `spec-action:${name}`, duration: error.specrailsFailed ? 20_000 : 10_000 })

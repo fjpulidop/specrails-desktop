@@ -8,6 +8,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { SpecRecordError, applyReview, nextReview, openFindings, type ReviewRound } from '../../specs/domain/spec-record'
+import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
@@ -16,7 +17,7 @@ import { readOnlyPolicy, runAgentOnce, type AgentSessionHost } from './agent-run
 import { coreWorkspace, type BuildEnv } from './build-service'
 import { changesBetween, effectiveBase, measureChange } from './change-measure'
 import { HarnessFailure } from './harness-failure'
-import { checkoutExclusions, readSpecWorkspace, readStoredVerification } from './spec-workspace'
+import { checkoutExclusions, checkoutsInUse, readStoredVerification } from './spec-workspace'
 
 const DIFF_FILE_LIMIT = 2 * 1024 * 1024
 
@@ -43,7 +44,7 @@ function readRound(env: BuildEnv, id: number, round: number): RoundFile | undefi
  * its base branch in since (to clear a conflict). That review read other work, whatever the content.
  */
 export function baseMovedSinceReview(env: BuildEnv, id: number, reviews: number = loadSpec(env, id).record.reviews.length): boolean {
-  const workspace = readSpecWorkspace(env.projectHome, id)
+  const workspace = checkoutsInUse(env.projectHome, id)
   if (!workspace || reviews === 0) return false
   const last = readRound(env, id, reviews)
   if (!last) return false
@@ -60,9 +61,10 @@ function defaultDiff(repoPath: string, baseSha: string, tree: string): string {
  * (`full: true`). When the branch took its base in since the last round, that round
  * read other work: one more check reads this one, used up or not.
  */
-export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, options: { full?: boolean } = {}): Promise<ReviewOutcome> {
+export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, options: { full?: boolean; signal?: AbortSignal } = {}): Promise<ReviewOutcome> {
+  refuseElsewhere(env.ownership, { spec: id })
   const { record } = loadSpec(env, id)
-  const workspace = readSpecWorkspace(env.projectHome, id)
+  const workspace = checkoutsInUse(env.projectHome, id)
   if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
   const planned = options.full ? 'full' : nextReview(record)
   const next = planned === 'exhausted' && baseMovedSinceReview(env, id, record.reviews.length) ? 'check' : planned
@@ -105,7 +107,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
     try {
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}${attempt > 1 ? `:${attempt}` : ''}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd: workspace.repositories[0]!.path, systemPrompt: reviewSystemPrompt(next), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.onOps ? { onOps: deps.onOps } : {}) })
+        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(options.signal ? { signal: options.signal } : {}) })
       const parsed = parseReview(answer.text, material)
       try {
         env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: answer.usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
@@ -114,8 +116,11 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
       const change = changeSpec<ReviewRound>(env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
       fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
+      env.ownership?.publish()
       return { change, round: change.value!, dropped: parsed.dropped, usage: answer.usage }
     } catch (error) {
+      // Cut from outside: not a reviewer to try again.
+      if (options.signal?.aborted) throw options.signal.reason
       if (error instanceof SpecRecordError) throw error
       failure = error
     }

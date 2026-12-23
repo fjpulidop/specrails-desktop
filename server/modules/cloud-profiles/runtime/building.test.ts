@@ -1,0 +1,325 @@
+/**
+ * The engine, the files and the harness together: what each of them believes of the others in its own tests is true here.
+ * Two computers with a real project folder each, the real passes of a chain, and what the app does when something changes
+ * hands. Only git, the agents and the server are doubles.
+ */
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BuildEnv } from '../../harness/runtime/build-service'
+import { sharedDelivery, startChainMember, superviseChains, type ChainPorts, type ChainStartDeps } from '../../harness/runtime/chain-build'
+import { launchChainByPerson, updateChain } from '../../harness/runtime/chain-service'
+import { lostTo, takenOver, type HandoverPorts } from '../../harness/runtime/ownership-handover'
+import { writeRailState } from '../../harness/runtime/rail-supervisor'
+import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
+import { startBuild, withTurn } from '../../harness/runtime/start-build'
+import { closeSpec, markDelivered } from '../../specs/domain/spec-record'
+import { readSpecChain, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { code, settle } from '../__fixtures__/atlas'
+import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
+import { chain, disk, putIn, record, type Disk } from '../__fixtures__/disk'
+import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+
+const PR = 'https://github.com/acme/shop/pull/7'
+interface Builder {
+  on: TestComputer; disk: Disk; env: BuildEnv; deps: ChainStartDeps
+  /** The conversations whose turn was cut. */
+  cut: string[]
+  ports: HandoverPorts
+  /** One look of the app at its chains: the Specs it started. */
+  pass(): Promise<number[]>
+  launch(): Promise<string>
+  start(spec: number): Promise<string>
+}
+let scratch: string, server: FakeCloud, ana: Builder, bea: Builder, others: Builder[]
+const realHome = process.env.SPECRAILS_REGISTRY_HOME
+
+function builder(name: string): Builder {
+  const real = disk(scratch, name), cut: string[] = []
+  let made = 0
+  const env = (): BuildEnv => self.env
+  const ports: HandoverPorts = { projects: () => [{ projectId: 'shop', env: env() }], interrupt: async conversation => { cut.push(conversation) }, changed: () => undefined, chainMoved: () => undefined }
+  const on = testComputer(name, server, { lost: (_, item, computer) => lostTo(env(), item, computer, ports), taken: (_, item, computer) => takenOver(env(), item, computer, ports) })
+  putIn(on, 'shop', real)
+  const cutOut = (branch: string) => ({ worktreePath: path.join(real.home, 'worktrees', String(++made)), branch, baseSha: 'base', initialSha: 'base', integrationBranch: 'main' })
+  const self: Builder = {
+    on, disk: real, cut, ports,
+    env: {
+      projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }),
+      verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') },
+      // Asked each time: closing Specrails makes another service.
+      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined },
+    },
+    deps: {
+      repositories: () => [{ id: real.repositories[0]!.id, name: 'shop', isPrimary: true }],
+      prepare: vi.fn(async input => cutOut(input.branch ?? `own/${made}`)), remount: vi.fn(async input => cutOut(input.branch)), bringDelivered: vi.fn(async () => ({ baseSha: 'fork' })),
+      head: vi.fn(async () => 'head'), setAside: vi.fn(async () => undefined), branchFor: vi.fn(async (_chain, used) => ['chain', 'chain-2', 'chain-3', 'chain-4'].find(branch => !used.has(branch))!), openConversation: vi.fn(({ id }) => `${name}-builds-${id}`),
+    },
+    async pass() {
+      const started: number[] = []
+      const chainPorts: ChainPorts = { projects: () => [{ projectId: 'shop', env: self.env }], start: async (_, env, chain, spec) => { const { change } = await startChainMember(env, chain, spec, self.deps); started.push(spec.id); return change }, changed: () => undefined, moved: () => undefined, now: () => new Date() }
+      await superviseChains(chainPorts)
+      return started
+    },
+    launch: () => code(withTurn(self.env, { chain: 'K1' }, () => launchChainByPerson(self.env, 'K1'))),
+    start: spec => code(startBuild(self.env, spec, 'alone', self.deps, `${name}-alone-${spec}`)),
+  }
+  return self
+}
+/** Its rail ends: delivered, and then merged. */
+function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `sha-${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
+const merge = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => closeSpec(spec, at)) }
+const states = ({ env }: Builder): string[] => [1, 2, 3].map(id => loadSpec(env, id).record.state)
+const chainOn = ({ disk: { projectHome } }: Builder) => readSpecChain(projectHome, 'K1')!
+const both = (): Promise<void> => settle(ana.on, bea.on)
+/** The person's third computer, with the same project. */
+async function third(): Promise<Builder> {
+  const eva = builder('eva'), cloudId = ana.on.cloud.view().projects[0]!.id
+  others.push(eva)
+  await eva.on.signIn(); await letIn(ana.on, eva.on); await eva.on.cloud.open(cloudId, { projectId: 'shop' }); await settle(eva.on)
+  return eva
+}
+
+beforeEach(async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'building-')); server = startFakeCloud(); ana = builder('ana'); bea = builder('bea'); others = []
+  for (const id of [1, 2, 3]) { ana.disk.ticket(id); writeSpecRecord(ana.disk.projectHome, record(id)) }
+  writeSpecChain(ana.disk.projectHome, chain('K1', [1, 2]))
+  await ana.on.signIn()
+  const cloudId = await ana.on.cloud.share('shop', await ana.on.cloud.createProfile('Work'))
+  await bea.on.signIn(); await letIn(ana.on, bea.on); await bea.on.cloud.open(cloudId, { projectId: 'shop' }); await both()
+})
+afterEach(() => { for (const { on } of [ana, bea, ...others]) on.cloud.stop(); vi.restoreAllMocks(); if (realHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME; else process.env.SPECRAILS_REGISTRY_HOME = realHome; fs.rmSync(scratch, { recursive: true, force: true }) })
+
+describe('a chain that one of the computers builds', () => {
+  it('goes on there, one Spec after another, and the other only sees it', async () => {
+    expect(await ana.launch()).toBe('ok'); await both()
+    expect([await bea.pass(), await ana.pass()]).toEqual([[], [1]]); await both()
+    expect([states(bea), chainOn(bea).state, readSpecWorkspace(bea.disk.projectHome, 1)]).toEqual([['building', 'saved', 'saved'], 'running', undefined])
+    expect([await bea.launch(), await bea.start(1), await bea.start(2), await bea.pass()]).toEqual(['built-elsewhere', 'built-elsewhere', 'built-elsewhere', []])
+    expect(() => changeSpec(bea.env, 1, spec => spec)).toThrow('ana')
+    // Its next one needs no connection.
+    deliver(ana, 1); merge(ana, 1); server.offline = true
+    expect(await ana.pass()).toEqual([2])
+    server.offline = false; await both()
+    deliver(ana, 2); merge(ana, 2); await ana.pass(); await both()
+    expect([states(bea), chainOn(bea).state, await bea.start(3)]).toEqual([['closed', 'closed', 'saved'], 'done', 'ok'])
+  })
+  it('is launched by one of the two, when both want to', async () => {
+    const answers = await Promise.all([ana.launch(), bea.launch()]); await both()
+    expect(answers.sort()).toEqual(['built-elsewhere', 'ok'])
+    expect([...await ana.pass(), ...await bea.pass()]).toEqual([1]); await both()
+    expect([states(ana), states(bea)]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved']])
+  })
+  it('does not start a Spec that has just been added to it and the other started by itself', async () => {
+    await ana.launch(); await ana.pass(); await both()
+    expect(await bea.start(3)).toBe('ok'); updateChain(ana.env, 'K1', { specs: [1, 3, 2] }); await both()
+    deliver(ana, 1); merge(ana, 1)
+    expect(await ana.pass()).toEqual([]); await both()
+    expect([states(ana), states(bea), bea.cut, bea.env.ownership!.builds({ spec: 3 })]).toEqual([['closed', 'saved', 'building'], ['closed', 'saved', 'building'], [], true])
+  })
+})
+
+describe('a chain that the other computer takes', () => {
+  beforeEach(async () => { await ana.launch(); await ana.pass(); await both() })
+
+  it('stops there with its checkout kept, and is built here from a new one once the person launches it', async () => {
+    const before = readSpecWorkspace(ana.disk.projectHome, 1)
+    await bea.on.cloud.takeOver('shop', { spec: 1 }); await both()
+    expect([ana.cut, readSpecWorkspace(ana.disk.projectHome, 1), await ana.pass(), await ana.start(1)]).toEqual([['ana-builds-1'], { ...before, left: true }, [], 'built-elsewhere'])
+    for (const { state, heldReason } of [chainOn(ana), chainOn(bea)]) expect([state, heldReason]).toEqual(['held', 'Taken over from ana. What it had not delivered stays on that computer.'])
+    expect([states(ana), states(bea), await bea.pass()]).toEqual([['stopped', 'saved', 'saved'], ['stopped', 'saved', 'saved'], []])
+    expect([await bea.launch(), await bea.start(1)]).toEqual(['ok', 'ok']); await both()
+    expect([states(ana), chainOn(ana).state, bea.cut]).toEqual([['building', 'saved', 'saved'], 'running', []])
+    // And back again: its old checkout is brought to what was delivered meanwhile.
+    deliver(bea, 1); await both(); await ana.on.cloud.takeOver('shop', { chain: 'K1' }); await both()
+    expect([bea.cut, await ana.start(1), vi.mocked(ana.deps.bringDelivered!).mock.calls.length]).toEqual([['bea-alone-1'], 'ok', 1])
+  })
+  it('stops there also when it was closed meanwhile, and what is taken half-way is finished', async () => {
+    server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    bea.on.restart(); await bea.on.cloud.sync(); ana.on.restart(); ana.disk.restart(); await both()
+    expect([ana.cut, states(bea), chainOn(bea).state, bea.env.ownership!.builds({ spec: 2 }), ana.env.ownership!.elsewhere({ chain: 'K1' })]).toEqual([['ana-builds-1'], ['stopped', 'saved', 'saved'], 'held', true, 'bea'])
+  })
+  it('does not disturb there what it has taken back, while only the chain is lost', async () => {
+    await bea.on.cloud.takeOver('shop', { chain: 'K1' }); await both(); await ana.on.cloud.takeOver('shop', { chain: 'K1' }); await both()
+    ana.cut.length = 0; server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline'); await ana.on.cloud.sync()
+    expect([ana.env.ownership!.elsewhere({ chain: 'K1' }), ana.env.ownership!.builds({ spec: 1 }), ana.cut]).toEqual(['bea', true, []])
+  })
+  it('does not go on after an earlier Spec that is not merged yet', async () => {
+    deliver(ana, 1); await both(); await bea.on.cloud.takeOver('shop', { chain: 'K1' }); await both()
+    expect(await bea.launch()).toBe('earlier-work-elsewhere')
+    merge(bea, 1); await both()
+    expect([await bea.launch(), await bea.pass()]).toEqual(['ok', [2]])
+  })
+})
+
+describe('a chain that comes back to the computer that began it', () => {
+  it('never adds to a part that is merged already: each part has its own checkout, branch and pull request', async () => {
+    updateChain(ana.env, 'K1', { specs: [1, 2, 3] }); await ana.launch(); await ana.pass(); deliver(ana, 1); merge(ana, 1); await ana.pass(); await both()
+    const begun = readSpecWorkspace(ana.disk.projectHome, 2)!
+    // Bea takes it with the second one half-way, and starts that one again.
+    await bea.on.cloud.takeOver('shop', { chain: 'K1' }); await both()
+    expect([await bea.launch(), await bea.start(2)]).toEqual(['ok', 'ok'])
+    const branchOf = ({ disk: { projectHome } }: Builder, id: number): string => readSpecWorkspace(projectHome, id)!.repositories[0]!.branch
+    const opens = ({ env }: Builder, id: number): unknown => sharedDelivery(env, loadSpec(env, id).record)!.pullRequests
+    expect([branchOf(ana, 1), opens(bea, 2)]).toEqual(['chain', []])
+    deliver(bea, 2, 'https://github.com/acme/shop/pull/8'); merge(bea, 2); await both()
+    // Ana takes it back: the checkout it had is from before the second one.
+    await ana.on.cloud.takeOver('shop', { chain: 'K1' }); await both(); vi.mocked(ana.deps.prepare).mockClear()
+    expect([await ana.launch(), await ana.pass()]).toEqual(['ok', [3]])
+    expect([branchOf(ana, 3), opens(ana, 3), vi.mocked(ana.deps.prepare).mock.calls.length]).toEqual(['chain-2', [], 1])
+    expect(readSpecWorkspace(ana.disk.projectHome, 2)).toEqual({ ...begun, left: true })
+  })
+})
+
+describe('a chain that is taken with a Spec that somebody builds by itself', () => {
+  const problems = (...builders: Builder[]) => builders.flatMap(({ on }) => on.cloud.view().profiles.flatMap(({ sync }) => sync.problem ?? []))
+  const why = 'Taken over from ana. What it had not delivered stays on that computer.'
+  // Ana builds the chain, and #3, that bea had started, is in it.
+  beforeEach(async () => { await ana.launch(); await ana.pass(); await both(); await bea.start(3); updateChain(ana.env, 'K1', { specs: [1, 3, 2] }); await both() })
+
+  it('leaves alone the one of a third computer, and is finished at once', async () => {
+    const eva = await third(), all = () => settle(eva.on, ana.on, bea.on)
+    expect(await code(eva.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('ok'); await all()
+    expect([problems(ana, bea, eva), chainOn(eva).state, chainOn(eva).heldReason, eva.env.ownership!.builds({ chain: 'K1' })]).toEqual([[], 'held', why, true])
+    expect([ana, bea, eva].map(states)).toEqual(Array(3).fill(['stopped', 'saved', 'building']))
+    expect([ana.cut, bea.cut, eva.env.ownership!.elsewhere({ spec: 3 }), bea.env.ownership!.builds({ spec: 3 })]).toEqual([['ana-builds-1'], [], 'bea', true])
+    // It cannot be launched until that one is over.
+    expect(await eva.launch()).toBe('built-elsewhere')
+    deliver(bea, 3); merge(bea, 3); await all()
+    expect(await eva.launch()).toBe('ok')
+  })
+  it('goes on with the one that the computer that takes it was building', async () => {
+    const own = readSpecWorkspace(bea.disk.projectHome, 3)
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('ok'); await both()
+    expect([problems(ana, bea), states(ana), states(bea), chainOn(bea).state, chainOn(bea).heldReason]).toEqual([[], ['stopped', 'saved', 'building'], ['stopped', 'saved', 'building'], 'held', why])
+    expect([bea.cut, readSpecWorkspace(bea.disk.projectHome, 3), ana.cut]).toEqual([[], own, ['ana-builds-1']])
+  })
+  it.each([1, 2, 3])('goes on with it too when the taking is cut at its request %i and finished at the next start', async cut => {
+    let asked = 0
+    bea.on.before = request => { if (/takeover/.test(request) && ++asked === cut) server.failNext('after', { path: /takeover/ }) }
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    // What is taken and not in order yet goes on nowhere; its own does.
+    expect([asked, bea.env.ownership!.builds({ chain: 'K1' }), bea.env.ownership!.builds({ spec: 1 }), bea.env.ownership!.builds({ spec: 3 }), await bea.pass()]).toEqual([cut, false, false, true, []])
+    bea.on.before = null; bea.on.restart(); bea.disk.restart(); await both()
+    expect([problems(ana, bea), states(ana), states(bea), chainOn(bea).state, chainOn(bea).heldReason, bea.cut, ana.cut]).toEqual([[], ['stopped', 'saved', 'building'], ['stopped', 'saved', 'building'], 'held', why, [], ['ana-builds-1']])
+    expect([1, 2, 3].map(spec => bea.env.ownership!.builds({ spec }))).toEqual([true, true, true])
+  })
+  it('does not stop again what the person started here before it was finished', async () => {
+    const { chainMoved } = bea.ports
+    bea.ports.chainMoved = () => { throw new Error('nobody could be told') }
+    expect([await code(bea.on.cloud.takeOver('shop', { chain: 'K1' })), states(bea)]).toEqual(['cloud-not-ready', ['stopped', 'saved', 'building']])
+    bea.ports.chainMoved = chainMoved
+    expect(await bea.start(1)).toBe('ok'); bea.on.clock += 61_000; await both()
+    expect([problems(bea), states(bea), chainOn(bea).state, readSpecWorkspace(bea.disk.projectHome, 1)?.left, bea.env.ownership!.builds({ chain: 'K1' })]).toEqual([[], ['building', 'saved', 'building'], 'held', undefined, true])
+  })
+  it('waits to be put in order when this computer is no longer signed in by then', async () => {
+    let taken = 0
+    bea.on.before = async request => {
+      if (/takeover/.test(request)) taken++
+      if (taken < 3 || !/changes/.test(request)) return
+      // All of it is taken, and just then the server says that it does not know this computer.
+      bea.on.before = null
+      const device = server.data.devices.get(bea.on.identity.read()!.device.id)!, { token } = device
+      device.token = null; await bea.on.cloud.sync(); device.token = token
+    }
+    expect([await code(bea.on.cloud.takeOver('shop', { chain: 'K1' })), taken, chainOn(bea).state]).toEqual(['signed_out', 3, 'running'])
+    await bea.on.signIn(); bea.on.clock += 61_000; await both()
+    expect([problems(bea), states(bea), chainOn(bea).state, bea.env.ownership!.builds({ spec: 1 })]).toEqual([[], ['stopped', 'saved', 'building'], 'held', true])
+  })
+})
+
+describe('a Spec that the person was taking when they signed out', () => {
+  it('waits, alone or with its chain: nothing of it starts here by itself', async () => {
+    expect(await ana.launch()).toBe('ok'); await ana.pass(); deliver(ana, 1); merge(ana, 1); await both()
+    // It is this computer's already, and what is left is to put it in order.
+    bea.on.before = async request => { if (/takeover/.test(request)) bea.on.before = async () => { server.offline = true } }
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    bea.on.before = null; await bea.on.cloud.signOut(true)
+    expect([await bea.pass(), chainOn(bea).state, bea.env.ownership!.builds({ chain: 'K1' }), bea.env.ownership!.elsewhere({ chain: 'K1' })]).toEqual([[], 'running', false, null])
+    // Until they start it here themselves.
+    expect([await bea.start(2), bea.env.ownership!.builds({ spec: 2 })]).toEqual(['ok', true])
+  })
+  it('is built here from the moment they start it, and signing in again does not stop it', async () => {
+    await ana.start(3); await both()
+    server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { spec: 3 }))).toBe('cloud-offline')
+    server.offline = true; await bea.on.cloud.signOut(true)
+    expect(await bea.start(3)).toBe('ok')
+    server.offline = false; await bea.on.signIn(); await letIn(ana.on, bea.on); await both()
+    expect([states(ana), states(bea), bea.cut, readSpecWorkspace(bea.disk.projectHome, 3)?.left, bea.env.ownership!.builds({ spec: 3 }), ana.cut]).toEqual([['saved', 'saved', 'building'], ['saved', 'saved', 'building'], [], undefined, true, ['ana-alone-3']])
+  })
+})
+
+it('a chain launched while signed out leaves nothing being built that nobody builds, when the person was taking it', async () => {
+  await ana.launch(); await ana.pass(); await both()
+  let asked = 0
+  bea.on.before = request => { if (/takeover/.test(request)) asked++; else if (asked === 3) server.offline = true }
+  expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+  bea.on.before = null; await bea.on.cloud.signOut(true)
+  expect([await bea.launch(), await bea.pass(), bea.env.ownership!.builds({ chain: 'K1' }), bea.env.ownership!.builds({ spec: 1 })]).toEqual(['ok', [], true, false])
+  server.offline = false; await bea.on.signIn(); await letIn(ana.on, bea.on); await both()
+  expect([states(ana), states(bea), chainOn(bea).state, ana.cut, [1, 2].map(spec => bea.env.ownership!.builds({ spec }))]).toEqual([['stopped', 'saved', 'saved'], ['stopped', 'saved', 'saved'], 'running', ['ana-builds-1'], [true, true]])
+  expect([await bea.start(1), states(bea)[0]]).toEqual(['ok', 'building'])
+})
+it('a chain launched while signed out is still of this computer once it is signed in, also before its first Spec', async () => {
+  await bea.on.cloud.signOut(false)
+  expect(await bea.launch()).toBe('ok')
+  await bea.on.signIn(); await letIn(ana.on, bea.on); await both()
+  expect([chainOn(ana).state, bea.env.ownership!.builds({ chain: 'K1' }), ana.env.ownership!.elsewhere({ spec: 2 }), await ana.pass(), await bea.pass()]).toEqual(['running', true, 'bea', [], [1]])
+})
+
+describe('a project that goes on only on this computer', () => {
+  it.each([2, 3])('keeps being built here what was started here meanwhile, once it is opened again: cut at request %i of taking it', async cut => {
+    await ana.launch(); await ana.pass(); await both()
+    let asked = 0
+    bea.on.before = request => { if (/takeover/.test(request) && ++asked === cut) server.failNext('after', { path: /takeover/ }) }
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    bea.on.before = null
+    const { id } = bea.on.cloud.view().projects[0]!
+    server.offline = true; await bea.on.cloud.leave(id); server.offline = false
+    expect(await bea.start(1)).toBe('ok')
+    await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
+    expect([states(ana), states(bea), chainOn(bea).state, readSpecWorkspace(bea.disk.projectHome, 1)?.left, bea.cut, ana.cut]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved'], 'held', undefined, [], ['ana-builds-1']])
+    expect([1, 2].map(spec => bea.env.ownership!.builds({ spec }))).toEqual([true, true])
+  })
+  it('the same with one that nobody had begun, and whose turn the other computer gave back', async () => {
+    await ana.launch(); await both()
+    server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { chain: 'K1' }))).toBe('cloud-offline')
+    const { id } = bea.on.cloud.view().projects[0]!
+    server.offline = true; await bea.on.cloud.leave(id); server.offline = false; await settle(ana.on)
+    expect(await bea.start(1)).toBe('ok')
+    await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
+    expect([states(ana), states(bea), chainOn(bea).state, bea.cut, bea.env.ownership!.builds({ spec: 1 }), bea.env.ownership!.builds({ chain: 'K1' })]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved'], 'held', [], true, true])
+  })
+  it('the same with a Spec that is in no chain', async () => {
+    await ana.start(3); await both()
+    server.failNext('after', { path: /takeover/ })
+    expect(await code(bea.on.cloud.takeOver('shop', { spec: 3 }))).toBe('cloud-offline')
+    const { id } = bea.on.cloud.view().projects[0]!
+    server.offline = true; await bea.on.cloud.leave(id); server.offline = false
+    expect(await bea.start(3)).toBe('ok')
+    await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
+    expect([states(ana), states(bea), readSpecWorkspace(bea.disk.projectHome, 3)?.left, bea.env.ownership!.builds({ spec: 3 }), bea.cut, ana.cut]).toEqual([['saved', 'saved', 'building'], ['saved', 'saved', 'building'], undefined, true, [], ['ana-alone-3']])
+  })
+  it.each(['leaves it', 'is told that it was removed', 'is told that its profile was deleted', 'signs in with another account'])('does not start by itself the next Spec of a chain that another one builds, when this computer %s', async how => {
+    await ana.launch(); await ana.pass(); deliver(ana, 1); merge(ana, 1); await both()
+    const { id, profileId } = bea.on.cloud.view().projects[0]!
+    if (how === 'leaves it') await bea.on.cloud.leave(id)
+    else if (how.includes('account')) { await bea.on.cloud.signOut(true); server.invited.add('eva'); await bea.on.signIn('eva') }
+    else { await (how.includes('profile') ? ana.on.cloud.deleteProfile(profileId) : ana.on.cloud.remove(id)); await bea.on.cloud.sync() }
+    expect([await bea.pass(), states(bea), chainOn(bea).state, chainOn(bea).heldReason]).toEqual([[], ['closed', 'saved', 'saved'], 'held', expect.stringMatching(/^(ana was building it|It was not being built here) when this project went on only on this computer\./)])
+    // Where it was being built it goes on, and here when the person says so.
+    expect([await ana.pass(), chainOn(ana).state, await bea.launch(), await bea.pass()]).toEqual([[2], 'running', 'ok', [2]])
+  })
+  it('goes on with the chain that this computer was building', async () => {
+    await ana.launch(); await ana.pass(); deliver(ana, 1); merge(ana, 1); await both()
+    await ana.on.cloud.leave(ana.on.cloud.view().projects[0]!.id)
+    expect([chainOn(ana).state, await ana.pass()]).toEqual(['running', [2]])
+  })
+})

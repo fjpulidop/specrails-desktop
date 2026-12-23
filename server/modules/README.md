@@ -8,7 +8,8 @@ initializing unrelated adapters through a catch-all barrel.
 Modules: [accounting](accounting/README.md), [agent-instructions](agent-instructions/README.md),
 [agent-policy](agent-policy/README.md), [agent-runtime](agent-runtime/README.md),
 [agent-sessions](agent-sessions/README.md), [agents](agents/README.md), [audit](audit/README.md),
-[browser](browser/README.md), [code](code/README.md), [continuity](continuity/README.md),
+[browser](browser/README.md), [cloud-profiles](cloud-profiles/README.md), [code](code/README.md),
+[continuity](continuity/README.md),
 [delivery](delivery/README.md), [diagnostics](diagnostics/README.md), [disclosure](disclosure/README.md),
 [events-journal](events-journal/README.md), [execution](execution/README.md),
 [execution-slots](execution-slots/README.md), [harness](harness/README.md), [inbox](inbox/README.md),
@@ -21,7 +22,7 @@ Modules: [accounting](accounting/README.md), [agent-instructions](agent-instruct
 
 Use pure domain/application cores where policy changes independently of effects
 (for example project settings, spending caps in `execution/domain`, cost attribution
-in `accounting/domain`, agent policy, provider quota, continuity). The
+in `accounting/domain`, agent policy, provider quota, continuity, the merge of cloud profiles). The
 [architecture test](architecture.test.ts) has fixed core allowlists independent of
 manifest generation: every domain/application/port file needs an explicit rule. It
 also keeps missions free of delivery imports and the delivery modules acyclic.

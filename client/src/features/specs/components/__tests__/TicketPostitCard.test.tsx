@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import { DndContext } from '@dnd-kit/core'
 import { SortableContext } from '@dnd-kit/sortable'
+import { setActiveProjectId } from '../../../../lib/api'
+import { cloudView } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { TicketPostitCard } from '../TicketPostitCard'
 import type { LocalTicket } from '../../../../types'
 
@@ -107,6 +110,23 @@ describe('TicketPostitCard', () => {
     )
     fireEvent.click(screen.getByText('Add dark mode toggle'))
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('is not dragged and has no delete button while another computer builds it', () => {
+    setActiveProjectId('p1')
+    cloudStore.apply(cloudView({ builds: [{ projectId: 'p1', item: { spec: 42 }, computer: { id: 'office', name: 'Office', here: false, lastSeenAt: null } }] }))
+    try {
+      const { rerender } = render(wrap(<TicketPostitCard ticket={makeTicket()} onClick={() => {}} onDelete={vi.fn()} />))
+      const card = document.querySelector('[data-ticket-id="42"]')!
+      expect(card).toHaveTextContent('Being built on Office')
+      expect(card).toHaveAttribute('aria-disabled', 'true')
+      rerender(wrap(<TicketPostitCard ticket={makeTicket()} onClick={() => {}} onDelete={vi.fn()} jiggleMode />))
+      expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
+      act(() => cloudStore.reset())
+      expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument()
+      rerender(wrap(<TicketPostitCard ticket={makeTicket()} onClick={() => {}} onDelete={vi.fn()} />))
+      expect(card).toHaveAttribute('aria-disabled', 'false')
+    } finally { act(() => cloudStore.reset()); setActiveProjectId(null) }
   })
 
   it('renders a Raw badge for a free-prompt ticket', () => {

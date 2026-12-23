@@ -7,7 +7,8 @@ import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/en
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { neutralize, untrusted } from '../core/untrusted'
-import { projectAmendment, projectChain, projectDelivery, projectStopped, type Projected } from '../core/decision-sources'
+import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectStopped, type Projected } from '../core/decision-sources'
+import { cloudOf, type Elsewhere } from '../core/cloud'
 import type { DecisionState, DecisionStateInput, OfferCall, OfferDraft } from '../core/decision-state'
 import { choicesFromState, freeTextOf, oneClick, type ChoicePoint } from '../core/choices'
 import { apiCall } from '../../tools/types'
@@ -81,11 +82,15 @@ function missionProjection(missionRef: Ref): Projected {
 
 export const inboxRefOf = (item: InboxItem): Ref => formatRef('inbox', item.id)
 
-/** The decision-state input of one item: its status, why it waits and the domain's offers. */
-export function inboxStateInput(item: InboxItem, slug: string, translate: (key: string, params?: Record<string, string | number | null | undefined>) => string): DecisionStateInput {
+/**
+ * The decision-state input of one item: its status, why it waits and the domain's offers. What another
+ * computer has (`there`) is decided there: here it can only be taken over.
+ */
+export function inboxStateInput(item: InboxItem, slug: string, translate: (key: string, params?: Record<string, string | number | null | undefined>) => string, there: Elsewhere | null = null): DecisionStateInput {
   const subject = subjectRefOf(item, slug)
   let projected: Projected
-  if (item.kind === 'stopped' && item.stop && subject) projected = projectStopped(subject, item.stop, item.at)
+  if (there && subject) projected = projectElsewhere(subject, 'needs_you', there, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null)
+  else if (item.kind === 'stopped' && item.stop && subject) projected = projectStopped(subject, item.stop, item.at)
   else if (item.kind === 'amendment' && item.amendment && subject) projected = projectAmendment(subject, item.amendment, item.at)
   else if (item.kind === 'delivery' && item.delivery && subject) projected = projectDelivery(subject, item.delivery.waits, item.at)
   else if (item.kind === 'chain' && item.chain) projected = projectChain(slug, item.chain, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null, item.at)
@@ -113,12 +118,20 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
       ],
     }
   } else projected = { status: 'waiting', offers: [] }
-  return { status: projected.status, hold: projected.hold ?? null, offers: projected.offers, recommended: projected.recommended ?? null, versionFacts: { id: item.id, v: item.version } }
+  return { status: projected.status, hold: projected.hold ?? null, offers: projected.offers, recommended: projected.recommended ?? null, versionFacts: { id: item.id, v: item.version, ...(there ? { e: there.id } : {}) } }
 }
 
-export function inboxItemState(ctx: V2CallContext, item: InboxItem, slug: string): DecisionState {
-  return ctx.v2.state(inboxStateInput(item, slug, ctx.v2.t))
+export function inboxItemState(ctx: V2CallContext, item: InboxItem, slug: string, there: Elsewhere | null = null): DecisionState {
+  return ctx.v2.state(inboxStateInput(item, slug, ctx.v2.t, there))
 }
+
+/** The computer that has what each item is about, when it is not this one. */
+export async function inboxElsewhere(ctx: V2CallContext, items: readonly InboxItem[]): Promise<(item: InboxItem) => Elsewhere | null> {
+  const cloud = await cloudOf(ctx)
+  const projects = new Map(await Promise.all([...new Set(items.map((item) => item.projectId))].map(async (id) => [id, await cloud.project(id)] as const)))
+  return (item) => item.kind === 'chain' ? projects.get(item.projectId)?.chain(item.subjectId) ?? null : item.specId !== undefined ? projects.get(item.projectId)?.spec(item.specId) ?? null : null
+}
+const itemState = async (ctx: V2CallContext, item: InboxItem, slug: string): Promise<DecisionState> => inboxItemState(ctx, item, slug, (await inboxElsewhere(ctx, [item]))(item))
 
 // ── Presentation ────────────────────────────────────────────────────────────
 
@@ -132,9 +145,9 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     project: slug,
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
-    // A stopped Spec says the rule; a chain or a limit says why it waits.
+    // A stopped Spec says the rule; a chain, a limit or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.kind === 'chain' || item.kind === 'limit') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),
@@ -228,7 +241,7 @@ function dispatchOffer(ctx: V2CallContext, call: OfferCall): Promise<V2Envelope>
 /** The item as a decision point (`act` without offerId): its one-click offers, recommended first. */
 async function itemPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
   const { item, slug } = await resolveItem(ctx, args)
-  const state = inboxItemState(ctx, item, slug)
+  const state = await itemState(ctx, item, slug)
   const question = `${neutralize(item.title)}${state.hold ? ` — ${state.hold.reason}` : ''}`
   return { question: oneLine(question, 300), choices: choicesFromState(state, (offer) => oneClick(offer)), other: freeTextOf(state, ctx.v2.t) }
 }
@@ -269,10 +282,10 @@ export const inboxTool = defineTool({
         const all = (options.includeDismissed === true ? [...visible, ...hidden] : visible).sort(compareUrgency)
         const page = pageOf(all, { cursor: args.cursor, limit: args.limit, key: filterKey({ p: projects ? [...project!].sort() : null, k: kinds, d: options.includeDismissed === true }), defaultLimit: ctx.v2.view === 'detail' ? 25 : 8 })
         const scope = itemScope(ctx)
-        const detail = ctx.v2.view === 'detail'
+        const detail = ctx.v2.view === 'detail', elsewhere = await inboxElsewhere(ctx, page.items)
         const items = page.items.map((item) => {
           const slug = scope.slugOf(item.projectId)
-          const state = inboxItemState(ctx, item, slug)
+          const state = inboxItemState(ctx, item, slug, elsewhere(item))
           const shaped = detail ? detailItem(item, slug, state) : leanItem(item, slug, state)
           const dismissed = (item as InboxItem & { dismissed?: unknown }).dismissed
           return dismissed ? { ...shaped, dismissed } : shaped
@@ -297,7 +310,7 @@ export const inboxTool = defineTool({
       doc: 'ref: inbox:<id>, or the Spec or chain it is about. Full state: why it waits (the rule that stopped a Spec, the amendment asked, what a delivery waits for, why a chain is held) and every offer.',
       handler: async (ctx, args) => {
         const { item, slug } = await resolveItem(ctx, args)
-        const state = inboxItemState(ctx, item, slug)
+        const state = await itemState(ctx, item, slug)
         const { state: _state, ...data } = detailItem(item, slug, state)
         const subject = subjectRefOf(item, slug)
         const reason = state.hold?.reason ?? item.detail ?? ''
@@ -305,7 +318,7 @@ export const inboxTool = defineTool({
           summary: ctx.v2.t('inbox.summary.open', { kind: ctx.v2.t(`inbox.kind.${item.kind}`), project: item.projectName, title: item.title, reason }).trim(),
           state,
           refs: { item: inboxRefOf(item), project: formatRef('project', slug), ...(subject ? { subject } : {}), ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}) },
-          untrusted: untrusted('/data/title', '/data/detail', '/data/stop/reason', '/data/amendment', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary'),
+          untrusted: untrusted('/data/title', '/data/detail', '/data/stop/reason', '/data/amendment', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary', ...(state.hold?.kind === 'elsewhere' ? ['/state/offers/*/effect'] : [])),
         })
       },
     },
@@ -336,7 +349,7 @@ export const inboxTool = defineTool({
         const { item, slug } = await resolveItem(ctx, args)
         // Done is about the state the person saw: a newer one stays in front of them (as `act`, options.version is state.version).
         if (typeof options.version === 'string') {
-          const state = inboxItemState(ctx, item, slug)
+          const state = await itemState(ctx, item, slug)
           if (options.version !== state.version) throw new V2ToolError('stale', ctx.v2.t('inbox.error.stale'), { state })
         }
         const dismissed = dismissInboxItem(ctx.desktopDb, { itemId: item.id, version: item.version })
@@ -352,7 +365,7 @@ export const inboxTool = defineTool({
       choose: { fields: ['offerId'], point: (ctx, args) => itemPoint(ctx, args) },
       handler: async (ctx, args) => {
         const { item, slug } = await resolveItem(ctx, args)
-        const state = inboxItemState(ctx, item, slug)
+        const state = await itemState(ctx, item, slug)
         const options = optionsOf(args)
         if (typeof options.version === 'string' && options.version !== state.version) throw new V2ToolError('stale', ctx.v2.t('inbox.error.stale'), { state })
         const offer = state.offers.find((candidate) => candidate.id === args.offerId)

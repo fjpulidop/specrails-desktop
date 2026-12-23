@@ -1,0 +1,92 @@
+// What the server says of the cloud (`server/modules/cloud-profiles/domain/contract.ts`,
+// the source of these shapes): `GET /api/cloud` and the `desktop.cloud` message carry a
+// whole `CloudView` each time.
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'preferences'
+/** What one computer builds as a whole: a Spec by itself, or a chain with every Spec in it. */
+export type Buildable = { spec: number } | { chain: string }
+
+/** `detail`: what it is about, its project first ("Shop #12", "Shop: …"), or only the server's words. */
+export interface SyncProblem { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number'; detail?: string }
+export interface ProfileView {
+  id: string
+  /** Null while this computer cannot open it. */
+  name: string | null
+  sync: {
+    state: 'synced' | 'syncing' | 'offline' | 'attention'
+    at: string | null
+    /** Changes made here that are not in the cloud yet. */
+    pending: number
+    problem?: SyncProblem
+  }
+}
+export interface CloudProjectView {
+  /** The same on every computer. */
+  id: string
+  profileId: string
+  name: string
+  /** The project of this computer it is; null: not opened here yet. */
+  projectId: string | null
+  /** What to clone, when its main repository has a remote. */
+  remote: string | null
+}
+export interface ConflictView {
+  id: string
+  /** The project of this computer, whether it is still in the cloud or not. */
+  projectId: string | null
+  about: { kind: DocumentKind; key?: string; title?: string }
+  /** Where in it: `['record', 'criteria', 'C3', 'text']`. Empty: the whole of it. */
+  path: string[]
+  /** What is in use now. */
+  kept: Json
+  /** What gave way. */
+  other: Json
+  /** The state of a Spec or a chain gave way with everything that goes with it (its pull request, why it stopped): all of it. */
+  together?: { [key: string]: Json }
+  /** Which side stayed: what this computer had, or what came from another. */
+  inForce: 'here' | 'cloud'
+  /** False: `other` can only be read and copied. */
+  canChoose: boolean
+  at: string
+}
+export interface BuildView { projectId: string; item: Buildable; computer: { id: string; name: string; here: boolean; lastSeenAt: string | null } }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
+/** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
+export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
+/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. */
+export type CloudNotice = { at: string; projectId: string } & (
+  | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
+  | { code: 'taken'; item: Buildable; computer: string; kept?: number }
+  | { code: 'removed'; computer: string }
+  | { code: 'settings'; kind: DocumentKind; names: string[] }
+  | { code: 'not_cloned'; names: string[] }
+  | { code: 'unchained'; spec: number; chain: string }
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
+
+export interface CloudView {
+  /** False: switched off, and nothing of it is shown. */
+  enabled: boolean
+  /** `waiting`: signed in, and another computer (or the recovery code) has to let this one in. */
+  session: 'out' | 'waiting' | 'in'
+  account: { name: string } | null
+  signInError?: 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_computers' | 'failed' | 'signed_out'
+  computers: ComputerView[]
+  /** Only the ones worth telling. */
+  untrusted: UntrustedView[]
+  approvers: Array<{ id: string; name: string; letters: string; confirmed: boolean }>
+  recovery: { exists: boolean }
+  profiles: ProfileView[]
+  /** `local`, `all` or the id of a profile. */
+  active: string
+  /** The projects in a profile. One that is not listed is only on this computer. */
+  projects: CloudProjectView[]
+  builds: BuildView[]
+  conflicts: ConflictView[]
+  recent: CloudNotice[]
+}
+
+export type CloudErrorCode =
+  | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'refused'
+  | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles'
+  | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose'

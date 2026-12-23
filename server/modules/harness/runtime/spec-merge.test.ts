@@ -6,11 +6,13 @@ import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordErr
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
+import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { createChain, launchChainByPerson } from './chain-service'
 import { presentIntent } from './intent-service'
 import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
 import { readRailState } from './rail-supervisor'
+import { writeSpecWorkspace } from './spec-workspace'
 
 let root: string, env: BuildEnv
 const PR = (n: number) => `https://github.com/acme/app/pull/${n}`
@@ -219,5 +221,60 @@ describe('asking the agent to put a delivery right', () => {
     expect(await resolveChain(env, 'p1', 'K1', ports)).toMatchObject({ resolving: { reason: 'behind', spec: second } })
     expect(said.map(item => item.conversationId)).toEqual(['conv-second'])
     expect(said[0]!.text).toContain('bring your pull request')
+  })
+})
+
+describe('in a project the person\'s computers share', () => {
+  let ownership: FakeOwnership
+  beforeEach(() => { ownership = new FakeOwnership() })
+
+  it('merges only what is still this computer\'s, asked right before', async () => {
+    const id = spec('Mine'), { ports, asked } = github({ [PR(1)]: 'ready' })
+    deliver(id, PR(1))
+    env.ownership = ownership
+    ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    expect(asked).toEqual([])
+    // It can still be looked at.
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready' })
+    ownership.away.clear(); ownership.onConfirm = () => {}; ownership.asked = []
+    expect((await mergeSpec(env, id, ports)).merged).toEqual([PR(1)])
+    expect(ownership.asked[0]).toBe(`confirm #${id}`)
+  })
+
+  it('merges nothing more once another computer takes it, and says what went in', async () => {
+    const id = spec('Mine'), { ports, asked } = github({ [PR(1)]: 'ready', [PR(2)]: 'ready' })
+    deliver(id, PR(1), PR(2))
+    env.ownership = ownership
+    const merge = ports.merge
+    ports.merge = async (url, head) => { ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }; return merge(url, head) }
+    expect(await mergeSpec(env, id, ports)).toMatchObject({ merged: [PR(1)], changes: [], refused: { url: PR(2), reason: 'failed', detail: expect.stringContaining('MacBook') } })
+    expect(asked).toEqual([`${PR(1)}@${HEAD(1)}`])
+  })
+
+  it('offers no agent of this computer for a delivery another one built: it has neither the checkout nor the conversation', async () => {
+    const id = spec('Theirs'), { ports } = github({ [PR(1)]: 'conflict' })
+    deliver(id, PR(1)); changeSpec(env, id, record => ({ ...record, conversationId: 'conv-on-the-other' }))
+    env.ownership = ownership
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason: 'conflict' })
+    expect((await specMergeView(env, id, ports)).resolver).toBeUndefined()
+  })
+
+  it('merges a chain as one, and asks nobody here to put right what another computer has', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second] })
+    launchChainByPerson(env, 'K1')
+    for (const id of [first, second]) { deliver(id, PR(7)); finishRail(id); changeSpec(env, id, record => ({ ...record, conversationId: `conv-${id}` })); writeSpecWorkspace(env.projectHome, id, { createdAt: 'then', repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'feat/m' }] }) }
+    env.ownership = ownership
+    const said: string[] = [], ports: ResolvePorts = { ...github({ [PR(7)]: 'conflict' }).ports, say: conversationId => { said.push(conversationId) } }
+    ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])
+    expect((await chainMergeView(env, 'K1', ports)).resolver).toBeUndefined()
+    await expect(resolveChain(env, 'p1', 'K1', ports)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    ownership.away.clear()
+    expect(await resolveChain(env, 'p1', 'K1', ports)).toMatchObject({ resolving: { spec: second } })
+    expect(said).toEqual([`conv-${second}`])
+    expect(ownership.asked).toEqual(['confirm K1'])
+    await mergeChain(env, 'K1', github({ [PR(7)]: 'ready' }).ports)
+    expect(ownership.asked).toEqual(['confirm K1', 'confirm K1'])
   })
 })

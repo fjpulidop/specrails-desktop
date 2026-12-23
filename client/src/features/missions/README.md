@@ -48,6 +48,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [analytics](../analytics/README.md)
 - [background](../background/README.md)
 - [browser](../browser/README.md)
+- [cloud-profiles](../cloud-profiles/README.md)
 - [code](../code/README.md)
 - [projects](../projects/README.md)
 - [provider-quota](../provider-quota/README.md)

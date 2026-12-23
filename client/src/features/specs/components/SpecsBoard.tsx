@@ -72,6 +72,7 @@ import type { SpecSortMode, SpecSortDir } from '../types/spec-sort'
 import { useRegisterPaletteSurface, type PaletteStatusOption } from '../../../lib/palette-bridge'
 import { startProjectMission } from '../../missions/lib/workspace-mission'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import type { LocalTicket } from '../../../types'
 import { HelpHint } from '../../../components/HelpHint'
 
@@ -1054,7 +1055,9 @@ function MaybeContextMenu({
   onTicketPriorityChange,
   children,
 }: MaybeContextMenuProps) {
-  if (!onTicketDelete || !onTicketStatusChange || !onTicketPriorityChange) {
+  // One that another computer builds is only read here: its card opens, and there is nothing to change.
+  const elsewhere = useSpecBuiltElsewhere(getActiveProjectId(), ticket.id)
+  if (elsewhere || !onTicketDelete || !onTicketStatusChange || !onTicketPriorityChange) {
     return <>{children}</>
   }
   return (

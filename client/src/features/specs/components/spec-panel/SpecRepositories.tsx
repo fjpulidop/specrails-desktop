@@ -23,12 +23,12 @@ export function useBuildableRepositories(projectId: string): ProjectRepository[]
   return useMemo(() => projectRepositories(project).filter((repository) => repository.kind === 'git'), [project])
 }
 
-export function SpecRepositories({ projectId, record, onChanged }: { projectId: string; record: SpecRecord; onChanged?: () => void }) {
+export function SpecRepositories({ projectId, record, readOnly = false, onChanged }: { projectId: string; record: SpecRecord; readOnly?: boolean; onChanged?: () => void }) {
   const { t } = useTranslation('specPanel')
   const repositories = useBuildableRepositories(projectId)
   const { busy, run } = useSpecAction(onChanged)
   const named = record.repositoryIds ?? []
-  const editable = record.state === 'intent' || record.state === 'saved'
+  const editable = !readOnly && (record.state === 'intent' || record.state === 'saved')
   if (repositories.length <= 1 || (!editable && !named.length)) return null
   const nameOf = (id: string): string => repositories.find((repository) => repository.id === id)?.name ?? id
   const choose = (next: string[]): void => { void run('repositories', () => specApi.repositories(projectId, record.id, next)) }

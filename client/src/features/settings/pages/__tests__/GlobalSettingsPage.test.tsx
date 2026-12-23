@@ -1,8 +1,9 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '../../../../test-utils'
+import { act, render, screen, waitFor, fireEvent, within } from '../../../../test-utils'
 import userEvent from '@testing-library/user-event'
 import GlobalSettingsPage from '../GlobalSettingsPage'
+import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
 import { OPEN_BUDGET_PANEL_EVENT } from '../../../../lib/app-settings-events'
 import { attentionPrefsStore } from '../../../../lib/attention/attention-prefs-store'
 
@@ -380,6 +381,46 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
     } finally { window.removeEventListener(OPEN_BUDGET_PANEL_EVENT, opened) }
     // Nothing on this pane writes the daily limit any more.
     expect(requests.some((r) => r.method === 'PATCH')).toBe(false)
+  })
+
+  it('reads again the panes whose settings arrived from another computer, but never over one the person is using', async () => {
+    const server = { allowSubagents: true, sessionRenewal: { atPercent: 50 }, language: 'en', budget: null as number | null, fontSize: 12, connector: true }
+    const fetched = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => String(url).endsWith('/api/budget') ? { desktopDailyBudgetUsd: server.budget }
+        : String(url).endsWith('/api/terminal-settings') ? { ...defaultTerminalSettings, fontSize: server.fontSize }
+        : String(url).endsWith('/api/code-explorer-settings') ? { language: server.language, monthlyBudgetUsd: 5 }
+        : String(url).endsWith('/api/mission-connectors') ? { detectedAt: '', claudeAccountListStale: false, measuring: false, providers: [{ provider: 'claude', detected: true, connectors: [{ name: 'kb', kind: 'mcp-server', enabled: server.connector }] }] }
+        : String(url).endsWith('/api/webhooks') ? { webhooks: [] }
+        : { ...desktopSettings, allowSubagents: server.allowSubagents, sessionRenewal: server.sessionRenewal },
+    }))
+    global.fetch = fetched as unknown as typeof fetch
+    const handlers = new Map<string, (message: unknown) => void>()
+    const connection = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
+    const changed = (keys: string[]) => act(async () => { for (const fn of [...handlers.values()]) fn({ type: 'desktop.settings_changed', keys }) })
+    render(<SharedWebSocketContext.Provider value={connection}><GlobalSettingsPage open onClose={vi.fn()} initialSection="advanced" /></SharedWebSocketContext.Provider>)
+    const percent = () => screen.getByTestId('session-renewal-percent') as HTMLInputElement
+    await waitFor(() => expect(percent().value).toBe('50'))
+    const subagents = () => within(screen.getByTestId('subagents-settings-global')).getAllByRole('switch', { hidden: true })[0]
+    await waitFor(() => expect(subagents()).toBeChecked())
+
+    fetched.mockClear()
+    await changed(['ui_theme'])
+    expect(fetched).not.toHaveBeenCalled()
+    Object.assign(server, { allowSubagents: false, sessionRenewal: { atPercent: 70 }, language: 'es', budget: 25, fontSize: 18, connector: false })
+    await changed(['agent_allow_subagents', 'session_renewal', 'summary_language', 'desktop_daily_budget_usd', 'terminal.fontSize', 'mission_connectors'])
+    await waitFor(() => expect(percent().value).toBe('70'))
+    await waitFor(() => expect(subagents()).not.toBeChecked())
+    expect(screen.getByTestId('settings-daily-budget-summary')).toHaveTextContent('$25.00')
+    expect(screen.getByRole('combobox', { name: 'Summary language', hidden: true })).toHaveTextContent('Español')
+    expect(screen.getByDisplayValue('18')).toBeInTheDocument()
+    expect(within(screen.getByTestId('mission-connector-claude-kb')).getByRole('switch', { hidden: true })).not.toBeChecked()
+
+    fireEvent.focus(percent())
+    fireEvent.change(percent(), { target: { value: '8' } })
+    server.sessionRenewal = { atPercent: 90 }
+    await changed(['session_renewal'])
+    expect(percent().value).toBe('8')
   })
 
   it('says there is no daily limit when none is set', async () => {

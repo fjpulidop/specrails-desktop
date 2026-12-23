@@ -64,6 +64,10 @@ async function settleAll(env: SpecRecordsEnv, id: number, deps: ReaderDeps, begu
       if (!rewrote) { write((record, at) => saveAutoChecked(record, at, env.repositories?.())); return }
     }
   } catch (error) {
+    // Another computer took it meanwhile: what it says is that one's to write.
+    if (env.ownership?.elsewhere({ spec: id })) return
+    // Or this number is now another Spec's, and this one goes on under the next.
+    if (loadSpec(env, id).record.createdAt !== begun.createdAt) return
     if (run.controller.signal.aborted) end('stopped', run.why)
     else if (error instanceof ChangedMeanwhile) end('stopped', 'edited')
     else if (error instanceof SpecRecordError) end('needs-you', 'marks', [error.message, ...(error.details ?? [])].join(' '))

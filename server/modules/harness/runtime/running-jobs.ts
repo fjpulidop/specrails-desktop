@@ -5,7 +5,7 @@
  * running and asks again. The same for every provider, whatever limit its tool
  * calls have.
  */
-interface RunningJob<T> { key: string; startedAt: number; lastLine: string; promise: Promise<T> }
+interface RunningJob<T> { key: string; startedAt: number; lastLine: string; promise: Promise<T>; controller: AbortController }
 type JobAnswer<T> = { running: false; value: T } | { running: true; elapsedMs: number; lastLine: string }
 
 const jobs = new Map<string, RunningJob<unknown>>()
@@ -14,13 +14,20 @@ export const DEFAULT_WAIT_MS = 45_000
 const MAX_WAIT_MS = 280_000
 
 export function runningJob(key: string): RunningJob<unknown> | undefined { return jobs.get(key) }
+/** What the keys of the work on a Spec, or on a chain as a whole, start with. */
+export const specJobs = (projectId: string, id: number): string => `${projectId}:${id}:`
+export const chainJobs = (projectId: string, chainId: string): string => `${projectId}:chain:${chainId}:`
+/** Cuts the work whose key starts with `prefix`: whoever waits for it gets `reason`. */
+export function cancelJobs(prefix: string, reason: Error): void {
+  for (const job of jobs.values()) if (job.key.startsWith(prefix)) job.controller.abort(reason)
+}
 
 /** Starts `work` under `key` unless it is already running, and waits up to `waitMs` for it. */
-export async function startOrJoin<T>(key: string, work: (job: { progress: (line: string) => void }) => Promise<T>, waitMs: number = DEFAULT_WAIT_MS): Promise<JobAnswer<T>> {
+export async function startOrJoin<T>(key: string, work: (job: { progress: (line: string) => void; signal: AbortSignal }) => Promise<T>, waitMs: number = DEFAULT_WAIT_MS): Promise<JobAnswer<T>> {
   let job = jobs.get(key) as RunningJob<T> | undefined
   if (!job) {
-    const created: RunningJob<T> = { key, startedAt: Date.now(), lastLine: '', promise: undefined as unknown as Promise<T> }
-    created.promise = Promise.resolve().then(() => work({ progress: line => { created.lastLine = line.slice(0, 300) } })).finally(() => { if (jobs.get(key) === created) jobs.delete(key) })
+    const created: RunningJob<T> = { key, startedAt: Date.now(), lastLine: '', promise: undefined as unknown as Promise<T>, controller: new AbortController() }
+    created.promise = Promise.resolve().then(() => work({ progress: line => { created.lastLine = line.slice(0, 300) }, signal: created.controller.signal })).finally(() => { if (jobs.get(key) === created) jobs.delete(key) })
     // Whoever is not waiting when it fails must not turn it into an unhandled rejection.
     created.promise.catch(() => undefined)
     jobs.set(key, created as RunningJob<unknown>)

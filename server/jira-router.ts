@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express'
 import type { ProjectContext } from './project-registry'
 import { getConnectionPublic } from './jira/jira-db'
 import { isJiraEnabled } from './feature-flags'
+import { refusedElsewhere } from './project-router-tickets-shared'
 import type { OutboxState, SpecLogicalState } from './jira/types'
 
 // req.projectCtx is declared in project-router / rails-router.
@@ -239,6 +240,7 @@ export function createJiraRouter(): Router {
       res.status(400).json({ error: 'Invalid spec id' })
       return
     }
+    if (refusedElsewhere(c.project.id, String(localId), res)) return
     const status = req.body?.status
     if (!isNonEmptyString(status)) {
       res.status(400).json({ error: 'status is required' })
@@ -262,6 +264,7 @@ export function createJiraRouter(): Router {
       res.status(400).json({ error: 'Invalid spec id' })
       return
     }
+    if (refusedElsewhere(c.project.id, String(localId), res)) return
     const comment = isNonEmptyString(req.body?.comment) ? req.body.comment : null
     const result = c.jiraSyncManager.discardSpec(localId, comment)
     if (!result.ok) {

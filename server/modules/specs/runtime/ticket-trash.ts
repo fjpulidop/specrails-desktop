@@ -46,7 +46,8 @@ export function trashPathFor(storePath: string): string {
   return path.join(dir, `${base}.trash.json`)
 }
 
-function readTrash(trashPath: string): TrashFile {
+/** The trash as it is on disk, without waiting for whoever is writing it. */
+export function readTrash(trashPath: string): TrashFile {
   let raw: string
   try {
     raw = fs.readFileSync(trashPath, 'utf-8')
@@ -73,7 +74,8 @@ function writeTrash(trashPath: string, data: TrashFile): void {
   fs.renameSync(tmp, trashPath)
 }
 
-function withTrash<T>(storePath: string, fn: (trash: TrashFile) => T): T {
+/** Changes the trash, one at a time. */
+export function withTrash<T>(storePath: string, fn: (trash: TrashFile) => T): T {
   const trashPath = trashPathFor(storePath)
   acquireFileLock(trashPath)
   try {

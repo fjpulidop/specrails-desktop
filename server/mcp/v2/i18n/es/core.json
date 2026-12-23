@@ -75,6 +75,8 @@
   "confirm.ask": "{{effect}} ¿Adelante?",
   "confirm.ask_field": "Sí, adelante",
   "confirm.dry_run_dialog": "Este cliente muestra a la persona un diálogo de confirmación: haz la llamada sin dryRun y lo confirmará ahí.",
+  "confirm.own_yes": "Esto solo se hace si la persona lo acepta ella misma en un diálogo de este cliente, y no lo ha hecho: dijo que no o lo cerró, o este cliente no enseña diálogos. No se ha hecho nada, y un sí en el chat no basta. Puede hacerlo ella en Specrails: {{where}}. No repitas la llamada si no te lo pide.",
+  "confirm.own_stale": "Lo que la persona aceptó cambió mientras el diálogo estaba abierto, así que no se ha hecho nada. Repite la misma llamada: se le pregunta por lo que hay ahora.",
   "choice.chain.launch": "Sus Specs se construyen una tras otra en una rama (trabajo de IA).",
   "choose.ask": "{{question}} Elige una (la primera es la recomendada) o escribe la tuya.",
   "choose.field": "Tu elección",
@@ -127,5 +129,17 @@
   "hold.stopped_why.prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala.",
   "hold.chain.pr_closed": "Su pull request se cerró sin fusionar: relanza la cadena para construir sus Specs de nuevo en otra, o descártala.",
   "offer.chain.discard": "Descartar la cadena",
-  "choice.chain.discard": "Sus Specs abiertas se descartan y la cadena desaparece; el trabajo queda en su rama."
+  "choice.chain.discard": "Sus Specs abiertas se descartan y la cadena desaparece; el trabajo queda en su rama.",
+  "hold.elsewhere": "La está construyendo {{computer}}, otro ordenador de la persona: aquí solo se puede leer.",
+  "hold.elsewhere.chain": "{{computer}}, otro ordenador de la persona, está construyendo toda la cadena {{chain}}: aquí solo se puede leer.",
+  "offer.spec.take_over": "Seguir en este ordenador",
+  "choice.spec.take_over": "{{computer}} deja de construirla; lo que no hubiera publicado se queda allí.",
+  "offer.chain.take_over": "Seguir aquí la cadena",
+  "choice.chain.take_over": "{{computer}} deja toda la cadena; lo que no hubiera publicado se queda allí.",
+  "refused.another_computer": "otro ordenador",
+  "refused.built_elsewhere": "{{computer}} la está construyendo, y solo lo hace un ordenador de la persona a la vez: aquí solo se puede leer. La persona puede ir allí, o seguirla aquí, y entonces ese ordenador se detiene.",
+  "refused.cloud_offline": "No hay conexión con la nube. Este proyecto está en un perfil de la nube, y para empezar o entregar hace falta, para que dos ordenadores nunca construyan lo mismo. Lo demás sigue; inténtalo cuando haya conexión y no busques un rodeo.",
+  "refused.cloud_not_ready": "Este proyecto está en un perfil de la nube que aún no está al día en este ordenador, así que no se empieza ni se entrega nada hasta que lo esté. Ponlo al día; si falta algo, esa respuesta dice qué.",
+  "refused.renumbered": "Otro ordenador ya había usado ese número: ahora es {{number}}. La misma llamada funciona con el nuevo.",
+  "refused.earlier_work_elsewhere": "La Spec #{{spec}}, que va antes, se construyó en otro ordenador y aún no está fusionada{{pr}}. Esta parte de su trabajo: hay que fusionarla primero."
 }

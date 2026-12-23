@@ -1,0 +1,355 @@
+/**
+ * The documents of this computer: what its files say now, and making them have what the cloud has.
+ *
+ * A failure is of one thing. A project whose files cannot be used, or a document that cannot be put in them, is noted as a
+ * trouble and waits by itself: it is neither published nor overwritten until it can be. What the files are about to lose is
+ * written down before they lose it, so stopping anywhere and doing it again gives the same result.
+ */
+import type { Buildable } from '../../specs/domain/spec-ownership'
+import { PREFERENCES_NAME, documentName, parseDocumentName, type CloudNotice, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeResult, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { chainsWithoutRepeats, mergeDocument, sameContent, takeTheirs } from '../domain/merge'
+import type { CloudKeys, ProjectFiles } from '../ports'
+import type { CloudStore, StoredDocument, StoredProject, Writes } from './store'
+
+export type OpenProject = StoredProject & { projectId: string }
+/** A document as its record brings it. */
+export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes }
+/** What is about to enter, all of it at once. */
+export interface Coming { name: string; content: Json; rev: number; changedAt: number }
+/** What a document should be in the cloud, and what is known of it there. */
+export interface Desired { name: string; content: Json; stored: StoredDocument | undefined }
+
+export interface DocumentsDeps {
+  store: CloudStore
+  keys: CloudKeys
+  files: (projectId: string) => ProjectFiles
+  preferences: { read(): JsonObject; write(content: JsonObject): void }
+  notice: (notice: CloudNotice) => void
+  computerName: (deviceId: string) => string
+  /** The computer that holds it, when it is another one. */
+  elsewhere: (profileId: string, recordId: string) => string | null
+  /** This computer has its turn, so nobody else can have changed it. */
+  isHere: (profileId: string, recordId: string) => boolean
+  now: () => Date
+}
+
+/** How many documents of a project that has just been opened enter before anything else of the app has its turn. */
+const AT_ONCE = 50
+/** A deleted document and one that never was are the same thing for whoever compares contents. */
+export const orNull = (content: Json | undefined): Json => content ?? null
+export const localOf = (item: Buildable): LocalName => 'chain' in item ? `chain/${item.chain}` : `spec/${item.spec}`
+export const itemOf = (local: LocalName): Buildable | null => { const [kind, key] = local.split('/'); return kind === 'spec' ? { spec: Number(key) } : kind === 'chain' ? { chain: key! } : null }
+export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+export const prefixOf = (cloudProjectId: string): string => `project/${cloudProjectId}/`
+/** How a person knows it: `#15`, `K1`, `settings`. */
+export const shortName = (local: LocalName): string => local.replace('spec/', '#').replace('chain/', '')
+/** What it and the files last had in common. */
+const groundOf = (stored: StoredDocument | undefined): Json | undefined => stored?.applied ? stored.content : stored?.ground
+/** When it was created says which one it is: a copy of the project that was apart for a while has the same ones. */
+const createdAt = (content: Json): unknown => { const { card, createdAt: at } = (content ?? {}) as { card?: JsonObject; createdAt?: Json }; return card ? card.created_at : at }
+/** They have the same name and are two different things. A name that was deleted stays used. */
+export const isAnother = (mine: Json, content: Json): boolean => content === null || createdAt(mine) !== createdAt(content)
+/** The same thing under two names: somebody had to give it another one. */
+const isTwin = (mine: Json, content: Json): boolean => { const called = (side: Json): unknown => { const { card, name } = (side ?? {}) as { card?: JsonObject; name?: Json }; return card ? card.title : name }; return !isAnother(mine, content) && called(mine) === called(content) }
+/** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. */
+export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
+
+export type CloudDocuments = ReturnType<typeof createDocuments>
+export function createDocuments(deps: DocumentsDeps) {
+  const { store, keys } = deps
+  const at = (): string => deps.now().toISOString()
+  /** By profile, what waits and why: by the id of a cloud project, or the name of a document. */
+  const troubles = new Map<string, Map<string, SyncProblem>>()
+  function trouble(profileId: string): Map<string, SyncProblem> { const known = troubles.get(profileId) ?? new Map<string, SyncProblem>(); troubles.set(profileId, known); return known }
+  /** What got another name since the process started: whoever was looking at the old one is told. */
+  const renamed = new Map<string, { to: LocalName; at: number }>()
+
+  const open = (profileId: string): OpenProject[] => store.projects().filter((project): project is OpenProject => project.profileId === profileId && project.projectId !== null)
+  /** The app's own preferences live in one profile only, the same for every computer. */
+  const keepsPreferences = (profileId: string): boolean => store.profiles()[0]?.id === profileId
+  const titleOf = (project: StoredProject): string => (store.document(project.profileId, documentName(project.id, 'meta'))?.content as { name?: string } | null | undefined)?.name ?? project.projectId ?? ''
+  const known = (project: StoredProject) => (local: LocalName): Json | undefined => groundOf(store.document(project.profileId, documentName(project.id, local)))
+  /** What a document is called in a problem: its project's name first. */
+  function labelOf(name: string): string { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return place ? `${project ? `${titleOf(project)} ` : ''}${shortName(place.local)}` : name }
+
+  /** The files of a project. Throws when they cannot be used now. */
+  function filesOf(project: OpenProject): ProjectFiles {
+    const source = deps.files(project.projectId), revision = source.revision(), seen = store.project(project.id)?.revision ?? 0
+    // A board that was lost or replaced by an older copy is not a board whose cards were deleted: that would delete them everywhere.
+    if (revision < seen) throw new Error('its board went back to an earlier copy')
+    if (revision > seen) store.setRevision(project.id, revision)
+    return source
+  }
+  /** Does something with the files of a project in a round, if they can be used. Undefined: they cannot, and that is noted for the rest of the round. */
+  function within<T>(project: OpenProject, work: (source: ProjectFiles) => T): T | undefined {
+    const wrong = trouble(project.profileId)
+    if (wrong.has(project.id)) return undefined
+    try { return work(filesOf(project)) } catch (error) { wrong.set(project.id, { code: 'local', detail: `${titleOf(project)}: ${messageOf(error)}` }); return undefined }
+  }
+
+  // ── What the files say ───────────────────────────────────────────────────────────────────
+
+  function readProject(project: OpenProject): Desired[] {
+    return within(project, source => {
+      const stored = new Map(store.documents(project.profileId, prefixOf(project.id)).map(document => [parseDocumentName(document.name)?.local, document]))
+      const documents = source.read(local => groundOf(stored.get(local)))
+      for (const [local, content] of documents) {
+        // Nothing in the app removes the record of a Spec: if it is gone, its folder was lost.
+        const before = groundOf(stored.get(local)) as unknown as SpecDocument | null | undefined
+        if (before?.record && !(content as unknown as SpecDocument).record) { source.write(local, before as unknown as Json); documents.set(local, before as unknown as Json) }
+      }
+      const desired = [...documents].map(([local, content]): Desired => ({ name: documentName(project.id, local), content, stored: stored.get(local) }))
+      // What the cloud and this computer had, and is no longer here, was deleted here.
+      for (const [local, document] of stored) if (local && itemOf(local) && document.applied && document.content !== null && !documents.has(local)) desired.push({ name: document.name, content: null, stored: document })
+      return desired
+    }) ?? []
+  }
+  /** Everything of a profile that this computer has. Of a project that is not open, or cannot be read, nothing. */
+  function readAll(profileId: string): Desired[] {
+    const others = [...keys.trustDocuments(), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
+    return [...others.map(document => ({ ...document, stored: store.document(profileId, document.name) })), ...open(profileId).flatMap(readProject)]
+  }
+  /** Changes when anything of a profile may have changed here. */
+  function standing(profileId: string): string {
+    const print = ({ projectId }: OpenProject): string => { try { return deps.files(projectId).fingerprint() } catch (error) { return messageOf(error) } }
+    return JSON.stringify([keys.trustDocuments(), keepsPreferences(profileId) && deps.preferences.read(), open(profileId).map(project => [project.id, print(project)])])
+  }
+
+  // ── Making them have what arrives ────────────────────────────────────────────────────────
+
+  /** By cloud project, the Specs and chains here that are under a name the cloud does not know, or no longer, or is about to use for something else. */
+  const misplaced = new Map<string, Set<LocalName>>()
+  /** By profile, the chains that went with a Spec of theirs to its new number: the same numbers in what comes are not the same Specs. */
+  const followers = new Map<string, Set<string>>()
+  /** Before all of that enters. */
+  function expect(profileId: string, coming: readonly Coming[]): void {
+    followers.set(profileId, new Set())
+    const next = new Map(coming.map(({ name, content }) => [name, content]))
+    if (coming.length) for (const project of open(profileId)) within(project, source => {
+      const isMisplaced = (local: LocalName): boolean => {
+        const name = documentName(project.id, local), record = store.recordOf(profileId, name)
+        // What enters under its name: now, or as soon as it can.
+        const content = next.has(name) ? next.get(name) : record?.rev && !record.applied ? store.document(profileId, name)?.content : undefined
+        if (content === undefined) return !record?.rev
+        const mine = source.readOne(local, () => undefined)
+        return mine !== undefined && isAnother(mine, content)
+      }
+      misplaced.set(project.id, new Set(source.names().filter(local => itemOf(local) !== null && isMisplaced(local))))
+    })
+  }
+  /** What enters has the number of something else of here. A deletion does not take it: what was there may be coming under another one. */
+  const takesAPlace = ({ name, content }: Coming): boolean => { const place = parseDocumentName(name); return content !== null && !!place && !!misplaced.get(place.cloudProjectId)?.has(place.local) }
+  /** The number or the chain id is of something else in the cloud: this computer's takes the next free one. */
+  function makeRoom(source: ProjectFiles, project: OpenProject, local: LocalName, coming: readonly Coming[]): void {
+    const [kind, key] = local.split('/') as ['spec' | 'chain', string], { profileId } = project
+    const number = (name: LocalName): number => { const [place, id] = name.split('/'); return place === kind ? Number(id!.replace(/^K/, '')) : 0 }
+    const used = [...source.names(), ...[...store.documents(profileId, `${prefixOf(project.id)}${kind}/`), ...coming].flatMap(({ name }) => { const place = parseDocumentName(name); return place?.cloudProjectId === project.id ? [place.local] : [] })]
+    const to: LocalName = `${kind}/${kind === 'chain' ? 'K' : ''}${Math.max(0, ...used.map(number)) + 1}`
+    // A chain that came from the cloud means what the cloud has under that number. When that was this one, until the server went back
+    // and somebody used the number again, it goes with it; when this one was only waiting for a number, the renaming must not take it along.
+    // Nor what has entered just before this one: whoever wrote it had the new one there (a Spec that needs another, both new).
+    const naming = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)) : [], before = store.document(profileId, documentName(project.id, local)), mine = source.readOne(local, () => undefined)
+    const wasThere = !!before && mine !== undefined && !isAnother(mine, before.content)
+    const follows = ({ name, rev, changedAt }: StoredDocument): boolean => wasThere && !coming.some(other => other.name === name && other.rev === rev && other.changedAt === changedAt)
+    for (const document of naming) if (follows(document)) followers.get(profileId)?.add(document.name)
+    const asItCame = naming.filter(document => !follows(document)).map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content))
+    if (!source.rename(local, to)) throw new Error(`${shortName(local)} could not be given another number`)
+    for (const other of asItCame) if (!sameContent(orNull(source.readOne(other.local, known(project))), other.content)) source.write(other.local, other.content)
+    noteRenamed(project, local, to)
+    misplaced.get(project.id)?.add(to)
+  }
+  function noteRenamed(project: OpenProject, from: LocalName, to: LocalName): void {
+    const { projectId } = project, when = deps.now().getTime(), [kind, key] = from.split('/') as ['spec' | 'chain', string]
+    store.moveConflicts(projectId, from, to)
+    for (const [before, after] of renamed) if (before.startsWith(`${projectId}/`) && after.to === from) renamed.set(before, { to, at: when })
+    renamed.set(`${projectId}/${from}`, { to, at: when })
+    misplaced.get(project.id)?.delete(from)
+    deps.notice({ code: 'renumbered', at: at(), projectId, kind, from: key, to: to.split('/')[1]! })
+  }
+  /** It is here under another number: another computer had to give it this one. */
+  function takeItsNumber(source: ProjectFiles, project: OpenProject, local: LocalName, content: Json): Json | undefined {
+    for (const other of misplaced.get(project.id) ?? []) {
+      const mine = other.split('/')[0] === local.split('/')[0] ? source.readOne(other, () => undefined) : undefined
+      if (mine === undefined || !isTwin(mine, content) || !source.rename(other, local)) continue
+      noteRenamed(project, other, local)
+      return source.readOne(local, () => undefined)
+    }
+    return undefined
+  }
+
+  /** What is here stands whole, and what the cloud has different is told. */
+  function takeMine(kind: DocumentKind, mine: Json, theirs: Json): MergeResult {
+    const { conflicts } = takeTheirs(kind, mine, theirs, mine)
+    return { content: mine, conflicts: conflicts.map(conflict => ({ ...conflict, kept: 'mine', mine: conflict.theirs, theirs: conflict.mine })) }
+  }
+  /**
+   * Makes the files have a document. `ground`: what both had in common before it came. `diverged`: the server went back to a
+   * copy and another computer wrote this on top of it, so nothing is in common, and every difference is told. False: it waits.
+   */
+  function put(source: ProjectFiles, project: OpenProject, document: { name: string; recordId: string; content: Json }, ground: Json | undefined, coming: readonly Coming[], diverged: boolean): boolean {
+    const { name, content } = document, { local, kind } = parseDocumentName(name)!, item = itemOf(local)
+    let mine = source.readOne(local, known(project))
+    // A deletion written in another past says that the number was left there, not that this one was seen and deleted. What is under way goes on as it is, below.
+    if (item && mine !== undefined && (content !== null || (orNull(ground) === null && (!diverged || source.canRename(local)))) && isAnother(mine, content) && (ground === undefined || diverged || !sameContent(mine, ground))) {
+      if (!source.canRename(local)) { trouble(project.profileId).set(name, { code: 'number', detail: labelOf(name) }); return false }
+      makeRoom(source, project, local, coming)
+      mine = ground = undefined
+    }
+    if (item && content !== null && mine === undefined && ground === undefined) mine = takeItsNumber(source, project, local, content)
+    // Deleted here while it was still in the cloud; or not here because it never was.
+    const own = mine ?? (ground === undefined ? undefined : null), elsewhere = deps.elsewhere(project.profileId, document.recordId) !== null
+    // The same thing, apart for a while.
+    const apart = kind !== 'meta' && (diverged || (orNull(ground) === null && !!own && !!item))
+    const alike = own && kind === 'spec' && content !== null ? { ...(own as JsonObject), uid: (content as unknown as SpecDocument).uid } : own
+    const merged: MergeResult = alike === undefined ? { content, conflicts: [] }
+      // It was this computer's all the time: what the cloud has is what this one published before.
+      : apart && item && alike !== null && !diverged && deps.isHere(project.profileId, document.recordId) ? { content: alike, conflicts: [] }
+      // What is being built here goes on here, unless somebody else has it.
+      : apart && item && alike !== null && !elsewhere && underWay(source, project).some(one => one.here && one.local === local) ? takeMine(kind, alike, content)
+        : apart ? takeTheirs(kind, content, alike, content)
+          : (elsewhere ? takeTheirs : mergeDocument)(kind, ground, alike, content)
+    if (merged.conflicts.length) store.saveConflicts(project.projectId, local, merged.conflicts, at())
+    if (merged.replaced) deps.notice({ code: 'settings', at: at(), projectId: project.projectId, kind, names: merged.replaced })
+    if (!sameContent(merged.content, orNull(alike)) || (own === undefined && content === null)) source.write(local, merged.content)
+    return true
+  }
+  function apply(project: OpenProject, document: { name: string; recordId: string; content: Json }, ground: Json | undefined, coming: readonly Coming[], diverged = false): boolean {
+    return within(project, source => {
+      try { return put(source, project, document, ground, coming, diverged) }
+      catch (error) { trouble(project.profileId).set(document.name, { code: 'local', detail: `${labelOf(document.name)}: ${messageOf(error)}` }); return false }
+    }) ?? false
+  }
+
+  /** A record that this computer did not have. `diverged`: see `put`. */
+  function arrive(profileId: string, record: Arrived, coming: readonly Coming[], diverged: boolean): void {
+    const before = store.document(profileId, record.name), ground = diverged ? undefined : groundOf(before), place = parseDocumentName(record.name), { name, recordId, rev, changedAt, content, writes } = record
+    // The person took the project out of the cloud, and meanwhile another computer changed what it is: it is still being taken out.
+    if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
+    let applied = false
+    if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(record.name, record.content); applied = true }
+    else if (record.name === PREFERENCES_NAME) {
+      if (keepsPreferences(profileId) && record.content !== null) {
+        const mine = deps.preferences.read(), { content, conflicts, replaced } = mergeDocument('preferences', ground, mine, record.content)
+        if (conflicts.length) store.saveConflicts(null, record.name, conflicts, at())
+        if (replaced) deps.notice({ code: 'settings', at: at(), projectId: '', kind: 'preferences', names: replaced })
+        if (!sameContent(content, mine)) deps.preferences.write(content as JsonObject)
+        applied = true
+      }
+    } else if (place) {
+      let project = store.project(place.cloudProjectId)
+      if (place.kind === 'meta' && record.content === null) { if (project) takenOut(project, deps.computerName(record.device)); project = undefined }
+      else if (place.kind === 'meta' && !project) store.saveProject(project = { id: place.cloudProjectId, profileId, projectId: null })
+      if (project?.projectId) applied = apply({ ...project, projectId: project.projectId }, record, ground, coming, diverged)
+    }
+    store.saveDocument(profileId, { name, recordId, rev, changedAt, content, applied, ...(ground === undefined ? {} : { ground }), owed: false, fresh: true, writes })
+  }
+  /** Another computer took it out of the cloud: here it goes on as a local project. */
+  function takenOut(project: StoredProject, computer: string): void {
+    letGo(project)
+    if (project.projectId) deps.notice({ code: 'removed', at: at(), projectId: project.projectId, computer })
+    store.transaction(() => { store.unapply(project.profileId, prefixOf(project.id)); store.forgetProject(project.id) })
+  }
+  /** A project whose `meta` was deleted is no longer in the cloud: whatever is left of it goes too, and nothing of it is shown. */
+  function forgetGone(profileId: string): void {
+    for (const { name } of store.metas(profileId).filter(meta => meta.gone)) {
+      const { cloudProjectId } = parseDocumentName(name)!, project = store.project(cloudProjectId)
+      store.transaction(() => {
+        for (const { ground: _, ...document } of store.documents(profileId, prefixOf(cloudProjectId))) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, applied: false, owed: true })
+        if (project) store.forgetProject(cloudProjectId)
+      })
+    }
+    // One that was never published, and is not here any more.
+    for (const project of store.projects()) if (project.profileId === profileId && !project.projectId && !store.recordOf(profileId, documentName(project.id, 'meta'))) store.forgetProject(project.id)
+  }
+  /**
+   * What is known of the projects open here and is not in their files yet: one that has just been opened, or that had to wait.
+   * The app goes on answering while a big one enters. What it does meanwhile counts, as after having been closed half-way.
+   */
+  async function catchUp(profileId: string): Promise<void> {
+    for (const project of open(profileId)) {
+      const waiting = inOrderOfNeed(store.documents(profileId, prefixOf(project.id)).filter(document => !document.applied))
+      expect(profileId, waiting)
+      for (let from = 0; from < waiting.length; from += AT_ONCE) {
+        if (from) await new Promise(done => setImmediate(done))
+        for (const document of waiting.slice(from, from + AT_ONCE)) if (apply(project, document, document.ground, waiting)) store.saveDocument(profileId, { ...document, applied: true })
+      }
+    }
+  }
+
+  // ── What another computer decides ────────────────────────────────────────────────────────
+
+  /** What another computer has can only be changed there: the files go back to what is published, and what they had different is told. How many things. */
+  function putBack(source: ProjectFiles, project: OpenProject, local: LocalName): number {
+    const { profileId } = project, stored = store.document(profileId, documentName(project.id, local)), mine = orNull(source.readOne(local, known(project)))
+    if (!stored || stored.content === null || sameContent(mine, stored.content)) return 0
+    // What is here under that name is something else, or was deleted: it is seen to when the other one enters.
+    if (!stored.applied && isAnother(stored.content, mine)) return 0
+    const { conflicts } = takeTheirs(parseDocumentName(stored.name)!.kind, groundOf(stored) ?? stored.content, mine, stored.content)
+    store.saveConflicts(project.projectId, local, conflicts, at())
+    // One that waits to enter does it as if nothing had been changed here.
+    if (stored.applied) source.write(local, stored.content); else store.saveDocument(profileId, { ...stored, ground: mine })
+    return conflicts.length
+  }
+  /** Two computers can have put a Spec in two chains: it stays in one, the same for everybody. `alone`: nobody else has a say any more. */
+  function oneChainEach(source: ProjectFiles, project: OpenProject, alone = false): void {
+    const chains = source.names().filter(name => name.startsWith('chain/')).flatMap(local => {
+      const stored = store.document(project.profileId, documentName(project.id, local)), content = stored && !stored.applied && !alone ? undefined : source.readOne(local, known(project))
+      return content ? [{ local, stored, content }] : []
+    })
+    const holder = (local: LocalName): string | null => { const record = store.recordOf(project.profileId, documentName(project.id, local)); return record ? store.claim(project.profileId, record.recordId)?.deviceId ?? null : null }
+    for (const { id, loses, content } of chains.length > 1 ? chainsWithoutRepeats(chains.map(chain => chain.content), holder) : []) {
+      const { local, stored } = chains.find(chain => chain.local === `chain/${id}`)!
+      if (stored && !alone && deps.elsewhere(project.profileId, stored.recordId)) continue
+      const before = (stored?.content as { specs?: number[] } | null | undefined)?.specs ?? []
+      for (const spec of loses) if (!before.includes(spec)) deps.notice({ code: 'unchained', at: at(), projectId: project.projectId, spec, chain: id })
+      source.write(local, content)
+    }
+  }
+  /**
+   * From here on it is a local project. A round that was cut may have brought only one of the two chains that a Spec moved
+   * between. And a chain that this computer was not moving waits here for the person: two would start its next Spec.
+   */
+  function letGo(project: StoredProject): void {
+    const { projectId, profileId } = project
+    if (projectId) within({ ...project, projectId }, source => {
+      oneChainEach(source, { ...project, projectId }, true)
+      for (const { local, here } of underWay(source, project)) {
+        const id = local.startsWith('chain/') ? store.recordOf(profileId, documentName(project.id, local))?.recordId : undefined, holder = id && (deps.elsewhere(profileId, id) ?? store.claim(profileId, id)?.takenFrom)
+        const content = id && !deps.isHere(profileId, id) && (holder || !here) ? source.readOne(local, known(project)) as JsonObject | undefined : undefined, computer = holder && deps.computerName(holder)
+        if (content?.state === 'running') source.write(local, { ...content, state: 'held', heldReason: `${computer ? `${computer} was building it` : 'It was not being built here'} when this project went on only on this computer. Launch it to build it here.` })
+      }
+    })
+  }
+  /** What is here and only somebody else can decide is put as they have it. */
+  function tidy(profileId: string): void {
+    for (const project of open(profileId)) within(project, source => {
+      for (const { deviceId, id } of store.claims(profileId)) {
+        const place = deviceId && deps.elsewhere(profileId, id) ? parseDocumentName(store.nameOf(profileId, id) ?? '') : null
+        if (place?.cloudProjectId === project.id) putBack(source, project, place.local)
+      }
+      oneChainEach(source, project)
+    })
+  }
+
+  /** What is under way here and has a number that the cloud uses for something else: until it can be given another one, it is only on this computer. */
+  function isStranger(source: ProjectFiles, project: StoredProject, local: LocalName): boolean {
+    if (store.recordOf(project.profileId, documentName(project.id, local))?.applied !== false) return false
+    const stored = store.document(project.profileId, documentName(project.id, local))!, mine = source.readOne(local, known(project))
+    return mine !== undefined && orNull(stored.ground) === null && isAnother(mine, stored.content)
+  }
+  /** What is under way here, of what the cloud knows: a chain that names a stranger means the Spec that has that number in the cloud, which is not the one here. */
+  function underWay(source: ProjectFiles, project: StoredProject): Array<{ local: LocalName; here: boolean }> {
+    const all = source.underWay().map(({ item, here }) => ({ local: localOf(item), here })), strangers = new Set(all.filter(({ local }) => isStranger(source, project, local)).map(({ local }) => local))
+    if (!strangers.size) return all
+    const rest = all.filter(({ local }) => !strangers.has(local)), specs = new Map(rest.filter(({ local }) => local.startsWith('spec/')).map(({ local, here }) => [local as string, here]))
+    return rest.flatMap(({ local, here }) => {
+      const { specs: numbers = [], state } = (local.startsWith('chain/') ? source.readOne(local, known(project)) ?? {} : {}) as { specs?: number[]; state?: string }, members = numbers.map(id => `spec/${id}`)
+      if (!members.some(name => strangers.has(name))) return [{ local, here }]
+      return state === 'running' || state === 'held' || members.some(name => specs.has(name)) ? [{ local, here: members.some(name => specs.get(name)) }] : []
+    })
+  }
+
+  const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
+
+  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+}

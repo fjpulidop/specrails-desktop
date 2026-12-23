@@ -158,7 +158,7 @@ export function DropdownMenuContent({
 
   const items = () =>
     Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? [],
+      menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [],
     )
 
   React.useEffect(() => {

@@ -9,7 +9,9 @@ import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
 import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
-import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
+import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
+import type { SpecChain } from '../domain/spec-chain'
+import { listSpecChains, listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecChain, writeSpecRecord } from './spec-record-store'
 
 /** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
 export interface SpecModelCall {
@@ -17,10 +19,38 @@ export interface SpecModelCall {
   tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
   /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
 }
-export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** The project's repositories a Spec can be built in (Git ones): a Spec of a project with several names the ones it changes. */ repositories?: () => BuildableRepository[]; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void }
+export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** The project's repositories a Spec can be built in (Git ones): a Spec of a project with several names the ones it changes. */ repositories?: () => BuildableRepository[]; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void; /** Who may work on each Spec, in a project the person's computers share. Absent: it is only on this one. */ ownership?: SpecOwnership }
 /** A Spec that moved: where it was, where it is now, and when. */
 export interface SpecStateMove { id: number; from: SpecState; to: SpecState; record: SpecRecord; at: string }
 export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }
+
+/** Whether this computer acts on it by itself. Always, in a project that is only here. */
+export function buildsHere(env: Pick<SpecRecordsEnv, 'ownership'>, item: Buildable): boolean { return env.ownership?.builds(item) ?? true }
+/** Writes a chain, and has the person's other computers told. Refused, whoever asks, while another one builds it. */
+export function saveChain(env: SpecRecordsEnv, chain: SpecChain): SpecChain {
+  refuseElsewhere(env.ownership, { chain: chain.id })
+  const saved = writeSpecChain(env.projectHome, chain)
+  env.ownership?.publish()
+  return saved
+}
+
+/**
+ * What has this number now is remembered; the function it answers refuses once something else has it. Two computers
+ * may have given one number to two things, and the one that came second gets another: whoever waits for anything
+ * between reading a Spec, or a chain, and changing it asks before it writes.
+ */
+export function refuseRenumbered(env: SpecRecordsEnv, item: Buildable): () => void {
+  const asked = String('spec' in item ? item.spec : item.chain)
+  const all = (): Array<{ id: string; createdAt: string }> => 'chain' in item ? listSpecChains(env.projectHome)
+    : Object.values(readStore(env.ticketStorePath).tickets).map(ticket => ({ id: String(ticket.id), createdAt: ticket.created_at }))
+  const createdAt = (): string | undefined => all().find(({ id }) => id === asked)?.createdAt
+  const before = createdAt()
+  return () => {
+    if (createdAt() === before) return
+    const now = all().find(other => other.createdAt === before)?.id
+    throw new OwnershipError('renumbered', `Another computer had already used that number${now ? `: this one is now ${'spec' in item ? '#' : ''}${now}` : ''}. Try again.`, [now])
+  }
+}
 
 const LEGACY_FILE = 'legacy-description.md'
 const now = (env: SpecRecordsEnv): string => env.now?.() ?? new Date().toISOString()
@@ -91,9 +121,11 @@ export interface SpecChange { record: SpecRecord; ticket: Ticket; revision: numb
 /**
  * Applies `change` to a card's Spec and writes it. The first change of a card from
  * before criteria keeps its original text beside the record. The card follows: its
- * title, its status when the Spec's state moved, and its text.
+ * title, its status when the Spec's state moved, and its text. Refused, whoever asks,
+ * while another computer builds the Spec.
  */
 export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }): SpecChange & { value?: T } {
+  refuseElsewhere(env.ownership, { spec: id })
   const at = now(env)
   const { record: before, persisted } = loadSpec(env, id)
   const outcome = change(before, at)

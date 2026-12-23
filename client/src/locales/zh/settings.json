@@ -37,7 +37,8 @@
       "effects": "效果",
       "subscriptionUsage": "订阅用量",
       "notifications": "通知",
-      "storage": "存储"
+      "storage": "存储",
+      "profiles": "配置档"
     },
     "title": "设置",
     "description": "外观、AI 提供商、更新以及 Desktop 全局偏好设置。",

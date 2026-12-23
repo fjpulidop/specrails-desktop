@@ -3,6 +3,10 @@ import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/
 import { runningJob } from './modules/harness/runtime/running-jobs'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
 import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
+import { setUpCloudProfiles } from './cloud-profiles-setup'
+import { cloudCallback } from './modules/cloud-profiles/adapters/http'
+import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
+import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
 import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
@@ -66,7 +70,7 @@ import {
 import { shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
 import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { cleanupStaleShimDirs } from './terminal-shell-integration'
-import { isBrowserCaptureEnabled } from './feature-flags'
+import { isBrowserCaptureEnabled, isCloudProfilesEnabled } from './feature-flags'
 import { startEventJournal } from './modules/events-journal'
 import { MobileGateway, createMobileAdminRouter, getMobileEventBus } from './mobile'
 import { McpServerManager, requireMcpAuth, createMcpAdminRouter, getMcpToken } from './mcp'
@@ -452,6 +456,8 @@ let _agentChatManager: AgentChatManager | null = null
 let _sessionHosts: SessionHostRegistry | null = null
 let _headroomManager: HeadroomManager | null = null
 let _tapflowPlugin: TapflowPlugin | null = null
+/** Null with the feature switched off: every project is only on this computer. */
+let _cloudProfiles: CloudProfiles | null = null
 
 server.on('upgrade', (request, socket, head) => {
   const urlStr = request.url ?? '/'
@@ -631,6 +637,9 @@ app.get('/api/token', requireLoopback, (_req, res) => {
 // Tapflow device windows open here with a single-use ticket the authenticated API issued (a native
 // window's navigation carries no bearer): sign in to Tapflow, set its cookie, redirect to the device.
 app.get('/tapflow-window/:ticket', requireLoopback, (req, res) => { void tapflowDeviceWindows().handler(req, res) })
+
+// Signing in to cloud profiles ends here: the browser carries no bearer, only the answer to an attempt this server started.
+app.get('/api/cloud/callback', requireLoopback, (req, res) => { void cloudCallback(() => _cloudProfiles, () => (_registry && getDesktopSetting(_registry.desktopDb, 'ui_language')) ?? 'en')(req, res) })
 
 app.use('/api', requireAuth)
 
@@ -998,7 +1007,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), repositories: () => buildableRepositoriesOf(context.project), onStateMoved: specStateEffects(context) }
+    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), repositories: () => buildableRepositoriesOf(context.project), onStateMoved: specStateEffects(context), ownership: ownershipOf(context.project.id) }
   }
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
@@ -1069,7 +1078,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         ...buildStartDeps(context, record.id, provider),
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
-        branchFor: (named) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named)),
+        branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
         openConversation: (spec, engine) => {
           const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
           agentChatManager.notifyConversationCreated(conversation.id)
@@ -1085,6 +1094,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
     },
     now: () => new Date(),
+  }
+  // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
+  if (isCloudProfilesEnabled()) {
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange })
+    bindProjectOwnership(cloudProfiles.ownership)
+    registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
+    void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
   }
   startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
@@ -1193,6 +1209,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     missionConnectors,
     quotaStore,
     coreAutoUpdate: { busy: () => activeWork().missions > 0 },
+    cloudProfiles: () => _cloudProfiles,
   }))
 
   // Per-project routes under /api/projects/:projectId/*
@@ -1321,6 +1338,7 @@ async function shutdown(exitCode = 0): Promise<void> {
   await Promise.allSettled([
     Promise.resolve().then(() => _usageService?.dispose()),
     Promise.resolve().then(() => _power?.dispose()),
+    Promise.resolve().then(() => _cloudProfiles?.stop()),
     Promise.resolve().then(() => _policyDenialSpool?.stop()),
     Promise.resolve().then(() => _quotaStore?.dispose()),
     Promise.resolve().then(() => bindExecutionSlots(null)),
