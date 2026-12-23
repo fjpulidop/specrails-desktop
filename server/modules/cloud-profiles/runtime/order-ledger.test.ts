@@ -35,9 +35,10 @@ describe('what was asked between the computers', () => {
   })
   it('counts what came from one sender in a time, refused or not', () => {
     ledger.add(row('a', { createdAt: 100 })); ledger.add(row('b', { createdAt: 200, taken: false })); ledger.add(row('c', { createdAt: 200, kind: 'spec.stop' })); ledger.add(row('d', { createdAt: 200, kind: null, taken: false })); ledger.add(row('e', { createdAt: 200, peer: 'phone' })); ledger.add(row('f', { createdAt: 9_000 }))
-    expect(ledger.cameBeside('x', 'laptop', 100, ['spec.start', 'chain.launch'])).toEqual({ all: 4, taken: 1 })
-    expect(ledger.cameBeside('a', 'laptop', 0, ['spec.start', 'chain.launch'])).toEqual({ all: 4, taken: 1 })
-    expect(ledger.cameBeside('x', 'nobody', 0, ['spec.start'])).toEqual({ all: 0, taken: 0 })
+    const came = (id: string, peer: string, since: number) => Object.fromEntries(ledger.cameBeside(id, peer, since).map(({ kind, all, taken }) => [String(kind), [all, taken]]))
+    expect(came('x', 'laptop', 100)).toEqual({ null: [1, 0], 'spec.start': [2, 1], 'spec.stop': [1, 1] })
+    expect(came('a', 'laptop', 0)).toEqual({ null: [1, 0], 'spec.start': [2, 1], 'spec.stop': [1, 1] })
+    expect(came('x', 'nobody', 0)).toEqual({})
   })
   it('is read by pages, newest first, and forgets what is old and over', () => {
     for (let at = 0; at < 150; at++) ledger.add(row(`o${String(at).padStart(3, '0')}`, { createdAt: Math.floor(at / 2), state: 'done' }))

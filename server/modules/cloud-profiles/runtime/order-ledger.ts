@@ -107,10 +107,9 @@ export function createOrderLedger(db: DbInstance) {
     /** The ones that came and ended, and the server has not been told how. */
     unanswered: (): OrderRow[] => several(`SELECT * FROM cloud_orders WHERE direction = 'in' AND answered = 0 AND NOT ${isOpen} ORDER BY created_at, id`),
     lastTaken: (peer: string, project: string, item: string): number => (db.prepare("SELECT MAX(seq) AS seq FROM cloud_orders WHERE direction = 'in' AND taken = 1 AND peer = ? AND cloud_project_id = ? AND item = ?").get(peer, project, item) as { seq: number | null }).seq ?? 0,
-    /** How many others came from the sender of this one in that time, whatever became of them, and how many of these kinds were carried out. A clock that was put back forgives none. */
-    cameBeside(id: string, peer: string, since: number, kinds: readonly OrderKind[]): { all: number; taken: number } {
-      return db.prepare(`SELECT COUNT(*) AS "all", COALESCE(SUM(taken = 1 AND kind IN (${kinds.map(() => '?').join(', ')})), 0) AS taken FROM cloud_orders WHERE direction = 'in' AND peer = ? AND created_at > ? AND id <> ?`).get(...kinds, peer, since, id) as { all: number; taken: number }
-    },
+    /** How many others of each kind came from the sender of this one in that time, whatever became of them, and how many were carried out. A clock that was put back forgives none. */
+    cameBeside: (id: string, peer: string, since: number): Array<{ kind: OrderKind | null; all: number; taken: number }> =>
+      db.prepare("SELECT kind, COUNT(*) AS \"all\", SUM(taken) AS taken FROM cloud_orders WHERE direction = 'in' AND peer = ? AND created_at > ? AND id <> ? GROUP BY kind").all(peer, since, id) as Array<{ kind: OrderKind | null; all: number; taken: number }>,
     /** Newest first. `before`: the last one of the page before. */
     page(before?: { createdAt: number; id: string }, size = PAGE): OrderRow[] {
       return before ? several('SELECT * FROM cloud_orders WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?', before.createdAt, before.id, size) : several('SELECT * FROM cloud_orders ORDER BY created_at DESC, id DESC LIMIT ?', size)

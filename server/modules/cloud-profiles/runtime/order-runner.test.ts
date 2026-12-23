@@ -248,12 +248,34 @@ describe('whom it accepts them from', () => {
 })
 
 describe('how many', () => {
+  const hold = (): Order => order({ kind: 'chain.hold', item: 'chain/K1' })
   it('is limited for each sender, whatever becomes of them', async () => {
     looks = () => ({ why: 'changed', again: false })
-    for (let sent = 0; sent < ORDER_LIMITS.perHour; sent++) await said(order())
+    // One that nobody can read is one more.
+    await attend(await send(new Uint8Array([1])))
+    for (let sent = 1; sent < ORDER_LIMITS.perHour; sent++) await said(hold())
     looks = () => ({ projectId: 'project', title: '' })
-    expect(await said(order())).toMatchObject({ code: 'too_many' })
+    expect(await said(hold())).toMatchObject({ code: 'too_many' })
     clock += HOUR + 1
+    expect(await said(hold())).toMatchObject({ state: 'done' })
+  })
+  it('never holds back what stops something, which does not count for the others either, and is written down', async () => {
+    const stops: Array<Record<string, unknown>> = [{ kind: 'spec.stop' }, { kind: 'mission.stop', item: `mission/${randomUUID()}`, seen: undefined }]
+    for (let sent = 0; sent < ORDER_LIMITS.perHour - 1; sent++) { await said(hold()); if (sent % 3 === 0) { clock += MINUTE / 2; await said(order(stops[sent % 2])) } }
+    const written = ledger.page(undefined, 1_000).filter(({ kind }) => kind !== 'chain.hold').length
+    expect(written).toBe(20)
+    expect(await said(hold())).toMatchObject({ state: 'done' })
+    expect(await said(hold())).toMatchObject({ code: 'too_many' })
+    for (const stop of stops) expect(await said(order(stop))).toMatchObject({ state: 'done' })
+    expect(ledger.page(undefined, 1_000).filter(({ kind }) => kind !== 'chain.hold')).toHaveLength(written + 2)
+  })
+  it('of what stops something is so many in a minute that nobody who means it gets there', async () => {
+    for (let sent = 0; sent < ORDER_LIMITS.stopsPerMinute; sent++) expect(await said(order())).toMatchObject({ state: 'done' })
+    expect(await said(order())).toMatchObject({ code: 'too_many' })
+    ledger.accept(phone.id, T0 - HOUR)
+    expect(await said(order({ item: 'spec/9' }), { from: phone })).toMatchObject({ state: 'done' })
+    expect(await said(hold())).toMatchObject({ state: 'done' })
+    clock += MINUTE + 1
     expect(await said(order())).toMatchObject({ state: 'done' })
   })
   it('is less for what begins a build', async () => {

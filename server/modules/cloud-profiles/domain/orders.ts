@@ -21,8 +21,10 @@ export const ORDER_LIMITS = {
   /** What the computer that gets it takes, whatever its sender says. */
   longestLifeMs: 24 * HOUR_MS, aheadMs: 5 * MINUTE_MS,
   text: 20_000, commands: 500, findings: 200,
-  /** In an hour, from one sender. */
+  /** In an hour, from one sender. What stops something is not counted, nor held back by it. */
   perHour: 60, launchesPerHour: 10,
+  /** Of those, in a minute: more than anybody presses, and little enough not to bury what else is told here. */
+  stopsPerMinute: 20,
 } as const
 
 /** What stops something waits behind nothing, neither here nor on the server. */

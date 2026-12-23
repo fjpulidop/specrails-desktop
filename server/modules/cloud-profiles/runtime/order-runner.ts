@@ -42,8 +42,7 @@ export interface OrderRunnerDeps {
   changed(): void
 }
 
-const HOUR_MS = 60 * 60_000
-const LAUNCHES: readonly OrderKind[] = ['spec.start', 'chain.launch']
+const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
 /** The ids of what did not open: whoever holds the mailbox may give it again for ever. */
 const UNOPENED_KEPT = 1_000
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 500)
@@ -82,8 +81,13 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     const since = ledger.acceptedSince(sender.id)
     // It may have waited a while since it was opened: whoever was removed meanwhile asks for nothing.
     if (since === null || order.at < since || !keys.compared(sender.id)) return refused('not_accepted')
-    const lately = ledger.cameBeside(id, sender.id, at - HOUR_MS, LAUNCHES)
-    return lately.all >= ORDER_LIMITS.perHour || (isLaunch(order.kind) && lately.taken >= ORDER_LIMITS.launchesPerHour) ? refused('too_many') : null
+    return areTooMany(id, order.kind, sender.id, at) ? refused('too_many') : null
+  }
+  /** What stops something has a measure of its own: however much was asked before, the person can always stop it. */
+  function areTooMany(id: string, kind: OrderKind, peer: string, at: number): boolean {
+    const isStop = isUrgent(kind), came = ledger.cameBeside(id, peer, at - (isStop ? MINUTE_MS : HOUR_MS)).filter(other => (other.kind !== null && isUrgent(other.kind)) === isStop)
+    const total = (of: 'all' | 'taken', some = came): number => some.reduce((sum, other) => sum + other[of], 0)
+    return total('all') >= (isStop ? ORDER_LIMITS.stopsPerMinute : ORDER_LIMITS.perHour) || (isLaunch(kind) && total('taken', came.filter(other => other.kind !== null && isLaunch(other.kind))) >= ORDER_LIMITS.launchesPerHour)
   }
   const isWrong = (looked: Looked): looked is Extract<Looked, { why: string }> => 'why' in looked
 
