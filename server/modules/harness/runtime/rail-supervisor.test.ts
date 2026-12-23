@@ -20,10 +20,12 @@ let capacity: number
 let mergedUrls: Set<string>
 let closedUrls: Set<string>
 let deliveringNow: Set<number>
+/** By conversation, why nobody can go on in it. */
+let unattended: Record<string, ReturnType<NonNullable<RailPorts['unattended']>>>
 const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 0.5, turnsEnded: 0, ...over })
 
 function ports(): RailPorts {
-  return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], capacity: () => capacity, now: () => new Date(clock += 1000),
+  return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], unattended: id => unattended[id] ?? null, capacity: () => capacity, now: () => new Date(clock += 1000),
     say: (to, text, key) => { if (!talks.some(talk => talk.key === key)) talks.push({ kind: 'say', to, text, key }) }, note: (to, text) => { talks.push({ kind: 'note', to, text }) },
     interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), pullRequest: vi.fn(async (_project: string, url: string) => mergedUrls.has(url) ? 'merged' as const : closedUrls.has(url) ? 'closed' as const : 'open' as const), changed: vi.fn(), moved: vi.fn(), delivering: (_project: string, id: number) => deliveringNow.has(id) }
 }
@@ -40,11 +42,79 @@ const codes = (id: number): string[] => railLog(env, id).log.map(line => line.co
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-supervisor-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set(); closedUrls = new Set(); deliveringNow = new Set()
+  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set(); closedUrls = new Set(); deliveringNow = new Set(); unattended = {}
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => content) } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('a rail whose mission nobody can go on in', () => {
+  const ELSEWHERE = { rule: 'missionElsewhere' as const, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ARCHIVED = { rule: 'missionArchived' as const, reason: 'Its mission was archived, so nobody goes on building it.' }
+
+  it('stops once and says why, instead of saying for ever that it goes on, and leaves its place to the next one', async () => {
+    capacity = 1
+    const gone = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z'), next = rail('conv-2')
+    const p = ports(), changed = vi.fn()
+    p.changed = changed
+    await superviseRails(p)
+    expect([codes(gone), codes(next)]).toEqual([['started'], ['waiting-queue']])
+    // Another computer has it: there is no conversation here to look at.
+    delete conversations['conv-1']; unattended['conv-1'] = ELSEWHERE; talks = []
+    for (let pass = 0; pass < 4; pass++) await superviseRails(p)
+    expect(loadSpec(env, gone).record).toMatchObject({ state: 'stopped', stop: ELSEWHERE })
+    expect(codes(gone)).toEqual(['started', 'stopped'])
+    expect(changed.mock.calls.filter(([, change]) => change.record.id === gone)).toHaveLength(1)
+    // Nobody is asked to leave written where it was, and the other one starts.
+    expect(talks.filter(({ to }) => to === 'conv-1')).toEqual([])
+    expect(codes(next)).toContain('started')
+  })
+
+  it('an archived one lets the turn that runs end, also a delivery, and then stops', async () => {
+    const id = rail('conv-1'), p = ports()
+    await superviseRails(p)
+    unattended['conv-1'] = ARCHIVED; conversations['conv-1'] = base({ turnLive: true })
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 }); deliveringNow.add(id)
+    await superviseRails(p)
+    expect(loadSpec(env, id).record.state).toBe('building')
+    deliveringNow.clear()
+    await superviseRails(p)
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: ARCHIVED })
+    expect(codes(id)).toEqual(['started', 'stopped'])
+  })
+
+  it('one that comes back in a moment is waited for, and goes on where it was', async () => {
+    const id = rail('conv-1'), p = ports()
+    await superviseRails(p)
+    // On its way here: nothing can be said yet, and nobody has to do anything.
+    delete conversations['conv-1']
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    await superviseRails(p)
+    expect([loadSpec(env, id).record.state, codes(id)]).toEqual(['building', ['started', 'continued']])
+  })
+
+  it('what it delivered stays delivered: its place is free when its checks fail, and nobody is said to have been woken', async () => {
+    capacity = 1
+    const id = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z'), next = rail('conv-2'), live = rail('conv-3', 'live'), p = ports()
+    await superviseRails(p)
+    for (const [index, one] of [id, live].entries()) changeSpec(env, one, (record, at) => markDelivered(record, { branch: `spec/${index}`, prUrl: `https://example.test/pr/${index}`, commit: 'sha1' }, at))
+    clock = Date.now(); talks = []
+    for (const conversation of ['conv-1', 'conv-3']) { delete conversations[conversation]; unattended[conversation] = ELSEWHERE }
+    ciAnswer = { state: 'pending' }
+    await superviseRails(p)
+    ciAnswer = { state: 'conflict', head: 'sha1', detail: 'lint' }
+    await superviseRails(p); await superviseRails(p)
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    expect(codes(id)).toEqual(['started', 'waiting-ci', 'ended-mission'])
+    expect(codes(next)).toContain('started')
+    expect(await wakeConflictedDeliveries(p)).toEqual([])
+    expect(talks.filter(({ to }) => to !== 'conv-2')).toEqual([])
+    // With its mission back, whoever delivered it is woken for the same conflict.
+    unattended = {}
+    expect((await wakeConflictedDeliveries(p)).map(item => item.id).sort()).toEqual([id, live].sort())
+  })
+})
 
 describe('the supervisor, running over the rails', () => {
   it('gives a rail its first turn, leaves it alone while it works, and tells it to go on when a turn ends without a delivery', async () => {

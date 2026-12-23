@@ -251,7 +251,9 @@
       "noProgress": "Nessun progresso",
       "specrailsFailure": "Errore di Specrails",
       "person": "una tua decisione",
-      "prClosed": "Pull request chiusa"
+      "prClosed": "Pull request chiusa",
+      "missionElsewhere": "La sua missione è su un altro computer",
+      "missionArchived": "La sua missione è archiviata"
     },
     "hint": {
       "budget": "Il massimo che l’agente può lavorare e spendere su questa Spec. Il tempo in attesa di un limite di utilizzo o della rete non conta.",
@@ -315,7 +317,9 @@
       "budget": "Il tempo o la spesa fissati per questa Spec sono esauriti. Il suo lavoro è rimasto dov’era.",
       "noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
       "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
-      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti."
+      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
+      "missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilanciala e la costruisce una nuova missione.",
+      "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilanciala, oppure rilanciala e basta e la costruisce una nuova missione."
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "Consegnata e i suoi controlli passano: il rail è finito.",
     "ended-budget": "Il suo limite si è esaurito dopo la consegna: il rail è finito e la consegna resta com’è.",
     "ended-failure": "Specrails stesso continuava a fallire dopo la consegna: il rail è finito e la consegna resta com’è.",
+    "ended-mission": "I controlli della pull request falliscono e la sua missione non è qui o è archiviata, quindi nessuno può sistemarli: il rail è finito e la consegna resta com’è.",
     "waiting-quota": "In attesa che il limite di utilizzo del provider venga ripristinato.",
     "waiting-network": "In attesa che torni la connessione.",
     "waiting-limit": "In attesa che un limite di spesa venga ripristinato o aumentato.",

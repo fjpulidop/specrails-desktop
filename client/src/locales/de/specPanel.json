@@ -251,7 +251,9 @@
       "noProgress": "Kein Fortschritt",
       "specrailsFailure": "Specrails-Fehler",
       "person": "deine eigene Entscheidung",
-      "prClosed": "Pull Request geschlossen"
+      "prClosed": "Pull Request geschlossen",
+      "missionElsewhere": "Ihre Mission ist auf einem anderen Computer",
+      "missionArchived": "Ihre Mission ist archiviert"
     },
     "hint": {
       "budget": "Wie lange der Agent höchstens an dieser Spec arbeiten und wie viel er höchstens ausgeben darf. Wartezeit wegen eines Nutzungslimits oder des Netzes zählt nicht.",
@@ -315,7 +317,9 @@
       "budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben sind aufgebraucht. Die Arbeit liegt dort, wo sie war.",
       "noProgress": "Derselbe Fehlschlag kam immer wieder und nichts ging voran.",
       "specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht.",
-      "prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie."
+      "prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie.",
+      "missionElsewhere": "Ein anderer Computer führt ihre Mission weiter, hier hat also niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Führe zuerst die Mission hier weiter, oder starte sie erneut, dann baut sie eine neue Mission.",
+      "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Stelle die Mission wieder her und starte sie erneut, oder starte sie einfach erneut, dann baut sie eine neue Mission."
     }
   },
   "log": {
@@ -332,6 +336,7 @@
     "finished": "Geliefert, und die Checks bestehen: Rail beendet.",
     "ended-budget": "Das Limit war nach der Lieferung aufgebraucht: Rail beendet, die Lieferung bleibt bestehen.",
     "ended-failure": "Specrails selbst hat nach der Lieferung immer wieder versagt: Rail beendet, die Lieferung bleibt bestehen.",
+    "ended-mission": "Die Checks des Pull Requests schlagen fehl, und ihre Mission ist nicht hier oder archiviert, also kann sie niemand beheben: Rail beendet, die Lieferung bleibt bestehen.",
     "waiting-quota": "Wartet darauf, dass das Nutzungslimit des Anbieters zurückgesetzt wird.",
     "waiting-network": "Wartet darauf, dass die Verbindung zurückkommt.",
     "waiting-limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",

@@ -50,7 +50,6 @@ import { resolveIntegrationBranch } from './integration-branch'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import { projectHomeDir } from './install-config-path'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
@@ -252,12 +251,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const context = ctx(req), env = envOf(req)
       const projectProvider = (context.project as { provider?: string }).provider ?? 'claude'
       const asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
-      // A mission that is not here, or that another computer still has once this one has the turn of the Spec, builds nothing here.
-      const canBuild = (conversationId: string): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !mission.elsewhere : env.ownership === LOCAL_OWNERSHIP }
-      const isElsewhere = (conversationId: string): boolean => !!getAgentConversation(registry.desktopDb, conversationId)?.elsewhere
+      // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
+      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !mission.elsewhere && !mission.archivedAt && !mission.deleted_at : unknown }
       const provider = (asked ? getAgentConversation(registry.desktopDb, asked)?.provider : undefined) ?? projectProvider
       const started = await startBuild(env, id, mode, buildStartDeps(context, id, provider), record => {
-        if (asked && !isElsewhere(asked)) return asked
+        if (asked && canBuild(asked, true)) return asked
         if (record.conversationId && canBuild(record.conversationId)) return undefined
         // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
         // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the

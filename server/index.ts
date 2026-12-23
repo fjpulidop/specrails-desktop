@@ -1053,8 +1053,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
-    // None in a mission that another computer has: nothing can be said in it from here.
-    conversationProvider: (conversationId) => { const conversation = getAgentConversation(registry.desktopDb, conversationId); return conversation && !conversation.elsewhere ? conversation.provider : null },
+    mission: (conversationId) => getAgentConversation(registry.desktopDb, conversationId) ?? null,
     totals: (conversationId, since) => {
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }

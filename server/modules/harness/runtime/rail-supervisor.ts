@@ -11,7 +11,7 @@
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
-import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { buildsHere, changeSpec, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
@@ -20,7 +20,7 @@ import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFact
 import type { BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
 export interface RailState {
   started: boolean
@@ -60,6 +60,8 @@ export interface RailPorts {
   /** The projects whose Specs may be on a rail. */
   projects(): Array<{ projectId: string; env: BuildEnv }>
   conversation(conversationId: string, since: string): ConversationFacts | undefined
+  /** Why nothing said in a conversation would get anywhere until the person does something about it. Null: it would, or it is on its way here. */
+  unattended?(conversationId: string): Pick<SpecStop, 'rule' | 'reason'> | null
   /** A new turn for an agent that is idle. The same key is delivered once. */
   say(conversationId: string, text: string, key: string): void
   /** A note into the turn that is running. */
@@ -146,7 +148,11 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
   for (const rail of rails.sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
     let state = states.get(rail)!
-    const conversation = ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
+    const unattended = ports.unattended?.(record.conversationId!) ?? undefined
+    // With the person there is nothing to stop: its checks are watched again when its mission is back.
+    if (unattended && !isRail(record)) continue
+    const conversation: ConversationFacts | undefined = ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
+      ?? (unattended && { turnLive: false, held: 'no', workedMs: 0, spentUsd: null, turnsEnded: state.turnsSeen })
     if (!conversation) continue
     // A turn ended since the last pass: did the content move?
     if (!conversation.turnLive && conversation.turnsEnded > state.turnsSeen) {
@@ -171,7 +177,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
     const held: RailFacts['held'] = limit ? 'limit' : conversation.held
     const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
-      idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(ci ? { ci } : {}) })
+      idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
     const at = ports.now().toISOString()
     const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
     const conversationId = record.conversationId!
@@ -201,12 +207,12 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       if (change.record.state === 'stopped') {
         ports.changed(projectId, change)
         state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
-        // A clean stop: one last short turn to leave written where the work is. Said once per stop.
-        ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+        // A clean stop: one last short turn to leave written where the work is. Said once per stop, if there is somebody to say it to.
+        if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
       }
     } else if (action.kind === 'finish') {
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
-      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : 'ended-failure') }
+      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure') }
     }
     const said = state.log.at(-1)
     states.set(rail, state)
@@ -271,7 +277,7 @@ export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
   return at === otherAt ? record.id > other.id : at > otherAt
 }
 
-export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now'>): Promise<Array<{ projectId: string; id: number }>> {
+export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now' | 'unattended'>): Promise<Array<{ projectId: string; id: number }>> {
   const woken: Array<{ projectId: string; id: number }> = []
   const now = ports.now().getTime()
   for (const { projectId, env } of ports.projects()) {
@@ -285,6 +291,8 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
       }
     }
     for (const record of new Set(latest.values())) {
+      // It is woken when its mission is back.
+      if (ports.unattended?.(record.conversationId!)) continue
       const checks = await ports.ci(projectId, record).catch(() => null)
       if (checks?.state !== 'conflict' || !workedHere(env, record)) continue
       const head = checks.head ?? record.delivery?.commits.at(-1) ?? ''

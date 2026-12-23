@@ -17,8 +17,8 @@ interface ConversationTotals { turns: number; workedMs: number; spentUsd: number
 interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
 export interface RailPortDeps {
   projects: () => Array<{ projectId: string; path: string; env: BuildEnv }>
-  /** The provider of a conversation, or null when the conversation is gone. */
-  conversationProvider: (conversationId: string) => string | null
+  /** A conversation as it is here, or null when it is gone. `elsewhere`: another computer has it (`coming`: it is on its way here). */
+  mission: (conversationId: string) => { provider: string; elsewhere?: { name: string; coming?: true }; archivedAt?: string | null; deleted_at?: string | null } | null
   /** Finished turns of a conversation since a moment: how many, how long, how much. */
   totals: (conversationId: string, since: string) => ConversationTotals
   busy: (conversationId: string) => boolean
@@ -62,10 +62,11 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
   return {
     projects: () => deps.projects().map(project => ({ projectId: project.projectId, env: project.env })),
     conversation(conversationId, since): ConversationFacts | undefined {
-      const provider = deps.conversationProvider(conversationId)
-      if (!provider) return undefined
+      const mission = deps.mission(conversationId)
+      // Nothing can be said from here in one that another computer has.
+      if (!mission || mission.elsewhere) return undefined
       const totals = deps.totals(conversationId, since)
-      const resumeAt = deps.quotaResumeAt(provider)
+      const resumeAt = deps.quotaResumeAt(mission.provider)
       const held = resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
       const turnLive = deps.busy(conversationId), step = deps.planStep?.(conversationId, since)
       if (!turnLive) seenLive.delete(conversationId)
@@ -74,6 +75,11 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
         turnLive, held, workedMs: totals.workedMs + (start === undefined ? 0 : Math.max(0, now().getTime() - start)), spentUsd: totals.spentUsd, turnsEnded: totals.turns,
         endedMs: totals.workedMs, ...(start === undefined ? {} : { workingSince: new Date(start).toISOString() }), ...(step ? { step } : {}),
       }
+    },
+    unattended(conversationId) {
+      const mission = deps.mission(conversationId), elsewhere = mission?.elsewhere, gone = !mission || !!mission.deleted_at
+      if (elsewhere) return elsewhere.coming ? null : { rule: 'missionElsewhere', reason: `Its mission goes on in ${elsewhere.name || 'another computer'}, so nobody builds it here.` }
+      return gone || mission.archivedAt ? { rule: 'missionArchived', reason: `Its mission was ${gone ? 'deleted' : 'archived'}, so nobody goes on building it.` } : null
     },
     say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
     // A note for a turn that is running waits its turn behind it: the agent reads it next.
