@@ -159,6 +159,10 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   it is not used, and the person signs in again there. Computers with another key than the one that was
   compared, removed ones that come back, and ones nobody has vouched for get nothing, and are shown
   (`CloudView.untrusted`).
+- **Computers with different versions.** What a version does not know it keeps as it came, stops nothing, and is read when
+  that computer is updated. The first version took everything under `project/` for something that it knew, so the kinds that
+  came later have their names apart (`mission/<project>/…`, `spend/<project>/…`), here and in the cloud. A new kind goes in
+  `APART` of the [contract](domain/contract.ts) too.
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
@@ -177,7 +181,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 
 ## Spending
 
-`spend/<computer key>/<YYYY-MM>`, inside a project: what one computer spent in one month, added up by day, category, engine
+`spend/<computer key>/<YYYY-MM>` of a project: what one computer spent in one month, added up by day, category, engine
 and model. Only that computer writes it, so there is nothing to merge. The others read it from `cloud_documents`; it is not
 copied anywhere else, and leaving the cloud is enough for it to stop being shown.
 

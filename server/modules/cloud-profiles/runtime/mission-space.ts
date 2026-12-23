@@ -8,7 +8,7 @@
  */
 import { sameContent } from '../domain/merge'
 import { LIMITS, type Json, type JsonObject, type MissionDocument } from '../domain/contract'
-import { breather, isMission, missionTitle } from './documents'
+import { breather, missionTitle } from './documents'
 import type { CloudStore, StoredDocument, Writes } from './store'
 
 /** When something was last said in it. */
@@ -40,7 +40,7 @@ export function createMissionSpace(store: CloudStore, weigh: (name: string, cont
       let { records, length } = store.missionsThere(profileId), bytes = 0
       // Sealed they are shorter, so most of the times there is nothing to measure.
       const isShort = length + [...lengths.values()].reduce((sum, one) => sum + one, 0) <= LIMITS.missionBytes
-      if (!isShort) for (const stored of store.documents(profileId, 'project/')) if (isMission(stored)) { await breathe(); bytes += there(profileId, stored) }
+      if (!isShort) for (const stored of store.documents(profileId, 'mission/')) { await breathe(); bytes += there(profileId, stored) }
       for (const item of all) {
         await breathe()
         const { name, content, stored } = item, isNew = !stored?.rev, before = isNew || isShort ? 0 : there(profileId, stored)

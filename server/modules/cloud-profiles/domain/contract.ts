@@ -38,13 +38,27 @@ export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'i
 /** Inside its project: `spec/16`, `chain/K1`, `settings`, `mission/<uuid>`, `spend/<computer>/2026-12`. */
 export type LocalName = string
 export const PREFERENCES_NAME = 'app/preferences'
-export const documentName = (cloudProjectId: string, local: LocalName): string => `project/${cloudProjectId}/${local}`
+/**
+ * The kinds that came later have their names apart. A Specrails from before them takes whatever is under `project/` for
+ * something that it knows, and stops there; the rest it keeps as it came and leaves alone. The next kind is one of these too.
+ */
+const APART: readonly string[] = ['mission', 'spend']
+/** Also of the beginning of a name: `mission/`. */
+export const documentName = (cloudProjectId: string, local: LocalName): string => {
+  const kind = local.split('/', 1)[0]!
+  return APART.includes(kind) ? `${kind}/${cloudProjectId}/${local.slice(kind.length + 1)}` : `project/${cloudProjectId}/${local}`
+}
+/** How the names of everything of a project begin. */
+export const prefixesOf = (cloudProjectId: string): string[] => ['project', ...APART].map(kind => `${kind}/${cloudProjectId}/`)
 /** `null` for the records that are not a project's or that a newer Specrails wrote. */
 export function parseDocumentName(name: string): { cloudProjectId: string; local: LocalName; kind: DocumentKind; key?: string } | null {
-  const found = /^project\/([0-9a-f-]{36})\/(meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*)|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(name)
-  if (!found) return null
-  const key = found[3] ?? found[4] ?? found[5] ?? found[6]
-  return { cloudProjectId: found[1]!, local: found[2]!, kind: found[2]!.split('/')[0] as DocumentKind, ...(key ? { key } : {}) }
+  const [, place, cloudProjectId, rest] = /^([a-z]+)\/([0-9a-f-]{36})\/(.+)$/.exec(name) ?? []
+  if (!place || (place !== 'project' && !APART.includes(place))) return null
+  const local = place === 'project' ? rest! : `${place}/${rest}`
+  const found = /^(?:meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*)|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(local)
+  if (!found || documentName(cloudProjectId!, local) !== name) return null
+  const key = found[1] ?? found[2] ?? found[3] ?? found[4]
+  return { cloudProjectId: cloudProjectId!, local, kind: local.split('/', 1)[0] as DocumentKind, ...(key ? { key } : {}) }
 }
 
 export interface ProjectMeta {

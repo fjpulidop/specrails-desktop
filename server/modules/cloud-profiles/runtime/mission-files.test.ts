@@ -7,7 +7,7 @@ import type { AgentChatManager } from '../../missions/runtime/agent-chat-manager
 import { currentMissionPlan, forgetMissionPlan, latestMissionPlan } from '../../missions/runtime/mission-plan'
 import { personWroteSince } from '../../missions/runtime/person-messages'
 import { SAID_AT, idOf, message, mission, missionsOf, type Missions } from '../__fixtures__/missions'
-import type { Json, JsonObject, LocalName, MissionDocument } from '../domain/contract'
+import { documentName, type Json, JsonObject, LocalName, MissionDocument } from '../domain/contract'
 import { mergeDocument, sameContent } from '../domain/merge'
 import type { DocumentSource, SharedNames } from '../ports'
 import { missionDeletedForGood } from './mission-files'
@@ -281,7 +281,7 @@ describe('a deletion', () => {
     // As the app writes down what the cloud has.
     const store = createCloudStore(mac.db)
     store.saveProfile({ id: 'p', position: 0, format: 1 })
-    store.saveDocument('p', { name: `project/cloud/${LOCAL}`, recordId: 'record', rev: 1, changedAt: 1, content: cloud.get(LOCAL)!.content, applied: true, ground: undefined, owed: false, fresh: false, writes: {} })
+    store.saveDocument('p', { name: documentName('cloud', LOCAL), recordId: 'record', rev: 1, changedAt: 1, content: cloud.get(LOCAL)!.content, applied: true, ground: undefined, owed: false, fresh: false, writes: {} })
     trash(mac); deleteAgentConversation(mac.db, M); missionDeletedForGood(mac.db, M)
     mac.restart()
     settle(mac, pc)

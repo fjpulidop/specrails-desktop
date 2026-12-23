@@ -17,10 +17,10 @@
 import { randomUUID } from 'crypto'
 import type { ProfileCipher } from '../domain/encryption'
 import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownership'
-import { FORMAT, LIMITS, documentName, parseDocumentName, type CloudNotice, type Json, type JsonObject, type LocalName, type SealedContent, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { FORMAT, LIMITS, documentName, parseDocumentName, prefixesOf, type CloudNotice, type Json, type JsonObject, type LocalName, type SealedContent, type SpecDocument, type SyncProblem } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
-import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, messageOf, missionTitle, prefixOf, shortName, type Arrived } from './documents'
+import { breather, createDocuments, inOrderOfNeed, isAnother, isMission, itemOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { readSealed, writeSealed } from './sealed'
 import type { CloudStore, OutboxBatch, StoredDocument, Writes } from './store'
@@ -392,17 +392,19 @@ export function createCloudSync(deps: SyncDeps) {
       const profileId = store.project(cloudProjectId)?.profileId
       if (!profileId) throw new ProjectGone()
       return inOrder(profileId, async () => {
-        const project = store.project(cloudProjectId), prefix = prefixOf(cloudProjectId)
+        const project = store.project(cloudProjectId), prefixes = prefixesOf(cloudProjectId)
         if (!project) throw new ProjectGone()
         const source = deps.files(projectId)
-        store.transaction(() => { store.unapply(profileId, prefix); store.saveProject({ id: cloudProjectId, profileId, projectId }) })
+        store.transaction(() => { store.unapply(profileId, prefixes); store.saveProject({ id: cloudProjectId, profileId, projectId }) })
         try {
           // Which repository is which comes first: everything else names them.
           const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content
           if (meta) source.write('meta', meta)
           // Before touching anything else: what is already under way here cannot take another number.
-          const taken = store.documents(profileId, prefix).flatMap(document => {
-            const { local } = parseDocumentName(document.name)!, mine = itemOf(local) ? source.readOne(local, () => undefined) : undefined
+          const taken = store.documents(profileId, documentName(cloudProjectId, '')).flatMap(document => {
+            const { local } = parseDocumentName(document.name) ?? {}
+            if (!local) return []
+            const mine = itemOf(local) ? source.readOne(local, () => undefined) : undefined
             return mine !== undefined && isAnother(mine, document.content) && !source.canRename(local) ? [local] : []
           })
           if (taken.length) throw new NumbersTaken(taken)
@@ -418,11 +420,11 @@ export function createCloudSync(deps: SyncDeps) {
         await settleFor(profileId, cloudProjectId)
         // Somebody else did it meanwhile.
         if (!store.project(cloudProjectId)) return
-        const prefix = prefixOf(cloudProjectId), holder = store.claims(profileId).map(claim => store.nameOf(profileId, claim.id)?.startsWith(prefix) ? holders.elsewhere(profileId, claim.id) : null).find(device => device !== null)
+        const prefixes = prefixesOf(cloudProjectId), holder = store.claims(profileId).map(claim => parseDocumentName(store.nameOf(profileId, claim.id) ?? '')?.cloudProjectId === cloudProjectId ? holders.elsewhere(profileId, claim.id) : null).find(device => device !== null)
         if (holder) { const computer = deps.computerName(holder); throw new OwnershipError('built-elsewhere', `${computer || 'Another computer'} is building something of this project.`, [computer]) }
         store.transaction(() => {
-          store.unapply(profileId, prefix)
-          for (const document of store.documents(profileId, prefix)) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, owed: true })
+          store.unapply(profileId, prefixes)
+          for (const document of store.documents(profileId, ...prefixes)) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, owed: true })
           store.forgetProject(cloudProjectId)
         })
         await settle(profileId)
@@ -434,13 +436,13 @@ export function createCloudSync(deps: SyncDeps) {
     async leave(cloudProjectId: string): Promise<void> {
       const profileId = store.project(cloudProjectId)?.profileId
       if (profileId) await inOrder(profileId, async () => {
-        const project = store.project(cloudProjectId), prefix = prefixOf(cloudProjectId)
+        const project = store.project(cloudProjectId), prefixes = prefixesOf(cloudProjectId)
         if (!project) return
         documents.letGo(project)
         store.transaction(() => {
-          if (store.documents(profileId, prefix).length) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); store.unapply(profileId, prefix); return }
+          if (store.documents(profileId, ...prefixes).length) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); store.unapply(profileId, prefixes); return }
           // Nothing of it ever got to the cloud, so there is nothing to keep there.
-          if (store.outbox(profileId)?.documents.some(({ name }) => name.startsWith(prefix))) store.clearOutbox(profileId)
+          if (store.outbox(profileId)?.documents.some(({ name }) => prefixes.some(prefix => name.startsWith(prefix)))) store.clearOutbox(profileId)
           store.forgetProject(cloudProjectId)
         })
       })

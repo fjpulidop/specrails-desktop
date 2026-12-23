@@ -2,8 +2,8 @@
  * How a document is written inside its record, before it is sealed.
  *
  * A mission is mostly text, and a profile has a limit that its Specs need too: a long one goes compressed, about a
- * quarter of its size. It is still the `content` of its record, so a Specrails from before missions, which does not
- * know its name, goes on ignoring it.
+ * quarter of its size. It is still the `content` of its record: a Specrails from before missions, which does not know
+ * its name, keeps it as it came. When that computer is updated, that is how it finds it (`unpacked`).
  */
 import { gunzipSync, gzipSync } from 'zlib'
 import { parseDocumentName, type Json, type SealedContent } from '../domain/contract'
@@ -21,6 +21,11 @@ export function writeSealed(document: SealedContent): string {
 }
 /** Throws when it is not one. */
 export function readSealed(text: string): SealedContent {
-  const document = JSON.parse(text) as SealedContent, { gz } = (document?.content ?? {}) as { gz?: Json }
-  return typeof gz === 'string' && isMission(document.name) ? { ...document, content: JSON.parse(gunzipSync(Buffer.from(gz, 'base64'), { maxOutputLength: LONGEST }).toString('utf8')) as Json } : document
+  const document = JSON.parse(text) as SealedContent
+  return document?.content ? { ...document, content: unpacked(document.name, document.content) } : document
+}
+/** What it says, also when it is still as it travelled. */
+export function unpacked(name: string, content: Json): Json {
+  const { gz } = (content ?? {}) as { gz?: Json }
+  return typeof gz === 'string' && isMission(name) ? JSON.parse(gunzipSync(Buffer.from(gz, 'base64'), { maxOutputLength: LONGEST }).toString('utf8')) as Json : content
 }

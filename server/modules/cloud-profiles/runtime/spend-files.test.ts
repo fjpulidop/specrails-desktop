@@ -51,7 +51,7 @@ describe('who spends', () => {
   const ana = { account: 'ana', machine: 'M1', device: 'd1' }
   it('is the same after signing in again, another one on another machine or account, and says nothing of either', () => {
     const key = spendingComputer(ana)!
-    expect(parseDocumentName(`project/${'a'.repeat(36)}/spend/${key}/2026-12`)).toMatchObject({ kind: 'spend', key: `${key}/2026-12` })
+    expect(parseDocumentName(`spend/${'a'.repeat(36)}/${key}/2026-12`)).toMatchObject({ kind: 'spend', key: `${key}/2026-12` })
     expect(spendingComputer({ ...ana, device: 'd9' })).toBe(key)
     expect(new Set([key, spendingComputer({ ...ana, machine: 'M2' }), spendingComputer({ ...ana, account: 'bea' })]).size).toBe(3)
     for (const said of ['ana', 'M1', 'd1']) expect(key).not.toContain(said)

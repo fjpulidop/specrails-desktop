@@ -1,5 +1,6 @@
 /** The missions of a project through whole computers: with its Specs, its problems and its limits. */
 import { randomBytes } from 'crypto'
+import { gzipSync } from 'zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settle, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
@@ -59,7 +60,50 @@ describe('the missions of a project', () => {
 
   it('go after everything else', () => {
     const names = ['mission/a', 'chain/K1', 'spend/mac/2026-12', 'spec/3', 'mission/b', 'meta', 'settings'].map(local => ({ name: documentName('p', local) }))
-    expect(inOrderOfNeed(names).map(({ name }) => name.slice('project/p/'.length))).toEqual(['meta', 'spec/3', 'settings', 'chain/K1', 'spend/mac/2026-12', 'mission/a', 'mission/b'])
+    expect(inOrderOfNeed(names).map(({ name }) => name.replace(/^project\/|p\//g, ''))).toEqual(['meta', 'spec/3', 'settings', 'chain/K1', 'spend/mac/2026-12', 'mission/a', 'mission/b'])
+  })
+})
+
+describe('a Specrails from before missions', () => {
+  /** What it leaves written: whatever it does not know, as it came and to be done. */
+  const asItLeaves = (content: (plain: string) => string): void => {
+    const rows = pc.db.prepare("SELECT name, content FROM cloud_documents WHERE name LIKE 'mission/%'").all() as Array<{ name: string; content: string }>
+    for (const row of rows) pc.db.prepare('UPDATE cloud_documents SET content = ?, applied = 0, ground = NULL WHERE name = ?').run(content(row.content), row.name)
+    pc.db.exec('DELETE FROM agent_messages; DELETE FROM agent_conversations')
+  }
+  it('has their names apart from what it knows, and those of what was spent', () => {
+    expect([documentName('p', 'mission/m'), documentName('p', 'spend/mac/2026-12'), documentName('p', 'mission/'), documentName('p', 'spec/3')]).toEqual(['mission/p/m', 'spend/p/mac/2026-12', 'mission/p/', 'project/p/spec/3'])
+  })
+  it('kept them as they travelled, and once updated they enter, the long ones too', async () => {
+    talk('long', 3, noise(20_000)); talk('short', 4)
+    await settle(mac, pc)
+    asItLeaves(plain => plain.length > 8_000 ? JSON.stringify({ gz: gzipSync(plain).toString('base64') }) : plain)
+    expect(onPc()).toEqual([])
+    pc.restart()
+    await settle(pc)
+    expect([onPc(), status(pc)]).toEqual([['long', 'short'], { state: 'synced', pending: 0 }])
+    edited(atlas.onPc, 15, 'And the rest goes on')
+    await settle(pc, mac)
+    expect([title(atlas.onMac, 15), status(mac)]).toEqual(['And the rest goes on', { state: 'synced', pending: 0 }])
+  })
+  it('is what this one is for the next: what it does not know stops nothing', async () => {
+    const insert = pc.db.prepare("INSERT INTO cloud_documents (profile_id, name, record_id, rev, changed_at, content, applied, owed, fresh, writes) VALUES (?, ?, ?, 1, 1, '{\"a\":1}', 0, 0, 0, '{}')")
+    for (const name of [`project/${atlas.cloudId}/notes/1`, `mission/${atlas.cloudId}/new-form`, `notes/${atlas.cloudId}/1`]) insert.run(atlas.profile, name, `record of ${name}`)
+    edited(atlas.onMac, 15, 'Goes on')
+    await settle(mac, pc)
+    expect([title(atlas.onPc, 15), status(pc)]).toEqual(['Goes on', { state: 'synced', pending: 0 }])
+    // Also for who opens the project here again.
+    await pc.cloud.leave(atlas.cloudId); await pc.cloud.open(atlas.cloudId, { projectId: atlas.pcProject })
+    await settle(pc)
+    expect(status(pc)).toEqual({ state: 'synced', pending: 0 })
+  })
+  it('leaves nothing behind when the project leaves the cloud', async () => {
+    talk('m1', 3)
+    await settle(mac, pc)
+    await mac.cloud.remove(atlas.cloudId)
+    await settle(mac, pc)
+    expect(mac.db.prepare("SELECT COUNT(*) AS left FROM cloud_documents WHERE (name LIKE 'project/%' OR name LIKE 'mission/%' OR name LIKE 'spend/%') AND content <> 'null'").get()).toEqual({ left: 0 })
+    expect(status(mac)).toEqual({ state: 'synced', pending: 0 })
   })
 })
 

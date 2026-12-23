@@ -17,7 +17,7 @@ import type { DbInstance } from '../../../db'
 import { archiveAgentConversation, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
 import { setMissionHome } from '../../agents/runtime/mission-home'
 import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mission-plan'
-import type { Json, JsonObject, LocalName, MissionDocument, MissionMessage, MissionUsage } from '../domain/contract'
+import { documentName, type Json, type JsonObject, type LocalName, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { Computers, DocumentSource, SharedNames } from '../ports'
 import { isObject } from './kept-values'
@@ -78,7 +78,7 @@ const noteGone = (db: DbInstance, entry: string): void => saveGone(db, [...new S
 export function missionDeletedForGood(db: DbInstance, conversationId: string): void {
   // Where this was never on there is nothing to look at.
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cloud_documents'").get()) return
-  const isThere = db.prepare("SELECT 1 FROM cloud_documents WHERE name LIKE ? AND content <> 'null' UNION ALL SELECT 1 FROM cloud_outbox WHERE instr(batch, ?) > 0 LIMIT 1").get(`project/%/${nameOf(conversationId)}`, nameOf(conversationId))
+  const isThere = db.prepare("SELECT 1 FROM cloud_documents WHERE name LIKE ? AND content <> 'null' UNION ALL SELECT 1 FROM cloud_outbox WHERE instr(batch, ?) > 0 LIMIT 1").get(documentName('%', nameOf(conversationId)), `/${conversationId}"`)
   if (isThere) noteGone(db, conversationId)
 }
 

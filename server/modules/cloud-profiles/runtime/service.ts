@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, prefixesOf, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type DocumentKind, type Json, type JsonObject, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectFiles } from '../ports'
 import type { CloneFolders } from './clone-folders'
@@ -543,7 +543,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** A project was removed from this computer: the cloud and the other computers keep it. */
     projectGone(projectId: string): void {
       files.delete(projectId)
-      for (const project of store.projects()) if (!project.projectId || project.projectId === projectId) store.unapply(project.profileId, `project/${project.id}/`)
+      for (const project of store.projects()) if (!project.projectId || project.projectId === projectId) store.unapply(project.profileId, prefixesOf(project.id))
       soon()
     },
     setActive(active: string): void {
