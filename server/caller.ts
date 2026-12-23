@@ -62,12 +62,6 @@ export function onlyPersonHere(req: Request, res: Response, next: NextFunction):
   else res.status(403).json({ error: 'person-only', detail: 'Only the person, at this computer, decides this.' })
 }
 
-/** For what is decided only in front of this computer, by hand: not even their own assistant does it for them. */
-export function onlyWindow(req: Request, res: Response, next: NextFunction): void {
-  if (callerOf(req).kind === 'window') next()
-  else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this, in the window of this computer.' })
-}
-
 /** For what the person decides wherever they are: also from their phone, or from another of their computers. */
 export function onlyPerson(req: Request, res: Response, next: NextFunction): void {
   if (!['agent', 'app'].includes(callerOf(req).kind)) next()

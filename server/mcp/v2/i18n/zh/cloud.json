@@ -32,6 +32,7 @@
   "error.no_write_over": "没有哪个配置档存在打不开而这台电脑拥有的内容。",
   "error.unknown_op": "profiles 没有操作“{{op}}”。可用：{{ops}}。",
   "error.person_only": "这只能由本人在 Specrails 的“设置 > 配置档”中完成：告诉对方原因并等待。",
+  "error.order_person": "只有本人能在这台电脑上请求另一台电脑这样做：在该 Spec、链或任务中操作。",
   "error.which": "需要指明是哪一个：{{field}}。",
   "error.unknown": "{{field}}“{{value}}”不在现有项目之中。",
   "error.no_profile": "还没有云端配置档：请先创建一个（op create, name）。",

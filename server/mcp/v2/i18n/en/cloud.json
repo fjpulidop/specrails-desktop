@@ -32,6 +32,7 @@
   "error.no_write_over": "No profile has something that does not open and that this computer has.",
   "error.unknown_op": "profiles has no op \"{{op}}\". There is: {{ops}}.",
   "error.person_only": "Only the person does this, in Settings > Profiles of Specrails: tell them what for and wait.",
+  "error.order_person": "Only the person asks another computer for this, at this computer: in the Spec, the chain or the mission itself.",
   "error.which": "It has to say which: {{field}}.",
   "error.unknown": "{{field}} \"{{value}}\" is none of the ones there are.",
   "error.no_profile": "There is no cloud profile yet: create one first (op create, name).",

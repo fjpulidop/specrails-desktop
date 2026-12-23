@@ -40,15 +40,15 @@ interface Policy {
   person?: true
   /** It lets a computer in, moves the recovery code, stops a build or drops something for good: no token stands for their yes (`V2ActionDef.ownYes`). */
   own?: true
-  /** It is done sitting at this computer: a phone lets nobody in and changes no keys. */
+  /** It is done sitting at this computer: a phone lets nobody in or out, changes no keys and takes nothing away from the other computers. */
   here?: true
 }
 
 const READ: Policy = { tier: 'read', confirm: null }
 const WRITE: Policy = { tier: 'write', confirm: null }
 const GONE: Policy = { tier: 'destructive', confirm: 'irreversible', own: true }
-const LETS_IN: Policy = { tier: 'write', confirm: 'risky', person: true, own: true }
-const OF_KEYS: Policy = { ...LETS_IN, here: true }
+const OF_KEYS: Policy = { tier: 'write', confirm: 'risky', person: true, own: true, here: true }
+const GONE_FOR_ALL: Policy = { ...GONE, person: true, here: true }
 const OPS: Record<string, Policy> = {
   list: READ, use: WRITE, sync: WRITE, create: WRITE, rename: WRITE, rename_computer: WRITE,
   share: { tier: 'write', confirm: 'external', person: true },
@@ -57,18 +57,17 @@ const OPS: Record<string, Policy> = {
   open_all: { tier: 'write', confirm: 'external', person: true }, close_opening: WRITE, missing: READ,
   leave: { tier: 'write', confirm: 'risky', person: true },
   resolve: { ...WRITE, person: true },
-  sign_in: { ...WRITE, person: true },
-  confirm: LETS_IN, approve: LETS_IN, recovery_use: LETS_IN, recovery_create: LETS_IN,
-  sign_out: { tier: 'write', confirm: 'risky', person: true },
-  // Who gets the keys of the profiles, and what is believed without them.
-  compare: OF_KEYS, change_keys: OF_KEYS, go_on_without: OF_KEYS, write_over: OF_KEYS,
-  delete: { ...GONE, person: true }, remove: { ...GONE, person: true }, remove_computer: { ...GONE, person: true },
+  sign_in: { ...WRITE, person: true, here: true }, sign_out: { tier: 'write', confirm: 'risky', person: true, here: true },
+  // Who gets the keys of the profiles, who loses them, and what is believed without them.
+  confirm: OF_KEYS, approve: OF_KEYS, compare: OF_KEYS, remove_computer: GONE_FOR_ALL, recovery_use: OF_KEYS, recovery_create: OF_KEYS,
+  change_keys: OF_KEYS, go_on_without: OF_KEYS, write_over: OF_KEYS,
+  delete: GONE_FOR_ALL, remove: GONE_FOR_ALL,
   // Offered wherever the Spec is shown. In a mission it runs only after the person's own yes, as anything destructive.
   take_over: GONE,
   // Nothing of it is lost, so it asks only when something is being done in it there (`preview`).
   continue_mission: { tier: 'write', confirm: 'external', person: true },
   // Another computer does it with nobody asked again there: here it is only ever the person's own yes, whatever is asked.
-  order: { tier: 'write', confirm: 'external', person: true, own: true }, cancel_order: { ...WRITE, person: true }, orders: READ,
+  order: { tier: 'write', confirm: 'external', person: true, own: true, here: true }, cancel_order: { ...WRITE, person: true, here: true }, orders: READ,
 }
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const opOf = (args: Args): string => text(optionsOf(args).op) ?? 'list'
@@ -76,7 +75,7 @@ function policyOf(args: Args): Policy {
   const op = opOf(args), options = optionsOf(args)
   // Cloning sends nothing of this computer: there is nothing to say yes to. Forgetting the only key cannot be undone.
   if (op === 'open' && text(options.destination) && !text(args.project)) return { ...OPS.open, confirm: null }
-  if (op === 'sign_out' && options.force === true) return { ...GONE, person: true }
+  if (op === 'sign_out' && options.force === true) return GONE_FOR_ALL
   return OPS[op] ?? READ
 }
 
@@ -90,11 +89,10 @@ const list = (why: string, options: Row = {}): NextCall[] => [nextCall(why, { op
 function begin(ctx: V2CallContext, args: Args): string {
   const op = opOf(args)
   if (!Object.hasOwn(OPS, op)) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.unknown_op', { op: clip(op, 40), ops: Object.keys(OPS).join(', ') }))
-  if (policyOf(args).person && ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('cloud.error.person_only'))
-  if (policyOf(args).here) atComputer(ctx)
+  const { person, here } = policyOf(args), isAgent = ctx.firstPartyAgent === true
+  if ((person && isAgent) || (here && ctx.sessionState.companion)) throw new V2ToolError('unauthorized', ctx.v2.t(op.endsWith('order') ? 'cloud.error.order_person' : isAgent ? 'cloud.error.person_only' : 'cloud.error.at_computer'))
   return op
 }
-function atComputer(ctx: V2CallContext): void { if (ctx.sessionState.companion) throw new V2ToolError('unauthorized', ctx.v2.t('cloud.error.at_computer')) }
 
 // ── The app's routes, and their refusals in words ───────────────────────────
 
@@ -269,7 +267,6 @@ async function peer(ctx: V2CallContext, args: Args, op: string): Promise<Peer> {
   if (op !== 'confirm' && cloud.session !== 'in') throw no(ctx, cloud.session === 'out' ? 'signed_out' : 'waiting')
   const all: readonly Peer[] = op === 'confirm' ? cloud.approvers : op === 'approve' ? cloud.computers.filter((item) => item.state === 'pending') : notCompared(cloud).map((item) => ({ ...item, letters: item.compare }))
   const { id, name, letters, phone } = named(ctx, all, optionsOf(args).computer, 'options.computer', 'computer')
-  if (phone) atComputer(ctx)
   return { id, name: strangerName(name, id), letters, ...(phone && { phone }) }
 }
 /** In the account already, let in by another one: nobody looked at its letters here. */

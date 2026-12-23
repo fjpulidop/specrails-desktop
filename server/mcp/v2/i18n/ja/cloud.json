@@ -32,6 +32,7 @@
   "error.no_write_over": "開けない内容のうち、このコンピューターが持っているものがあるプロファイルはありません。",
   "error.unknown_op": "profiles に op「{{op}}」はありません。使えるもの: {{ops}}。",
   "error.person_only": "これは本人だけが Specrails の「設定 > プロファイル」で行います。目的を伝えて待ってください。",
+  "error.order_person": "別のコンピューターにこれを依頼できるのは本人だけで、このコンピューターで、その Spec、チェーン、またはミッションから行います。",
   "error.which": "どれかを指定してください: {{field}}。",
   "error.unknown": "{{field}}「{{value}}」に当たるものはありません。",
   "error.no_profile": "クラウドプロファイルがまだありません。先に作成してください（op create, name）。",

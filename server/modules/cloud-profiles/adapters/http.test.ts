@@ -143,7 +143,7 @@ describe('/api/cloud', () => {
       expect((await request(mac.web).post(`/api/cloud${path}`).set(callerMark(caller)).send({ letters: waiting.letters })), `${caller.kind} ${path}`).toMatchObject({ status: 403, body: { error: 'person-only' } })
     expect([keys(), server.data.devices.get(mobile.id)!.state]).toEqual([1, 'pending'])
 
-    expect((await mac.call('get', '')).body.cloud.keys).toEqual({ kept: [], without: [], stops: [{ id: pc.computer.identity.read()!.device.id, name: 'PC' }] })
+    expect((await mac.call('get', '')).body.cloud.keys).toEqual({ kept: [], without: [], stops: [] })
     expect((await mac.call('post', '/keys')).status).toBe(200)
     expect((await mac.call('post', `${at}/keys`)).status).toBe(200)
     expect(keys()).toBe(3)
@@ -151,8 +151,7 @@ describe('/api/cloud', () => {
     expect(await mac.call('post', `${at}/go-on`)).toMatchObject({ status: 200, body: { cloud: { profiles: [{ sync: { state: 'synced' } }] } } })
     expect((await mac.call('post', `${at}/write-over`)).status).toBe(200)
     for (const path of ['keys', 'go-on', 'write-over']) expect(await mac.call('post', `/profiles/gone/${path}`)).toMatchObject({ status: 404, body: { error: 'not_found' } })
-    // A computer still goes from anywhere the person asks.
-    expect((await request(mac.web).delete(`/api/cloud/computers/${mobile.id}`).set(callerMark({ kind: 'phone', device: 'd' }))).status).toBe(200)
+    expect((await mac.call('delete', `/computers/${mobile.id}`)).status).toBe(200)
     expect(keys()).toBe(4)
   })
   it('says that this cloud does not change keys', async () => {

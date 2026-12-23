@@ -32,6 +32,7 @@
   "error.no_write_over": "Nenhum perfil tem algo que não se abra e que este computador tenha.",
   "error.unknown_op": "profiles não tem a op «{{op}}». Há: {{ops}}.",
   "error.person_only": "Só a pessoa faz isto, em Definições > Perfis do Specrails: diga-lhe para quê e espere.",
+  "error.order_person": "Só a pessoa pede isto a outro computador, neste computador: na própria Spec, na cadeia ou na missão.",
   "error.which": "É preciso dizer qual: {{field}}.",
   "error.unknown": "{{field}} «{{value}}» não é nenhum dos que existem.",
   "error.no_profile": "Ainda não há nenhum perfil na nuvem: crie um primeiro (op create, name).",

@@ -173,19 +173,22 @@ describe('what cannot be asked', () => {
   it('the agent of a mission asks for nothing, cancels nothing and compares nothing', async () => {
     cloud.view = building(EVERYTHING)
     Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
-    for (const options of [{ op: 'order', kind: 'spec.stop' }, { op: 'order', kind: 'check' }, { op: 'cancel_order', order: ORDER }, { op: 'compare', letters: 'QRST-7788' }]) {
-      expect((await ask(plain, options, SPEC)).error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person does this') })
+    for (const [options, says] of [[{ op: 'order', kind: 'spec.stop' }, 'at this computer'], [{ op: 'order', kind: 'check' }, 'at this computer'], [{ op: 'cancel_order', order: ORDER }, 'at this computer'], [{ op: 'compare', letters: 'QRST-7788' }, 'in Settings > Profiles']] as const) {
+      expect((await ask(plain, options, SPEC)).error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringMatching(new RegExp(`^Only the person .*${says}`)) })
     }
     expect((await ask(plain, { op: 'orders' })).ok).toBe(true)
     expect(cloud.calls).toEqual([])
   })
-  it('a phone connected to this computer does not ask through it, whatever it confirms', async () => {
+  it('a phone connected to this computer does not ask through it, and is told where that is done', async () => {
     cloud.view = building(EVERYTHING)
     const phone = await connectFormClient(h, phoneSession('d1'))
     try {
-      const first = await ask(phone.client, { op: 'order', kind: 'spec.stop' }, SPEC)
-      const second = first.error?.confirmToken ? await ask(phone.client, { op: 'order', kind: 'spec.stop' }, { ...SPEC, confirm: first.error.confirmToken }) : first
-      expect(second.ok).toBe(false)
+      for (const options of [{ op: 'order', kind: 'spec.stop' }, { op: 'cancel_order', order: ORDER }]) {
+        const { error } = await ask(phone.client, options, SPEC)
+        expect(error).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person asks another computer for this, at this computer') })
+        expect(JSON.stringify(error)).not.toContain('confirmToken')
+      }
+      expect((await ask(phone.client, { op: 'orders' })).ok).toBe(true)
       expect(cloud.calls).toEqual([])
     } finally { await phone.client.close() }
   })

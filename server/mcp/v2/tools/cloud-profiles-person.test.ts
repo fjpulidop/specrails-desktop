@@ -245,13 +245,15 @@ describe('the keys of the profiles', () => {
     expect(data).not.toHaveProperty('next')
   })
 
-  it('are not of a phone: it lets no phone in, compares nothing and changes nothing', async () => {
+  it('are not of a phone: it lets nobody in or out, changes no keys and deletes nothing, and is told where that is done', async () => {
     const mobile = await connectFormClient(h, phoneSession('d1'))
+    // A Spec goes on here wherever the person asks for it.
+    const theirs = THEIRS.filter(({ op }) => op !== 'take_over')
     try {
-      for (const [view, options] of [[withPhone(), { op: 'approve', letters: 'WXYZ-1122' }], [notCompared(), { op: 'compare', letters: 'KLMN-3344' }], [withKeys(), { op: 'change_keys' }], [withKeys({ problem: { code: 'waiting_seal' } }), { op: 'go_on_without' }], [withKeys({ unopened: { count: 1, known: 1 } }), { op: 'write_over' }]] as const) {
-        cloud.view = view
-        const { error } = await ask(mobile.client, options)
-        expect(error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('not done from a phone') })
+      for (const { op, view, options, args } of [...theirs, { op: 'sign_out', view: undefined, options: undefined, args: undefined }, { op: 'sign_in', view: () => signedInView({ session: 'out' }), options: undefined, args: undefined }]) {
+        cloud.view = view?.() ?? signedInView()
+        const { error } = await ask(mobile.client, { op, ...options?.() }, args)
+        expect(error, op).toMatchObject({ code: 'unauthorized', message: 'This is not done from a phone: it is done on the computer itself, in Settings > Profiles of Specrails.' })
         expect(JSON.stringify(error)).not.toContain('confirmToken')
       }
       expect(cloud.calls).toEqual([])

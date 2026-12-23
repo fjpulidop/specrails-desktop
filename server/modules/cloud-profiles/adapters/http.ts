@@ -1,6 +1,6 @@
 /** `/api/cloud`: what a client can ask of cloud profiles (the table is in `domain/contract.ts`). */
 import type { Request, Response, Router } from 'express'
-import { changeAuthor, onlyPersonHere } from '../../../caller'
+import { callerOf, changeAuthor, type Caller } from '../../../caller'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
@@ -23,12 +23,27 @@ function answerFor(error: unknown): { status: number; body: { error: string; det
 }
 
 export const textOf = (value: unknown, what: string): string => { if (typeof value !== 'string' || !value.trim()) throw new CloudError('bad_request', `${what} is required`); return value.trim() }
+/**
+ * Who may ask for each thing. Every route says it, so that none is there without somebody having decided it.
+ * - `window`: the person by hand, in the window of this computer. `here`: or their own assistant on it, which asks them first.
+ * - `person`: or from their paired phone, which has this computer do it. `anyone`: or the agent of a mission.
+ *
+ * An order of another computer or of a phone, and the app by itself, ask for nothing here.
+ */
+export type Who = 'window' | 'here' | 'person' | 'anyone'
+const MAY: Record<Who, ReadonlyArray<Caller['kind']>> = { window: ['window'], here: ['window', 'mcp'], person: ['window', 'mcp', 'phone'], anyone: ['window', 'mcp', 'phone', 'agent'] }
+const WHERE = 'in Settings > Profiles of Specrails'
+const ONLY: Record<Who, string> = { window: `Only the person does this, by hand and at this computer, ${WHERE}.`, here: `Only the person does this, at a computer, ${WHERE}.`, person: `Only the person does this, ${WHERE}.`, anyone: 'What was asked for by another computer asks for nothing of this.' }
+
 /** One route of `/api/cloud`: what it answers has the new view, and what it refuses the same words as everywhere. */
 export function cloudRoute(router: Router, service: () => CloudProfiles | null) {
   /** `unheard`: what is done with a refusal that nobody is left to hear, as the window that asked was closed meanwhile. */
-  return (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string, request: Request) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
+  return (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, who: Who, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string, request: Request) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
     router[method](`/cloud${path}`, async (request: Request, response: Response) => {
+      if (!MAY[who].includes(callerOf(request).kind)) { response.status(403).json({ error: 'person-only', detail: ONLY[who] }); return }
       const cloud = service()
+      // Switched off, the view says so.
+      if (!cloud && !path) { response.json({ cloud: DISABLED }); return }
       if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
       try {
         const said: unknown = method === 'get' ? request.query : request.body
@@ -46,46 +61,43 @@ export function cloudRoute(router: Router, service: () => CloudProfiles | null) 
 export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
   const route = cloudRoute(router, service), text = textOf
 
-  router.get('/cloud', (_request, response) => { response.json({ cloud: service()?.view() ?? DISABLED }) })
-  route('post', '/sync', cloud => cloud.sync())
-  route('put', '/active', (cloud, body) => cloud.setActive(text(body.active, 'active')))
-  route('post', '/sign-in', cloud => cloud.signIn())
-  route('post', '/sign-out', (cloud, body) => cloud.signOut(body.force === true))
-  route('post', '/approvers/:id/confirm', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
-  // Who gets the keys of the profiles, and what is believed without them, is said by the person at this computer: not from a phone, and by nobody else.
-  for (const path of ['/computers/:id/compare', '/keys', '/profiles/:id/keys', '/profiles/:id/go-on', '/profiles/:id/write-over']) router.post(`/cloud${path}`, onlyPersonHere)
-  router.post('/cloud/computers/:id/approve', (request, response, next) => { if (service()?.view().computers.some(({ id, phone }) => id === request.params.id && phone)) onlyPersonHere(request, response, next); else next() })
-  route('post', '/computers/:id/compare', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
-  route('post', '/computers/:id/approve', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
-  route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
-  route('delete', '/computers/:id', (cloud, _body, id) => cloud.removeComputer(id))
-  route('post', '/keys', cloud => cloud.changeKeys())
-  route('post', '/recovery', async cloud => ({ code: await cloud.createRecovery() }))
-  route('post', '/recovery/kept', (cloud, body) => cloud.recoveryKept(text(body.code, 'code')))
-  route('post', '/recovery/use', (cloud, body) => cloud.useRecovery(text(body.code, 'code')))
-  route('post', '/profiles', async (cloud, body) => ({ id: await cloud.createProfile(text(body.name, 'name')) }))
-  route('patch', '/profiles/:id', (cloud, body, id) => cloud.renameProfile(id, text(body.name, 'name')))
-  route('delete', '/profiles/:id', (cloud, _body, id) => cloud.deleteProfile(id))
-  route('post', '/profiles/:id/keys', (cloud, _body, id) => cloud.changeKeys(id))
-  route('post', '/profiles/:id/go-on', (cloud, _body, id) => cloud.goOnWithout(id))
-  route('post', '/profiles/:id/write-over', (cloud, _body, id) => cloud.writeOver(id))
-  route('post', '/profiles/:id/open', (cloud, body, id) => cloud.openProfile(id, text(body.folder, 'folder')))
-  route('post', '/profiles/:id/open/plan', async (cloud, body, id) => ({ plan: await cloud.planOpening(id, text(body.folder, 'folder')) }))
-  route('post', '/profiles/:id/open/close', (cloud, _body, id) => cloud.closeOpening(id))
-  route('get', '/profiles/:id/missing', async (cloud, query, id) => ({ missing: await cloud.missing(id, query.again === '1') }))
-  route('post', '/projects', async (cloud, body) => ({ id: await cloud.share(text(body.projectId, 'projectId'), text(body.profileId, 'profileId')) }))
-  route('post', '/projects/:id/open', async (cloud, body, id) => ({
+  route('get', '', 'anyone', () => undefined)
+  route('post', '/sync', 'anyone', cloud => cloud.sync())
+  route('put', '/active', 'anyone', (cloud, body) => cloud.setActive(text(body.active, 'active')))
+  route('post', '/sign-in', 'here', cloud => cloud.signIn())
+  route('post', '/sign-out', 'here', (cloud, body) => cloud.signOut(body.force === true))
+  route('post', '/approvers/:id/confirm', 'here', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
+  route('post', '/computers/:id/compare', 'here', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
+  route('post', '/computers/:id/approve', 'here', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
+  route('patch', '/computers/:id', 'anyone', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
+  route('delete', '/computers/:id', 'here', (cloud, _body, id) => cloud.removeComputer(id))
+  route('post', '/keys', 'here', cloud => cloud.changeKeys())
+  route('post', '/recovery', 'here', async cloud => ({ code: await cloud.createRecovery() }))
+  route('post', '/recovery/kept', 'here', (cloud, body) => cloud.recoveryKept(text(body.code, 'code')))
+  route('post', '/recovery/use', 'here', (cloud, body) => cloud.useRecovery(text(body.code, 'code')))
+  route('post', '/profiles', 'anyone', async (cloud, body) => ({ id: await cloud.createProfile(text(body.name, 'name')) }))
+  route('patch', '/profiles/:id', 'anyone', (cloud, body, id) => cloud.renameProfile(id, text(body.name, 'name')))
+  route('delete', '/profiles/:id', 'here', (cloud, _body, id) => cloud.deleteProfile(id))
+  route('post', '/profiles/:id/keys', 'here', (cloud, _body, id) => cloud.changeKeys(id))
+  route('post', '/profiles/:id/go-on', 'here', (cloud, _body, id) => cloud.goOnWithout(id))
+  route('post', '/profiles/:id/write-over', 'here', (cloud, _body, id) => cloud.writeOver(id))
+  route('post', '/profiles/:id/open', 'person', (cloud, body, id) => cloud.openProfile(id, text(body.folder, 'folder')))
+  route('post', '/profiles/:id/open/plan', 'person', async (cloud, body, id) => ({ plan: await cloud.planOpening(id, text(body.folder, 'folder')) }))
+  route('post', '/profiles/:id/open/close', 'anyone', (cloud, _body, id) => cloud.closeOpening(id))
+  route('get', '/profiles/:id/missing', 'anyone', async (cloud, query, id) => ({ missing: await cloud.missing(id, query.again === '1') }))
+  route('post', '/projects', 'person', async (cloud, body) => ({ id: await cloud.share(text(body.projectId, 'projectId'), text(body.profileId, 'profileId')) }))
+  route('post', '/projects/:id/open', 'person', async (cloud, body, id) => ({
     projectId: await cloud.open(id, body.projectId !== undefined ? { projectId: text(body.projectId, 'projectId') } : body.path !== undefined ? { path: text(body.path, 'path') } : { destination: text(body.destination, 'projectId, path or destination') }),
   }), (cloud, id, { error, detail }) => cloud.notOpened(id, error as CloudErrorCode, detail))
-  route('post', '/projects/:id/leave', (cloud, _body, id) => cloud.leave(id))
-  route('delete', '/projects/:id', (cloud, _body, id) => cloud.remove(id))
-  route('post', '/conflicts/:id', (cloud, body, id, request) => {
+  route('post', '/projects/:id/leave', 'person', (cloud, _body, id) => cloud.leave(id))
+  route('delete', '/projects/:id', 'here', (cloud, _body, id) => cloud.remove(id))
+  route('post', '/conflicts/:id', 'person', (cloud, body, id, request) => {
     if (body.keep !== 'in-force' && body.keep !== 'other') throw new CloudError('bad_request', 'keep is in-force or other')
     return cloud.resolve(id, body.keep, changeAuthor(request))
   })
-  route('post', '/takeover', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
-  route('get', '/missions/:id/continue', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
-  route('post', '/missions/:id/continue', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
+  route('post', '/takeover', 'anyone', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
+  route('get', '/missions/:id/continue', 'anyone', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
+  route('post', '/missions/:id/continue', 'person', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
 }
 const isSpec = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const isChain = (value: unknown): value is string => typeof value === 'string' && /^K[1-9]\d*$/.test(value)

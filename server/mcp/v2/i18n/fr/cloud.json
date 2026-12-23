@@ -32,6 +32,7 @@
   "error.no_write_over": "Aucun profil ne contient quelque chose qui ne s’ouvre pas et que cet ordinateur possède.",
   "error.unknown_op": "profiles n’a pas d’op « {{op}} ». Il y a : {{ops}}.",
   "error.person_only": "Seule la personne fait cela, dans Paramètres > Profils de Specrails : dites-lui pourquoi et attendez.",
+  "error.order_person": "Seule la personne demande cela à un autre ordinateur, sur cet ordinateur : dans la Spec, la chaîne ou la mission elle-même.",
   "error.which": "Il faut préciser lequel : {{field}}.",
   "error.unknown": "{{field}} « {{value}} » ne correspond à aucun de ceux qui existent.",
   "error.no_profile": "Il n’y a pas encore de profil dans le cloud : créez-en un d’abord (op create, name).",
