@@ -3,22 +3,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { RepositoryValidationError } from './project-repositories'
+import { readGithubUrl } from './util/github-url'
 
 const execFileAsync = promisify(execFile)
 
-/** Only GitHub repository identities, never arbitrary Git transports or credentials. */
+/** The address to clone from (`util/github-url.ts`); throws when it is not one. */
 export function githubCloneUrl(value: unknown): string {
-  if (typeof value !== 'string') throw new RepositoryValidationError('Enter a GitHub repository URL')
-  const input = value.trim()
-  const match = /^(?:(https:\/\/github\.com\/)|(git@github\.com:)|(ssh:\/\/git@github\.com\/))?([\w-]+)\/([\w.-]+?)\/?$/.exec(input)
-  if (!match) throw new RepositoryValidationError('Use https://github.com/owner/repo or git@github.com:owner/repo')
-  const repo = match[5].replace(/\.git$/, '')
-  if (!repo || repo === '.' || repo === '..') throw new RepositoryValidationError('Invalid GitHub repository name')
-  return match[2] || match[3] ? `git@github.com:${match[4]}/${repo}.git` : `https://github.com/${match[4]}/${repo}.git`
+  const read = readGithubUrl(value)
+  if ('refused' in read) throw new RepositoryValidationError(read.refused)
+  return read.url
 }
-
-/** Whether it is one of those. `remote`: `host/path`. */
-export function canClone(remote: string): boolean { try { githubCloneUrl(`https://${remote}`); return true } catch { return false } }
 
 export interface CloneProgress {
   phase: 'counting' | 'compressing' | 'receiving' | 'resolving' | 'checkout'

@@ -19,7 +19,7 @@ export function shownProjects<Project extends { id: string }>(projects: Project[
 export function unopenedProjects(projects: ReadonlyArray<{ id: string }>, shown: string, inCloud: InCloud): CloudProjectView[] {
   return inCloud.filter((project) => (shown === 'all' || project.profileId === shown) && !projects.some(({ id }) => id === project.projectId))
 }
-/** The repository to clone when the app can do it by itself: only from GitHub (`server/github-clone.ts`). Of another server the person clones it, and opens its folder. */
+/** The repository to clone when the app can do it by itself: only from GitHub (`server/util/github-url.ts`). Of another server the person clones it, and opens its folder. */
 export const remoteToClone = ({ remote }: CloudProjectView): string | null => remote?.startsWith('github.com/') ? remote : null
 /** Every project once the person moves one of the shown ones: those they do not see keep their place. */
 export function orderAfterMove(all: readonly string[], shown: readonly string[], from: number, to: number): string[] {

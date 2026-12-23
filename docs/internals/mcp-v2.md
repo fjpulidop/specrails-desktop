@@ -448,7 +448,7 @@ tokens.
 - **Every refusal has a next step**: a call in `next` (`NEXT`, `NONE`), or a sentence that says what the person does.
 - **Waiting.** `op: list` with `options.waitMs` answers when somebody comes in, a computer is let in or a clone ends,
   on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it. A repository that the app
-  cannot clone (`canClone` in `github-clone.ts`) is refused before anything runs, with what the person does instead.
+  cannot clone (`canClone` in `util/github-url.ts`) is refused before anything runs, with what the person does instead.
 - **From the phone** (`MOBILE_CLOUD_OPS`): `list` and `sync`, for a device with every project, and `take_over` in the
   projects the device has. The rest is decided in front of a computer.
 
