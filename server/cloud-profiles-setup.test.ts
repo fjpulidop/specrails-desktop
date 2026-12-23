@@ -23,7 +23,7 @@ import { addAgentMessage, createAgentConversation, getAgentConversation } from '
 import { bindMissionHomes, setMissionHome } from './modules/agents/runtime/mission-home'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import type { MissingView } from './modules/cloud-profiles/domain/contract'
+import type { MissingView, SpendDocument } from './modules/cloud-profiles/domain/contract'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { letIn, testComputer, type TestComputer } from './modules/cloud-profiles/__fixtures__/computers'
 import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
@@ -80,10 +80,10 @@ function app({ on = true, warm = true } = {}) {
 }
 type App = ReturnType<typeof app>
 /** A folder with a repository of GitHub. */
-function repository(id: string): string {
+function repository(id: string, name = id): string {
   const folder = path.join(home, 'code', id)
   fs.mkdirSync(path.join(folder, '.git', 'refs'), { recursive: true }); fs.mkdirSync(path.join(folder, '.git', 'objects'))
-  fs.writeFileSync(path.join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n'); fs.writeFileSync(path.join(folder, '.git', 'config'), `[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = git@github.com:acme/${id}.git\n`)
+  fs.writeFileSync(path.join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n'); fs.writeFileSync(path.join(folder, '.git', 'config'), `[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = git@github.com:acme/${name}.git\n`)
   return folder
 }
 /** A project with one of them and one saved Spec. */
@@ -369,6 +369,38 @@ describe('switched on', () => {
     // An analytics page that is open asks again, and is of this computer alone.
     expect(said).toContainEqual({ type: 'spending.invalidated', projectId: 'shop' })
     expect((await get('/projects/shop/spending'))).not.toHaveProperty('elsewhere'); expect(await get('/projects/shop/budget')).not.toHaveProperty('onlyThisComputer')
+  })
+  it('a project that is added again: what was spent before is of this computer, and the pages of the app count it once', async () => {
+    const here = app(), { cloudId, pc, pcProject } = await shared(here), now = new Date(), at = now.toISOString()
+    here.http.use('/api/projects', createProjectRouter(here.registry))
+    const get = async (route: string): Promise<Record<string, any>> => (await request(here.http).get(`/api${route}${route.includes('?') ? '&' : '?'}tzOffsetMinutes=${-now.getTimezoneOffset()}`)).body // eslint-disable-line @typescript-eslint/no-explicit-any
+    recordInvocation(here.registry.getContext('shop')!.db, { id: 'one', project_id: 'shop', provider: 'claude', surface: 'job', status: 'success', started_at: at, total_cost_usd: 3 })
+    recordAgentInvocation(here.registry.desktopDb, { id: 'two', conversation_id: null, project_id: 'shop', provider: 'claude', surface: 'agent-chat', status: 'success', started_at: at, total_cost_usd: 10 })
+    await here.cloud.sync()
+    const again = async (): Promise<void> => {
+      here.registry.addProject({ id: 'again', slug: 'again', name: 'again', path: repository('again', 'shop') })
+      await here.cloud.open(cloudId, { projectId: 'again' }); await here.cloud.sync()
+    }
+    const countsOnce = async (rows: Array<[string, number]>, elsewhere: number): Promise<void> => {
+      const all = await get('/analytics?period=7d'), budget = await get('/budget')
+      expect([all.kpi.totalCostUsd + (all.elsewhere?.costUsd ?? 0), all.kpi.costToday + (all.elsewhere?.today.costUsd ?? 0), budget.costToday + (budget.elsewhereToday?.costUsd ?? 0)]).toEqual([13, 13, 13])
+      expect(all.projectBreakdown.map((row: { projectId: string; totalCostUsd: number }) => [row.projectId, row.totalCostUsd])).toEqual(rows); expect(all.elsewhere?.costUsd ?? 0).toBe(elsewhere)
+    }
+    // Out of the profile, and opened again from it beside the one there was: the app has everything it spent.
+    await here.cloud.leave(cloudId); await again()
+    await countsOnce([['shop', 13], ['again', 0]], 0)
+    expect(await get('/projects/again/spending')).toMatchObject({ summary: { totalCostUsd: 0 }, elsewhere: { costUsd: 13, computers: [{ here: true, costUsd: 13 }] } })
+    // Removed: only the turns of its missions stay in the app.
+    here.registry.removeProject('shop')
+    await countsOnce([['app:no-project', 10], ['again', 0]], 3)
+    expect((await get('/analytics')).elsewhere).toMatchObject({ computers: [{ here: true, costUsd: 3 }], byProject: [{ projectId: 'again', costUsd: 3 }] })
+    expect(await get('/projects/again/spending')).toMatchObject({ summary: { totalCostUsd: 0 }, elsewhere: { costUsd: 13 } })
+    // What was spent here is not of the other computers, wherever it is told.
+    expect(await get('/projects/again/budget')).toMatchObject({ costToday: 0, elsewhereToday: { costUsd: 13, count: 2, hereBefore: { costUsd: 13, count: 2 } } })
+    expect(await get('/budget')).toMatchObject({ costToday: 10, elsewhereToday: { costUsd: 3, hereBefore: { costUsd: 3 } } })
+    // The other computer goes on seeing it once.
+    await pc.cloud.sync()
+    expect([...pc.projects.get(pcProject)!.documents].filter(([name]) => name.startsWith('spend/')).flatMap(([, content]) => Object.values((content as unknown as SpendDocument).ledgers).flatMap(({ rows }) => rows.map(({ usd }) => usd))).sort()).toEqual([10, 3])
   })
   it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
     const first = app(), { pc, pcProject } = await shared(first); first.cloud.start()

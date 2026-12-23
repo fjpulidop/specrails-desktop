@@ -143,6 +143,8 @@ export interface TestComputer {
   who: Computers
   /** How wrong its clock is, in ms. */
   clock: number
+  /** Whether it has a window open. */
+  watched: boolean
   /** Runs before each of its requests leaves (`POST /v1/profiles`). */
   before: ((request: string) => Promise<void> | void) | null
   signIn(person?: string): Promise<string>
@@ -171,7 +173,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), changed: () => { service?.changed() } })
     const service: CloudProfiles = createCloudProfiles({
-      db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => true, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
+      db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       projects: {
         files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); project.missions = self.missions.source(id, computers); self.who = computers; return project },
@@ -231,7 +233,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },

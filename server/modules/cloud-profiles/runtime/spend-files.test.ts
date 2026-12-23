@@ -4,6 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inZone, testLedgers, type TestLedgers } from '../../accounting/runtime/__fixtures__/ledgers'
 import * as sums from '../../accounting/runtime/spend-sums'
+import type { ProjectLedgers } from '../../accounting/runtime/spend-sums'
 import type { ComputerSpend } from '../../accounting/runtime/spent-elsewhere'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { disk, putIn, type Disk } from '../__fixtures__/disk'
@@ -15,15 +16,16 @@ import { createSpendFiles, spendingComputer, type SpendFiles } from './spend-fil
 /** What the cloud has of the project, for every computer of the test. */
 let cloud: Map<LocalName, Json>, open: TestLedgers[]
 const NAMES: Record<string, string> = { d1: 'Laptop', d2: 'Tower' }
-interface Computer { ledgers: TestLedgers; device: string; machine: string | null; account: string | null; files: SpendFiles; told: number; key: string }
+/** `others`: what its app has of other projects. */
+interface Computer { ledgers: TestLedgers; others: ProjectLedgers[]; device: string; machine: string | null; account: string | null; files: SpendFiles; told: number; key: string }
 /** `former`: who it was before signing in again. */
 function computer(device: string, { machine = device as string | null, projectId = `shop-${device}`, ledgers = testLedgers(projectId), former = [] as string[] } = {}): Computer {
   const self: Computer = {
-    ledgers, device, machine, account: 'ana', told: 0, files: undefined as unknown as SpendFiles,
+    ledgers, others: [], device, machine, account: 'ana', told: 0, files: undefined as unknown as SpendFiles,
     get key() { return spendingComputer({ account: self.account, machine: self.machine, device: self.device })! },
   }
   self.files = createSpendFiles({
-    ledgers: () => self.ledgers, key: () => self.account && self.key, changed: () => { self.told++ },
+    ledgers: () => self.ledgers, others: () => self.others, key: () => self.account && self.key, changed: () => { self.told++ },
     computers: { here: () => self.device, isHere: id => id === self.device || former.includes(id), nameOf: id => NAMES[id] ?? '' },
   })
   open.push(ledgers)
@@ -96,7 +98,7 @@ describe('what this computer says', () => {
     expect(months).not.toHaveBeenCalled()
   })
   it('after signing in again it goes on in the same documents, with its new name in the account', () => {
-    const laptop = computer('d1'); laptop.ledgers.run('job', { at: at('2026-12-05'), usd: 5 }); publish(laptop)
+    const laptop = computer('d1', { former: ['d1'] }); laptop.ledgers.run('job', { at: at('2026-12-05'), usd: 5 }); publish(laptop)
     laptop.device = 'd2'
     expect(publish(laptop)).toEqual([`spend/${laptop.key}/2026-12`]); expect(cloud.size).toBe(1)
     expect(shown(computer('d3'))).toEqual({ Tower: 5 })
@@ -162,10 +164,37 @@ describe('a ledger that is lost, or is an older one', () => {
     publish(laptop); expect(shown(computer('d2'))).toEqual({ Laptop: 3 }); expect(shown(laptop)).toEqual({ 'here before': 1 })
   })
   it('two that are open at once on one machine do not fight for its document', () => {
-    const one = computer('d1'), two = computer('d1', { projectId: 'shop-probe' })
-    one.ledgers.run('job', { at: at('2026-12-01'), usd: 1 }); two.ledgers.run('job', { at: at('2026-12-01'), usd: 2 })
+    // Each one signed in on its own: for the account they are two computers.
+    const one = computer('d1', { machine: 'M' }), two = computer('d2', { machine: 'M', projectId: 'shop-probe' }), name = (month: string): LocalName => `spend/${one.key}/${month}`
+    for (const month of ['2026-11', '2026-12']) { one.ledgers.run('job', { at: at(`${month}-01`), usd: 1 }); two.ledgers.run('job', { at: at(`${month}-01`), usd: 2 }) }
     publish(one); publish(two)
-    expect([publish(one), publish(two), cloud.size]).toEqual([[], [], 1]); expect(shown(computer('d2'))).toEqual({ Laptop: 3 })
+    expect([publish(one), publish(two), publish(one), publish(two), cloud.size]).toEqual([[], [], [], [], 2]); expect(shown(computer('d3'))).toEqual({ Tower: 6 })
+    // Whoever has something new to say signs what it says, and only that.
+    one.ledgers.run('job', { at: at('2026-12-02'), usd: 4 })
+    expect([publish(one), publish(two), publish(one)]).toEqual([[name('2026-12')], [], []])
+    expect(['2026-11', '2026-12'].map(month => (cloud.get(name(month)) as { computer: string }).computer)).toEqual(['d2', 'd1'])
+    expect(cost(others(computer('d3')).flatMap(({ rows }) => rows))).toBe(10)
+  })
+  it('one that was signed by a computer that is not in the account any more is signed again', () => {
+    const laptop = computer('d1'); laptop.ledgers.run('job', { at: at('2026-12-01') }); publish(laptop)
+    const local = `spend/${laptop.key}/2026-12`; cloud.set(local, { ...cloud.get(local) as object, computer: 'd7' } as Json)
+    expect(publish(laptop)).toEqual([local]); expect(cloud.get(local)).toMatchObject({ computer: 'd1' }); expect(publish(laptop)).toEqual([])
+  })
+  it('a page of the whole app is not told again what the app still counts under the id the project had', () => {
+    const before = computer('d1'), toldIn = (self: Computer, inApp: boolean, month = '2026-12'): Array<[boolean, string, number]> => self.files.between(documents(), `${month}-01`, `${month}-31`, inApp).flatMap(({ here, rows }) => rows.map(({ category, usd, estimatedUsd }): [boolean, string, number] => [here, category, usd + estimatedUsd]))
+    before.ledgers.run('job', { at: at('2026-12-05'), usd: 3 }); before.ledgers.turn('agent-chat', { at: at('2026-12-05'), usd: 10 }); before.ledgers.turn('flow', { at: at('2026-12-06'), usd: 5 }); before.ledgers.turn('flow', { at: at('2026-11-06'), usd: 7 })
+    publish(before)
+    const after = computer('d1', { projectId: 'shop-again' }), tower = computer('d2')
+    const all: Array<[boolean, string, number]> = [[true, 'implementation', 3], [true, 'missions', 10], [true, 'implementation', 5]]
+    // It was removed: its own ledger went with it, and the turns of its missions are still in the app.
+    after.others = [{ projectId: 'notes', db: null, agentDb: before.ledgers.agentDb }, { projectId: 'shop-d1', db: null, agentDb: before.ledgers.agentDb }]
+    expect(toldIn(after, false)).toEqual(all); expect(toldIn(after, true)).toEqual([[true, 'implementation', 3]]); expect(toldIn(after, true, '2026-11')).toEqual([])
+    // It is still in the app, out of the cloud, and was opened again beside it: nothing is missing here.
+    after.others = [before.ledgers]; expect(toldIn(after, true)).toEqual([]); expect(toldIn(after, false)).toEqual(all)
+    // The app has nothing of it: installed again.
+    after.others = []; expect(toldIn(after, true)).toEqual(all)
+    // What another computer says is of that computer, whatever this one has.
+    tower.others = [before.ledgers]; expect(toldIn(tower, true)).toEqual(all.map(([, ...rest]) => [false, ...rest]))
   })
 })
 
@@ -210,16 +239,26 @@ describe('between computers', () => {
   beforeEach(() => { scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-spend-')); disks = []; computers = []; vi.stubEnv('SPECRAILS_REGISTRY_HOME', scratch) })
   afterEach(async () => { for (const { cloud: service } of computers) await service.stop(); for (const { db, desktopDb } of disks) { db.close(); desktopDb.close() } vi.restoreAllMocks(); fs.rmSync(scratch, { recursive: true, force: true }) })
   /** The shop of a computer on its disk, with its two ledgers. */
-  function shopOf(self: TestComputer, name = self.name): { on: Disk; ledgers: TestLedgers; spend: SpendFiles; told: () => number } {
+  function shopOf(self: TestComputer, name = self.name, machine = self.name): { on: Disk; ledgers: TestLedgers; spend: SpendFiles; told: () => number } {
     const on = disk(scratch, name); disks.push(on); if (!computers.includes(self)) computers.push(self)
     const ledgers = testLedgers(on.project.id, on.desktopDb); ledgers.db.close(); let told = 0
     const real: TestLedgers = { ...ledgers, db: on.db, run: (surface, run) => { on.db.prepare("INSERT INTO ai_invocations (id, project_id, provider, surface, model, status, started_at, total_cost_usd) VALUES (?, ?, 'claude', ?, 'opus', 'success', ?, ?)").run(run.id ?? `${name}-${run.at}`, on.project.id, surface, run.at, run.usd ?? 1); return '' } }
-    const spend = createSpendFiles({ ledgers: () => real, computers: { here: () => self.cloud.computers.here(), isHere: id => self.cloud.computers.isHere(id), nameOf: id => self.cloud.computers.nameOf(id) }, key: () => spendingComputer({ account: 'ana', machine: self.name, device: self.cloud.computers.here() }), changed: () => { told++ } })
+    const spend = createSpendFiles({ ledgers: () => real, others: () => [], computers: { here: () => self.cloud.computers.here(), isHere: id => self.cloud.computers.isHere(id), nameOf: id => self.cloud.computers.nameOf(id) }, key: () => spendingComputer({ account: 'ana', machine, device: self.cloud.computers.here() }), changed: () => { told++ } })
     on.sources = () => [spend]; on.restart(); on.ticket(1); putIn(self, 'shop', on)
     return { on, ledgers: real, spend, told: () => told }
   }
   const sees = (self: TestComputer, spend: SpendFiles): Record<string, number> => Object.fromEntries(spend.between(self.cloud.documentsOf('shop', 'spend'), '2026-01-01', '2027-12-31').map(({ name, here, rows }) => [here ? 'here before' : name, cost(rows)]))
 
+  it('two Specrails of one machine send nothing while neither of them spends', async () => {
+    const server = startFakeCloud(), installed = testComputer('Laptop', server), probe = testComputer('Probe', server), tower = testComputer('Tower', server)
+    const a = shopOf(installed, undefined, 'M'), b = shopOf(probe, undefined, 'M'), c = shopOf(tower), settle = async (): Promise<void> => { for (let time = 0; time < 3; time++) for (const self of [installed, probe, tower]) await self.cloud.sync() }
+    a.ledgers.run('job', { at: at('2026-12-05'), usd: 1 }); a.ledgers.run('job', { at: at('2026-11-05'), usd: 2 }); b.ledgers.run('job', { at: at('2026-12-05'), usd: 4 }); b.ledgers.run('job', { at: at('2026-11-05'), usd: 8 })
+    await installed.signIn(); const cloudId = await installed.cloud.share('shop', await installed.cloud.createProfile('Personal'))
+    for (const other of [probe, tower]) { await other.signIn(); await letIn(installed, other); await other.cloud.open(cloudId, { projectId: 'shop' }) }
+    await settle(); server.requests.length = 0; await settle()
+    expect(server.requests.filter(request => /\/profiles\/./.test(request))).toEqual([])
+    expect(Object.values(sees(tower, c.spend))).toEqual([15])
+  })
   it('each one gets to know what the other spent, corrections too, and after a while there is nothing left to say', async () => {
     const server = startFakeCloud(), laptop = testComputer('Laptop', server), tower = testComputer('Tower', server)
     const a = shopOf(laptop), b = shopOf(tower), settle = async (): Promise<void> => { for (let time = 0; time < 3; time++) for (const self of [tower, laptop]) await self.cloud.sync() }

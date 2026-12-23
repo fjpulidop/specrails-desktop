@@ -722,6 +722,23 @@ describe('by itself', () => {
     expect([often, await requestsIn(mac, 60)]).toEqual([20 * 4, 6 + 3])
     await mac.cloud.stop()
   })
+  it('does not make who opens a window wait for the round of when nobody looked', async () => {
+    const { onMac, onPc } = await twoComputers()
+    pc.watched = false
+    await started(pc)
+    onMac.edit(15, document => { document.record.title = 'While nobody looked' })
+    await mac.cloud.sync()
+    await requestsIn(pc, 15)
+    expect(onPc.spec(15)?.record.title).toBe('Fifteen')
+    pc.watched = true; pc.cloud.looked()
+    await requestsIn(pc, 1)
+    expect(onPc.spec(15)?.record.title).toBe('While nobody looked')
+    // Many windows, or one that comes and goes, ask for nothing more.
+    const usual = await requestsIn(pc, 60)
+    for (let times = 0; times < 5; times++) pc.cloud.looked()
+    expect(await requestsIn(pc, 60)).toBeLessThanOrEqual(usual)
+    await pc.cloud.stop()
+  })
   it('stops when it is told to, and waits for what it was doing', async () => {
     const { onMac, onPc } = await twoComputers(), failures: unknown[] = [], note = (error: unknown): void => { failures.push(error) }
     const turn = (): Promise<void> => new Promise(resolve => setImmediate(resolve))

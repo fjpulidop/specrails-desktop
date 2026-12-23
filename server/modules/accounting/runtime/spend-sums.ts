@@ -8,14 +8,14 @@ import { addSpent, nothingSpent, spendKey, usdOf, type SpendSum } from '../domai
 import { categoryForSurface } from './spend-categories'
 import { agentLedgerSurface } from './spending'
 
-/** `agentDb`: the app's own database, with the turns of the missions. */
-export interface ProjectLedgers { projectId: string; db: DbInstance; agentDb: DbInstance }
+/** `agentDb`: the app's own database, with the turns of the missions. `db` is null for a project that was removed: only those turns are left of it. */
+export interface ProjectLedgers { projectId: string; db: DbInstance | null; agentDb: DbInstance }
 
 const LEDGERS = [
-  { table: 'ai_invocations', of: (ledgers: ProjectLedgers): DbInstance => ledgers.db, categoryOf: (surface: string): string => categoryForSurface(surface) },
-  { table: 'agent_invocations', of: (ledgers: ProjectLedgers): DbInstance => ledgers.agentDb, categoryOf: (surface: string): string => categoryForSurface(agentLedgerSurface(surface)) },
+  { table: 'ai_invocations', of: (ledgers: ProjectLedgers): DbInstance | null => ledgers.db, categoryOf: (surface: string): string => categoryForSurface(surface) },
+  { table: 'agent_invocations', of: (ledgers: ProjectLedgers): DbInstance | null => ledgers.agentDb, categoryOf: (surface: string): string => categoryForSurface(agentLedgerSurface(surface)) },
 ] as const
-const each = <T>(ledgers: ProjectLedgers, ask: (db: DbInstance, table: string, categoryOf: (surface: string) => string) => T): T[] => LEDGERS.map(({ table, of, categoryOf }) => ask(of(ledgers), table, categoryOf))
+const each = <T>(ledgers: ProjectLedgers, ask: (db: DbInstance, table: string, categoryOf: (surface: string) => string) => T): T[] => LEDGERS.flatMap(({ table, of, categoryOf }) => { const db = of(ledgers); return db ? [ask(db, table, categoryOf)] : [] })
 
 /** Another count of the days is another answer, with the same runs. */
 const clock = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -70,6 +70,9 @@ export function monthSpent(ledgers: ProjectLedgers, month: string): MonthSpent {
   return { rows: [...rows].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, row]) => row), last }
 }
 const figuresOf = (row: SpendSum) => { const figures = nothingSpent(); addSpent(figures, row); return figures }
+
+/** Every project whose missions spent something, also the ones that were removed: their turns stay in the app. */
+export const projectsOfMissions = (agentDb: DbInstance): string[] => agentDb.prepare('SELECT DISTINCT project_id FROM agent_invocations WHERE project_id IS NOT NULL').pluck().all() as string[]
 
 /** The runs of each ledger that may be of a month. */
 export const runsAround = (ledgers: ProjectLedgers, month: string): string[][] =>

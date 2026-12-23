@@ -28,6 +28,16 @@ describe('the analytics of a project', () => {
     given({ notes: [tower([row('2026-12-10')])] }); expect(page()).toEqual(alone)
     given({ shop: [tower([row('2026-10-10')])] }); expect(page()).toEqual(alone)
   })
+  it('compare with what everybody spent before, also when nobody else spends now', () => {
+    here.run('job', { at: '2026-12-10T12:00:00.000Z', usd: 10 }); here.run('job', { at: '2026-11-10T12:00:00.000Z', usd: 5 })
+    given({ shop: [tower([row('2026-11-10', { usd: 100 })])] })
+    const { summary, elsewhere } = page()
+    expect(summary).toMatchObject({ totalCostUsd: 10, prevTotalCostUsd: 5 })
+    expect(elsewhere).toEqual({ costUsd: 0, estimatedCostUsd: 0, count: 0, unpricedCount: 0, tokens: 0, prev: { costUsd: 100, estimatedCostUsd: 0, count: 1, unpricedCount: 0, tokens: 100 }, computers: [], byDay: [], byCategory: [], byProvider: [], byModel: [] })
+    // Nothing of this period is missing, so nothing is said to be.
+    const filtered = page({ ...DECEMBER, status: 'success' })
+    expect([filtered.elsewhere, filtered.elsewhereLeftOut]).toEqual([undefined, undefined])
+  })
   it('say apart what the others spent: how much of each computer, and by day, category, provider and model', () => {
     here.run('job', { at: '2026-12-10T12:00:00.000Z', usd: 7 })
     const alone = page()
@@ -60,11 +70,39 @@ describe('the analytics of a project', () => {
   it('two periods in a row never count a day twice, nor leave one out', () => {
     vi.useFakeTimers({ now: new Date('2026-12-20T09:15:00.000Z') })
     given({ shop: [tower(Array.from({ length: 40 }, (_, at) => row(new Date(Date.UTC(2026, 11, 22 - at)).toISOString().slice(0, 10))))] })
+    // The 21st, where somebody already is, is told with today; the 22nd is nowhere yet.
     const week = page({ period: '7d' }).elsewhere!
-    expect([week.byDay[0]!.date, week.byDay.at(-1)!.date, week.count, week.prev.count]).toEqual(['2026-12-14', '2026-12-20', 7, 7])
+    expect([week.byDay[0]!.date, week.byDay.at(-1)!.date, week.byDay.length, week.count, week.prev.count]).toEqual(['2026-12-14', '2026-12-20', 7, 8, 7])
     const custom = page({ period: 'custom', from: '2026-12-10', to: '2026-12-12' }).elsewhere!
     expect([custom.byDay.map(({ date }) => date), custom.prev.count]).toEqual([['2026-12-10', '2026-12-11', '2026-12-12'], 3])
-    expect(page({ period: 'all' }).elsewhere!).toMatchObject({ count: 38, prev: { count: 0 } })
+    expect(page({ period: 'all' }).elsewhere!).toMatchObject({ count: 39, prev: { count: 0 } })
+  })
+  it('what a computer further east spends in its tomorrow is of today, wherever today is counted', () => {
+    inZone('America/New_York', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T01:00:00.000Z') }) // eight in the evening of the 22nd
+      given({ shop: [tower([row('2026-12-22', { usd: 2 }), row('2026-12-23', { usd: 40 }), row('2026-12-24', { usd: 1000 })])] })
+      const days = (filters: Parameters<typeof getSpending>[2]): Array<[string, number]> => (page({ ...filters, tzOffsetMinutes: -300 }).elsewhere?.byDay ?? []).map(({ date, costUsd }) => [date, costUsd])
+      const today = { period: 'custom', from: '2026-12-22T05:00:00.000Z', to: '2026-12-23T05:00:00.000Z' } as const
+      for (const filters of [{ period: 'all' }, { period: '7d' }, today, { period: 'custom', from: '2026-12-01', to: '2026-12-22' }] as const) expect(days(filters), JSON.stringify(filters)).toEqual([['2026-12-22', 42]])
+      // One that ended before does not have it, nor one that is still to come.
+      expect(days({ period: 'custom', from: '2026-12-01', to: '2026-12-21' })).toEqual([]); expect(days({ period: 'custom', from: '2026-12-23', to: '2026-12-23' })).toEqual([])
+    })
+  })
+  it('a day is whole although the clock was changed after it', () => {
+    inZone('Europe/Madrid', () => {
+      const at = (from: string, to: string, offset: number) => Object.values(wholeDays(from, to, offset))
+      // Two days after the change to summer time: the month, and the one before it, which ends where it begins.
+      expect(at('2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z', 120)).toEqual(['2027-03-01', '2027-03-31'])
+      expect(at('2027-01-29T00:00:00.000Z', '2027-02-28T23:00:00.000Z', 120)).toEqual(['2027-01-30', '2027-02-28'])
+      // The day of the change itself.
+      expect(at('2027-03-27T23:00:00.000Z', '2027-03-28T22:00:00.000Z', 120)).toEqual(['2027-03-28', '2027-03-28'])
+      // Dates that were chosen come with the clock of now, whatever it was then.
+      expect(at('2027-02-28T22:00:00.000Z', '2027-03-10T21:59:59.999Z', 120)).toEqual(['2027-03-01', '2027-03-10'])
+      expect(at('2026-09-30T23:00:00.000Z', '2026-10-10T22:59:59.999Z', 60)).toEqual(['2026-10-01', '2026-10-10'])
+      vi.useFakeTimers({ now: new Date('2027-03-30T10:00:00.000Z') })
+      here.run('job', { at: '2027-03-01T12:00:00.000Z', usd: 1 }); given({ shop: [tower([row('2027-03-01', { usd: 40 }), row('2027-03-20', { usd: 2 })])] })
+      expect(page({ period: 'custom', from: '2027-02-28T23:00:00.000Z', to: '2027-03-31T22:00:00.000Z', tzOffsetMinutes: 120 })).toMatchObject({ summary: { totalCostUsd: 1 }, elsewhere: { costUsd: 42, prev: { count: 0 } } })
+    })
   })
   it('the days are the ones of whoever looks', () => {
     const at = (from: string, to: string, offset: number) => Object.values(wholeDays(from, to, offset))
@@ -111,10 +149,35 @@ describe('the analytics of the app', () => {
       others.db.close()
     })
   })
+  it('have what is spent in the tomorrow of a computer further east, in the same periods as those of a project', () => {
+    inZone('America/New_York', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T01:00:00.000Z') })
+      const others = notes(), ask = app(others)
+      given({ shop: [tower([row('2026-12-22', { usd: 2 }), row('2026-12-23', { usd: 40 })])] })
+      for (const period of ['7d', '30d', 'all'] as const) expect(ask({ period }).elsewhere, period).toMatchObject({ costUsd: 42, today: { costUsd: 42 }, byDay: [{ date: '2026-12-22', costUsd: 42 }], byProject: [{ projectId: 'shop', costUsd: 42 }] })
+      expect(ask({ period: 'custom', from: '2026-12-01', to: '2026-12-21' }).elsewhere).toMatchObject({ costUsd: 0, today: { costUsd: 42 }, computers: [] })
+      others.db.close()
+    })
+  })
+  it('say that they are of the whole app, which counts what is left of a project under the id it had; a project does not', () => {
+    const others = notes(), asked: Array<[string, boolean]> = []
+    bindSpentElsewhere({ isShared: () => true, between: (id, _from, _to, inApp) => { asked.push([id, inApp === true]); return [] } })
+    app(others)({ period: '7d' }); spentElsewhereOn(['shop', 'notes'], '2026-12-10', true)
+    expect(asked).toEqual([['shop', true], ['notes', true], ['shop', true], ['notes', true]])
+    asked.length = 0; page(); spentElsewhereOn(['shop'], '2026-12-10')
+    expect(asked).toEqual([['shop', false], ['shop', false]]); others.db.close()
+  })
   it('what limits say of themselves, and what was spent on another computer today', () => {
     expect([limitsReach(['shop']), spentElsewhereOn(['shop'], '2026-12-10')]).toEqual([{}, {}])
-    given({ shop: [tower([row('2026-12-10', { usd: 2 }), row('2026-12-11')])] })
+    given({ shop: [tower([row('2026-12-10', { usd: 2 }), row('2026-12-12')])] })
     expect(limitsReach(['notes'])).toEqual({}); expect(limitsReach(['notes', 'shop'])).toEqual({ onlyThisComputer: true })
     expect(spentElsewhereOn(['shop', 'notes'], '2026-12-10')).toEqual({ elsewhereToday: { costUsd: 2, estimatedCostUsd: 0, count: 1, unpricedCount: 0, tokens: 100 } })
+    given({ shop: [tower([row('2026-12-10', { usd: 2 }), row('2026-12-11', { usd: 3 }), row('2026-12-12')])] })
+    expect(spentElsewhereOn(['shop'], '2026-12-10').elsewhereToday).toMatchObject({ costUsd: 5, count: 2 })
+  })
+  it('of what is told today, how much was spent on this same computer', () => {
+    given({ shop: [tower([row('2026-12-10', { usd: 2 })]), { ...laptop([row('2026-12-10', { usd: 4, estimatedUsd: 1 })]), here: true }], notes: [{ ...laptop([row('2026-12-10', { usd: 8 })]), here: true }] })
+    expect(spentElsewhereOn(['shop', 'notes'], '2026-12-10').elsewhereToday).toMatchObject({ costUsd: 15, count: 3, hereBefore: { costUsd: 13, estimatedCostUsd: 1, count: 2 } })
+    given({ shop: [tower([row('2026-12-10')])] }); expect(spentElsewhereOn(['shop'], '2026-12-10').elsewhereToday).not.toHaveProperty('hereBefore')
   })
 })

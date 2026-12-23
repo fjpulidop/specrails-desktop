@@ -1248,6 +1248,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     const state: WsConnState = { subscribedProjectId: null }
     clients.set(ws, state)
     applyWsRateLimiting(ws)
+    _cloudProfiles?.looked()
 
     // H-09: honor an optional `{ type: 'subscribe', projectId }` control frame so
     // a connection can scope itself to one project's events. Anything else on the

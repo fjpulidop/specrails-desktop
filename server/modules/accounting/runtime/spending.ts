@@ -4,7 +4,7 @@ import {
   SPEND_CATEGORIES, buildCategoryBreakdown, categoryForSurface, isSpendCategory, surfacesForCategories,
   type CategoryBreakdownEntry, type SpendCategory, type SurfaceSpendAggregate,
 } from './spend-categories'
-import { projectSpentElsewhere, wholeDays, type ElsewhereSpending } from './spent-elsewhere'
+import { dayAt, projectSpentElsewhere, wholeDays, type ElsewhereSpending } from './spent-elsewhere'
 
 type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
 
@@ -177,7 +177,7 @@ interface SpendingResponse {
   /** Top mission conversations (agent ledger), present when the ledger was readable. */
   agentMissions?: AgentMissionSpending
   /** What the person's other computers spent in this project in the same period, whole days. Everything else in here is of
-   *  this computer. Absent when nobody else spent anything. */
+   *  this computer. Absent when nobody else spent anything; with `computers` empty, they only did in the period before. */
   elsewhere?: ElsewhereSpending
   /** Somebody else did, and it cannot be told with these filters (surface, status, ticket, minimum cost). */
   elsewhereLeftOut?: true
@@ -1021,7 +1021,7 @@ export function getSpending(
     rangeFrom: range.from,
     rangeTo: range.to,
     ...(agentMissions ? { agentMissions } : {}),
-    ...projectSpentElsewhere(projectId, filters, wholeDays(range.from, range.to, tzOffset), wholeDays(range.prevFrom, range.prevTo, tzOffset)),
+    ...projectSpentElsewhere(projectId, filters, wholeDays(range.from, range.to, tzOffset), wholeDays(range.prevFrom, range.prevTo, tzOffset), dayAt(Date.now(), tzOffset)),
   }
 }
 

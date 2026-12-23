@@ -89,6 +89,7 @@
         "./spent-elsewhere"
       ],
       "runtime/spent-elsewhere.ts": [
+        "../../../util/local-day",
         "../domain/spend-sum",
         "./spend-categories"
       ],
@@ -735,6 +736,7 @@
         "../../accounting/runtime/spend-sums",
         "../../accounting/runtime/spent-elsewhere",
         "../domain/contract",
+        "../domain/merge",
         "../ports",
         "./kept-values",
         "crypto"

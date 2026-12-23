@@ -149,4 +149,23 @@ describe('TodaySpend (inside the usage popover)', () => {
     render(<TodaySpend />)
     expect(await screen.findByText('≥$4.00')).toBeInTheDocument()
   })
+
+  it('what this same computer spent before the project was added again is not of the others', async () => {
+    const spent = (costUsd: number, count: number, unpricedCount = 0) => ({ costUsd, estimatedCostUsd: 0, count, unpricedCount, tokens: 0 })
+    global.fetch = stats({ costToday: 0, elsewhereToday: { ...spent(10, 2), hereBefore: spent(10, 2) } })
+    const { unmount } = render(<TodaySpend />)
+    expect(await screen.findByText('$10.00')).toBeInTheDocument()
+    expect(screen.queryByTestId('usage-today-computers')).not.toBeInTheDocument()
+    unmount()
+    global.fetch = stats({ costToday: 1, pricedRuns: 1, elsewhereToday: { ...spent(14, 3), hereBefore: spent(10, 2) } })
+    const second = render(<TodaySpend />)
+    expect(await screen.findByText('$15.00')).toBeInTheDocument()
+    expect(screen.getByTestId('usage-today-computers')).toHaveTextContent('$11.00 on this computer, $4.00 on your other computers')
+    second.unmount()
+    // Another one worked, and its provider does not say the price: that is still another one.
+    global.fetch = stats({ costToday: 1, pricedRuns: 1, elsewhereToday: { ...spent(10, 3, 1), hereBefore: spent(10, 2) } })
+    render(<TodaySpend />)
+    expect(await screen.findByText('≥$11.00')).toBeInTheDocument()
+    expect(screen.getByTestId('usage-today-computers')).toHaveTextContent('$11.00 on this computer, $0.00 on your other computers')
+  })
 })

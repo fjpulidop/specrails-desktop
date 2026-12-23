@@ -7,6 +7,7 @@ import request from 'supertest'
 
 import { registerSpendingRoutes, parseTzOffsetMinutes, localDayBoundsUtc } from './project-router-spending'
 import { recordInvocation } from './modules/accounting/runtime/ai-invocations'
+import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { mutateStore, type Ticket } from './modules/specs/runtime/ticket-store'
 import { initDb, type DbInstance } from './db'
 import type { ProjectContext } from './project-registry'
@@ -266,6 +267,17 @@ describe('project-router-spending', () => {
       expect(Number(dataRow[header.indexOf('loopCost')])).toBeCloseTo(1)
       expect(Number(dataRow[header.indexOf('smashCost')])).toBeCloseTo(0.2)
       expect(Number(dataRow[header.indexOf('fileSummaryCost')])).toBeCloseTo(0.1)
+    })
+
+    it('has no part of other computers when they only spent in the period before', async () => {
+      const day = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10)
+      bindSpentElsewhere({ isShared: () => true, between: (_id, from, to) => day < from || day > to ? [] : [{ id: 'tower', name: 'Tower', here: false, rows: [{ day, category: 'missions', provider: 'claude', model: 'opus', usd: 7, estimatedUsd: 0, unpriced: 0, runs: 1, workedMs: 0, tokensIn: 1, tokensOut: 0, cacheRead: 0, cacheCreate: 0 }] }] })
+      try {
+        insert(h.db, { surface: 'job', cost: 1 })
+        const route = `/api/projects/${PROJECT_ID}/analytics/export?mode=summary&period=30d&format=`
+        expect((await request(h.app).get(`${route}json`)).body.elsewhere).toMatchObject({ costUsd: 0, prev: { costUsd: 7 } })
+        expect((await request(h.app).get(`${route}csv`)).text).not.toContain('Other computers')
+      } finally { bindSpentElsewhere(null) }
     })
 
     it('summary JSON export still enriches topTickets titles (BUG-36)', async () => {

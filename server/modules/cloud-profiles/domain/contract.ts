@@ -298,6 +298,8 @@ export interface CloudView {
  * - `missions_out`: missions of this computer are not going up. `full`: the missions of a profile (`name`) have taken all their room, and the
  *   ones where nothing was said for longest stay out; `projectId` is empty. `too_large`: one of them (`name`) does not fit in a record.
  *   Everything else goes on as usual, so it is told once and it is not a problem of the profile.
+ * - `travels_more`: the projects were shared when a Specrails said that missions and spending stay on their computer, and now they travel.
+ *   Told once, before anything of it goes up. `projectId` is empty.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -307,7 +309,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
-  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
+  | { code: 'travels_more' })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
