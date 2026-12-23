@@ -127,6 +127,7 @@ function policyFacts(input: { cwd?: unknown }, environment: HookEnvironment): Po
     ...(interactive ? { interactive } : {}),
     ...(slotClasses.length ? { slotClasses } : {}),
     cwd: cwd ?? projectDir,
+    appPorts: (argValue(environment.argv, '--app-ports') ?? '').split(',').map(Number).filter((port) => port > 0),
     tempDirs: [...new Set([environment.tmpdir, '/tmp', '/private/tmp'].filter((dir) => dir && dir !== '/'))],
     git: makeGit(environment.fs),
     realpath,
@@ -170,7 +171,7 @@ interface HookResult {
 
 function summarise(toolName: string, input: unknown): string {
   const record = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {}
-  const value = toolName.toLowerCase() === 'bash' ? record.command : record.file_path ?? record.path ?? record.notebook_path ?? record.pattern
+  const value = toolName.toLowerCase() === 'bash' ? record.command : record.file_path ?? record.path ?? record.notebook_path ?? record.pattern ?? record.url
   return typeof value === 'string' ? value.slice(0, 2000) : toolName
 }
 

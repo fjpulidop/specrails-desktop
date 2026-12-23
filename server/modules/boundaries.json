@@ -136,7 +136,9 @@
         "path"
       ],
       "adapters/install.ts": [
+        "../../../dev-ports",
         "../../../feature-flags",
+        "../../../local-origins",
         "../../../path-resolver",
         "../../../util/specrails-home",
         "../domain/run-profile",
@@ -161,6 +163,9 @@
       "domain/detached.ts": [
         "./shell"
       ],
+      "domain/private-api.ts": [
+        "./shell"
+      ],
       "domain/report.ts": [
         "./rules"
       ],
@@ -168,6 +173,7 @@
         "../../../git-guardrails",
         "./busy-wait",
         "./detached",
+        "./private-api",
         "./shell",
         "./slots"
       ],

@@ -17,6 +17,7 @@ function facts(overrides: Partial<PolicyFacts> = {}, git: Record<string, GitFact
     projectDir: RUN,
     cwd: RUN,
     tempDirs: ['/tmp', '/private/tmp'],
+    appPorts: [4200, 4201],
     git: (dir) => {
       const root = Object.keys(repos).filter((r) => dir === r || dir.startsWith(`${r}/`)).sort((a, b) => b.length - a.length)[0]
       return root ? repos[root]! : { branch: null, defaultBranch: null }
@@ -164,6 +165,19 @@ describe('secrets and tampering', () => {
     expect(evaluateToolCall('Read', { file_path: `${RUN}/cloud-identity.json` }, facts())).toBeNull()
   })
 
+  it('keeps the store from the ways of reading it that name no file of it', () => {
+    for (const command of [
+      'cat ~/.specrails/*.token', 'cat ~/.specrails/*', 'head -c 100 ~/.specrails/desktop.tok*', 'cat ~/.specrails/{desktop,mcp}.token', 'cat ~/.spec*/cloud-ident*', 'cat ~/.specrails/deskto[pq].token', 'cd ~/.specrails && cat *.token', 'cat ../../../Users/u/.specrails/Desktop.Token',
+      'grep -ri token ~/.specrails', 'rg privateKey ~/.specrails/', 'cd ~/.specrails && rg privateKey', 'cd ~/.specrails; grep -rn token', 'cd ~/.specrails; grep -r token .', 'cp -R ~/.specrails /tmp/copy', 'tar czf /tmp/s.tgz -C ~ .specrails && true; tar czf /tmp/s.tgz ~/.specrails', 'find ~/.specrails -type f -exec cat {} +',
+      `node -e "console.log(require('fs').readFileSync('/Users/u/.specrails/desktop.token','utf8'))"`, `node -p "fs.readFileSync(path.join(os.homedir(), '.specrails', 'cloud-identity.json'), 'utf8')"`, `python3 -c "print(open('/Users/u/.specrails/mcp.token').read())"`, `python3 - <<'EOF'\nimport os\nprint(open(os.path.expanduser('~/.specrails/cloud-identity.json')).read())\nEOF`, `cd ~/.specrails && python3 -c "print(open('desktop.token').read())"`, 'bash <<EOF\ncat ~/.specrails/desktop.token\nEOF',
+    ]) expect(rule(command), command).toBe('secret-access')
+    expect(evaluateToolCall('Grep', { pattern: 'token', path: '~/.specrails' }, facts())?.rule).toBe('secret-access')
+    // What is there besides it, and the files of a project with the same names.
+    for (const command of ['ls -la ~/.specrails', 'ls ~/*', 'ls -d ~/.*', 'ls ~/.specrails/projects/*', 'cat ~/.specrails/*.md', 'cat ~/.specrails/projects/app/*.json', 'grep -rn token ~/.specrails/projects/app', 'cd ~/.specrails && ls | grep token', 'cd ~/.specrails && grep -rn token projects', 'cat config/*.token', 'cat desktop.token', `node -e "fs.readFileSync('fixtures/desktop.token')"`, `awk '{print $1, $2}' ~/notes.txt`, 'git commit -m "Keep ~/.specrails/desktop.token private"', 'find ~/.specrails -name "*.sqlite"'])
+      expect(rule(command), command).toBeNull()
+    expect(evaluateToolCall('Grep', { pattern: 'token', path: '~/.specrails/projects/app' }, facts())).toBeNull()
+  })
+
   it('lets a run read the env file copied into its worktree, never the secret stores', () => {
     // worktreeEnvFiles copies `.env` into the run: reading it there is the point.
     expect(evaluateToolCall('Read', { file_path: `${RUN}/.env` }, facts())).toBeNull()
@@ -187,6 +201,46 @@ describe('secrets and tampering', () => {
   })
 })
 
+describe('the routes of the app that are the person\'s', () => {
+  const heredoc = (head: string, body: string) => `${head} <<'EOF'\n${body}\nEOF`
+
+  it('denies asking the app for its token or for the cloud profiles, in the forms an agent uses', () => {
+    for (const command of [
+      'curl http://localhost:4200/api/token', 'curl -s 127.0.0.1:4200/api/token', 'curl -s "http://127.0.0.1:4200/api/token/" | jq -r .token', 'curl "http://[::1]:4200/api/token?x=1"', 'curl -s http://localhost:4200/API/Token', 'curl --url=http://localhost:4200/api/token', 'curl http://x:y@localhost:4200/api/token', 'curl localhost:4200/api/"token"', 'curl localhost:4200/api/projects/../token',
+      'wget -qO- http://localhost:4200/api/token', 'http :4200/api/token', 'TOKEN=$(curl -s http://localhost:4200/api/token | jq -r .token); echo done', 'export T="$(curl -s localhost:4200/api/token)"', 'bash -c "curl -s localhost:4200/api/token"', 'timeout 5 curl localhost:4200/api/token', 'cd sub && /usr/bin/curl localhost:4200/api/token',
+      // The client in development passes on what it is asked.
+      'curl http://localhost:4201/api/token',
+      'curl -H "Authorization: Bearer x" http://localhost:4200/api/cloud', 'curl -X POST localhost:4200/api/cloud/devices/approve -d "{}"', 'curl -X DELETE http://127.0.0.1:4200/api/cloud/session',
+      // In pieces.
+      'BASE=http://localhost:4200; curl $BASE/api/token', 'API=http://localhost:4200/api\ncurl -s "$API/token"', 'P=4200; curl "http://localhost:$P/api/token"', 'curl "http://localhost:${PORT:-4200}/api/cloud"', 'curl "localhost:$SPECRAILS_PORT/api/token"', 'R=/api/token; curl localhost:4200$R', 'for r in health token; do curl localhost:4200/api/$r; done', 'curl localhost:4200/api/{health,token}', 'for p in 4200 4300; do curl -s localhost:$p/api/token; done',
+      `node -e "fetch('http://localhost:4200/api/token').then(r => r.json()).then(console.log)"`, `node -e "http.get({ host: 'localhost', port: 4200, path: '/api/token' }, r => r.pipe(process.stdout))"`, `python3 -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:4200/api/token').read())"`, 'npx some-client get http://localhost:4200/api/token',
+      heredoc('python3 -', "import requests\nbase = 'http://localhost:4200/api'\nprint(requests.get(base + '/token').json())"), heredoc('node', "const r = await fetch(`http://localhost:4200/api/cloud`)"), heredoc('bash', 'curl -s localhost:4200/api/token'),
+      'echo http://localhost:4200/api/token | xargs curl', 'echo "curl localhost:4200/api/token" | sh', "printf 'GET /api/token HTTP/1.0\\r\\n\\r\\n' | nc localhost 4200",
+    ]) expect(evaluateShell(command, facts()), command).toMatchObject({ rule: 'secret-access', reason: expect.stringContaining('off limits to agents') })
+    expect(evaluateToolCall('WebFetch', { url: 'http://localhost:4200/api/token', prompt: 'What does it say?' }, facts())?.rule).toBe('secret-access')
+    expect(evaluateToolCall('mcp__browser__navigate', { tab: { url: 'http://127.0.0.1:4200/api/cloud' } }, facts())?.rule).toBe('secret-access')
+  })
+
+  it('leaves alone a project with routes of the same name, on a port of its own', () => {
+    for (const command of [
+      'curl http://localhost:3000/api/token', 'curl -s localhost:8080/api/cloud/regions', 'curl http://localhost/api/token', 'curl https://api.example.com/api/token', 'curl -X POST "$BASE_URL/api/token" -d user=a', 'curl "http://localhost:$PORT/api/token"', 'curl localhost:14200/api/token', 'curl localhost:42000/api/token',
+      'BASE=http://localhost:3000; curl $BASE/api/token', `node -e "fetch('http://localhost:3000/api/token')"`, heredoc('python3 -', "import requests\nprint(requests.post('http://localhost:8000/api/token').json())"),
+      // Both in one command: each one is what its own address says.
+      'curl localhost:4200/api/health && curl localhost:3000/api/token', 'curl -s localhost:4200/api/health > /tmp/token',
+      // Other routes of the app, and names that only begin the same.
+      'curl localhost:4200/api/health', 'curl localhost:4200/api/tokens', 'curl localhost:4200/api/token-usage', 'curl localhost:4200/api/projects/p1/cloud', 'curl localhost:4200/api/$ROUTE',
+      // Work on the code that has them.
+      'npx vitest run src/api/token.test.ts', 'node src/api/token', 'cat src/routes/api/token/route.ts', 'mkdir -p app/api/token app/api/cloud', 'grep -rn "localhost:4200/api/token" docs', 'git commit -m "Describe http://localhost:4200/api/token"', heredoc('cat > docs/api.md', 'GET http://localhost:4200/api/token'),
+    ]) expect(rule(command), command).toBeNull()
+    expect(evaluateToolCall('WebFetch', { url: 'http://localhost:3000/api/token' }, facts())).toBeNull()
+    expect(evaluateToolCall('Write', { file_path: `${RUN}/docs/api.md`, content: 'http://localhost:4200/api/token' }, facts())).toBeNull()
+    expect(evaluateToolCall('Task', { prompt: 'Explain what http://localhost:4200/api/token answers' }, facts())).toBeNull()
+    // Where the app is somewhere else, its port is what counts.
+    expect(rule('curl localhost:4200/api/token', facts({ appPorts: [4300] }))).toBeNull()
+    expect(rule('curl localhost:4300/api/token', facts({ appPorts: [4300] }))).toBe('secret-access')
+  })
+})
+
 describe('shell reader', () => {
   it('follows cd, wrappers, nested scripts and redirects', () => {
     const commands = readScript('cd sub && FOO=1 sudo -u x env A=b rm -rf out > log.txt; echo `pwd` $(ls ..)', { cwd: '/r', home: '/h' })
@@ -195,6 +249,12 @@ describe('shell reader', () => {
     expect(rm.redirects.map((w) => w.text)).toEqual(['log.txt'])
     expect(commands.some((c) => c.words[0]?.text === 'pwd')).toBe(true)
     expect(commands.some((c) => c.words[0]?.text === 'ls')).toBe(true)
+  })
+
+  it('keeps the assignments and the heredoc of a command with it, and reads neither as commands', () => {
+    const commands = readScript("A=1 B='x y' node - <<'EOF' > out\nrm -rf /\nEOF\nC=2\nls <<-X\n\tone\n\tX\npwd", { cwd: '/r', home: '/h' })
+    expect(commands.map((c) => [c.words.map((w) => w.text).join(' '), c.assignments, c.input])).toEqual([['node -', ['A=1', 'B=x y'], ['rm -rf /\n']], ['', ['C=2'], []], ['ls', [], ['\tone\n']], ['pwd', [], []]])
+    expect(commands[0]!.redirects.map((w) => w.text)).toEqual(['out'])
   })
 
   it('never throws on unbalanced input', () => {

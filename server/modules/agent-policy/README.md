@@ -15,6 +15,7 @@ credential-touching tool calls inside agent turns (Claude runs with
 | Execution-slot steering (agent-facing, any session whose project declares classes) | [domain/slots.ts](domain/slots.ts); the ledger the hook reads is written by [execution-slots](../execution-slots/README.md) |
 | The interactive run profile the hook reads | [domain/run-profile.ts](domain/run-profile.ts); `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
 | Git rules (shared with the app's push path) | [../../git-guardrails.ts](../../git-guardrails.ts) |
+| The app's own routes that no agent may ask (`/api/token`, `/api/cloud`), by the app's ports | [domain/private-api.ts](domain/private-api.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
 | Denial marker and its recognition | [domain/denial.ts](domain/denial.ts) |
 | Merging our hook into Claude settings (owned entries only) | [domain/settings.ts](domain/settings.ts) |

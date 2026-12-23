@@ -12,6 +12,8 @@ import fs from 'fs'
 import path from 'path'
 import { resolveBundledNodeExe } from '../../../path-resolver'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
+import { resolveServerPort } from '../../../dev-ports'
+import { developmentClientPort } from '../../../local-origins'
 import { runProfileFile } from '../domain/run-profile'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
@@ -64,12 +66,18 @@ export function ensurePolicyHookScript(specrailsHome: string = resolveSpecrailsH
   }
 }
 
+/** Where this app answers: its server, and the development client in front of it when there is one. */
+function appPorts(): number[] {
+  const client = developmentClientPort(process.env, __filename.endsWith('.ts'))
+  return [resolveServerPort(process.argv), ...(client === null ? [] : [client])]
+}
+
 /** The command line Claude runs, or null when the hook is off/unsupported/unwritable. */
 export function currentPolicyHookCommand(specrailsHome: string = resolveSpecrailsHome()): string | null {
   if (!isAgentPolicyHookEnabled() || !policyHookSupported()) return null
   const script = ensurePolicyHookScript(specrailsHome)
   if (!script) return null
-  return policyHookCommand({ node: resolveBundledNodeExe() ?? 'node', script, specrailsHome })
+  return policyHookCommand({ node: resolveBundledNodeExe() ?? 'node', script, specrailsHome, appPorts: appPorts() })
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

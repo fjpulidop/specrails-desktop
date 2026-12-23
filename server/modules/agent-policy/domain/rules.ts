@@ -12,7 +12,8 @@
  * - `git-branch-delete`   deleting a protected branch, the run's own branch, or any branch outside the run directory
  * - `gh-pr-merge`         merging a PR from inside a turn (PRs are merged by a person)
  * - `rm-outside-run`      recursive deletion (`rm -r`, `rimraf`, `find -delete`, `git clean -f`) outside the run directory or a temp dir
- * - `secret-access`       reading or writing ~/.ssh, ~/.aws, ~/.gnupg, keychains, or the Specrails secret store
+ * - `secret-access`       reading or writing ~/.ssh, ~/.aws, ~/.gnupg, keychains, or the Specrails secret store;
+ *                         asking the app itself for its token or for the person's cloud profiles (`./private-api.ts`)
  * - `policy-tamper`       writing the policy hook's own files
  * - `machine-install`     installing or changing a tool machine-wide (`brew install`, `npm i -g`,
  *                         `cargo install`, `rustup target add`, …): every project shares it, so the
@@ -32,6 +33,7 @@ import {
 import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shell'
 import { findBusyWait, type BusyWaitKind } from './busy-wait'
 import { findDetachedLaunch, type DetachKind } from './detached'
+import { asksPrivateApi, inlineCode, namesPrivateApi } from './private-api'
 import { findUnwrappedSlotCommand, slotGuidanceReason, type SlotPolicyClass } from './slots'
 
 const POLICY_RULES = [
@@ -79,6 +81,8 @@ export interface PolicyFacts {
   tempDirs: readonly string[]
   /** Git facts for a directory. Must not throw. */
   git: (dir: string) => GitFacts
+  /** The ports the app answers on: its own, and in development also its client's, which passes on what it is asked. */
+  appPorts: readonly number[]
   /** Resolve symlinks of an existing prefix, keep the rest. Must not throw. */
   realpath: (p: string) => string
   /** The session is interactive (Intent): background commands notify it, so busy-waiting is steered (see `evaluateGuidance`). */
@@ -115,14 +119,20 @@ const ALWAYS_PROTECTED = ['main', 'master']
 const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', 'Library/Keychains']
 const SECRET_STORE_FILES = ['jira-secret.key', 'desktop.token', 'hub.token', 'mcp.token']
 /** The session and the keys of the cloud profiles; a copy set aside adds to the name. */
-const CLOUD_IDENTITY = '.specrails/cloud-identity.json'
+const CLOUD_IDENTITY = 'cloud-identity.json'
 const KEYCHAIN_SECRET_COMMANDS = new Set(['find-generic-password', 'find-internet-password', 'dump-keychain', 'export', 'unlock-keychain'])
+/** One of the store in some code, which builds its path as it likes. */
+const SECRET_STORE_IN_CODE = /(?:desktop|hub|mcp)\.token\b|jira-secret\.key|cloud-identity\.json/i
+/** Given a folder, they read or copy all that is inside. */
+const READS_FOLDERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cp', 'ditto', 'rsync', 'scp', 'tar', 'zip'])
+const CREDENTIALS_REASON = 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store) are off limits to agents.'
+const PRIVATE_API_REASON = 'The token of the Specrails app and the person\'s cloud profiles are off limits to agents. What an agent may do in Specrails, it does with its Specrails tools.'
 const DYNAMIC_SECRET_HINT = /(^|\/)\.(ssh|aws|gnupg)(\/|$)|Library\/Keychains|jira-secret\.key|(^|\/)cloud-identity\.json|(^|\/)(desktop|hub|mcp)\.token$/
 const PATH_TOOLS = new Set(['read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread', 'grep', 'glob', 'ls'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'multiedit', 'notebookedit'])
 
 /** Raw-text shapes of the deny list, used only when evaluation itself failed. */
-export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|cloud-identity|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy/
+export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|cloud-identity|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy|\/api\/(token|cloud)\b/
 
 function within(child: string, parent: string): boolean {
   const p = parent.endsWith('/') ? parent : `${parent}/`
@@ -145,15 +155,28 @@ function resolveWord(word: ShellWord, cwd: string | null): string | null {
   return joinPath(cwd, word.text)
 }
 
+const storeDir = (facts: PolicyFacts): string => joinPath(facts.specrailsHome, '.specrails')
+
 function isSecretPath(abs: string, facts: PolicyFacts): boolean {
   const candidates = [abs, facts.realpath(abs)]
   for (const candidate of candidates) {
     for (const dir of SECRET_DIRS) if (within(candidate, joinPath(facts.home, dir))) return true
     if (within(candidate, '/Library/Keychains')) return true
-    for (const file of SECRET_STORE_FILES) if (candidate === joinPath(facts.specrailsHome, `.specrails/${file}`)) return true
-    if (candidate.startsWith(joinPath(facts.specrailsHome, CLOUD_IDENTITY))) return true
+    for (const store of [storeDir(facts), facts.realpath(storeDir(facts))]) {
+      // The disk of a Mac does not tell upper case from lower case.
+      const name = strictlyWithin(candidate, store) ? candidate.slice(store.length + 1).toLowerCase() : ''
+      if (SECRET_STORE_FILES.includes(name) || name.startsWith(CLOUD_IDENTITY)) return true
+    }
   }
   return false
+}
+
+/** What a shell makes of `**`, `*`, `?`, `[ab]` and `{a,b}`. */
+const GLOB_PARTS = /\*{2,}|\*|\?|\[[^\]]*\]|\{[^{}\s]*,[^{}\s]*\}|[\\^$.|+()[\]{}]/g
+/** A pattern that opens into one of the store: `~/.specrails/*.token`, `~/.spec*\/desktop.token`. */
+function matchesSecretStore(abs: string, facts: PolicyFacts): boolean {
+  const pattern = new RegExp(`^${abs.replace(GLOB_PARTS, (part) => part.startsWith('**') ? '.*' : part === '*' || (part[0] === '{' && part.length > 1) ? '[^/]*' : part === '?' || part.length > 1 ? '[^/]' : `\\${part}`)}$`, 'i')
+  return [...SECRET_STORE_FILES, CLOUD_IDENTITY].some((name) => pattern.test(joinPath(storeDir(facts), name)))
 }
 
 function isPolicyPath(abs: string, facts: PolicyFacts): boolean {
@@ -345,9 +368,21 @@ function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts):
   }
   const abs = resolveWord(word, cwd)
   if (abs === null) return DYNAMIC_SECRET_HINT.test(word.text) ? 'secret' : null
-  if (isSecretPath(abs, facts)) return 'secret'
+  if (isSecretPath(abs, facts) || (/[*?[{]/.test(word.text) && matchesSecretStore(abs, facts))) return 'secret'
   if (isPolicyPath(abs, facts)) return 'policy'
   return null
+}
+
+/** A secret of the store that no word names as a path: read with some code, or with the whole folder. */
+function readsSecretStore(command: SimpleCommand, facts: PolicyFacts): boolean {
+  const code = inlineCode(command), store = storeDir(facts)
+  if (SECRET_STORE_IN_CODE.test(code) && (code.includes('.specrails') || (command.cwd !== null && within(command.cwd, store)))) return true
+  const [head = '', ...words] = command.words.map((word) => word.text)
+  if (!READS_FOLDERS.has(head) && !(head === 'find' && words.some((word) => /^-(?:exec|ok)/.test(word)))) return false
+  if (command.words.slice(1).some((word) => resolveWord(word, command.cwd) === store)) return true
+  // Searching with nothing but what to look for: in the folder it is in.
+  const inFolder = head === 'rg' || head === 'ag' || (/grep$/.test(head) && words.some((word) => /^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/.test(word)))
+  return inFolder && command.cwd === store && words.filter((word) => !word.startsWith('-')).length < 2
 }
 
 function evaluateSecrets(command: SimpleCommand, facts: PolicyFacts): PolicyDecision | null {
@@ -355,9 +390,10 @@ function evaluateSecrets(command: SimpleCommand, facts: PolicyFacts): PolicyDeci
   if (head === 'security' && KEYCHAIN_SECRET_COMMANDS.has(command.words[1]?.text ?? '')) {
     return { rule: 'secret-access', reason: 'Reading the keychain is not allowed from an agent turn.' }
   }
+  if (readsSecretStore(command, facts)) return { rule: 'secret-access', reason: CREDENTIALS_REASON }
   for (const word of [...command.words.slice(1), ...command.redirects]) {
     const hit = wordSecretHit(word, command.cwd, facts)
-    if (hit === 'secret') return { rule: 'secret-access', reason: 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store) are off limits to agents.' }
+    if (hit === 'secret') return { rule: 'secret-access', reason: CREDENTIALS_REASON }
     if (hit === 'policy') return { rule: 'policy-tamper', reason: 'The Specrails policy hook files cannot be changed from an agent turn.' }
   }
   return null
@@ -421,11 +457,12 @@ function evaluateCommand(command: SimpleCommand, facts: PolicyFacts): PolicyDeci
 
 /** Evaluate a Bash command line. */
 export function evaluateShell(script: string, facts: PolicyFacts): PolicyDecision | null {
-  for (const command of readScript(script, { cwd: facts.cwd, home: facts.home })) {
+  const commands = readScript(script, { cwd: facts.cwd, home: facts.home })
+  for (const command of commands) {
     const decision = evaluateCommand(command, facts)
     if (decision) return decision
   }
-  return null
+  return asksPrivateApi(script, commands, facts.appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : null
 }
 
 function pathFields(input: Record<string, unknown>, tool: string): string[] {
@@ -482,14 +519,14 @@ export function evaluateToolCall(toolName: string, toolInput: unknown, facts: Po
     const command = typeof input.command === 'string' ? input.command : ''
     return command ? evaluateShell(command, facts) : null
   }
-  if (!PATH_TOOLS.has(tool)) return null
+  if (!PATH_TOOLS.has(tool)) return namesPrivateApi(input, facts.appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : null
   for (const raw of pathFields(input, tool)) {
     const expanded = expandTilde(raw, facts.home)
     const globAt = expanded.search(/[*?[]/)
     const staticPart = globAt === -1 ? expanded : expanded.slice(0, globAt)
     const abs = staticPart.startsWith('/') ? joinPath('/', staticPart) : joinPath(facts.cwd, staticPart)
-    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded))) {
-      return { rule: 'secret-access', reason: 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store) are off limits to agents.' }
+    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded)) || (tool === 'grep' && abs === storeDir(facts))) {
+      return { rule: 'secret-access', reason: CREDENTIALS_REASON }
     }
     if (WRITE_TOOLS.has(tool) && isPolicyPath(abs, facts)) {
       return { rule: 'policy-tamper', reason: 'The Specrails policy hook files cannot be changed from an agent turn.' }

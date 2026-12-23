@@ -76,7 +76,8 @@ const coreDependencies: Record<string, string[]> = {
   'audit/index.ts': ['./application', './domain', './ports'],
   // Agent policy: pure rules (git rules shared with the app's push path), shell reader, denial marker, settings merge.
   'agent-policy/domain/shell.ts': [],
-  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots'],
+  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots', './private-api'],
+  'agent-policy/domain/private-api.ts': ['./shell'],
   // Execution-slot steering reads the host's ledger with the shared (pure) setting rules.
   'agent-policy/domain/slots.ts': ['./shell', '../../../shared/execution-slots'],
   'agent-policy/domain/busy-wait.ts': ['./shell'],

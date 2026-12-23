@@ -20,7 +20,7 @@ afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); vi.unstubAll
 
 const settingsFile = (dir: string) => path.join(dir, '.claude', 'settings.local.json')
 const read = (dir: string) => JSON.parse(fs.readFileSync(settingsFile(dir), 'utf8'))
-const COMMAND = policyHookCommand({ node: '/opt/node', script: "/h/.specrails/agent-policy/specrails-policy-hook-x.cjs", specrailsHome: '/h', platform: 'darwin' })
+const COMMAND = policyHookCommand({ node: '/opt/node', script: "/h/.specrails/agent-policy/specrails-policy-hook-x.cjs", specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })
 
 describe('settings merge', () => {
   it('adds our hook and keeps every other key and hook', () => {
@@ -38,7 +38,7 @@ describe('settings merge', () => {
   })
 
   it('quotes paths for the shell', () => {
-    expect(policyHookCommand({ node: 'node', script: "/a b/it's.cjs", specrailsHome: '/h', platform: 'darwin' })).toBe(`'node' '/a b/it'\\''s.cjs' --specrails-home '/h'`)
+    expect(policyHookCommand({ node: 'node', script: "/a b/it's.cjs", specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })).toBe(`'node' '/a b/it'\\''s.cjs' --specrails-home '/h' --app-ports '4200'`)
   })
 })
 
@@ -61,6 +61,13 @@ describe('local settings file in the mission cwd', () => {
     vi.stubEnv('SPECRAILS_AGENT_POLICY_HOOK', 'false')
     expect(installPolicyHookIn(tmp, tmp)).toBe(false)
     expect(fs.existsSync(settingsFile(tmp))).toBe(false)
+  })
+
+  it('tells the hook where this app answers, its development client included', () => {
+    vi.stubEnv('SPECRAILS_DEV_SERVER_PORT', '4310')
+    vi.stubEnv('SPECRAILS_DEV_CLIENT_PORT', '4311')
+    installPolicyHookIn(tmp, tmp)
+    expect(JSON.stringify(read(tmp))).toContain("--app-ports '4310,4311'")
   })
 
   it('writes the script once per version and points the hook at it', () => {
@@ -86,7 +93,7 @@ describe('local settings file in the mission cwd', () => {
 describe('the hook a checkout already carries, after an update', () => {
   const checkout = () => path.join(tmp, 'checkout')
   const write = (body: unknown) => { fs.mkdirSync(path.join(checkout(), '.claude'), { recursive: true }); fs.writeFileSync(settingsFile(checkout()), JSON.stringify(body)) }
-  const OLD = policyHookCommand({ node: '/opt/node', script: '/h/.specrails/agent-policy/specrails-policy-hook-old.cjs', specrailsHome: '/h', platform: 'darwin' })
+  const OLD = policyHookCommand({ node: '/opt/node', script: '/h/.specrails/agent-policy/specrails-policy-hook-old.cjs', specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })
   const OWN = { matcher: 'Bash', hooks: [{ type: 'command', command: '/x/rewrite.sh' }] }
 
   it('points it at the current script, keeping everything else', () => {

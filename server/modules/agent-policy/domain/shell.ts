@@ -5,8 +5,8 @@
  * quotes, expands only `~` / `$HOME` (everything else that would expand is
  * marked `dynamic`), records redirect targets, follows `cd` for the following
  * commands, and surfaces nested scripts (`$(…)`, backticks, `bash -c '…'`,
- * `eval …`) so the rules can read them too. Heredoc bodies are data and are
- * skipped. Pure; never throws for any input (unbalanced quotes simply end the
+ * `eval …`) so the rules can read them too. Heredoc bodies are data: they are
+ * kept apart, with the command that reads them. Pure; never throws for any input (unbalanced quotes simply end the
  * word at the end of the text).
  */
 
@@ -28,6 +28,10 @@ export interface SimpleCommand {
   cwd: string | null
   /** Reads its operands from stdin (`xargs`): targets are unknowable. */
   viaXargs: boolean
+  /** The assignments before it, as `NAME=value`. */
+  assignments: string[]
+  /** The heredoc bodies it reads. */
+  input: string[]
 }
 
 interface ShellContext {
@@ -39,12 +43,14 @@ const SEPARATORS = new Set([';', '&', '&&', '||', '|', '|&', '\n', '(', ')'])
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'env', 'timeout', 'stdbuf', 'caffeinate'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 const MAX_NESTING = 4
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 
 /** `inner`: the nested scripts (`$(…)`, backticks) this word contains, in order. */
 interface Token { kind: 'word'; word: ShellWord; raw: string; inner: string[] }
 interface OpToken { kind: 'op'; op: string }
 interface RedirToken { kind: 'redir'; op: string }
-type AnyToken = Token | OpToken | RedirToken
+interface HeredocToken { kind: 'heredoc'; body: string }
+type AnyToken = Token | OpToken | RedirToken | HeredocToken
 
 function isSpace(ch: string): boolean {
   return ch === ' ' || ch === '\t' || ch === '\r'
@@ -83,16 +89,17 @@ function lex(text: string, home: string): Lexed {
   const tokens: AnyToken[] = []
   const nested: string[] = []
   let i = 0
-  let pendingHeredocs: Array<{ delim: string; strip: boolean }> = []
+  let pendingHeredocs: Array<{ delim: string; strip: boolean; token: HeredocToken }> = []
 
   const skipHeredocs = () => {
-    // Called right after a newline: skip each pending heredoc body.
+    // Called right after a newline: each pending heredoc body goes to the command that opened it.
     for (const doc of pendingHeredocs) {
       while (i < text.length) {
         const end = text.indexOf('\n', i)
         const line = text.slice(i, end === -1 ? text.length : end)
         i = end === -1 ? text.length : end + 1
         if ((doc.strip ? line.replace(/^\t+/, '') : line) === doc.delim) break
+        doc.token.body += `${line}\n`
       }
     }
     pendingHeredocs = []
@@ -132,7 +139,11 @@ function lex(text: string, home: string): Lexed {
         if (c !== "'" && c !== '"' && c !== '\\') delim += c
         i++
       }
-      if (delim) pendingHeredocs.push({ delim, strip })
+      if (delim) {
+        const token: HeredocToken = { kind: 'heredoc', body: '' }
+        tokens.push(token)
+        pendingHeredocs.push({ delim, strip, token })
+      }
       continue
     }
     if (two === '&>' || two === '>>' || two === '>|' || two === '>&' || two === '<&' || two === '<>') {
@@ -263,7 +274,7 @@ function normalise(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean 
   let viaXargs = false
   for (let guard = 0; guard < 16 && rest.length > 0; guard++) {
     const head = rest[0]!.text
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(head)) { rest = rest.slice(1); continue }
+    if (ASSIGNMENT.test(head)) { rest = rest.slice(1); continue }
     const base = head.split('/').pop() ?? head
     if (base === 'xargs') {
       viaXargs = true
@@ -316,12 +327,15 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
   let cwd: string | null = ctx.cwd
   let words: ShellWord[] = []
   let redirects: ShellWord[] = []
+  let input: string[] = []
   let pendingRedirect = false
 
   const flush = () => {
-    if (words.length === 0 && redirects.length === 0) return
+    if (words.length === 0 && redirects.length === 0 && input.length === 0) return
     const norm = normalise(words.filter((w) => w.text !== '{' && w.text !== '}' && w.text !== '!'))
-    const command: SimpleCommand = { words: norm.words, redirects, cwd, viaXargs: norm.viaXargs }
+    const own = words.findIndex((w) => !ASSIGNMENT.test(w.text))
+    const assignments = words.slice(0, own === -1 ? words.length : own).map((w) => w.text)
+    const command: SimpleCommand = { words: norm.words, redirects, cwd, viaXargs: norm.viaXargs, assignments, input }
     commands.push(command)
     const head = norm.words[0]?.text
     if (head === 'cd' || head === 'pushd') {
@@ -342,6 +356,7 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
     }
     words = []
     redirects = []
+    input = []
   }
 
   for (const token of tokens) {
@@ -350,6 +365,7 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
       if (SEPARATORS.has(token.op)) flush()
       continue
     }
+    if (token.kind === 'heredoc') { input.push(token.body); continue }
     if (token.kind === 'redir') { pendingRedirect = true; continue }
     if (pendingRedirect) {
       pendingRedirect = false
@@ -394,6 +410,7 @@ export function readCommandWords(script: string, home: string): CommandWords[] {
       if (SEPARATORS.has(token.op)) flush()
       continue
     }
+    if (token.kind === 'heredoc') continue
     if (token.kind === 'redir') { pendingRedirect = true; continue }
     current.inner.push(...token.inner)
     if (pendingRedirect) { pendingRedirect = false; continue }

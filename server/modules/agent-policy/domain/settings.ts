@@ -69,10 +69,10 @@ function quoteHookArg(value: string, platform: string = process.platform): strin
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
-/** The hook command line: `<node> <script> --specrails-home <dir>`. */
-export function policyHookCommand(input: { node: string; script: string; specrailsHome: string; platform?: string }): string {
+/** The hook command line: `<node> <script> --specrails-home <dir> --app-ports <port,…>`. */
+export function policyHookCommand(input: { node: string; script: string; specrailsHome: string; appPorts: readonly number[]; platform?: string }): string {
   const q = (value: string) => quoteHookArg(value, input.platform)
-  return [q(input.node), q(input.script), '--specrails-home', q(input.specrailsHome)].join(' ')
+  return [q(input.node), q(input.script), '--specrails-home', q(input.specrailsHome), '--app-ports', q(input.appPorts.join(','))].join(' ')
 }
 
 /** True when `settings` carries any hook entry of ours (whatever its exact command). */
