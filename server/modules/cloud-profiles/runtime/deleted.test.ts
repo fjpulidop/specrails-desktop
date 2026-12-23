@@ -5,7 +5,7 @@ import { another, chain, differences, settle, spec, title, twoComputers, type At
 import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
 import { idOf } from '../__fixtures__/missions'
-import { LIMITS, type JsonObject, type LocalName } from '../domain/contract'
+import { LIMITS, documentName, type JsonObject, type LocalName } from '../domain/contract'
 import { missionDeletedForGood } from './mission-files'
 
 let server: FakeCloud, atlas: Atlas, mac: TestComputer, pc: TestComputer
@@ -15,6 +15,8 @@ const listed = ({ cloud }: TestComputer): string[] => cloud.view().projects.map(
 const news = ({ cloud }: TestComputer): string[] => cloud.view().recent.map(({ code }) => code)
 const inStep = ({ cloud }: TestComputer): unknown => { const { state, pending } = cloud.view().profiles[0]!.sync; return { state, pending } }
 const SYNCED = { state: 'synced', pending: 0 }
+
+type FakeRecord = NonNullable<ReturnType<(ReturnType<FakeCloud['data']['profiles']['get']> & object)['records']['get']>>
 
 describe('a project that was taken out of the cloud', () => {
   const TALK = idOf('talk'), SPENT: LocalName = `spend/${idOf('mac')}/2026-12`, HISTORY: LocalName = `history/${idOf('one')}/${idOf('mac')}`
@@ -32,9 +34,15 @@ describe('a project that was taken out of the cloud', () => {
   const WHOLE = ['chain/K1', HISTORY, 'instructions', 'rules', 'settings', 'spec/1', 'spec/2', SPENT, 'Hello', null]
   const isOut = (...computers: TestComputer[]): void => {
     expect([mac, pc, ...computers].map(computer => [listed(computer), inStep(computer)])).toEqual([mac, pc, ...computers].map(() => [['atlas'], SYNCED]))
-    // While there is no room, it is also told that missions do not fit.
-    expect([says(), news(mac).filter(code => code !== 'missions_out')]).toEqual([WHOLE, ['removed']])
+    // It may also be told that there was no room for missions, or that what was in its place did not open.
+    expect([says(), mac.cloud.view().recent.filter(({ code }) => !['missions_out', 'unopened'].includes(code))]).toEqual([WHOLE, [expect.objectContaining({ code: 'removed', projectId: 'beta', computer: 'PC' })]])
   }
+  /** What the server has of what the project is. */
+  const said = (): FakeRecord | undefined => {
+    const { record_id } = mac.db.prepare('SELECT record_id FROM cloud_documents WHERE name = ?').get(documentName(id, 'meta')) as { record_id: string }
+    return server.data.profiles.get(atlas.profile)!.records.get(record_id)
+  }
+  const isOfPc = (record: FakeRecord | undefined): boolean => record?.device === pc.identity.read()!.device.id
 
   it('keeps everything on the computer that had not heard, also what could not be sent again', async () => {
     const before = copyOf(); await shareBeta()
@@ -68,10 +76,49 @@ describe('a project that was taken out of the cloud', () => {
   it('and while there is no room to say that it is out', async () => {
     const before = copyOf(); await shareBeta()
     await pc.cloud.remove(id); goBackTo(before)
-    for (let more = 0; more < 6; more++) { server.limits.profileRecords = server.data.profiles.get(atlas.profile)!.records.size + 1; await settle(mac, pc); expect(says()).toEqual(WHOLE) }
+    const { records } = server.data.profiles.get(atlas.profile)!, ofPc = (): number => [...records.values()].filter(isOfPc).length, already = ofPc()
+    // Until that is said nothing else is, or a computer with an earlier version would take it for things that somebody deleted.
+    for (let more = 0; more < 6; more++) { server.limits.profileRecords = records.size + 1; await settle(mac, pc); expect([says(), isOfPc(said()) || ofPc()]).toEqual([WHOLE, already]) }
     server.limits.profileRecords = FAKE_LIMITS.profileRecords; for (const computer of [mac, pc]) computer.restart()
     await settle(mac, pc)
     isOut()
+  })
+  it('and when what it is comes in a way that nobody here understands', async () => {
+    const before = copyOf(); await shareBeta()
+    await pc.cloud.remove(id); goBackTo(before)
+    const { read, readOne } = beta, newer = { name: 'beta', repositories: 'of a newer version' }
+    beta.read = (...given) => new Map([...read.apply(beta, given), ['meta', newer]]); beta.readOne = (local, known) => local === 'meta' ? newer : readOne.call(beta, local, known)
+    await mac.cloud.sync(); await pc.cloud.sync()
+    expect(isOfPc(said())).toBe(true)
+    await settle(mac, pc)
+    isOut()
+  })
+  it('and when what it is does not open', async () => {
+    const before = copyOf(); await shareBeta()
+    await pc.cloud.remove(id); goBackTo(before); await mac.cloud.sync()
+    said()!.body = Buffer.alloc(300, 7).toString('base64'); await pc.cloud.sync()
+    expect(isOfPc(said())).toBe(true)
+    await settle(mac, pc)
+    isOut()
+  })
+  it.each([['shows it as it was', true], ['has something there that does not open', false]])('and when the server keeps to itself that it was taken out, %s, and shows that the rest was deleted', async (_, opens) => {
+    await shareBeta(); const before = structuredClone(said()!)
+    await pc.cloud.remove(id); if (opens) Object.assign(said()!, before); else said()!.body = Buffer.alloc(300, 7).toString('base64')
+    await mac.cloud.sync()
+    expect([listed(mac), says(), news(mac)]).toEqual([['atlas'], WHOLE, ['removed', ...(opens ? [] : ['unopened'])]])
+    // It is said again by who has just heard it.
+    await settle(pc, mac)
+    isOut()
+  })
+  it('and one that only hears it from who had to say it again, when the server has just gone back', async () => {
+    const { computer: mini } = await another('Mini', server, mac, atlas.cloudId); await shareBeta(); await settle(mini)
+    const profile = server.data.profiles.get(atlas.profile)!, before = structuredClone(said()!), all = structuredClone(profile.records)
+    await pc.cloud.remove(id); Object.assign(said()!, before); await mac.cloud.sync()
+    for (const [recordId, record] of all) if (recordId !== before.id) profile.records.set(recordId, record)
+    profile.history = new Map([[profile.seq, profile.tag]]); await mini.cloud.sync()
+    expect([listed(mini), said()!.device]).toEqual([['atlas'], mac.identity.read()!.device.id])
+    await settle(pc, mac, mini)
+    isOut(mini)
   })
   it.each(['from before it was there', 'where it was'].flatMap(copy => ['Mac PC Mini', 'Mac Mini PC', 'PC Mac Mini', 'PC Mini Mac', 'Mini Mac PC', 'Mini PC Mac'].map(order => [copy, order])))('whoever comes first, the one who had it, the one who took it out or one who had only heard (a copy %s, %s)', async (copy, order) => {
     const { computer: mini } = await another('Mini', server, mac, atlas.cloudId), before = copyOf(); await shareBeta(); const after = copyOf()
@@ -142,6 +189,15 @@ describe('something that was changed', () => {
     expect([says(onMac), mac.missions.row(TALK)!.title]).toEqual([['Eighteen, better', 'Second, better', { of: 'the Mac', and: 'better' }], 'Better'])
     if (!isClosed) expect([says(onPc), pc.missions.row(TALK)!.title]).toEqual([says(onMac), 'Better'])
     expect([mac, pc].map(computer => [inStep(computer), computer.cloud.view().conflicts, news(computer)])).toEqual([[SYNCED, [], []], [SYNCED, [], []]])
+  })
+  it('is as the computer that has its turn left it, and what is different here is told until that one says it again', async () => {
+    const { onMac, onPc, pcProject } = atlas, titles = (): unknown => [title(onMac, 15), title(onPc, 15), mac.cloud.view().conflicts.map(({ path, other }) => [path.join('/'), other])]
+    await pc.cloud.ownership(pcProject)!.claim({ spec: 15 }); await settle(pc, mac); const before = copyOf()
+    onPc.edit(15, ({ record }) => { record.title = 'Better' }); await settle(pc, mac)
+    goBackTo(before); await mac.cloud.sync()
+    expect(titles()).toEqual(['Fifteen', 'Better', [['record/title', 'Better']]])
+    await settle(pc, mac)
+    expect([titles(), inStep(mac), inStep(pc)]).toEqual([['Better', 'Better', []], SYNCED, SYNCED])
   })
   it('stays on its computer when the project is no longer shared from there', async () => {
     const { onMac, onPc, cloudId } = atlas, before = copyOf()

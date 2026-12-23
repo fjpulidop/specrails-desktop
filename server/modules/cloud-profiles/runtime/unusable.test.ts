@@ -22,9 +22,9 @@ function says(project: MemoryProject, local: LocalName, content: Json): void {
   project.boardRevision++
 }
 /** Somebody who has the key of the profile, and is no Specrails, writes this in it. */
-async function plant(name: string, content: Json): Promise<void> {
+async function plant(name: string, content: Json, more: object = {}): Promise<void> {
   const cipher = await profileCipher(atlas.profile, await firstKeys(atlas.profile, Buffer.from(atlas.pc.identity.read()!.profiles[atlas.profile]!.key, 'base64'))), profile = server.data.profiles.get(atlas.profile)!
-  const id = await cipher.id(name), rev = (profile.records.get(id)?.rev ?? 0) + 1, body = Buffer.from(await cipher.seal(id, rev, Buffer.from(JSON.stringify({ name, content })))).toString('base64')
+  const id = await cipher.id(name), rev = (profile.records.get(id)?.rev ?? 0) + 1, body = Buffer.from(await cipher.seal(id, rev, Buffer.from(JSON.stringify({ name, content, ...more })))).toString('base64')
   profile.history.set(++profile.seq, profile.tag = randomBytes(8).toString('hex'))
   profile.records.set(id, { id, rev, seq: profile.seq, keyVersion: 1, body, bytes: body.length, claim: null, device: atlas.pc.identity.read()!.device.id, changedAt: Date.now() })
 }
@@ -134,6 +134,12 @@ describe('a document that is not what it says it is', () => {
     await settle(mac); atlas.onPc.edit(16, document => { document.record.title = 'Sixteen, better' }); await settle(pc, mac)
     expect([title(onMac, 16), status(mac), about(mac), mac.cloud.view().projects.map(project => project.id)]).toEqual(['Sixteen, better', FINE, [], [cloudId]])
     expect([mac.cloud.documentsOf('atlas', 'mission'), mac.cloud.documentsOf('atlas', 'spend'), mac.cloud.documentsOf('atlas', 'chain').map(({ local }) => local)]).toEqual([[], [], ['chain/K1']])
+  })
+
+  it('that says that the whole project was taken out, without being deleted itself, takes nothing out', async () => {
+    const { mac, onMac, cloudId } = atlas, had = onMac.documents.size
+    await plant(documentName(cloudId, 'spec/16'), onMac.spec(16) as unknown as Json, { out: true }); await plant(documentName(cloudId, 'chain/K1'), null, { out: 'yes' }); await settle(mac)
+    expect([mac.cloud.view().projects.map(({ id }) => id), mac.cloud.view().recent, onMac.documents.size, status(mac)]).toEqual([[cloudId], [], had - 1, FINE])
   })
 
   it('of what has no number, what is here stays', async () => {

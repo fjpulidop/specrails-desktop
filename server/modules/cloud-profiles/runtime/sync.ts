@@ -23,7 +23,7 @@ import { FORMAT, FORMAT_WITH_KEYS, LIMITS, documentName, parseDocumentName, pref
 import { isLeftAlone } from '../domain/left-alone'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
-import { breather, createDocuments, inOrderOfNeed, isAnother, isHistory, isMission, itemOf, localOf, messageOf, missionTitle, shortName, type Arrived } from './documents'
+import { breather, createDocuments, inOrderOfNeed, isAnother, isHistory, isMission, itemOf, localOf, messageOf, missionTitle, shortName, together, type Arrived } from './documents'
 import { createMissionSpace, type LeftOut } from './mission-space'
 import { writeSealed } from './sealed'
 import { KeysChanged, WaitsForSeal, createSealedRecords, isUnread, type Unread } from './sealed-records'
@@ -82,7 +82,6 @@ const wrong = (detail: string): SyncStopped => new SyncStopped({ code: 'server',
 const isRewound = (error: unknown): boolean => error instanceof CloudRefusal && error.code === 'rewound'
 
 const comesFrom = (later: Writes, earlier: Writes): boolean => Object.entries(earlier).every(([device, mark]) => (later[device] ?? 0) >= mark)
-const together = (some: Writes, others: Writes): Writes => ({ ...some, ...Object.fromEntries(Object.entries(others).map(([device, mark]) => [device, Math.max(mark, some[device] ?? 0)])) })
 
 /** Everything that changed since a number, already open. */
 interface Feed { seq: number; tag: string | null; format: number; records: Arrived[]; /** The ones that are not used. */ unread: Unread[]; claims: WireClaim[] }
@@ -192,6 +191,7 @@ export function createCloudSync(deps: SyncDeps) {
     deps.notice({ code: 'unopened', at: now().toISOString(), projectId: '', name: deps.profileName?.(profileId) ?? '', count: all.length, items: items.slice(0, UNOPENED_TOLD) })
   }
   function receive(profileId: string, arrived: Arrived, coming: readonly Arrived[], rewound: boolean): void {
+    if (arrived.out) documents.takenOut(profileId, arrived)
     const { rev, changedAt } = arrived, before = store.documentByRecord(profileId, arrived.recordId), aside = store.aside(profileId, arrived.recordId)
     if (aside && (aside.why !== 'shape' || rev !== aside.rev || changedAt !== aside.changedAt)) store.forgetAside(profileId, arrived.recordId)
     if (!before) return documents.arrive(profileId, arrived, coming, false)
@@ -245,7 +245,7 @@ export function createCloudSync(deps: SyncDeps) {
     if (!batch) return 'done'
     const keyId = keys.keyId(profileId) ?? undefined, isOfThese = batch.keyId === keyId, written: string[] = [], breathe = breather()
     // Made for the keys of before, it is only asked whether it got there: what it says is not sealed with others. If it did not, it is made again from what is here.
-    for (const { name, content, writes } of batch.documents) { await breathe(); written.push(isOfThese ? writeSealed({ name, content, writes }) : '') }
+    for (const { name, content, writes } of batch.documents) { await breathe(); written.push(isOfThese ? writeSealed({ name, content, writes, ...(content === null && documents.endOf(profileId, name) && { out: true }) }) : '') }
     const records = await Promise.all(batch.documents.map(async ({ recordId, rev, claim }, at) => ({
       id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(written[at]))).toString('base64'),
     })))
@@ -310,11 +310,10 @@ export function createCloudSync(deps: SyncDeps) {
     const noRoomFor = ({ name, content }: Ready): void => { if (goesApart({ name })) out.set(name, { why: 'full', title: missionTitle(content) }); else trouble(profileId).set(name, { code: 'full', detail: labelOf(name) }) }
     /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
     const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
-    /** The projects that are being taken out. Until the cloud says so, whoever has one would take what goes with it for things that somebody deleted in it. */
-    const leaving = new Set(all.filter(({ name, content }) => content === null && parseDocumentName(name)?.kind === 'meta').map(({ name }) => name))
     const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
-      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }, project = place && documentName(place.cloudProjectId, 'meta')
-      if (project && project !== name && leaving.has(project) && store.document(profileId, project)?.owed) return [project]
+      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }, end = content === null ? documents.endOf(profileId, name) : undefined
+      // Until the cloud says that its project is out, a computer with an earlier version would take it for something that somebody deleted in it.
+      if (end?.owed) return [end.name]
       return (specs ?? []).map(id => documentName(place!.cloudProjectId, `spec/${id}`)).filter(spec => unknownThere.has(spec) && !store.recordOf(profileId, spec)?.rev)
     }
     /** What a batch is refused for is of some of it: it is sent by halves until it is known of which. */

@@ -347,8 +347,10 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
   most one. What is about to be sent is written in `cloud_outbox` first and sent again as it was.
 - `publish` adds a mark to what the files have different from `cloud_documents`, and to nothing else. What the person decides and is
   written there directly (a project taken out, what is put over something that does not open) gets its mark when it is written.
-- Of a project that is being taken out nothing goes up before the deletion of its `meta`: on its own, the deletion of a Spec, or of
-  the settings, is one that somebody made in it, and the others would do the same.
+- When a project is taken out of the cloud nothing is deleted in any computer. On its own, the deletion of a Spec, or of the settings,
+  is one that somebody made in the project, and the others do the same. So each one that is only because of that says so, sealed with it
+  (`out`): one is enough for whoever gets it to let go of the project, even if the server keeps the one of its `meta` to itself. Computers
+  with an earlier version do not know `out`, and for them the one of the `meta` goes up before any other.
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
   (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
