@@ -84,8 +84,9 @@ describe('commands written elsewhere, before a Spec is built here', () => {
   })
 
   it('a proof that waits for its command says so apart from the ones that are missing, and shows it to accept it', async () => {
-    const standing = standingOf(specRecord({ state: 'building', mode: 'live' }), { gaps: [{ kind: 'proof', text: '', refs: ['C2'] }, { kind: 'proof', text: '', refs: ['C1'], notAccepted: true }] })
+    const standing = standingOf(specRecord({ state: 'building', mode: 'live', proofs: [{ criterionId: 'C1', kind: 'test', registeredAt: '', passedOn: 'hash-1' }] }), { candidateHash: 'hash-1', gaps: [{ kind: 'proof', text: '', refs: ['C2'] }, { kind: 'proof', text: '', refs: ['C1'], notAccepted: true }] })
     const calls = await panel(standing, [PROOF])
+    expect(screen.getAllByTestId('spec-criterion').find((row) => row.dataset.criterionId === 'C1')).toHaveAttribute('data-standing', 'unproven')
     const gaps = screen.getByTestId('spec-gaps')
     expect(gaps).toHaveTextContent('C2 has no proof yet.')
     expect(gaps).toHaveTextContent('The proof of C1 runs a command written elsewhere that has not been accepted on this computer.')

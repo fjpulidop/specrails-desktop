@@ -170,11 +170,12 @@ export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outco
 
 /** How a criterion stands: nothing shows it yet, something does, it passed on the content as it is now, or it is the person's to judge. */
 export type CriterionStanding = 'unproven' | 'proven' | 'verified' | 'judgement' | 'retired'
-export function criterionStanding(record: Pick<SpecRecord, 'proofs'>, criterion: SpecCriterion, candidateHash?: string): CriterionStanding {
+/** `notAccepted`: the criteria whose proof does not run on this computer. */
+export function criterionStanding(record: Pick<SpecRecord, 'proofs'>, criterion: SpecCriterion, candidateHash?: string, notAccepted: readonly string[] = []): CriterionStanding {
   if (criterion.retiredBy) return 'retired'
   if (criterion.kind === 'judgement') return 'judgement'
   const proof = record.proofs.find((item) => item.criterionId === criterion.id)
-  if (!proof) return 'unproven'
+  if (!proof || notAccepted.includes(criterion.id)) return 'unproven'
   return candidateHash && proof.passedOn === candidateHash ? 'verified' : 'proven'
 }
 export const proofOf = (record: Pick<SpecRecord, 'proofs'>, criterionId: string): SpecProof | undefined => record.proofs.find((item) => item.criterionId === criterionId)

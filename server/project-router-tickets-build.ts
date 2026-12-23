@@ -188,11 +188,17 @@ export function mergePortsFor(cwd: string, desktopDb: DbInstance): ResolvePorts 
   }
 }
 
-/** Accepts what the person was shown of what a launch would run, and tells the windows when the checks in use are others. What is left to accept. */
+/** Accepts what the person was shown of what a launch would run, and tells the windows what is different: the checks in use, and the Specs whose proof counts now. What is left to accept. */
 export function acceptShownCommands({ project, broadcast }: Pick<ReturnType<ProjectRoutesDeps['ctx']>, 'project' | 'broadcast'>, env: BuildEnv, item: Parameters<typeof acceptCommands>[1], body: unknown): CommandToAccept[] {
-  const { commands } = (body ?? {}) as { commands?: unknown }
-  if (acceptCommands(env, item, Array.isArray(commands) ? commands.map(String) : [])) broadcast({ type: 'project.settings_changed', projectId: project.id, keys: ['checks'], timestamp: new Date().toISOString() })
-  return commandsToAccept(env, item)
+  const { commands } = (body ?? {}) as { commands?: unknown }, asked = commandsToAccept(env, item), timestamp = new Date().toISOString()
+  if (acceptCommands(env, item, Array.isArray(commands) ? commands.map(String) : [])) broadcast({ type: 'project.settings_changed', projectId: project.id, keys: ['checks'], timestamp })
+  const left = commandsToAccept(env, item), waits = new Set(left.map(command => command.hash))
+  // What those proofs show counts from now on.
+  for (const id of new Set(asked.flatMap(({ spec, hash }) => spec !== undefined && !waits.has(hash) ? [spec] : []))) {
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: id, summary: summarizeSpec(loadSpec(env, id).record), timestamp }
+    broadcast(message)
+  }
+  return left
 }
 
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {

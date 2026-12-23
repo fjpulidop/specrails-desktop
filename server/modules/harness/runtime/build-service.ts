@@ -81,8 +81,9 @@ export async function specState(env: BuildEnv, id: number, options: RunOptions =
   if (workspace) {
     try { candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace), options) } catch { /* the content cannot be named right now: the gaps say it is not verified */ }
   }
-  return { record, summary: summarizeSpec(record), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing, workspace ? proofsNotAccepted(env, record) : []), ...(undeliveredChanges(record, candidateHash) ? { undelivered: true as const } : {}) }
+  const elsewhere = workspace ? proofsNotAccepted(env, record) : []
+  return { record, summary: summarizeSpec(record, elsewhere), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing, elsewhere), ...(undeliveredChanges(record, candidateHash) ? { undelivered: true as const } : {}) }
 }
 
 export function decide(env: BuildEnv, id: number, input: { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean }): SpecChange & { decision: SpecDecision } {

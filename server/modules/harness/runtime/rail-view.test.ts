@@ -9,7 +9,7 @@ import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
-import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 
 let root: string, env: BuildEnv
 let conversations: Record<string, ConversationFacts>
@@ -74,6 +74,15 @@ describe('the rails of a project, as rows', () => {
       last: { at: expect.any(String), code: 'started' }, updatedAt: loadSpec(env, first).record.updatedAt }])
     expect(rows.map(row => row.id)).not.toContain(live)
     expect(rows.map(row => row.id)).not.toContain(saved)
+  })
+
+  it('does not count as proven what a command that is not accepted here proves, unless another computer has the rail', () => {
+    const id = spec('conv-1')
+    changeSpec(env, id, (record, at) => registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
+    const proven = (commands: BuildEnv['commands'], told?: ToldOfSpec): number => railRows({ ...env, commands, ownership: { ...LOCAL_OWNERSHIP, told: () => told ?? {} } }, { facts, delivering: () => false })[0]!.criteria.proven
+    expect(proven(allAccepted)).toBe(1)
+    expect(proven(onlyAccepted())).toBe(0)
+    expect(proven(onlyAccepted(), { there: null })).toBe(1)
   })
 
   it('puts first what needs the person and last what is over, and names the rule that stopped a rail', async () => {

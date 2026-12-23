@@ -85,8 +85,9 @@ export function CriteriaSection({ projectId, standing, editable, onChanged }: { 
   const active = activeCriteria(record)
   const retired = record.criteria.filter((criterion) => criterion.retiredBy)
   const built = record.state !== 'saved'
+  const notAccepted = standing.gaps.flatMap((gap) => gap.notAccepted ? gap.refs ?? [] : [])
   const row = (criterion: SpecCriterion): ReactNode => {
-    const where = criterionStanding(record, criterion, standing.candidateHash)
+    const where = criterionStanding(record, criterion, standing.candidateHash, notAccepted)
     const look = STANDING_LOOK[where]
     const Icon = look.icon
     const proof = proofOf(record, criterion.id)

@@ -29,6 +29,8 @@ describe('how a criterion stands', () => {
     expect(criterionStanding(spec, c1!, 'hash-1')).toBe('verified')
     expect(criterionStanding(spec, c1!, 'hash-2')).toBe('proven')
     expect(criterionStanding(spec, c1!)).toBe('proven')
+    // Its proof runs a command that is not accepted on this computer: here nothing shows it.
+    expect(criterionStanding(spec, c1!, 'hash-1', ['C1'])).toBe('unproven')
     expect(criterionStanding(spec, c2!, 'hash-1')).toBe('judgement')
     expect(criterionStanding(spec, { ...c1!, retiredBy: 'A1' }, 'hash-1')).toBe('retired')
   })

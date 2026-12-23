@@ -229,6 +229,10 @@ export function newIntent(id: number, now: string, seed: { title?: string; conve
 }
 
 export function activeCriteria(record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] { return record.criteria.filter(criterion => !criterion.retiredBy) }
+/** The criteria that nothing shows to be met. `notAccepted`: those whose proof does not run on this computer, which are unproven here. */
+export function unprovenCriteria(record: Pick<SpecRecord, 'criteria' | 'proofs'>, notAccepted: readonly string[] = []): string[] {
+  return activeCriteria(record).map(criterion => criterion.id).filter(id => notAccepted.includes(id) || !record.proofs.some(proof => proof.criterionId === id))
+}
 function criterionOf(record: Pick<SpecRecord, 'criteria'>, id: string): SpecCriterion | undefined { return record.criteria.find(criterion => criterion.id === id) }
 
 export interface IntentInput {
@@ -758,7 +762,7 @@ export const notAcceptedText = (criteria: readonly string[]): string => `What pr
  */
 export function deliveryGaps(record: SpecRecord, candidateHash: string | undefined, verification: VerificationStanding | undefined, notAccepted: readonly string[] = []): DeliveryGap[] {
   const gaps: DeliveryGap[] = []
-  const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
+  const unproven = unprovenCriteria(record)
   if (unproven.length) gaps.push({ kind: 'proof', refs: unproven, text: `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet.` })
   if (notAccepted.length) gaps.push({ kind: 'proof', refs: [...notAccepted], text: notAcceptedText(notAccepted), notAccepted: true })
   const pending = pendingAmendments(record).map(item => item.id)

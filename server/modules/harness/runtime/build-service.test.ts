@@ -62,13 +62,14 @@ describe('the proof of a Spec that was written on another computer', () => {
     const e = { ...env(), commands: onlyAccepted() }, id = arrived(e)
     expect((await specState(e, id)).gaps[0]).toMatchObject({ kind: 'proof', refs: ['C2'] })
     expect((await specState(e, id)).gaps[1]).toMatchObject({ kind: 'proof', refs: ['C1'], notAccepted: true, text: expect.stringContaining('written on another computer') })
+    expect((await specState(e, id)).summary.criteria).toMatchObject({ total: 2, proven: 0 })
     await verify(e, id, undefined)
     expect(calls).toMatchObject([{ proofs: [] }])
     await expect(verify(e, id, ['C1'])).rejects.toMatchObject({ code: 'proof-mismatch', message: expect.stringContaining('not accepted') })
     expect(calls).toHaveLength(1)
 
     e.commands.accept([commandHash(elsewhere)])
-    expect((await specState(e, id)).gaps.some(gap => gap.notAccepted)).toBe(false)
+    expect(await specState(e, id)).toMatchObject({ summary: { criteria: { proven: 1 } }, gaps: expect.not.arrayContaining([expect.objectContaining({ notAccepted: true })]) })
     await verify(e, id, undefined)
     // And nothing that came beside it goes along.
     expect(calls[1]!.proofs).toEqual([{ key: 'C1', ...elsewhere }])

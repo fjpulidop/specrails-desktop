@@ -95,10 +95,13 @@ describe('commands that were written on another computer', () => {
 
     // One of them is not of this Spec, and another one was never shown to anybody: neither is accepted.
     const strange = commandHash(run('strange'))
+    broadcast.mockClear()
     expect((await request(app).post(`${api}/spec-chains/K1/commands/accept`).send({ commands: [checks[0]!.hash, ofChain[2]!.hash, proof(other, 'alone').hash, strange] })).body.commands).toEqual([checks[1], ofChain[3]])
     expect([commands.isAccepted(run('run', 'alone')), commands.isAccepted(run('strange'))]).toEqual([false, false])
     expect(loadProjectChecks(context.project).verification.map(item => item.args)).toEqual([['test']])
     expect(frames('project.settings_changed')).toEqual([])
+    // Whoever is looking at the Spec sees at once that its proof counts now.
+    expect(frames('spec_record_updated')).toMatchObject([{ projectId: 'proj-1', ticketId: first, summary: { id: first } }])
 
     expect((await request(app).post(`${api}/tickets/${second}/build/commands/accept`).send({ commands: ofChain.map(item => item.hash) })).body.commands).toEqual([])
     expect(loadProjectChecks(context.project)).toMatchObject({ verification: [run('test'), run('lint')], setup: [run('ci')] })

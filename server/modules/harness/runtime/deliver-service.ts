@@ -10,7 +10,7 @@
  *
  * "Done" is this gate letting the work through, never the agent saying so.
  */
-import { SpecRecordError, activeCriteria, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, unprovenCriteria, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -83,7 +83,7 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   const pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) return refused('amendments', `${pending.join(', ')} ${pending.length === 1 ? 'is' : 'are'} waiting for the person's answer.`, { refs: pending })
 
-  const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
+  const unproven = unprovenCriteria(record)
   if (unproven.length) return refused('proofs', `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet. Say how each is shown to be met.`, { refs: unproven })
   const elsewhere = proofsNotAccepted(env, record)
   if (elsewhere.length) return refused('proofs', notAcceptedText(elsewhere), { refs: elsewhere })
