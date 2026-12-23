@@ -94,7 +94,8 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   `spec_chain_updated` frames: [`spec-standing-store.ts`](lib/spec-standing-store.ts)
   ([`useSpecStanding`](hooks/useSpecStanding.ts)), [`spec-summaries-store.ts`](lib/spec-summaries-store.ts)
   ([`useSpecSummaries`](hooks/useSpecSummaries.ts)) and [`spec-chains-store.ts`](lib/spec-chains-store.ts)
-  ([`useSpecChains`](hooks/useSpecChains.ts)). Keep React out of the stores.
+  ([`useSpecChains`](hooks/useSpecChains.ts)). Keep React out of the stores. The chains of a project where another
+  computer builds are read again too when what the cloud says of it changes: whether they work depends on it being seen.
 - [`useSpecNotifications`](hooks/useSpecNotifications.ts): tells the person when a rail delivered, a Spec
   stopped or an amendment waits for them (the wording is pure and tested alone).
 - [`lib/spec-intent.ts`](lib/spec-intent.ts) is a byte-identical copy of `server/modules/specs/domain/intent.ts`

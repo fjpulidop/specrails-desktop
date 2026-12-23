@@ -41,6 +41,8 @@ export interface SyncDeps {
   computerName: (deviceId: string) => string
   /** It has not been seen for a while (`GONE_AFTER_MS`). */
   isGone: (deviceId: string) => boolean
+  /** It is not in the account any more. */
+  hasLeft: (deviceId: string) => boolean
   /** What the cloud has of a profile is here, and nothing that follows from it has been published yet. */
   brought?: (profileId: string) => void
   /** Who this computer was in the account before signing in again: what it was building is still its own. */

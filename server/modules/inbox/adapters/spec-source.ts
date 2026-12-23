@@ -1,4 +1,5 @@
 import { deliveryGaps, nextReview, pendingAmendments, undeliveredChanges, type SpecRecord } from '../../specs/domain/spec-record'
+import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { chainViews } from '../../harness/runtime/chain-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -19,7 +20,8 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
  *
- * What another computer of the person builds asks nothing here: it is decided there.
+ * What another computer of the person builds asks nothing here: it is decided there, unless
+ * that computer is not in the account any more. Then it is asked here, and answered by going on with it here.
  *
  * The delivery reading uses the content of the last verification: the gate
  * itself checks the content as it is when the person gives their word.
@@ -90,25 +92,30 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): I
   return items
 }
 
+/** Another computer has it, and what it asks is answered there. */
+const isAskedThere = ({ env }: SpecInboxHandle, item: Buildable): boolean => !!env.ownership?.elsewhere(item) && !env.ownership.abandoned?.(item)
+
 export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
   const items: InboxItem[] = [], stopped = new Set<number>()
   for (const record of listSpecRecords(handle.env.projectHome)) {
     const asked = askedBy(handle, record, nowIso)
-    if (!asked.length || handle.env.ownership?.elsewhere({ spec: record.id })) continue
+    if (!asked.length || isAskedThere(handle, { spec: record.id })) continue
     if (record.state === 'stopped') stopped.add(record.id)
     items.push(...asked)
   }
   for (const chain of chainViews(handle.env)) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason
-    if ((chain.standing !== 'stopped' && !heldBySpecrails) || handle.env.ownership?.elsewhere({ chain: chain.id })) continue
+    if ((chain.standing !== 'stopped' && !heldBySpecrails) || isAskedThere(handle, { chain: chain.id })) continue
     // A chain that waits on a stopped Spec adds nothing the Spec's own item does not say, except that others wait behind it.
     const behind = chain.total - chain.done - 1
     if (chain.standing === 'stopped' && (behind <= 0 || !chain.current || !stopped.has(chain.current))) continue
     const current = chain.members.find(member => member.id === chain.current)
+    // What stopped its Spec is all that this one waits for: holding it or going on with it on this computer asks nothing new.
+    const since = chain.standing === 'stopped' && current?.stop ? current.stop.at : chain.updatedAt
     items.push({
       id: inboxItemId(handle.project.id, 'chain', chain.id), projectId: handle.project.id, projectName: handle.project.name, kind: 'chain',
       title: chain.name, detail: oneLine(heldBySpecrails ? chain.heldReason : current?.title, 200), at: chain.updatedAt,
-      version: `chain:${chain.standing}:${chain.current ?? ''}:${chain.updatedAt}`, action: 'open-chain', subjectId: chain.id,
+      version: `chain:${chain.standing}:${chain.current ?? ''}:${since}`, action: 'open-chain', subjectId: chain.id,
       conversationId: chain.conversationId ?? null, ...(chain.current ? { specId: chain.current } : {}),
       chain: { id: chain.id, name: chain.name, standing: heldBySpecrails ? 'held' : 'stopped', ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.current ? { current: chain.current } : {}), done: chain.done, total: chain.total },
     })

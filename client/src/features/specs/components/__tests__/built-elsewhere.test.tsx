@@ -11,6 +11,7 @@ import { setActiveProjectId as setApiProject } from '../../../../lib/api'
 import { cloudView } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import type { BuildView, Buildable } from '../../../cloud-profiles/lib/types'
+import { useSpecChains, useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
 import { SpecElsewhereMark } from '../SpecElsewhereMark'
@@ -174,6 +175,47 @@ describe('a chain another computer builds', () => {
     act(() => cloudStore.apply(building()))
     rerender(<ChainCard projectId="p1" chain={chain('paused-network')} onOpenSpec={vi.fn()} />)
     expect(pill()).toHaveTextContent('Working')
+  })
+
+  /** The chain as a window has it: read once, and kept current. */
+  function KeptChain() {
+    useSpecChainsSync()
+    const [chain] = useSpecChains('p1')
+    return chain ? <ChainCard projectId="p1" chain={chain} onOpenSpec={vi.fn()} /> : null
+  }
+  const reads = (): number => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/spec-chains')).length
+
+  it('is working as soon as its computer is seen, also when nothing of the project has changed', async () => {
+    let standing: 'working' | 'paused-network' = 'paused-network'
+    fakeChainServer(() => [chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing })] })])
+    // The window reads the chains before anybody could ask who is there.
+    const unseen = elsewhere({ chain: 'K1' }); unseen.computer.lastSeenAt = null
+    cloudStore.apply(building(unseen))
+    render(<KeptChain />)
+    expect(await screen.findByTestId('chain-standing')).toHaveTextContent('Paused: no connection')
+    standing = 'working'
+    act(() => cloudStore.apply(building(elsewhere({ chain: 'K1' }))))
+    await waitFor(() => expect(screen.getByTestId('chain-standing')).toHaveTextContent('Working'))
+    // The same again asks for nothing, nor does what this computer builds.
+    const asked = reads(), here = elsewhere({ chain: 'K1' }); here.computer.here = true
+    act(() => { cloudStore.apply(structuredClone(cloudStore.get())); cloudStore.apply(building(here)) })
+    expect(reads()).toBe(asked)
+  })
+
+  it('is read once more when its computer is seen while the first read is on its way', async () => {
+    const answers: Array<(standing: 'working' | 'paused-network') => void> = []
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => String(url).endsWith('/spec-chains')
+      ? new Promise<Response>((resolve) => { answers.push((standing) => resolve(new Response(JSON.stringify({ chains: [chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing })] })] })))) })
+      : Promise.resolve(new Response('{}'))))
+    const unseen = elsewhere({ chain: 'K1' }); unseen.computer.lastSeenAt = null
+    cloudStore.apply(building(unseen))
+    render(<KeptChain />)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => cloudStore.apply(building(elsewhere({ chain: 'K1' }))))
+    await act(async () => answers[0]!('paused-network'))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await act(async () => answers[1]!('working'))
+    await waitFor(() => expect(screen.getByTestId('chain-standing')).toHaveTextContent('Working'))
   })
 
   it('offers only to go on with it here', async () => {

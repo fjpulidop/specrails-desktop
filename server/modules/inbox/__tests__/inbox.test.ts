@@ -151,8 +151,9 @@ describe('inbox projection: what another computer builds', () => {
     changeSpec(env, live, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     writeSpecChain(env.projectHome, { id: 'K2', name: 'Payments', specs: [c], state: 'held', heldReason: 'The machine has no room for another build.', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    let left = false
     const asked = (...away: Array<number | string>) => {
-      env = { ...env, ownership: { elsewhere: (item: { spec: number } | { chain: string }) => away.includes('spec' in item ? item.spec : item.chain) ? 'Tower' : null } as never }
+      env = { ...env, ownership: { elsewhere: (item: { spec: number } | { chain: string }) => away.includes('spec' in item ? item.spec : item.chain) ? 'Tower' : null, abandoned: () => left } as never }
       return specItems().map(item => `${item.kind} ${item.subjectId}`).sort()
     }
     const all = [`amendment ${live}`, 'chain K1', 'chain K2', `stopped ${a}`, `stopped ${d}`].sort()
@@ -161,6 +162,21 @@ describe('inbox projection: what another computer builds', () => {
     expect(asked(a, live)).toEqual(['chain K2', `stopped ${d}`])
     expect(asked(a, 'K1', 'K2')).toEqual([`amendment ${live}`, `stopped ${d}`])
     expect(asked()).toEqual(all)
+    // That computer is not in the account any more: nobody answers there.
+    left = true
+    expect(asked(a, live, 'K1', 'K2')).toEqual(all)
+  })
+
+  it('tells once a chain that waits on a stopped Spec, also when it is held or renamed, and again when another thing stops it', () => {
+    const a = spec('a'), b = spec('b', null), chain = { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) }
+    const version = () => specItems().find(item => item.kind === 'chain')!.version
+    const stop = (at: string) => changeSpec({ ...env, now: () => at }, a, record => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    stop(iso(-20_000)); writeSpecChain(env.projectHome, chain as never)
+    const first = version()
+    writeSpecChain(env.projectHome, { ...chain, name: 'Payments', state: 'held', heldReason: 'Taken over from Tower.', updatedAt: iso(0) } as never)
+    expect(version()).toBe(first)
+    changeSpec(env, a, (record, at) => startBuilding(record, 'alone', at, 'a')); stop(iso(-10_000))
+    expect(version()).not.toBe(first)
   })
 })
 

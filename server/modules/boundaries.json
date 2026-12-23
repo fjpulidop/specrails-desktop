@@ -1523,6 +1523,7 @@
         "../../harness/runtime/chain-service",
         "../../harness/runtime/rail-view",
         "../../harness/runtime/spec-workspace",
+        "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../domain"

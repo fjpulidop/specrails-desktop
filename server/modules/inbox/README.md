@@ -35,8 +35,10 @@ every item is projected from state other capabilities already persist, one proje
   stopped (`mission_network_wait:<id>` in mode `manual`), action `open-mission`
   with a `network-wait` card. Archived and deleted missions never count.
 
-What another computer builds, a Spec or a chain, is decided there and is no item here. Who builds it is asked
-only of what would be listed (`ownership.elsewhere`).
+What another computer builds, a Spec or a chain, is decided there and is no item here, unless that computer is not in
+the account any more (`ownership.abandoned`): nobody answers there, so it is an item here, answered by going on with it on
+this computer. One that is only asleep still has it, and until it could be asked who is in the account (at start, without
+a connection) nobody is known to have left. Both are asked only of what would be listed.
 
 ## Invariants
 
@@ -48,7 +50,8 @@ only of what would be listed (`ownership.elsewhere`).
   item id and `version` (see the client README). Surfaces without local storage (the paired phone, MCP
   clients) share one server-side record instead (`inbox_dismissals`, [mobile-inbox.ts](../../mobile/mobile-inbox.ts)),
   keyed the same way; this read-model never filters by it.
-- `version` changes whenever the underlying state changes, which re-arms a dismissed item.
+- `version` changes whenever the underlying state changes, which re-arms a dismissed item. For a chain that waits on a
+  stopped Spec that state is the stop: holding the chain or going on with it on this computer tells nothing twice.
 - A broken project or a missing table costs that source only (each kind is guarded on its own); the others still answer.
 - The attention prefs are one app-wide record (`desktop_settings` key `attention_notifications`); the server only
   stores and validates them and broadcasts `desktop.attention_prefs` on change. Whether to notify is decided by

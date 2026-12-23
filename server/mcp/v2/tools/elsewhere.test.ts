@@ -214,6 +214,27 @@ describe('the inbox and the overview', () => {
     expect(opened.envelope.state).toMatchObject({ hold: { kind: 'elsewhere', reason: HOLD } })
   })
 
+  it('an item of a computer that is not in the account any more says so, and is answered by continuing it here', async () => {
+    // Nobody could be asked yet who is in the account: that is not known of anybody.
+    cloud.view = signedInView({ computers: [], builds: cloud.view.builds })
+    expect((await call(client, 'specrails_inbox', { action: 'open', ref: 'inbox:p1:stopped:7' })).envelope.state.hold.reason).toBe(HOLD)
+    cloud.view = signedInView({ computers: signedInView().computers.filter(({ id }) => id === ANA), builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
+    const LEFT = 'Tower had it and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
+    const LEFT_CHAIN = 'Tower had the whole chain K1 and is not one of the person\'s computers any more: here it can only be read until it is continued here.'
+    const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It goes on here; what Tower had not published stays there.' }]
+    for (const read of [() => call(client, 'specrails_inbox', { action: 'list' }), () => call(client, 'specrails_overview', { action: 'app' })]) {
+      const { envelope } = await read(), items = (envelope.data.items ?? envelope.data.needsYou) as Array<Record<string, unknown>>
+      expect(items.find(({ ref }) => ref === 'inbox:p1:stopped:7')).toMatchObject({ why: LEFT, choices })
+      expect(items.find(({ ref }) => ref === 'inbox:p1:chain:K1')).toMatchObject({ why: LEFT_CHAIN, choices })
+    }
+    // As the phone reads it: with the whole state.
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list', view: 'detail' })
+    const phone = envelope.data.items.find(({ ref }: { ref: string }) => ref === 'inbox:p1:stopped:7')
+    expect(phone.state).toMatchObject({ status: 'needs_you', hold: { kind: 'elsewhere', reason: LEFT } })
+    expect(phone.state.offers.map(({ id }: { id: string }) => id)).toEqual(['open', 'take_over'])
+    expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails[0].hold.reason).toBe(LEFT)
+  })
+
   it('taking over from the inbox asks as the action itself does', async () => {
     const { envelope } = await call(client, 'specrails_inbox', { action: 'act', ref: 'inbox:p1:stopped:7', offerId: 'take_over' })
     expect(envelope.error).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person\'s own yes does this'), preview: { effect: expect.stringContaining('what it had not uploaded yet stays there for the person to decide') } })

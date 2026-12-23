@@ -25,6 +25,7 @@ vi.mock('../lib/agent-api', async (original) => ({
   getAgentActiveTurns: vi.fn(async () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: [] })),
 }))
 
+import { cloudStore } from '../../cloud-profiles/lib/cloud-store'
 import * as agentApi from '../lib/agent-api'
 import { useActiveLive } from '../hooks/useAgentLive'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
@@ -227,6 +228,13 @@ describe('a mission that changes hands', () => {
     at(tower)
     await act(async () => { chat.setMissionPlace!('c1', tower) })
     expect(chat.attentionConversationIds.size).toBe(0)
+    // That computer is not in the account any more: nobody answers there.
+    const computers = (...ids: string[]) => ({ enabled: true, session: 'in', computers: ids.map((id) => ({ id })) })
+    await act(async () => { cloudStore.apply(computers('here')) })
+    expect([...chat.attentionConversationIds]).toEqual(['c1'])
+    await act(async () => { cloudStore.apply(computers('here', 'tower')) })
+    expect(chat.attentionConversationIds.size).toBe(0)
+    act(() => cloudStore.reset())
     at()
     await act(async () => { chat.setMissionPlace!('c1', null) })
     expect([...chat.attentionConversationIds]).toEqual(['c1'])
