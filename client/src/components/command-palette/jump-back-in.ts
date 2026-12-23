@@ -68,8 +68,8 @@ function recentOrder(entries: JumpEntry[], activeProjectId: string | null | unde
 function missionEntry(mission: JumpMission, src: JumpSources): JumpEntry {
   const attention = src.attention.has(mission.id) ? src.attentionKinds?.get(mission.id) ?? 'decision' : null
   const unread = src.unread.has(mission.id)
-  // Working and waiting are of the computer that has it; a reply that nobody has read here is still unread.
-  const state = missionRowRunState(mission.elsewhere ? { attention: null, streaming: false, unread } : { attention, streaming: src.streaming.has(mission.id), unread })
+  // At work is of the computer that has it. What waits is said by `attention`, which knows whose it is; a reply that nobody has read here is still unread.
+  const state = missionRowRunState({ attention, streaming: !mission.elsewhere && src.streaming.has(mission.id), unread })
   return {
     kind: 'mission', key: `mission:${mission.id}`, id: mission.id,
     at: ms(mission.updated_at), state, projectId: mission.pinned_project_id ?? null, title: mission.title,

@@ -297,9 +297,10 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       // What the checks say on the unchanged code, measured while the checkout is still fresh.
       if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
       // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
-      // else would tell the agent (a rail gets its start from the supervisor). Once per start.
+      // else would tell the agent (a rail gets its start from the supervisor). Once per start, and to each
+      // mission it passes to: the one that was at it has just been stopped.
       const builder = started.change.record.conversationId
-      if (mode === 'live' && started.from.state !== 'building' && started.change.record.state === 'building' && builder) {
+      if (mode === 'live' && (started.from.state !== 'building' || started.from.conversationId !== builder) && started.change.record.state === 'building' && builder) {
         void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `spec-live-start:${context.project.id}:${id}:${started.change.record.updatedAt}`, label: 'Specrails' })
       }
       res.json({ record: started.change.record, summary: summarizeSpec(started.change.record), workspace: started.workspace, created: started.created })

@@ -58,9 +58,9 @@ describe('the cloud in the person’s words', () => {
     await setLanguage('es')
     const es = i18n.getFixedT('es', 'cloudProfiles') as TFunction<'cloudProfiles'>
     await setLanguage('en')
-    expect(reasonWords(es, nothing)).toBe('La has traído desde St. Mary. MacBook. Lo que no hubiera subido se queda en ese ordenador.')
-    expect(reasonWords(es, `Taken over from MacBook. Its work so far is in ${url}.`)).toBe(`La has traído desde MacBook. Lo que llevaba hecho está en ${url}.`)
-    expect(reasonWords(es, 'Taken over from MacBook. Its work so far is in the branch spec/7.')).toBe('La has traído desde MacBook. Lo que llevaba hecho está en spec/7.')
+    expect(reasonWords(es, nothing)).toBe('La tenía St. Mary. MacBook. Lo que no hubiera subido se queda en ese ordenador.')
+    expect(reasonWords(es, `Taken over from MacBook. Its work so far is in ${url}.`)).toBe(`La tenía MacBook. Lo que llevaba hecho está en ${url}.`)
+    expect(reasonWords(es, 'Taken over from MacBook. Its work so far is in the branch spec/7.')).toBe('La tenía MacBook. Lo que llevaba hecho está en spec/7.')
     expect(reasonWords(es, 'I need the key of the shop.')).toBe('I need the key of the shop.')
   })
 

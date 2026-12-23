@@ -317,8 +317,8 @@
     "confirmSpec": "{{computer}} deixa de a construir assim que souber. O que ainda não tinha enviado fica lá, para decidir. Aqui continua-se a partir da última coisa que enviou.",
     "confirmChain": "{{computer}} deixa de construir toda a cadeia assim que souber. O que ainda não tinha enviado fica lá, para decidir. Aqui continua-se a partir da última coisa que enviou.",
     "confirm": "Continuar aqui",
-    "taken": "Trazida de {{computer}}. O que não tinha enviado fica nesse computador.",
-    "takenWork": "Trazida de {{computer}}. O trabalho feito até agora está em {{place}}."
+    "taken": "Estava em {{computer}}. O que não tinha enviado fica nesse computador.",
+    "takenWork": "Estava em {{computer}}. O trabalho feito até agora está em {{place}}."
   },
   "mission": {
     "other": "outro computador",

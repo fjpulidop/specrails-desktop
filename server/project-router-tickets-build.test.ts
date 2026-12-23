@@ -491,6 +491,19 @@ describe('in a project the person\'s computers share', () => {
     } finally { setAgentChatManager(null) }
   })
 
+  it('a Spec that passes to another mission while it is built is begun there, once', async () => {
+    const calls: string[][] = []
+    setAgentChatManager({ startAutomaticTurn: vi.fn(async (conversationId: string) => { calls.push(['start', conversationId]); return 'started' as const }), notifyConversationCreated: vi.fn(), leaveBuild: vi.fn(async (conversationId: string) => { calls.push(['leave', conversationId]) }) } as unknown as AgentChatManager)
+    try {
+      const id = await savedSpec(), [one, other] = [1, 2].map(() => createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id) as [string, string]
+      await started(id, { mode: 'live', conversationId: one })
+      const passed = await started(id, { mode: 'live', conversationId: other })
+      expect(passed.body.record).toMatchObject({ state: 'building', conversationId: other })
+      await started(id, { mode: 'live', conversationId: other })
+      expect(calls).toEqual([['start', one], ['leave', one], ['start', other]])
+    } finally { setAgentChatManager(null) }
+  })
+
   it('offers to put a pull request right only an agent that can be spoken to here', () => {
     const mission = (): string => createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id, { away } = mergePortsFor(tmpDir, desktopDb)
     const here = mission(), archived = mission(), trashed = mission(), elsewhere = mission(), gone = mission()

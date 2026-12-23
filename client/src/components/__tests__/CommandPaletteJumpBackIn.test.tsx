@@ -296,8 +296,9 @@ describe('CommandPalette: Jump back in', () => {
     await waitFor(() => expect(jumpIds()[1]).toBe('palette-jump-mission-m-decision'))
   })
 
-  it('names the computer that has a mission, which neither runs nor waits here', async () => {
-    chat = { ...chat, conversations: chat.conversations.map((c) => (c.id === 'm-decision' ? { ...c, elsewhere: { computerId: 'tower', name: 'Tower', workingSince: minutesAgo(3) } } : c)) }
+  it('names the computer that has a mission, which does not run here', async () => {
+    // What waits on another computer is not among what waits here (`useMissionAttention`).
+    chat = { ...chat, attentionConversationIds: new Set([...chat.attentionConversationIds].filter((id) => id !== 'm-decision')), conversations: chat.conversations.map((c) => (c.id === 'm-decision' ? { ...c, elsewhere: { computerId: 'tower', name: 'Tower', workingSince: minutesAgo(3) } } : c)) }
     const seenAt = (lastSeenAt: string): void => act(() => cloudStore.apply(cloudView({ computers: [{ id: 'tower', name: 'Tower', platform: 'win32', state: 'approved', here: false, lastSeenAt }] })))
     onTestFinished(() => cloudStore.reset())
     seenAt(minutesAgo(0))
