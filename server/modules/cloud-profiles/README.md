@@ -288,7 +288,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **The only one that opens a profile** is not removed (`only_key_there`): what is in it would be lost.
 - **A cloud that does not change keys** (it does not say `keys` in its `features`): removing works as it did and `CloudView.keys` is not there, which is how the window
   knows what to say. Once a cloud has said it, one that no longer does is not believed in anything (`older_cloud`): nothing goes up or arrives until it says so again.
-- **Not from a phone, by an agent or for an order from elsewhere** (`onlyPersonHere`): comparing, changing the keys, going on without something, writing over it and letting a phone in.
+- **Who may do all this** is the person at a computer: each route says its callers ([http.ts](adapters/http.ts)), and the
+  [security page](../../../docs/internals/cloud-profiles-security.md) has them all.
 
 ## Spending
 
@@ -334,12 +335,13 @@ there is nothing to merge: the window puts together the ones of every computer.
 ## Asking another computer
 
 The person can have another of their computers build, stop, answer, deliver or discard a Spec, launch or hold a chain, and write in a
-mission or interrupt it. They do it from the window or, with their own yes each time, through MCP. **No computer obeys
-another one until its person says so on it.**
+mission or interrupt it. They do it from the window or, with their own yes each time, through MCP; or from a phone of the account. **No computer obeys
+another one, or a phone, until its person says so on it.**
 
 - **Whom it accepts** is of each computer (`cloud_order_senders`), nobody to begin with, and only its own window changes it
-  (`PUT /computers/:id/orders`, `onlyWindow`): no agent, no MCP client and no order. It asks for letters compared on this very
-  computer. A computer that leaves, or comes back with another key, is not accepted any more. What was sent before the yes is not done,
+  (`PUT /computers/:id/orders`). It asks for letters compared on this very computer; letting a phone in says nothing of its orders. One that
+  leaves, or comes back with another key, is not accepted any more: removing it takes that away before anything else, whatever becomes of the
+  rest, and what it was asked for and did not answer is `unknown`. What was sent before the yes is not done,
   and one that waits its turn is looked at again when it comes: taking the yes back, or the computer out, stops it too.
 - **An order never says how**: a word of a closed list, what it is about, and a hash of what the person had in front (`seen…`).
   The computer that gets it knows which of its own routes that is, and goes through it as if it were the window, with one difference: the
@@ -353,9 +355,10 @@ another one until its person says so on it.**
   ledger. The one thing it decides is who was first between taking an order and taking it back, and when it says that it was taken back nothing is done.
   Once the other computer has said that it began, only that computer says how it ended: without its word it is `unknown`, never cancelled or refused.
 - **Times.** One lives an hour, and ten minutes when it stops something. What stops waits behind nothing. From one sender,
-  60 an hour and 10 launches.
+  60 an hour and 10 launches. What stops something counts for neither and is refused by neither: it has 20 a minute of its own.
 - **What begins** is a Spec that is saved or stopped, or a chain that waits. What is under way begins only when it is taken from the computer that asks for it: one
-  that somebody is at here is not begun again (`not_to_start`).
+  that somebody is at here is not begun again (`not_to_start`). A Spec that would bring its
+  chain is not taken: `more_comes`, with each Spec that would come.
 - **What it would run.** A launch brings the hashes of the commands that were accepted where it was sent, and those are accepted here with it. Anything
   else that is not accepted here refuses it (`commands`) and names it. The hashes that a phone sends are not looked at.
 - **It is never the person being here.** A message that came by order is marked (`by_order`): it goes to the agent, and it is not the yes that a
@@ -405,12 +408,12 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 ## Tests
 
 `npx vitest run server/modules/cloud-profiles`. The fuzz ([sync.fuzz.test.ts](runtime/sync.fuzz.test.ts))
-drives several computers at random, also removing each other, changing the keys and with a server that goes back or keeps what does not open, and says how to repeat a seed.
+drives several computers at random, also removing each other, changing the keys, asking each other for things and with a server that goes back or keeps what does not open, and says how to repeat a seed.
 [keys.test.ts](runtime/keys.test.ts) has the profiles whose keys change and [session-keys.test.ts](runtime/session-keys.test.ts) who gets them, cut at every step. [__fixtures__/fake-cloud.ts](__fixtures__/fake-cloud.ts) is the
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them
-offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

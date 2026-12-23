@@ -8,10 +8,12 @@ what it does not. A change there that breaks a sentence of this page is a change
 | Who | Is trusted to | Is never able to |
 | --- | --- | --- |
 | **The server** | Be there. It can withhold, delay and count | Read a Spec, a name, an order or a setting; make something happen on a computer; pass for one |
-| **A computer of the account** | Read and write what the profiles hold | Run something on another one, unless the person switched that on there |
-| **A phone** | Read the profiles and send orders | Write a record, let anybody in, change keys, accept a command, delete |
+| **A computer of the account** | Read and write what the profiles hold | Have something done on another one, unless the person switched that on there |
+| **A phone of the account** | Read the profiles, and ask for what the computers that accept it allow | Write a record, let anybody in or out, change keys, accept a command, delete |
+| **A phone paired with this computer** | Use what this computer shows it, build here what another one had, go on here with a mission | Ask another computer for something, let anybody in or out, change keys, take something out of the cloud |
 | **A computer or phone that was removed** | Nothing | Open what is written after, or be believed |
-| **An agent** | Work in its checkout | Send an order, let anybody in, read the keys of this computer |
+| **An agent** | Work in its checkout; read, create and name profiles | Send an order, let anybody in or out, change or read the keys of this computer |
+| **An order** | Have done what its word of a closed list says | Ask for anything of the profiles themselves, or be taken for the person being here |
 | **A web page** | Nothing | Reach the local API, also from another port of this computer |
 
 Another program of the same person on the same computer is no boundary: it can read what the person can.
@@ -25,14 +27,27 @@ Another program of the same person on the same computer is no boundary: it can r
   the key there is another secret only computers have, which marks who may write: what a phone could forge has no such mark.
 - **Changing the keys.** Removing a computer or a phone gives every profile new keys in one step, sealed only for who
   remains. Records of before are sealed again only by a computer that has the same content in its own copy, so nothing the
-  removed one knew can bring in something new. The recovery code goes too.
+  removed one knew can bring in something new. The recovery code goes too. Before any of that, what this computer accepted from it
+  is taken back, so it asks for nothing more here even if the rest fails.
 - **Orders.** A closed list of what Specrails can do, never a command, a path, a tool or a setting. Each one is sealed for one
   computer, expires, is taken once and written down before it runs. It says what the sender saw: if that has changed, it is
-  refused. The computer that runs it decides from whom it accepts them, one by one, all switched off at first.
+  refused. The person says at the computer that runs it whom it accepts them from, one by one, computers and phones, all switched
+  off at first: letting a phone in is another yes. How many it takes is bounded by the hour; what stops something is never held
+  back by that, and has a bound of its own by the minute.
 - **Commands.** A check or a proof written on another computer does not run here until it is accepted here. Launching from
   this computer shows them and accepts them; a phone never can.
 - **Who asks.** The app's own calls to its API say who acts with a secret of the process that is never written or given to an
-  agent. What only the person may do refuses everybody else.
+  agent. Each route of `/api/cloud` names its callers, and refuses the others with where it is done:
+
+  | Callers | What |
+  | --- | --- |
+  | The window of this computer | Whom it accepts orders from |
+  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, taking a project out of the cloud, orders and taking them back |
+  | Also their paired phone | Putting a project in a profile, opening it or leaving it, settling a clash, going on with a mission here |
+  | Also the agent of a mission | Reading, syncing, creating and naming profiles, naming a computer, taking a build over (its tool asks the person first) |
+  | An order, or the app by itself | Nothing |
+
+  The paired phone's own list is shorter still: of all this its tools only read, sync, take a build over and go on with a mission.
 - **What arrives is data.** Shapes and sizes are checked before the disk and the database, and a record that does not open or
   is not what it should be is put aside and told, without stopping the rest.
 
@@ -49,6 +64,7 @@ Another program of the same person on the same computer is no boundary: it can r
 
 ## Before changing it
 
-Tests of each sentence live next to the code, in `server/modules/cloud-profiles`. A new kind of order, a new route a marked
-caller may use, or a new document needs its own: hostile content, a server that lies, the same thing twice, a stop in the
-middle, and an older version on the other computer.
+Tests of each sentence live next to the code, in `server/modules/cloud-profiles`, and
+[cloud-profiles-callers.test.ts](../../server/cloud-profiles-callers.test.ts) walks every route with every caller: a new one
+fails there until somebody decides who may use it. A new kind of order or a new document needs its own: hostile content,
+a server that lies, the same thing twice, a stop in the middle, and an older version on the other computer.

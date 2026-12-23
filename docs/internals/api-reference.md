@@ -233,29 +233,32 @@ Anything else answers `404`.
 Every answer carries `cloud`, the whole view (`CloudView` in
 `server/modules/cloud-profiles/domain/contract.ts`); a refusal is `{ error, detail, details? }` with a word of
 `CloudErrorCode` (`details`: the computer it is about), never `401`. With the feature off every route but `GET /` answers `404`.
+Each route names who may ask for it ([the list](cloud-profiles-security.md#what-holds-it)); the others get `403 person-only`, with
+where it is done in `detail`. **Here** in a row: only this computer's window or the person's own MCP client on it, never a phone, an
+agent or an order.
 
 | Method | Path | What |
 |---|---|---|
 | GET | `/` | Session, computers, the ones that left (`left`, known without a connection), profiles, projects, who builds what, conflicts |
 | POST | `/sync` | Bring and publish everything now |
 | PUT | `/active` | Which profile the project list shows |
-| POST | `/sign-in` | `{ url }` to open in the browser |
+| POST | `/sign-in` | Here: `{ url }` to open in the browser |
 | GET | `/callback` | Where the browser comes back (loopback only, no bearer) |
-| POST | `/sign-out` | `{ force? }` |
-| POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
-| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }`. A phone only from this computer's own window or client: not from a phone, an agent or an order (`403`), as every row below marked "here". `too_many_phones`: the account has as many as it may |
+| POST | `/sign-out` | Here: `{ force? }` |
+| POST | `/approvers/:id/confirm` | Here, on the new computer: `{ letters }` the other one shows |
+| POST | `/computers/:id/approve` | Here, on the one that lets it in: `{ letters }`. `too_many_phones`: the account has as many as it may |
 | POST | `/computers/:id/compare` | Here: `{ letters }` of one that is in already and that another computer or phone let in (`computers[].compare`). Until then neither gives the other new keys, nor does what is asked from it |
-| PUT | `/computers/:id/orders` | `{ accept }`: whether this computer does what is asked from that one. Only from this computer's window: `403` for MCP, an agent, a phone or an order. `409 not_compared` until its letters were compared here |
-| PATCH/DELETE | `/computers/:id` | Rename or remove a computer or a phone. Removing changes the keys of the profiles and retires the recovery code, where the cloud can (`cloud.keys` is there). `only_key_there`: it is the only one that opens some profile |
+| PUT | `/computers/:id/orders` | `{ accept }`: whether this computer does what is asked from that computer or phone. Only from this computer's window, not even its MCP. `409 not_compared` until its letters were compared here |
+| PATCH/DELETE | `/computers/:id` | Rename a computer or a phone, or (here) remove it. Removing takes back what this computer accepted from it, changes the keys of the profiles and retires the recovery code, where the cloud can (`cloud.keys` is there). `only_key_there`: it is the only one that opens some profile |
 | POST | `/keys` | Here: other keys for every profile that this computer opens. `keys_unsupported`, `keys_busy` (others kept writing) |
 | POST | `/profiles/:id/keys` | Here: the same for one profile that waits for keys this computer was not given (`waiting_key`), from the ones it has |
 | POST | `/profiles/:id/go-on` | Here: go on without what was written with earlier keys and never got to this computer (`waiting_seal`) |
 | POST | `/profiles/:id/write-over` | Here: what this computer has takes the place of what does not open (`sync.unopened`) |
-| POST | `/recovery` | A new recovery code; the same one again until it is kept |
-| POST | `/recovery/kept` | The person has `{ code }`: from then on there is a recovery code, and it is not given again |
-| POST | `/recovery/use` | Let this computer in with `{ code }` |
+| POST | `/recovery` | Here: a new recovery code; the same one again until it is kept |
+| POST | `/recovery/kept` | Here: the person has `{ code }`: from then on there is a recovery code, and it is not given again |
+| POST | `/recovery/use` | Here: let this computer in with `{ code }` |
 | POST | `/profiles` | Create a profile |
-| PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |
+| PATCH/DELETE | `/profiles/:id` | Rename it, or (here) delete it: its projects stay on each computer |
 | POST | `/profiles/:id/open/plan` | `{ folder }` → `{ plan }`: what opening it whole would do with each project (`link`, `clone`, `manual`; `candidates`: projects here of the same repository that may be it, for the person to say). Nothing is done |
 | POST | `/profiles/:id/open` | `{ folder }`: open here every project of the profile, one after another. Answers at once; `cloud.opening` says how it goes, and asked again it goes on with what is left (`opening`: another profile is being opened) |
 | POST | `/profiles/:id/open/close` | Stop after the one it is with, or forget a list that ended |
@@ -263,13 +266,13 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/projects` | Put a project of this computer in a profile; what could not go up yet is in the profile's `sync` |
 | POST | `/projects/:id/open` | Open one here: `{ projectId }`, `{ path }` or `{ destination }` |
 | POST | `/projects/:id/leave` | Local again on this computer only |
-| DELETE | `/projects/:id` | Out of the cloud for every computer; each keeps its copy |
+| DELETE | `/projects/:id` | Here: out of the cloud for every computer; each keeps its copy |
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
 | POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can. For a Spec whose whole chain would come with it: 409 `more_comes` with `comes: [{ spec, title, chain: { id, name } }]`, and nothing is taken; ask for the chain |
-| POST | `/orders` | Ask another computer: `{ to, projectId, item: "spec/7" \| "chain/K1" \| "mission/<id>", kind, … }` (`OrderRequest`). Answers `{ order }` as soon as it is sent. `409`: `not_yet` (this cloud does not carry orders), `not_compared`, `nothing_asked` (it changed meanwhile), `too_many_orders`. Only the person: an agent and an order get `403` |
+| POST | `/orders` | Here: ask another computer for something, `{ to, projectId, item: "spec/7" \| "chain/K1" \| "mission/<id>", kind, … }` (`OrderRequest`). Answers `{ order }` as soon as it is sent. `409`: `not_yet` (this cloud does not carry orders), `not_compared`, `nothing_asked` (it changed meanwhile), `too_many_orders` |
 | GET | `/orders` | `{ orders, next }`, sent and received, newest first. `?before=` is the `next` of the page before; `?size=` from 1 to 100 |
-| GET | `/orders/:id` | `{ order }`: its `state` (`sending`, `waiting`, `running`, `done`, `refused`, `failed`, `unknown`, `expired`, `cancelled`), and `code` with why |
-| POST | `/orders/:id/cancel` | Take it back while it waits. The answer has the state it ended with: it may have been too late |
+| GET | `/orders/:id` | `{ order }`: its `state` (`sending`, `waiting`, `running`, `done`, `refused`, `failed`, `unknown`, `expired`, `cancelled`), `code` with why, and `comes` with each Spec that would come (`more_comes`) |
+| POST | `/orders/:id/cancel` | Here: take it back while it waits. The answer has the state it ended with: it may have been too late |
 | GET | `/missions/:id/asks` | Of a mission that another computer has: `{ asks, last }`, what its agent asks and the last message known here, which an answer and a message name |
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
 | POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |

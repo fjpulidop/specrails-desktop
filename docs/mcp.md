@@ -78,13 +78,14 @@ put it in a cloud profile; its Specs, chains, missions and settings then stay in
 between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the
 default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
-`leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `sign_in`,
+`leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `order`,
+`orders`, `cancel_order`, `sign_in`,
 `sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
 `change_keys`, `go_on_without`, `write_over`, `recovery_create` and
 `recovery_use`. What stays with you:
 
 - **Your own yes.** `approve`, `confirm`, `compare`, `change_keys`,
-  `go_on_without`, `write_over`, `recovery_create`, `recovery_use`,
+  `go_on_without`, `write_over`, `order`, `recovery_create`, `recovery_use`,
   `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
   run only when you agree in a dialog of your client, never on the agent's word
   that you did, whatever `mcp_confirm_in_client` says about the other
@@ -92,8 +93,8 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   Specrails.
 - **Signing in** is yours: the agent gives you an address to open in the
   browser of this computer.
-- **Letting a computer in.** Both show letters, and you type the ones you read
-  on the *other* one. The agent is never told the letters of this computer:
+- **Letting a computer or a phone in.** Both show letters, and you type the ones
+  you read on the *other* one. The agent is never told the letters of this computer:
   comparing them is what shows that nobody is in between.
 - **The recovery code** never enters the conversation. It is written to a new
   private file you name, outside any project or repository, and read from one.
@@ -108,6 +109,10 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   working on the other, and nothing comes that you were not told of. While the
   other is at work in it, it cannot be archived, unless that computer has not been
   seen for a while.
+- **Asking another computer** for something (`order`: build, stop, answer,
+  deliver or discard a Spec, launch or hold a chain, write in a mission) is done
+  there, and only if you turned on, in the window of that computer, that it
+  accepts orders from this one. No client can turn that on.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

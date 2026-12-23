@@ -448,7 +448,8 @@ tokens.
   `take_over` is not: it is an offer of the Spec, and its destructive tier already needs the person's own yes in a live
   mission and is refused while a Spec is built alone.
 - **Keys.** Before `remove_computer`, `change_keys` and `approve` of a phone the preview says what the window says: that the keys change, who is left without
-  them until letters are compared, who may stop because of an earlier version, and what happens to the recovery code. These, `compare`, `go_on_without` and `write_over` are done at the computer (`here` in `OPS`).
+  them until letters are compared, who may stop because of an earlier version, and what happens to the recovery code. 
+  What decides who is in the account, its keys, what is out of the cloud or what another computer does is done at the computer (`here` in `OPS`): a phone is told where.
 - **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;
@@ -459,7 +460,8 @@ tokens.
   says that they were looking at what is there (`seen`) is read from what that computer published, never from the
   arguments, and the order goes only if it is the one that the preview of that same call showed. Which computers may ask
   this one is only read here (`orders`, `acceptsFrom`): it is changed in the window of this computer. An order that ends
-  wakes a wait on its ref; one that was refused waits for nobody, so it wakes no other.
+  wakes a wait on its ref; one that was refused waits for nobody, so it wakes no other. One that would bring more with it lists
+  each Spec that would come (`comes`), and its `why` names them.
 - **Words from elsewhere** (`inLine`, `strangerName` in `core/cloud.ts`) go on one line inside a sentence of ours, so
   they cannot pass for the next one. The name of a computer that is not in yet, chosen by whoever has it, is cut at 40
   characters and quoted (`«…»`); both texts of a clash are quoted line by line. A version holds the id of the other

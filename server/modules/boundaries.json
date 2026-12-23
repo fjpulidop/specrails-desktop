@@ -556,7 +556,6 @@
         "express"
       ],
       "adapters/orders-http.ts": [
-        "../../../caller",
         "../domain/contract",
         "../runtime/refusal",
         "../runtime/service",

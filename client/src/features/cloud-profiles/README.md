@@ -64,9 +64,9 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/ComputersCard.tsx`, `components/Phones.tsx` | Who waits, who is in and who gets nothing; letting a phone in. The list of who is in is `components/InsideList.tsx`. |
 | `components/RemoveComputerDialog.tsx` | What goes with a computer or a phone, and the new recovery code right after (`useRemoval`). |
 | `components/ChangeKeys.tsx` | The keys of the profiles: changing them, and whom that leaves out. |
-| `components/CompareLettersDialog.tsx` | The letters of two computers that are both in. |
+| `components/CompareLettersDialog.tsx` | The letters of this computer and another one, or a phone, that are both in: it says where the other one shows them. |
 | `components/ProfileWays.tsx` | What can be done about a profile that waits for keys, and about what does not open in it. |
-| `components/OrdersCard.tsx` | In Settings ▸ Profiles: whom this computer accepts orders from, and what was asked in both directions. |
+| `components/OrdersCard.tsx` | In Settings ▸ Profiles: which computers and phones this one accepts orders from, and what was asked in both directions. |
 | `components/OrderStatus.tsx` | How what was asked of another computer goes, where it was asked, with its Cancel. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
 | `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
@@ -160,7 +160,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
   server said (`useCloudAction`).
 - Words: profile, cloud, computer, phone. Never "device", "sync engine", "merge" or "claim".
 - Phones are listed apart from computers. One comes in from a dialog and not from its row, because there is more to say than its letters: what it
-  will read, that the keys change and which computers may stop. The one it replaces goes once the new one is in, never before.
+  will read, that the keys change, which computers may stop, and whether it may ask this computer for things: that switch is off at first, and
+  is turned on here only once the phone is in. The one it replaces goes once the new one is in, never before.
 - `CloudView.keys` missing means a cloud that cannot change them: then removing says that they stay the same, and nothing here offers to change them.
 - The recovery code may go with whoever is removed. That is not guessed: when there was one before and there is none after, the new one is made and shown.
 - Who comes in with the recovery code is offered the letters of every other computer, one after another, until they say not now. Whoever is let in by letters is not: those were compared.
@@ -181,6 +182,7 @@ What the person asks of another computer is an order: the server says how each o
 - **Where to build** ([`WhereToBuild`](../specs/components/spec-panel/WhereToBuild.tsx), in both launch dialogs) is this computer unless the person says so. Choosing another one asks it what it has
   (`check`), which changes nothing there, and shows it: its agents and models, never the ones of this computer. One that does not answer can be launched
   there all the same. Rules are saved here and go there before the order.
-- **Accepting orders** is switched only here, in the window of the computer that will do them, one by one, after its letters. The dialog says what it allows and what it never does.
+- **What would come with it** (`more_comes`) is said Spec by Spec (`orderWhyWords`): it is the chain that has to be launched.
+- **Accepting orders** is switched only here, in the window of the computer that will do them, one by one, computers and phones, after its letters. The dialog says what it allows and what it never does.
 
 Test: `npm run test --prefix client -- src/features/cloud-profiles src/features/specs/components/__tests__/spec-orders.test.tsx`.

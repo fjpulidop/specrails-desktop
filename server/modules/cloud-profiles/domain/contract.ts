@@ -407,6 +407,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * With the feature switched off all of them answer 404, except `GET /`, which says `enabled: false`.
  * The same action asked again while it is under way is that one: both get its answer. With something else in it (another
  * profile, another folder) it waits, and is then its own.
+ * Who may ask for each one is said where it is declared (`adapters/`); whoever may not gets 403 `person-only`, with where it is done.
  *
  * | Route | Body | Also answers |
  * | --- | --- | --- |
@@ -418,9 +419,9 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /approvers/:id/confirm` | `{ letters }` | on the new computer: these are the letters the other one shows |
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
  * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
- * | `PUT /computers/:id/orders` | `{ accept }` | whether this computer accepts orders from that one, or from that phone. Only from the window of this computer |
+ * | `PUT /computers/:id/orders` | `{ accept }` | whether this computer accepts orders from that one, or from that phone |
  * | `PATCH /computers/:id` | `{ name }` | |
- * | `DELETE /computers/:id` | | a phone too. Where the server knows how to change the keys of the profiles (`CloudView.keys`), they change with it, and the recovery code goes. `only_key_there` when only that one opens some profile |
+ * | `DELETE /computers/:id` | | a phone too. Where the server knows how to change the keys of the profiles (`CloudView.keys`), they change with it, and the recovery code goes. `only_key_there` when only that one opens some profile. What this computer accepted from it is taken back first |
  * | `POST /keys` | | other keys for every profile whose keys are here, for the computers and phones in whose letters were compared here |
  * | `POST /recovery` | | `{ code }`: the same one until it is kept |
  * | `POST /recovery/kept` | `{ code }` | the person has it. Until then `CloudView.recovery` says that there is none |
@@ -440,7 +441,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `GET /missions/:id/continue` | | `{ comes: ComesWithMission[] }`: what that would bring besides the mission, as this computer knows it, for the person to know first |
  * | `POST /missions/:id/continue` | `{ told?: ToldToCome[] }` | this computer goes on with the mission, and with the Spec or the chain being built in it. Done also when it was already here. With something else in it than what the person was told, nothing is taken: `more_comes`, with `{ comes: ComesWithMission[] }` beside the refusal, and the computer that has it in `details` |
  * | `GET /orders` | `?before=<createdAt>:<id>` | `{ orders: OrderView[], next: string or null }`: all of them, newest first, a page at a time |
- * | `POST /orders` | `OrderRequest` | `{ order: OrderView }`, once it has left or without a connection. Only from the window or the person's own assistant |
+ * | `POST /orders` | `OrderRequest` | `{ order: OrderView }`, once it has left or without a connection |
  * | `GET /orders/:id` | | `{ order: OrderView }` |
  * | `POST /orders/:id/cancel` | | `{ order: OrderView }`: `running` when that computer had taken it already |
  * | `GET /missions/:id/asks` | | `{ asks: MissionAsk[], last: string or null }`: of a mission that another computer has, what it asks the person and the last thing that was said in it, as this one knows it |
