@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-spec-history-test-token' }))
+vi.mock('../../../auth', async (original) => ({ ...await original<object>(), loadOrGenerateToken: () => 'v2-spec-history-test-token' }))
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Request, Response } from 'express'
 import { createDesktopRouter } from '../../../desktop-router'

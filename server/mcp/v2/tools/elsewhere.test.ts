@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-elsewhere-test-token' }))
+vi.mock('../../../auth', async (original) => ({ ...await original<object>(), loadOrGenerateToken: () => 'v2-elsewhere-test-token' }))
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createDesktopRouter } from '../../../desktop-router'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
