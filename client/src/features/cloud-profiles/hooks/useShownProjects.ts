@@ -66,9 +66,9 @@ export function useProjectFollowsProfile(): void {
       return () => clearTimeout(timer)
     }
     // Home, with no project, is a place of its own: only a profile that had none is left for the next one's first.
-    // At the start it has to be said, or the app would open the first project of all of them and the profile would follow it.
-    if (isStart && !activeProjectId && shown !== 'all') { setActiveProjectId(null); return }
-    if (!choseProfile || (!activeProjectId && !leftWithout.current)) return
+    // At the start it is no place yet, and what opens is of the profile, or none if it has none: left to the app, that
+    // would be the first of all of them, and the profile would follow it.
+    if (!choseProfile || (!activeProjectId && !(isStart ? shown !== 'all' : leftWithout.current))) return
     const first = shownProjects(projects, shown, inCloud)[0]?.id ?? null
     leftWithout.current = first === null
     setActiveProjectId(first)

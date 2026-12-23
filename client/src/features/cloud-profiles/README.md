@@ -87,7 +87,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - One that may be a project of this computer (`candidates`) is for the person, who is told which ones and opens it with that one or apart.
 - The projects it opens arrive `quiet`. The person goes to the first one only if what is shown had none here.
 - Nothing open is a place of the person too. A start with none saved opens the first project (`useDesktop`), unless a profile is
-  chosen: then the profile stays, with one of its own open or none. After the start no list of projects opens any, and each
+  chosen: then the profile stays, with the first of its own open, or none when it has none here. After the start no list of projects opens any, and each
   connection sends one.
 - What is missing is asked for when it is shown and when one more project of the profile is open here, never kept: "Check again"
   asks without what the app remembers.
