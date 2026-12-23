@@ -1,14 +1,19 @@
 /**
- * What stays in this browser when the page is closed (IndexedDB): who this phone is, and the records of the
- * profiles as they came, sealed. What opens them is never written.
+ * What stays in this browser when the page is closed (IndexedDB): who this phone is, the records of the
+ * profiles as they came, sealed, and what was asked of the computers, without a word of what it is about. What
+ * opens the records is never written.
  *
  * Several tabs share it. Nobody writes over what it did not read: a copy has a mark that changes with each
  * writing, and whoever comes with an old one is told so. Who the phone is says whose copy it is: after
  * signing out in one tab, another one that was still reading writes nothing.
  */
+import type { OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
+import { isRead, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
 import type { Past } from '../../../server/modules/cloud-profiles/ports'
 
-const NAME = 'specrails-cloud', VERSION = 1
+const NAME = 'specrails-cloud', VERSION = 2
+/** Orders that ended are kept while they are among the last ones. */
+const ORDERS_KEPT = 50
 
 /** This phone in the account. */
 export interface Identity {
@@ -32,6 +37,8 @@ export interface Identity {
   gone: string[]
   /** By profile, the highest version of its key that was ever held. */
   versions: Record<string, number>
+  /** The server has carried orders: one that says later that it does not is not an older one. */
+  carries?: true
 }
 /** A sign-in that left for the browser's page and has not come back. */
 export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }
@@ -71,6 +78,29 @@ export interface Cursor {
 /** `which`: the same as long as nothing is sealed. `seenAt`: when the last computer had been seen as this began. `thereAt`: since when one is there. */
 export interface Waits { which: string; seenAt: number; thereAt?: number }
 export interface Copy { mark: string; cursor: Cursor; records: SealedRecord[] }
+/** Something that was asked of a computer. No title, nothing that the person wrote and nothing in the words of that computer: those are only in memory. */
+export interface KeptOrder {
+  id: string
+  /** The computer it was sealed to. */
+  to: string
+  kind: OrderKind
+  profile: string
+  /** In the cloud. */
+  project: string
+  item: string
+  seq: number
+  at: number
+  expiresAt: number
+  state: OrderState
+  code?: string
+  /** The number of the last thing that computer said of it. */
+  replies: number
+  /** While the server has not said that it has it: it only leaves as it was sealed the first time. */
+  body?: string
+  /** It was taken back when nobody could say whether it had left: it is looked for until its time is over. */
+  isUnsure?: true
+  changedAt: number
+}
 
 const asked = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result)
@@ -83,12 +113,15 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
   let isOver = false
   async function connect(): Promise<IDBDatabase> {
     const opening = factory.open(NAME, VERSION)
-    opening.onupgradeneeded = () => {
+    opening.onupgradeneeded = ({ oldVersion }) => {
       const { result } = opening
-      result.createObjectStore('own')
-      result.createObjectStore('attempts', { keyPath: 'state' })
-      result.createObjectStore('copies')
-      result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+      if (oldVersion < 1) {
+        result.createObjectStore('own')
+        result.createObjectStore('attempts', { keyPath: 'state' })
+        result.createObjectStore('copies')
+        result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+      }
+      if (oldVersion < 2) result.createObjectStore('orders', { keyPath: 'id' })
     }
     const opened = await asked(opening)
     // It cannot go on while this one holds it.
@@ -105,7 +138,7 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
     if (isOver) db.close()
   }
 
-  type Stores = 'own' | 'attempts' | 'copies' | 'records'
+  type Stores = 'own' | 'attempts' | 'copies' | 'records' | 'orders'
   /** All of it or nothing. What `work` returns is good once everything is written. */
   async function step<T>(stores: Stores[], mode: IDBTransactionMode, work: (store: (name: Stores) => IDBObjectStore) => Promise<T>): Promise<T> {
     let transaction: IDBTransaction
@@ -127,12 +160,14 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
   }
   const ofProfile = (profile: string): IDBKeyRange => IDBKeyRange.bound([profile], [profile, []])
   const identityIn = (own: IDBObjectStore): Promise<Identity | undefined> => asked(own.get('identity') as IDBRequest<Identity | undefined>)
+  const isStill = async (device: string, own: IDBObjectStore): Promise<boolean> => (await identityIn(own))?.device === device
+  const newestFirst = (a: KeptOrder, b: KeptOrder): number => b.seq - a.seq
 
   return {
     identity: (): Promise<Identity | undefined> => step(['own'], 'readonly', store => identityIn(store('own'))),
     /** A new one, with nothing of whoever was here before. */
-    enter: (identity: Identity): Promise<void> => step(['own', 'copies', 'records'], 'readwrite', async store => {
-      store('copies').clear(); store('records').clear()
+    enter: (identity: Identity): Promise<void> => step(['own', 'copies', 'records', 'orders'], 'readwrite', async store => {
+      for (const name of ['own', 'copies', 'records', 'orders'] as const) store(name).clear()
       await asked(store('own').put(identity, 'identity'))
     }),
     /** Changes what is known by the one that is signed in now. Undefined: it is not `device` any more. */
@@ -144,9 +179,9 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       return after
     }),
     /** `device`: only if it is still that one. */
-    wipe: (device?: string): Promise<void> => step(['own', 'attempts', 'copies', 'records'], 'readwrite', async store => {
-      if (device !== undefined && (await identityIn(store('own')))?.device !== device) return
-      for (const name of ['own', 'attempts', 'copies', 'records'] as const) await asked(store(name).clear())
+    wipe: (device?: string): Promise<void> => step(['own', 'attempts', 'copies', 'records', 'orders'], 'readwrite', async store => {
+      if (device !== undefined && !await isStill(device, store('own'))) return
+      for (const name of ['own', 'attempts', 'copies', 'records', 'orders'] as const) await asked(store(name).clear())
     }),
 
     begin: (attempt: Attempt, now: number): Promise<void> => step(['attempts'], 'readwrite', async store => {
@@ -186,6 +221,39 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       store('records').delete(ofProfile(profile))
       await asked(store('copies').delete(profile))
     }),
+
+    /** Moves the last number that was given to an order, in one step: two tabs never give the same one. Undefined: it is not `device` any more. */
+    number: (device: string, next: (last: number) => number): Promise<number | undefined> => step(['own'], 'readwrite', async store => {
+      if (!await isStill(device, store('own'))) return undefined
+      const seq = next(await asked(store('own').get('seq') as IDBRequest<number | undefined>) ?? 0)
+      await asked(store('own').put(seq, 'seq'))
+      return seq
+    }),
+    /** False: it is not `device` any more, and nothing was written. */
+    addOrder: (device: string, order: KeptOrder, isOver: (order: KeptOrder) => boolean): Promise<boolean> => step(['own', 'orders'], 'readwrite', async store => {
+      if (!await isStill(device, store('own'))) return false
+      await asked(store('orders').add(order))
+      const all = (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst)
+      // What only looks is not to push out what was asked.
+      for (const looks of [true, false]) for (const old of all.filter(({ kind }) => isRead(kind) === looks).slice(ORDERS_KEPT)) if (isOver(old)) await asked(store('orders').delete(old.id))
+      return true
+    }),
+    /** `change` is given the order as it is then, whatever another tab did with it, and answers how it is now; null: the same. Undefined: there is none. */
+    changeOrder: (device: string, id: string, change: (order: KeptOrder) => KeptOrder | null): Promise<KeptOrder | undefined> => step(['own', 'orders'], 'readwrite', async store => {
+      const before = await isStill(device, store('own')) ? await asked(store('orders').get(id) as IDBRequest<KeptOrder | undefined>) : undefined, after = before && change(before)
+      if (after) await asked(store('orders').put(after))
+      return after ?? before
+    }),
+    /** One that never got there. What another tab made of it meanwhile stays, and is answered. */
+    dropOrder: (device: string, id: string): Promise<KeptOrder | undefined> => step(['own', 'orders'], 'readwrite', async store => {
+      const there = await isStill(device, store('own')) ? await asked(store('orders').get(id) as IDBRequest<KeptOrder | undefined>) : undefined
+      if (there?.state !== 'sending') return there
+      await asked(store('orders').delete(id))
+      return undefined
+    }),
+    /** The last ones first. None when it is not `device` any more. */
+    orders: (device: string): Promise<KeptOrder[]> => step(['own', 'orders'], 'readonly', async store => await isStill(device, store('own')) ? (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst) : []),
+
     copies: (): Promise<string[]> => step(['copies'], 'readonly', async store => (await asked(store('copies').getAllKeys())).map(String)),
     close(): void { isOver = true; db.close() },
   }

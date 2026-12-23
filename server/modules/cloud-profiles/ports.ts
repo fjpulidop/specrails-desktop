@@ -89,6 +89,8 @@ export class CloudRefusal extends Error {
 }
 /** No answer, or one that is not the server's (a hotel's sign-in page, the host's error page). */
 export class CloudUnreachable extends Error { constructor(cause?: unknown) { super('Specrails Cloud cannot be reached', { cause }); this.name = 'CloudUnreachable' } }
+/** Nobody has said yes or no to what was asked: it can be asked again. */
+export const isUnanswered = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status >= 500 || error.status === 401 || error.status === 403))
 
 /** Who this computer is in the account, and the keys it holds. */
 export interface CloudKeys {

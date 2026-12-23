@@ -30,14 +30,16 @@ const KEYS_CHANGE_SINCE = '4.2.0'
 const nameOf = (id: string): string => `computer/${id}`
 export const isComputerDocument = (name: string): boolean => name.startsWith('computer/')
 
+/** What it said last, in whichever profile, and what it has open in all of them. */
+export function lastSaid(said: ReadonlyArray<ComputerSays & { at: number }>): ComputerSays | null {
+  const [last] = [...said].sort((a, b) => b.at - a.at)
+  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects) } : null
+}
+
 export type ComputerDocuments = ReturnType<typeof createComputerDocuments>
 export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving }: ComputerDocumentsDeps) {
   const says = (profileId: string): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort() })
-  /** What it said last, in whichever profile, and what it has open in all of them. */
-  function of(id: string): ComputerSays | null {
-    const said = store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }).sort((a, b) => b.at - a.at)
-    return said.length ? { app: said[0]!.app, accepts: said[0]!.accepts, projects: said.flatMap(({ projects }) => projects) } : null
-  }
+  const of = (id: string): ComputerSays | null => lastSaid(store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }))
   /** Null: it has never said it, as one that has a Specrails from before this. */
   const versionOf = (id: string): string | null => of(id)?.app ?? null
   return {

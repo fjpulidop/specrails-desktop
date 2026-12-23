@@ -13,7 +13,7 @@ import { readStore } from '../../../../server/modules/specs/runtime/ticket-store
 import { readTrash, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS, trashPathFor } from '../../../../server/modules/specs/runtime/ticket-trash'
 import { shownAutoCheck } from '../../../../server/modules/harness/runtime/auto-check-service'
 import { specState, type BuildEnv } from '../../../../server/modules/harness/runtime/build-service'
-import { chainOfConversation, chainView, chainViews, loadChain } from '../../../../server/modules/harness/runtime/chain-service'
+import { chainOfConversation, chainStartRefusal, chainView, chainViews, loadChain, type ChainView } from '../../../../server/modules/harness/runtime/chain-service'
 import { intentUnread } from '../../../../server/modules/harness/runtime/intent-service'
 import { railLog, readRailState } from '../../../../server/modules/harness/runtime/rail-supervisor'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from '../../../../server/modules/harness/runtime/rail-view'
@@ -117,7 +117,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
   ] as Array<[string, Handler]>).map(([path, handler]) => [new RegExp(`^${path}$`), handler])
 
   /** Throws `NotKnownHere` for what is not known, also when it is asked to change something. */
-  return async function answer(method: string, address: string): Promise<Answer> {
+  async function answer(method: string, address: string): Promise<Answer> {
     const [path = '', search = ''] = address.split('?')
     for (const [pattern, handler] of method === 'GET' ? routes : []) {
       const match = pattern.exec(path)
@@ -133,6 +133,12 @@ export function createRoutes({ projects, computers, missions, spend, account, no
       }
     }
     throw new NotKnownHere(path)
+  }
+  return {
+    answer,
+    chainOf: (project: DeskProject, id: string): ChainView => { const env = envOf(project); return chainView(env, loadChain(env, id)) },
+    /** A Spec does not begin by itself while its chain says otherwise. Null: it may. */
+    startRefusal: (project: DeskProject, spec: number): string | null => chainStartRefusal(envOf(project), spec),
   }
 }
 export type Routes = ReturnType<typeof createRoutes>

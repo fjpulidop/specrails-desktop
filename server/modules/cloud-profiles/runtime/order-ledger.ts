@@ -4,6 +4,7 @@
  * out again. The text of a message is not kept.
  */
 import type { DbInstance } from '../../../db'
+import type { OrderState } from '../domain/order-state'
 import { readReply, writeReply, type OrderKind, type OrderReply } from '../domain/orders'
 
 /** Migration body, appended to the list in `server/desktop-db.ts`. */
@@ -37,12 +38,6 @@ export const ORDERS_SCHEMA = `
     since INTEGER NOT NULL
   );
 `
-/**
- * - `sending`: the server has not said that it has it. `waiting`: nobody has taken it yet. Of one that came, it is being asked for.
- * - `running`: it is being carried out. Of one that came, it was written before beginning.
- * - `expired`: nobody took it in time. `unknown`: whoever carried it out was cut in the middle, or never said how it ended.
- */
-export type OrderState = 'sending' | 'waiting' | 'running' | 'done' | 'refused' | 'failed' | 'unknown' | 'expired' | 'cancelled'
 export interface OrderRow {
   direction: 'in' | 'out'
   id: string

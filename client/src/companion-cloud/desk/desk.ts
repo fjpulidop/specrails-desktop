@@ -25,12 +25,10 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
   spend.bind()
 
   return {
-    files, projects, missions,
+    files, projects, missions, computers, chainOf: routes.chainOf, startRefusal: routes.startRefusal,
     put(profiles: ReadonlyArray<{ profile: Named; copy: ProfileCopy }>, changed: ReadonlySet<string>, name: string, known: readonly KnownComputer[]): void {
-      account = name; computers.put(known); projects.put(profiles, changed)
+      account = name; computers.put(known, profiles.flatMap(({ copy }) => copy.documents())); projects.put(profiles, changed)
     },
-    /** It has not been seen for a while, or left. */
-    isAway: computers.isGone,
     /** Runs a call of a tool with an address of its own for the app's API: several may be going on at once. */
     async during<Value>(work: (address: number, db: DbInstance) => Promise<Value>): Promise<{ value: Value; unknown: string[]; partial: string[] }> {
       const address = ++last, unknown = new Set<string>(), partial = new Set<string>()
@@ -46,7 +44,7 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
     /** One request of the server to the app's API. */
     async api(address: number, method: string, path: string): Promise<Answer & { ok: boolean }> {
       try {
-        const { status, body } = await routes(method, path), unread = (body as { unread?: unknown } | null)?.unread
+        const { status, body } = await routes.answer(method, path), unread = (body as { unread?: unknown } | null)?.unread
         if (unread) calls.get(address)?.partial.add(`${unread} missions were not searched`)
         // As it would come through the network: nobody changes what the documents hold.
         return { ok: status < 400, status, body: JSON.parse(JSON.stringify(body)) as unknown }

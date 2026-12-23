@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1590 source/build files. Nearby tests are linked where names
+Includes 1594 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -31,6 +31,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/companion-cloud
 
+- [about.ts](../../client/src/companion-cloud/about.ts) · [test](../../client/src/companion-cloud/__tests__/about.test.ts)
 - [answers.ts](../../client/src/companion-cloud/answers.ts) · [test](../../client/src/companion-cloud/__tests__/answers.test.ts)
 - [cloud.ts](../../client/src/companion-cloud/cloud.ts) · [test](../../client/src/companion-cloud/__tests__/cloud.test.ts)
 - [copy.ts](../../client/src/companion-cloud/copy.ts)
@@ -40,6 +41,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [keep.ts](../../client/src/companion-cloud/keep.ts) · [test](../../client/src/companion-cloud/__tests__/keep.test.ts)
 - [looks.ts](../../client/src/companion-cloud/looks.ts) · [test](../../client/src/companion-cloud/__tests__/looks.test.ts)
 - [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
+- [orders.ts](../../client/src/companion-cloud/orders.ts) · [test](../../client/src/companion-cloud/__tests__/orders.test.ts)
 - [session.ts](../../client/src/companion-cloud/session.ts)
 - [unseal.ts](../../client/src/companion-cloud/unseal.ts)
 
@@ -1630,10 +1632,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/cloud-profiles/domain
 
+- [asking.ts](../../server/modules/cloud-profiles/domain/asking.ts) · [test](../../server/modules/cloud-profiles/domain/asking.test.ts)
 - [contract.ts](../../server/modules/cloud-profiles/domain/contract.ts)
 - [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts) · [test](../../server/modules/cloud-profiles/domain/encryption.test.ts)
 - [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
+- [order-state.ts](../../server/modules/cloud-profiles/domain/order-state.ts) · [test](../../server/modules/cloud-profiles/domain/order-state.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/domain/orders.ts) · [test](../../server/modules/cloud-profiles/domain/orders.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 

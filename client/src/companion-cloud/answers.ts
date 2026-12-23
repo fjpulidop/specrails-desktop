@@ -2,9 +2,9 @@
  * What the app asks (`POST /v1/mcp/:tool`, `GET /v1/capabilities`), answered as a paired Desktop answers a phone: by the
  * server's own tools, over what the desk knows.
  *
- * What the person decides here is looked up in `acts`, before the tools and apart from them. Of the rest, only what is in
- * `READS` reaches a tool: anything else is refused. And what a tool asked for and nobody here knows makes the whole answer
- * `not_available`, unless it is a part that can be left out (`APART`), which is then said.
+ * Only what is in `READS` reaches a tool: anything else is refused, and what the person decides goes in an order (`orders.ts`). What
+ * a tool asked for and nobody here knows makes the whole answer `not_available`, unless it is a part that can be left out
+ * (`APART`), which is then said.
  */
 import '../server-in-page/node-globals'
 import type { V2ToolDef } from '../../../server/mcp/v2/core/registry'
@@ -15,6 +15,7 @@ import { missionsTool } from '../../../server/mcp/v2/tools/missions'
 import { overviewTool } from '../../../server/mcp/v2/tools/overview'
 import { projectsTool } from '../../../server/mcp/v2/tools/projects'
 import { specsTool } from '../../../server/mcp/v2/tools/specs'
+import type { OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
 import { forPhone } from '../../../server/mobile/mobile-redact'
 import { toolsInThePage } from '../server-in-page/tools'
 import type { Desk } from './desk/desk'
@@ -47,8 +48,6 @@ const ONLY_THERE: Readonly<Record<string, string>> = Object.fromEntries(['specra
 
 export interface Reply { status: number; json: unknown }
 type Args = Record<string, unknown>
-/** What the person decides here, by its call: `specrails_specs update`, or `specrails_specs record start` for an operation of `record`. */
-export type Acts = Readonly<Record<string, (args: Args) => Promise<Reply>>>
 const operationOf = ({ options }: Args): string => isObject(options) && typeof options.op === 'string' ? options.op.trim() : ''
 
 const isLang = (value: unknown): value is string => (SUPPORTED_LANGS as readonly unknown[]).includes(value)
@@ -89,11 +88,12 @@ function asKnownHere(tool: string, answer: Args, profileOf: (project: string) =>
 export interface AnswersDeps {
   desk: Desk
   language: string
-  acts?: Acts
   /** What there is in the profiles and cannot be read, or not yet, in words. */
   missing?: () => string[]
+  /** What a computer can be asked for. None: the server does not carry orders. */
+  orders?: () => readonly OrderKind[]
 }
-export function createAnswers({ desk, language, acts = {}, missing = () => [] }: AnswersDeps) {
+export function createAnswers({ desk, language, missing = () => [], orders = () => [] }: AnswersDeps) {
   const { call, catalog } = toolsInThePage({ tools: TOOLS, phone: 'cloud', projects: () => desk.projects.all().map(({ row }) => row) })
 
   /** Both have to say that it only reads: the list above, and the tool itself. */
@@ -117,19 +117,14 @@ export function createAnswers({ desk, language, acts = {}, missing = () => [] }:
     return { status: 200, json: forPhone({ ...known, warnings: warnings.length ? warnings : undefined }) }
   }
 
-  const calls = Object.keys(acts).map(call => call.split(' ')), specOps = calls.flatMap(([tool, action, operation]) => tool === 'specrails_specs' && action === 'record' && operation ? [operation] : [])
-  const mcp = Object.fromEntries(Object.entries(READS).map(([tool, actions]) => [tool, [...new Set([...actions, ...calls.filter(([name]) => name === tool).map(([, action]) => action!)])]]))
-
   return {
     /** Only what works here. */
     capabilities: () => ({
       protocolVersion: 5,
-      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: false, mcp, ...(specOps.length ? { specOps } : {}) },
+      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: false, mcp: READS, ...(orders().length ? { orders: orders() } : {}) },
     }),
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language }
-      const operation = action === 'record' ? operationOf(args) : '', act = `${tool} ${action}${operation && ` ${operation}`}`
-      if (Object.hasOwn(acts, act)) return acts[act]!(args)
       return isRead(tool, action, args) ? read(tool, action, args) : notAvailable(`${tool}(${action})`)
     },
   }

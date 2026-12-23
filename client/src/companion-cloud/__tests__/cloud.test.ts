@@ -18,6 +18,7 @@ describe('what leaves the page', () => {
   it.each([
     ['another device', (cloud: ReturnType<typeof cloudOf>) => cloud.leave({ token: 'x', device: 'x/../../profiles' })], ['another profile', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, `${OTHER}/../../devices`, 0, null)],
     ['a tag that is not one', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, OTHER, 0, { since: 0, tag: 'x&y=1' })], ['a number that is not one', (cloud: ReturnType<typeof cloudOf>) => cloud.changes(who, OTHER, 1.5, null)],
+    ['an order with another path', (cloud: ReturnType<typeof cloudOf>) => cloud.cancelOrder(who, `${OTHER}/../../devices/${ID}`)], ['orders since something else', (cloud: ReturnType<typeof cloudOf>) => cloud.orders(who, -1)], ['orders after something else', (cloud: ReturnType<typeof cloudOf>) => cloud.orders(who, 0, 1.5)],
   ])('is not anything else: %s', async (_what, ask) => {
     const fetch = answering()
     await expect(ask(cloudOf(fetch))).rejects.toThrow('Nothing like that leaves this page')
@@ -28,6 +29,24 @@ describe('what leaves the page', () => {
     const page = json({ seq: 5, tag: 't', more: false, records: [], claims: [] }), fetch = answering(page.clone(), page.clone(), page.clone()), cloud = cloudOf(fetch)
     await cloud.changes(who, OTHER, 0, null); await cloud.changes(who, OTHER, 5, { since: 5, tag: 'a' }); await cloud.changes(who, OTHER, 3, { since: 9, tag: 'b' })
     expect(fetch.mock.calls.map(([address]) => address.split('?')[1])).toEqual(['since=0', 'since=5&tag=a', 'since=3&past=9&tag=b'])
+  })
+})
+
+describe('an order', () => {
+  const order = { id: OTHER, to: ID, urgent: true, body: 'AAAA', expiresInMs: 60_000 }
+  it('is sent, asked about and taken back', async () => {
+    const page = { waiting: [{ id: 'x' }], sent: [{ id: OTHER, to: ID, urgent: true, state: 'answered', reply: 'AAAA', createdAt: 1, expiresAt: 2, changedAt: 3 }], since: 7, more: false }
+    const fetch = answering(json({ id: OTHER, state: 'waiting', expiresAt: 1 }, 201), json(page), json({ ...page, sent: [] }), json({ cancelled: false })), cloud = cloudOf(fetch)
+    expect(await cloud.sendOrder(who, order)).toBe('waiting')
+    // What comes for this phone, if anything, is not looked at.
+    expect(await cloud.orders(who, 3)).toEqual({ sent: [{ id: OTHER, to: ID, state: 'answered', reply: 'AAAA' }], since: 7, more: false })
+    await cloud.orders(who, 3, 5)
+    expect(await cloud.cancelOrder(who, OTHER)).toBe(false)
+    expect(fetch.mock.calls.map(([address, init]) => [init!.method, address.slice(SERVER.length), init!.body ?? null])).toEqual([['POST', '/v1/orders', JSON.stringify(order)], ['GET', '/v1/orders?since=3', null], ['GET', '/v1/orders?since=3&after=5', null], ['DELETE', `/v1/orders/${OTHER}`, null]])
+  })
+  it.each([['a state that nobody knows', { state: 'done' }], ['a reply that is not sealed', { reply: '<b>' }], ['a computer that is not one', { to: 'studio' }]])('has the shape it should, or is nothing: %s', async (_what, wrong) => {
+    const sent = [{ id: OTHER, to: ID, state: 'waiting', reply: null, ...wrong }]
+    await expect(cloudOf(answering(json({ sent, since: 1, more: false }))).orders(who, 0)).rejects.toBeInstanceOf(CloudUnreachable)
   })
 })
 

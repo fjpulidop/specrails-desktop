@@ -20,15 +20,18 @@ export const thisPage: Around = {
   },
 }
 
-/** `look`: it never fails. One at a time. */
-export function createLooks({ look, isWaiting, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; around: Around; now?: () => number }) {
+/** `look`: it never fails. One at a time. `awaited`: how soon, at most, while something is awaited that comes with a look. */
+export function createLooks({ look, isWaiting, awaited = () => null, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; awaited?: () => number | null; around: Around; now?: () => number }) {
   let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false
   let usedAt = now(), endedAt = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
 
-  const pace = (): number => now() - usedAt > STILL_USED_MS ? IDLE_MS : isWaiting() ? WAITING_MS : IN_USE_MS
+  const pace = (): number => Math.min(Math.abs(now() - usedAt) > STILL_USED_MS ? IDLE_MS : isWaiting() ? WAITING_MS : IN_USE_MS, awaited() ?? Infinity)
   function plan(): void {
     clearTimeout(timer)
-    if (!stopped && !running && !around.isHidden()) timer = setTimeout(() => void run(), Math.max(0, endedAt + pace() - now()))
+    if (stopped || running || around.isHidden()) return
+    // The clock of the phone may have been put back: it never waits more than its turn.
+    const turn = pace()
+    timer = setTimeout(() => void run(), Math.min(turn, Math.max(0, endedAt + turn - now())))
   }
   function run(): Promise<void> {
     if (stopped) return Promise.resolve()
@@ -40,10 +43,17 @@ export function createLooks({ look, isWaiting, around, now = Date.now }: { look:
     return running = look(hurry).finally(() => { running = null; endedAt = now(); plan() })
   }
   function used(): void { usedAt = now(); plan() }
-  const deaf = around.listen(what => { if (what === 'online') void run(); else used() })
+  const deaf = around.listen(what => {
+    if (what === 'used') used()
+    else if (!around.isHidden()) void run()
+    // As soon as somebody sees the page.
+    else endedAt = -Infinity
+  })
 
   return {
     used,
+    /** What is awaited may be something else now. */
+    plan,
     /** Now, also what was going to wait a little more. */
     look(): Promise<void> { hurried = true; return run() },
     stop(): void { stopped = true; clearTimeout(timer); deaf() },

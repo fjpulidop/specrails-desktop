@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
+import { whyNotAsked as sameThere } from '../../../../../../server/modules/cloud-profiles/domain/asking'
 import { LANGUAGE_IDS, setLanguage } from '../../../../lib/i18n'
 import { noticeWords } from '../cloud-words'
 import { askable, isAsked, ordersOf, orderStateWords, orderWhyWords, orderWords, whyNotAsked } from '../order-words'
@@ -78,6 +79,8 @@ describe('whether another computer can be asked', () => {
     expect(whyNotAsked({ compared: true, there: { ...there, accepts: false } }, 'shop')).toBe('notAccepting')
     expect(whyNotAsked({ compared: true, there }, 'blog')).toBe('noProject')
     expect(whyNotAsked({ compared: true, there }, 'shop')).toBeNull()
+    // MCP and a phone say it with the one of the server, which would bring the whole of the orders into the window.
+    for (const compared of [true, false]) for (const said of [undefined, there, { ...there, accepts: false }]) for (const project of ['shop', 'blog', undefined]) expect(whyNotAsked({ compared, there: said }, project)).toBe(sameThere({ compared, there: said }, project))
   })
   it('is only another one that is in, about a project of a profile, with a cloud that carries orders', () => {
     expect(askable(askableView(), 'office', 'p1')).toMatchObject({ computer: { id: 'office' }, why: null })

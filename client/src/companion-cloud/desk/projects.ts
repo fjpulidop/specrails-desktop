@@ -21,6 +21,8 @@ export interface DeskProject {
   copy: ProfileCopy
   home: string
   store: string
+  /** Its own, as its document says them: only what is not as usual. */
+  rules?: Json
   specs: Map<number, Paper<SpecDocument>>
   chains: Map<string, Paper<JsonObject>>
   missions: Map<string, Paper<MissionDocument>>
@@ -31,7 +33,7 @@ const STORE = 'tickets.json', TRASH = 'tickets.trash.json'
 /** The short name a project has in the address of its things. */
 const shortName = (name: string, id: string): string => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `project-${id.slice(0, 8)}`
 
-function contentsOf(documents: readonly Held[]): Omit<DeskProject, 'row' | 'repositories' | 'profile' | 'copy' | 'home' | 'store'> & { meta?: ProjectMeta; settings?: JsonObject; rules?: Json } {
+function contentsOf(documents: readonly Held[]): Omit<DeskProject, 'row' | 'repositories' | 'profile' | 'copy' | 'home' | 'store'> & { meta?: ProjectMeta; settings?: JsonObject } {
   const project = { specs: new Map(), chains: new Map(), missions: new Map(), spend: [] } as ReturnType<typeof contentsOf>
   for (const held of documents) {
     const { kind, key, local } = parseDocumentName(held.name)!, content = held.content as never
@@ -77,7 +79,7 @@ export function createProjects(files: Files, now: () => number = Date.now) {
     const main = meta.repositories.find(({ primary }) => primary) ?? meta.repositories[0], branchOf = (repository: string): string | null => { const branch = set[repository]?.integrationBranch; return typeof branch === 'string' ? branch : null }
     const repositories = meta.repositories.map((repository): ProjectRepository => ({ id: repository.id, projectId: id, name: repository.name, path: '', isPrimary: repository === main, kind: 'git', integrationBranch: branchOf(repository.id), addedAt: '' }))
     files.put(home, filesOf({ ...contents, rules }, ++revision, now()))
-    return { ...contents, row: { id, slug: '', name: meta.name, path: '', db_path: '', provider: providers[0] ?? '', providers, added_at: '', last_seen_at: '' } as ProjectRow, repositories, profile, copy, home, store: `${home}/${STORE}` }
+    return { ...contents, ...(rules ? { rules } : {}), row: { id, slug: '', name: meta.name, path: '', db_path: '', provider: providers[0] ?? '', providers, added_at: '', last_seen_at: '' } as ProjectRow, repositories, profile, copy, home, store: `${home}/${STORE}` }
   }
 
   return {

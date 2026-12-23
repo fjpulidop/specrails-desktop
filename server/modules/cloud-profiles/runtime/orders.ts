@@ -8,7 +8,8 @@ import type { ChainEngine } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
-import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, seenToDiscard, seenToHold, seenToLaunch, seenToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
+import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import type { CloudApi, MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -82,7 +83,6 @@ const ARRIVES_MS = 15_000
 const ACCEPTING_MS = 15_000
 const PAGE = 100
 const short = (text: string, most = 200): string => text.slice(0, most)
-const without = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, one]) => one !== undefined)) as T
 
 export type Orders = ReturnType<typeof createOrders>
 export function createOrders(deps: OrdersDeps) {
@@ -90,18 +90,11 @@ export function createOrders(deps: OrdersDeps) {
   type Open = StoredProject & { projectId: string }
   const holderOf = (project: StoredProject, local: LocalName): string | null => { const record = store.recordOf(project.profileId, documentName(project.id, local)); return record ? store.claim(project.profileId, record.recordId)?.deviceId ?? null : null }
   const isHere = (id: string | null): boolean => id !== null && deps.isOurs(id)
-  const specsOf = (project: Open, item: Buildable, from: typeof read): Json[] => ('spec' in item ? [item.spec] : (from(project, `chain/${item.chain}`) as { specs?: number[] } | null | undefined)?.specs ?? []).flatMap(spec => from(project, `spec/${spec}`) ?? [])
 
   /** What says that the person was looking at what is there now, of what both computers can read by themselves. */
   function seenNow(kind: OrderKind, project: Open, local: LocalName): string | null {
-    const content = read(project, local), rules = (): Json => read(project, 'rules') ?? null
-    switch (kind) {
-      case 'spec.start': return seenOf(seenToStart(content, rules()))
-      case 'spec.discard': return seenOf(seenToDiscard(content))
-      case 'chain.launch': return seenOf(seenToLaunch(content, specsOf(project, itemOf(local)!, read), rules()))
-      case 'chain.hold': return seenOf(seenToHold(content))
-      default: return null
-    }
+    const seen = seenIn(kind, local, name => read(project, name as LocalName))
+    return seen === null ? null : seenOf(seen)
   }
 
   // ── What comes ───────────────────────────────────────────────────────────────────────────
@@ -208,23 +201,12 @@ export function createOrders(deps: OrdersDeps) {
   // ── What goes ────────────────────────────────────────────────────────────────────────────
 
   function needOrders(): void { if (!session.offers('orders')) throw deps.isAway() ? new CloudError('offline') : new CloudError('not_yet') }
-  /** What each kind says, with what this computer finds out by itself. Anything that is missing or wrong is refused when it is written (`writeOrder`). */
+  /** What each kind says, with what this computer finds out by itself. */
   function saysOf(request: OrderRequest, project: Open): OrderSays {
-    const { kind, item, engine } = request, local = item as LocalName, own = { kind, item }
-    switch (kind) {
-      case 'spec.stop': return { ...own, seen: request.seen } as OrderSays
-      case 'spec.answer': return { ...own, seen: request.seen, change: request.change, accept: request.accept } as OrderSays
-      case 'spec.deliver': return { ...own, seen: request.seen, acceptFindings: request.acceptFindings ?? [] } as OrderSays
-      case 'mission.send': return { ...own, seen: request.seen, text: request.text } as OrderSays
-      case 'mission.card': return { ...own, seen: request.seen, card: request.card, answer: request.answer } as OrderSays
-      case 'spec.start': case 'chain.launch': {
-        const build = itemOf(local)!, holder = holderOf(project, local), waiting = new Set(host.toAccept(project.projectId, build).map(({ hash }) => hash))
-        const commands = commandHashes({ settings: read(project, 'settings'), specs: specsOf(project, build, read) }).filter(hash => !waiting.has(hash))
-        return without({ ...own, seen: seenNow(kind, project, local), ...(engine ? { engine: without(engine) } : {}), from: holder && holder !== request.to ? holder : undefined, commands: commands.slice(0, ORDER_LIMITS.commands) }) as OrderSays
-      }
-      case 'spec.discard': case 'chain.hold': return { ...own, seen: seenNow(kind, project, local) } as OrderSays
-      default: return own as OrderSays
-    }
+    const { kind, item, to } = request, local = item as LocalName, asked = { ...request, seen: seenNow(kind, project, local) ?? request.seen }, holder = holderOf(project, local)
+    if (!isLaunch(kind)) return sayingOf(asked, { to, holder })
+    const waiting = new Set(host.toAccept(project.projectId, itemOf(local)!).map(({ hash }) => hash)), specs = specsIn<Json>(local, name => read(project, name as LocalName))
+    return sayingOf(asked, { to, holder, commands: commandHashes({ settings: read(project, 'settings'), specs }).filter(hash => !waiting.has(hash)).slice(0, ORDER_LIMITS.commands) })
   }
   async function send(request: OrderRequest): Promise<OrderView> {
     needOrders()

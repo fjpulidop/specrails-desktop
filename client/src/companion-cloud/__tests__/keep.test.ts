@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { openKeep, type Cursor, type Identity, type SealedRecord } from '../keep'
+import { openKeep, type Cursor, type Identity, type KeptOrder, type SealedRecord } from '../keep'
 import { createIndexedDb } from './indexed-db'
 
 const PROFILE = 'work', ME = 'phone-1'
@@ -55,5 +55,57 @@ describe('what stays in the browser', () => {
     const { db, keep } = await keepOf()
     await keep.enter(identity('phone-2'))
     expect([db.rows('records'), db.rows('copies')]).toEqual([[], []])
+  })
+
+  it('is still there when the page learns to keep the orders too', async () => {
+    const db = createIndexedDb(), opening = db.factory.open('specrails-cloud', 1)
+    // As the page made it when it only read.
+    opening.onupgradeneeded = () => {
+      const { result } = opening
+      result.createObjectStore('own'); result.createObjectStore('attempts', { keyPath: 'state' }); result.createObjectStore('copies'); result.createObjectStore('records', { keyPath: ['profile', 'id'] })
+    }
+    await new Promise(resolve => { opening.onsuccess = resolve })
+    const writing = opening.result.transaction(['own', 'copies', 'records'], 'readwrite')
+    writing.objectStore('own').put(identity(), 'identity'); writing.objectStore('copies').put({ mark: 'm1', cursor: cursor(1) }, PROFILE); writing.objectStore('records').put({ profile: PROFILE, ...record('a') })
+    await new Promise(resolve => { writing.oncomplete = resolve })
+    const keep = await openKeep(db.factory)
+    expect([(await keep.identity())!.device, (await keep.copy(PROFILE))!.records.map(({ id }) => id), await keep.orders(ME)]).toEqual([ME, ['a'], []])
+    expect(await keep.addOrder(ME, order(1), () => true)).toBe(true)
+  })
+})
+
+const order = (seq: number, state: KeptOrder['state'] = 'done'): KeptOrder => ({ id: `order-${seq}`, to: 'studio', kind: 'spec.stop', profile: PROFILE, project: 'atlas', item: 'spec/1', seq, at: 1, expiresAt: 2, state, replies: 0, changedAt: 1 })
+describe('what was asked', () => {
+  it('has a number that no tab gives twice', async () => {
+    const { db, keep } = await keepOf(), other = await openKeep(db.factory), next = (last: number): number => last + 1
+    expect((await Promise.all([keep.number(ME, next), other.number(ME, next), keep.number(ME, next), other.number(ME, next)])).sort()).toEqual([1, 2, 3, 4])
+    expect(await keep.number('phone-2', next)).toBeUndefined()
+    await keep.enter(identity('phone-2'))
+    expect(await keep.number('phone-2', next)).toBe(1)
+  })
+  it('is only of who is signed in', async () => {
+    const { db, keep } = await keepOf()
+    await keep.addOrder(ME, order(1), () => true)
+    await keep.enter(identity('phone-2'))
+    expect(db.rows('orders')).toEqual([])
+    await keep.addOrder('phone-2', order(2), () => true)
+    expect(await keep.addOrder(ME, order(3), () => true)).toBe(false)
+    expect(await keep.changeOrder(ME, 'order-2', before => ({ ...before, state: 'failed' }))).toBeUndefined()
+    await keep.dropOrder(ME, 'order-2')
+    expect([await keep.orders(ME), (await keep.orders('phone-2')).map(({ id, state }) => [id, state])]).toEqual([[], [['order-2', 'done']]])
+    await keep.wipe('phone-2')
+    expect(db.rows('orders')).toEqual([])
+  })
+  it('goes when there are fifty after it, if nobody waits for it', async () => {
+    const { keep } = await keepOf()
+    for (let seq = 1; seq <= 53; seq++) await keep.addOrder(ME, order(seq, seq === 2 ? 'waiting' : 'done'), ({ state }) => state === 'done')
+    const kept = (await keep.orders(ME)).map(({ seq }) => seq)
+    expect([kept.length, kept[0], kept.slice(-2)]).toEqual([51, 53, [4, 2]])
+  })
+  it('is changed over what another tab left', async () => {
+    const { db, keep } = await keepOf(), other = await openKeep(db.factory), more = (before: KeptOrder): KeptOrder => ({ ...before, replies: before.replies + 1 })
+    await keep.addOrder(ME, order(1), () => true)
+    await Promise.all([keep.changeOrder(ME, 'order-1', more), other.changeOrder(ME, 'order-1', more), keep.changeOrder(ME, 'order-1', () => null), keep.changeOrder(ME, 'order-9', more)])
+    expect(await keep.orders(ME)).toEqual([{ ...order(1), replies: 2 }])
   })
 })

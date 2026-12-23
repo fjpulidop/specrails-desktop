@@ -1,6 +1,6 @@
 /** The door in a page of its own, with an account at the other side: what the tests of the whole do. */
 import { vi } from 'vitest'
-import type { Acts, Reply } from '../answers'
+import type { Reply } from '../answers'
 import { openDoor, type Door, type State } from '../door'
 import type { Around } from '../looks'
 import { createAccount, SERVER, type Account } from './account'
@@ -11,12 +11,16 @@ export const REDIRECT = 'https://companion.example/'
 export const later = (): Promise<void> => new Promise(resolve => setImmediate(resolve))
 
 export interface Phone { door: Door; states: State[]; frames: Array<Record<string, unknown>>; state: () => State; ask: (method: string, path: string, body?: unknown) => Promise<Reply>; tool: (tool: string, args: Record<string, unknown>) => Promise<Reply>; around: { hidden: boolean; heard: (what: 'used' | 'online') => void } }
+const opened: Door[] = []
+/** They go on looking by themselves until they are closed, in the middle of whatever comes after. */
+export const closeAll = (): void => { for (const door of opened.splice(0)) door.close() }
 /** Another one over the same `db` is another tab of the same browser. */
-export async function openPhone(account: Account, { db = createIndexedDb(), acts, now = () => NOW, language = 'en' }: { db?: ReturnType<typeof createIndexedDb>; acts?: Acts; now?: () => number; language?: string } = {}): Promise<Phone & { db: typeof db }> {
+export async function openPhone(account: Account, { db = createIndexedDb(), now = () => NOW, language = 'en' }: { db?: ReturnType<typeof createIndexedDb>; now?: () => number; language?: string } = {}): Promise<Phone & { db: typeof db }> {
   const states: State[] = [], frames: Array<Record<string, unknown>> = [], around = { hidden: false, heard: (_what: 'used' | 'online'): void => undefined }, page: Around = { isHidden: () => around.hidden, listen: heard => { around.heard = heard; return () => { around.heard = () => undefined } } }
   const door = await openDoor({
     server: SERVER, redirectUri: REDIRECT, device: { name: 'iPhone', platform: 'ios-web' }, language, onState: state => { states.push(JSON.parse(state) as State) }, onFrame: frame => { frames.push(JSON.parse(frame) as Record<string, unknown>) },
-  }, { factory: db.factory, fetch: account.fetch, around: page, now, ...(acts ? { acts } : {}) })
+  }, { factory: db.factory, fetch: account.fetch, around: page, now })
+  opened.push(door)
   let asked = 0
   const ask: Phone['ask'] = async (method, path, body) => {
     const id = `r${asked++}`

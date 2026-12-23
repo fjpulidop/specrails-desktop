@@ -5,15 +5,17 @@
  * computers and their keys, and nothing else is taken from it: the key a computer has the first time it is
  * seen is the one that counts, and the key of a profile is good only if a compared computer sealed it.
  */
-import { base64url, createLockedKeyPair, enteringLetters, keyId, lettersBetween, openProfileKeys, phoneCipher, type ProfileCipher } from '../../../server/modules/cloud-profiles/domain/encryption'
+import { base64url, createLockedKeyPair, enteringLetters, keyId, lettersBetween, openProfileKeys, phoneCipher, type OwnKeys, type Peer, type ProfileCipher } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { CloudRefusal } from '../../../server/modules/cloud-profiles/ports'
 import type { Cloud, Credentials, Listed, ListedProfile } from './cloud'
 import type { Identity, Keep } from './keep'
 
 /** How long the browser may take to come back from signing in. */
 const ATTEMPT_MS = 10 * 60_000
-/** The list of computers is asked for this often, or at once when something is of one that is not in it. */
+/** The list of computers is asked for this often (or after this much, if the clock was put back), or at once when something is of one that is not in it. */
 const COMPUTERS_MS = 60_000
+/** A page stays open for days: what the server knows how to do is asked again. */
+const SERVER_MS = 10 * 60_000
 
 export type SignInError = 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_phones' | 'failed' | 'signed_out'
 export interface Approver { id: string; name: string; letters: string; confirmed: boolean }
@@ -37,7 +39,9 @@ export interface SessionDeps {
 export function createSession({ keep, cloud, redirectUri, device, now = Date.now }: SessionDeps) {
   let own: Identity | undefined
   /** The server has said since this page opened that it is in. */
-  let asked = false
+  let askedAt = -Infinity
+  /** What the server knows how to do. Null: it has not said since this page opened. */
+  let features: readonly string[] | null = null
   let error: SignInError | undefined
   /** The computers of the account, as the server listed them the last time. */
   let computers: Listed[] = [], waitingFor: Array<{ id: string; name: string }> = [], computersAt = -Infinity
@@ -62,7 +66,7 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
 
   const known = (): KnownComputer[] => own?.entered ? computers.map(({ id, name, platform, seenAt }) => ({ id, name, platform, lastSeenAt: new Date(seenAt).toISOString(), compared: isCompared(id) })) : []
 
-  function forget(): void { own = undefined; asked = false; computers = []; waitingFor = []; computersAt = -Infinity; open.clear(); spelled.clear() }
+  function forget(): void { own = undefined; askedAt = -Infinity; features = null; computers = []; waitingFor = []; computersAt = -Infinity; open.clear(); spelled.clear() }
   async function change(changing: (identity: Identity) => Identity): Promise<void> {
     const after = await keep.change(own!.device, changing)
     if (after) own = after
@@ -132,22 +136,26 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
     /** Asks the server who it is, and which computers there are. False: it is not in. */
     async meetServer(): Promise<boolean> {
       if (!own) return false
-      if (!own.entered || !asked) {
+      if (!own.entered || Math.abs(now() - askedAt) >= SERVER_MS) {
         const me = await cloud.me(credentials())
         if (!own) return false
         const entered = me.device.state === 'approved'
-        asked = entered
-        if (own.entered !== entered) await change(identity => ({ ...identity, entered }))
+        askedAt = entered ? now() : -Infinity
+        features = me.features ?? []
+        const carries = own.carries || (me.features ?? []).includes('orders')
+        if (own.entered !== entered || !!own.carries !== carries) await change(identity => ({ ...identity, entered, ...(carries ? { carries: true as const } : {}) }))
         if (!own) return false
         // Of the ones that are gone, none lets it in.
         waitingFor = (me.approvers ?? []).filter(({ id }) => !own!.gone.includes(id))
         await meet((me.approvers ?? []).filter(({ id }) => !own!.gone.includes(id)), true)
       }
-      if (own?.entered && now() - computersAt >= COMPUTERS_MS) await meetComputers()
+      if (own?.entered && Math.abs(now() - computersAt) >= COMPUTERS_MS) await meetComputers()
       return isIn()
     },
     /** The server says that it is not in any more, or not yet. */
-    isOut(): void { asked = false },
+    isOut(): void { askedAt = -Infinity },
+    /** Somebody that was in the list is not in the account: it is asked for again. */
+    meetAgain(): void { computersAt = -Infinity },
     /** The server does not know it, or somebody removed it. */
     async signedOut(why?: SignInError): Promise<void> {
       const was = own?.device
@@ -155,6 +163,13 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
       error = why
       if (was) await keep.wipe(was)
     },
+
+    /** Whether an order can go: the server carries them now, or it did and says that it does not, or it never has. */
+    carries: (): 'now' | 'before' | 'never' => (features ? features.includes('orders') : own?.carries) ? 'now' : own?.carries ? 'before' : 'never',
+    /** This phone, to seal and to open what it asks a computer for. */
+    self: (): (OwnKeys & Peer & { accountId: string }) | null => own ? { id: own.device, publicKey: own.publicKey, privateKey: own.privateKey, accountId: own.account.id } : null,
+    /** A computer whose letters were compared here, with the key that it had then. */
+    peer: (id: string): Peer | null => isCompared(id) ? { id, publicKey: bytes(own!.seen[id]!) } : null,
 
     /** The profiles say that these were taken out of the account: the server may go on listing them. True: one of them was still believed. */
     async removed(ids: readonly string[]): Promise<boolean> {

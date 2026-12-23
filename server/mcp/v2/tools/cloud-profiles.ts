@@ -4,6 +4,7 @@ import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
 import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView, ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
+import { whyNotAsked } from '../../../modules/cloud-profiles/domain/asking'
 import type { SpecAsks } from '../../../modules/specs/domain/spec-progress'
 import type { ProjectRow } from '../../../desktop-db'
 import { canClone } from '../../../util/github-url'
@@ -23,7 +24,7 @@ import type { PreviewInput, V2ActionDef, V2CallContext } from '../core/registry'
 import { asRecord, clip, clipDeep, type Row } from '../core/text'
 import { neutralize, untrusted } from '../core/untrusted'
 import { optionsOf } from '../core/views'
-import { cloudOrders, orderWords, whyNotAsked } from './cloud-orders'
+import { cloudOrders, orderWords } from './cloud-orders'
 
 /**
  * `specrails_projects(profiles)`: everything Settings ▸ Profiles does, over `/api/cloud`

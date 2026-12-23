@@ -1,7 +1,7 @@
 /** A desk over some documents, as if a profile had just been read, and the answers over it. */
 import { documentName, parseDocumentName, type Json, type MissionDocument } from '../../../../server/modules/cloud-profiles/domain/contract'
 import { lastActivity } from '../../../../server/modules/cloud-profiles/runtime/mission-space'
-import { createAnswers, type Acts, type Reply } from '../answers'
+import { createAnswers, type Reply } from '../answers'
 import type { Held, ProfileCopy } from '../copy'
 import { bindDesk, createDesk } from '../desk/desk'
 import type { KnownComputer } from '../session'
@@ -21,10 +21,10 @@ export function copyOf(documents: Record<string, Json>, turns: Record<string, st
   })
   return { documents: () => held, turnOf: (id: string) => turns[id] ?? null, mission: async ({ name }: Held) => documents[name] ?? null } as unknown as ProfileCopy
 }
-export function deskOf(documents: Record<string, Json>, { turns = {}, computers = COMPUTERS, acts }: { turns?: Record<string, string>; computers?: KnownComputer[]; acts?: Acts } = {}) {
+export function deskOf(documents: Record<string, Json>, { turns = {}, computers = COMPUTERS }: { turns?: Record<string, string>; computers?: KnownComputer[] } = {}) {
   const desk = createDesk({ now: () => NOW })
   bindDesk(desk)
   desk.put([{ profile: PROFILE, copy: copyOf(documents, turns) }], new Set(), 'Ana', computers)
-  const answers = createAnswers({ desk, language: 'en', ...(acts ? { acts } : {}) })
+  const answers = createAnswers({ desk, language: 'en' })
   return { desk, answers, ask: (tool: string, args: Record<string, unknown>): Promise<Reply> => answers.call(`specrails_${tool}`, args) }
 }
