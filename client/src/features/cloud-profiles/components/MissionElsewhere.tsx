@@ -13,6 +13,7 @@ import { useHasLeft, useSeenPlace } from '../hooks/useLastSeen'
 import { cloudApi, CloudError } from '../lib/cloud-api'
 import { comesWords, elapsedWords, goneSince, missionPlaceWords, sinceWords, type MissionPlace } from '../lib/cloud-words'
 import type { ComesWithMission } from '../lib/types'
+import { GO_ON } from './BuiltElsewhere'
 
 /**
  * "On X", in a list of missions: only the icon, with the words for whoever points at it or listens. It does not say for how
@@ -40,7 +41,8 @@ export function MessageSentFrom({ computerId }: { computerId: string }) {
 }
 
 /**
- * In the place of the composer of a mission that another computer has: which one, and the way to go on with it here.
+ * The line of a mission that another computer has, at the foot of the box that takes the place of its composer
+ * (`MissionOrders`): which one, and the way to go on with it here. What else there is to say goes under the line.
  * It asks first when that takes it from somebody's hands: its agent was working there the last time that computer said
  * something, that computer is in use, or it is building a Spec in it, which comes too and is named. When it turns out
  * that more comes than was named, nothing of that is taken: it asks again, with all of it.
@@ -72,7 +74,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const that = (place.coming ? asked.from : place.name) || t('mission.that')
   // Not in the account any more: nobody stops there, and what it did not upload does not come.
   const left = useHasLeft()(place.computerId)
-  const said = missionPlaceWords(t, seen)
+  const said = missionPlaceWords(t, seen), time = since && elapsedWords(since, now)
   const note = place.coming ? [t('mission.comingNote'), draftKept && t('mission.draftKept')].filter(Boolean).join(' ') : [
     lost && t('mission.lost', { computer: that }),
     draftKept && t('mission.draftKept'),
@@ -108,23 +110,27 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
     if (done) onContinued()
   }
   return (
-    <div data-testid="mission-elsewhere-strip" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-border/30 bg-surface px-4 py-3 shadow-2">
-      <Laptop className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-[10rem] flex-1 space-y-0.5">
+    <>
+      {/* As wide as what it says: where that does not fit, what is beside it goes under it, and the name is whole. */}
+      <div data-testid="mission-elsewhere-strip" className="flex min-w-0 flex-auto items-center gap-1 text-caption text-muted-foreground">
         {/* What is listened to does not say the time: it would be read again every minute. */}
-        <p role="status" className="flex items-center gap-1.5 text-body text-foreground">
-          {since && <RunStateDot state="working" />}
-          <span aria-hidden data-testid="mission-elsewhere-words">{since ? missionPlaceWords(t, seen, elapsedWords(since, now)) : said}</span>
+        <p role="status" className="flex min-w-0 items-center gap-1.5 pl-1">
+          <span className="inline-flex w-3.5 shrink-0 justify-center" aria-hidden>{since ? <RunStateDot state="working" /> : <Laptop className="h-3.5 w-3.5" />}</span>
+          {/* The time says that it works; until there is one, the words do. */}
+          <span aria-hidden title={time ? missionPlaceWords(t, seen, time) : said} className="flex min-w-0" data-testid="mission-elsewhere-words">
+            <span className="truncate">{time ? missionPlaceWords(t, { ...seen, workingSince: undefined }) : said}</span>
+            {time && <span className="shrink-0 whitespace-pre">{` · ${time}`}</span>}
+          </span>
           <span className="sr-only">{said}</span>
         </p>
-        {note && <p className="text-caption text-muted-foreground" data-testid="mission-elsewhere-note">{note}</p>}
+        <Button ref={button} type="button" variant="ghost" size="sm" className={GO_ON} disabled={busy !== null} aria-busy={busy !== null || undefined} data-testid="continue-here"
+          onClick={() => { void goOn(false) }}>
+          {busy !== null && !asking && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}
+          {t('elsewhere.confirm')}
+        </Button>
       </div>
       {children}
-      <Button ref={button} type="button" variant="outline" size="sm" disabled={busy !== null} aria-busy={busy !== null || undefined} data-testid="continue-here"
-        onClick={() => { void goOn(false) }}>
-        {busy !== null && !asking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}
-        {t('elsewhere.confirm')}
-      </Button>
+      {note && <p className="order-last basis-full pl-1 text-caption text-muted-foreground" data-testid="mission-elsewhere-note">{note}</p>}
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
         description={[t(left ? 'mission.left' : 'mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
         confirmLabel={t('elsewhere.confirm')} onConfirm={() => goOn(true)}
@@ -137,6 +143,6 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
           <li>{t('mission.confirmFiles')}</li>
         </ul>
       </ConfirmDialog>
-    </div>
+    </>
   )
 }

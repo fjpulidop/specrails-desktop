@@ -21,17 +21,21 @@ export function CancelOrder({ order }: { order: OrderView }) {
   )
 }
 
-/** What was asked of another computer from here, where it was asked: each thing, what it waits for or how it ended, and why. */
-export function OrderStatus({ orders, className }: { orders: readonly OrderView[]; className?: string }) {
+/**
+ * What was asked of another computer from here, where it was asked: each thing, what it waits for or how it ended, and why.
+ * `within`: it is inside of what it is about, whose name is not said again; what was done can be seen right there, so that it was
+ * done is only said to who listens.
+ */
+export function OrderStatus({ orders, within = false, className }: { orders: readonly OrderView[]; within?: boolean; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   // Always there: what changes in it is read out.
   return (
-    <ul role="status" className={cn('w-full space-y-1 empty:hidden', className)} data-testid="order-status">
+    <ul role="status" className={within && orders.every(({ state }) => state === 'done') ? 'sr-only' : cn('w-full space-y-1 empty:hidden', className)} data-testid="order-status">
       {orders.map((order) => {
         const why = orderWhyWords(t, order)
         return (
-          <li key={order.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption" data-testid={`order-${order.id}`} data-state={order.state}>
-            <span className="min-w-[12rem] flex-1 break-words text-muted-foreground"><span className="text-foreground">{orderWords(t, order)}</span>{' · '}{orderStateWords(t, order)}{why && <>. {why}</>}</span>
+          <li key={order.id} className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-caption', within && order.state === 'done' && 'sr-only')} data-testid={`order-${order.id}`} data-state={order.state}>
+            <span className="min-w-[12rem] flex-1 break-words text-muted-foreground"><span className="text-foreground">{orderWords(t, within ? { ...order, title: '' } : order)}</span>{' · '}{orderStateWords(t, order)}{why && <>. {why}</>}</span>
             <CancelOrder order={order} />
           </li>
         )

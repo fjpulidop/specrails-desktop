@@ -1,4 +1,4 @@
-// The mark and the strip of a mission that another computer has. In the mission itself: mission-elsewhere.test.tsx of missions.
+// The mark and the line of a mission that another computer has. In the mission itself: mission-elsewhere.test.tsx of missions.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cloudView, fakeCloud } from '../../lib/__tests__/cloud-fixtures'
@@ -62,8 +62,11 @@ describe('the strip in the mission', () => {
     strip({ ...office, workingSince: ago(0.5) })
     expect(words()).toBe('Working on Office')
     await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60_000) })
-    expect(words()).toBe('Working on Office for 3 min')
-    expect(screen.getByRole('status')).toHaveTextContent('Working on Office')
+    expect(words()).toBe('On Office · 3 min')
+    expect(screen.getByTestId('mission-elsewhere-words')).toHaveAttribute('title', 'Working on Office for 3 min')
+    // A name of its own would be read again with every minute.
+    expect(screen.getByRole('status')).toHaveAccessibleName('')
+    expect(screen.getByRole('status').querySelector('[data-run-state="working"]')).not.toBeNull()
     expect(screen.getByRole('status').querySelector('.sr-only')).toHaveTextContent(/^Working on Office$/)
   })
 

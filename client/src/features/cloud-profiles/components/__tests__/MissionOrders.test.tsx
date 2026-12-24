@@ -1,11 +1,11 @@
-// What is asked from here in a mission that another computer has. The strip above it: MissionElsewhere.test.tsx.
+// What is asked from here in a mission that another computer has. The line at its foot: MissionElsewhere.test.tsx.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { askableView, fakeCloud, fakeOrders, orderView } from '../../lib/__tests__/cloud-fixtures'
 import { cloudStore } from '../../lib/cloud-store'
 import type { MissionPlace } from '../../lib/cloud-words'
 import type { CloudView } from '../../lib/types'
-import { MessageSentFrom } from '../MissionElsewhere'
+import { MessageSentFrom, MissionElsewhereStrip } from '../MissionElsewhere'
 import { MissionOrders } from '../MissionOrders'
 
 const notifyError = vi.hoisted(() => vi.fn())
@@ -23,12 +23,29 @@ const enter = (over: object = {}) => fireEvent.keyDown(text(), { key: 'Enter', .
 afterEach(() => { cleanup(); cloudStore.reset(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 describe('a mission that another computer has', () => {
-  it('is asked nothing with a cloud that does not carry orders, nor in a project that is in no profile', () => {
-    for (const [view, over] of [[askableView({ orders: { ready: false, from: [], sent: [] } }), {}], [askableView(), { projectId: 'p2' }], [askableView(), { place: { computerId: '', name: 'Office' } }]] as const) {
-      const { container } = mission(view, over)
-      expect(container.querySelector('[data-testid]')).toBeNull()
+  it('is only its line where there is nothing to ask: no cloud that carries orders, no project in a profile, on its way here', () => {
+    const nothing = [[askableView({ orders: { ready: false, from: [], sent: [] } }), {}], [askableView(), { projectId: 'p2' }], [askableView(), { projectId: null }], [askableView(), { place: { computerId: '', name: 'Office' } }], [askableView(), { place: { ...office, coming: true } }]] as const
+    for (const [view, over] of nothing) {
+      mission(view, { ...over, children: <p>Its line</p> })
+      expect(screen.getByTestId('mission-orders')).toHaveTextContent(/^Its line$/)
+      expect(screen.getByTestId('mission-orders').querySelector('textarea, button, [role]')).toBeNull()
       cleanup()
     }
+  })
+  it('keeps the question of its line open when that computer stops taking orders under it, and what was being written', async () => {
+    const { orders, props, rerender } = mission()
+    const line = <MissionElsewhereStrip missionId="m1" place={office} onContinued={vi.fn()} onRefused={vi.fn()} />
+    rerender(<MissionOrders {...props}>{line}</MissionOrders>)
+    write('Go on.')
+    fireEvent.click(screen.getByTestId('continue-here'))
+    const dialog = await screen.findByTestId('continue-here-dialog')
+    act(() => orders.show(askableView({}, { there: { app: '5', accepts: false, projects: ['shop'] } })))
+    expect(screen.queryByTestId('mission-order-text')).toBeNull()
+    expect(screen.getByTestId('mission-orders-why')).toBeInTheDocument()
+    expect(screen.getByTestId('continue-here-dialog')).toBe(dialog)
+    act(() => orders.show(askableView()))
+    expect(text()).toHaveValue('Go on.')
+    write('')
   })
   it('says how to allow it while that computer does not', () => {
     mission(askableView({}, { there: { app: '5', accepts: false, projects: ['shop'] } }))
@@ -49,9 +66,15 @@ describe('a mission that another computer has', () => {
     enter()
     await waitFor(() => expect(text()).toHaveValue(''))
     expect(orders.sent).toEqual([{ to: 'office', projectId: 'p1', item: 'mission/m1', kind: 'mission.send', seen: 'm9', text: 'Go on.\nWith both.' }])
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Office, until')
+    // Its name is not said inside of itself.
+    expect(screen.getByRole('status')).toHaveTextContent(/^Write in the mission · Waiting for Office, until/)
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only')
+    // Over the text: what is pressed twice is not its Cancel.
+    expect(screen.getByRole('status').compareDocumentPosition(text()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Done, it is seen in the mission, and only said to who listens.
     act(() => orders.settle({ state: 'done' }))
     expect(screen.getByRole('status')).toHaveTextContent('Done')
+    expect(screen.getByRole('status')).toHaveClass('sr-only')
   })
   it('keeps what was written when it is refused, and when the person goes to another mission and back', async () => {
     const { orders, props } = mission()
@@ -101,6 +124,45 @@ describe('a mission that another computer has', () => {
     await act(async () => undefined)
     expect(text()).toHaveValue('')
   })
+  it('gives it back once that computer takes orders again, when it had stopped before doing it', async () => {
+    const { orders } = mission(), office = (accepts: boolean) => ({ computers: askableView({}, { there: { app: '5', accepts, projects: ['shop'] } }).computers })
+    write('Go on.')
+    await waitFor(() => expect(screen.getByTestId('mission-order-send')).toBeEnabled())
+    enter()
+    await waitFor(() => expect(text()).toHaveValue(''))
+    act(() => orders.show(office(false)))
+    act(() => orders.settle({ state: 'refused', code: 'not_accepted' }))
+    await act(async () => undefined)
+    act(() => orders.show(office(true)))
+    await waitFor(() => expect(text()).toHaveValue('Go on.'))
+    write('')
+  })
+  it('loses neither of two messages when one comes back while the other is being sent, nor what is there after going to another mission', async () => {
+    const { orders, props } = mission()
+    write('The first one.')
+    await waitFor(() => expect(screen.getByTestId('mission-order-send')).toBeEnabled())
+    enter()
+    await waitFor(() => expect(text()).toHaveValue(''))
+    const others = globalThis.fetch
+    let answer!: () => void
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === 'POST') await new Promise<void>((resolve) => { answer = resolve }); return others(url, init) }))
+    write('The second one.')
+    enter()
+    await waitFor(() => expect(text()).toHaveAttribute('readonly'))
+    act(() => orders.settle({ state: 'refused', code: 'too_many' }))
+    await act(async () => undefined)
+    expect(text()).toHaveValue('The second one.')
+    // Another box for the same mission: it is still being sent.
+    cleanup()
+    render(<MissionOrders {...props} />)
+    expect(text()).toHaveAttribute('readonly')
+    await act(async () => { answer() })
+    await waitFor(() => expect(text()).toHaveValue('The first one.'))
+    expect(text()).not.toHaveAttribute('readonly')
+    expect(orders.sent.map(({ text: said }) => said)).toEqual(['The first one.', 'The second one.'])
+    act(() => orders.settle({ state: 'done' }))
+    write('')
+  })
   it('does not cut a text that is too long: it says so and does not send it', async () => {
     const { orders } = mission()
     write('a'.repeat(20_001))
@@ -123,6 +185,16 @@ describe('a mission that another computer has', () => {
     act(() => orders.settle({ state: 'refused', code: 'changed' }))
     fireEvent.click(screen.getByRole('button', { name: 'None of these' }))
     await waitFor(() => expect(orders.sent[1]).toMatchObject({ card: 'm9:workspace-plan:0', answer: 'dismiss', seen: 'S2' }))
+  })
+  it('leaves in sight why something was not done, beside what was', () => {
+    const { orders } = mission()
+    act(() => orders.show({ orders: { ready: true, from: [], sent: [orderView({ id: 'o2', kind: 'mission.send', item: 'mission/m1' }), orderView({ id: 'o1', kind: 'mission.stop', item: 'mission/m1', state: 'done' })] } }))
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only')
+    expect([screen.getByTestId('order-o1'), screen.getByTestId('order-o2')].map((one) => one.classList.contains('sr-only'))).toEqual([true, false])
+    act(() => orders.settle({ state: 'refused', code: 'changed' }, 'o2'))
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only')
+    expect(screen.getByTestId('order-o2')).not.toHaveClass('sr-only')
+    expect(screen.getByTestId('order-o2')).toHaveTextContent('Not done. It was no longer as you had seen it.')
   })
   it('interrupts its agent only while it is known to be working', async () => {
     const { orders, props, rerender } = mission()

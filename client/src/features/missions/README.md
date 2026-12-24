@@ -100,9 +100,11 @@ is read, renamed, archived, marked as favourite, deleted and forked.
 - **One seam for a mission that changes hands**: `setMissionPlace(id, elsewhere | null)`, after
   "Continue here" and after any write refused with `409 mission-elsewhere`
   ([`mission-elsewhere.ts`](lib/mission-elsewhere.ts)). The refusal is not told as a failure: the
-  strip that takes the place of the composer says who has it. A message that was refused goes back to
-  the draft, also when the same change of hands emptied the queue.
-- **What can be asked from here** is under that strip, when that computer accepts it: a message for its agent, the answers to its questions and to
+  box that takes the place of the composer says who has it. A message that was refused goes back to
+  the draft, also when the same change of hands emptied the queue. What was being written there for its agent goes on in
+  the composer once the mission is here (`useWrittenHere`), when the composer shows its draft and this window has the mission:
+  otherwise it would be written over, and it waits.
+- **What can be asked from here** is asked in that box, when that computer accepts it: a message for its agent, the answers to its questions and to
   interrupt it ([`MissionOrders`](../cloud-profiles/components/MissionOrders.tsx)). It is not written in the transcript here: it comes back
   with the rest. Where it is done, the message says where it was written (`by_order`).
 - **Nothing of it runs or waits here**: it has the mark of its computer in the lists instead of the
@@ -219,7 +221,7 @@ tests (`mobile-tests` row) renders as
 Chords live in [`composer-keys.ts`](lib/composer-keys.ts): Enter sends, ⇧↵ adds
 a line, ⌘↵ sends with a menu open, Esc interrupts with a short Undo
 (`INTERRUPT_GRACE_MS`; a second Esc stops at once), ↑ at the start edits the
-last queued message, ⌘K focuses the pane's composer (`focusShortcut`).
+last queued message, ⌘K focuses the pane's composer (`focusShortcut`), or the field that writes to the computer that has the mission.
 
 Slash commands ([`slash-commands.ts`](lib/slash-commands.ts)) run an existing
 capability instead of becoming a message; each has an MCP v2 twin:

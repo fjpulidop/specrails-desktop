@@ -199,7 +199,7 @@ describe('a Spec another computer builds', () => {
 
     act(() => cloudStore.apply(cloudView({ builds: [gone], left: ['office'] })))
     const note = screen.getByTestId('built-elsewhere-note'), tasks = screen.getByTestId('spec-person-tasks')
-    expect(note).toHaveTextContent('Office was building this Spec and is no longer one of your computers. You can read it here; to change it, continue on this computer.')
+    expect(note).toHaveTextContent(/^Office was building this Spec and is no longer one of your computers\.Continue here…$/)
     expect(screen.getByTestId('built-elsewhere')).toHaveAttribute('title', 'Was being built on Office')
     expect(tasks).toHaveTextContent('The agent asks to change C1')
     expect(tasks).toHaveTextContent('There is no such button')

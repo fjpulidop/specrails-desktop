@@ -83,6 +83,7 @@ import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
 import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
 import { MissionOrders } from '../../cloud-profiles/components/MissionOrders'
+import { useWrittenHere } from '../../cloud-profiles/hooks/useWrittenThere'
 import { elsewhereOf } from '../lib/mission-elsewhere'
 import { backgroundProcessKey } from '../../background/lib/background-processes-api'
 import { useAvailableProviders } from '../../providers/hooks/useAvailableProviders'
@@ -412,22 +413,26 @@ export function AgentComposer({
   // own meaning, so ⌘K twice still opens the command palette.
   const paneId = useMissionPaneId()
   const split = useMissionSplitViews()
+  const isElsewhere = Boolean(active?.elsewhere)
   const ownsFocusChord = focusShortcut && (paneId === null || paneId === (split.focusedId ?? PRIMARY_PANE))
   useEffect(() => {
-    if (!ownsFocusChord || blocked) return
+    if (!ownsFocusChord || (blocked && !isElsewhere)) return
     const onKey = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || !isFocusComposerChord(event) || keepsOwnCommandK(event.target)) return
       const root = rootRef.current
       // A pane hidden behind a maximized one, or a stacked tab, is inert.
       if (!root || root.closest('[inert], [hidden]')) return
       if (document.activeElement && root.contains(document.activeElement)) return
+      // Of a mission that another computer has, the field that writes to that one; without it the key is not ours.
+      const field = isElsewhere ? root.querySelector('textarea') : editorRef.current
+      if (isElsewhere && !field) return
       event.preventDefault()
       event.stopPropagation()
-      editorRef.current?.focus()
+      field?.focus()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [ownsFocusChord, blocked])
+  }, [ownsFocusChord, blocked, isElsewhere])
   // The composer survives conversation switches (no key/remount): pending chips
   // are keyed to the conversation they were uploaded to (foreign ids silently
   // no-op server-side) and a stale histIndex could index past the new history.
@@ -552,8 +557,13 @@ export function AgentComposer({
   useEffect(() => {
     if (elsewhere || !focusWhenHere.current) return
     focusWhenHere.current = false
-    focusEditorAt(input.length)
+    // After what has just come with it, which this render did not have.
+    focusEditorAt((composerDrafts.get(draftKey) ?? '').length)
   }, [elsewhere]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What was being written for its agent there goes on here, after what this composer had (its references keep their place).
+  // It waits while another window has the mission, and while what is shown is not the draft: it would be written over.
+  const takesDraft = !!active && !elsewhere && missionWindows.isEditable(active.id) && !inHistory && !inQueueEdit && !submitting
+  useWrittenHere(takesDraft ? active.id : null, (text) => writeComposerDraft(active!.id, [composerDrafts.get(active!.id), text].filter(Boolean).join('\n\n'), composerReferenceDrafts.get(active!.id) ?? []))
   const openPaletteMode = (mode: AgentPaletteMode): void => {
     if (inQueueEdit) return
     const trigger = triggerForMode(mode)
@@ -989,12 +999,15 @@ export function AgentComposer({
   if (active?.archivedAt) return <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t('archive.readOnly')}</p>
   if (active && elsewhere) return (
     <div ref={rootRef} className="@container shrink-0">
-      <MissionElsewhereStrip missionId={active.id} place={elsewhere} lost={lost} draftKept={hasDraft || attached.length > 0}
-        onContinued={() => { focusWhenHere.current = true; setMissionPlace?.(active.id, null) }}
-        onRefused={(name) => setMissionPlace?.(active.id, { computerId: '', name: name || elsewhere.name })}>
-        <MissionPlanPill messages={messages} />
-      </MissionElsewhereStrip>
-      {!elsewhere.coming && active.pinned_project_id && <MissionOrders key={active.id} missionId={active.id} projectId={active.pinned_project_id} place={elsewhere} lastSaid={messages[messages.length - 1]?.id} />}
+      <MissionOrders key={active.id} missionId={active.id} projectId={active.pinned_project_id} place={elsewhere} lastSaid={messages[messages.length - 1]?.id}>
+        <MissionElsewhereStrip missionId={active.id} place={elsewhere} lost={lost} draftKept={hasDraft || attached.length > 0}
+          onContinued={() => { focusWhenHere.current = true; setMissionPlace?.(active.id, null) }}
+          onRefused={(name) => setMissionPlace?.(active.id, { computerId: '', name: name || elsewhere.name })}>
+          <MissionPlanPill messages={messages} />
+        </MissionElsewhereStrip>
+      </MissionOrders>
+      {/* Split view: the row of the git bar, so that it lines up with the composers beside it. */}
+      <div aria-hidden className="mt-1.5 hidden h-[22px] [[data-mission-split-layout]_&]:block" />
     </div>
   )
 

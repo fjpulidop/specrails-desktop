@@ -10,6 +10,9 @@ import { useHasLeft, useLastSeen } from '../hooks/useLastSeen'
 import { wholeChainWords } from '../lib/cloud-words'
 import type { Buildable, BuildView, ComesWithMission } from '../lib/types'
 
+/** How "Continue here" looks at the end of the line that says where something is: words that can be pressed, and no frame. */
+export const GO_ON = 'shrink-0 px-1.5 text-caption text-foreground'
+
 /**
  * "Being built on X", at a glance: a card, the head of a Spec, a chain. `narrow`: the classes that leave only the icon where the
  * words do not fit. `step`: with how far it is in its plan ("3/7"), where nothing else says it. `short`: only where ("On X"),
@@ -35,7 +38,7 @@ export function BuiltElsewhereMark({ build, step = false, short = false, atRest 
 }
 
 /**
- * In place of what starts, edits or delivers a Spec or a chain that another computer builds:
+ * In place of what starts, edits or delivers a Spec or a chain that another computer builds, in one line:
  * why it is not here, and the way to go on with it on this computer. What is asked for is what the question
  * says: when the Spec turns out to come with its chain, nothing is taken and it asks again, for the whole chain.
  * Of a computer that is not in the account any more it says so: there is nowhere to go, nobody who stops, and what it did not
@@ -67,12 +70,13 @@ export function BuiltElsewhereNote({ build, atRest, onTaken, className }: { buil
     if (taken) onTaken?.()
   }
   return (
-    <div className={cn('flex flex-wrap items-center justify-end gap-2', className)} data-testid="built-elsewhere-note">
-      <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">
+    <div className={cn('flex min-w-0 items-center gap-1 text-caption text-muted-foreground', className)} data-testid="built-elsewhere-note">
+      <Laptop className="mr-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <p className="min-w-0">
         {t(atRest && !left && 'spec' in item ? `elsewhere.noteSpec${atRest === 'stopped' ? 'Stopped' : 'Delivered'}` as const : `elsewhere.note${kindOf(item)}`, { computer: computer.name, chain: 'chain' in item ? item.chain : '' })}
         {seen && ` ${t('elsewhere.lastSeen', { when: seen })}`}
       </p>
-      <Button type="button" variant="outline" size="sm" onClick={() => { setAsked({ item }); setAsking(true) }} data-testid="take-over">{t('elsewhere.takeOver')}</Button>
+      <Button type="button" variant="ghost" size="sm" className={GO_ON} onClick={() => { setAsked({ item }); setAsking(true) }} data-testid="take-over">{t('elsewhere.takeOver')}</Button>
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} title={t('elsewhere.confirmTitle')} description={t(`elsewhere.confirm${kindOf(asked.item)}`, { computer: asked.from || computer.name })}
         confirmLabel={t('elsewhere.confirm')} onConfirm={take} testId="take-over-dialog" confirmTestId="take-over-confirm">
         {asked.comes && <p role="alert" className="text-foreground" data-testid="take-over-whole">{wholeChainWords(t, asked.comes)}</p>}

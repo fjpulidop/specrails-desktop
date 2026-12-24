@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1594 source/build files. Nearby tests are linked where names
+Includes 1595 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -357,6 +357,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useOrders.ts](../../client/src/features/cloud-profiles/hooks/useOrders.ts)
 - [useShownProjects.ts](../../client/src/features/cloud-profiles/hooks/useShownProjects.ts)
 - [useSignIn.ts](../../client/src/features/cloud-profiles/hooks/useSignIn.ts)
+- [useWrittenThere.ts](../../client/src/features/cloud-profiles/hooks/useWrittenThere.ts)
 
 ## client/src/features/cloud-profiles/lib
 

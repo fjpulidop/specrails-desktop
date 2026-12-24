@@ -19,6 +19,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useLastSeen.ts](hooks/useLastSeen.ts)
 - [hooks/useOrders.ts](hooks/useOrders.ts)
 - [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
+- [hooks/useWrittenThere.ts](hooks/useWrittenThere.ts)
 - [lib/cloud-api.ts](lib/cloud-api.ts)
 - [lib/cloud-words.ts](lib/cloud-words.ts)
 - [lib/order-words.ts](lib/order-words.ts)
@@ -58,6 +59,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `hooks/useLastSeen.ts` | Since when the computer that builds something has not been seen, once that is worth telling (`''`: it is not there, and nobody knows since when); where a mission is, without what cannot be known (`useSeenPlace`). |
 | `hooks/useOrders.ts` | `useAskable`: the other computer, if something can be asked of it about a project. `useOrders`: ask it about one thing, and what was asked of it. |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
+| `hooks/useWrittenThere.ts` | What is being written for the agent of a mission that another computer has, and what was sent and not done: it goes on in the composer once the mission is here (`useWrittenHere`). While it is being sent nobody adds to it nor takes it, so that it is in one place only. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern, and the questions that outlive the card that asked them. |
@@ -72,9 +74,9 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
 | `components/OpenProfileDialog.tsx` | Where the copies go and what will be done; then how each project goes. |
 | `components/MissingHere.tsx` | What this computer lacks for the projects of a profile, with the way to solve each thing. |
-| `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
-| `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the strip that takes the place of its composer, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
-| `components/MissionOrders.tsx` | Under that strip: a message for its agent there, its questions, and to interrupt it. A message that was not done there goes back to the field while the window is open. |
+| `components/BuiltElsewhere.tsx` | The mark and the one line of what another computer builds, with "Continue here…". |
+| `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the line at the foot of its box, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
+| `components/MissionOrders.tsx` | The box that takes the place of the composer of that mission: a message for its agent there, its questions, to interrupt it, and that line. A message that was not done there goes back to the field, or to the composer when the mission is here by then, while the window is open. |
 
 ## Rules
 
@@ -121,12 +123,19 @@ such route) nothing of it exists here: no menu, no section, and no request after
   to be more (`more_comes`), nothing of it has been taken and the question is there again with all of it, also for a mission
   that was on its way here. It says that its agent is interrupted only
   while that computer is seen; otherwise, when it was last seen. A computer that is not in the account any more is
-  not asked about, unless its agent was working or something comes along; the strip says that it is not there any more
+  not asked about, unless its agent was working or something comes along; its line says that it is not there any more
   and that what it had not uploaded will not be here, in place of what it stops doing. It ends with the
   mission here and the composer focused, or with a refusal in words and nothing changed; after a no or a refusal the
   focus is on the button again.
 - For how long another computer has been working is said only in the mission. In a list it would
   draw every row again each minute.
+- **A mission that another computer has looks like any other**: one box in the place of the composer, as tall as it (taller only
+  where its line does not fit beside the buttons: the name of the computer is not cut for them). What takes
+  room is there only when there is something to say: the questions of its agent and what was sent, over the text, so that
+  neither the text nor the button that was just pressed moves. What was done is seen in the mission, and only said to who
+  listens (`OrderStatus`, `within`). When nothing can be asked the box is only its line, with the reason if the person can do
+  something about it. It is one tree in every case: a question of "Continue here" stays open when that computer stops
+  taking orders under it.
 - How it goes there is said where it is built here: its standing, its step, its time (which goes on by itself from
   `workingSince`), its spend. Lists and panels read it from the routes of the Spec, which already answer for the
   computer that has it; `BuildView.progress` is for the marks and for knowing that it says something (an older app
@@ -138,7 +147,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - **Of a computer that is not in the account any more** it waits here. One source says so in the window: `CloudView.left`, read
   by `useHasLeft` (`useComputersLeft` for who only wants to know that it changed, as the inbox); one that is asleep, that was
   never seen or that nobody can name has not left. The inbox lists what it had, half built included, the lists mark it, and
-  the strip of its mission asks for a decision. Its panel shows what was asked (a stop, an amendment) without its buttons,
+  the line of its mission asks for a decision. Its panel shows what was asked (a stop, an amendment) without its buttons,
   and never a delivery, whose work is only there; `BuiltElsewhereNote`, the marks and the questions of "Continue here" have
   words of their own (`…Left`, `mission.left`, `mission.comes…`): there is nowhere to go and nobody who stops.
 - What is open follows what arrives from another computer, except what the person has touched,
