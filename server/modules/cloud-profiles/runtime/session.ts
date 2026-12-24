@@ -457,8 +457,8 @@ export function createCloudSession(deps: SessionDeps) {
     return { approver, newcomer, kind, name: `${approver} ${newcomer} ${kind}` }
   }
   const lettersWith = (id: string): string | undefined => keyOf(id) && letters.get(pairWith(id).name)
-  /** Of one that is in already and whose letters were not compared here: another computer let it in, or the recovery code did. */
-  const comparable = ({ id, state: listed }: Listed): boolean => { const own = signedIn(); return listed === 'approved' && id !== own.device.id && !own.compared.includes(id) && !own.computers[id]?.removed }
+  /** Of one that is in already: another computer let it in, or the recovery code did. Also when they were compared here, because on the other one they may have to be compared once more. */
+  const comparable = ({ id, state: listed }: Listed): boolean => { const own = signedIn(); return listed === 'approved' && id !== own.device.id && !own.computers[id]?.removed }
   const betweenName = (id: string): string => `between ${keyOf(id)} ${kindOf(id)}`
   async function spellLetters(): Promise<void> {
     const waiting = state() === 'waiting', own = signedIn()
@@ -613,7 +613,7 @@ export function createCloudSession(deps: SessionDeps) {
         const compare = session === 'in' && comparable(device) ? letters.get(betweenName(id)) : undefined
         return [{
           id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(kindOf(id) === 'phone' && { phone: true as const }), ...(read && { letters: read }),
-          ...(id !== own.device.id && (own.compared.includes(id) ? { compared: true as const } : compare && { compare })),
+          ...(id !== own.device.id && own.compared.includes(id) && { compared: true as const }), ...(compare && { compare }),
         }]
       }),
       left: removedIn(own),

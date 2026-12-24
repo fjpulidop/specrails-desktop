@@ -501,14 +501,15 @@ async function signBackIn(world: World, computer: Computer): Promise<void> {
   await computer.cloud.confirmApprover(approver.id, letters); await other.cloud.approve(id, letters); await computer.cloud.sync()
 }
 
-/** The person reads on one what the other shows, and on the other what the one shows. */
+/** The person reads on one what the other shows, and on the other what the one shows: with letters on only one of the screens there is nothing to compare. */
 async function compare(computer: Computer, other: Computer): Promise<boolean> {
   await computer.cloud.sync(); await other.cloud.sync()
   const seen = (on: Computer, who: Computer) => on.cloud.view().computers.find(({ id }) => id === who.identity.read()?.device.id)?.compare
   const [here, there] = [seen(computer, other), seen(other, computer)]
-  if (here) await computer.cloud.compare(other.identity.read()!.device.id, here)
-  if (there) await other.cloud.compare(computer.identity.read()!.device.id, there)
-  return !!(here || there)
+  if (!here || here !== there) return false
+  await computer.cloud.compare(other.identity.read()!.device.id, here)
+  await other.cloud.compare(computer.identity.read()!.device.id, there)
+  return true
 }
 
 // ── What one is asked from another ─────────────────────────────────────────────────────────

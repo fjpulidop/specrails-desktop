@@ -272,7 +272,7 @@ export interface ComputerView { id: string; name: string; platform: string; stat
   phone?: true
   /** The letters to compare, for one that waits to be let in. */
   letters?: string
-  /** The person compared its letters on this computer. Of one that is in without it, `compare` has the ones to read on both. */
+  /** The person compared its letters on this computer. `compare`: the ones to read on both, of any other one that is in: it may be the other computer that asks for them. */
   compared?: true
   compare?: string
   /** What it says of itself, only to be shown: its version, whether it accepts orders from this one, and the projects (their ids in the cloud) it has open. Absent: it says nothing, as one with an older version. */

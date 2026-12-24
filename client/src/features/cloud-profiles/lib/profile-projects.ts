@@ -50,7 +50,7 @@ export function specBuiltElsewhere(cloud: Builds, projectId: string | null, spec
 /** Clashes to settle in the projects of a profile, or of the ones in none (`local`). */
 export const conflictsOfProfile = (cloud: CloudView, profileId: string): number => cloud.conflicts.filter(({ projectId }) => projectId !== null && profileOfProject(cloud.projects, projectId) === profileId).length
 /** Computers that are in and whose letters were not compared here: keys do not pass between them and this one. */
-export const comparableComputers = (cloud: CloudView): ComputerView[] => cloud.computers.filter(({ compare, phone }) => compare && !phone)
+export const comparableComputers = (cloud: CloudView): ComputerView[] => cloud.computers.filter(({ compare, compared, phone }) => compare && !compared && !phone)
 /** Other computers, and phones, that wait for the person to let them in from here. */
 export const waitingComputers = (cloud: CloudView): ComputerView[] => cloud.session === 'in' ? cloud.computers.filter((computer) => computer.state === 'pending' && !computer.here) : []
 /** Something only the person can solve. */

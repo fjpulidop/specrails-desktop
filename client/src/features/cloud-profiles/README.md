@@ -165,7 +165,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - `CloudView.keys` missing means a cloud that cannot change them: then removing says that they stay the same, and nothing here offers to change them.
 - The recovery code may go with whoever is removed. That is not guessed: when there was one before and there is none after, the new one is made and shown.
 - Who comes in with the recovery code is offered the letters of every other computer, one after another, until they say not now. Whoever is let in by letters is not: those were compared.
-- "Compare letters…" is offered where it solves something: the menu of the computer, the one that gets nothing, and the profile that waits for keys.
+- "Compare letters…" is offered where it solves something: the one that gets nothing, and the profile that waits for keys. In the menu of a computer it always is, also when they were compared here, because the other one may ask for them once more.
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.
 

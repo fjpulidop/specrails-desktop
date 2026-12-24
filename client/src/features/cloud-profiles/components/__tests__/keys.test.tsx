@@ -14,7 +14,7 @@ vi.mock('sonner', () => ({ toast: { info } }))
 import { ProfilesSection } from '../ProfilesSection'
 
 const computer = (id: string, name: string, over: Partial<ComputerView> = {}): ComputerView => ({ id, name, platform: 'linux', state: 'approved', here: false, lastSeenAt: '2026-12-22T09:00:00Z', ...over })
-const HERE = computer('here', 'This Mac', { here: true }), OFFICE = computer('office', 'Office', { compared: true }), TOWER = computer('tower', 'Tower', { compare: 'KQXM-ABCD' })
+const HERE = computer('here', 'This Mac', { here: true }), OFFICE = computer('office', 'Office', { compared: true, compare: 'ZWVT-1234' }), TOWER = computer('tower', 'Tower', { compare: 'KQXM-ABCD' })
 const NO_KEYS = { kept: [], without: [], stops: [] }
 /** `then`: how the view is after each thing that is asked. */
 function section(view: Partial<CloudView>, then: Record<string, Partial<CloudView> | { status: number; error: string; detail?: string }> = {}) {
@@ -239,7 +239,7 @@ describe('a profile that waits', () => {
   const waiting = (code: 'waiting_key' | 'waiting_seal' | 'no_key', name: string | null = 'Work') => [profile('work', name, { state: 'attention', problem: { code } })]
 
   it('for its keys: the letters are compared with one that has them, or the keys change from the ones here', async () => {
-    const server = section({ computers: [HERE, OFFICE, TOWER], keys: NO_KEYS, profiles: waiting('waiting_key') }, { 'POST /computers/tower/compare': { computers: [HERE, OFFICE, { ...TOWER, compare: undefined, compared: true }] }, 'POST /profiles/work/keys': { profiles: [profile('work', 'Work')] } })
+    const server = section({ computers: [HERE, OFFICE, TOWER], keys: NO_KEYS, profiles: waiting('waiting_key') }, { 'POST /computers/tower/compare': { computers: [HERE, OFFICE, { ...TOWER, compared: true }] }, 'POST /profiles/work/keys': { profiles: [profile('work', 'Work')] } })
     expect(screen.getByTestId('profile-problem-work')).toHaveTextContent('until you compare them, or change the keys from here.')
     expect(screen.queryByTestId('profile-compare-office')).toBeNull()
     click('profile-compare-tower')
@@ -289,7 +289,7 @@ describe('comparing letters', () => {
   const enter = async () => { fireEvent.change(screen.getByTestId('recovery-use-code'), { target: { value: 'ABCD' } }); click('recovery-use'); return screen.findByTestId('compare-letters') }
 
   it('is offered with each of the others right after entering with the recovery code', async () => {
-    const compared = (id: string, ...others: ComputerView[]) => ({ computers: [HERE, computer(id, id, { compared: true }), ...others] })
+    const compared = (id: string, ...others: ComputerView[]) => ({ computers: [HERE, computer(id, id, { compared: true, compare: 'KQXM-ABCD' }), ...others] })
     const server = section(enters, { 'POST /recovery/use': { session: 'in', computers: [HERE, TOWER, LOFT, computer('p', 'Phone', { phone: true, compare: 'QQQQ' })] }, 'POST /computers/tower/compare': compared('tower', LOFT), 'POST /computers/loft/compare': compared('loft') })
     expect(await enter()).toHaveTextContent('Compare the letters with Tower')
     click('compare-letters-same')
@@ -308,6 +308,13 @@ describe('comparing letters', () => {
     expect(screen.queryByTestId('compare-letters')).toBeNull()
     await more('tower', 'compare')
     expect(await screen.findByTestId('compare-letters')).toHaveTextContent('KQXM-ABCD')
+  })
+
+  it('shows them also where they were compared already, for the other computer that asks for them', async () => {
+    section({ computers: [HERE, OFFICE] })
+    expect(screen.getByTestId('computer-office')).toHaveTextContent('Letters compared on this computer')
+    await more('office', 'compare')
+    expect(await screen.findByTestId('compare-letters')).toHaveTextContent('ZWVT-1234')
   })
 
   it('is not offered to who comes in any other way', () => {
