@@ -11,7 +11,7 @@ import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles
 import { ORDER_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply } from '../../../server/modules/cloud-profiles/domain/orders'
-import { CloudRefusal, CloudUnreachable, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
+import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
 import type { Reply } from './answers'
 import type { Cloud, HeardOrder } from './cloud'
@@ -145,7 +145,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     if (session.identity()?.device !== device) return false
     let state: HeardOrder['state']
     try { state = await cloud.sendOrder(session.credentials(), { id, to, urgent: isUrgent(kind), body: body!, expiresInMs: Math.min(left, ORDER_LIMITS.longestLifeMs) }) } catch (error) {
-      if (isUnanswered(error)) return false
+      if (isUnanswered(error) && !isToWait(error)) return false
       throw error
     }
     // Taken back meanwhile, or taken: what the mailbox says of it comes with the next look.
@@ -206,7 +206,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       // Another tab got it there.
       if (left && left.state !== 'failed') return after(order.id)
       if (isTold) await news()
-      if (error.status === 429) throw new No(429, 'too_many_orders')
+      if (error.status === 429) throw new No(429, isToWait(error) ? 'slow_down' : 'too_many_orders')
       if (error.status !== 404) throw badOrder()
       // That computer is not in the account any more.
       session.meetAgain(); look()
@@ -237,7 +237,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     try { await takeBack(device, id) } catch (error) {
       const isGone = error instanceof CloudRefusal && error.status === 404
       if (isGone) await become(device, id, order => serverSays(order, 'cancelled'), true)
-      else if ((await rows()).find(order => order.id === id)?.state !== 'cancelled') throw error instanceof CloudRefusal || error instanceof CloudUnreachable ? new No(503, 'offline') : error
+      else if ((await rows()).find(order => order.id === id)?.state !== 'cancelled') throw isToWait(error) ? new No(429, 'slow_down') : error instanceof CloudRefusal || error instanceof CloudUnreachable ? new No(503, 'offline') : error
     }
     return after(id)
   }
@@ -258,6 +258,8 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
       if (!session.peer(order.to)) { await become(device, id, () => notSent('failed')); continue }
       try { if (!await post(device, order)) return } catch (error) {
         if (!(error instanceof CloudRefusal)) throw error
+        // It said nothing of the order, which leaves later if it is still in time.
+        if (isToWait(error)) return
         await become(device, id, ({ state }) => state === 'sending' ? notSent('failed') : null)
       }
     }

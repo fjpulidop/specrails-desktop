@@ -198,8 +198,9 @@ describe('signing in, and the two computers that recognise each other', () => {
   it('gives the address for the person and how to wait for it; the wait answers when they are in', async () => {
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [] })
     const { envelope } = await profiles({ op: 'sign_in' })
-    expect(envelope.data).toEqual({ url: 'https://cloud.example.test/authorize?state=abc', wait: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'list', waitMs: 45_000 } } } })
+    expect(envelope.data).toEqual({ url: 'https://cloud.example.test/authorize?state=abc', privacy: 'https://specrails.dev/privacy', wait: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'list', waitMs: 45_000 } } } })
     expect(envelope.summary).toContain('Never open it or sign in for them.')
+    expect(envelope.summary).toContain('The privacy notice is at https://specrails.dev/privacy.')
     const waiting = call(client, envelope.data.wait.tool, envelope.data.wait.args)
     await vi.waitFor(() => expect(desktop.calls.filter((item) => item.path === '/cloud')).toHaveLength(2))
     cloud.announce(h.ctx.eventBus!, waitingView())
@@ -664,9 +665,9 @@ describe('an agent of a mission', () => {
 
   it('reads, but who the person is, what leaves this computer and what stops being kept is theirs', async () => {
     agent('live')
-    cloud.view = withPending()
+    cloud.view = { ...withPending(), account: { name: 'ana', canDelete: true } }
     expect((await profiles()).envelope.ok).toBe(true)
-    for (const options of [{ op: 'sign_in' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
+    for (const options of [{ op: 'sign_in' }, { op: 'delete_account', account: 'ana' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
       const { envelope } = await profiles(options, { project: 'shop-api' })
       expect(envelope.error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person does this') })
     }

@@ -1,10 +1,12 @@
 /**
  * The cloud server over HTTPS: one method per request, and two ways to fail (`ports.ts`). It decides nothing and repeats
  * nothing: whoever asks knows what can be sent twice. An answer goes in only if it is what the server says it answers:
- * part of it is written down next to the keys, or used as the name of something.
+ * part of it is written down next to the keys, or used as the name of something. When the server asks to be left alone
+ * (`slow_down`), nothing is sent to it until then, whoever asks: they are told the same, from here.
  */
 import { z } from 'zod'
-import { CloudRefusal, CloudUnreachable, type CloudApi } from '../ports'
+import { CloudRefusal, CloudUnreachable, isToWait, type CloudApi } from '../ports'
+import { createRests, restAsked, type Rests } from './rests'
 
 /** Writing and reading pages of changes move megabytes: they are given three times as long. */
 const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
@@ -41,16 +43,20 @@ export interface CloudApiOptions {
   token: () => string | null
   fetch?: typeof fetch
   timeoutMs?: number
+  /** Until when each server is left alone. Whoever asks the same one with several tokens shares it. */
+  rests?: Rests
 }
 interface Request { body?: unknown; slow?: boolean; anonymous?: boolean }
 
-export function createCloudApi({ server, token, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS }: CloudApiOptions): CloudApi {
+export function createCloudApi({ server, token, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS, rests = createRests(Date.now) }: CloudApiOptions): CloudApi {
   async function exchange(method: string, path: string, { body, slow, anonymous }: Request): Promise<{ status: number; answer: unknown }> {
     const bearer = anonymous ? null : token()
     if (!anonymous && !bearer) throw new CloudRefusal(401, 'signed_out')
-    let status: number, text: string
+    const there = server(), left = rests.left(there)
+    if (left) throw new CloudRefusal(429, 'slow_down', { retryInMs: left })
+    let status: number, text: string, retryAfter: string | null
     try {
-      const answer = await send(`${server().replace(/\/+$/, '')}/v1${path}`, {
+      const answer = await send(`${there.replace(/\/+$/, '')}/v1${path}`, {
         method,
         // The token is for this server only: it is never carried to wherever a redirect points.
         redirect: 'manual',
@@ -59,6 +65,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
         ...(body !== undefined && { body: JSON.stringify(body) }),
       })
       status = answer.status
+      retryAfter = answer.headers.get('retry-after')
       text = await answer.text()
     } catch (error) {
       // Only its name: the message of a malformed header quotes the header, and the token with it.
@@ -70,7 +77,11 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
     const { error, ...details } = (answer !== null && typeof answer === 'object' ? answer : {}) as Record<string, unknown>
     // Its words are single ones: a sentence is a proxy on the way.
-    if (status >= 400 && typeof error === 'string' && /^[a-z_]{1,40}$/.test(error)) throw new CloudRefusal(status, error, details)
+    if (status >= 400 && typeof error === 'string' && /^[a-z_]{1,40}$/.test(error)) {
+      const refusal = new CloudRefusal(status, error, details)
+      if (isToWait(refusal)) rests.leave(there, restAsked(details, retryAfter))
+      throw refusal
+    }
     return { status, answer }
   }
   const notOurs = (status: number): CloudUnreachable => new CloudUnreachable(`HTTP ${status}, not an answer of Specrails Cloud`)
@@ -104,6 +115,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     createProfile: async input => { await ask(Answers.created, 'POST', '/profiles', { body: input }) },
     updateProfile: (id, input) => tell('PATCH', profile(id), input),
     deleteProfile: id => tell('DELETE', profile(id)),
+    deleteAccount: () => tell('DELETE', '/account'),
     profileKeys: id => ask(Answers.keys, 'GET', `${profile(id)}/keys`),
     changeKeys: input => ask(Answers.removed, 'POST', '/keys', { body: input, slow: true }),
     toReseal: (profileId, after) => ask(Answers.toReseal, 'GET', `${profile(profileId)}/reseal${after ? `?after=${encodeURIComponent(after)}` : ''}`, { slow: true }),

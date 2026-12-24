@@ -52,7 +52,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
 | When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
 | What each computer says of itself: its version, whom it accepts, what it has open | [runtime/computer-documents.ts](runtime/computer-documents.ts) |
-| HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
+| HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts); for how long it is left alone, [runtime/rests.ts](runtime/rests.ts) |
+| Deleting the account | what is brought first and what is told, `deleteAccount` in [runtime/service.ts](runtime/service.ts); asking for it and forgetting who this computer was, in [runtime/session.ts](runtime/session.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts); what is asked of other computers, [adapters/orders-http.ts](adapters/orders-http.ts) |
 | Who may work on a Spec, as the rest of the app asks it | [spec-ownership.ts](../specs/domain/spec-ownership.ts) (port, in `specs`), given by [runtime/binding.ts](runtime/binding.ts) |
 | Composition | [cloud-profiles-setup.ts](../../cloud-profiles-setup.ts), started in [index.ts](../../index.ts) |
@@ -78,6 +79,10 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   somebody may want a build stopped. Signing out asks again when something failed, and leaving a project always tries to publish what
   is here, whatever was known of the cloud. Having no network here (`hasNoNetwork`) is not a failure of the server: it is
   asked at the usual pace, to be in step as soon as there is one.
+- **A server that asks to be left alone** (429 `slow_down`, `isToWait`) did nothing of what it was asked, and nothing is wrong with it. `cloud-api.ts`, where every
+  request passes, sends nothing more to that address until `retryInMs` is over (an hour at most, whatever it says) and answers the same in its place, whoever asks:
+  here not even the person cuts it short. A round just ends: the cloud is not `offline`, nothing is told or marked, and what was waiting to go (`cloud_outbox`, an order,
+  a removal, new keys) goes later as it was. What the person asked for is refused with `slow_down`: to be tried again in a moment. `too_many_orders` is another 429, only of the orders.
 - **Merging** is by field, by criterion and by element. What only one computer changed is taken.
   What both changed keeps what was already published and becomes a conflict with the other value in
   it, for the person to choose. A criterion of a saved Spec still changes only by amendment. The app's
@@ -241,6 +246,18 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   By itself this computer goes on with nothing that another one had when it was last seen, or that the person
   was only taking from it (`builds`); starting it here makes it of this one. What was known is kept, so signing in again merges instead of
   starting over. Another account starts empty.
+- **Out without having asked for it** is said in the window (`account.signInError`): `signed_out` (this computer was removed, or the account was deleted),
+  `not_invited` and `blocked` (this GitHub account may not use this cloud). In the three cases everything that is here stays, as when signing out.
+- **Deleting the account** (`DELETE /account`, only where the cloud says `account` in its `features`: `account.canDelete`) takes away all that the cloud keeps, for every computer
+  and phone. On each computer it is as signing out: its projects go on as local ones with all they had. This one forgets its token and its keys at once, and the others in their next round, with `signed_out`.
+  - **Nothing is lost without a word.** Nothing is uploaded on purpose, because nobody would read it, but what the others had published and is not here yet would go with the cloud. So it is
+    brought first, and without an answer of the server nothing is deleted. What would still be missing here is named (`not_all_here`): a project that is not open here, one with something
+    that could not be put in its files or that waits for the person to choose, a profile that does not open. It is deleted only when it is asked for again `without` those names; if there is more by then, it is told again.
+  - **Nothing is half done.** What is in hand of another computer's orders ends first, and nothing else is taken. No round, nor anything else that changes the account, goes on at the same time.
+    That it was asked for is written down before (`deleting` in the identity file): when the answer is lost, `signed_out` says that it was done, also after a restart, and finding the account
+    there says that it was not. Then only the person asks for it again.
+  - **The person types their GitHub name**, which the server of this app checks (`name_differs`): no caller does it with a yes alone.
+  - The daily copies of the cloud take up to about five weeks to forget it, and whoever asks for it is told so.
 - **A computer is a machine.** The identity remembers which one it was made on: in a copied home folder
   it is not used, and the person signs in again there. Computers with another key than the one that was
   compared, removed ones that come back, and ones whose letters were not compared here get nothing, and are shown

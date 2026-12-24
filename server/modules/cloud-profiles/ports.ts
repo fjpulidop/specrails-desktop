@@ -43,6 +43,8 @@ export interface CloudApi {
   createProfile(input: { id: string; sealedName: string; format: number; sealedKey: string }): Promise<void>
   updateProfile(id: string, input: { sealedName?: string; format?: number; keyId?: string | null }): Promise<void>
   deleteProfile(id: string): Promise<void>
+  /** Everything there is of the account, for good. From then on it is `signed_out` for every computer and phone of it, and also for whoever asks for this again. */
+  deleteAccount(): Promise<void>
   /** Everything that this computer has been given for the key a profile has now. Asked when it does not have that one. */
   profileKeys(id: string): Promise<{ keyVersion: number; keyId: string | null; keyring: string | null; envelopes: Array<{ sealedKey: string; sealedBy: string }> }>
   /**
@@ -83,7 +85,7 @@ export interface CloudApi {
 }
 export type WireOrderState = 'waiting' | 'taken' | 'answered' | 'cancelled'
 export interface WireClaim { id: string; device: string | null; epoch: number }
-/** The server answered no. `code` is its own word for why (`stale`, `claimed`, `signed_out`, `not_invited`…). */
+/** The server answered no. `code` is its own word for why (`stale`, `claimed`, `signed_out`, `not_invited`, `blocked`…). */
 export class CloudRefusal extends Error {
   constructor(readonly status: number, readonly code: string, readonly details: Record<string, unknown> = {}) { super(`Specrails Cloud: ${code}`); this.name = 'CloudRefusal' }
 }
@@ -93,7 +95,12 @@ const NO_NETWORK: ReadonlySet<unknown> = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ENE
 /** There is no network here: what was asked never left, and the server knows nothing of it. */
 export const hasNoNetwork = (error: unknown): boolean => error instanceof CloudUnreachable && NO_NETWORK.has(error.cause)
 /** Nobody has said yes or no to what was asked: it can be asked again. */
-export const isUnanswered = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status >= 500 || error.status === 401 || error.status === 403))
+export const isUnanswered = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status >= 500 || error.status === 401 || error.status === 403 || isToWait(error)))
+/**
+ * Too much was asked in a short time, by this computer or by all of the account. Nothing was done and nothing is wrong with what was asked: it goes on
+ * later, and `CloudApi` asks nothing before (`details.retryInMs`: how much is left).
+ */
+export const isToWait = (error: unknown): boolean => error instanceof CloudRefusal && error.code === 'slow_down'
 
 /** Who this computer is in the account, and the keys it holds. */
 export interface CloudKeys {

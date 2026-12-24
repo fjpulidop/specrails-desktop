@@ -13,7 +13,8 @@ computer says what became of it. They are the orders of [cloud-profiles](../../.
 The script leaves `specrailsCloud = { contract, open(options) }` in the page. `open` gives a `Door`
 ([door.ts](door.ts) has its types: `Options`, `State`, `Door`). Everything that crosses is text, by direct calls.
 
-- `state()` and `onState`: whether it is in, the computers and their letters, how far the reading is.
+- `state()` and `onState`: whether it is in, the computers and their letters, how far the reading is. When it is out, `error` says why in
+  one word (`SignInError` in [session.ts](session.ts)): the app has the words, and one that it does not know is that signing in did not work.
 - `send(frame)` and `onFrame`: the same frames as with a paired Desktop. `POST /v1/mcp/:tool`, `GET /v1/capabilities`,
   and after each look, what changed (`ticket_updated`, `hub.projects`…), so that the open screens read again.
 - The orders have their own calls, answered here and not by a tool: `GET /v1/orders/about?project=&item=` (what can be asked of a Spec,
@@ -32,7 +33,7 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 | --- | --- |
 | What the app is told and when; leaving, removal, more than one profile | [door.ts](door.ts) |
 | Signing in, the letters, whom it believes, what opens a profile | [session.ts](session.ts) |
-| What may leave this page, and what shape an answer must have | [cloud.ts](cloud.ts) (`LEAVES`) |
+| What may leave this page, what shape an answer must have, and leaving the server alone when it asks | [cloud.ts](cloud.ts) (`LEAVES`) |
 | Bringing pages, a key that changes, a server that goes back to a copy | [copy.ts](copy.ts) |
 | Opening a record | [unseal.ts](unseal.ts) |
 | What stays in the browser (IndexedDB), with several tabs | [keep.ts](keep.ts) |
@@ -66,6 +67,10 @@ No tool changes anything from here.
   the page closed leaves again with the same id and the same bytes, while it is in time; nothing is asked while there is no network.
 - The private key cannot be taken out of the browser. The keys of the profiles are only in memory: a page that opens without a
   network knows who it is and shows nothing until it hears the server.
+- A server that asks to be left alone (429 `slow_down`) is asked nothing until then, or for an hour at most: `cloud.ts` answers in its place.
+  It is no failure: the page is not `offline`, the app is told nothing, and what was leaving goes on leaving later. What the person asks for
+  just then is refused with `slow_down` and is not kept: they ask again in a moment.
+- An account that is not invited any more (`not_invited`), that may not use the cloud (`blocked`) or that was deleted (`signed_out`) leaves nothing here.
 - At rest there are only sealed records, the token, the public keys, and of each order its kind, its id, whom it is for, the number of
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
 - It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.

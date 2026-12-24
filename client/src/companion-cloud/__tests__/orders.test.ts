@@ -210,6 +210,14 @@ describe('what is not asked', () => {
     await vi.waitFor(() => expect(account.requests.map(({ path }) => path)).toContain('/devices'))
     expect(rowsOf(phone)).toHaveLength(10)
   })
+  it('is anything when the server asks to be left alone: it is told at once, and not kept to be asked later', async () => {
+    const world = await asking(), { account, phone, clock } = world, body = await offer(phone, SPEC, 'spec.discard')
+    account.slow(60_000)
+    for (let n = 0; n < 2; n++) expect(await post(phone, body)).toEqual({ status: 429, json: { error: 'slow_down' } })
+    expect([sentBy(account).length, account.mail.size, rowsOf(phone), phone.state().offline]).toEqual([1, 0, [], false])
+    account.slow(0); clock.now += 60_000
+    expect((await post(phone, body)).status).toBe(200)
+  })
   it('is anything before everything has been read', async () => {
     const account = await createAccount(), phone = await openPhone(account)
     for (const [method, path] of [['GET', '/v1/orders'], ['POST', '/v1/orders'], ['GET', `/v1/orders/about?project=${ATLAS}&item=spec/4`]] as const) expect(await phone.ask(method, path, {})).toEqual({ status: 409, json: { error: 'not_available' } })
@@ -258,6 +266,15 @@ describe('one that was leaving', () => {
     account.mail.clear()
     await phone.door.refresh()
     expect(sentBy(account)).toHaveLength(2)
+  })
+  it('waits a little more when the server asks to be left alone, and leaves then', async () => {
+    const { account, phone, order, clock } = await cut()
+    account.down(false); account.slow(120_000)
+    await phone.door.refresh()
+    expect([(await orderOf(phone, order.id)).state, phone.state().offline]).toEqual(['sending', false])
+    account.slow(0); clock.now += 120_000
+    await phone.door.refresh()
+    expect([(await orderOf(phone, order.id)).state, account.mail.size]).toEqual(['waiting', 1])
   })
   it('and had arrived is the same one', async () => {
     const { account, phone, order } = await cut({ arrives: true })
@@ -511,6 +528,14 @@ describe('taking one back', () => {
     account.requests.length = 0
     expect(await phone.ask('POST', `/v1/orders/${second.id}/cancel`)).toMatchObject({ status: 200, json: { order: { state: 'running' } } })
     expect(account.requests).toEqual([])
+  })
+  it('is for later when the server asks to be left alone: that one goes on as it was', async () => {
+    const { account, phone, clock } = await asking(), { id } = await ordered(phone)
+    account.slow(60_000)
+    expect(await phone.ask('POST', `/v1/orders/${id}/cancel`)).toEqual({ status: 429, json: { error: 'slow_down' } })
+    expect((await orderOf(phone, id)).state).toBe('waiting')
+    account.slow(0); clock.now += 60_000
+    expect(await phone.ask('POST', `/v1/orders/${id}/cancel`)).toMatchObject({ status: 200, json: { order: { state: 'cancelled' } } })
   })
   it('of one that waits there needs the server', async () => {
     const { account, phone } = await asking(), { id } = await ordered(phone)

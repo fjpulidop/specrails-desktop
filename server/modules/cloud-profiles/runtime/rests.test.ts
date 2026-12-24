@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CloudRefusal, CloudUnreachable, hasNoNetwork } from '../ports'
-import { createRests } from './rests'
+import { createRests, restAsked } from './rests'
 
 let clock: number, random: number
 const rests = () => createRests(() => clock)
@@ -43,6 +43,26 @@ it('is cut short for who asks for something, and goes on growing if it fails aga
   expect(own.isOn('one')).toBe(false)
   own.failed('one')
   expect(lasts(own)).toBe(40)
+})
+it('leaves alone what asks for it until then, whoever waits, and that is no failure', () => {
+  const own = rests()
+  expect(own.left('one')).toBe(0)
+  own.leave('one', 30_000); own.interrupt(); own.over('one')
+  clock += 29_000
+  expect([own.left('one'), own.left('other'), own.isOn('one'), own.areAny()]).toEqual([1000, 0, false, false])
+  // Asked twice at once, it says two things: the one that ends later counts.
+  own.leave('one', 60_000); own.leave('one', 5_000)
+  clock += 59_000
+  expect(own.left('one')).toBe(1000)
+  clock += 1000
+  expect(own.left('one')).toBe(0)
+  own.leave('one', 60_000); clock -= 24 * 3_600_000
+  expect(own.left('one')).toBe(0)
+})
+it('is left alone for as long as it says, never for ever, and a minute when it says nothing', () => {
+  const HOUR = 3_600_000
+  expect([[{ retryInMs: 4500 }, '9'], [{ retryInMs: 365 * 24 * HOUR }], [{ retryInMs: 3 }], [{}, '90'], [{}, '99999999999']].map(([details, header]) => restAsked(details as object, header as string))).toEqual([4500, HOUR, 1000, 90_000, HOUR])
+  expect([[{}], [{ retryInMs: 0 }], [{ retryInMs: -5 }], [{ retryInMs: '7' }], [{ retryInMs: null }, 'Wed, 21 Oct 2026 07:28:00 GMT'], [{}, ''], [{}, null]].map(([details, header]) => restAsked(details as object, header as string | null))).toEqual(Array(7).fill(60_000))
 })
 it('does not wait for a clock that jumps', () => {
   const own = rests()

@@ -29,6 +29,8 @@ export const cloudApi = {
   setActive: (active: string) => ask('PUT', '/active', { active }),
   signIn: () => ask<{ url: string }>('POST', '/sign-in'),
   signOut: (force = false) => ask('POST', '/sign-out', force ? { force } : {}),
+  /** Everything the cloud has of the person, for every computer and phone. `account`: its name, as they typed it. `without`: what they were told that this computer does not have; with more than that it is refused, and the refusal says what (`details`). */
+  deleteAccount: (account: string, without: readonly string[]) => ask('DELETE', '/account', { account, without }),
   /** On the computer that waits: these are the letters the other one shows. */
   confirmLetters: (computerId: string, letters: string) => ask('POST', `/approvers/${at(computerId)}/confirm`, { letters }),
   /** On the one that lets it in. */

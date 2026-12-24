@@ -49,20 +49,25 @@
     "what": "Entra para trabajar en los mismos proyectos desde varios ordenadores: sus Specs, sus cadenas, sus misiones y sus ajustes van contigo.",
     "private": "Todo se cifra en este ordenador antes de salir y solo pueden leerlo los ordenadores y teléfonos que dejas entrar. También van contigo tus preferencias de la app (tema, idioma, límites). Un proyecto que no pongas en un perfil se queda solo aquí.",
     "signIn": "Entrar con GitHub",
+    "privacy": "Aviso de privacidad",
     "openAgain": "Abrir otra vez el navegador",
     "waitingBrowser": "Termina de entrar en tu navegador",
     "browserBlocked": "No se ha podido abrir el navegador. Comprueba que este ordenador tiene uno predeterminado e inténtalo otra vez.",
     "signedIn": "Has entrado como {{name}}.",
     "updateNow": "Buscar cambios",
     "signOut": "Cerrar sesión",
+    "delete": "Borrar la cuenta…",
     "limits": "Los límites de gasto cuentan en cada ordenador por separado.",
     "failed": {
       "access_denied": "No has dado permiso en GitHub. Entra otra vez cuando quieras.",
       "not_invited": "Esta cuenta de GitHub todavía no tiene invitación. Entra con otra o pide una.",
+      "no_room": "Specrails Cloud está completo por ahora. Puedes seguir usando Specrails en este ordenador y volver a intentarlo más adelante.",
+      "blocked": "Esta cuenta de GitHub no puede usar Specrails Cloud.",
       "github_unavailable": "GitHub no responde. Inténtalo dentro de un rato.",
       "too_many_computers": "Esta cuenta ya tiene todos los ordenadores que puede tener. En otro de tus ordenadores, quita uno que ya no uses en Ajustes > Perfiles y vuelve a entrar.",
+      "slow_down": "Demasiados intentos en poco tiempo. Inténtalo dentro de un momento.",
       "failed": "No se ha podido entrar. Inténtalo otra vez.",
-      "signed_out": "Se ha cerrado la sesión de este ordenador. Entra otra vez para seguir."
+      "signed_out": "Este ordenador ya no está dentro de la cuenta: puede que se haya quitado desde otro o que se haya borrado la cuenta. Todo lo que tenía sigue aquí, como proyectos locales. Para seguir con la nube, entra otra vez."
     }
   },
   "signOut": {
@@ -71,6 +76,19 @@
     "onlyKeyTitle": "Solo este ordenador puede abrir tus perfiles",
     "onlyKeyBody": "Ningún otro ordenador puede abrirlos y no hay código de recuperación. Si cierras la sesión ahora, lo que hay en la nube se pierde para siempre. Crea antes un código de recuperación y guárdalo bien.",
     "force": "Cerrar sesión y perder los perfiles"
+  },
+  "deleteAccount": {
+    "title": "¿Borrar tu cuenta de Specrails Cloud?",
+    "goes": "Se borra todo lo que la nube guarda de ti, para todos tus ordenadores y teléfonos: los perfiles con todo lo que tienen, el código de recuperación y tu nombre de GitHub.",
+    "stays": "Lo que hay en cada ordenador se queda allí: sus proyectos siguen como locales, con todo lo que tienen. Dejan de actualizarse entre sí y tus teléfonos dejan de verlos a través de la nube.",
+    "forever": "No se puede deshacer. Las copias diarias del servidor tardan hasta unas cinco semanas en olvidarlo.",
+    "typeName": "Para confirmar, escribe tu nombre de GitHub: {{name}}",
+    "confirm": "Borrar la cuenta",
+    "missing": "Si sigues, lo que falta aquí solo estará en los ordenadores que lo tengan:",
+    "missingWhy": "Puede ser un proyecto que no está abierto aquí o un cambio que espera a que elijas.",
+    "closedProfile": "Un perfil que no se abre en este ordenador",
+    "anyway": "Borrarla de todos modos",
+    "done": "La cuenta está borrada. Tus proyectos se quedan en este ordenador."
   },
   "entry": {
     "title": "Dejar entrar a este ordenador",
@@ -619,7 +637,9 @@
     "waiting": "A este ordenador aún no le han dejado entrar.",
     "offline": "No hay conexión con la nube. Inténtalo cuando vuelva.",
     "server": "La nube no ha podido hacerlo. Inténtalo dentro de un rato.",
+    "slow_down": "Se le han pedido demasiadas cosas a la nube en poco tiempo. No se ha hecho nada: inténtalo dentro de un momento.",
     "not_invited": "Esta cuenta de GitHub todavía no tiene invitación. Entra con otra o pide una.",
+    "blocked": "Esta cuenta de GitHub no puede usar Specrails Cloud.",
     "refused": "La nube no lo ha aceptado.",
     "letters_differ": "Las letras no son las mismas. No sigas: alguien podría estar en medio. Quita el otro de tu cuenta y empieza de nuevo.",
     "only_key": "Este es el único ordenador que puede abrir tus perfiles. Crea antes un código de recuperación.",
@@ -638,6 +658,9 @@
     "opening": "Se está abriendo otro perfil en este ordenador. Inténtalo de nuevo cuando termine.",
     "spec": "Esta Spec no admite ahora ese cambio.",
     "keys_unsupported": "Esta nube todavía no sabe cambiar las claves.",
+    "account_unsupported": "Esta nube todavía no sabe borrar una cuenta.",
+    "name_differs": "Ese no es el nombre de GitHub de esta cuenta.",
+    "not_all_here": "No se ha borrado nada: este ordenador no tiene todo lo que hay en la nube.",
     "no_key": "Este ordenador nunca tuvo las claves de ese perfil. Compara las letras con un ordenador que las tenga.",
     "keys_busy": "No se han podido cambiar las claves porque tus otros ordenadores seguían escribiendo. No se ha perdido nada: inténtalo dentro de un momento.",
     "only_key_there": "Es el único que puede abrir uno de tus perfiles, así que no se ha quitado. Abre Specrails en él para que dé sus claves a este ordenador, o elimina ese perfil, e inténtalo de nuevo.",

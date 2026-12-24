@@ -61,6 +61,7 @@ const waiting = (over: Partial<CloudView> = {}): CloudView => signedInView({
 const notCompared = (): CloudView => { const view = signedInView(); return { ...view, computers: view.computers.map((item) => item.id === BEA ? { ...item, compare: 'KLMN-3344' } : item), keys: { kept: [], without: [{ id: BEA, name: 'Tower' }], stops: [] } } }
 const withKeys = (sync: Partial<CloudView['profiles'][number]['sync']> = {}, over: Partial<CloudView> = {}): CloudView => { const view = signedInView(over); return { keys: { kept: [], without: [], stops: [{ id: BEA, name: 'Tower' }] }, ...view, profiles: [{ ...view.profiles[0]!, sync: { ...view.profiles[0]!.sync, ...sync } }] } }
 const withPhone = (over: Partial<CloudView> = {}): CloudView => withKeys({}, { computers: [...signedInView().computers, { id: CID, name: 'Pocket', platform: 'android', state: 'pending', here: false, lastSeenAt: SEEN, phone: true, letters: 'WXYZ-1122' }], ...over })
+const canDelete = (over: Partial<CloudView> = {}): CloudView => signedInView({ account: { name: 'jdoe', canDelete: true }, ...over })
 const onTower = (computer: Row = {}): CloudView => signedInView({ builds: [{ ...buildOnTower({ spec: 7 }), computer: { id: BEA, name: 'Tower', here: false, lastSeenAt: SEEN, ...computer } }] })
 const codeFile = (): string => { const file = path.join(dir, 'kept.txt'); fs.writeFileSync(file, `${RECOVERY_CODE}\n`); return file }
 
@@ -73,6 +74,7 @@ const THEIRS: Array<{ op: string; view?: () => CloudView; options?: () => Row; a
   { op: 'take_over', view: () => onTower(), args: { ref: 'spec:shop-api/7' }, does: ['takeOver', 'p1', { spec: 7 }], says: 'Tower stops building it', where: 'on the Spec or the chain, “Continue here”' },
   { op: 'remove', args: { project: 'shop-api' }, does: ['remove', SHOP], says: 'for every computer of the person' },
   { op: 'delete', options: () => ({ profile: WORK }), does: ['deleteProfile', WORK], says: 'Deletes the profile Work' },
+  { op: 'delete_account', view: () => canDelete(), options: () => ({ account: 'jdoe' }), does: ['deleteAccount', 'jdoe', []], says: 'Deletes the whole account jdoe from Specrails Cloud, for every computer and phone of the person (Laptop, Tower): its profiles (Work)' },
   { op: 'remove_computer', options: () => ({ computer: BEA }), does: ['removeComputer', BEA], says: 'Tower' },
   { op: 'approve', view: () => withPhone(), options: () => ({ letters: 'WXYZ-1122' }), does: ['approve', CID, 'WXYZ-1122'], says: 'it will read every project and every mission of every profile' },
   { op: 'compare', view: () => notCompared(), options: () => ({ letters: 'KLMN-3344' }), does: ['compare', BEA, 'KLMN-3344'], says: 'each one gives them to the other' },
@@ -183,6 +185,50 @@ describe('what only the person may do', () => {
     form.replies = ['yes']
     expect((await call(form.client, 'specrails_inbox', act)).envelope.ok).toBe(true)
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
+  })
+})
+
+describe('deleting the account', () => {
+  const missing = () => new CloudError('not_all_here', '', ['Notes', ''])
+  it('the person types its name in the dialog, is told what goes, what stays and for how long, and says yes to that', async () => {
+    cloud.view = canDelete()
+    form.replies = [{ type: '@JDoe' }, 'yes']
+    const { data, summary } = await ask(form.client, { op: 'delete_account' })
+    expect(form.asked[0]).toContain('To delete the whole account jdoe from Specrails Cloud, type its GitHub name.')
+    for (const said of ['It cannot be undone.', 'What is on each computer stays there', 'up to about five weeks']) expect(form.asked[1]).toContain(said)
+    expect([data, cloud.calls]).toEqual([{ session: 'out' }, [['deleteAccount', '@JDoe', []]]])
+    expect(summary).toContain('Everything on this computer stays')
+  })
+  it('nobody is asked for a yes with another name, nor where the cloud does not know how to', async () => {
+    cloud.view = canDelete()
+    form.replies = [{ type: 'other' }]
+    expect((await ask(form.client, { op: 'delete_account' })).error).toMatchObject({ code: 'invalid_input', backendCode: 'name_differs' })
+    expect(form.asked).toHaveLength(1)
+    expect((await ask(plain, { op: 'delete_account', account: 'other' })).error).toMatchObject({ backendCode: 'name_differs' })
+    cloud.view = signedInView()
+    expect((await ask(form.client, { op: 'delete_account', account: 'jdoe' })).error).toMatchObject({ backendCode: 'account_unsupported' })
+    cloud.view = waiting({ account: { name: 'jdoe', canDelete: true } })
+    expect((await ask(form.client, { op: 'delete_account', account: 'jdoe' })).error).toMatchObject({ backendCode: 'waiting' })
+    expect([form.asked.length, cloud.calls]).toEqual([1, []])
+  })
+  it('what this computer does not have is told by its name, and deleting it all the same is another yes that says it', async () => {
+    cloud.view = canDelete(); cloud.refuse = missing()
+    form.replies = ['yes']
+    const { error } = await ask(form.client, { op: 'delete_account', account: 'jdoe' })
+    expect(error).toMatchObject({ code: 'conflict', backendCode: 'not_all_here', message: expect.stringContaining('(Notes, a profile that does not open on this computer)') })
+    const again = error.next.at(-1)
+    expect(again.args).toEqual({ action: 'profiles', options: { op: 'delete_account', without: ['Notes', ''] } })
+    form.replies = [{ type: 'jdoe' }, 'yes']
+    expect((await call(form.client, again.tool, again.args)).envelope.ok).toBe(true)
+    expect(form.asked.at(-1)).toContain('This computer does not have everything of: a profile that does not open on this computer, Notes.')
+    expect(cloud.calls).toEqual([['deleteAccount', 'jdoe', []], ['deleteAccount', 'jdoe', ['Notes', '']]])
+  })
+  it('a yes is not for a computer that came in while the dialog was open', async () => {
+    cloud.view = canDelete()
+    form.replies = ['yes']
+    form.meanwhile = () => { cloud.view = canDelete({ computers: [...signedInView().computers, { id: CID, name: 'Mini', platform: 'darwin', state: 'approved', here: false, lastSeenAt: SEEN }] }) }
+    expect((await ask(form.client, { op: 'delete_account', account: 'jdoe' })).error).toMatchObject({ code: 'stale' })
+    expect(cloud.calls).toEqual([])
   })
 })
 
@@ -430,7 +476,7 @@ describe('no dead end', () => {
   const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
     profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, opening: true,
-    disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'remove the other one from the account', clone_failed: 'open it from its folder', keys_unsupported: 'does not know how to change the keys yet', keys_busy: true, no_key: true, only_key_there: true, folder: 'Name another one', numbers_taken: 'Finish or close them',
+    disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'remove the other one from the account', clone_failed: 'open it from its folder', keys_unsupported: 'does not know how to change the keys yet', account_unsupported: 'does not know how to delete an account yet', name_differs: 'the person writes it again', slow_down: 'try again in a moment', blocked: true, not_all_here: true, keys_busy: true, no_key: true, only_key_there: true, folder: 'Name another one', numbers_taken: 'Finish or close them',
   }
   it.each(Object.entries(CODES))('%s says what comes next', async (code, next) => {
     cloud.refuse = new CloudError(code as CloudErrorCode, 'server words')
@@ -442,7 +488,7 @@ describe('no dead end', () => {
   })
 
   it('has words of its own for every state and every refusal, in every language', () => {
-    const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
+    const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, no_room: true, blocked: true, slow_down: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
     const problems: Record<SyncProblem['code'], true> = { format: true, too_large: true, full: true, no_key: true, server: true, local: true, number: true, waiting_key: true, waiting_seal: true, older_cloud: true }
     const states: Record<SyncState, true> = { synced: true, syncing: true, offline: true, attention: true }
     const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }

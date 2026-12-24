@@ -81,16 +81,20 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
 `leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `order`,
 `orders`, `cancel_order`, `sign_in`,
 `sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
-`change_keys`, `go_on_without`, `write_over`, `recovery_create` and
-`recovery_use`. What stays with you:
+`change_keys`, `go_on_without`, `write_over`, `recovery_create`,
+`recovery_use` and `delete_account`. What stays with you:
 
 - **Your own yes.** `approve`, `confirm`, `compare`, `change_keys`,
   `go_on_without`, `write_over`, `order`, `recovery_create`, `recovery_use`,
-  `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
+  `take_over`, `remove`, `delete`, `remove_computer`, `delete_account` and a forced `sign_out`
   run only when you agree in a dialog of your client, never on the agent's word
   that you did, whatever `mcp_confirm_in_client` says about the other
   confirmations. A client that shows no dialogs tells you where to do it in
   Specrails.
+- **Deleting the account** takes your GitHub name, typed by you. Everything the cloud
+  keeps is deleted for all your computers and phones, and it cannot be undone; what is
+  on each computer stays there. The daily copies of the server take up to about five
+  weeks to forget it.
 - **Signing in** is yours: the agent gives you an address to open in the
   browser of this computer.
 - **Letting a computer or a phone in.** Both show letters, and you type the ones

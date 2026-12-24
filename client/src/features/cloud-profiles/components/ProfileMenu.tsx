@@ -9,6 +9,7 @@ import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { useProjectFollowsProfile } from '../hooks/useShownProjects'
 import { useSignIn } from '../hooks/useSignIn'
+import { openPrivacyNotice } from '../lib/account'
 import { cloudApi } from '../lib/cloud-api'
 import { openingWords, profileName, syncWords } from '../lib/cloud-words'
 import { openingDialog } from '../lib/opening-dialog'
@@ -108,6 +109,7 @@ export function ProfileMenu() {
           {cloud.session === 'out' && (signIn.waiting
             ? <Action icon={LogIn} label={t('account.waitingBrowser')} hint={t('account.openAgain')} onSelect={signIn.signIn} disabled={signIn.busy} testId="profile-sign-in-waiting" />
             : <Action icon={LogIn} label={t('account.signIn')} hint={cloud.signInError ? t(`account.failed.${cloud.signInError}`) : t('menu.signInHint')} onSelect={signIn.signIn} disabled={signIn.busy} testId="profile-sign-in" />)}
+          {cloud.session === 'out' && <DropdownMenuItem onSelect={() => void openPrivacyNotice(t)} className="shrink-0 pl-[1.875rem] text-caption text-muted-foreground" data-testid="profile-privacy">{t('account.privacy')}</DropdownMenuItem>}
           {cloud.session === 'waiting' && <Action label={t('entry.title')} hint={t('menu.waitingHint')} onSelect={() => openAppSettings('profiles')} testId="profile-waiting" />}
           {/* The way back to it also with the sidebar folded. */}
           {opening && whole && <Action label={openingWords(t, opening, profileName(t, whole))} onSelect={() => openingDialog.show(whole.id)} testId="profile-opening" />}

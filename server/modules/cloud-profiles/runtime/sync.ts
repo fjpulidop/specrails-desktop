@@ -483,6 +483,10 @@ export function createCloudSync(deps: SyncDeps) {
     }),
     /** What the cloud has and does not open. `known`: how many of them this computer has as they were before. */
     unopened: (profileId: string): { all: number; known: number } => ({ all: unopenedIn(profileId).length, known: unopenedHere(profileId).length }),
+    /** As of the last round, this computer has read all that there is in the profile, and could use it. */
+    isWhole: (profileId: string): boolean => !problemOf(profileId) && !store.asides(profileId).length,
+    /** All of that is in the files of this project too: it could not be if they cannot be written, or its number is in use here. */
+    isInFiles: (project: StoredProject): boolean => store.documents(project.profileId, ...prefixesOf(project.id)).every(document => document.applied || document.content === null),
     /** A project was removed from this computer: the cloud and the other computers keep it, and what this one was building in it. */
     gone(project: StoredProject): void { store.transaction(() => { store.unapply(project.profileId, prefixesOf(project.id)); documents.rest(project) }) },
     /** Asked of what is stored, and of nothing else: the files ask it while they are being read. */

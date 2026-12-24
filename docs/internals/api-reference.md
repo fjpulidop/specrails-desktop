@@ -232,7 +232,7 @@ Anything else answers `404`.
 
 Every answer carries `cloud`, the whole view (`CloudView` in
 `server/modules/cloud-profiles/domain/contract.ts`); a refusal is `{ error, detail, details? }` with a word of
-`CloudErrorCode` (`details`: the computer it is about), never `401`. With the feature off every route but `GET /` answers `404`.
+`CloudErrorCode` (`details`: the computer it is about), never `401`. `429 slow_down`: the cloud asked to be left alone for a while and nothing was done; try again in a moment. With the feature off every route but `GET /` answers `404`.
 Each route names who may ask for it ([the list](cloud-profiles-security.md#what-holds-it)); the others get `403 person-only`, with
 where it is done in `detail`. **Here** in a row: only this computer's window or the person's own MCP client on it, never a phone, an
 agent or an order.
@@ -245,6 +245,7 @@ agent or an order.
 | POST | `/sign-in` | Here: `{ url }` to open in the browser |
 | GET | `/callback` | Where the browser comes back (loopback only, no bearer) |
 | POST | `/sign-out` | Here: `{ force? }` |
+| DELETE | `/account` | Here, when `cloud.account.canDelete`: the whole account of the cloud, for every computer and phone, for good. `{ account, without? }`: the GitHub name, typed by the person (`name_differs`), and the names of what they know that will not be on this computer. What the others published is brought first; `409 not_all_here` has in `details` what would still be missing (an empty name: a profile that does not open here), and nothing is deleted. `409`: `offline`, `opening`, `account_unsupported` |
 | POST | `/approvers/:id/confirm` | Here, on the new computer: `{ letters }` the other one shows |
 | POST | `/computers/:id/approve` | Here, on the one that lets it in: `{ letters }`. `too_many_phones`: the account has as many as it may |
 | POST | `/computers/:id/compare` | Here: `{ letters }` of one that is in already and that another computer or phone let in (`computers[].compare`). Until then neither gives the other new keys, nor does what is asked from it |

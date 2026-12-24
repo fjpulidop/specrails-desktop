@@ -51,6 +51,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | --- | --- |
 | `lib/cloud-store.ts` | The view of the cloud of this window: one first read, then every answer and the `desktop.cloud` message. |
 | `lib/cloud-api.ts` | What can be asked. A refusal is a `CloudError`; its words are `errors.<code>` in `cloudProfiles.json`. |
+| `lib/account.ts` | The privacy notice, and whether the typed name is the one of the account (the server says so too). |
 | `lib/profile-projects.ts` | Pure rules: which projects a profile shows, what can be cloned here, the order after a move, who builds what. |
 | `lib/cloud-words.ts` | Facts in the person's words. |
 | `lib/order-words.ts` | What is asked of another computer, how it goes and why it was not done, in words; whether a computer can be asked, and what is missing for it (`askable`). |
@@ -63,6 +64,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern, and the questions that outlive the card that asked them. |
+| `components/AccountCard.tsx` | Who is in, signing in and out, updating now, deleting the account. |
+| `components/DeleteAccountDialog.tsx` | What goes with the account, what stays, and the name that the person types. |
 | `components/ComputersCard.tsx`, `components/Phones.tsx` | Who waits, who is in and who gets nothing; letting a phone in. The list of who is in is `components/InsideList.tsx`. |
 | `components/RemoveComputerDialog.tsx` | What goes with a computer or a phone, and the new recovery code right after (`useRemoval`). |
 | `components/PairedHere.tsx` | When a phone is removed, the ones paired directly with this computer (Settings ▸ Mobile), which its removal does not cut: the person marks which is the same one, and it is cut first. Nothing is confirmed before that list, or that it did not open, is on screen. |
@@ -176,6 +179,10 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - The recovery code may go with whoever is removed. That is not guessed: when there was one before and there is none after, the new one is made and shown.
 - Who comes in with the recovery code is offered the letters of every other computer, one after another, until they say not now. Whoever is let in by letters is not: those were compared.
 - "Compare letters…" is offered where it solves something: the one that gets nothing, and the profile that waits for keys. In the menu of a computer it always is, also when they were compared here, because the other one may ask for them once more.
+- Deleting the account is offered only with `account.canDelete`, and takes the GitHub name typed. When this computer lacks something that the cloud has
+  (`not_all_here`), nothing was deleted: the same dialog names it, and the name has to be typed again to go on without it, so that one more press is never enough.
+- `slow_down` is only the answer to something that the person asked for. Nothing in the window says that the cloud wants to be left alone: it goes on by itself.
+- The privacy notice is next to each place where a person can sign in: the card of the account and the menu.
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.
 

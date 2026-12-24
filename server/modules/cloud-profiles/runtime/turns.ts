@@ -14,7 +14,7 @@ import { OwnershipError, type Buildable, type ToldOfSpec } from '../../specs/dom
 import { totalProgress, whatItDid } from '../../specs/domain/spec-progress'
 import type { ProfileCipher } from '../domain/encryption'
 import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
+import { CloudRefusal, CloudUnreachable, isToWait, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
 import { itemOf, localOf, messageOf, shortName, type CloudDocuments, type OpenProject } from './documents'
 import { MoreComes } from './refusal'
 import type { CloudStore, StoredClaim, StoredProject } from './store'
@@ -77,10 +77,11 @@ export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () =
   }
 }
 
-/** A refusal that is about who this computer is, or no answer: it is everybody's, not of what was being done. */
-export const isAboutSession = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status === 401 || error.code === 'not_invited' || error.code === 'device_pending'))
+/** A refusal that is about who this computer is, or no answer, or that this is no moment to ask: it is everybody's, not of what was being done. */
+export const isAboutSession = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status === 401 || ['not_invited', 'blocked', 'device_pending'].includes(error.code) || isToWait(error)))
 /** In the words of whoever builds. */
 export const asOwnership = (error: unknown): unknown => error instanceof CloudUnreachable ? new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached. In a cloud profile, starting and delivering need it, so that two computers never build the same thing.')
+  : isToWait(error) ? new OwnershipError('cloud-not-ready', 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
   : error instanceof CloudRefusal ? new OwnershipError('cloud-not-ready', error.code === 'rewound' ? 'Specrails Cloud has just gone back to an earlier copy of itself: look at it again before repeating this.' : `Specrails Cloud refused it: ${error.code}.`) : error
 
 type Known = { name?: string; specs?: number[]; state?: string; record?: { state?: string; title?: string } } | null | undefined

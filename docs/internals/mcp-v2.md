@@ -451,6 +451,10 @@ tokens.
 - **Keys.** Before `remove_computer`, `change_keys` and `approve` of a phone the preview says what the window says: that the keys change, who is left without
   them until letters are compared, who may stop because of an earlier version, and what happens to the recovery code. 
   What decides who is in the account, its keys, what is out of the cloud or what another computer does is done at the computer (`here` in `OPS`): a phone is told where.
+- **Deleting the account** (`delete_account`) has the strictest treatment there is: irreversible, the person's own yes in a dialog of the client whatever
+  `mcp_confirm_in_client` says, only at this computer, and refused to the agent of a mission. Before the question the person types their GitHub name in a form of the client
+  (`options.account`); the one an agent passed is compared all the same, and the app compares it once more. The preview says what goes, what stays, that it cannot be undone and how long the daily copies take
+  to forget it. With `not_all_here` nothing was deleted: the answer names what would not be on this computer, and the next call takes those names in `options.without`, with another yes.
 - **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;

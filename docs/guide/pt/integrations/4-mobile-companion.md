@@ -83,7 +83,7 @@ Em **Definições ▸ Móvel**, no Desktop, pode limitar um dispositivo emparelh
 
 ## Longe do seu Wi-Fi
 
-O telemóvel fala diretamente com o seu computador, por uma ligação cifrada. As suas missões, Specs e código nunca passam por um servidor nosso.
+Um telemóvel emparelhado fala diretamente com o seu computador, por uma ligação cifrada. Assim, as suas missões, Specs e código nunca passam por um servidor nosso.
 
 Só a religação usa um: quando a app volta a abrir, o telemóvel e o Desktop encontram-se através de uma pequena caixa de correio em specrails.dev. Transporta os dados da ligação (endereços de rede e identificadores dos dispositivos), que expiram ao fim de 60 segundos, e nada sobre os seus projetos.
 

@@ -83,7 +83,7 @@ Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil app
 
 ## Loin de votre Wi-Fi
 
-Le téléphone parle directement à votre ordinateur, par une connexion chiffrée. Vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
+Un téléphone associé parle directement à votre ordinateur, par une connexion chiffrée. Ainsi, vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
 
 Seule la reconnexion en utilise un : quand l'app se rouvre, le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
 

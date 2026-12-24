@@ -76,6 +76,26 @@ describe('signing in', () => {
     expect(mac.session.view().signInError).toBe('not_invited')
     mac.session.beginSignIn(callback)
     expect(mac.session.view().signInError).toBeUndefined()
+    const back = (error: string): Promise<string> => { const { url } = mac.session.beginSignIn(callback); return mac.session.finishSignIn({ state: new URL(url).searchParams.get('state')!, error }) }
+    for (const [error, shown] of [['no_room', 'no_room'], ['blocked', 'blocked'], ['signed_out', 'failed'], ['a sentence', 'failed']]) expect([await back(error!), mac.session.view().signInError]).toEqual(['failed', shown])
+  })
+
+  it('says that the cloud is full to who has no account yet, and that an account may not use it', async () => {
+    const mac = computer('Mac'), pc = computer('PC')
+    await mac.signIn()
+    cloud.full = true; cloud.invited.add('eva')
+    expect([await pc.signIn('eva'), pc.session.view().signInError]).toEqual(['failed', 'no_room'])
+    expect(await pc.signIn()).toBe('waiting')
+    const mini = computer('Mini'); cloud.full = false; cloud.blocked.add('eva')
+    expect([await mini.signIn('eva'), mini.session.view().signInError]).toEqual(['failed', 'blocked'])
+  })
+
+  it.each(['no_room', 'blocked', 'not_invited', 'slow_down'] as const)('says why the token was refused after coming back: %s', async error => {
+    let refusing = true
+    const mac = computer('Mac', undefined, (async (input: string, init?: RequestInit) => refusing && /auth\/token/.test(input) ? Response.json({ error }, { status: error === 'slow_down' ? 429 : 403 }) : cloud.fetch(input, init)) as typeof fetch)
+    expect([await mac.signIn(), mac.session.view().signInError]).toEqual(['failed', error])
+    refusing = false
+    if (error !== 'slow_down') expect(await mac.signIn()).toBe('in')
   })
 
   it('says that the account has no room for another computer', async () => {
@@ -1113,6 +1133,16 @@ describe('leaving', () => {
     cloud.invited.add('ana')
     expect(await mac.signIn()).toBe('in')
     expect(mac.own().device.id).toBe(id)
+  })
+
+  it('a person who may no longer use it is out the same way, and in again when they may', async () => {
+    const { mac } = await twoComputers(), { id } = mac.own().device
+    cloud.blocked.add('ana')
+    expect(await mac.session.refresh()).toBe('out')
+    expect([mac.session.view().signInError, mac.own().device.id]).toEqual(['blocked', id])
+    expect([await mac.signIn(), mac.session.view().signInError]).toEqual(['failed', 'blocked'])
+    cloud.blocked.delete('ana')
+    expect([await mac.session.refresh(), mac.session.view().signInError]).toEqual(['in', undefined])
   })
 
   it('does not lose the only key by signing out, unless the person insists', async () => {

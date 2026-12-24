@@ -1,10 +1,12 @@
 /**
  * The cloud server, as a phone asks it. Everything that leaves this page goes through `send`, which only knows
  * the requests of `LEAVES`: whatever is built on top, nothing else gets out. An answer goes in only if it has the
- * shape of one, and no longer than one can be.
+ * shape of one, and no longer than one can be. While the server asks to be left alone (`slow_down`), nothing is sent to it: whoever
+ * asks is told the same, from here.
  */
 import { z } from 'zod'
-import { CloudRefusal, CloudUnreachable, type Past } from '../../../server/modules/cloud-profiles/ports'
+import { CloudRefusal, CloudUnreachable, isToWait, type Past } from '../../../server/modules/cloud-profiles/ports'
+import { createRests, restAsked } from '../../../server/modules/cloud-profiles/runtime/rests'
 
 const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
 /** Of the longest answer: a page of records is 5 MB, and one record may be 2 MB alone. */
@@ -62,13 +64,15 @@ async function textOf(answer: Response): Promise<string> {
 }
 
 export interface Credentials { token: string; device: string }
-export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalThis), timeoutMs = TIMEOUT_MS }: { server: string; fetch?: typeof fetch; timeoutMs?: number }) {
-  const base = `${server.replace(/\/+$/, '')}/v1`
+export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalThis), timeoutMs = TIMEOUT_MS, now = Date.now }: { server: string; fetch?: typeof fetch; timeoutMs?: number; now?: () => number }) {
+  const base = `${server.replace(/\/+$/, '')}/v1`, rests = createRests(now)
 
   async function send<T>(expected: z.ZodType<T>, method: string, path: string, { who, body, slow }: { who?: Credentials; body?: unknown; slow?: true } = {}): Promise<T> {
     const allowed = LEAVES.find(leaves => leaves.method === method && leaves.path.test(path))
     if (!allowed || (allowed.self && allowed.path.exec(path)![1] !== who?.device)) throw new Error('Nothing like that leaves this page')
-    let status: number, text: string
+    const left = rests.left(base)
+    if (left) throw new CloudRefusal(429, 'slow_down', { retryInMs: left })
+    let status: number, text: string, retryAfter: string | null
     try {
       const answer = await ask(base + path, {
         method, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
@@ -78,7 +82,7 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
         headers: { ...(who && { Authorization: `Bearer ${who.token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       })
-      status = answer.status
+      status = answer.status; retryAfter = answer.headers.get('Retry-After')
       text = await textOf(answer)
     } catch (error) {
       if (error instanceof CloudUnreachable) throw error
@@ -89,7 +93,11 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
     try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
     const refusal = (answer as { error?: unknown } | null)?.error
     // Its words are single ones: a sentence is a proxy on the way.
-    if (status >= 400 && typeof refusal === 'string' && /^[a-z_]{1,40}$/.test(refusal)) throw new CloudRefusal(status, refusal)
+    if (status >= 400 && typeof refusal === 'string' && /^[a-z_]{1,40}$/.test(refusal)) {
+      const no = new CloudRefusal(status, refusal)
+      if (isToWait(no)) rests.leave(base, restAsked(answer as Record<string, unknown>, retryAfter))
+      throw no
+    }
     const read = expected.safeParse(answer)
     if (status < 200 || status >= 300 || !read.success) throw new CloudUnreachable(`HTTP ${status}, not an answer of Specrails Cloud`)
     return read.data

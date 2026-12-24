@@ -92,7 +92,7 @@ describe('signing in as a phone', () => {
     expect(phone.db.rows('attempts')).toHaveLength(1)
   })
 
-  it.each([['access_denied', 'access_denied'], ['not_invited', 'not_invited'], ['github_unavailable', 'github_unavailable'], ['anything_else', 'failed']])('says why it was not let in: %s', async (said, shown) => {
+  it.each([['access_denied', 'access_denied'], ['not_invited', 'not_invited'], ['no_room', 'no_room'], ['blocked', 'blocked'], ['github_unavailable', 'github_unavailable'], ['anything_else', 'failed'], ['signed_out', 'failed']])('says why it was not let in: %s', async (said, shown) => {
     const account = await createAccount(), phone = await openPhone(account), state = new URL(await phone.door.beginSignIn()).searchParams.get('state')
     expect(await phone.door.finishSignIn(`?error=${said}&state=${state}`)).toBe('failed')
     expect(phone.state()).toMatchObject({ session: 'out', error: shown })
@@ -101,12 +101,12 @@ describe('signing in as a phone', () => {
     expect(phone.state()).not.toHaveProperty('error')
   })
 
-  it('says that there are too many phones', async () => {
+  it.each([['too_many_devices', 409, 'too_many_phones'], ['no_room', 403, 'no_room'], ['blocked', 403, 'blocked'], ['not_invited', 403, 'not_invited'], ['slow_down', 429, 'slow_down'], ['invalid_code', 400, 'failed']])('says why it is not let in at the last moment: %s', async (said, status, shown) => {
     const account = await createAccount(), real = account.fetch
-    account.fetch = (async (address: string, init?: RequestInit) => address.endsWith('/auth/token') ? new Response('{"error":"too_many_devices"}', { status: 409 }) : real(address, init)) as typeof fetch
+    account.fetch = (async (address: string, init?: RequestInit) => address.endsWith('/auth/token') ? new Response(JSON.stringify({ error: said }), { status }) : real(address, init)) as typeof fetch
     const phone = await openPhone(account)
     expect(await phone.door.finishSignIn(account.signedIn(await phone.door.beginSignIn()))).toBe('failed')
-    expect(phone.state().error).toBe('too_many_phones')
+    expect(phone.state().error).toBe(shown)
     expect(phone.db.rows('own')).toEqual([])
   })
 
@@ -179,11 +179,11 @@ describe('signing out', () => {
     expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ status: 409 })
   })
 
-  it('leaves nothing here when the account is not invited any more', async () => {
-    const { phone, account } = await readingPhone(atlas()), refused = (async () => new Response('{"error":"not_invited"}', { status: 403 })) as unknown as typeof fetch
+  it.each(['not_invited', 'blocked'])('leaves nothing here when the account may not use the cloud any more: %s', async (said) => {
+    const { phone, account } = await readingPhone(atlas()), refused = (async () => new Response(JSON.stringify({ error: said }), { status: 403 })) as unknown as typeof fetch
     const again = await openPhone({ ...account, fetch: refused }, { db: phone.db })
     await again.door.refresh()
-    expect([left(phone.db), again.state()]).toMatchObject([[], { session: 'out', error: 'not_invited' }])
+    expect([left(phone.db), again.state()]).toMatchObject([[], { session: 'out', error: said }])
   })
 
   it('is out in every tab', async () => {

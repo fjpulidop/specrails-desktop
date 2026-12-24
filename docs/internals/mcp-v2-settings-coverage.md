@@ -68,6 +68,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | App / Core update | Updates | `system(updates)` (apply: irreversible) | action |
 | Report a problem | About | `system(report)` | action |
 | Cloud account: sign in, sign out | Profiles | `projects(profiles, op sign_in / sign_out)`: the person opens the address it gives; `op list` with `waitMs` waits for them | action |
+| Cloud account: delete it | Profiles | `projects(profiles, op delete_account)`: the person types their GitHub name and says yes in their client's dialog; not from a phone | action |
 | Computers and phones: let one in, compare letters, rename, remove | Profiles | `projects(profiles, op confirm / approve / compare / rename_computer / remove_computer)`; the letters are the ones the person reads on the other one | action |
 | Keys of the profiles: change them now, go on without something, put back what does not open | Profiles | `projects(profiles, op change_keys / go_on_without / write_over)`; not from a phone | action |
 | Recovery code: create, use | Profiles | `projects(profiles, op recovery_create / recovery_use)`, to and from a private file the person names (`options.file`) | action |

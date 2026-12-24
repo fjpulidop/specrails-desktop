@@ -2,9 +2,10 @@ import http from 'http'
 import type { AddressInfo } from 'net'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type KeyChange, type Past } from '../ports'
+import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered, type CloudApi, type KeyChange, type Past } from '../ports'
 import { ALL_FEATURES, WEB_APP, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { createCloudApi } from './cloud-api'
+import { createRests } from './rests'
 
 const TOKEN = `srcloud_${'S'.repeat(43)}`
 const callback = 'http://127.0.0.1:4200/api/cloud/callback'
@@ -106,6 +107,30 @@ describe('what a request turns into', () => {
     expect(await outcome(answering(() => Response.json({ error: 'Blocked by the policy of your company' }, { status: 403 })).me())).toBe('unreachable')
   })
 
+  it('asks nothing of a server that asks to be left alone, whatever it is and with any token, until then', async () => {
+    let clock = 0, asked = 0, there = 'https://cloud.test', answer = (): Response => Response.json({ error: 'slow_down', retryInMs: 30_000 }, { status: 429, headers: { 'Retry-After': '30' } })
+    const rests = createRests(() => clock), as = (token: string): CloudApi => createCloudApi({ server: () => there, token: () => token, rests, fetch: (async () => { asked++; return answer() }) as typeof fetch }), one = as(TOKEN), other = as('another')
+    expect(await failure(one.me())).toMatchObject({ name: 'CloudRefusal', status: 429, code: 'slow_down', details: { retryInMs: 30_000 } })
+    answer = () => new Response(null, { status: 204 }); clock = 29_000
+    expect(await Promise.all([one.me(), other.deleteProfile('p'), one.token({ code: 'c', codeVerifier: 'v', redirectUri: callback, device: { name: 'Mac', platform: 'test', publicKey: 'k' } })].map(failure))).toMatchObject(Array(3).fill({ status: 429, code: 'slow_down', details: { retryInMs: 1000 } }))
+    expect([asked, isToWait(await failure(one.me())), isUnanswered(await failure(one.me()))]).toEqual([1, true, true])
+    // Another server has said nothing.
+    there = 'https://other.test'
+    expect([await outcome(one.deleteProfile('p')), asked]).toEqual(['ok', 2])
+    there = 'https://cloud.test'; clock = 30_000
+    expect([await outcome(other.deleteProfile('p')), asked]).toEqual(['ok', 3])
+  })
+  it('knows how long from the header when the answer does not say it, and does not take another 429 for this', async () => {
+    let clock = 0, asked = 0, answer = Response.json({ error: 'too_many_orders' }, { status: 429, headers: { 'Retry-After': '600' } })
+    const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, rests: createRests(() => clock), fetch: (async () => { asked++; return answer.clone() }) as typeof fetch }), refused = await failure(api.me())
+    expect([refused, isToWait(refused), isUnanswered(refused)]).toMatchObject([{ code: 'too_many_orders' }, false, false])
+    answer = Response.json({ error: 'slow_down' }, { status: 429, headers: { 'Retry-After': '7' } })
+    await failure(api.me()); clock = 6_999; await failure(api.me())
+    expect(asked).toBe(2)
+    clock = 7_000; await failure(api.me())
+    expect(asked).toBe(3)
+  })
+
   it('stops waiting, later for what moves megabytes', async () => {
     // How long each one waits, and not how long it took: a busy computer is late for all of them.
     const given = vi.spyOn(AbortSignal, 'timeout')
@@ -154,6 +179,17 @@ async function pair(cloud = startFakeCloud()) {
 }
 
 describe('the server the tests of this repository talk to', () => {
+  it('forgets a whole account when a computer that is in says so, and nobody of it is known from then on', async () => {
+    const cloud = startFakeCloud({ features: ALL_FEATURES }), { mac, pc } = await pair(cloud), waiting = await join(cloud, 'ana', 'Mini'), phone = await join(cloud, 'ana', 'Phone', WEB_APP)
+    cloud.invited.add('eva'); const eva = await join(cloud, 'eva')
+    expect([await outcome(waiting.api.deleteAccount()), await outcome(phone.api.deleteAccount())]).toEqual(['device_pending', 'computers_only'])
+    await mac.api.approveDevice(phone.id)
+    expect([await outcome(phone.api.deleteAccount()), await outcome(pc.api.deleteAccount())]).toEqual(['computers_only', 'ok'])
+    expect(await Promise.all([mac, pc, waiting, phone, eva].map(({ api }) => outcome(api.me())))).toEqual([...Array(4).fill('signed_out'), 'ok'])
+    expect([await outcome(pc.api.deleteAccount()), (await join(cloud)).account === mac.account]).toEqual(['signed_out', false])
+    const first = (await pair()).mac
+    expect(await outcome(first.api.deleteAccount())).toBe('unreachable')
+  })
   it('trusts the first computer, and the rest wait until one lets them in', async () => {
     const cloud = startFakeCloud(), mac = await join(cloud)
     expect(mac.state).toBe('approved')

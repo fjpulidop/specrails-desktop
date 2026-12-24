@@ -282,6 +282,27 @@ describe('/api/cloud', () => {
   })
 })
 
+describe('deleting the account', () => {
+  it('needs the name of the person and what they know that this computer does not have', async () => {
+    server = startFakeCloud({ features: [...ALL_FEATURES] })
+    const mac = app('Mac'), pc = app('PC')
+    await mac.signIn(); const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Personal' })
+    await pc.signIn(); await letIn(mac.computer, pc.computer); await pc.call('post', '/sync')
+    pc.computer.addProject('atlas').set('spec/1', spec(1)); await pc.call('post', '/projects', { projectId: 'atlas', profileId: profile })
+    expect((await mac.call('get', '')).body.cloud.account).toEqual({ name: 'ana', canDelete: true })
+    for (const body of [undefined, {}, { account: 5 }, { account: 'ana', without: 'atlas' }, { account: 'ana', without: [5] }]) expect(await mac.call('delete', '/account', body)).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect(await mac.call('delete', '/account', { account: 'eva' })).toMatchObject({ status: 409, body: { error: 'name_differs' } })
+    expect(await mac.call('delete', '/account', { account: 'ana' })).toMatchObject({ status: 409, body: { error: 'not_all_here', details: ['atlas'] } })
+    server.failNext('slow', { path: /account/ })
+    expect(await mac.call('delete', '/account', { account: 'ana', without: ['atlas'] })).toMatchObject({ status: 429, body: { error: 'slow_down' } })
+    mac.computer.clock += 31_000
+    expect(await mac.call('delete', '/account', { account: 'ana', without: ['atlas'] })).toMatchObject({ status: 200, body: { cloud: { session: 'out', account: null, profiles: [], projects: [] } } })
+    expect(server.data.accounts.size).toBe(0)
+    expect((await pc.call('post', '/sync')).body.cloud).toMatchObject({ session: 'out', signInError: 'signed_out' })
+    expect(await mac.call('delete', '/account', { account: 'ana' })).toMatchObject({ status: 409, body: { error: 'signed_out' } })
+  })
+})
+
 describe('the page after signing in', () => {
   it('changes nothing with an answer that was not asked for, and runs nothing', async () => {
     const mac = app('Mac'), web = express()

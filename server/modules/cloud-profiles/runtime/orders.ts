@@ -10,7 +10,7 @@ import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
-import { hasNoNetwork, type CloudApi, type MissionAway } from '../ports'
+import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
 import { seenOf } from './order-asks'
@@ -269,7 +269,7 @@ export function createOrders(deps: OrdersDeps) {
     const isNews = heard !== undefined && heard !== tried
     if (rests.isOn(MAILBOX) && !isAwaited && !isNews) return
     if (heard !== undefined) tried = heard
-    try { await exchange(isWhole ? undefined : heard); isTried = true } catch (error) { if (!hasNoNetwork(error)) rests.failed(MAILBOX); throw error }
+    try { await exchange(isWhole ? undefined : heard); isTried = true } catch (error) { if (!hasNoNetwork(error) && !isToWait(error)) rests.failed(MAILBOX); throw error }
   }
   /** What is taken and answered goes on after a look has ended, and nobody is told that it failed: at the next one there is something left to ask for again, or not. */
   function noteHowItWent(): void {

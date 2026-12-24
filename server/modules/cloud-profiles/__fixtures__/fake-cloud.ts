@@ -16,7 +16,7 @@ const CODE_MS = 60_000, PENDING_MS = 24 * 3_600_000, SEEN_EVERY_MS = 60_000, BAT
 /** Where the web app is received back: whatever signs in from there is a phone. */
 export const WEB_APP = 'https://companion.specrails.dev/'
 /** What the server that comes after the first one says that it can do. */
-export const ALL_FEATURES = ['orders', 'keys', 'phones']
+export const ALL_FEATURES = ['orders', 'keys', 'phones', 'account']
 
 type DeviceKind = 'computer' | 'phone'
 interface FakeDevice { id: string; accountId: string; name: string; platform: string; kind: DeviceKind; publicKey: string; token: string | null; state: 'pending' | 'approved' | 'revoked'; used: boolean; failedProofs: number; createdAt: number; seenAt: number; /** Another one each time there is something for it in its mailbox. */ mail?: string }
@@ -77,7 +77,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
   const limits = { ...FAKE_LIMITS, ...options.limits }, recipients = limits.devices + limits.phones + limits.pendingDevices + 1
   const knows = (feature: string): boolean => cloud.features?.includes(feature) ?? false
   const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map() }
-  const failures: Array<{ when: 'before' | 'after' | 'broken'; path?: RegExp }> = []
+  const failures: Array<{ when: 'before' | 'after' | 'broken' | 'slow'; path?: RegExp; retryInMs: number }> = []
   let ahead = 0, last = 0
   // Never the same twice, so that what was created first is always listed first.
   const now = (): number => last = Math.max(last + 1, Date.now() + ahead)
@@ -202,6 +202,13 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
         ...(cloud.features && { features: cloud.features }),
         ...(device.state === 'pending' && { approvers: devicesOf(device.accountId).filter(other => other.state === 'approved' && other.kind === 'computer').map(({ id, name, publicKey }) => ({ id, name, publicKey })) }),
       } }
+    }],
+    ['DELETE', /^\/account$/, 'approved', 0, ({ device: { accountId } }) => {
+      ifKnown('account')
+      data.accounts.delete(accountId); data.recovery.delete(accountId)
+      for (const things of [data.codes, data.devices, data.profiles] as Array<Map<string, { accountId: string }>>) for (const [id, thing] of things) if (thing.accountId === accountId) things.delete(id)
+      for (const [key, order] of data.orders) if (!data.devices.has(order.from) || !data.devices.has(order.to)) data.orders.delete(key)
+      return {}
     }],
     ['DELETE', /^\/devices\/([^/]+)$/, 'signed in', 0, ({ device: own, params }) => {
       const id = parse(Uuid, params[0])
@@ -448,7 +455,9 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     const token = /^Bearer (srcloud_[A-Za-z0-9_-]{43})$/.exec(authorization ?? '')?.[1], at = now()
     const device = token && [...data.devices.values()].find(known => known.token === token)
     if (!device || expired(device)) throw new Refusal(401, 'signed_out')
-    if (!cloud.invited.has(data.accounts.get(device.accountId)!.person)) throw new Refusal(403, 'not_invited')
+    const { person } = data.accounts.get(device.accountId)!
+    if (cloud.blocked.has(person)) throw new Refusal(403, 'blocked')
+    if (!cloud.invited.has(person)) throw new Refusal(403, 'not_invited')
     if (!device.used || device.seenAt < at - SEEN_EVERY_MS) Object.assign(device, { seenAt: at, used: true })
     return device
   }
@@ -484,13 +493,17 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     features: options.features,
     /** Who may sign in. */
     invited: new Set(['ana']),
+    /** Who may not use it, invited or not. */
+    blocked: new Set<string>(),
+    /** The places are taken: only who has an account gets in. */
+    full: false,
     github: 'ok' as 'ok' | 'refused' | 'down',
     /** Nothing gets through; or, whoever asks has `no network`. */
     offline: false as boolean | 'no network',
     /** `POST /v1/profiles`, in the order they were sent, the lost ones too. */
     requests: [] as string[],
-    /** The next ones (of those matching `path`, if given) get no answer: `before` they do anything, or `after` it is done. `broken`: the server answers that it failed, and did nothing. */
-    failNext(when: 'before' | 'after' | 'broken', { times = 1, path }: { times?: number; path?: RegExp } = {}): void { for (let time = 0; time < times; time++) failures.push({ when, ...(path && { path }) }) },
+    /** The next ones (of those matching `path`, if given) get no answer: `before` they do anything, or `after` it is done. `broken`: the server answers that it failed, and did nothing. `slow`: that too much was asked, and in how long it can be asked again. */
+    failNext(when: 'before' | 'after' | 'broken' | 'slow', { times = 1, path, retryInMs = 30_000 }: { times?: number; path?: RegExp; retryInMs?: number } = {}): void { for (let time = 0; time < times; time++) failures.push({ when, retryInMs, ...(path && { path }) }) },
     /** It does not fail any more. */
     mend(): void { failures.length = 0 },
     /** Time goes by. */
@@ -502,8 +515,10 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       const { redirect_uri: redirectUri, state, code_challenge: challenge } = Authorize.parse(Object.fromEntries(url.searchParams))
       if (!isLoopback(redirectUri) && !(knows('phones') && redirectUri === WEB_APP)) throw new Error(`not an address that it goes back to: ${redirectUri}`)
       if (cloud.github !== 'ok') return { state, error: cloud.github === 'down' ? 'github_unavailable' : 'access_denied' }
+      if (cloud.blocked.has(person)) return { state, error: 'blocked' }
       if (!cloud.invited.has(person)) return { state, error: 'not_invited' }
       let account = [...data.accounts.values()].find(known => known.person === person)
+      if (!account && cloud.full) return { state, error: 'no_room' }
       if (!account) data.accounts.set((account = { id: randomUUID(), person, name: person }).id, account)
       const code = randomBytes(32).toString('base64url')
       data.codes.set(code, { accountId: account.id, challenge, redirectUri, expiresAt: now() + CODE_MS })
@@ -515,9 +530,10 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       await Promise.resolve()
       init?.signal?.throwIfAborted()
       const index = failures.findIndex(failure => !failure.path || failure.path.test(name))
-      const failure = index < 0 ? undefined : failures.splice(index, 1)[0]!.when
+      const { when: failure, retryInMs = 0 } = index < 0 ? {} : failures.splice(index, 1)[0]!
       if (cloud.offline === 'no network') throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })
       if (cloud.offline || failure === 'before') throw new TypeError('fetch failed')
+      if (failure === 'slow') return Response.json({ error: 'slow_down', retryInMs }, { status: 429, headers: { 'Retry-After': String(Math.ceil(retryInMs / 1000)) } })
       if (failure === 'broken') return Response.json({ error: 'internal' }, { status: 500 })
       const answer = respond(method, url, new Headers(init?.headers), init?.body as string | undefined)
       if (failure) throw new TypeError('fetch failed')

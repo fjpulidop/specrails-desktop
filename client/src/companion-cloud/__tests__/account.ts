@@ -30,7 +30,7 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   const computers = new Map<string, Computer>(), phones: Phone[] = [], profiles = new Map<string, Profile>(), codes = new Map<string, { challenge: string; redirectUri: string }>()
   const requests: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown }> = []
   const mail = new Map<string, Mail>(), replies = new Map<string, number>()
-  let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, answering: ((path: string, answer: unknown) => unknown) | null = null
+  let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, rest = 0, answering: ((path: string, answer: unknown) => unknown) | null = null
   for (const [id, name, platform] of [[STUDIO, 'Studio', 'darwin'], [LAPTOP, 'Laptop', 'win32']] as const) computers.set(id, { id, name, platform, keys: await createKeyPair(), state: 'approved', seenAt: NOW - 1000 })
 
   function advance(profile: Profile): number { profile.seq++; profile.tags.set(profile.seq, `t${++tags}`); return profile.seq }
@@ -52,6 +52,8 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     phone: (): Phone => phones.at(-1)!,
     /** The server does not answer. */
     down(down = true): void { isDown = down },
+    /** It attends nothing more, and asks to be left alone for this long. */
+    slow(ms = 0): void { rest = ms },
     /** The computers go on asking it for what is new. */
     seen(at: number): void { for (const computer of computers.values()) if (computer.state === 'approved') computer.seenAt = at },
     /** Another thing instead of what it would answer. */
@@ -126,6 +128,7 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
       const url = new URL(address), path = url.pathname.replace(/^\/v1/, ''), method = init.method ?? 'GET', headers = init.headers as Record<string, string>, body = init.body ? JSON.parse(String(init.body)) as Record<string, never> : undefined
       requests.push({ method, path: path + url.search, headers, body })
       if (isDown) throw new TypeError('Failed to fetch')
+      if (rest) return new Response(JSON.stringify({ error: 'slow_down', retryInMs: rest }), { status: 429 })
       const reply = (status: number, answer: unknown): Response => new Response(answer === undefined ? null : JSON.stringify(answer), { status })
       try { const answer = await handle(method, path, url.searchParams, headers, body), said = answering ? answering(path, answer) : answer; return method === 'DELETE' ? reply(200, said ?? {}) : reply(method === 'POST' ? 201 : 200, said) } catch (error) {
         if (!(error instanceof Refusal)) throw error

@@ -17,6 +17,7 @@ import type { Equipment } from '../runtime/missing'
 import type { OrderHost } from '../runtime/orders'
 import type { RepositoryFolder } from '../runtime/open-profile'
 import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
+import { createRests } from '../runtime/rests'
 import { createCloudSession, type CloudSession } from '../runtime/session'
 import type { FakeCloud } from './fake-cloud'
 import { ProjectMissions, missionsOf, type Missions } from './missions'
@@ -205,7 +206,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const awayOf = ({ id, projectId, elsewhere }: MissionHome): MissionAway | null => elsewhere ? { id, projectId, computerId: elsewhere.computerId, coming: elsewhere.coming === true } : null
   const changing = (projectId: string, item: Buildable): number[] => specsOf(projects.get(projectId)!, item).filter(spec => 'spec' in item || !self.cloud.ownership(projectId).builds({ spec }))
   const start = (): CloudProfiles => {
-    const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
+    const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, rests: createRests(() => Date.now() + self.clock), fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
     self.session = session
     const service: CloudProfiles = createCloudProfiles({

@@ -57,6 +57,33 @@ describe('what comes in', () => {
     for (let at = 0; at < 3; at++) await expect(cloud.profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
   })
 
+  it('is not asked for while the server wants to be left alone, whoever asks', async () => {
+    const clock = { now: 1_000_000 }, slow = (says: object, headers = {}) => new Response(JSON.stringify({ error: 'slow_down', ...says }), { status: 429, headers })
+    const fetch = answering(slow({ retryInMs: 90_000 }), json({ profiles: [] }), slow({ retryInMs: 365 * 24 * 3_600_000 }), slow({}, { 'Retry-After': '7' }), json({ profiles: [] })), cloud = createCloud({ server: SERVER, fetch: fetch as unknown as typeof globalThis.fetch, now: () => clock.now })
+    const refused = (retryInMs?: number) => ({ name: 'CloudRefusal', status: 429, code: 'slow_down', details: retryInMs ? { retryInMs } : {} })
+    await expect(cloud.profiles(who)).rejects.toMatchObject(refused())
+    clock.now += 89_000
+    await expect(cloud.devices(who)).rejects.toMatchObject(refused(1000))
+    expect(fetch).toHaveBeenCalledTimes(1)
+    clock.now += 1000
+    expect(await cloud.profiles(who)).toEqual([])
+    // A year is an hour, and without a number in the answer it is the one of the header.
+    await expect(cloud.profiles(who)).rejects.toMatchObject(refused())
+    clock.now += 3_599_999
+    await expect(cloud.profiles(who)).rejects.toMatchObject(refused(1))
+    clock.now += 1
+    await expect(cloud.profiles(who)).rejects.toMatchObject(refused())
+    clock.now += 6999
+    await expect(cloud.profiles(who)).rejects.toMatchObject(refused(1))
+    clock.now += 1
+    expect([await cloud.profiles(who), fetch.mock.calls.length]).toEqual([[], 5])
+  })
+  it('is another matter when it is only of the orders', async () => {
+    const fetch = answering(json({ error: 'too_many_orders' }, 429), json({ profiles: [] })), cloud = cloudOf(fetch)
+    await expect(cloud.sendOrder(who, { id: OTHER, to: ID, urgent: true, body: 'AAAA', expiresInMs: 60_000 })).rejects.toMatchObject({ code: 'too_many_orders' })
+    expect(await cloud.profiles(who)).toEqual([])
+  })
+
   it.each([
     ['an id that is a path', { id: '../x' }], ['a key that is not base64', { sealedKey: '<b>' }], ['a number that is a text', { seq: '1' }], ['a key id that is not one', { keyId: 'x' }], ['a tag that is an address', { tag: 'a&since=0' }],
   ])('has the shape it should, or is nothing: %s', async (_what, wrong) => {

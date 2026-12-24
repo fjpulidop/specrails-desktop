@@ -17,7 +17,7 @@ const COMPUTERS_MS = 60_000
 /** A page stays open for days: what the server knows how to do is asked again. */
 const SERVER_MS = 10 * 60_000
 
-export type SignInError = 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_phones' | 'failed' | 'signed_out'
+export type SignInError = 'access_denied' | 'not_invited' | 'no_room' | 'blocked' | 'slow_down' | 'github_unavailable' | 'too_many_phones' | 'failed' | 'signed_out'
 export interface Approver { id: string; name: string; letters: string; confirmed: boolean }
 export interface KnownComputer { id: string; name: string; platform: string; lastSeenAt: string; compared: boolean; letters?: string }
 export type PhoneCipher = Pick<ProfileCipher, 'version' | 'id' | 'open' | 'openName'>
@@ -26,6 +26,8 @@ export interface OpenProfile { cipher: PhoneCipher; keyId: string }
 
 const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), character => character.charCodeAt(0))
 const base64 = (some: Uint8Array): string => btoa(Array.from(some, byte => String.fromCharCode(byte)).join(''))
+/** What the browser may bring back instead of a code. */
+const BROUGHT: readonly string[] = ['access_denied', 'not_invited', 'no_room', 'blocked', 'github_unavailable'] satisfies SignInError[]
 const secret = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)))
 const refusedWith = (error: unknown, ...codes: string[]): boolean => error instanceof CloudRefusal && codes.includes(error.code)
 
@@ -122,12 +124,12 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
       // Signed in meanwhile in another tab: a second identity would take the place of the only key there is.
       if (own) return 'done'
       if (attempt.expiresAt < now()) return fail('failed')
-      if (!code) return fail(refusal === 'access_denied' || refusal === 'not_invited' || refusal === 'github_unavailable' ? refusal : 'failed')
+      if (!code) return fail(BROUGHT.includes(refusal!) ? refusal as SignInError : 'failed')
       try {
         const { publicKey, privateKey } = await createLockedKeyPair()
         const given = await cloud.token({ code, codeVerifier: attempt.verifier, redirectUri: attempt.redirectUri, device: { ...device, publicKey: base64(publicKey) } })
         await keep.enter({ server: cloud.server, token: given.token, account: given.account, device: given.device.id, publicKey, privateKey, entered: given.device.state === 'approved', seen: {}, approvers: [], compared: [], gone: [], versions: {} })
-      } catch (why) { return fail(refusedWith(why, 'too_many_devices', 'too_many_phones') ? 'too_many_phones' : 'failed') }
+      } catch (why) { return fail(refusedWith(why, 'too_many_devices', 'too_many_phones') ? 'too_many_phones' : refusedWith(why, 'not_invited', 'no_room', 'blocked', 'slow_down') ? (why as CloudRefusal).code as SignInError : 'failed') }
       error = undefined
       await load()
       return 'done'

@@ -92,7 +92,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     service: {
       view: () => stub.view,
       sync: change('sync', undefined), setActive: change('setActive', undefined), signIn: change('signIn', { url: 'https://cloud.example.test/authorize?state=abc' }),
-      signOut: change('signOut', undefined),
+      signOut: change('signOut', undefined), deleteAccount: change('deleteAccount', undefined),
       confirmApprover: sameLetters('confirmApprover', (id) => stub.view.approvers.find((item) => item.id === id)?.letters),
       approve: sameLetters('approve', (id) => stub.view.computers.find((item) => item.id === id)?.letters),
       compare: sameLetters('compare', (id) => stub.view.computers.find((item) => item.id === id)?.compare),

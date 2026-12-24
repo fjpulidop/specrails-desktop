@@ -25,6 +25,10 @@ export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, 
 export const SYNC_INTERVAL_MS = 10_000
 /** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
 export const GONE_AFTER_MS = 10 * 60_000
+/** What the cloud keeps of a person, and for how long. It is offered wherever they sign in. */
+export const PRIVACY_URL = 'https://specrails.dev/privacy'
+/** Whether that is the account, by its name on GitHub as people write it: with the @ or without, in any case. */
+export const isAccountNamed = (typed: string, name: string | undefined): boolean => !!name && typed.trim().replace(/^@/, '').toLowerCase() === name.trim().toLowerCase()
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────
 
@@ -323,9 +327,14 @@ export interface CloudView {
   enabled: boolean
   /** `waiting`: signed in, and another computer (or the recovery code) has to let this one in. */
   session: 'out' | 'waiting' | 'in'
-  account: { name: string } | null
-  /** Why the last attempt to sign in did not work. `too_many_computers`: one has to be removed first, on another computer. */
-  signInError?: 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_computers' | 'failed' | 'signed_out'
+  /** `name`: the one of GitHub. `canDelete`: only when this computer can delete the whole account now: it is in, and the server knows how to. */
+  account: { name: string; canDelete?: true } | null
+  /**
+   * Why the last attempt to sign in did not work. `too_many_computers`: one has to be removed first, on another computer. `no_room`: the places
+   * are taken; whoever has an account still gets in. `blocked`: that GitHub account may not use this cloud. `signed_out`: this computer was in and is
+   * not any more: it was removed on another one, or the account was deleted.
+   */
+  signInError?: 'access_denied' | 'not_invited' | 'no_room' | 'blocked' | 'github_unavailable' | 'too_many_computers' | 'slow_down' | 'failed' | 'signed_out'
   computers: ComputerView[]
   /** The computers that are not in the account any more, removed or signed out. It is written down here: known without a connection too, while `computers` is still empty. */
   left: string[]
@@ -418,6 +427,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `PUT /active` | `{ active }` | |
  * | `POST /sign-in` | | `{ url }` to open in the browser |
  * | `POST /sign-out` | `{ force? }` | |
+ * | `DELETE /account` | `{ account, without? }` | all that the cloud keeps of the account, of every computer and phone, for good; what each one has stays on it. `account`: the name of the person on GitHub, typed by them (`name_differs`). What the others published is brought first: `not_all_here`, with the names in `details` (an empty one is a profile that does not open here), when something of it is only in the cloud or on them, and nothing is deleted until the person has been told: `without` are the names they were told |
  * | `POST /approvers/:id/confirm` | `{ letters }` | on the new computer: these are the letters the other one shows |
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
  * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
@@ -458,8 +468,12 @@ export interface ToldToCome { spec: number; chain?: string }
  */
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'
-  /** The server refused who signs in, or what is asked (its own words, in `detail`). */
-  | 'not_invited' | 'refused'
+  /** The server refused who signs in, or what is asked (its own words, in `detail`). `blocked`: this GitHub account may not use it. */
+  | 'not_invited' | 'blocked' | 'refused'
+  /** Too much was asked in a short time. Nothing was done, and nothing is wrong: the same can be asked again in a moment. */
+  | 'slow_down'
+  /** Deleting the account: the server does not know how to. What was typed is not its name. Something of it would be lost for this computer, and the person was not told. */
+  | 'account_unsupported' | 'name_differs' | 'not_all_here'
   /** The letters are not the ones this computer sees: somebody may be in the middle. */
   | 'letters_differ'
   /** It is the only computer that can open the profiles: without a recovery code they would be lost. */

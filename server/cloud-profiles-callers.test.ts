@@ -33,6 +33,7 @@ const DECIDED: Record<string, string> = {
   'POST /cloud/recovery/kept': HERE,
   'POST /cloud/recovery/use': HERE,
   // Gone for every computer.
+  'DELETE /cloud/account': HERE,
   'DELETE /cloud/profiles/:id': HERE,
   'DELETE /cloud/projects/:id': HERE,
   // Whom this computer obeys, and what is asked of another one from it.
@@ -70,7 +71,7 @@ function app() {
   return { web: express().use(express.json()).use('/api', router), routes, touched }
 }
 /** What every route takes: whether it is taken is not looked at here. */
-const BODY = { active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, to: 'x', kind: 'x' }
+const BODY = { account: 'x', active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, to: 'x', kind: 'x' }
 
 describe('who may ask for each thing of the cloud', () => {
   const { web, routes, touched } = app()

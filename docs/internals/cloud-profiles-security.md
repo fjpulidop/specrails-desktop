@@ -42,7 +42,7 @@ Another program of the same person on the same computer is no boundary: it can r
   | Callers | What |
   | --- | --- |
   | The window of this computer | Whom it accepts orders from |
-  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, taking a project out of the cloud, orders and taking them back |
+  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, deleting the whole account (with the GitHub name typed), taking a project out of the cloud, orders and taking them back |
   | Also their paired phone | Putting a project in a profile, opening it or leaving it, settling a clash, going on with a mission here |
   | Also the agent of a mission | Reading, syncing, creating and naming profiles, naming a computer, taking a build over (its tool asks the person first) |
   | An order, or the app by itself | Nothing |
@@ -56,6 +56,8 @@ Another program of the same person on the same computer is no boundary: it can r
 - A computer that is in the account and has been taken over reads everything in the profiles, and can order what the
   computers that accept orders from it allow. The cure is removing it, which changes the keys.
 - What a removed computer or phone had downloaded stays with it.
+- Deleting the account takes away what the cloud keeps, not what is on each computer. The daily copies of the server take up to about five weeks to
+  forget it: until then it is there, sealed as it was.
 - Removing a phone from the account does not end its direct pairings, one in each computer it was paired with. The app says so, offers to
   end the ones of the computer where it is removed, and sends to Settings ▸ Mobile of the others, which
   lists them also while mobile access is off: turning it off ends no pairing. No agent of the app shows a pairing code, lets a

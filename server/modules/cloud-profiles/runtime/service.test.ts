@@ -253,8 +253,8 @@ describe('who builds', () => {
 })
 
 describe('when something fails', () => {
-  it('ends the same whichever request loses its answer or does not arrive', async () => {
-    for (const when of ['before', 'after'] as const) {
+  it('ends the same whichever request loses its answer, does not arrive or is asked for too soon', async () => {
+    for (const when of ['before', 'after', 'slow'] as const) {
       for (let step = 0; step < 14; step++) {
         server = startFakeCloud()
         const { onMac, onPc } = await twoComputers()
@@ -265,8 +265,9 @@ describe('when something fails', () => {
         server.fetch = real
         const count = server.requests.length
         const stop = vi.spyOn(server.requests, 'push').mockImplementation((...names: string[]) => { if (left-- === 0) server.failNext(when, { times: 1 }); return Array.prototype.push.apply(server.requests, names) })
-        await mac.cloud.sync(); pc.restart(); await pc.cloud.sync(); mac.restart()
+        await mac.cloud.sync().catch(() => undefined); pc.restart(); await pc.cloud.sync().catch(() => undefined)
         stop.mockRestore()
+        if (when === 'slow') { mac.clock += 31_000; pc.clock += 31_000 } else mac.restart()
         await settle(mac, pc)
         sameProjects(onMac, onPc)
         expect([when, step, server.requests.length > count, [18, 19].map(number => title(onMac, number)).sort(), title(onMac, 16), onMac.spec(16).record.problem]).toEqual([when, step, true, ['New on the Mac', 'New on the PC'], 'From the Mac', 'From the PC'])
@@ -954,6 +955,49 @@ describe('by itself', () => {
       other.edit(1, document => { document.record.title = 'Of the other' }); mac.cloud.ownership('shop').publish()
       await requestsIn(mac, 2)
       expect(mac.cloud.view().profiles.map(({ name, sync: { pending } }) => [name, pending])).toEqual([['Personal', 1], ['Work', 0]])
+    })
+  })
+  describe('with a server that asks to be left alone', () => {
+    const sync = (computer: TestComputer) => computer.cloud.view().profiles[0]!.sync, MINUTE = 60
+    let onMac: MemoryProject, onPc: MemoryProject
+    beforeEach(async () => { ({ onMac, onPc } = await twoComputers()); await started(mac); await requestsIn(mac, 60) })
+    afterEach(async () => { await mac.cloud.stop() })
+
+    it.each([['which profiles there are', /profiles$/], ['who it is', /me$/], ['who has no keys', /missing$/], ['what is in a profile', /GET .*changes/], ['what is written', /POST .*changes/]])('asks for nothing until then, says nothing of it and gets in step by itself (%s)', async (_, path) => {
+      const told = vi.mocked(console.error).mock.calls.length
+      onPc.edit(16, document => { document.record.title = 'From the PC' }); await pc.cloud.sync(); server.requests.length = 0
+      server.failNext('slow', { path, retryInMs: 5 * MINUTE * 1000 })
+      const refused = (): boolean => path.test(server.requests.at(-1) ?? '')
+      for (let second = 0; second < 70 && !refused(); second++) { onMac.edit(15, document => { document.record.title = `Step ${second}` }); mac.cloud.ownership('atlas').publish(); await requestsIn(mac, 1) }
+      expect(refused()).toBe(true)
+      onMac.edit(15, document => { document.record.title = 'The last one' }); mac.cloud.ownership('atlas').publish()
+      expect(await requestsIn(mac, 4 * MINUTE + 50)).toBe(0)
+      expect([mac.cloud.view().session, sync(mac)]).toEqual(['in', { state: 'syncing', pending: 1, at: expect.any(String) }])
+      expect(vi.mocked(console.error).mock.calls).toHaveLength(told)
+      server.mend(); await requestsIn(mac, 75); await pc.cloud.sync()
+      expect([sync(mac).state, title(onPc, 15), title(onMac, 16)]).toEqual(['synced', 'The last one', 'From the PC'])
+      expect(await requestsIn(mac, 60)).toBe(6 + 3)
+    })
+    it('tells the person when it is they who ask, and asks no sooner for that', async () => {
+      server.failNext('slow', { retryInMs: 2 * MINUTE * 1000 })
+      const refused = { name: 'CloudRefusal', code: 'slow_down' }
+      await expect(mac.cloud.sync()).rejects.toMatchObject(refused)
+      server.requests.length = 0
+      for (const work of [mac.cloud.sync(), mac.cloud.createProfile('Work'), mac.cloud.renameComputer(mac.session.deviceId()!, 'Other'), mac.cloud.signOut(false)]) await expect(work).rejects.toMatchObject(refused)
+      expect(await code(mac.cloud.ownership('atlas').claim({ spec: 15 }))).toBe('cloud-not-ready')
+      mac.cloud.looked()
+      expect([server.requests, await requestsIn(mac, MINUTE), mac.cloud.view().session]).toEqual([[], 0, 'in'])
+      await requestsIn(mac, 75)
+      expect([await code(mac.cloud.ownership('atlas').claim({ spec: 15 })), await code(mac.cloud.createProfile('Work')), await code(mac.cloud.sync())]).toEqual(['ok', 'ok', 'ok'])
+    })
+    it('goes on in an hour, although it says a year', async () => {
+      server.failNext('slow', { retryInMs: 365 * 24 * 3_600_000 })
+      await requestsIn(mac, 15)
+      mac.clock += 3_500
+      expect(await requestsIn(mac, 60)).toBe(0)
+      mac.clock += 3_600_000
+      await requestsIn(mac, 75)
+      expect(sync(mac).state).toBe('synced')
     })
   })
   it('stops when it is told to, and waits for what it was doing', async () => {

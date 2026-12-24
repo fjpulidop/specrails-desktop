@@ -9,7 +9,7 @@ import type { CloudProfiles } from '../runtime/service'
 
 const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [] }
 /** Never 401: that is this app's own token, and the window would start over. */
-const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
+const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, slow_down: 429, offline: 503, server: 502, clone_failed: 502 }
 
 function answerFor(error: unknown): { status: number; body: { error: string; detail: string; details?: string[]; comes?: MoreComes['comes'] } } {
   const said = (code: CloudErrorCode, detail = '', details?: string[]): ReturnType<typeof answerFor> => ({ status: STATUS[code] ?? 409, body: { error: code, detail, ...(details ? { details } : {}), ...(error instanceof MoreComes ? { comes: error.comes } : {}) } })
@@ -66,6 +66,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('put', '/active', 'anyone', (cloud, body) => cloud.setActive(text(body.active, 'active')))
   route('post', '/sign-in', 'here', cloud => cloud.signIn())
   route('post', '/sign-out', 'here', (cloud, body) => cloud.signOut(body.force === true))
+  route('delete', '/account', 'here', (cloud, body) => cloud.deleteAccount(text(body.account, 'account'), told(body.without)))
   route('post', '/approvers/:id/confirm', 'here', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
   route('post', '/computers/:id/compare', 'here', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
   route('post', '/computers/:id/approve', 'here', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
@@ -98,6 +99,12 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/takeover', 'anyone', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
   route('get', '/missions/:id/continue', 'anyone', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
   route('post', '/missions/:id/continue', 'person', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
+}
+/** Whoever says nothing told the person nothing: what would be lost is then refused. */
+function told(value: unknown): string[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || !value.every(name => typeof name === 'string')) throw new CloudError('bad_request', 'without is a list of names')
+  return value
 }
 const isSpec = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const isChain = (value: unknown): value is string => typeof value === 'string' && /^K[1-9]\d*$/.test(value)

@@ -83,7 +83,7 @@ In **Einstellungen ▸ Mobil** in Desktop kannst du ein gekoppeltes Gerät auf e
 
 ## Unterwegs, außerhalb deines WLANs
 
-Das Smartphone spricht direkt mit deinem Computer, über eine verschlüsselte Verbindung. Deine Missionen, Specs und dein Code laufen nie über einen Server von uns.
+Ein gekoppeltes Smartphone spricht direkt mit deinem Computer, über eine verschlüsselte Verbindung. Auf diesem Weg laufen deine Missionen, Specs und dein Code nie über einen Server von uns.
 
 Nur das erneute Verbinden nutzt einen: Wenn die App wieder geöffnet wird, finden sich Smartphone und Desktop über einen kleinen Briefkasten auf specrails.dev. Er enthält die Verbindungsdaten (Netzwerkadressen und Gerätekennungen), die nach 60 Sekunden ablaufen, und nichts über deine Projekte.
 

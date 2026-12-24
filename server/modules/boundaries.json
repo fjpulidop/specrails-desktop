@@ -557,6 +557,7 @@
       "runtime/orders.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
+      "runtime/rests.ts",
       "runtime/service.ts",
       "runtime/session.ts",
       "runtime/spend-files.ts",
@@ -647,6 +648,7 @@
       ],
       "runtime/cloud-api.ts": [
         "../ports",
+        "./rests",
         "zod"
       ],
       "runtime/computer-documents.ts": [

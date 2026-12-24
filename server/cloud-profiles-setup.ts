@@ -49,6 +49,7 @@ import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/c
 import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
+import { createRests } from './modules/cloud-profiles/runtime/rests'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
 import type { MissionAsk } from './modules/cloud-profiles/domain/contract'
@@ -78,7 +79,9 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
-  const api = createCloudApi({ server: cloudProfilesServer, token: () => identity.read()?.token ?? null })
+  // One for whoever asks the server from here.
+  const rests = createRests(Date.now)
+  const api = createCloudApi({ server: cloudProfilesServer, token: () => identity.read()?.token ?? null, rests })
   const internal = createInternalApi({ port, caller: { kind: 'app' } })
   const stamp = (): string => new Date().toISOString()
   const usage = createRegistryUsageSource({ desktopDb: db, projects: () => registry.listContexts().map(({ project }) => ({ id: project.id, ticketsPath: resolveProjectTicketsPath(project), home: projectHomeDir(project.slug) })) })
@@ -143,7 +146,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     const progress = specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) })
     return progress && asks ? { ...progress, asks } : progress
   }
-  const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
+  const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
     profileName: id => identity.read()?.profiles[id]?.name || null,

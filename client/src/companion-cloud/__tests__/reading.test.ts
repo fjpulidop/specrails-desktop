@@ -83,6 +83,31 @@ describe('bringing what is new', () => {
     expect(phone.state()).toMatchObject({ offline: false, syncedAt: new Date(now).toISOString() })
   })
 
+  it('says nothing of a server that asks to be left alone, and goes on by itself when it can', async () => {
+    let now = NOW
+    const { phone, account, profile } = await readingPhone(atlas(), { now: () => now }), warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await account.write(profile, SPEC, renamed('Guests'))
+    account.slow(5 * 60_000); account.requests.length = 0
+    await phone.door.refresh()
+    const list = async () => (await phone.tool('projects', { action: 'list' })).json as { warnings?: string[] }
+    expect([phone.state(), await titleOf(phone), (await list()).warnings]).toEqual([expect.objectContaining({ session: 'in', reading: 'ready', offline: false, syncedAt: new Date(NOW).toISOString() }), 'Invitations', undefined])
+    expect(account.requests).toHaveLength(1)
+    account.slow(0); now += 4 * 60_000
+    await phone.door.refresh()
+    expect([account.requests.length, phone.state().syncedAt]).toEqual([1, new Date(NOW).toISOString()])
+    now += 60_000
+    await phone.door.refresh()
+    expect([phone.state().syncedAt, await titleOf(phone), warned.mock.calls]).toEqual([new Date(now).toISOString(), 'Guests', []])
+  })
+  it('is not a profile that could not be read either, when it asks for that in the middle', async () => {
+    const { phone, account, profile } = await readingPhone(atlas())
+    await account.write(profile, SPEC, renamed('Guests'))
+    // The list of profiles comes, and their pages do not.
+    account.lie((path, answer) => { if (path === '/profiles') account.slow(60_000); return answer })
+    await phone.door.refresh()
+    expect([phone.state().offline, ((await phone.tool('projects', { action: 'list' })).json as { warnings?: string[] }).warnings]).toEqual([false, undefined])
+  })
+
   it('uses what came before the server stopped answering', async () => {
     const { phone, account, profile } = await readingPhone(atlas(), { page: 1 })
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1601 source/build files. Nearby tests are linked where names
+Includes 1603 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -319,12 +319,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/cloud-profiles/components
 
-- [AccountCard.tsx](../../client/src/features/cloud-profiles/components/AccountCard.tsx)
+- [AccountCard.tsx](../../client/src/features/cloud-profiles/components/AccountCard.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/AccountCard.test.tsx)
 - [BuiltElsewhere.tsx](../../client/src/features/cloud-profiles/components/BuiltElsewhere.tsx)
 - [ChangeKeys.tsx](../../client/src/features/cloud-profiles/components/ChangeKeys.tsx)
 - [CompareLettersDialog.tsx](../../client/src/features/cloud-profiles/components/CompareLettersDialog.tsx)
 - [ComputersCard.tsx](../../client/src/features/cloud-profiles/components/ComputersCard.tsx)
 - [ConflictsCard.tsx](../../client/src/features/cloud-profiles/components/ConflictsCard.tsx)
+- [DeleteAccountDialog.tsx](../../client/src/features/cloud-profiles/components/DeleteAccountDialog.tsx)
 - [EntryCard.tsx](../../client/src/features/cloud-profiles/components/EntryCard.tsx)
 - [InsideList.tsx](../../client/src/features/cloud-profiles/components/InsideList.tsx)
 - [Letters.tsx](../../client/src/features/cloud-profiles/components/Letters.tsx)
@@ -362,6 +363,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/cloud-profiles/lib
 
+- [account.ts](../../client/src/features/cloud-profiles/lib/account.ts)
 - [clone-root.ts](../../client/src/features/cloud-profiles/lib/clone-root.ts)
 - [cloud-api.ts](../../client/src/features/cloud-profiles/lib/cloud-api.ts)
 - [cloud-store.ts](../../client/src/features/cloud-profiles/lib/cloud-store.ts) · [test](../../client/src/features/cloud-profiles/lib/__tests__/cloud-store.test.ts)

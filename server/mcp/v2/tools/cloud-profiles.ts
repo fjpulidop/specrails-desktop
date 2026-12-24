@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
-import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView, ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
+import { isAccountNamed, PRIVACY_URL, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type MissingView, type OpeningItem, type OpeningPlan, type OpeningView, type ProfileView, type ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
 import { whyNotAsked } from '../../../modules/cloud-profiles/domain/asking'
 import type { SpecAsks } from '../../../modules/specs/domain/spec-progress'
 import type { ProjectRow } from '../../../desktop-db'
@@ -62,7 +62,7 @@ const OPS: Record<string, Policy> = {
   // Who gets the keys of the profiles, who loses them, and what is believed without them.
   confirm: OF_KEYS, approve: OF_KEYS, compare: OF_KEYS, remove_computer: GONE_FOR_ALL, recovery_use: OF_KEYS, recovery_create: OF_KEYS,
   change_keys: OF_KEYS, go_on_without: OF_KEYS, write_over: OF_KEYS,
-  delete: GONE_FOR_ALL, remove: GONE_FOR_ALL,
+  delete: GONE_FOR_ALL, remove: GONE_FOR_ALL, delete_account: GONE_FOR_ALL,
   // Offered wherever the Spec is shown. In a mission it runs only after the person's own yes, as anything destructive.
   take_over: GONE,
   // Nothing of it is lost, so it asks only when something is being done in it there (`preview`).
@@ -99,9 +99,11 @@ function begin(ctx: V2CallContext, args: Args): string {
 
 /** What comes next after each refusal; nothing where its own sentence says it. */
 const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, NextCall[]> = {
-  disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [],
+  disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [], slow_down: [], account_unsupported: [], name_differs: [],
   signed_out: [nextCall('Gives the address the person signs in at.', { op: 'sign_in' })],
-  not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })],
+  not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })], blocked: [nextCall('Another GitHub account of the person may use it.', { op: 'sign_in' })],
+  // What this computer does not have is named in the call itself: `accountRefusal`.
+  not_all_here: list('What is not open here, and what waits for the person to choose.'),
   waiting: list('Which computers can let this one in.'), no_recovery: list('Which computers can let this one in.'), wrong_recovery_code: list('Another computer can let this one in instead.'), recovery_damaged: list('Which computers can let this one in.'),
   offline: [nextCall('Tries the connection again.', { op: 'sync' })],
   only_key: [nextCall('Keeps the profiles recoverable: options.file, a new file the person names.', { op: 'recovery_create' })],
@@ -119,20 +121,25 @@ const NONE = {
   project: list('What each profile has.'),
 }
 const CODES: Partial<Record<CloudErrorCode, ConstructorParameters<typeof V2ToolError>[0]>> = {
-  disabled: 'not_found', not_found: 'not_found', bad_request: 'invalid_input', folder: 'invalid_input', other_repository: 'invalid_input',
-  signed_out: 'unauthorized', waiting: 'unauthorized', not_invited: 'unauthorized', offline: 'provider_unavailable', server: 'provider_unavailable',
+  disabled: 'not_found', not_found: 'not_found', bad_request: 'invalid_input', folder: 'invalid_input', other_repository: 'invalid_input', name_differs: 'invalid_input',
+  signed_out: 'unauthorized', waiting: 'unauthorized', not_invited: 'unauthorized', blocked: 'unauthorized', offline: 'provider_unavailable', server: 'provider_unavailable', slow_down: 'provider_unavailable',
 }
 /** One that the cloud's server says ("internal"): for whoever looks into it, never in a sentence for the person. */
 const CODE = /^[a-z]+(_[a-z]+)*$/
 /** That more comes with a mission is asked again (`continueHere`). A refusal about which computer builds a Spec or has a mission passes through: the registry words those for every action (core/ownership-refusals.ts). */
 function refusal(ctx: V2CallContext, error: unknown): unknown {
   if (!(error instanceof McpApiError)) return error
-  const { error: code, detail } = asRecord(error.data)
+  const { error: code, detail, details } = asRecord(error.data)
+  if (code === 'not_all_here') return accountRefusal(ctx, strings(details))
   if (typeof code !== 'string' || !hasMessage(`cloud.error.${code}`)) return error
   const said = typeof detail === 'string' ? inLine(detail, 400) : '', next = NEXT[code as keyof typeof NEXT]
   // Behind `refused` comes what the cloud answered: a word of its own that we may have a sentence for.
   const known = code === 'refused' ? [`cloud.problem.${said}`, `cloud.error.${said}`].find(hasMessage) : undefined, isCode = (code === 'refused' || code === 'server') && CODE.test(said)
   return new V2ToolError(CODES[code as CloudErrorCode] ?? 'conflict', ctx.v2.t(known ?? `cloud.error.${code}`, { detail: said && !known && !isCode ? ` (${said})` : '' }), { backendCode: code, ...(isCode && !known ? { reason: said } : {}), ...(next?.length ? { next } : {}) })
+}
+/** Nothing was deleted: the person is asked again, now with the names of what would not be on this computer. */
+function accountRefusal(ctx: V2CallContext, without: string[]): V2ToolError {
+  return new V2ToolError('conflict', ctx.v2.t('cloud.error.not_all_here', { detail: ` (${notHere(ctx, without)})` }), { backendCode: 'not_all_here', next: [...NEXT.not_all_here, nextCall('Only if the person, told what this computer does not have, still wants it. They type the name of the account again.', { op: 'delete_account', without })] })
 }
 const no = (ctx: V2CallContext, code: CloudErrorCode): unknown => refusal(ctx, new McpApiError(code, 409, { error: code, detail: '' }))
 
@@ -223,6 +230,9 @@ function forPerson({ items }: OpeningPlan): { doubts: OpeningPlan['items']; byHa
   const manual = items.filter((item) => item.how === 'manual')
   return { doubts: manual.filter((item) => item.candidates?.length), byHand: manual.filter((item) => !item.candidates?.length) }
 }
+const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+/** What this computer would not have, every one of them: the yes is for all. A profile that does not open here has no name. */
+const notHere = (ctx: V2CallContext, all: readonly string[]): string => all.map((name) => cloudName(name, ctx.v2.t('cloud.word.closed_profile'))).join(', ')
 const candidatesOf = ({ candidates = [] }: { candidates?: string[] }): string => candidates.slice(0, 10).map((name) => cloudName(name, '?')).join(', ')
 /** Each one with the projects of this computer that may be it. */
 const withCandidates = (items: OpeningPlan['items']): string => [...items.slice(0, 10).map((item) => `${cloudName(item.name, item.id)}: ${candidatesOf(item)}`), ...(items.length > 10 ? [`+${items.length - 10}`] : [])].join('; ')
@@ -292,6 +302,18 @@ async function stillPaired(ctx: V2CallContext): Promise<string> {
   const paired = await pairedHere(ctx), { t } = ctx.v2
   return ` ${t('cloud.effect.paired')}${!paired ? ` ${t('cloud.effect.paired_unknown')}` : paired.length ? ` ${t('cloud.effect.paired_here', { phones: pairedNames(ctx, paired) })}` : ''}`
 }
+/** The account to delete, once the person has typed its name: whoever only says yes has not looked at which one it is. */
+async function accountToDelete(ctx: V2CallContext): Promise<{ cloud: CloudView; account: string }> {
+  const cloud = await signedIn(ctx)
+  if (!cloud.account?.canDelete) throw no(ctx, 'account_unsupported')
+  return { cloud, account: cloud.account.name }
+}
+function accountTyped(ctx: V2CallContext, args: Args, account: string): string {
+  const typed = text(optionsOf(args).account)
+  if (!typed) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.account.missing', { account: inLine(account, 80) }))
+  if (!isAccountNamed(typed, account)) throw no(ctx, 'name_differs')
+  return typed
+}
 function leftOut(ctx: V2CallContext, { keys }: CloudView, gone?: string): string {
   const some = (key: string, who: ReadonlyArray<{ id: string; name: string }> = []): string => { const those = who.filter((item) => item.id !== gone); return those.length ? ` ${ctx.v2.t(`cloud.effect.${key}`, { computers: names(those) })}` : '' }
   return some('stops', keys?.stops) + some('without', keys?.without)
@@ -335,6 +357,11 @@ async function point(ctx: V2CallContext, args: Args): Promise<ChoicePoint | null
   if (LETTERS.includes(op) && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
     const { id, name, letters, phone } = await peer(ctx, args, op)
     return { question: t(phone ? 'cloud.ask.letters_phone' : 'cloud.ask.letters', { computer: name }), choices: [], other: { call: again({ computer: id }), field: 'options.letters', title: t('cloud.letters.field', { computer: name }) }, ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
+  }
+  // So is the name of the account that is deleted. What goes with it is said in the dialog that comes next.
+  if (op === 'delete_account' && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
+    const account = inLine((await accountToDelete(ctx)).account, 80)
+    return { question: t('cloud.ask.account', { account }), choices: [], other: { call: again({}), field: 'options.account', title: t('cloud.account.field') } }
   }
   return null
 }
@@ -612,6 +639,13 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     const cloud = await signedIn(ctx), gone = profile(ctx, cloud, args), inside = cloud.projects.filter((item) => item.profileId === gone.id)
     return said('delete', { profile: cloudName(gone.name, gone.id), projects: inside.map((item) => cloudName(item.name, item.id)).slice(0, 10).join(', ') || '—' }, [gone.id, inside.map((item) => [item.id, item.name])])
   }
+  if (op === 'delete_account') {
+    const { cloud, account } = await accountToDelete(ctx), without = strings(options.without).sort()
+    // As with the letters: where no dialog can give the yes, nobody is asked to write anything for nothing.
+    if (ctx.sessionState.elicitation?.() === true || text(options.account)) accountTyped(ctx, args, account)
+    const { effect, version } = said('delete_account', { account: inLine(account, 80), profiles: names(cloud.profiles.map((item) => ({ id: item.id, name: cloudName(item.name, item.id) }))) || '—', computers: names(cloud.computers.map((item) => ({ id: item.id, name: nameOf(item) }))) }, [cloud.profiles.map((item) => item.id), cloud.computers.map((item) => item.id)])
+    return { effect: `${effect}${without.length ? ` ${t('cloud.effect.delete_account_without', { projects: notHere(ctx, without) })}` : ''}`, refs: [], version: tag([version, without]) }
+  }
   if (op === 'take_over') {
     const { ref, there, words } = await takenThere(ctx, args)
     return said(there.left ? 'take_over_left' : 'take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
@@ -710,7 +744,7 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     const { session } = await cloudView(ctx)
     if (session !== 'out') return listed(ctx, args)
     const { url } = await send(ctx, 'POST', '/sign-in')
-    return done('sign_in', {}, { url, wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) })
+    return done('sign_in', { privacy: PRIVACY_URL }, { url, privacy: PRIVACY_URL, wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) })
   }
   if (op === 'orders') return orders.list(ctx, args)
   if (op === 'order') return orders.order(ctx, args)
@@ -733,6 +767,11 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     return done('sign_out', {}, { session: 'out' })
   }
 
+  if (op === 'delete_account') {
+    const { account } = await accountToDelete(ctx)
+    await send(ctx, 'DELETE', '/account', { account: accountTyped(ctx, args, account), without: strings(options.without) }, KEYS_TIMEOUT_MS)
+    return done('delete_account', { account: inLine(account, 80) }, { session: 'out' })
+  }
   if (op === 'recovery_create') {
     await signedIn(ctx)
     const { file } = await writeRecovery(ctx, args)
@@ -892,11 +931,11 @@ export const profilesAction: V2ActionDef = {
     + 'order (asks another computer of the person for something, options.computer: the one that has it, or the one that is to begin it; it does only what the person lets it do from this one, which they turn on in its own window). options.kind: check (ref of a Spec or chain; what is missing there to build it, its agents and models, its places), '
     + 'spec.start and chain.launch (ref, options.engine {provider, model, effort}: of that computer, as check says; built there with nobody present), spec.stop, spec.discard, chain.hold, spec.answer (options.amendment, options.accept true | false), spec.deliver (options.accept true only when the person lets the blocking findings through), mission.send (ref of the mission, options.text), mission.card (options.card, options.answer: position or dismiss), mission.stop; '
     + 'orders (what was asked and how it ended, the newest first; options.before: the next page; options.order: one, with what a check found; comes: each Spec that would come with the one asked for; and from which computers and phones this one accepts orders, which only the person changes, in the window of this computer); cancel_order (options.order, until it starts); '
-    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys, takes none from it and accepts no orders from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working; a phone that is also paired directly with a computer is revoked there apart, specrails_integrations mobile); '
+    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); delete_account (everything the cloud keeps of the person, for all their computers and phones, for good; what is on each computer stays; options.account: its GitHub name, which the person types; options.without: the names of what this computer would not have, only as a refusal gave them and once the person knows); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys, takes none from it and accepts no orders from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working; a phone that is also paired directly with a computer is revoked there apart, specrails_integrations mobile); '
     + 'change_keys (other keys for every profile; options.profile: only that one, when it waits for a key); go_on_without (options.profile that waits for something written with earlier keys: goes on without it); write_over (options.profile with something that does not open: what this computer has goes in its place); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
-    + 'approve, confirm, compare, change_keys, go_on_without, write_over, order, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app. From a phone or by an agent, who is in the account, its keys, what leaves the cloud and what is asked of another computer are refused, with where it is done.',
+    + 'approve, confirm, compare, change_keys, go_on_without, write_over, order, recovery_create, recovery_use, take_over, remove, delete, delete_account, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app. From a phone or by an agent, who is in the account, its keys, what leaves the cloud and what is asked of another computer are refused, with where it is done.',
   preview,
-  choose: { fields: ['options.profile', 'options.keep', 'options.letters'], point },
+  choose: { fields: ['options.profile', 'options.keep', 'options.letters', 'options.account'], point },
   handler: run,
 }

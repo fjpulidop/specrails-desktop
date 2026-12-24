@@ -49,20 +49,25 @@
     "what": "Melde dich an, um von mehreren Computern aus an denselben Projekten zu arbeiten: Ihre Specs, Ketten, Missionen und Einstellungen kommen mit.",
     "private": "Alles wird auf diesem Computer verschlüsselt, bevor es ihn verlässt, und nur die Computer und Telefone, die du hereinlässt, können es lesen. Auch deine App-Einstellungen (Design, Sprache, Limits) kommen mit. Ein Projekt, das du keinem Profil zuordnest, bleibt nur hier.",
     "signIn": "Mit GitHub anmelden",
+    "privacy": "Datenschutzhinweis",
     "openAgain": "Browser erneut öffnen",
     "waitingBrowser": "Schließe die Anmeldung im Browser ab",
     "browserBlocked": "Der Browser konnte nicht geöffnet werden. Prüfe, ob auf diesem Computer ein Standardbrowser festgelegt ist, und versuche es erneut.",
     "signedIn": "Angemeldet als {{name}}.",
     "updateNow": "Nach Änderungen suchen",
     "signOut": "Abmelden",
+    "delete": "Konto löschen…",
     "limits": "Ausgabenlimits zählen auf jedem Computer getrennt.",
     "failed": {
       "access_denied": "Du hast auf GitHub keine Erlaubnis gegeben. Melde dich wieder an, wann du möchtest.",
       "not_invited": "Dieses GitHub-Konto ist noch nicht eingeladen. Melde dich mit einem anderen an oder bitte um eine Einladung.",
+      "no_room": "Specrails Cloud ist vorerst voll. Du kannst Specrails auf diesem Computer weiter nutzen und es später noch einmal versuchen.",
+      "blocked": "Dieses GitHub-Konto kann Specrails Cloud nicht nutzen.",
       "github_unavailable": "GitHub antwortet nicht. Versuche es später noch einmal.",
       "too_many_computers": "Dieses Konto hat schon so viele Computer, wie es haben kann. Entferne auf einem anderen deiner Computer unter Einstellungen > Profile einen, den du nicht mehr benutzt, und melde dich dann noch einmal an.",
+      "slow_down": "Zu viele Versuche in kurzer Zeit. Versuch es gleich noch einmal.",
       "failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
-      "signed_out": "Dieser Computer wurde abgemeldet. Melde dich wieder an, um weiterzumachen."
+      "signed_out": "Dieser Computer ist nicht mehr angemeldet: Vielleicht wurde er auf einem anderen entfernt, oder das Konto wurde gelöscht. Alles, was er hatte, ist noch hier, als lokale Projekte. Um mit der Cloud weiterzumachen, melde dich wieder an."
     }
   },
   "signOut": {
@@ -71,6 +76,19 @@
     "onlyKeyTitle": "Nur dieser Computer kann deine Profile öffnen",
     "onlyKeyBody": "Kein anderer Computer kann sie öffnen und es gibt keinen Wiederherstellungscode. Wenn du dich jetzt abmeldest, ist alles in der Cloud für immer verloren. Erstelle zuerst einen Wiederherstellungscode und bewahre ihn gut auf.",
     "force": "Abmelden und Profile verlieren"
+  },
+  "deleteAccount": {
+    "title": "Dein Specrails-Cloud-Konto löschen?",
+    "goes": "Alles, was die Cloud von dir aufbewahrt, wird gelöscht, für alle deine Computer und Telefone: die Profile mit allem darin, der Wiederherstellungscode und dein GitHub-Name.",
+    "stays": "Was auf jedem Computer ist, bleibt dort: Seine Projekte laufen als lokale weiter, mit allem, was sie haben. Sie aktualisieren sich nicht mehr gegenseitig, und deine Telefone sehen sie nicht mehr über die Cloud.",
+    "forever": "Das lässt sich nicht rückgängig machen. Die täglichen Kopien des Servers brauchen bis zu etwa fünf Wochen, um es zu vergessen.",
+    "typeName": "Gib zur Bestätigung deinen GitHub-Namen ein: {{name}}",
+    "confirm": "Konto löschen",
+    "missing": "Wenn du weitermachst, ist das, was hier fehlt, nur noch auf den Computern, die es haben:",
+    "missingWhy": "Das kann ein Projekt sein, das hier nicht geöffnet ist, oder eine Änderung, die auf deine Entscheidung wartet.",
+    "closedProfile": "Ein Profil, das sich auf diesem Computer nicht öffnen lässt",
+    "anyway": "Trotzdem löschen",
+    "done": "Das Konto ist gelöscht. Deine Projekte bleiben auf diesem Computer."
   },
   "entry": {
     "title": "Diesen Computer hereinlassen",
@@ -619,7 +637,9 @@
     "waiting": "Dieser Computer wurde noch nicht hereingelassen.",
     "offline": "Keine Verbindung zur Cloud. Versuche es, sobald sie wieder da ist.",
     "server": "Die Cloud konnte es nicht ausführen. Versuche es später noch einmal.",
+    "slow_down": "Von der Cloud wurde in kurzer Zeit zu viel verlangt. Es wurde nichts getan: Versuch es gleich noch einmal.",
     "not_invited": "Dieses GitHub-Konto ist noch nicht eingeladen. Melde dich mit einem anderen an oder bitte um eine Einladung.",
+    "blocked": "Dieses GitHub-Konto kann Specrails Cloud nicht nutzen.",
     "refused": "Die Cloud hat es nicht angenommen.",
     "letters_differ": "Die Buchstaben sind nicht gleich. Mach nicht weiter: Jemand könnte dazwischen sein. Entferne die andere Seite aus deinem Konto und fang von vorn an.",
     "only_key": "Nur dieser Computer kann deine Profile öffnen. Erstelle zuerst einen Wiederherstellungscode.",
@@ -638,6 +658,9 @@
     "opening": "Auf diesem Computer wird gerade ein anderes Profil geöffnet. Versuche es danach erneut.",
     "spec": "Diese Spec nimmt die Änderung gerade nicht an.",
     "keys_unsupported": "Diese Cloud kann die Schlüssel noch nicht wechseln.",
+    "account_unsupported": "Diese Cloud kann noch kein Konto löschen.",
+    "name_differs": "Das ist nicht der GitHub-Name dieses Kontos.",
+    "not_all_here": "Es wurde nichts gelöscht: Dieser Computer hat nicht alles, was in der Cloud ist.",
     "no_key": "Dieser Computer hatte nie die Schlüssel dieses Profils. Vergleiche die Buchstaben mit einem Computer, der sie hat.",
     "keys_busy": "Die Schlüssel konnten nicht gewechselt werden, weil deine anderen Computer währenddessen weitergeschrieben haben. Nichts ist verloren: Versuch es gleich noch einmal.",
     "only_key_there": "Nur dort lässt sich eines deiner Profile öffnen, deshalb wurde nichts entfernt. Öffne Specrails dort, damit dieser Computer die Schlüssel bekommt, oder lösche das Profil, und versuch es noch einmal.",

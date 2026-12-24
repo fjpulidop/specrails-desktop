@@ -74,6 +74,8 @@ export interface CloudIdentity {
   changesKeys?: boolean
   /** The public key of a recovery code that somebody who was removed knew how to seal for: the person is asked for another one. */
   renewRecovery?: string
+  /** The person asked here to delete the account, and it is not known yet whether it was done. */
+  deleting?: boolean
 }
 export interface IdentityStore {
   /** What was written last. Not to be changed in place. */
@@ -100,7 +102,7 @@ const Identity: z.ZodType<CloudIdentity> = z.looseObject({
   pendingRecovery: z.looseObject({ code: text, publicKey: text, seal: text, sealedKey: text, proof: text }).nullable(),
   profiles: z.record(z.string(), z.looseObject({ key: text, keyVersion: z.number(), name: z.string(), unanswered: z.looseObject({ sealedName: text, sealedKey: text }).optional(), now: Later.optional(), highest: z.number().optional(), owed: flag })),
   computers: z.record(z.string(), z.looseObject({ name: z.string(), removed: z.boolean(), dismissed: flag, leaving: flag, changes: flag, entered: flag, keyless: flag, keeps: z.array(text).optional(), phone: flag })),
-  changesKeys: flag, renewRecovery: text.optional(),
+  changesKeys: flag, renewRecovery: text.optional(), deleting: flag,
 })
 /** Every key that is written down of a profile. */
 const keysIn = ({ key, now }: HeldProfile): string[] => [key, ...(now ? [now.key, ...now.old.map(old => old.key)] : [])]

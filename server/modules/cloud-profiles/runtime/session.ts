@@ -17,7 +17,7 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { createKeyPair, createProfileKey, createRecovery as makeRecovery, enteringLetters, firstKeys, hideRecoverySeal, lettersBetween, openRecovery, openRecoverySeal, profileCipher, recoveryProof, sealKeyring, sealProfileKeys, type DeviceKind, type KeyPair, type ProfileCipher } from '../domain/encryption'
 import { FORMAT, type CloudView, type Json } from '../domain/contract'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type DeviceKeys, type KeyChange, type KeyStanding, type ReadUntil } from '../ports'
+import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type CloudKeys, type DeviceKeys, type KeyChange, type KeyStanding, type ReadUntil } from '../ports'
 import type { CloudIdentity, HeldProfile, IdentityStore } from './identity-file'
 import { b64, bytes, highestOf, isEarlier, isPublicKey, keyIdOf, keysOf, mayBeOut, olderOf, openGiven, removedWithKeys, renewed, versionOf } from './profile-keys'
 
@@ -57,10 +57,14 @@ const CLOCKS_APART_MS = 2 * 60_000
 const secret = (): string => randomBytes(32).toString('base64url')
 const without = <T>(record: Record<string, T>, ...ids: string[]): Record<string, T> => Object.fromEntries(Object.entries(record).filter(([id]) => !ids.includes(id)))
 const refusedWith = (error: unknown, ...codes: string[]): boolean => error instanceof CloudRefusal && codes.includes(error.code)
-/** The person has to sign in again, or to be invited again. */
-const isOut = (error: unknown): error is CloudRefusal => refusedWith(error, 'signed_out', 'not_invited')
-/** The server says no to what was asked, and did not do it. */
-const isNo = (error: unknown): boolean => error instanceof CloudRefusal && error.status < 500 && !isOut(error)
+/** The person has to sign in again, or to be let use this cloud again. */
+const isOut = (error: unknown): error is CloudRefusal => refusedWith(error, 'signed_out', 'not_invited', 'blocked')
+/** The server says no to what was asked, and did not do it. That this is no moment to ask says nothing of what was asked before. */
+const isNo = (error: unknown): boolean => error instanceof CloudRefusal && error.status < 500 && !isOut(error) && !isToWait(error)
+/** What went wrong is of one thing: the rest of the round goes on. */
+const isOfOneThing = (error: unknown): boolean => error instanceof CloudRefusal && !isOut(error) && !isToWait(error)
+/** What the browser brings back when nobody signed in. */
+const BROUGHT: ReadonlySet<string> = new Set<SignInError>(['access_denied', 'not_invited', 'no_room', 'blocked', 'github_unavailable'])
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const fieldsOf = (content: Json): Record<string, Json> => content !== null && typeof content === 'object' && !Array.isArray(content) ? content : {}
 
@@ -102,7 +106,7 @@ export function createCloudSession(deps: SessionDeps) {
   const noLongerIn = new Set<string>()
   let known = nothingYet()
   /** The server no longer accepts this computer. Its keys are kept: they may be the only ones that open the profiles. */
-  let out: 'signed_out' | 'not_invited' | null = null
+  let out: 'signed_out' | 'not_invited' | 'blocked' | null = null
 
   // ── The identity ─────────────────────────────────────────────────────────────────────────
 
@@ -135,7 +139,23 @@ export function createCloudSession(deps: SessionDeps) {
   /** What the person is told while signed out, until they try again. What was here is another computer's: this one is not signed in yet. */
   let signInError: SignInError | undefined = !current() && identity.copies().length ? 'signed_out' : undefined
   /** Not of an action that was still waiting when the person signed out: there is nobody to be put out. */
-  function noteOut(error: CloudRefusal): void { if (!current()) return; out = error.code as typeof out; signInError = error.code as SignInError }
+  function noteOut(error: CloudRefusal): void {
+    const own = current()
+    if (!own) return
+    // The account was deleted from here and the answer was lost: this says that it was done.
+    if (own.deleting && error.code === 'signed_out') return forgetHere()
+    out = error.code as typeof out
+    signInError = error.code as SignInError
+  }
+  /** Who this computer was in the account, its token and its keys. It is as one where nobody ever signed in. */
+  function forgetHere(): void {
+    if (current()) identity.write(null)
+    // Their page would go on saying that this computer is in.
+    for (const [open, { result }] of attempts) if (result) attempts.delete(open)
+    known = nothingYet()
+    out = null
+    signInError = undefined
+  }
   const ownKeys = (own: Pick<CloudIdentity, 'publicKey' | 'privateKey'>): KeyPair => ({ publicKey: bytes(own.publicKey), privateKey: bytes(own.privateKey) })
   function warnOnce(text: string): void { if (!warned.has(text)) { warned.add(text); console.warn(`[cloud-profiles] ${text}`) } }
 
@@ -178,6 +198,8 @@ export function createCloudSession(deps: SessionDeps) {
     const me = await api.me(), features = me.features ?? []
     out = null
     signInError = undefined
+    // The answer of deleting it was lost, and it is here: it was not done. Only the person asks for that again.
+    if (signedIn().deleting) update({ deleting: undefined })
     // It would let whoever is removed go on reading.
     if (signedIn().changesKeys && !features.includes('keys')) throw new CloudRefusal(409, 'older_cloud')
     known.features = features
@@ -206,7 +228,7 @@ export function createCloudSession(deps: SessionDeps) {
 
     noteComputers()
     // Nothing else depends on these, and they are looked at again in the next round.
-    for (const work of [removeAgain, () => changeOwed(readUntil), () => fillGaps(missing)]) try { await work() } catch (error) { if (!(error instanceof CloudRefusal) || isOut(error)) throw error }
+    for (const work of [removeAgain, () => changeOwed(readUntil), () => fillGaps(missing)]) try { await work() } catch (error) { if (!isOfOneThing(error)) throw error }
     await hideSeals()
     await spellLetters()
   }
@@ -233,7 +255,7 @@ export function createCloudSession(deps: SessionDeps) {
         profiles = { ...copy.profiles, ...await keysFrom(there, copy, await there.profiles()) }
         await there.approveDevice(own.device.id)
       } catch (error) {
-        if (!(error instanceof CloudRefusal)) throw error
+        if (!(error instanceof CloudRefusal) || isToWait(error)) throw error
         if (error.status < 500) noLongerIn.add(id)
         continue
       }
@@ -260,7 +282,7 @@ export function createCloudSession(deps: SessionDeps) {
       let opened = keyId === null && sealedKey && sealedBy ? await openGiven(id, { keyVersion, keyId, keyring: null, envelopes: [{ sealedKey, sealedBy }] }, own, sender, held) : null
       // The list has only the first envelope that came. The first server keeps no more.
       if (!opened && known.features.includes('keys')) {
-        try { opened = await openGiven(id, await server.profileKeys(id), own, sender, held) } catch (error) { if (!(error instanceof CloudRefusal) || isOut(error)) throw error }
+        try { opened = await openGiven(id, await server.profileKeys(id), own, sender, held) } catch (error) { if (!isOfOneThing(error)) throw error }
       }
       if (opened) found[id] = opened
       else if (sealedKey && sealedBy && sender(sealedBy)) warnOnce(`the key of profile ${id} was not sealed by the computer the server says: it is not used`)
@@ -607,7 +629,7 @@ export function createCloudSession(deps: SessionDeps) {
     if (!own || session === 'out') return { session, account: null, ...(signInError && { signInError }), computers: [], left: [], approvers: [], recovery: { exists: false } }
     return {
       session,
-      account: { name: own.account.name },
+      account: { name: own.account.name, ...(session === 'in' && known.features.includes('account') && { canDelete: true as const }) },
       ...(signInError && { signInError }),
       computers: known.devices.flatMap(device => {
         const { id, name, platform, state: listed, seenAt } = device
@@ -709,7 +731,7 @@ export function createCloudSession(deps: SessionDeps) {
     copiedFrom: (): string[] => identity.copies().map(({ device }) => device.id),
     accountId: (): string | null => current()?.account.id ?? null,
     /** Whether the server knows how to do that, as of the last round. */
-    offers: (feature: 'orders' | 'keys' | 'phones'): boolean => known.features.includes(feature),
+    offers: (feature: 'orders' | 'keys' | 'phones' | 'account'): boolean => known.features.includes(feature),
     /** Also without a network, and of one that was removed: a claim may still name it. Empty when it was never seen. */
     computerName: (id: string): string => current()?.computers[id]?.name ?? '',
 
@@ -746,7 +768,7 @@ export function createCloudSession(deps: SessionDeps) {
           if (out !== 'signed_out') return reached()
         }
         if (attempt.expiresAt < now()) return fail('failed')
-        if (!answer.code) return fail(answer.error === 'access_denied' || answer.error === 'not_invited' || answer.error === 'github_unavailable' ? answer.error : 'failed')
+        if (!answer.code) return fail(BROUGHT.has(answer.error ?? '') ? answer.error as SignInError : 'failed')
         try {
           const pair = await createKeyPair(), publicKey = b64(pair.publicKey), { name: called, platform } = deps.device()
           // The server takes no other, and a computer may be called anything.
@@ -758,7 +780,7 @@ export function createCloudSession(deps: SessionDeps) {
           })
         } catch (error) {
           console.warn('[cloud-profiles] sign-in failed:', error instanceof Error ? error.message : error)
-          return fail(refusedWith(error, 'too_many_devices') ? 'too_many_computers' : 'failed')
+          return fail(refusedWith(error, 'too_many_devices') ? 'too_many_computers' : refusedWith(error, 'not_invited', 'no_room', 'blocked', 'slow_down') ? (error as CloudRefusal).code as SignInError : 'failed')
         }
         known = nothingYet()
         out = null
@@ -785,13 +807,28 @@ export function createCloudSession(deps: SessionDeps) {
         try { await api.removeDevice(own.device.id) } catch (error) {
           if (!(error instanceof CloudRefusal || error instanceof CloudUnreachable) || (!force && !refusedWith(error, 'signed_out', 'not_found'))) throw error
         }
-        identity.write(null)
       }
-      // Their page would go on saying that this computer is in.
-      for (const [open, { result }] of attempts) if (result) attempts.delete(open)
-      known = nothingYet()
-      out = null
-      signInError = undefined
+      forgetHere()
+    }),
+    /**
+     * All that the cloud has of the account, for every computer and phone, for good. Then this one forgets who it was, as when it signs out. It is
+     * written down before it is asked for: with the answer lost, `signed_out` says that it was done, now or after a restart, and finding the account
+     * there, that it was not. Then nobody asks for it again but the person.
+     */
+    deleteAccount: (): Promise<void> => exclusive(async () => {
+      /** It was asked for before, and nobody answered. */
+      let isAsked = !!letIn().deleting
+      update({ deleting: true })
+      for (;;) try { await api.deleteAccount(); break } catch (error) {
+        // To the first one it only says that this computer is not in the account: another one took it out.
+        if (isAsked && refusedWith(error, 'signed_out')) break
+        // Asked again at once, it is known what became of it.
+        if (!isAsked && error instanceof CloudUnreachable && !hasNoNetwork(error)) { isAsked = true; continue }
+        // A clear no, or the only one never got there or was no moment for it: it was not done.
+        if (error instanceof CloudRefusal && !isToWait(error) ? error.status < 500 : !isAsked) update({ deleting: undefined })
+        throw error
+      }
+      forgetHere()
     }),
 
     /** On the new computer: `id` is who shows these letters. */

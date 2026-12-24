@@ -13,10 +13,10 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
-import { CloudRefusal, CloudUnreachable, hasNoNetwork, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
+import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { createComputerDocuments } from './computer-documents'
@@ -118,6 +118,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   let behind = new Set<string>()
   /** Nothing of the account could be asked, or something went wrong before getting to the profiles. */
   let away = false, failure: SyncProblem | undefined
+  /** In the last round the server asked to be left alone for a while. It is nothing that the person has to know until they ask for something. */
+  let toWait: unknown = null
   let started = false, stopped = false, refreshedAt: number | null = null, timer: NodeJS.Timeout | undefined, current: Promise<void> | null = null, queued: Promise<void> | null = null, shown = ''
 
   const rests = createRests(at)
@@ -190,6 +192,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName, isGone } satisfies Computers & { isGone: typeof isGone }
   /** The person is signing out: the last round says that nothing goes on here. */
   let leaving = false
+  /** The person is deleting the account: nothing that another computer asks for is taken any more. */
+  let ending = false
   function filesOf(projectId: string): ProjectFiles {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
@@ -265,7 +269,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id) && held.some(({ id, keyId }) => id === profile.id && keyId === profile.keyId)) ? there : null
     } catch (error) {
       // Who this computer is may be something else now. With a server that fails, looking at everything is asking it for more when it can do less.
-      if (error instanceof CloudRefusal && isAboutSession(error)) return null
+      if (error instanceof CloudRefusal && isAboutSession(error) && !isToWait(error)) return null
       throw error
     }
   }
@@ -290,10 +294,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (rests.isOn(EVERYTHING)) return await measureAll()
       const there = await latest() ?? await everything()
       rests.over(EVERYTHING)
-      away = false; failure = undefined
+      away = false; failure = undefined; toWait = null
       behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
       // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
-      if (isIn() && !leaving) await orders.attend(mail, { isWhole, isAwaited }).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
+      if (isIn() && !leaving && !ending) await orders.attend(mail, { isWhole, isAwaited }).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
       for (const profile of there) {
         if (stopped) return
         if (deps.profileName(profile.id) === null) continue
@@ -318,6 +322,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       }
     } catch (error) {
       if (stopped) return
+      // It attends, and nothing of this account is wrong: it goes on by itself, and nothing is asked before its time (`cloud-api.ts`).
+      if (isToWait(error)) { away = false; failure = undefined; toWait = error; return await measureAll() }
       if (!(error instanceof CloudUnreachable)) console.error('[cloud-profiles] a round failed:', messageOf(error))
       if (isFailing(error)) rests.failed(EVERYTHING)
       if (isAway(error)) {
@@ -449,6 +455,26 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function inStep(profileId: string, cloudProjectId?: string): Promise<void> {
     const problem = await sync.upToDate(profileId, cloudProjectId)
     if (problem) throw refusalFor(problem)
+  }
+  /**
+   * Brings what the others published before the cloud forgets it, and says what would still be missing on this computer, by its name: the projects
+   * that are not open here, that have something which could not be put in their files or a change that waits for the person, and the profiles that could
+   * not be read whole. An empty name is a profile that does not open here.
+   */
+  async function bringAll(): Promise<string[]> {
+    await session.refresh(readUntil)
+    needIn()
+    await noteProfiles()
+    const missing = new Set<string>()
+    for (const { id, name } of session.profiles()) {
+      if (name !== null) await sync.sync(id)
+      if (name === null || !sync.isWhole(id)) missing.add(name ?? '')
+    }
+    const waits = new Set(conflicts.views().map(({ projectId }) => projectId)), views = projectViews()
+    for (const project of store.projects()) if (!project.projectId || !sync.isInFiles(project) || waits.has(project.projectId)) missing.add(views.find(({ id }) => id === project.id)!.name)
+    // Of the preferences of the app, which go in the first profile.
+    if (waits.has(null)) missing.add(session.profiles()[0]?.name ?? '')
+    return [...missing].sort((a, b) => a.localeCompare(b))
   }
   /**
    * Keys change over everything that was written until now, once it is here: what arrives sealed with earlier ones after that is only believed
@@ -756,8 +782,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     },
     /** A window has been opened: whoever looks at it does not wait for the round of when nobody did. */
     looked(): void { if (rests.areAny() && !awaited) atOnce(); else if (unhurried && !current) schedule(SOON_MS) },
-    /** Everything up to date, now. */
-    sync: async (): Promise<void> => { refreshedAt = null; awaited = true; await run() },
+    /** Everything up to date, now. How it went is in the view, but for a server that asks to be left alone: there it is no news, and whoever asks is told. */
+    sync: async (): Promise<void> => { refreshedAt = null; awaited = true; await run(); if (toWait && isIn()) throw toWait },
     /** A project was removed from this computer: the cloud and the other computers keep it. */
     projectGone(projectId: string): void {
       files.delete(projectId)
@@ -793,6 +819,26 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         await session.signOut({ force })
       } finally { leaving = false }
     }),
+    /**
+     * The whole account, for every computer and phone, for good. What each computer has stays on it, and here everything goes on as when signing out. What the
+     * others published goes with the cloud, so it is brought first; what still would not be here is told, and nothing is deleted until the person says that
+     * they know (`without`: the names they were told). Nothing goes up on purpose: nobody would read it.
+     */
+    deleteAccount: (typed: string, without: readonly string[] = []): Promise<void> => once('delete account', async () => {
+      needIn()
+      if (!session.offers('account')) throw away ? new CloudError('offline') : new CloudError('account_unsupported')
+      if (!isAccountNamed(typed, session.view().account?.name)) throw new CloudError('name_differs')
+      if (opener.view()?.running) throw new CloudError('opening')
+      ending = true
+      try {
+        // What another computer asked for and is in hand here ends first.
+        await current
+        await orders.idle()
+        const missing = await bringAll()
+        if (missing.some(name => !without.includes(name))) throw new CloudError('not_all_here', '', missing)
+        await session.deleteAccount()
+      } finally { ending = false }
+    }, JSON.stringify([typed, without])),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
     compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, computerNamed(id)?.compare))),
     /** A phone is given keys that do not let it write: the profiles that still have the first one change it before. */
