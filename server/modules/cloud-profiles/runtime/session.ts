@@ -145,8 +145,8 @@ export function createCloudSession(deps: SessionDeps) {
   function noteOut(error: CloudRefusal): void {
     const own = current()
     if (!own) return
-    // The account was deleted from here and the answer was lost: this says that it was done.
-    if (own.deleting && error.code === 'signed_out') return forgetHere()
+    // Deleting the account was asked for from here and the answer was lost. This is what it would say if it was done, and also if this computer was removed: the person is told both.
+    if (own.deleting && error.code === 'signed_out') { forgetHere(); signInError = 'signed_out'; return }
     out = error.code as typeof out
     signInError = error.code as SignInError
     isPutOut = true

@@ -69,7 +69,7 @@
       "failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
       "signed_out": "Dieser Computer ist nicht mehr angemeldet: Vielleicht wurde er auf einem anderen entfernt, oder das Konto wurde gelöscht. Alles, was er hatte, ist noch hier, als lokale Projekte. Um mit der Cloud weiterzumachen, melde dich wieder an."
     },
-    "stillHere": "Alles, was er hatte, ist noch hier, als lokale Projekte."
+    "stillHere": "Alles, was dieser Computer hatte, ist noch hier, als lokale Projekte."
   },
   "signOut": {
     "title": "Auf diesem Computer abmelden?",
@@ -446,7 +446,7 @@
     "confirmTitle": "Hier mit dieser Mission weitermachen?",
     "confirmStops": "{{computer}} hört auf, darin zu schreiben, sobald er davon erfährt.",
     "left": "{{computer}} ist keiner deiner Computer mehr. Was er nicht hochgeladen hatte, kommt nicht mit.",
-    "apart": "Dieser Computer ist nicht im Konto, deshalb erfährt der andere nichts davon. Was der nicht hochgeladen hatte, ist hier nicht dabei.",
+    "apart": "Dieser Computer ist nicht bei der Cloud angemeldet, deshalb erfährt der andere nichts davon. Was der nicht hochgeladen hatte, ist hier nicht dabei.",
     "confirmWorking": "Der Agent arbeitet dort gerade und wird unterbrochen.",
     "confirmSpec": "{{spec}} kommt mit, und {{computer}} hört auf, sie zu bauen.",
     "confirmChain": "{{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
@@ -639,7 +639,7 @@
     "waiting": "Dieser Computer wurde noch nicht hereingelassen.",
     "offline": "Keine Verbindung zur Cloud. Versuche es, sobald sie wieder da ist.",
     "server": "Die Cloud konnte es nicht ausführen. Versuche es später noch einmal.",
-    "slow_down": "Von der Cloud wurde in kurzer Zeit zu viel verlangt. Es wurde nichts getan: Versuch es gleich noch einmal.",
+    "slow_down": "Von der Cloud wurde in kurzer Zeit zu viel verlangt. Versuch es gleich noch einmal.",
     "not_invited": "Dieses GitHub-Konto ist noch nicht eingeladen. Melde dich mit einem anderen an oder bitte um eine Einladung.",
     "blocked": "Dieses GitHub-Konto kann Specrails Cloud nicht nutzen.",
     "refused": "Die Cloud hat es nicht angenommen.",

@@ -287,6 +287,9 @@ describe('the inbox and the overview', () => {
     expect(JSON.stringify(app.envelope)).not.toContain('WXYZ')
     cloud.view = signedInView()
     expect((await call(client, 'specrails_overview', { action: 'app' })).envelope.data).not.toHaveProperty('cloud')
+    // What two computers changed at once waits also with nobody signed in.
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], builds: [], conflicts: [{ id: 'x-1', projectId: 'p1', about: { kind: 'rules' }, path: [], kept: null, other: null, inForce: 'here', at: AT, canChoose: true }] })
+    expect((await call(client, 'specrails_overview', { action: 'app' })).envelope.data.cloud).toEqual({ conflicts: 1 })
   })
 })
 
@@ -330,10 +333,10 @@ describe('a change that meets another computer', () => {
     refuse('cloud-slow-down')
     const asked = { ref: 'spec:shop-api/7', options: { op: 'start', mode: 'alone' } }
     expect((await start()).envelope.error).toEqual({
-      code: 'provider_unavailable', backendCode: 'cloud-slow-down', retryable: true, message: 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.',
+      code: 'provider_unavailable', backendCode: 'cloud-slow-down', retryable: true, message: 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.',
       next: [{ tool: 'specrails_specs', args: { action: 'record', ...asked }, why: 'The same call, in a moment.' }],
     })
-    expect((await start({ lang: 'es' })).envelope.error.message).toBe('Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. No se ha hecho nada: inténtalo dentro de un momento.')
+    expect((await start({ lang: 'es' })).envelope.error.message).toBe('Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. Inténtalo dentro de un momento.')
     // The yes that the person gave was for that call: the next one is asked again.
     const taking = { action: 'record', ref: 'spec:shop-api/7', options: { op: 'take_back' } }
     expect((await confirmed(taking)).envelope.error.next).toEqual([{ tool: 'specrails_specs', args: taking, why: 'The same call, in a moment.' }])

@@ -351,7 +351,7 @@ describe('a start the shared project refuses', () => {
   it.each([
     ['cloud-offline', [], /no connection/i],
     ['cloud-not-ready', [], /./],
-    ['cloud-slow-down', [], /^Too much has been asked of Specrails Cloud in a short time\. Nothing was done: try again in a moment\.$/],
+    ['cloud-slow-down', [], /^Too much has been asked of Specrails Cloud in a short time\. Try again in a moment\.$/],
     ['built-elsewhere', ['Office'], /Office/],
     ['renumbered', ['9'], /#9/],
     ['earlier-work-elsewhere', ['5'], /#5/],

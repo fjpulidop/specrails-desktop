@@ -167,7 +167,7 @@ Rules:
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
-| `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). It sends what its preview named |
+| `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). Of a computer that the cloud put out it is always asked: nobody else will know that the mission goes on here. It sends what its preview named |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
 | `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer or a phone the keys of every profile, or move the code that does |
 | `projects(profiles)` compare, change_keys, go_on_without, write_over | write, risky, own yes, never from a phone | They say who gets the keys, or what is used without them |
@@ -455,7 +455,7 @@ tokens.
 - **Deleting the account** (`delete_account`) has the strictest treatment there is: irreversible, the person's own yes in a dialog of the client whatever
   `mcp_confirm_in_client` says, only at this computer, and refused to the agent of a mission. Before the question the person types their GitHub name in a form of the client
   (`options.account`); the one an agent passed is compared all the same, and the app compares it once more. The preview says what goes, what stays, that it cannot be undone and how long the daily copies take
-  to forget it. With `not_all_here` nothing was deleted: the answer names what would not be on this computer, and the next call takes those names in `options.without`, with another yes. With `maybe_deleted` the cloud did not answer: `op: "list"` says it as soon as it is known (nobody signed in: it was deleted).
+  to forget it. With `not_all_here` nothing was deleted: the answer names what would not be on this computer, and the next call takes those names in `options.without`, with another yes. With `maybe_deleted` the cloud did not answer: `op: "list"` says it as soon as it is known (nobody signed in: it was deleted, or another computer removed this one).
 - **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;

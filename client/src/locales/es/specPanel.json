@@ -507,7 +507,7 @@
     "noGitRepository": "Este proyecto no tiene ningún repositorio Git en el que construir.",
     "cloudOffline": "No hay conexión con la nube y este proyecto la necesita para empezar. Inténtalo cuando vuelva.",
     "cloudNotReady": "La nube aún no está al día en este ordenador. Inténtalo dentro de un momento.",
-    "cloudSlowDown": "Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. No se ha hecho nada: inténtalo dentro de un momento.",
+    "cloudSlowDown": "Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. Inténtalo dentro de un momento.",
     "builtElsewhere": "Se está construyendo en {{computer}}. Ábrela para seguir aquí.",
     "renumbered": "Ahora es la Spec #{{number}}: otro ordenador ya había usado ese número.",
     "earlierWorkElsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Integra su pull request y vuelve a intentarlo.",

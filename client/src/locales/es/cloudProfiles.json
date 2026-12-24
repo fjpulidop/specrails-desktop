@@ -69,7 +69,7 @@
       "failed": "No se ha podido entrar. Inténtalo otra vez.",
       "signed_out": "Este ordenador ya no está dentro de la cuenta: puede que se haya quitado desde otro o que se haya borrado la cuenta. Todo lo que tenía sigue aquí, como proyectos locales. Para seguir con la nube, entra otra vez."
     },
-    "stillHere": "Todo lo que tenía sigue aquí, como proyectos locales."
+    "stillHere": "Todo lo que tenía este ordenador sigue aquí, como proyectos locales."
   },
   "signOut": {
     "title": "¿Cerrar la sesión en este ordenador?",
@@ -446,7 +446,7 @@
     "confirmTitle": "¿Seguir con esta misión aquí?",
     "confirmStops": "{{computer}} deja de escribir en ella en cuanto se entere.",
     "left": "{{computer}} ya no es uno de tus ordenadores. Lo que no llegó a subir no estará aquí.",
-    "apart": "Este ordenador no está en la cuenta, así que el otro no se enterará. Lo que ese no había subido no estará aquí.",
+    "apart": "Este ordenador no está conectado a la nube, así que el otro no se enterará. Lo que ese no había subido no estará aquí.",
     "confirmWorking": "Su agente está trabajando allí ahora, y se interrumpe.",
     "confirmSpec": "{{spec}} viene con ella, y {{computer}} deja de construirla.",
     "confirmChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
@@ -639,7 +639,7 @@
     "waiting": "A este ordenador aún no le han dejado entrar.",
     "offline": "No hay conexión con la nube. Inténtalo cuando vuelva.",
     "server": "La nube no ha podido hacerlo. Inténtalo dentro de un rato.",
-    "slow_down": "Se le han pedido demasiadas cosas a la nube en poco tiempo. No se ha hecho nada: inténtalo dentro de un momento.",
+    "slow_down": "Se le han pedido demasiadas cosas a la nube en poco tiempo. Inténtalo dentro de un momento.",
     "not_invited": "Esta cuenta de GitHub todavía no tiene invitación. Entra con otra o pide una.",
     "blocked": "Esta cuenta de GitHub no puede usar Specrails Cloud.",
     "refused": "La nube no lo ha aceptado.",

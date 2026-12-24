@@ -81,7 +81,7 @@ export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () =
 export const isAboutSession = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status === 401 || ['not_invited', 'blocked', 'device_pending'].includes(error.code) || isToWait(error)))
 /** In the words of whoever builds. */
 export const asOwnership = (error: unknown): unknown => error instanceof CloudUnreachable ? new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached. In a cloud profile, starting and delivering need it, so that two computers never build the same thing.')
-  : isToWait(error) ? new OwnershipError('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.')
+  : isToWait(error) ? new OwnershipError('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
   : error instanceof CloudRefusal ? new OwnershipError('cloud-not-ready', error.code === 'rewound' ? 'Specrails Cloud has just gone back to an earlier copy of itself: look at it again before repeating this.' : `Specrails Cloud refused it: ${error.code}.`) : error
 
 type Known = { name?: string; specs?: number[]; state?: string; record?: { state?: string; title?: string } } | null | undefined

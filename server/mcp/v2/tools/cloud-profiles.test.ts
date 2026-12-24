@@ -189,7 +189,7 @@ describe('profiles list', () => {
     expect((await profiles({}, { lang: 'es' })).envelope.summary).toBe('Sin cuenta (op sign_in): todos los proyectos están solo en este ordenador. La cuenta de GitHub todavía no tiene invitación.')
     // One that was in and is not taken any more is told what becomes of what it had, and what is left for it to choose.
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], signInError: 'blocked', putOut: true })
-    expect((await profiles({}, { lang: 'en' })).envelope.summary).toMatch(/cannot use Specrails Cloud\. Everything it had is still here, as local projects\.$/)
+    expect((await profiles({}, { lang: 'en' })).envelope.summary).toMatch(/cannot use Specrails Cloud\. Everything this computer had is still here, as local projects\.$/)
     cloud.view = { ...cloud.view, signInError: 'signed_out' }
     expect((await profiles({}, { lang: 'en' })).envelope.summary.match(/still here/g)).toHaveLength(1)
   })
@@ -577,6 +577,14 @@ describe('profiles and their projects', () => {
     // Whoever is signed in: it is of the projects of this computer.
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], conflicts: [conflict('x-3')] }); cloud.then = undefined
     expect((await profiles()).envelope.summary).toContain('Changes that clashed, for the person to decide (op resolve): 1.')
+    // With nobody signed in, what is chosen is only written on this computer.
+    const effect = async (): Promise<string> => (await profiles({ op: 'resolve' })).envelope.data.choices[1].effect
+    expect(await effect()).toBe('It takes the place of the one in force, on this computer.')
+    cloud.view = { ...cloud.view, session: 'waiting', account: { name: 'ana' } }
+    expect([(await profiles()).envelope.summary, await effect()]).toEqual([expect.stringContaining('Changes that clashed, for the person to decide (op resolve): 1.'), expect.stringContaining('on this computer')])
+    cloud.view = signedInView({ conflicts: [conflict('x-3')] })
+    expect(await effect()).toBe('It takes the place of the one in force, on every computer.')
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], conflicts: [conflict('x-3')] })
     expect((await profiles({ op: 'resolve', conflict: 'x-3', keep: 'in-force' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-3' } })
   })
 

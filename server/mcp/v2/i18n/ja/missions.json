@@ -25,7 +25,7 @@
   "hold.elsewhere_working": "エージェントは {{since}} から別のコンピューター {{computer}} で作業中です。ここで続けるまでは、読むことしかできません。",
   "hold.coming": "このコンピューターに移している途中です。届くまで何も書き込めません。",
   "offer.continue_here": "ここで続ける",
-  "choice.continue_here": "ミッションはこのコンピューターで続き、{{computer}} は書き込まなくなります。",
+  "choice.continue_here": "ミッションは {{computer}} ではなく、このコンピューターで続きます。",
   "offer.abort": "実行中のターンを止める",
   "offer.dismiss_card": "閉じる",
   "offer.limit_cancel": "自動続行を取り消す",

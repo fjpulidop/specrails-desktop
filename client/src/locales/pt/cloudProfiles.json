@@ -69,7 +69,7 @@
       "failed": "Não foi possível entrar. Tente outra vez.",
       "signed_out": "Este computador já não está dentro da conta: pode ter sido retirado noutro ou a conta pode ter sido eliminada. Tudo o que tinha continua aqui, como projetos locais. Para continuar com a nuvem, entre outra vez."
     },
-    "stillHere": "Tudo o que tinha continua aqui, como projetos locais."
+    "stillHere": "Tudo o que este computador tinha continua aqui, como projetos locais."
   },
   "signOut": {
     "title": "Terminar a sessão neste computador?",
@@ -446,7 +446,7 @@
     "confirmTitle": "Continuar esta missão aqui?",
     "confirmStops": "{{computer}} deixa de escrever nela assim que souber.",
     "left": "{{computer}} já não é um dos seus computadores. O que não tinha enviado não estará aqui.",
-    "apart": "Este computador não está na conta, por isso o outro não vai saber. O que esse não tinha enviado não estará aqui.",
+    "apart": "Este computador não está ligado à nuvem, por isso o outro não vai saber. O que esse não tinha enviado não estará aqui.",
     "confirmWorking": "O agente está a trabalhar lá agora, e é interrompido.",
     "confirmSpec": "{{spec}} vem com ela, e {{computer}} deixa de a construir.",
     "confirmChain": "{{spec}} vem com ela, e também toda a sua cadeia ({{chain}}). {{computer}} deixa de as construir.",
@@ -639,7 +639,7 @@
     "waiting": "Este computador ainda não foi aceite.",
     "offline": "Não há ligação à nuvem. Tente quando voltar.",
     "server": "A nuvem não conseguiu fazê-lo. Tente daqui a pouco.",
-    "slow_down": "Pediram-se demasiadas coisas à nuvem em pouco tempo. Nada foi feito: tente de novo daqui a pouco.",
+    "slow_down": "Pediram-se demasiadas coisas à nuvem em pouco tempo. Tente de novo daqui a pouco.",
     "not_invited": "Esta conta do GitHub ainda não tem convite. Entre com outra ou peça um.",
     "blocked": "Esta conta do GitHub não pode usar o Specrails Cloud.",
     "refused": "A nuvem não aceitou.",

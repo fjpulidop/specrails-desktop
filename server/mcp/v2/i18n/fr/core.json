@@ -148,10 +148,10 @@
   "refused.built_elsewhere": "{{computer}} la construit, et un seul ordinateur de la personne le fait à la fois : ici, elle est seulement lisible. La personne peut aller là-bas, ou la continuer ici, et cet ordinateur s’arrête alors.",
   "refused.cloud_offline": "Le cloud est injoignable. Ce projet est dans un profil cloud, nécessaire pour démarrer ou livrer afin que deux ordinateurs ne construisent jamais la même chose. Le reste continue ; réessayez avec une connexion, sans chercher à contourner.",
   "refused.cloud_not_ready": "Ce projet est dans un profil cloud pas encore à jour sur cet ordinateur : rien ne démarre ni n’est livré avant. Mettez-le à jour ; s’il manque quelque chose, la réponse le dira.",
-  "refused.cloud_slow_down": "Trop de demandes ont été faites à Specrails Cloud en peu de temps. Rien n’a été fait : réessayez dans un instant.",
+  "refused.cloud_slow_down": "Trop de demandes ont été faites à Specrails Cloud en peu de temps. Réessayez dans un instant.",
   "refused.renumbered": "Un autre ordinateur avait déjà utilisé ce numéro : c’est désormais {{number}}. Le même appel fonctionne avec le nouveau.",
   "refused.earlier_work_elsewhere": "La Spec #{{spec}}, qui la précède, a été construite sur un autre ordinateur et n’est pas encore fusionnée{{pr}}. Celle-ci part de son travail : fusionnez-la d’abord.",
   "refused.foreign_pull_request": "La pull request {{url}} n’appartient à aucun dépôt de ce projet sur cet ordinateur : Specrails ne la lit pas, ne la fusionne pas et ne la ferme pas. Son adresse est venue avec la Spec. Ne cherchez pas de contournement : dites-le à la personne, qui peut ajouter son dépôt au projet s’il en fait partie.",
-  "refused.mission_elsewhere": "Cette mission est sur {{computer}} : ici, on peut seulement la lire, la renommer, l’archiver, la mettre en favori ou la supprimer. Pour la poursuivre ici, la personne la continue sur cet ordinateur, et l’autre cesse alors d’y écrire.",
+  "refused.mission_elsewhere": "Cette mission est sur {{computer}} : ici, on peut seulement la lire, la renommer, l’archiver, la mettre en favori ou la supprimer. Pour la poursuivre ici, la personne la continue sur cet ordinateur.",
   "refused.mission_coming": "Cette mission est en train d’arriver sur cet ordinateur et rien ne peut y être dit tant qu’elle n’est pas là : réessayez dans un instant."
 }

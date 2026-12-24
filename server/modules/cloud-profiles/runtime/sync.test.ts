@@ -125,7 +125,7 @@ describe('with a server that asks to be left alone', () => {
     const asks = what === 'taking over' ? pc : mac
     await here().claim({ spec: 15 }); build(atlas.onMac, 15); await settle(mac, pc)
     server.failNext('slow', { path, retryInMs: REST })
-    await expect(work()).rejects.toMatchObject({ name: 'OwnershipError', code: 'cloud-slow-down', message: 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.' })
+    await expect(work()).rejects.toMatchObject({ name: 'OwnershipError', code: 'cloud-slow-down', message: 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.' })
     // The same while it lasts, without asking the server.
     server.requests.length = 0; asks.clock += REST - 5_000
     expect([await code(work()), server.requests, onServer(), pc.took]).toEqual(['cloud-slow-down', [], ['Mac'], []])

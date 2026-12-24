@@ -69,7 +69,7 @@
       "failed": "Signing in did not work. Try again.",
       "signed_out": "This computer is no longer signed in: it may have been removed on another one, or the account may have been deleted. Everything it had is still here, as local projects. To go on with the cloud, sign in again."
     },
-    "stillHere": "Everything it had is still here, as local projects."
+    "stillHere": "Everything this computer had is still here, as local projects."
   },
   "signOut": {
     "title": "Sign out on this computer?",
@@ -446,7 +446,7 @@
     "confirmTitle": "Continue this mission here?",
     "confirmStops": "{{computer}} stops writing in it as soon as it finds out.",
     "left": "{{computer}} is no longer one of your computers. What it had not uploaded will not be here.",
-    "apart": "This computer is not in the account, so the other one will not find out. What that one had not uploaded will not be here.",
+    "apart": "This computer is not signed in to the cloud, so the other one will not find out. What that one had not uploaded will not be here.",
     "confirmWorking": "Its agent is working there now, and it is interrupted.",
     "confirmSpec": "{{spec}} comes with it, and {{computer}} stops building it.",
     "confirmChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
@@ -639,7 +639,7 @@
     "waiting": "This computer has not been let in yet.",
     "offline": "There is no connection with the cloud. Try again when it is back.",
     "server": "The cloud could not do it. Try again in a while.",
-    "slow_down": "Too much has been asked of the cloud in a short time. Nothing was done: try again in a moment.",
+    "slow_down": "Too much has been asked of the cloud in a short time. Try again in a moment.",
     "not_invited": "This GitHub account is not invited yet. Sign in with another one or ask for an invitation.",
     "blocked": "This GitHub account cannot use Specrails Cloud.",
     "refused": "The cloud did not accept it.",

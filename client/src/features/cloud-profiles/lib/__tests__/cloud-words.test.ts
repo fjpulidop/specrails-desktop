@@ -46,7 +46,7 @@ describe('the cloud in the person’s words', () => {
 
   it('says why something of a shared project cannot be done, and nothing about any other refusal', () => {
     expect(ownershipWords(t, 'cloud-not-ready', [], '')).toMatch(/not up to date/)
-    expect(ownershipWords(t, 'cloud-slow-down', [], '')).toBe('Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.')
+    expect(ownershipWords(t, 'cloud-slow-down', [], '')).toBe('Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
     expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request is not of any repository of this project, so nothing was done to it.')

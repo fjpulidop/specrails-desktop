@@ -258,8 +258,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
     brought first, and without an answer of the server nothing is deleted. What would still be missing here is named (`not_all_here`): a project that is not open here, one with something
     that could not be put in its files or that waits for the person to choose, one whose files are missing or from before, a profile that does not open. While a profile or a project is being opened, here or by the person in the window, it is not deleted (`opening`). It is deleted only when it is asked for again `without` those names; if there is more by then, it is told again.
   - **Nothing is half done.** What is in hand of another computer's orders ends first, and nothing else is taken. No round, nor anything else that changes the account, goes on at the same time.
-    That it was asked for is written down before (`deleting` in the identity file): when the answer is lost the person is told that it is not known (`maybe_deleted`), never that nothing was done; `signed_out` says that it was done, also after a restart, and finding the account
-    there says that it was not. Then only the person asks for it again.
+    That it was asked for is written down before (`deleting` in the identity file): when the answer is lost the person is told that it is not known (`maybe_deleted`), never that nothing was done. `signed_out`, also after a restart, says that this computer is not in the account any more, because it was done or because another one removed it meanwhile:
+    what follows is the same, and the person is told both. Finding the account there says that it was not done. Then only the person asks for it again.
   - **What was of another computer is of this one.** With the account gone nobody else can go on with it here: its missions can be continued without asking, and what it was building stops as with a computer that left,
     with its name, which is written down before asking for the deletion (`cloud_ended`).
   - **The person types their GitHub name**, which the server of this app checks (`name_differs`): no caller does it with a yes alone.

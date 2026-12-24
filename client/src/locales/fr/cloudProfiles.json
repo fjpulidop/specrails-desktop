@@ -69,7 +69,7 @@
       "failed": "La connexion n’a pas abouti. Réessayez.",
       "signed_out": "Cet ordinateur n’est plus connecté : il a peut-être été retiré depuis un autre, ou le compte a peut-être été supprimé. Tout ce qu’il avait est encore ici, comme projets locaux. Pour continuer avec le cloud, reconnectez-vous."
     },
-    "stillHere": "Tout ce qu’il avait est encore ici, comme projets locaux."
+    "stillHere": "Tout ce que cet ordinateur avait est encore ici, comme projets locaux."
   },
   "signOut": {
     "title": "Se déconnecter sur cet ordinateur ?",
@@ -446,7 +446,7 @@
     "confirmTitle": "Continuer cette mission ici ?",
     "confirmStops": "{{computer}} arrête d’y écrire dès qu’il l’apprend.",
     "left": "{{computer}} n’est plus l’un de vos ordinateurs. Ce qu’il n’avait pas envoyé ne sera pas ici.",
-    "apart": "Cet ordinateur n’est pas dans le compte : l’autre n’en saura rien. Ce que celui-là n’avait pas envoyé ne sera pas ici.",
+    "apart": "Cet ordinateur n’est pas connecté au cloud : l’autre n’en saura rien. Ce que celui-là n’avait pas envoyé ne sera pas ici.",
     "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
     "confirmSpec": "{{spec}} vient avec elle, et {{computer}} arrête de la construire.",
     "confirmChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
@@ -639,7 +639,7 @@
     "waiting": "Cet ordinateur n’a pas encore été accepté.",
     "offline": "Pas de connexion avec le cloud. Réessayez quand elle sera revenue.",
     "server": "Le cloud n’a pas pu le faire. Réessayez dans un moment.",
-    "slow_down": "Trop de demandes ont été faites au cloud en peu de temps. Rien n’a été fait : réessayez dans un instant.",
+    "slow_down": "Trop de demandes ont été faites au cloud en peu de temps. Réessayez dans un instant.",
     "not_invited": "Ce compte GitHub n’a pas encore d’invitation. Connectez-vous avec un autre ou demandez-en une.",
     "blocked": "Ce compte GitHub ne peut pas utiliser Specrails Cloud.",
     "refused": "Le cloud ne l’a pas accepté.",

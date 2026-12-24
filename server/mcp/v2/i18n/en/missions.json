@@ -25,7 +25,7 @@
   "hold.elsewhere_working": "Its agent is working on {{computer}}, another computer, since {{since}}: here it can only be read until it is continued here.",
   "hold.coming": "It is being brought to this computer; nothing can be said in it until it is here.",
   "offer.continue_here": "Continue here",
-  "choice.continue_here": "The mission goes on on this computer; {{computer}} stops writing in it.",
+  "choice.continue_here": "The mission goes on on this computer instead of on {{computer}}.",
   "offer.abort": "Stop the running turn",
   "offer.dismiss_card": "Dismiss",
   "offer.limit_cancel": "Cancel the automatic continue",

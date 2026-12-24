@@ -210,9 +210,23 @@ describe('an answer that is lost', () => {
     expect([await remove(), who(mac), kept()]).toEqual(['maybe_deleted', ['in', undefined, false], NOTHING])
     if (when === 'opened again') mac.restart()
     await mac.cloud.sync()
-    expect(who(mac)).toEqual(['out', undefined, true])
+    expect(who(mac)).toEqual(['out', 'signed_out', true])
     // And what follows from it, too.
     expect(atlas.onMac.said.homeOf(M)).toBeNull()
+  })
+  it('twice, and asked for by the person once more, is said to be done', async () => {
+    server.failNext('after', { path: /account/ }); server.failNext('before', { path: /account/ })
+    expect([await remove(), await remove(), times(), kept(), who(mac)[0]]).toEqual(['maybe_deleted', 'ok', 2, NOTHING, 'out'])
+  })
+  it('twice, with a sign-out that was not done either, lets go of what the others had once it is known', async () => {
+    const { onMac, onPc, pcProject } = atlas
+    onPc.said.add(M, 'From the PC'); await pc.cloud.ownership(pcProject).claim({ spec: 15 }); build(onPc, 15); await settle(pc, mac)
+    server.failNext('after', { path: /account/ }); server.failNext('before', { path: /account/ })
+    expect(await remove()).toBe('maybe_deleted')
+    server.failNext('before', { times: 50 })
+    expect([await refusal(mac.cloud.signOut(false)), who(mac)[0], onMac.said.homeOf(M)]).toEqual(['offline', 'in', 'PC'])
+    server.mend(); mac.restart(); await mac.cloud.sync()
+    expect([who(mac)[0], onMac.said.homeOf(M), state(onMac, 15), JSON.stringify(onMac.spec(15)!.record)]).toEqual(['out', null, 'stopped', expect.stringContaining('PC')])
   })
   it('of something that never got there leaves everything as it was, and nobody asks for it again by itself', async () => {
     server.failNext('before', { path: /account/, times: 2 })
@@ -222,6 +236,12 @@ describe('an answer that is lost', () => {
     // By now it says something else: another computer removed this one.
     await pc.cloud.removeComputer(idOf(mac)); await mac.cloud.sync()
     expect(who(mac)).toEqual(['out', 'signed_out', false])
+  })
+  it('of something that never got there, and removed by another computer before asking, says that it may be either', async () => {
+    server.failNext('before', { path: /account/, times: 2 })
+    expect(await remove()).toBe('maybe_deleted')
+    await pc.cloud.removeComputer(idOf(mac)); await mac.cloud.sync()
+    expect([who(mac), kept()[0]]).toEqual([['out', 'signed_out', true], 1])
   })
   it('is not taken for one when another computer removed this one a moment before', async () => {
     mac.before = async request => { if (request === DELETE) { mac.before = null; await pc.cloud.removeComputer(idOf(mac)) } }
@@ -242,7 +262,7 @@ describe('an answer that is lost', () => {
     server.failNext('after', { path: /account/ }); server.failNext('slow', { path: /account/ })
     expect([await remove(), mac.identity.read()!.deleting, kept()]).toEqual(['maybe_deleted', true, NOTHING])
     mac.clock += 31_000; await mac.cloud.sync()
-    expect(who(mac)).toEqual(['out', undefined, true])
+    expect(who(mac)).toEqual(['out', 'signed_out', true])
   })
 })
 
@@ -265,6 +285,19 @@ describe('what is in hand', () => {
     const rounds = [mac.cloud.sync(), pc.cloud.sync()], going = remove()
     await Promise.all([...rounds, going, mac.cloud.sync(), pc.cloud.sync()]); await settle(mac, pc)
     expect([await going, kept(), who(mac)[0], who(pc)[0], title(onMac, 15), title(onPc, 16)]).toEqual(['ok', NOTHING, 'out', 'out', 'Fifteen, from the Mac', 'Sixteen, from the PC'])
+  })
+  it('something else that was asked for a moment before does not make it forget what the others had', async () => {
+    const { onMac, onPc } = atlas, { promise, resolve } = Promise.withResolvers<void>()
+    onPc.said.add(M, 'From the PC'); await settle(pc, mac)
+    let renaming: Promise<unknown> | undefined
+    mac.before = async request => {
+      // The last thing that is asked before deleting it is what the others have.
+      if (/changes/.test(request) && !renaming) renaming = refusal(mac.cloud.renameComputer(idOf(mac), 'Another name'))
+      if (request.startsWith('PATCH')) await promise
+    }
+    const going = remove()
+    await new Promise(done => setTimeout(done, 30)); resolve()
+    expect([await going, await renaming, kept(), onMac.said.homeOf(M)]).toEqual(['ok', 'ok', NOTHING, null])
   })
   it('a build that is starting is told, and can be started again as one of this computer', async () => {
     const here = mac.cloud.ownership('atlas')

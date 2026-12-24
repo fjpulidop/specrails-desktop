@@ -111,7 +111,7 @@ describe('the strip in the mission', () => {
     const { onContinued } = strip(office)
     await goOn()
     expect([server.calls, onContinued.mock.calls]).toEqual([[], []])
-    expect(screen.getByTestId('continue-here-dialog')).toHaveTextContent('This computer is not in the account, so the other one will not find out.')
+    expect(screen.getByTestId('continue-here-dialog')).toHaveTextContent('This computer is not signed in to the cloud, so the other one will not find out.')
     expect(screen.getByTestId('continue-here-dialog')).not.toHaveTextContent('stops writing')
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
     expect([server.calls.map(({ method }) => method), onContinued.mock.calls.length]).toEqual([['POST'], 1])

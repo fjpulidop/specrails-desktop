@@ -69,7 +69,7 @@
       "failed": "Accesso non riuscito. Riprova.",
       "signed_out": "Questo computer non è più connesso all’account: forse è stato rimosso da un altro, oppure l’account è stato eliminato. Tutto quello che aveva è ancora qui, come progetti locali. Per continuare con il cloud, accedi di nuovo."
     },
-    "stillHere": "Tutto quello che aveva è ancora qui, come progetti locali."
+    "stillHere": "Tutto quello che questo computer aveva è ancora qui, come progetti locali."
   },
   "signOut": {
     "title": "Uscire su questo computer?",
@@ -446,7 +446,7 @@
     "confirmTitle": "Continuare questa missione qui?",
     "confirmStops": "{{computer}} smette di scriverci appena lo sa.",
     "left": "{{computer}} non è più uno dei tuoi computer. Quello che non aveva caricato non sarà qui.",
-    "apart": "Questo computer non è nell’account, quindi l’altro non lo saprà. Quello che non aveva caricato non sarà qui.",
+    "apart": "Questo computer non è collegato al cloud, quindi l’altro non lo saprà. Quello che non aveva caricato non sarà qui.",
     "confirmWorking": "Il suo agente sta lavorando lì ora, e viene interrotto.",
     "confirmSpec": "{{spec}} viene insieme alla missione, e {{computer}} smette di costruirla.",
     "confirmChain": "{{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}). {{computer}} smette di costruirle.",
@@ -639,7 +639,7 @@
     "waiting": "Questo computer non è ancora stato fatto entrare.",
     "offline": "Non c’è connessione con il cloud. Riprova quando torna.",
     "server": "Il cloud non è riuscito a farlo. Riprova tra un po’.",
-    "slow_down": "Sono state chieste troppe cose al cloud in poco tempo. Non è stato fatto nulla: riprova tra un momento.",
+    "slow_down": "Sono state chieste troppe cose al cloud in poco tempo. Riprova tra un momento.",
     "not_invited": "Questo account GitHub non ha ancora un invito. Accedi con un altro o chiedine uno.",
     "blocked": "Questo account GitHub non può usare Specrails Cloud.",
     "refused": "Il cloud non lo ha accettato.",

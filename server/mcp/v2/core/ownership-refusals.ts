@@ -70,7 +70,7 @@ export async function explainOwnership(ctx: V2CallContext, args: Record<string, 
   } else if (body.code === 'mission-elsewhere') {
     const mission = parseRef(args.ref)
     if (body.coming) next.push(profiles({ op: 'sync' }, 'Brings it as soon as there is a connection; then repeat the call.'))
-    else if (mission?.kind === 'mission') next.push(profiles({ op: 'continue_mission' }, 'Only if the person wants to go on with it here: the other computer stops writing in it.', String(args.ref)))
+    else if (mission?.kind === 'mission') next.push(profiles({ op: 'continue_mission' }, 'Only if the person wants to go on with it here instead of there.', String(args.ref)))
     else next.push(profiles({ op: 'list' }, 'Which computers there are.'))
   } else if (body.code === 'cloud-offline') next.push(profiles({ op: 'sync' }, 'Tries the connection again; then repeat the call.'))
   else if (body.code === 'cloud-not-ready') next.push(profiles({ op: 'sync' }, 'Brings the profile up to date, and says what it still lacks.'))

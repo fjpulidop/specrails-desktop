@@ -25,7 +25,7 @@
   "hold.elsewhere_working": "Su agente está trabajando en {{computer}}, otro ordenador, desde {{since}}: aquí solo se puede leer hasta que se siga aquí.",
   "hold.coming": "Se está trayendo a este ordenador; no se puede decir nada en ella hasta que esté aquí.",
   "offer.continue_here": "Seguir aquí",
-  "choice.continue_here": "La misión sigue en este ordenador; {{computer}} deja de escribir en ella.",
+  "choice.continue_here": "La misión sigue en este ordenador en lugar de en {{computer}}.",
   "offer.abort": "Detener el turno en curso",
   "offer.dismiss_card": "Descartar",
   "offer.limit_cancel": "Cancelar la continuación automática",

@@ -25,7 +25,7 @@
   "hold.elsewhere_working": "Ihr Agent arbeitet seit {{since}} auf {{computer}}, einem anderen Computer: Hier ist sie nur lesbar, bis sie hier fortgesetzt wird.",
   "hold.coming": "Sie wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden.",
   "offer.continue_here": "Hier fortsetzen",
-  "choice.continue_here": "Die Mission geht auf diesem Computer weiter; {{computer}} schreibt nicht mehr darin.",
+  "choice.continue_here": "Die Mission geht auf diesem Computer weiter statt auf {{computer}}.",
   "offer.abort": "Laufende Runde stoppen",
   "offer.dismiss_card": "Verwerfen",
   "offer.limit_cancel": "Automatisches Weitermachen abbrechen",

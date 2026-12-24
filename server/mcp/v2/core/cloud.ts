@@ -106,7 +106,9 @@ export const goneSince = (ctx: V2CallContext, lastSeenAt: string | null): { gone
 
 /** The same, from a view that was already read. */
 export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): CloudReading {
-  if (!cloud?.enabled || cloud.session !== 'in') return OFF
+  if (!cloud?.enabled) return OFF
+  // Without the account nothing of it is known, and what two computers changed at once still waits for the person.
+  if (cloud.session !== 'in') return { ...OFF, waiting: { ...OFF.waiting, conflicts: cloud.conflicts.length } }
   const profileOf = (projectId: string): string | null => {
     const project = cloud.projects.find((item) => item.projectId === projectId)
     return project ? cloudName(cloud.profiles.find((profile) => profile.id === project.profileId)?.name, project.profileId) : null

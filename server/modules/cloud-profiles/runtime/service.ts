@@ -219,7 +219,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
    * the other computers were called: it is written down before it is asked for (`ENDED`).
    */
   function noteEnd(): void {
-    if (stopped || !settings.get(ENDED)) return
+    // While it is in hand it has not been asked for yet, or nobody has answered.
+    if (stopped || ending || !settings.get(ENDED)) return
     if (session.accountId() === null) { letGo(); settings.set(ACCOUNT, '') } else if (session.isDeleting()) return
     settings.set(ENDED, '')
   }
@@ -836,9 +837,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
           // Something failed. Once on its own is no reason to leave without publishing.
           if (!force && (away || rests.areAny())) { awaited = true; await run() }
         }
-        // Asked for before, that the account was deleted is known by now if it can be. Otherwise the person only signs out.
+        // Asked for before, that the account was deleted is known by now if it can be. Otherwise the person only signs out, unless that is not done either.
+        const ended = settings.get(ENDED) ?? ''
         settings.set(ENDED, '')
-        await session.signOut({ force })
+        try { await session.signOut({ force }) } catch (error) { if (session.isDeleting()) settings.set(ENDED, ended); throw error }
       } finally { leaving = false }
     }),
     /**
@@ -852,12 +854,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (!isAccountNamed(typed, session.view().account?.name)) throw new CloudError('name_differs')
       // Without its account, a project that is still being opened would end with nothing in it.
       if (opener.view()?.running || [...asked.keys()].some(action => action.startsWith('open '))) throw new CloudError('opening')
+      const wasAsked = session.isDeleting()
       ending = true
       try {
         // What another computer asked for and is in hand here ends first.
         await current
         await orders.idle()
-        const missing = await bringAll()
+        // The first time it was asked for, it was done: only its answer was lost.
+        const missing = await bringAll().catch(error => { if (wasAsked && session.accountId() === null) return null; throw error })
+        if (!missing) return
         if (missing.some(name => !without.includes(name))) throw new CloudError('not_all_here', '', missing)
         settings.set(ENDED, JSON.stringify(session.computerNames()))
         await session.deleteAccount()

@@ -100,7 +100,7 @@ function begin(ctx: V2CallContext, args: Args): string {
 /** What comes next after each refusal; nothing where its own sentence says it. */
 const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, NextCall[]> = {
   disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [], slow_down: [], account_unsupported: [], name_differs: [],
-  maybe_deleted: list('Who is signed in here: nobody, once it is known that the account was deleted.'),
+  maybe_deleted: list('Who is signed in here: nobody, once this computer is not in the account any more.'),
   signed_out: [nextCall('Gives the address the person signs in at.', { op: 'sign_in' })],
   not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })], blocked: [nextCall('Another GitHub account of the person may use it.', { op: 'sign_in' })],
   // What this computer does not have is named in the call itself: `accountRefusal`.
@@ -257,7 +257,7 @@ async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMissio
   const { computers, left, putOut } = await cloudView(ctx).then((cloud) => (cloud.putOut ? cloud : signedIn(ctx)))
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
-  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null, left: !!there && left.includes(there.computerId), apart: putOut === true }
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null, left: !!there && left.includes(there.computerId), apart: putOut === true && !!there && !there.coming }
 }
 
 /** What this call told the person that comes with a mission: `ctx.v2` is made for each one. */
@@ -347,11 +347,13 @@ async function point(ctx: V2CallContext, args: Args): Promise<ChoicePoint | null
     if (!text(options.conflict) && cloud.conflicts.length > 1) return { question: t('cloud.ask.conflict'), choices: cloud.conflicts.slice(0, 10).map((item) => ({ id: optionId(item.id), label: conflictTitle(ctx, item), effect: [inLine(ctx.v2.projects().find((row) => row.id === item.projectId)?.name ?? '', 80), pathOf(item, ' › ')].filter(Boolean).join(' · ') || undefined, call: again({ conflict: item.id }) })) }
     if (!cloud.conflicts.length) return null
     const item = conflictOf(ctx, cloud, args), side = (value: unknown, max: number): string => quoted(clip(neutralize(inLines(value) || t('cloud.word.nothing')), max))
+    // Without the account what is chosen is only written here.
+    const where = cloud.session === 'in' ? '' : '_here'
     return {
       question: t(item.canChoose ? 'cloud.ask.resolve' : 'cloud.ask.read_only', { what: conflictTitle(ctx, item), where: item.path.length ? ` (${pathOf(item, ' › ')})` : '', kept: side(item.kept, 600), keptFrom: from(ctx, item.inForce), other: side(otherOf(item), item.canChoose ? 600 : READ_MAX), otherFrom: from(ctx, item.inForce === 'here' ? 'cloud' : 'here') }),
       choices: !item.canChoose ? [{ id: 'in-force', label: t('cloud.offer.conflict.close'), effect: t('cloud.choice.conflict.close'), call: again({ conflict: item.id, keep: 'in-force' }) }] : [
         { id: 'in-force', label: t('cloud.offer.conflict.in_force'), effect: t('cloud.choice.conflict.in_force'), call: again({ conflict: item.id, keep: 'in-force' }) },
-        { id: 'other', label: t('cloud.offer.conflict.other'), effect: t('cloud.choice.conflict.other'), call: again({ conflict: item.id, keep: 'other' }) },
+        { id: 'other', label: t(`cloud.offer.conflict.other${where}`), effect: t(`cloud.choice.conflict.other${where}`), call: again({ conflict: item.id, keep: 'other' }) },
       ],
     }
   }
@@ -488,7 +490,7 @@ function shown(ctx: V2CallContext, cloud: CloudView, entered = false): ReturnTyp
   const keyless = cloud.profiles.some((item) => item.sync.problem?.code === 'waiting_key'), compare = entered || keyless ? notCompared(cloud).filter((item) => !item.phone) : []
   const clashes = cloud.conflicts.length ? [t('cloud.summary.conflicts', { count: cloud.conflicts.length })] : []
   const summary = cloud.session === 'out' ? [t('cloud.summary.out'), ...(cloud.signInError ? [t(`cloud.sign_in.${cloud.signInError}`)] : []), ...(cloud.putOut && cloud.signInError !== 'signed_out' ? [t('cloud.sign_in.still_here')] : []), ...clashes]
-    : cloud.session === 'waiting' ? [t(cloud.approvers.length ? 'cloud.summary.waiting' : cloud.recovery.exists ? 'cloud.summary.waiting_nobody' : 'cloud.summary.waiting_no_code', { account, computers: cloud.approvers.map((item) => strangerName(item.name, item.id)).join(', ') })]
+    : cloud.session === 'waiting' ? [t(cloud.approvers.length ? 'cloud.summary.waiting' : cloud.recovery.exists ? 'cloud.summary.waiting_nobody' : 'cloud.summary.waiting_no_code', { account, computers: cloud.approvers.map((item) => strangerName(item.name, item.id)).join(', ') }), ...clashes]
     : [t('cloud.summary.in', { account, profiles: cloud.profiles.map((item) => cloudName(item.name, item.id)).join(', ') || '—', here: here.length, away: away.length }),
       ...(cloud.profiles.length ? [] : [t('cloud.summary.start')]), ...(cloud.opening ? [openingWords(ctx, cloud, cloud.opening)] : []),
       ...clashes, ...(otherKey.length ? [t('cloud.summary.other_key', { computers: otherKey.map((item) => strangerName(item.name, item.id)).join(', ') })] : []), ...(pending.length ? [t('cloud.summary.pending', { computers: strangers(pending) })] : []),
