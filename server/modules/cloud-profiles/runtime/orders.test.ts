@@ -504,6 +504,27 @@ describe('the rhythm', () => {
     expect(server.requests.filter(request => request === 'GET /v1/profiles').length - asked).toBeGreaterThanOrEqual(3)
     await mac.cloud.stop()
   })
+  it('leaves the mailbox alone while the server fails with it, and everything else goes on', async () => {
+    const { mac, pc, onMac, ask } = await pair()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    void mac.cloud.start(); await pass(mac, 2)
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    // It is answered: there is something to look at.
+    await pc.cloud.sync(); await pc.cloud.orders.idle()
+    server.failNext('broken', { times: 10_000, path: /^GET .*orders$/ })
+    await pass(mac, 2)
+    const looked = looks()
+    // Every three seconds it would be forty.
+    await pass(mac, 120)
+    expect(looks() - looked).toBeLessThanOrEqual(7)
+    onMac.edit(16, document => { document.record.title = 'Meanwhile' }); mac.cloud.ownership('atlas').publish()
+    await pass(mac, 2)
+    expect(mac.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'synced', pending: 0 })
+    server.mend()
+    await pass(mac, 65)
+    expect(ended(mac.cloud.view().orders.sent[0]!)).toBe('done')
+    await mac.cloud.stop()
+  })
   it('stays close for a moment once it is done, to bring what was done, and then is the one of always', async () => {
     const { mac, pc, ask } = await pair(), profiles = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length
     mac.watched = false

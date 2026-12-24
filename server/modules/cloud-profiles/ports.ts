@@ -89,6 +89,9 @@ export class CloudRefusal extends Error {
 }
 /** No answer, or one that is not the server's (a hotel's sign-in page, the host's error page). */
 export class CloudUnreachable extends Error { constructor(cause?: unknown) { super('Specrails Cloud cannot be reached', { cause }); this.name = 'CloudUnreachable' } }
+const NO_NETWORK: ReadonlySet<unknown> = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'ENETDOWN', 'EHOSTUNREACH', 'EHOSTDOWN', 'EADDRNOTAVAIL'])
+/** There is no network here: what was asked never left, and the server knows nothing of it. */
+export const hasNoNetwork = (error: unknown): boolean => error instanceof CloudUnreachable && NO_NETWORK.has(error.cause)
 /** Nobody has said yes or no to what was asked: it can be asked again. */
 export const isUnanswered = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status >= 500 || error.status === 401 || error.status === 403))
 

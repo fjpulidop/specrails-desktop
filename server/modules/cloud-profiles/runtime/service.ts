@@ -16,7 +16,7 @@ import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
 import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
+import { CloudRefusal, CloudUnreachable, hasNoNetwork, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { createComputerDocuments } from './computer-documents'
@@ -27,6 +27,7 @@ import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError, MoreComes } from './refusal'
 import { matchRepositories } from './repository-match'
+import { createRests } from './rests'
 import type { CloudSession } from './session'
 import { createCloudStore, type StoredProject } from './store'
 import { NumbersTaken, ProjectGone, createCloudSync } from './sync'
@@ -99,6 +100,10 @@ const KEY_TRIES = 5
 
 /** The server cannot be reached, or cannot attend to anybody now. */
 const isAway = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && error.status >= 500) || (error instanceof OwnershipError && error.code === 'cloud-offline')
+/** It is the server that fails, whatever it says or if it says nothing. Who this computer is, and that there is no network here, is not. */
+const isFailing = (error: unknown): boolean => !hasNoNetwork(error) && (isAway(error) || (error instanceof CloudRefusal && !isAboutSession(error)))
+/** What is left alone when it fails (`rests.ts`), besides each profile. */
+const EVERYTHING = 'everything', MAILBOX = 'mailbox'
 /** Its main repository. */
 const mainOf = <T extends { primary: boolean }>(repositories: readonly T[] | undefined): T | undefined => repositories?.find(repository => repository.primary)
 
@@ -114,6 +119,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   /** Nothing of the account could be asked, or something went wrong before getting to the profiles. */
   let away = false, failure: SyncProblem | undefined
   let started = false, stopped = false, refreshedAt: number | null = null, timer: NodeJS.Timeout | undefined, current: Promise<void> | null = null, queued: Promise<void> | null = null, shown = ''
+
+  const rests = createRests(at)
+  /** Somebody has asked for something, and waits: the next round asks, also when the one that goes on fails. */
+  let awaited = false
 
   const list = (key: string): string[] => { try { const value: unknown = JSON.parse(settings.get(key) ?? '[]'); return Array.isArray(value) ? value as string[] : [] } catch { return [] } }
   const recent = (): CloudNotice[] => list(RECENT) as unknown as CloudNotice[]
@@ -173,7 +182,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const { tools, projects: [needs], unchecked } = await whatIsMissing(openedOf(project.profileId).filter(({ projectId }) => projectId === project.projectId), deps.equipment, false)
       return { tools, variables: needs?.variables ?? [], repositories: needs?.repositories ?? [], ...(unchecked ? { unchecked } : {}) }
     },
-    note, changed: announce, soon: () => soon(),
+    note, changed: announce, soon: () => atOnce(),
   })
   // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.
   orders.recover()
@@ -252,7 +261,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const there = await deps.api.profiles(mark => { mail = mark }), known = store.profiles(), held = session.profiles()
       // With other keys, they are looked for at once.
       return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id) && held.some(({ id, keyId }) => id === profile.id && keyId === profile.keyId)) ? there : null
-    } catch (error) { if (error instanceof CloudRefusal) return null; throw error }
+    } catch (error) {
+      // Who this computer is may be something else now. With a server that fails, looking at everything is asking it for more when it can do less.
+      if (error instanceof CloudRefusal && isAboutSession(error)) return null
+      throw error
+    }
   }
   async function everything(): Promise<Standing[]> {
     // Before asking: what is done meanwhile asks for another one.
@@ -263,33 +276,47 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     await noteProfiles()
     return session.profiles()
   }
+  /** Without asking anybody: what is changed here meanwhile is still counted. */
+  async function measureAll(): Promise<void> { for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id) }
   /** Never fails. What goes wrong with a profile is of that profile; only no connection and who this computer is are everybody's. */
   async function round(): Promise<void> {
     if (state() === 'out') return
+    if (awaited) { awaited = false; rests.interrupt() }
     try {
+      if (rests.isOn(EVERYTHING)) return await measureAll()
       const there = await latest() ?? await everything()
+      rests.over(EVERYTHING)
       away = false; failure = undefined
       behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
       // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
-      if (isIn() && !leaving) await orders.attend(mail).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
+      if (isIn() && !leaving && !rests.isOn(MAILBOX)) await orders.attend(mail).then(() => rests.over(MAILBOX), error => {
+        if (isFailing(error)) rests.failed(MAILBOX)
+        if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error))
+      })
       for (const profile of there) {
         if (stopped) return
         if (deps.profileName(profile.id) === null || !sync.needsRound(profile.id, profile)) continue
+        if (rests.isOn(profile.id)) { await sync.measure(profile.id); continue }
         running.add(profile.id)
         announce()
-        try { await sync.sync(profile.id); unreached.delete(profile.id); behind.delete(profile.id) }
-        catch (error) {
+        try {
+          await sync.sync(profile.id)
+          unreached.delete(profile.id); behind.delete(profile.id)
+          if (sync.problemOf(profile.id)?.code === 'server') rests.failed(profile.id); else rests.over(profile.id)
+        } catch (error) {
           if (!isAway(error)) throw error
           unreached.add(profile.id)
+          if (isFailing(error)) rests.failed(profile.id)
           await sync.measure(profile.id)
         } finally { running.delete(profile.id) }
       }
     } catch (error) {
       if (stopped) return
       if (!(error instanceof CloudUnreachable)) console.error('[cloud-profiles] a round failed:', messageOf(error))
+      if (isFailing(error)) rests.failed(EVERYTHING)
       if (isAway(error)) {
         away = true
-        for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id)
+        await measureAll()
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
       else failure = error instanceof CloudRefusal ? error.code === 'older_cloud' ? { code: error.code } : { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
@@ -319,6 +346,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     timer.unref()
   }
   const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
+  const atOnce = (): void => { awaited = true; soon() }
 
   /** That a round found nothing new is not news, nor that this computer was seen; of the others, often enough for nobody to take them for gone. */
   const newsOf = (view: CloudView): string => JSON.stringify({ ...view, profiles: view.profiles.map(({ sync: { at: _, ...sync }, ...profile }) => ({ ...profile, sync })) }, function (this: { here?: boolean }, key, value: unknown) {
@@ -390,7 +418,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const asShown = (typed: string, shown: string | undefined): string => { const plain = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'); return shown && plain(typed) === plain(shown) ? shown : typed }
   const needIn = (): void => { const where = state(); if (where !== 'in') throw new CloudError(where === 'waiting' ? 'waiting' : 'signed_out') }
   async function done<T>(work: () => Promise<T> | T): Promise<T> {
-    try { return await work() } catch (error) { away ||= isAway(error); throw error } finally { refreshedAt = null; announce(); soon() }
+    try { return await work() } catch (error) { away ||= isAway(error); throw error } finally { refreshedAt = null; announce(); atOnce() }
   }
   const asked = new Map<string, { how: string; answer: Promise<unknown> }>()
   /**
@@ -691,7 +719,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
       abandoned: item => shared() && sync.abandoned(projectId, item),
       claim: item => {
-        if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, project => startedWith(project, item), false); return turn }).finally(() => { announce(); soon() })
+        if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, project => startedWith(project, item), false); awaited = true; return turn }).finally(() => { announce(); soon() })
         sync.startApart(projectId, item)
         return LOCAL_OWNERSHIP.claim(item)
       },
@@ -721,9 +749,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       clearTimeout(limit)
     },
     /** A window has been opened: whoever looks at it does not wait for the round of when nobody did. */
-    looked(): void { if (unhurried && !current) schedule(SOON_MS) },
+    looked(): void { if ((unhurried || (rests.isOn(EVERYTHING) && !awaited)) && !current) { awaited = true; schedule(SOON_MS) } },
     /** Everything up to date, now. */
-    sync: async (): Promise<void> => { refreshedAt = null; await run() },
+    sync: async (): Promise<void> => { refreshedAt = null; awaited = true; await run() },
     /** A project was removed from this computer: the cloud and the other computers keep it. */
     projectGone(projectId: string): void {
       files.delete(projectId)
@@ -742,13 +770,14 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const result = await session.finishSignIn(answer)
       if (result === 'in') await noteNewcomer()
       refreshedAt = null
+      awaited = true
       announce()
       if (result !== 'failed') schedule(0)
       return result
     },
     signOut: (force: boolean): Promise<void> => once(`sign out ${force}`, async () => {
       // What is not up yet goes up first, when it can.
-      try { if (isIn() && !away) { leaving = true; await run() } await session.signOut({ force }) } finally { leaving = false }
+      try { if (isIn() && !away) { leaving = true; awaited = true; await run() } await session.signOut({ force }) } finally { leaving = false }
     }),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
     compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, computerNamed(id)?.compare))),
@@ -767,7 +796,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       one: (id: string): OrderView => { needIn(); return orders.one(id) },
       page: (before?: string, size?: number): { orders: OrderView[]; next: string | null } => { needIn(); return orders.page(before, size) },
       asksOf: (id: string): { asks: MissionAsk[]; last: string | null } => { needIn(); return orders.asksOf(id) },
-      accept: (id: string, on: boolean): void => { needIn(); orders.accept(id, on); announce(); soon() },
+      accept: (id: string, on: boolean): void => { needIn(); orders.accept(id, on); announce(); atOnce() },
       /** Until nothing that came is in hand. */
       idle: orders.idle,
     },

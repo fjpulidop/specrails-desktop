@@ -485,12 +485,14 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     /** Who may sign in. */
     invited: new Set(['ana']),
     github: 'ok' as 'ok' | 'refused' | 'down',
-    /** Nothing gets through. */
-    offline: false,
+    /** Nothing gets through; or, whoever asks has `no network`. */
+    offline: false as boolean | 'no network',
     /** `POST /v1/profiles`, in the order they were sent, the lost ones too. */
     requests: [] as string[],
     /** The next ones (of those matching `path`, if given) get no answer: `before` they do anything, or `after` it is done. `broken`: the server answers that it failed, and did nothing. */
     failNext(when: 'before' | 'after' | 'broken', { times = 1, path }: { times?: number; path?: RegExp } = {}): void { for (let time = 0; time < times; time++) failures.push({ when, ...(path && { path }) }) },
+    /** It does not fail any more. */
+    mend(): void { failures.length = 0 },
     /** Time goes by. */
     pass(ms: number): void { ahead += ms },
     /** The browser and GitHub, from the address Desktop opens to what comes back to it. */
@@ -514,6 +516,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       init?.signal?.throwIfAborted()
       const index = failures.findIndex(failure => !failure.path || failure.path.test(name))
       const failure = index < 0 ? undefined : failures.splice(index, 1)[0]!.when
+      if (cloud.offline === 'no network') throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })
       if (cloud.offline || failure === 'before') throw new TypeError('fetch failed')
       if (failure === 'broken') return Response.json({ error: 'internal' }, { status: 500 })
       const answer = respond(method, url, new Headers(init?.headers), init?.body as string | undefined)

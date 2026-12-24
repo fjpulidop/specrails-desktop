@@ -755,6 +755,113 @@ describe('by itself', () => {
     expect(await requestsIn(pc, 60)).toBeLessThanOrEqual(usual)
     await pc.cloud.stop()
   })
+  describe('with a server that fails', () => {
+    const FIVE_MINUTES = 300
+    /** An agent that is working: something of its Spec changes every four seconds. */
+    async function requestsWhileWorking(computer: TestComputer, seconds: number): Promise<number> {
+      let asked = 0
+      for (let second = 0; second < seconds; second += 4) {
+        onMac.edit(15, document => { document.record.title = `Step ${second}` }); computer.cloud.ownership('atlas').publish()
+        asked += await requestsIn(computer, 4)
+      }
+      return asked
+    }
+    let onMac: MemoryProject, onPc: MemoryProject
+    const sync = (computer: TestComputer): string => { const { state, pending } = computer.cloud.view().profiles[0]!.sync; return `${state} ${pending}` }
+    beforeEach(async () => { ({ onMac, onPc } = await twoComputers()); await started(mac) })
+    afterEach(async () => { await mac.cloud.stop() })
+
+    it.each([
+      // Usually, 45 in five minutes, and 315 with an agent working.
+      ['everything', /./, 12, 12], ['which profiles there are', /profiles$/, 35, 35], ['which computers there are', /devices$/, 45, 45],
+      ['what is in a profile', /changes/, 45, 45 + 45 + 15], ['what is written', /^POST .*changes/, 45, 45 + 45 + 45],
+    ])('asks for less, never for more, while it fails with %s, and gets in step by itself after', async (_, path, looking, working) => {
+      server.failNext('broken', { times: 10_000, path })
+      expect(await requestsIn(mac, FIVE_MINUTES)).toBeLessThanOrEqual(looking)
+      expect(await requestsWhileWorking(mac, FIVE_MINUTES)).toBeLessThanOrEqual(working)
+      server.mend()
+      await requestsIn(mac, 75)
+      expect(sync(mac)).toBe('synced 0')
+      expect(await requestsIn(mac, 60)).toBe(6 + 3)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('Step 296')
+    })
+    it('asks again when it was going to after a failure on its own, and not for everything', async () => {
+      // The ones before, that were attended after, do not count.
+      for (let time = 0; time < 3; time++) {
+        server.failNext('broken', { path: /profiles$/ })
+        expect(await requestsIn(mac, 10)).toBe(1)
+        expect(sync(mac)).toBe('offline 0')
+        await requestsIn(mac, 10)
+        expect(server.requests[0]).toBe('GET /v1/profiles')
+        expect(sync(mac)).toBe('synced 0')
+        await requestsIn(mac, 40)
+      }
+    })
+    it('goes on counting what changes here while it is left alone', async () => {
+      server.offline = true
+      await requestsIn(mac, 60)
+      vi.spyOn(Math, 'random').mockReturnValue(0.99); mac.cloud.looked(); await requestsIn(mac, 1)
+      onMac.edit(15, document => { document.record.title = 'Meanwhile' }); mac.cloud.ownership('atlas').publish()
+      expect(await requestsIn(mac, 10)).toBe(0)
+      expect(sync(mac)).toBe('offline 1')
+    })
+    it('does not make anybody who asks for something wait', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      const asks: Array<() => unknown> = [() => mac.cloud.sync(), () => mac.cloud.looked(), () => mac.cloud.renameProfile(server.data.profiles.keys().next().value!, 'Mine')]
+      for (const ask of asks) {
+        server.offline = true
+        await requestsIn(mac, 150)
+        server.offline = false
+        // Left alone, until somebody comes.
+        expect(sync(mac)).toBe('offline 0')
+        await ask(); await requestsIn(mac, 1)
+        expect(sync(mac)).toBe('synced 0')
+      }
+    })
+    it('is not left alone for a network that this computer does not have', async () => {
+      server.offline = 'no network'
+      expect(await requestsIn(mac, FIVE_MINUTES)).toBe(30)
+      server.offline = false
+      await requestsIn(mac, 10)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it('asks again for who asked while a round was failing', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.offline = true
+      await requestsIn(mac, 150)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } }), first = mac.cloud.sync()
+      await asking
+      const second = mac.cloud.sync()
+      fail(); await first
+      server.offline = false
+      await second
+      expect(sync(mac)).toBe('synced 0')
+      mac.before = null
+    })
+    it('takes what is here before signing out, as soon as it can', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 120)
+      server.mend()
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      await mac.cloud.signOut(false)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
+    })
+    it('leaves alone only the profile that it fails with', async () => {
+      const second = await mac.cloud.createProfile('Work'), first = [...server.data.profiles.keys()].find(id => id !== second)!
+      const other = mac.addProject('shop'); other.set('spec/1', spec(1, 'One')); await mac.cloud.share('shop', second)
+      await requestsIn(mac, 20)
+      server.failNext('broken', { times: 10_000, path: new RegExp(`${first}/changes`) })
+      await requestsWhileWorking(mac, 120)
+      other.edit(1, document => { document.record.title = 'Of the other' }); mac.cloud.ownership('shop').publish()
+      await requestsIn(mac, 2)
+      expect(mac.cloud.view().profiles.map(({ name, sync: { pending } }) => [name, pending])).toEqual([['Personal', 1], ['Work', 0]])
+    })
+  })
   it('stops when it is told to, and waits for what it was doing', async () => {
     const { onMac, onPc } = await twoComputers(), failures: unknown[] = [], note = (error: unknown): void => { failures.push(error) }
     const turn = (): Promise<void> => new Promise(resolve => setImmediate(resolve))

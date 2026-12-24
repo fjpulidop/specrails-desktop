@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1600 source/build files. Nearby tests are linked where names
+Includes 1601 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1677,6 +1677,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
 - [refusal.ts](../../server/modules/cloud-profiles/runtime/refusal.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
+- [rests.ts](../../server/modules/cloud-profiles/runtime/rests.ts) · [test](../../server/modules/cloud-profiles/runtime/rests.test.ts)
 - [sealed-records.ts](../../server/modules/cloud-profiles/runtime/sealed-records.ts)
 - [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)

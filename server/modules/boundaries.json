@@ -872,6 +872,7 @@
         "../domain/contract",
         "child_process"
       ],
+      "runtime/rests.ts": [],
       "runtime/sealed-records.ts": [
         "../domain/contract",
         "../domain/encryption",
@@ -904,6 +905,7 @@
         "./orders",
         "./refusal",
         "./repository-match",
+        "./rests",
         "./session",
         "./store",
         "./sync",

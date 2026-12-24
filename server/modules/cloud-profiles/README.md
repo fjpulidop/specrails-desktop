@@ -30,7 +30,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What waits in a copy that goes on only on this computer, and what of that is undone when it is opened again | [domain/left-alone.ts](domain/left-alone.ts) (pure) |
 | Whose turn it is, taking over, losing a turn, what the others say of a Spec | [runtime/turns.ts](runtime/turns.ts) |
 | Which computer has a mission: continuing it here, with its Spec, and what leaving the cloud does to it | `continueMission`, `withItsMissions` and `settleMissions` in [runtime/service.ts](runtime/service.ts), over the port `MissionHomes` in [ports.ts](ports.ts); whose it is, [mission-home.ts](../agents/runtime/mission-home.ts) |
-| Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
+| Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts); how long a server that fails is left alone, [runtime/rests.ts](runtime/rests.ts) |
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
 | The missions of a project as documents, and back | [runtime/mission-files.ts](runtime/mission-files.ts), a `DocumentSource` that [project-files.ts](runtime/project-files.ts) is given; whose a mission is, [mission-home.ts](../agents/runtime/mission-home.ts) |
@@ -70,6 +70,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   back turns, publish. One at a time for each profile. Every 10 s while a window is open or
   something is being built, every 60 s otherwise, and at once after a change made here. One light
   request is enough to know that nothing has changed.
+- **A server that fails** is asked for less, never for more ([rests.ts](runtime/rests.ts)). A failure on its own changes nothing. From
+  the second one in a row it is left alone, up to 20 s, 40 s and then a minute, each computer a different while. Rounds go on
+  counting what changes here, and ask for nothing. Everything, the mailbox and each profile rest separately: what fails with one
+  profile does not hold the others back. What the person asks for (an action, updating now, opening a window) is tried at once, also
+  when it is asked while a round is failing. Having
+  no network here (`hasNoNetwork`) is not a failure of the server: it is asked at the usual pace, to be in step as soon as there is one.
 - **Merging** is by field, by criterion and by element. What only one computer changed is taken.
   What both changed keeps what was already published and becomes a conflict with the other value in
   it, for the person to choose. A criterion of a saved Spec still changes only by amendment. The app's
