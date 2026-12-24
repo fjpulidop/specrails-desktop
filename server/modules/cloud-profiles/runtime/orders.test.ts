@@ -308,6 +308,17 @@ describe('who is listened to', () => {
     await pc.cloud.sync()
     expect(pc.cloud.view().orders.from).toEqual([])
   })
+  it('forgets it also when the cloud says that it is out while it carries no orders', async () => {
+    const { mac, pc } = await pair(), id = idOf(mac)
+    server.features = []
+    server.data.devices.get(id)!.state = 'revoked'
+    await pc.cloud.sync()
+    expect(pc.cloud.view().orders.from).toEqual([])
+    server.features = ['orders']
+    server.data.devices.get(id)!.state = 'approved'
+    await pc.cloud.sync()
+    expect(pc.cloud.view().orders.from).toEqual([])
+  })
   it('is one whose letters were compared here, and not this one', async () => {
     const { pc, mac } = await pair(false)
     expect(() => pc.cloud.orders.accept(idOf(pc), true)).toThrow(expect.objectContaining({ code: 'not_compared' }))

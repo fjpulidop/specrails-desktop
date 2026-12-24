@@ -251,8 +251,10 @@ export function createOrders(deps: OrdersDeps) {
   }
   /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. */
   async function attend(heard: string | null | undefined): Promise<void> {
-    if (!session.offers('orders') || !session.self()) return
+    if (!session.self()) return
+    // Also of a cloud that says that it carries no orders now: by the time it does, that one may be in again.
     forgetStrangers()
+    if (!session.offers('orders')) return
     await sender.flush()
     if (!isLooked || heard === undefined || heard !== mail || runner.owes()) {
       let page: Awaited<ReturnType<CloudApi['orders']>>, after: number | undefined
