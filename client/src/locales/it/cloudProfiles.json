@@ -138,7 +138,8 @@
     "removeKeys": "Non riceve più modifiche e le chiavi dei tuoi profili cambiano: nulla di ciò che si scrive da ora in poi si apre lì.",
     "staysThere": "Ciò che aveva già scaricato resta lì, e anche i suoi progetti.",
     "sameKeys": "Le chiavi dei tuoi profili non cambiano, perché questo cloud non sa ancora farlo: chi ha una copia delle sue chiavi e arrivasse a ciò che il cloud conserva potrebbe continuare a leggerlo.",
-    "removeCodeOf": "Se il codice di recupero è stato creato su di esso, non funziona più e ne ricevi un altro subito dopo."
+    "removeCodeOf": "Se il codice di recupero è stato creato su di esso, non funziona più e ne ricevi un altro subito dopo.",
+    "removeFinish": "Apri Companion per finire di rimuoverlo. Fino ad allora, per un giorno al massimo, potrebbe ancora scrivere sul tuo telefono."
   },
   "phones": {
     "card": "I tuoi telefoni",
@@ -161,7 +162,21 @@
     "pairedNone": "Un telefono può anche essere collegato direttamente a un computer, e questo continua anche se lo rimuovi dal tuo account. Questo computer non ne ha nessuno. Se lo hai collegato ad altri, rimuovilo su ognuno, in Impostazioni > Mobile.",
     "pairedUnknown": "Un telefono può anche essere collegato direttamente a un computer, e questo continua anche se lo rimuovi dal tuo account. L’elenco di questo computer non si è aperto: guarda in Impostazioni > Mobile, qui e sugli altri a cui lo hai collegato.",
     "stillPaired": "{{phone}} è ancora collegato a questo computer. Rimuovilo in Impostazioni > Mobile.",
-    "one": "Telefono"
+    "one": "Telefono",
+    "notices": {
+      "send": "Invia notifiche a questo telefono",
+      "on": "Con Companion chiuso, questo computer lo avvisa quando un agente ti aspetta o ti risponde, e quando una Spec si ferma o è pronta. Niente dei progetti che hai silenziato qui.",
+      "off": "Con Companion chiuso, questo computer non lo avvisa di nulla.",
+      "phoneOff": "Quel telefono non accetta notifiche da questo computer. Si attivano in Companion, sul telefono: Impostazioni > Cloud > Notifiche.",
+      "test": "Invia una prova",
+      "last": {
+        "taken": "L’ultima è stata inviata {{when}}.",
+        "tested": "La prova è stata inviata {{when}}. Se non è comparsa, controlla se il telefono sta silenziando le notifiche.",
+        "unreachable": "L’ultima non è stata inviata per mancanza di connessione ({{when}}).",
+        "no_pass": "L’ultima non è stata inviata ({{when}}): il telefono non aveva lasciato il permesso per quel giorno. Aprendo Companion su quel telefono si rinnova.",
+        "not_taken": "L’ultima non è stata accettata per quel telefono ({{when}}). Si sistema aprendo Companion su quel telefono."
+      }
+    }
   },
   "untrusted": {
     "title": "Computer e telefoni da controllare",
@@ -458,7 +473,7 @@
   },
   "orders": {
     "title": "Richieste dai tuoi computer e telefoni",
-    "body": "Un computer o un telefono che attivi qui può far lavorare questo computer: costruire e fermare Spec, rispondere a ciò che chiedono, consegnarle, lanciare catene e scrivere nelle missioni. All’inizio sono tutti disattivati.",
+    "body": "Un computer o un telefono che attivi qui può far lavorare questo computer: costruire e fermare Spec, rispondere a ciò che chiedono, consegnarle, lanciare catene e scrivere nelle missioni. All’inizio non accetta richieste da nessuno di essi.",
     "notYet": "Il cloud non trasporta ancora richieste tra computer. Fino ad allora, ogni computer fa solo ciò che gli chiedi direttamente.",
     "nobody": "Nel tuo account non c’è nessun altro computer né telefono.",
     "accept": "Accetta richieste da {{computer}}",
@@ -669,6 +684,7 @@
     "only_key_there": "È l’unico che può aprire uno dei tuoi profili, quindi non è stato rimosso. Apri Specrails lì perché dia le sue chiavi a questo computer, oppure elimina quel profilo, e riprova.",
     "not_compared": "Prima confronta le lettere di entrambi, in Impostazioni > Profili.",
     "not_yet": "Il cloud non trasporta ancora richieste tra computer.",
+    "notices_off": "Quel telefono ora non accetta notifiche da questo computer, oppure sono disattivate qui, in Impostazioni > Profili. Sul telefono si attivano in Companion: Impostazioni > Cloud > Notifiche.",
     "nothing_asked": "È cambiata da quando l’hai guardata. Guardala di nuovo e chiedila ancora se la vuoi sempre.",
     "too_many_orders": "Ci sono già troppe cose in attesa di quel computer. Annullane una o aspetta che torni."
   }

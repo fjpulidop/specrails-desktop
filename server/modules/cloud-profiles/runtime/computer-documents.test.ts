@@ -8,7 +8,7 @@ import { createCloudStore, type CloudStore } from './store'
 let db: DbInstance, store: CloudStore, clock: number
 beforeEach(() => { db = initDesktopDb(':memory:'); clock = 0; store = createCloudStore(db, () => ++clock) })
 afterEach(() => { db.close() })
-const documents = (change: Partial<ComputerDocumentsDeps> = {}) => createComputerDocuments({ store, here: () => 'mac', isOurs: id => id === 'mac', version: () => '4.2.0', accepts: () => ['pc', 'book'], isWanted: () => true, isLeaving: () => false, ...change })
+const documents = (change: Partial<ComputerDocumentsDeps> = {}) => createComputerDocuments({ store, here: () => 'mac', isOurs: id => id === 'mac', version: () => '4.2.0', accepts: () => ['pc', 'book'], isWanted: () => true, isLeaving: () => false, notices: () => ({}), ...change })
 /** What the cloud has of a computer in a profile. */
 const said = (profile: string, id: string, content: object | null, changedAt = ++clock): void => {
   store.saveDocument(profile, { name: `computer/${id}`, recordId: `${profile}-${id}`, rev: 1, changedAt, content: content as Json, applied: true, owed: false, fresh: false, writes: {} })
@@ -24,8 +24,8 @@ describe('what a computer says of itself', () => {
   })
 
   it('is its version, whom it listens to and what it has open of that profile, and nothing of the others', () => {
-    expect(documents().own('work')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-shop'] } }])
-    expect(documents().own('home')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-notes'] } }])
+    expect(documents().own('work')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-shop'], notices: {} } }])
+    expect(documents().own('home')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-notes'], notices: {} } }])
   })
   it('is not said to a cloud that does not carry orders, nor when nobody is signed in', () => {
     expect([documents({ isWanted: () => false }).own('work'), documents({ here: () => null }).own('work')]).toEqual([[], []])
@@ -44,6 +44,15 @@ describe('what a computer says of itself', () => {
     expect(self.versionOf('pc')).toBe('4.2.0')
     said('work', 'pc', null); said('home', 'pc', null)
     expect(self.of('pc')).toBeNull()
+  })
+  it('says how its notices go as it said it last, and nothing of them when it does not', () => {
+    const self = documents(), notices = { phone: { n: 2, sends: true, last: { n: 2, day: '2026-12-24', how: 'taken' } } }
+    said('work', 'pc', { app: '4.1.0', accepts: [], projects: [], notices: { phone: { n: 1, sends: false } } }); said('home', 'pc', { app: '4.2.0', accepts: [], projects: [], notices })
+    expect(self.of('pc')).toEqual({ app: '4.2.0', accepts: [], projects: [], notices })
+    said('work', 'pc', { app: '4.3.0', accepts: ['mac'], projects: ['c-shop'], notices: { phone: { n: 'x' }, other: { n: 3, sends: false, last: { n: 3, day: 'today', how: 'taken' } } } })
+    expect(self.of('pc')).toEqual({ app: '4.3.0', accepts: ['mac'], projects: ['c-shop'], notices: { other: { n: 3, sends: false } } })
+    said('work', 'pc', { app: '4.1.0', accepts: [], projects: ['c-shop'] })
+    expect(self.of('pc')).toEqual({ app: '4.1.0', accepts: [], projects: ['c-shop'] })
   })
   it('has a name of its own', () => { expect(['computer/mac', 'project/c-shop/meta', 'preferences'].map(isComputerDocument)).toEqual([true, false, false]) })
 })

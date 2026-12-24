@@ -9,7 +9,7 @@
  * labels something (what a finding is about). Only what the app decides on has to be one of the words it knows.
  */
 import { validateRule } from '../../specs/domain/spec-record'
-import { LIMITS, PREFERENCES_NAME, parseDocumentName, type DocumentKind, type Json, type JsonObject } from './contract'
+import { LIMITS, NOTICE_ENDS, PREFERENCES_NAME, parseDocumentName, type DocumentKind, type Json, type JsonObject, type PhoneNotices } from './contract'
 
 /** Where it is wrong, from the value it is asked about (`''`: the value itself). Null: nowhere. */
 type Shape = (value: Json) => string | null
@@ -54,6 +54,7 @@ const commit = matching(/^[0-9a-f]{4,64}$/i)
 const given = matching(/^[^\0]*$/)
 /** `host/path`: it is cloned, and the last part of it names a folder. */
 const remote = matching(/^(?!-)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\0-\x1f\x7f\\/]+\/[^\0-\x1f\x7f\\]{1,2000}$/)
+const day = matching(/^\d{4}-\d{2}-\d{2}$/)
 /** As the app keeps it: messages are put in order by it. */
 const moment = matching(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z?$/)
 
@@ -128,14 +129,27 @@ const mission = object({ provider: short, createdAt: moment, home: short, messag
 const meta = object({ name: short, repositories: listOf(object({ id: short, name: short, remote: orNull(remote) }, { primary: flag })) })
 /** Each value is seen to by whoever applies it, which keeps the ones that it does not accept: here, only that they are where they are looked for. */
 const settings = object({}, { settings: anObject, budgets: anObject, terminal: anObject, repositories: mapOf(anObject), checks: object({}, { verification: listOf(anObject), setup: listOf(anObject) }) })
-const spend = object({ computer: short, ledgers: mapOf(object({ rows: listOf(object({ day: matching(/^\d{4}-\d{2}-\d{2}$/), category: short, provider: short, model: orNull(short) }, {
+const spend = object({ computer: short, ledgers: mapOf(object({ rows: listOf(object({ day, category: short, provider: short, model: orNull(short) }, {
   usd: number, estimatedUsd: number, unpriced: number, runs: number, workedMs: number, tokensIn: number, tokensOut: number, cacheRead: number, cacheCreate: number,
 })) }, { last: text })) })
 /** A history is gone through line by line by who keeps it (`specs/runtime/spec-history.ts`): one that is not right is left out there, and its Spec does not wait for it. */
 const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, mission: () => mission, meta: () => meta, settings: () => settings, rules: () => anObject, instructions: () => object({}, { text }), spend: () => spend, history: () => anObject, preferences: () => anObject }
 
-/** What a computer says of itself (`runtime/computer-documents.ts`). */
+/** What a computer says of itself (`runtime/computer-documents.ts`). Its `notices` are looked at apart. */
 const computer = object({ app: short, accepts: listOf(short), projects: listOf(short) })
+const phone = object({ n: count, sends: flag }), lastNotice = object({ n: count, day, how: oneOf(...NOTICE_ENDS) }, { test: short })
+/**
+ * What it says of the notices to each phone, by its id. They are only to be shown, so what is wrong in them is left out by itself, down to how the
+ * last one went, and the rest of what that computer says is still good. Undefined: it says nothing, as one with an earlier Specrails.
+ */
+export function noticesSaid(content: unknown): Record<string, PhoneNotices> | undefined {
+  if (!isObject(content as Json)) return undefined
+  return Object.fromEntries(Object.entries(content as JsonObject).flatMap(([id, says]) => {
+    if (phone(says) !== null) return []
+    const { n, sends, last } = says as JsonObject
+    return [[id, { n, sends, ...(last !== undefined && lastNotice(last) === null && { last }) } as unknown as PhoneNotices]]
+  }))
+}
 
 /** Deeper than anything the app writes, and far from where going through it would run out of stack. */
 const DEEPEST = 64

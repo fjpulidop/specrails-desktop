@@ -104,8 +104,12 @@ export interface MissingView {
   /** Something could not be found out in time. */
   unchecked?: true
 }
+/** How a notice to a phone went. `gone`: its browser does not take them any more. `refused`: whoever delivers them did not take it from this computer. `no_pass`: the phone left nothing to send with for today. */
+export type NoticeEnd = 'taken' | 'gone' | 'refused' | 'unreachable' | 'no_pass'
+/** What this computer tells a phone while its app is closed. `on`: the phone takes them from here. `sends`: the switch of this computer. `test`: of the last one, that the person asked for it. */
+export interface NoticesView { on: boolean; sends: boolean; last?: { at: string; how: NoticeEnd; test: boolean } }
 /** `phone`: it reads, and builds nothing. `letters`: of one that waits to be let in. `compare`: of another one that is in, also when they were `compared` here: the other one may ask for them. */
-export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[] } }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[] }; /** Of a phone that was compared here, once the cloud carries notices. */ notices?: NoticesView }
 export type OrderKind = 'check' | 'spec.start' | 'spec.stop' | 'spec.answer' | 'spec.deliver' | 'spec.discard' | 'chain.launch' | 'chain.hold' | 'mission.send' | 'mission.card' | 'mission.stop'
 /** What a computer has to build something with, as it says it itself. `usual`: what it would build with if nothing is said. */
 export interface OrderCheck {
@@ -199,4 +203,4 @@ export type CloudErrorCode =
   | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles' | 'too_many_phones'
   | 'keys_unsupported' | 'no_key' | 'keys_busy' | 'only_key_there' | 'account_unsupported' | 'name_differs' | 'not_all_here' | 'maybe_deleted'
   | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'
-  | 'not_compared' | 'not_yet' | 'nothing_asked' | 'too_many_orders'
+  | 'not_compared' | 'notices_off' | 'not_yet' | 'nothing_asked' | 'too_many_orders'

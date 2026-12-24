@@ -81,6 +81,7 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
 `leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `order`,
 `orders`, `cancel_order`, `sign_in`,
 `sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
+`phone_notices`, `test_notice`,
 `change_keys`, `go_on_without`, `write_over`, `recovery_create`,
 `recovery_use` and `delete_account`. What stays with you:
 
@@ -117,6 +118,10 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   deliver or discard a Spec, launch or hold a chain, write in a mission) is done
   there, and only if you turned on, in the window of that computer, that it
   accepts orders from this one. No client can turn that on.
+- **Notices on your phone** while Companion is closed are turned on in Companion, on
+  the phone: its browser asks for a tap there. From a client, `phone_notices` says
+  whether this computer sends them to that phone and `test_notice` sends one now; `list`
+  shows how the last one went.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**

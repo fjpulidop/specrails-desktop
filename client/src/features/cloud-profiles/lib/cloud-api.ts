@@ -4,7 +4,7 @@
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import { API_ORIGIN } from '../../../lib/origin'
 import { cloudStore } from './cloud-store'
-import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, MissionAsk, OpeningPlan, OrderRequest, OrderView } from './types'
+import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, MissionAsk, NoticeEnd, OpeningPlan, OrderRequest, OrderView } from './types'
 
 export class CloudError extends Error {
   /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). `comes`: what would come with that mission, when the person was not told of all of it. */
@@ -71,6 +71,10 @@ export const cloudApi = {
   comesWithMission: (id: string) => ask<{ comes: ComesWithMission[] }>('GET', `/missions/${at(id)}/continue`),
   /** Whether this computer does what is asked from that one, or from that phone. */
   acceptOrders: (id: string, accept: boolean) => ask('PUT', `/computers/${at(id)}/orders`, { accept }),
+  /** Whether this computer tells that phone things while its app is closed. The phone has a switch of its own, in its app. */
+  sendNotices: (id: string, send: boolean) => ask('PUT', `/computers/${at(id)}/notices`, { send }),
+  /** One now. How it went is in the view too. */
+  testNotice: (id: string) => ask<{ how: NoticeEnd }>('POST', `/computers/${at(id)}/notices/test`),
   sendOrder: (order: OrderRequest) => ask<{ order: OrderView }>('POST', '/orders', order),
   /** One of them, however long ago it ended. */
   order: (id: string) => ask<{ order: OrderView }>('GET', `/orders/${at(id)}`),

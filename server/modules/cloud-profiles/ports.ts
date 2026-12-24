@@ -21,8 +21,11 @@ export interface KeyChange {
 export interface CloudApi {
   token(input: { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }): Promise<{ token: string; account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' } }>
   me(): Promise<{ account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' }; recovery: { publicKey: string } | null; approvers?: Array<{ id: string; name: string; publicKey: string }>; /** What this server knows how to do beyond the first version. */ features?: string[] }>
-  /** `kind`: what the server says that it is. */
-  devices(): Promise<Array<{ id: string; name: string; platform: string; kind: DeviceKind; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number }>>
+  /**
+   * `kind`: what the server says that it is. `notices`, only of a phone: the box that it left for this computer (`openNotices`) and the pass of
+   * today (`openPass`), if there is one. Null: it left none. Undefined: the server says nothing of them, and what was known stands.
+   */
+  devices(): Promise<Array<{ id: string; name: string; platform: string; kind: DeviceKind; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number; notices?: { body: string; pass: { from: number; body: string } | null } | null }>>
   renameDevice(id: string, name: string): Promise<void>
   approveDevice(id: string): Promise<void>
   /** `recovery: false`: there is no recovery code any more. */
@@ -135,6 +138,22 @@ export interface DeviceKeys {
   /** Another one, with the key whose letters the person compared here. Null for any other: one that was removed, or that only another computer or the server knows. */
   compared(id: string): (Peer & { kind: DeviceKind; name: string }) | null
 }
+
+/** One notice for one phone, on its way to the company that delivers the ones of its browser. All of it is secret: nothing of it is logged. */
+export interface PushMessage {
+  /** Where its browser takes them, and what they are sealed for: only that browser opens them. */
+  endpoint: string
+  p256dh: Uint8Array
+  auth: Uint8Array
+  /** What lets this computer send today, signed by the phone, and the public half of what it was signed with. */
+  pass: string
+  publicKey: string
+  /** One that has not been delivered yet gives way to a later one with the same. */
+  topic: string
+  text: string
+}
+/** Sends it once. What the company said, by its number, and how long it asks to be left alone, as it says it (`Retry-After`). It throws when nobody answers. */
+export type SendPush = (message: PushMessage) => Promise<{ status: number; retryAfter: string | null }>
 
 /** The computers of the account, for what says which one of them it is about. */
 export interface Computers {

@@ -24,6 +24,7 @@ import {
 } from './desktop-db'
 import type { DbInstance } from './db'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
+import { createNoticeLedger, NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { createOrderLedger, ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 
 function makeDb(): DbInstance {
@@ -68,8 +69,8 @@ describe('desktop-db', () => {
 
     it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(57)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 57 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(58)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 58 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -205,7 +206,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(57)
+      expect(versions).toHaveLength(58)
     })
   })
 
@@ -717,7 +718,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 57 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 58 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -736,7 +737,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 57 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 58 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -840,6 +841,7 @@ it('migration 53 makes the tables of the cloud as their module says, and keeps w
     addAskedToClaims(alone)
     alone.exec(ORDERS_SCHEMA)
     alone.exec(CLOUD_ASIDE_SCHEMA)
+    alone.exec(NOTICES_SCHEMA)
     expect(made(connection).length).toBeGreaterThan(0)
     expect(made(connection)).toEqual(made(alone))
     connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
@@ -915,13 +917,42 @@ it('migration 57 adds where a cloud profile keeps what does not open, and keeps 
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
+const WITHOUT_NOTICES = 'DROP TABLE cloud_notice_queue; DROP TABLE cloud_notice_phones; DROP TABLE cloud_notice_facts; DROP TABLE cloud_notice_looks'
+it('migration 58 adds what the phones were told, which goes with its document, and keeps it on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-notices-migration-'))
+  const file = path.join(root, 'desktop.sqlite'), name = 'project/shop/spec/15'
+  let connection = initDesktopDb(file)
+  try {
+    // As 57 left it, with a Spec that the cloud has.
+    connection.exec(`${WITHOUT_NOTICES}; DELETE FROM schema_migrations WHERE version = 58`)
+    connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
+    createCloudStore(connection).saveDocument('p1', { name, recordId: 'r1', rev: 3, changedAt: 9, content: { uid: 'u' }, applied: true, owed: false, fresh: false, writes: { mac: 4 } })
+    connection.close()
+    connection = initDesktopDb(file)
+    let ledger = createNoticeLedger(connection)
+    expect([ledger.phones(), ledger.waitedFor()]).toEqual([[], []])
+    const [found] = ledger.changed('p1', ['mac'])
+    expect(found).toEqual({ name, recordId: 'r1', rev: 3, changedAt: 9, mark: 4, before: null, isGone: false })
+    ledger.look('p1', found!); ledger.note('p1', name, 'ready:1', 5); ledger.setOn('phone', true)
+    ledger.queue({ phone: 'phone', profile: 'p1', name, fact: 'ready:1', kind: 'ready', until: 50, nextAt: 5 })
+    connection.exec('DELETE FROM schema_migrations WHERE version = 58')
+    connection.close()
+    connection = initDesktopDb(file)
+    ledger = createNoticeLedger(connection)
+    expect([ledger.changed('p1', ['mac']), [...ledger.facts('p1', name)], ledger.phone('phone').isOn, ledger.waiting('phone').length]).toEqual([[], ['ready:1'], true, 1])
+    // A profile takes with it what was known of what it had. What a phone wants is not of a profile.
+    createCloudStore(connection).forgetProfile('p1')
+    expect([ledger.facts('p1', name).size, ledger.waitedFor(), ledger.phone('phone').isOn]).toEqual([0, [], true])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
 it('from version 55, what the cloud was known to have is there, nobody may order anything, and the messages keep what they said', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-from-55-'))
   const file = path.join(root, 'desktop.sqlite')
   let connection = initDesktopDb(file)
   try {
     // As 55 left it, with a profile, one of its Specs, whoever builds it and a mission.
-    connection.exec('DROP TABLE cloud_orders; DROP TABLE cloud_order_senders; DROP TABLE cloud_aside; ALTER TABLE agent_messages DROP COLUMN by_order; DELETE FROM schema_migrations WHERE version > 55')
+    connection.exec(`${WITHOUT_NOTICES}; DROP TABLE cloud_orders; DROP TABLE cloud_order_senders; DROP TABLE cloud_aside; ALTER TABLE agent_messages DROP COLUMN by_order; DELETE FROM schema_migrations WHERE version > 55`)
     const before = createCloudStore(connection)
     before.saveProfile({ id: 'p1', position: 0, format: 1 })
     connection.prepare("UPDATE cloud_profiles SET seq = 7, tag = 'aa' WHERE id = 'p1'").run()
@@ -932,7 +963,7 @@ it('from version 55, what the cloud was known to have is there, nobody may order
     connection.close()
 
     connection = initDesktopDb(file)
-    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }])
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }])
     const store = createCloudStore(connection), ledger = createOrderLedger(connection)
     expect({ profile: store.profile('p1'), claims: store.claims('p1') }).toEqual(kept)
     expect([store.asides('p1'), ledger.senders(), ledger.page(undefined, 10)]).toEqual([[], [], []])

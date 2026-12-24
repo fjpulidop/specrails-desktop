@@ -154,6 +154,18 @@ export interface SpendLedger {
   last: string
   rows: SpendSum[]
 }
+/** `gone`: its browser does not take them there any more. `no_pass`: the phone has left nothing to send with for today. */
+export const NOTICE_ENDS = ['taken', 'gone', 'refused', 'unreachable', 'no_pass'] as const
+export type NoticeEnd = typeof NOTICE_ENDS[number]
+/** What a computer says, in what it says of itself, of the notices it sends to a phone whose letters were compared on it. */
+export interface PhoneNotices {
+  /** The highest number of a box (`notice-box.ts`) that it has taken from it. 0: none. */
+  n: number
+  /** The person lets it send them. */
+  sends: boolean
+  /** How the last one went, on that day (UTC) and with which number: what was so of an earlier box says nothing of the one in use. `test`: the last test it was asked for. */
+  last?: { n: number; day: string; how: NoticeEnd; test?: string }
+}
 
 /** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */
 export interface SealedContent {
@@ -281,6 +293,11 @@ export interface ComputerView { id: string; name: string; platform: string; stat
   compare?: string
   /** What it says of itself, only to be shown: its version, whether it accepts orders from this one, and the projects (their ids in the cloud) it has open. Absent: it says nothing, as one with an older version. */
   there?: { app: string; accepts: boolean; projects: string[] }
+  /**
+   * Of a phone whose letters were compared here, once the cloud carries notices. `on`: the phone lets this computer tell it things while its app is
+   * closed. `sends`: and the person lets this computer do it. `last`: how the last one went; `test`: it was a test.
+   */
+  notices?: { on: boolean; sends: boolean; last?: { at: string; how: NoticeEnd; test: boolean } }
 }
 /** What was asked between this computer and another one, or a phone. */
 export interface OrderView {
@@ -434,6 +451,8 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
  * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
  * | `PUT /computers/:id/orders` | `{ accept }` | whether this computer accepts orders from that one, or from that phone |
+ * | `PUT /computers/:id/notices` | `{ send }` | whether this computer tells that phone, while its app is closed, that something waits for the person |
+ * | `POST /computers/:id/notices/test` | | sends it one now: `{ how }` (`NoticeEnd`). `notices_off` when the phone takes none from this computer, or this one is not to send them |
  * | `PATCH /computers/:id` | `{ name }` | |
  * | `DELETE /computers/:id` | | a phone too. Where the server knows how to change the keys of the profiles (`CloudView.keys`), they change with it, and the recovery code goes. `only_key_there` when only that one opens some profile. What this computer accepted from it is taken back first |
  * | `POST /keys` | | other keys for every profile whose keys are here, for the computers and phones in whose letters were compared here |
@@ -512,3 +531,5 @@ export type CloudErrorCode =
   | 'nothing_asked'
   /** That computer has as many orders waiting as the server keeps, or too many were sent in an hour. */
   | 'too_many_orders'
+  /** That phone takes no notices from this computer now, or the person does not let this one send them. */
+  | 'notices_off'

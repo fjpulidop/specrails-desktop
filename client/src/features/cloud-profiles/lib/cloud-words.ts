@@ -6,7 +6,7 @@ import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
 import { orderWords } from './order-words'
-import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, Named, OpeningView, ProfileView, SyncProblem } from './types'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, Named, NoticesView, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -31,6 +31,12 @@ export const namesWords = (all: readonly Named[] = []): string => all.map(({ nam
 export function sinceWords(at: string): string {
   const date = toDate(at)
   return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
+}
+
+/** How the last notice to a phone went. Taken is that it left from here: nobody knows whether the phone showed it. */
+export function lastNoticeWords(t: T, { at, how, test }: NonNullable<NoticesView['last']>): string {
+  const went = how === 'taken' ? (test ? 'tested' : 'taken') : how === 'gone' || how === 'refused' ? 'not_taken' : how
+  return t(`phones.notices.last.${went}`, { when: sinceWords(at) })
 }
 
 /** A computer that has said nothing for this long may be closed (`GONE_AFTER_MS` of the server): it is worth telling, and why somebody would go on here. */

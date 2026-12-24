@@ -76,6 +76,8 @@ const nothingYet = () => ({
   /** It does, but there are profiles and none opens: nobody gave them yet, or it was a computer the person did not confirm here. The recovery code opens them too. */
   locked: false,
   devices: [] as Listed[],
+  /** They have been asked for, and came. */
+  isListed: false,
   /** What the server knows how to do beyond the first version. */
   features: [] as string[],
   /** How far ahead of the clock of the server the one of this computer is, in ms: when each computer was seen is said by that one, and read by this one. */
@@ -223,6 +225,7 @@ export function createCloudSession(deps: SessionDeps) {
     }
     const [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(heard), api.missingEnvelopes(features.includes('keys'))])
     known.devices = devices
+    known.isListed = true
     // This request is something that was seen of this computer, at most a minute ago: what is more than that is of the clocks.
     const seen = devices.find(({ id }) => id === signedIn().device.id)?.seenAt, ahead = seen === undefined ? known.ahead : now() - seen
     if (Math.abs(ahead - known.ahead) > CLOCKS_APART_MS) known.ahead = ahead
@@ -739,7 +742,13 @@ export function createCloudSession(deps: SessionDeps) {
     /** Deleting the account was asked for from here, and nobody has answered. */
     isDeleting: (): boolean => !!current()?.deleting,
     /** Whether the server knows how to do that, as of the last round. */
-    offers: (feature: 'orders' | 'keys' | 'phones' | 'account'): boolean => known.features.includes(feature),
+    offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices'): boolean => known.features.includes(feature),
+    /** The list of who is in the account as it came last, another one each time: with what each phone left for this computer. Null: there has been none since Specrails started, which says nothing of anybody. */
+    listed: (): readonly Listed[] | null => known.isListed ? known.devices : null,
+    /** How far ahead of the clock of the server the one of this computer is, in ms. */
+    clockAhead: (): number => known.ahead,
+    /** The phones whose letters were compared here, as it is written down on this computer: known without a connection too. */
+    comparedPhones: (): string[] => (current()?.compared ?? []).filter(id => deviceKeys.compared(id)?.kind === 'phone'),
     /** Also without a network, and of one that was removed: a claim may still name it. Empty when it was never seen. */
     computerName: (id: string): string => current()?.computers[id]?.name ?? '',
     /** All the ones that are known, by their id. */

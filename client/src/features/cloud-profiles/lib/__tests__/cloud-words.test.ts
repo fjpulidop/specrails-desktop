@@ -2,8 +2,8 @@ import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { LANGUAGE_IDS, setLanguage } from '../../../../lib/i18n'
-import { aboutWords, byHandWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, reasonWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
-import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
+import { aboutWords, byHandWords, elapsedWords, goneSince, lastNoticeWords, missionPlaceWords, noticeWords, otherInFull, ownershipWords, reasonWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, NoticeEnd, ProfileView, SyncProblem, UntrustedView } from '../types'
 import { cloudProject, profile } from './cloud-fixtures'
 
 const t = i18n.getFixedT('en', 'cloudProfiles') as TFunction<'cloudProfiles'>
@@ -171,17 +171,28 @@ describe('the cloud in the person’s words', () => {
     expect(byHandWords(t, at('github.com/acme/web'), ['Ops'])).toBe('On this computer, Ops is from the same repository. If it is the same project, open it with that one; if not, give it a copy of its own.')
   })
 
+  it('says how the last notice to a phone went, whether it was a test, and what puts it right', () => {
+    const at = new Date().toISOString(), last = (how: NoticeEnd, test = false) => lastNoticeWords(t, { at, how, test })
+    expect(last('taken')).toBe('The last one was sent less than a minute ago.')
+    expect(last('taken', true)).toBe('The test was sent less than a minute ago. If it did not show, check whether the phone silences notices.')
+    expect(last('unreachable', true)).toContain('for lack of connection')
+    expect(last('no_pass')).toContain('Opening Companion on it renews it.')
+    // Its app makes another way in by itself.
+    for (const how of ['gone', 'refused'] as const) expect(last(how)).toContain('Opening Companion on it puts it right.')
+  })
+
   it('has words for every state and every refusal, in every language, and never the code itself', async () => {
     const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, no_room: true, blocked: true, slow_down: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
     const problems: Record<SyncProblem['code'], 'named' | 'whole'> = { format: 'whole', no_key: 'whole', waiting_key: 'whole', waiting_seal: 'whole', older_cloud: 'whole', too_large: 'named', full: 'named', server: 'named', local: 'named', number: 'named' }
     const states: Record<ProfileView['sync']['state'], string> = { synced: 'synced', syncing: 'updating', offline: 'offline', attention: 'attention' }
     const kinds: Record<ConflictView['about']['kind'], true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
-    const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, opening: true, keys_unsupported: true, no_key: true, keys_busy: true, only_key_there: true, blocked: true, slow_down: true, account_unsupported: true, name_differs: true, not_all_here: true, not_compared: true, not_yet: true, nothing_asked: true, too_many_orders: true, unreachable: true }
+    const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, opening: true, keys_unsupported: true, no_key: true, keys_busy: true, only_key_there: true, blocked: true, slow_down: true, account_unsupported: true, name_differs: true, not_all_here: true, not_compared: true, notices_off: true, not_yet: true, nothing_asked: true, too_many_orders: true, unreachable: true }
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
       ...['title', 'goes', 'stays', 'forever', 'typeName', 'confirm', 'missing', 'missingWhy', 'closedProfile', 'anyway', 'done'].map((key) => `deleteAccount.${key}`), 'account.delete', 'account.privacy',
+      ...['send', 'on', 'off', 'phoneOff', 'test', 'last.taken', 'last.tested', 'last.unreachable', 'last.no_pass', 'last.not_taken'].map((key) => `phones.notices.${key}`), 'computers.removeFinish',
       'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.unusable', 'notices.unusableBy', 'notices.unopened', 'notices.unopenedNew_one', 'notices.unopenedNew_other', 'notices.andMore', 'notices.settings', 'notices.settingsNamed',
     ]
     const ofSpecs = ['cloudOffline', 'cloudNotReady', 'cloudSlowDown', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)

@@ -51,7 +51,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What of a Spec or a mission can be answered from elsewhere | [runtime/order-asks.ts](runtime/order-asks.ts) |
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
 | When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
-| What each computer says of itself: its version, whom it accepts, what it has open | [runtime/computer-documents.ts](runtime/computer-documents.ts) |
+| What a phone leaves for a computer to send it notices, where they may be sent and what they may open | [domain/notice-box.ts](domain/notice-box.ts) (pure, it runs in a browser too) |
+| What of a document is worth telling a phone, once, and for how long | [domain/notice-rule.ts](domain/notice-rule.ts) (pure) |
+| What a computer has already told, and what waits to be told | [runtime/notice-ledger.ts](runtime/notice-ledger.ts) (`cloud_notice_looks`, `cloud_notice_facts`, `cloud_notice_phones`, `cloud_notice_queue`) |
+| When it is told and to whom, and what is done with each answer | [runtime/notices.ts](runtime/notices.ts); one notice on its way, sealed, [adapters/push.ts](adapters/push.ts) |
+| What a notice says, in its 8 languages | [domain/notice-texts.ts](domain/notice-texts.ts) (pure, it runs in a browser too) |
+| What each computer says of itself: its version, whom it accepts, what it has open, how its notices go | [runtime/computer-documents.ts](runtime/computer-documents.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts); for how long it is left alone, [runtime/rests.ts](runtime/rests.ts) |
 | Deleting the account | what is brought first and what is told, `deleteAccount` in [runtime/service.ts](runtime/service.ts); asking for it and forgetting who this computer was, in [runtime/session.ts](runtime/session.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts); what is asked of other computers, [adapters/orders-http.ts](adapters/orders-http.ts) |
@@ -415,6 +420,31 @@ another one, or a phone, until its person says so on it.**
   every 3 s for two minutes, and then every 10 s; once it is done, a few seconds more, until what was done has come.
 - **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.
 
+## Telling a phone while its app is closed
+
+A computer tells the phones of the person that something waits for them, that a build failed or is ready, and that the agent they wrote to has
+answered. It goes from this computer to the company that delivers the notices of that browser (Web Push), sealed for the phone. The server of
+the cloud never sees it: it only carries what each phone leaves.
+
+- **Who.** A phone leaves a box for each computer (`openNotices`): where to send, with which keys, in which language and with names or without. It is opened, and used,
+  only while this computer is in the account and the letters of that phone were compared here, with that key and never with the one that the server lists. Both are asked right
+  before each one leaves. The number of the box never goes back, so an old one that the server returns is not used. What it says is only in memory.
+- **For how long.** Each one goes with a pass that the phone signed, good for a day, that the server hands over one at a time. Whoever is removed is left without any.
+- **What.** After each round, in every profile, what this computer wrote is compared with the last time that it was looked at. Of what is new only what is in the list of
+  `notice-rule.ts` is told, once, by the computer that has it. The first look at a document tells nothing. It is all noted before anything leaves: closed in the
+  middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
+  or when it failed, is not its answer, and what Specrails writes in the place of the person (`isAppAuthored`) is not a message of theirs. A chain is told when some Spec of it was
+  built alone.
+- **What a round costs.** Which documents changed is known by their revision and by when they last changed: only the content of those is read. With nothing new, none is.
+- **When.** What can be answered at the computer waits a minute, and is read again right before it leaves: answered, it is not told. While its agent works it waits. What
+  happened is read again too: a stop that somebody resumed, a Spec that was closed or an answer that the person has already written after is not told late. More than
+  three at once are one. What happened is of no use after six hours, and what waits after a day.
+- **A project that the person wants to hear nothing of** on this computer tells no phone either.
+- **Each phone has a switch here** (`notices.send`), on until the person turns it off. How the last one went is shown here (`ComputerView.notices`), and written in the document
+  that this computer keeps of itself, for the phone. The switch and a test (`PUT /computers/:id/notices`, `POST /computers/:id/notices/test`) are of the person at this computer:
+  its window or their MCP client, never an agent, an order or a phone, which has its own switch in Companion.
+- **It is only a notice.** It orders nothing and marks nothing as seen, nothing waits for it, and whatever goes wrong is logged and stays there.
+
 ## What never travels
 
 Each run and what it cost (only the sums of a day travel, never a run, a prompt or an invocation), where the project
@@ -448,6 +478,7 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
   (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
   when whoever asked is no longer there for the answer, or closed the list it was in (`not_opened`).
+- Where a phone is told, and with which keys, is never logged, shown, written in a document or kept on the disk of a computer.
 - What nobody foresaw is answered `server`, with its message only in the log.
 - Identities are never written in a log. There is a recovery code only when whoever asked for it says it is
   kept (`POST /recovery/kept`): until then the same one is given again, also after a restart, and leaving the
@@ -462,7 +493,7 @@ drives several computers at random, also removing each other, changing the keys,
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them
-offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [deleted.test.ts](runtime/deleted.test.ts) has what was taken away, and a server that goes back. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [deleted.test.ts](runtime/deleted.test.ts) has what was taken away, and a server that goes back. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [notices.test.ts](runtime/notices.test.ts) has two computers that tell a phone, a company that delivers and answers anything, and a server that gives back what is old. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

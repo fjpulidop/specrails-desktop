@@ -1,7 +1,8 @@
-/** A phone for tests, as the web app on it does things: it asks to come in, shows its letters, reads what it was given, and asks a computer for things. */
-import { createHash, randomBytes, randomUUID } from 'crypto'
+/** A phone for tests, as the web app on it does things: it asks to come in, shows its letters, reads what it was given, and asks a computer for things, and lets it tell it things while it is closed. */
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'crypto'
 import type { SealedContent } from '../domain/contract'
-import { createKeyPair, enteringLetters, openProfileKeys, openReply, phoneCipher, sealOrder, type ProfileKeys } from '../domain/encryption'
+import { createKeyPair, enteringLetters, openProfileKeys, openReply, phoneCipher, sealNotices, sealOrder, sealPass, type ProfileKeys } from '../domain/encryption'
+import type { NoticeBox } from '../domain/notice-box'
 import { isUrgent, lifeOf, readReply, writeOrder, type Order, type OrderReply, type OrderSays } from '../domain/orders'
 import { createCloudApi } from '../runtime/cloud-api'
 import { readSealed } from '../runtime/sealed'
@@ -23,6 +24,33 @@ export interface TestPhone {
   ask(computerId: string, place: { profile: string; project: string }, says: OrderSays): Promise<string>
   /** The last thing that computer said of it, or null. */
   heard(order: string): Promise<OrderReply | null>
+  /** It lets those computers, and nobody else, tell it things: a box for each one, and the passes of the days that come. What it left. */
+  leave(computers: string[], change?: Leaving): Promise<{ n: number; box: NoticeBox }>
+  /** It wants no notices any more. */
+  leaveNothing(): Promise<void>
+}
+export interface Leaving {
+  /** Without it, one more than the last time. */
+  n?: number
+  /** What is different in the box, also when it is wrong. */
+  box?: { [Field in keyof NoticeBox]?: unknown }
+  /** What is different only in the box of one of them. */
+  only?: { [computer: string]: { [Field in keyof NoticeBox]?: unknown } }
+  /** From when the first pass is good, by the clock of the server. The next ones, every 22 hours. */
+  from?: number
+}
+const HOUR_MS = 3_600_000
+/** The app leaves 45. */
+const PASSES = 4
+/** What a browser gives when the person says yes, and the key that the phone signs with. */
+function subscribe(): { box: Omit<NoticeBox, 'test'>; pass(from: number): string } {
+  const random = (many: number): string => randomBytes(many).toString('base64url'), browser = generateKeyPairSync('ec', { namedCurve: 'P-256' }), own = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const raw = ({ publicKey }: typeof own): string => { const { x, y } = publicKey.export({ format: 'jwk' }); return Buffer.concat([Buffer.of(4), Buffer.from(x!, 'base64url'), Buffer.from(y!, 'base64url')]).toString('base64url') }
+  const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')
+  return {
+    box: { v: 1, endpoint: `https://fcm.googleapis.com/fcm/send/${random(16)}`, p256dh: raw(browser), auth: random(16), publicKey: raw(own), passKey: random(32), topicKey: random(32), app: WEB_APP, lang: 'en', names: true },
+    pass(from) { const said = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: 'https://fcm.googleapis.com', exp: Math.floor((from + 23 * HOUR_MS) / 1000), sub: 'https://specrails.dev' })}`; return `${said}.${sign('sha256', Buffer.from(said), { key: own.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}` },
+  }
 }
 export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): Promise<TestPhone> {
   const own = await createKeyPair(), verifier = randomBytes(32).toString('base64url')
@@ -38,7 +66,12 @@ export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): 
     for (const { id, publicKey } of (await api.me()).approvers ?? []) if (!seen.has(id)) seen.set(id, publicKey)
     return bytes(seen.get(id)!)
   }
-  let seq = 0
+  let seq = 0, number = 0
+  const subscription = subscribe()
+  async function notices(method: 'POST' | 'DELETE', sent?: object): Promise<void> {
+    const { status } = await cloud.fetch(`${cloud.url}/v1/notices`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(sent && { body: JSON.stringify(sent) }) })
+    if (status !== 200) throw new Error(`the notices were answered with ${status}`)
+  }
   const self: TestPhone = {
     id: given.device.id,
     letters: async computerId => enteringLetters({ publicKey: await keyOf(computerId) }, { publicKey: own.publicKey, kind: 'phone' }, given.account.id),
@@ -61,6 +94,15 @@ export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): 
       const found = (await api.orders(0)).sent.find(({ id }) => id === order)
       return found?.reply ? readReply((await openReply(bytes(found.reply), { ...own, id: given.device.id }, { id: found.to, publicKey: await keyOf(found.to) }, { accountId: given.account.id, orderId: order })).content) : null
     },
+    async leave(computers, { n = number + 1, box: change = {}, only = {}, from = cloud.now() - 5 * 60_000 } = {}) {
+      number = n
+      const accountId = given.account.id, box = { ...subscription.box, ...change } as NoticeBox, text = (sealed: Uint8Array): string => Buffer.from(sealed).toString('base64')
+      const boxes = await Promise.all(computers.map(async to => ({ to, body: text(await sealNotices(new TextEncoder().encode(JSON.stringify({ ...box, ...only[to] })), { ...own, id: given.device.id }, { id: to, publicKey: await keyOf(to) }, accountId, n)) })))
+      const passes = await Promise.all(Array.from({ length: PASSES }, async (_, index) => { const start = from + index * 22 * HOUR_MS; return { from: start, body: text(await sealPass(subscription.pass(start), new Uint8Array(Buffer.from(box.passKey, 'base64url')), { accountId, phoneId: given.device.id, n, from: start })) } }))
+      await notices('POST', { boxes, passes })
+      return { n, box }
+    },
+    leaveNothing: () => notices('DELETE'),
   }
   return self
 }

@@ -57,6 +57,20 @@ describe('removing a computer', () => {
     await waitFor(() => expect(asked(server)).toEqual(['DELETE /computers/office', 'POST /recovery', 'POST /recovery/kept']))
   })
 
+  it('says that the phone ends it, and until when it may still hear from the one that goes, only while a phone may be hearing', async () => {
+    const phone = (over: Partial<ComputerView> = {}) => computer('phone', 'My phone', { phone: true, compared: true, ...over }), notices = { on: false, sends: true }
+    const removing = async (id: string, others: ComputerView[]) => { cleanup(); section({ computers: [HERE, OFFICE, ...others], keys: NO_KEYS }, {}, { phones: [] }); await more(id, 'remove'); return screen.findByTestId('remove-computer-dialog') }
+    const words = 'Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone.'
+    expect(await removing('office', [phone({ notices })])).toHaveTextContent(words)
+    // Without its letters, this computer does not know what that phone takes.
+    expect(await removing('office', [phone({ compared: undefined })])).toHaveTextContent(words)
+    // Compared, and nothing of it: that cloud never carried any. One that waits was given nothing.
+    expect(await removing('office', [phone(), phone({ id: 'new', state: 'pending', compared: undefined })])).not.toHaveTextContent('Open Companion')
+    expect(await removing('office', [])).not.toHaveTextContent('Open Companion')
+    // What is removed is the phone itself.
+    expect(await removing('phone', [phone({ notices })])).not.toHaveTextContent('Open Companion')
+  })
+
   it('makes no code where there was none, or where it goes on working', async () => {
     const server = section({ computers: [HERE, OFFICE], recovery: { exists: true }, keys: NO_KEYS }, { 'DELETE /computers/office': { computers: [HERE] } })
     await more('office', 'remove')

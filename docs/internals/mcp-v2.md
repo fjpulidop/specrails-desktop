@@ -452,6 +452,9 @@ tokens.
 - **Keys.** Before `remove_computer`, `change_keys` and `approve` of a phone the preview says what the window says: that the keys change, who is left without
   them until letters are compared, who may stop because of an earlier version, and what happens to the recovery code. 
   What decides who is in the account, its keys, what is out of the cloud or what another computer does is done at the computer (`here` in `OPS`): a phone is told where.
+- **What a phone is told.** `phone_notices` and `test_notice` are the person's and of this computer (`person` and `here`), with no yes to ask for: the same call undoes them.
+  They are of a phone only; one that is not named is the only one there is. A test that did not get there is an answer (`how`), not an error, with what puts it right.
+  Turning the notices on in the phone is the one step with no op: its browser wants a tap there. Before `remove_computer` of a computer the preview says who ends it on the phone.
 - **Deleting the account** (`delete_account`) has the strictest treatment there is: irreversible, the person's own yes in a dialog of the client whatever
   `mcp_confirm_in_client` says, only at this computer, and refused to the agent of a mission. Before the question the person types their GitHub name in a form of the client
   (`options.account`); the one an agent passed is compared all the same, and the app compares it once more. The preview says what goes, what stays, that it cannot be undone and how long the daily copies take

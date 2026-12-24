@@ -138,7 +138,8 @@
     "removeKeys": "Deixa de receber alterações e as chaves dos seus perfis mudam: nada do que se escreva a partir de agora se abre nele.",
     "staysThere": "O que já tinha transferido fica nele, e os seus projetos também.",
     "sameKeys": "As chaves dos seus perfis não mudam, porque esta nuvem ainda não o sabe fazer: quem tiver uma cópia das chaves dele e chegasse ao que a nuvem guarda poderia continuar a lê-lo.",
-    "removeCodeOf": "Se o código de recuperação foi criado nele, deixa de funcionar e recebe outro logo a seguir."
+    "removeCodeOf": "Se o código de recuperação foi criado nele, deixa de funcionar e recebe outro logo a seguir.",
+    "removeFinish": "Abra o Companion para acabar de o retirar. Até lá, durante um dia no máximo, ainda poderia escrever no seu telefone."
   },
   "phones": {
     "card": "Os seus telefones",
@@ -161,7 +162,21 @@
     "pairedNone": "Um telefone também pode estar ligado diretamente a um computador, e isso continua mesmo que o retire da sua conta. Este computador não tem nenhum. Se o ligou a outros, retire-o em cada um, em Definições > Móvel.",
     "pairedUnknown": "Um telefone também pode estar ligado diretamente a um computador, e isso continua mesmo que o retire da sua conta. Não foi possível abrir a lista deste computador: veja em Definições > Móvel, aqui e nos outros a que o ligou.",
     "stillPaired": "{{phone}} continua ligado a este computador. Retire-o em Definições > Móvel.",
-    "one": "Telefone"
+    "one": "Telefone",
+    "notices": {
+      "send": "Enviar notificações a este telefone",
+      "on": "Com o Companion fechado, este computador avisa esse telefone quando um agente está à sua espera ou lhe responde, e quando uma Spec para ou está pronta. Nada dos projetos que tenha silenciado aqui.",
+      "off": "Com o Companion fechado, este computador não avisa esse telefone de nada.",
+      "phoneOff": "Esse telefone não aceita notificações deste computador. Ativam-se no Companion, no telefone: Definições > Nuvem > Notificações.",
+      "test": "Enviar um teste",
+      "last": {
+        "taken": "A última foi enviada {{when}}.",
+        "tested": "O teste foi enviado {{when}}. Se não apareceu, veja se o telefone está a silenciar as notificações.",
+        "unreachable": "A última não pôde ser enviada por falta de ligação ({{when}}).",
+        "no_pass": "A última não pôde ser enviada ({{when}}): o telefone não tinha deixado autorização para esse dia. Ao abrir o Companion nele, é renovada.",
+        "not_taken": "A última não foi aceite para esse telefone ({{when}}). Resolve-se ao abrir o Companion nele."
+      }
+    }
   },
   "untrusted": {
     "title": "Computadores e telefones a verificar",
@@ -458,7 +473,7 @@
   },
   "orders": {
     "title": "Pedidos dos seus computadores e telefones",
-    "body": "Um computador ou telefone que ative aqui pode pôr este computador a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início estão todos desativados.",
+    "body": "Um computador ou telefone que ative aqui pode pôr este computador a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início não aceita pedidos de nenhum.",
     "notYet": "A nuvem ainda não leva pedidos entre computadores. Até lá, cada computador só faz o que lhe pede nele.",
     "nobody": "Não há mais nenhum computador nem telefone na sua conta.",
     "accept": "Aceitar pedidos de {{computer}}",
@@ -669,6 +684,7 @@
     "only_key_there": "É o único que pode abrir um dos seus perfis, por isso não foi retirado. Abra o Specrails nele para que dê as suas chaves a este computador, ou elimine esse perfil, e tente de novo.",
     "not_compared": "Primeiro, compare as letras dos dois em Definições > Perfis.",
     "not_yet": "A nuvem ainda não leva pedidos entre computadores.",
+    "notices_off": "Esse telefone não aceita agora notificações deste computador, ou estão desativadas aqui, em Definições > Perfis. No telefone ativam-se no Companion: Definições > Nuvem > Notificações.",
     "nothing_asked": "Mudou desde que a viu. Veja outra vez e volte a pedir se ainda quiser.",
     "too_many_orders": "Já há demasiadas coisas à espera desse computador. Cancele uma ou espere que volte."
   }

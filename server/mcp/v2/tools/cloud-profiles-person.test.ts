@@ -17,7 +17,7 @@ import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { CONFIRM_IN_CLIENT_KEY } from '../core/confirm'
 import { hasMessage, SUPPORTED_LANGS, translator } from '../core/lang'
 import { registerV2Surface } from '../index'
-import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, RECOVERY_CODE, SEEN, SHOP, signedInView, WORK, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, RECOVERY_CODE, SEEN, SHOP, signedInView, withPocket, WORK, type CloudStub } from './__fixtures__/cloud-stub'
 import { connectFormClient, type FormClient } from './__fixtures__/form-client'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
@@ -322,7 +322,7 @@ describe('the keys of the profiles', () => {
     // A Spec goes on here wherever the person asks for it.
     const theirs = THEIRS.filter(({ op }) => op !== 'take_over')
     try {
-      for (const { op, view, options, args } of [...theirs, { op: 'sign_out', view: undefined, options: undefined, args: undefined }, { op: 'sign_in', view: () => signedInView({ session: 'out' }), options: undefined, args: undefined }]) {
+      for (const { op, view, options, args } of [...theirs, { op: 'sign_out', view: undefined, options: undefined, args: undefined }, { op: 'sign_in', view: () => signedInView({ session: 'out' }), options: undefined, args: undefined }, ...[{ op: 'phone_notices', send: false }, { op: 'test_notice' }].map(({ op, ...rest }) => ({ op, view: () => withPocket(), options: () => rest, args: undefined }))]) {
         cloud.view = view?.() ?? signedInView()
         const { error } = await ask(mobile.client, { op, ...options?.() }, args)
         expect(error, op).toMatchObject({ code: 'unauthorized', message: 'This is not done from a phone: it is done on the computer itself, in Settings > Profiles of Specrails.' })
@@ -475,7 +475,7 @@ describe('no dead end', () => {
   // That more comes with a mission is asked again: missions-elsewhere.test.ts.
   const CODES: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, string | true> = {
     signed_out: true, waiting: true, offline: true, not_invited: true, refused: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, not_found: true, cannot_choose: true,
-    profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, opening: true,
+    profile_exists: true, too_many_profiles: true, too_many_phones: true, notices_off: true, already_shared: true, other_repository: true, opening: true,
     disabled: 'every project is only on this computer', bad_request: 'server words', server: 'server words', letters_differ: 'remove the other one from the account', clone_failed: 'open it from its folder', keys_unsupported: 'does not know how to change the keys yet', account_unsupported: 'does not know how to delete an account yet', name_differs: 'the person writes it again', slow_down: 'Try again in a moment', blocked: true, not_all_here: true, keys_busy: true, no_key: true, only_key_there: true, folder: 'Name another one', numbers_taken: 'Finish or close them',
   }
   it.each(Object.entries(CODES))('%s says what comes next', async (code, next) => {

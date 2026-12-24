@@ -72,6 +72,12 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/computers/:id/approve', 'here', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
   route('patch', '/computers/:id', 'anyone', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
   route('delete', '/computers/:id', 'here', (cloud, _body, id) => cloud.removeComputer(id))
+  // What this computer tells a phone of the account while its app is closed. A phone switches it on for itself, in its own app.
+  route('put', '/computers/:id/notices', 'here', (cloud, { send }, id) => {
+    if (typeof send !== 'boolean') throw new CloudError('bad_request', 'send is true or false')
+    cloud.notices.send(id, send)
+  })
+  route('post', '/computers/:id/notices/test', 'here', (cloud, _body, id) => cloud.notices.test(id))
   route('post', '/keys', 'here', cloud => cloud.changeKeys())
   route('post', '/recovery', 'here', async cloud => ({ code: await cloud.createRecovery() }))
   route('post', '/recovery/kept', 'here', (cloud, body) => cloud.recoveryKept(text(body.code, 'code')))

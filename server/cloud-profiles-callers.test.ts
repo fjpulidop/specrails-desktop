@@ -43,6 +43,9 @@ const DECIDED: Record<string, string> = {
   'GET /cloud/orders': ANYONE,
   'GET /cloud/orders/:id': ANYONE,
   'GET /cloud/missions/:id/asks': ANYONE,
+  // Which phones hear from this computer while their app is closed.
+  'PUT /cloud/computers/:id/notices': HERE,
+  'POST /cloud/computers/:id/notices/test': HERE,
   // What leaves this computer, comes to it or stops being kept in step, and what the person chooses.
   'POST /cloud/projects': PERSON,
   'POST /cloud/projects/:id/open': PERSON,
@@ -63,7 +66,7 @@ const DECIDED: Record<string, string> = {
 
 /** The routes of the whole app, over a service that only says that it was asked for something. */
 function app() {
-  const touched = vi.fn(), service: unknown = new Proxy({}, { get: (_target, name) => name === 'view' ? () => ({}) : name === 'orders' ? service : (...input: unknown[]) => { touched(name, ...input); return {} } })
+  const touched = vi.fn(), service: unknown = new Proxy({}, { get: (_target, name) => name === 'view' ? () => ({}) : name === 'orders' || name === 'notices' ? service : (...input: unknown[]) => { touched(name, ...input); return {} } })
   const registry = { desktopDb: initDesktopDb(':memory:'), listContexts: () => [], getContext: () => undefined } as unknown as ProjectRegistry
   const router = createDesktopRouter(registry, vi.fn(), undefined, { cloudProfiles: () => service as CloudProfiles })
   const layers = router.stack as unknown as Array<{ route?: { path: string | string[]; methods: Record<string, boolean> } }>
@@ -71,7 +74,7 @@ function app() {
   return { web: express().use(express.json()).use('/api', router), routes, touched }
 }
 /** What every route takes: whether it is taken is not looked at here. */
-const BODY = { account: 'x', active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, to: 'x', kind: 'x' }
+const BODY = { account: 'x', active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, send: true, to: 'x', kind: 'x' }
 
 describe('who may ask for each thing of the cloud', () => {
   const { web, routes, touched } = app()

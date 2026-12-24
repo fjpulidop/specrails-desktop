@@ -522,6 +522,16 @@ describe('a server that goes back to a copy', () => {
     await mac.session.removeDevice(idOf(pc))
     expect(there(profile).keyVersion).toBe(2)
   })
+
+  it('that carries no notices, or carries them no more, is as good as ever', async () => {
+    const { mac, profile } = await twoComputers(), offered: boolean[] = []
+    for (const more of [[], ['notices'], [], ['notices', 'something newer']]) {
+      cloud.features = ['orders', 'keys', 'phones', 'account', ...more]
+      expect(await outcome(mac.session.refresh())).toBe('ok')
+      offered.push(mac.session.offers('notices'))
+    }
+    expect([offered, mac.session.standing(profile)]).toEqual([[false, true, false, true], 'good'])
+  })
 })
 
 describe('stopping in the middle', () => {

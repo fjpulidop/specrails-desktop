@@ -8,6 +8,7 @@
  * - Each device has its own key pair. The profile's keys travel sealed for each device, by a device it trusts.
  * - The recovery code is one more recipient: it opens the private key of a pair kept, sealed, on the server.
  * - Two devices also write to each other: an order, its replies. Nobody else can read them, or make them.
+ * - A phone leaves each computer a box with how to tell it something while it is closed, and the passes to do it.
  *
  * Sealed keys prove who sealed them. Otherwise the server could hand out a key of its own and read what is written with it.
  */
@@ -244,13 +245,13 @@ const uint32 = (value: number): Bytes => { const bytes = new Uint8Array(LENGTH_B
 const readUint32 = (bytes: Uint8Array): number => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
 /** What fits in an order or a reply. */
 export const ORDER_BYTES = PADDED.at(-1)! - LENGTH_BYTES
-function pad(content: Uint8Array): Bytes {
-  const size = PADDED.find(size => content.length + LENGTH_BYTES <= size)
-  if (!size) throw new Error('too long for an order')
+function pad(content: Uint8Array, sizes = PADDED): Bytes {
+  const size = sizes.find(size => content.length + LENGTH_BYTES <= size)
+  if (!size) throw new Error('too long')
   return join(uint32(content.length), content, new Uint8Array(size - LENGTH_BYTES - content.length))
 }
-function unpad(padded: Uint8Array): Bytes {
-  if (!PADDED.includes(padded.length) || readUint32(padded) > padded.length - LENGTH_BYTES) throw new Error('not a padded message')
+function unpad(padded: Uint8Array, sizes = PADDED): Bytes {
+  if (!sizes.includes(padded.length) || readUint32(padded) > padded.length - LENGTH_BYTES) throw new Error('not a padded message')
   return padded.slice(LENGTH_BYTES, LENGTH_BYTES + readUint32(padded)) as Bytes
 }
 
@@ -272,6 +273,39 @@ export async function sealReply(content: Uint8Array, own: OwnKeys & Peer, to: Pe
 export async function openReply(sealed: Uint8Array, own: OwnKeys & Peer, from: Peer, place: OrderPlace): Promise<{ n: number; content: Bytes }> {
   const n = readUint32(sealed)
   return { n, content: unpad(await openAs(own, await agree(await readPrivateKey(own), from.publicKey), sealed.subarray(LENGTH_BYTES), reply(place, from.id, own.id, n))) }
+}
+
+// Always the same size, whatever they carry.
+const BOX = [2048], PASS = [512]
+const notices = (accountId: string, phoneId: string, computerId: string, n: number): Context => ['notices', accountId, phoneId, computerId, n]
+/**
+ * What a phone leaves for one computer: only `to` opens it, and only the phone could have sealed it. `n` grows each time that the phone
+ * leaves its boxes, and is the same in all of them. It travels in front, so that the computer knows an old one from the last.
+ */
+export async function sealNotices(content: Uint8Array, own: OwnKeys & Peer, to: Peer, accountId: string, n: number): Promise<Bytes> {
+  return join(uint32(n), await sealFor(to.publicKey, await agree(await readPrivateKey(own), to.publicKey), pad(content, BOX), notices(accountId, own.id, to.id, n)))
+}
+/**
+ * `from`: the phone that the server names, with the key that the person compared here. With the one that the server lists, it could make
+ * up a phone of its own. The computer refuses an `n` below the highest that it has taken from that phone.
+ */
+export async function openNotices(sealed: Uint8Array, own: OwnKeys & Peer, from: Peer, accountId: string): Promise<{ n: number; content: Bytes }> {
+  const n = readUint32(sealed)
+  return { n, content: unpad(await openAs(own, await agree(await readPrivateKey(own), from.publicKey), sealed.subarray(LENGTH_BYTES), notices(accountId, from.id, own.id, n)), BOX) }
+}
+
+/** Where a pass goes: the phone that signed it, the number of the boxes that carry its key, and from when it is good. */
+export interface PassPlace { accountId: string; phoneId: string; n: number; from: number }
+const pass = ({ accountId, phoneId, n, from }: PassPlace): Context => ['notice-pass', accountId, phoneId, n, from]
+/**
+ * What the phone signs for its computers to send with. One seal for all of them: the key, of 32 bytes, goes in each box. The server
+ * gives them out one at a time, and can use none.
+ */
+export async function sealPass(jwt: string, passKey: Uint8Array, place: PassPlace): Promise<Bytes> {
+  return seal(await aes(passKey), pad(utf8(jwt), PASS), pass(place))
+}
+export async function openPass(sealed: Uint8Array, passKey: Uint8Array, place: PassPlace): Promise<string> {
+  return new TextDecoder().decode(unpad(await open(await aes(passKey), sealed, pass(place)), PASS))
 }
 
 /** A phone and a computer that also talk without the cloud. */

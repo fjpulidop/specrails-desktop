@@ -34,6 +34,9 @@ Another program of the same person on the same computer is no boundary: it can r
   refused. The person says at the computer that runs it whom it accepts them from, one by one, computers and phones, all switched
   off at first: letting a phone in is another yes. How many it takes is bounded by the hour; what stops something is never held
   back by that, and has a bound of its own by the minute.
+- **Notices to a phone.** They go from the computer straight to the company that delivers them for that browser, sealed for the phone: the company sees that
+  one came, from which address, when and which ones are about the same, not what they say, and the server of the cloud sees none. A computer sends only to a phone whose letters were compared
+  on it, only to the hosts of those companies, with a pass that the phone signs for each day. Tapping one opens a screen and does nothing else.
 - **Commands.** A check or a proof written on another computer does not run here until it is accepted here. Launching from
   this computer shows them and accepts them; a phone never can.
 - **Who asks.** The app's own calls to its API say who acts with a secret of the process that is never written or given to an
@@ -42,7 +45,7 @@ Another program of the same person on the same computer is no boundary: it can r
   | Callers | What |
   | --- | --- |
   | The window of this computer | Whom it accepts orders from |
-  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, deleting the whole account (with the GitHub name typed), taking a project out of the cloud, orders and taking them back |
+  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, deleting the whole account (with the GitHub name typed), taking a project out of the cloud, orders and taking them back, which phones this computer sends notices to |
   | Also their paired phone | Putting a project in a profile, opening it or leaving it, settling a clash, going on with a mission here |
   | Also the agent of a mission | Reading, syncing, creating and naming profiles, naming a computer, taking a build over (its tool asks the person first) |
   | An order, or the app by itself | Nothing |
@@ -56,6 +59,8 @@ Another program of the same person on the same computer is no boundary: it can r
 - A computer that is in the account and has been taken over reads everything in the profiles, and can order what the
   computers that accept orders from it allow. The cure is removing it, which changes the keys.
 - What a removed computer or phone had downloaded stays with it.
+- A computer that was removed could still write a notice on a phone that took them from it, until the person opens Companion on that phone,
+  and for a day at most: then the pass it had is over. The app says so before it removes one.
 - Deleting the account takes away what the cloud keeps, not what is on each computer. The daily copies of the server take up to about five weeks to
   forget it: until then it is there, sealed as it was.
 - Removing a phone from the account does not end its direct pairings, one in each computer it was paired with. The app says so, offers to

@@ -154,6 +154,39 @@ describe('/api/cloud', () => {
     expect((await mac.call('delete', `/computers/${mobile.id}`)).status).toBe(200)
     expect(keys()).toBe(4)
   })
+  it('switches the notices to a phone and tries them, only for the person at this computer, and says why when it cannot', async () => {
+    server = startFakeCloud({ features: [...ALL_FEATURES] })
+    const mac = app('Mac'), pc = app('PC'), idOf = ({ computer }: ReturnType<typeof app>): string => computer.identity.read()!.device.id
+    await mac.signIn(); await mac.call('post', '/profiles', { name: 'Personal' })
+    await pc.signIn(); await letIn(mac.computer, pc.computer)
+    const mobile = await phone(server), other = await phone(server, 'Other')
+    const later = async (): Promise<void> => { server.pass(61_000); mac.computer.clock += 61_000; await mac.call('post', '/sync') }
+    const row = async () => (await mac.call('get', '')).body.cloud.computers.find(({ id }) => id === mobile.id)!
+    await mobile.letters(idOf(mac)); await later()
+    expect((await row()).notices).toBeUndefined()
+    await mac.call('post', `/computers/${mobile.id}/approve`, { letters: (await row()).letters })
+    const at = `/computers/${mobile.id}/notices`
+    expect((await row()).notices).toEqual({ on: false, sends: true })
+    expect(await mac.call('post', `${at}/test`)).toMatchObject({ status: 409, body: { error: 'notices_off' } })
+    await mobile.leave([idOf(mac)]); await later()
+    expect((await row()).notices).toEqual({ on: true, sends: true })
+    expect(await mac.call('post', `${at}/test`)).toMatchObject({ status: 200, body: { how: 'taken', cloud: { computers: expect.arrayContaining([expect.objectContaining({ id: mobile.id, notices: { on: true, sends: true, last: { at: expect.any(String), how: 'taken', test: true } } })]) } } })
+    expect((await request(mac.web).post(`/api/cloud${at}/test`).set(callerMark({ kind: 'mcp' }))).body.how).toBe('taken')
+    expect(mac.computer.pushed).toHaveLength(2)
+
+    // Neither from a phone, nor for an order of another computer, an agent or the app by itself.
+    for (const caller of [{ kind: 'phone', device: 'd' }, { kind: 'order', device: 'd' }, { kind: 'agent', mission: null }, { kind: 'app' }] as const) for (const [method, path] of [['put', at], ['post', `${at}/test`]] as const)
+      expect((await request(mac.web)[method](`/api/cloud${path}`).set(callerMark(caller)).send({ send: false })), `${caller.kind} ${path}`).toMatchObject({ status: 403, body: { error: 'person-only' } })
+    expect([(await row()).notices!.sends, mac.computer.pushed.length]).toEqual([true, 2])
+
+    for (const send of [undefined, 'yes', 1]) expect(await mac.call('put', at, { send })).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect((await mac.call('put', at, { send: false })).body.cloud.computers).toContainEqual(expect.objectContaining({ id: mobile.id, notices: expect.objectContaining({ on: true, sends: false }) }))
+    expect(await mac.call('post', `${at}/test`)).toMatchObject({ status: 409, body: { error: 'notices_off' } })
+    // Another computer is no phone, one that is not there is not, and one that nobody compared here is told nothing.
+    for (const id of [idOf(pc), 'gone']) expect([(await mac.call('put', `/computers/${id}/notices`, { send: true })).status, (await mac.call('post', `/computers/${id}/notices/test`)).body.error], id).toEqual([404, 'not_found'])
+    await later()
+    expect([(await mac.call('put', `/computers/${other.id}/notices`, { send: true })).body.error, (await mac.call('post', `/computers/${other.id}/notices/test`)).body.error]).toEqual(['not_compared', 'not_compared'])
+  })
   it('says that this cloud does not change keys', async () => {
     const mac = app('Mac')
     await mac.signIn(); await mac.call('post', '/profiles', { name: 'Personal' })

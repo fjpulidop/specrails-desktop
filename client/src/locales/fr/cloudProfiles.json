@@ -138,7 +138,8 @@
     "removeKeys": "Il ne reçoit plus de modifications et les clés de vos profils changent : rien de ce qui s’écrit désormais ne s’y ouvre.",
     "staysThere": "Ce qu’il avait déjà téléchargé y reste, ainsi que ses projets.",
     "sameKeys": "Les clés de vos profils ne changent pas, car ce cloud ne sait pas encore le faire : quiconque a une copie de ses clés et accéderait à ce que garde le cloud pourrait continuer à le lire.",
-    "removeCodeOf": "Si le code de récupération a été créé sur lui, il ne fonctionne plus et vous en recevez un autre juste après."
+    "removeCodeOf": "Si le code de récupération a été créé sur lui, il ne fonctionne plus et vous en recevez un autre juste après.",
+    "removeFinish": "Ouvrez Companion pour finir de le retirer. D’ici là, pendant un jour au plus, il pourrait encore écrire sur votre téléphone."
   },
   "phones": {
     "card": "Vos téléphones",
@@ -161,7 +162,21 @@
     "pairedNone": "Un téléphone peut aussi être connecté directement à un ordinateur, et cela continue même si vous le retirez de votre compte. Cet ordinateur n’en a aucun. Si vous l’avez connecté à d’autres, retirez-le sur chacun d’eux, dans Paramètres > Mobile.",
     "pairedUnknown": "Un téléphone peut aussi être connecté directement à un ordinateur, et cela continue même si vous le retirez de votre compte. La liste de cet ordinateur ne s’est pas ouverte : regardez dans Paramètres > Mobile, ici et sur les autres où vous l’avez connecté.",
     "stillPaired": "{{phone}} est toujours connecté à cet ordinateur. Retirez-le dans Paramètres > Mobile.",
-    "one": "Téléphone"
+    "one": "Téléphone",
+    "notices": {
+      "send": "Envoyer des notifications à ce téléphone",
+      "on": "Quand Companion est fermé, cet ordinateur le prévient lorsqu’un agent vous attend ou vous répond, et lorsqu’une Spec s’arrête ou est prête. Rien des projets dont vous avez coupé les notifications ici.",
+      "off": "Quand Companion est fermé, cet ordinateur ne le prévient de rien.",
+      "phoneOff": "Ce téléphone n’accepte pas de notifications de cet ordinateur. Elles s’activent dans Companion, sur le téléphone : Paramètres > Cloud > Notifications.",
+      "test": "Envoyer un test",
+      "last": {
+        "taken": "La dernière a été envoyée {{when}}.",
+        "tested": "Le test a été envoyé {{when}}. S’il ne s’est pas affiché, regardez si le téléphone met les notifications en silence.",
+        "unreachable": "La dernière n’a pas pu être envoyée, faute de connexion ({{when}}).",
+        "no_pass": "La dernière n’a pas pu être envoyée ({{when}}) : le téléphone n’avait pas laissé d’autorisation pour ce jour-là. Y ouvrir Companion la renouvelle.",
+        "not_taken": "La dernière n’a pas été acceptée pour ce téléphone ({{when}}). Y ouvrir Companion règle le problème."
+      }
+    }
   },
   "untrusted": {
     "title": "Ordinateurs et téléphones à vérifier",
@@ -458,7 +473,7 @@
   },
   "orders": {
     "title": "Demandes de vos ordinateurs et téléphones",
-    "body": "Un ordinateur ou un téléphone que vous activez ici peut faire travailler cet ordinateur : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, ils sont tous désactivés.",
+    "body": "Un ordinateur ou un téléphone que vous activez ici peut faire travailler cet ordinateur : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, il n’accepte les demandes d’aucun d’eux.",
     "notYet": "Le cloud ne transmet pas encore de demandes entre ordinateurs. D’ici là, chaque ordinateur ne fait que ce que vous lui demandez sur place.",
     "nobody": "Il n’y a pas d’autre ordinateur ni de téléphone dans votre compte.",
     "accept": "Accepter les demandes de {{computer}}",
@@ -669,6 +684,7 @@
     "only_key_there": "C’est le seul à pouvoir ouvrir l’un de vos profils, il n’a donc pas été retiré. Ouvrez-y Specrails pour qu’il donne ses clés à cet ordinateur, ou supprimez ce profil, puis réessayez.",
     "not_compared": "Comparez d’abord les lettres des deux, dans Paramètres > Profils.",
     "not_yet": "Le cloud ne transmet pas encore de demandes entre ordinateurs.",
+    "notices_off": "Ce téléphone n’accepte pas de notifications de cet ordinateur pour l’instant, ou elles sont désactivées ici, dans Paramètres > Profils. Sur le téléphone, elles s’activent dans Companion : Paramètres > Cloud > Notifications.",
     "nothing_asked": "Cela a changé depuis que vous l’avez regardé. Regardez à nouveau, et redemandez si vous le voulez toujours.",
     "too_many_orders": "Trop de choses attendent déjà cet ordinateur. Annulez-en une, ou attendez qu’il revienne."
   }

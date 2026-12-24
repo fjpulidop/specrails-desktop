@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1603 source/build files. Nearby tests are linked where names
+Includes 1612 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -41,7 +41,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [keep.ts](../../client/src/companion-cloud/keep.ts) · [test](../../client/src/companion-cloud/__tests__/keep.test.ts)
 - [looks.ts](../../client/src/companion-cloud/looks.ts) · [test](../../client/src/companion-cloud/__tests__/looks.test.ts)
 - [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
+- [notices.ts](../../client/src/companion-cloud/notices.ts) · [test](../../client/src/companion-cloud/__tests__/notices.test.ts)
 - [orders.ts](../../client/src/companion-cloud/orders.ts) · [test](../../client/src/companion-cloud/__tests__/orders.test.ts)
+- [push.ts](../../client/src/companion-cloud/push.ts)
 - [session.ts](../../client/src/companion-cloud/session.ts)
 - [unseal.ts](../../client/src/companion-cloud/unseal.ts)
 
@@ -339,6 +341,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [OrderStatus.tsx](../../client/src/features/cloud-profiles/components/OrderStatus.tsx)
 - [OrdersCard.tsx](../../client/src/features/cloud-profiles/components/OrdersCard.tsx)
 - [PairedHere.tsx](../../client/src/features/cloud-profiles/components/PairedHere.tsx)
+- [PhoneNotices.tsx](../../client/src/features/cloud-profiles/components/PhoneNotices.tsx)
 - [Phones.tsx](../../client/src/features/cloud-profiles/components/Phones.tsx)
 - [ProfileCards.tsx](../../client/src/features/cloud-profiles/components/ProfileCards.tsx)
 - [ProfileEmptyScreen.tsx](../../client/src/features/cloud-profiles/components/ProfileEmptyScreen.tsx)
@@ -1637,6 +1640,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [http.ts](../../server/modules/cloud-profiles/adapters/http.ts) · [test](../../server/modules/cloud-profiles/adapters/http.test.ts)
 - [orders-http.ts](../../server/modules/cloud-profiles/adapters/orders-http.ts) · [test](../../server/modules/cloud-profiles/adapters/orders-http.test.ts)
+- [push.ts](../../server/modules/cloud-profiles/adapters/push.ts) · [test](../../server/modules/cloud-profiles/adapters/push.test.ts)
 
 ## server/modules/cloud-profiles/domain
 
@@ -1645,6 +1649,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts) · [test](../../server/modules/cloud-profiles/domain/encryption.test.ts)
 - [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
+- [notice-box.ts](../../server/modules/cloud-profiles/domain/notice-box.ts) · [test](../../server/modules/cloud-profiles/domain/notice-box.test.ts)
+- [notice-rule.ts](../../server/modules/cloud-profiles/domain/notice-rule.ts) · [test](../../server/modules/cloud-profiles/domain/notice-rule.test.ts)
+- [notice-texts.ts](../../server/modules/cloud-profiles/domain/notice-texts.ts) · [test](../../server/modules/cloud-profiles/domain/notice-texts.test.ts)
 - [order-state.ts](../../server/modules/cloud-profiles/domain/order-state.ts) · [test](../../server/modules/cloud-profiles/domain/order-state.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/domain/orders.ts) · [test](../../server/modules/cloud-profiles/domain/orders.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
@@ -1665,6 +1672,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [missing.ts](../../server/modules/cloud-profiles/runtime/missing.ts) · [test](../../server/modules/cloud-profiles/runtime/missing.test.ts)
 - [mission-files.ts](../../server/modules/cloud-profiles/runtime/mission-files.ts) · [test](../../server/modules/cloud-profiles/runtime/mission-files.test.ts)
 - [mission-space.ts](../../server/modules/cloud-profiles/runtime/mission-space.ts)
+- [notice-ledger.ts](../../server/modules/cloud-profiles/runtime/notice-ledger.ts)
+- [notices.ts](../../server/modules/cloud-profiles/runtime/notices.ts) · [test](../../server/modules/cloud-profiles/runtime/notices.test.ts)
 - [open-profile.ts](../../server/modules/cloud-profiles/runtime/open-profile.ts) · [test](../../server/modules/cloud-profiles/runtime/open-profile.test.ts)
 - [order-asks.ts](../../server/modules/cloud-profiles/runtime/order-asks.ts)
 - [order-kinds.ts](../../server/modules/cloud-profiles/runtime/order-kinds.ts) · [test](../../server/modules/cloud-profiles/runtime/order-kinds.test.ts)

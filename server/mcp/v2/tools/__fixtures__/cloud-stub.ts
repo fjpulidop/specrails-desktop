@@ -1,6 +1,6 @@
 import { MoreComes } from '../../../../modules/cloud-profiles/runtime/refusal'
 import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
-import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, MissionAsk, OpeningPlan, OrderRequest, OrderView } from '../../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, MissionAsk, NoticeEnd, OpeningPlan, OrderRequest, OrderView } from '../../../../modules/cloud-profiles/domain/contract'
 import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
 
 /**
@@ -32,6 +32,10 @@ export const signedInView = (over: Partial<CloudView> = {}): CloudView => ({
 })
 export const buildOnTower = (item: { spec: number } | { chain: string }): CloudView['builds'][number] => ({ projectId: 'p1', item, computer: { id: BEA, name: 'Tower', here: false, lastSeenAt: SEEN } })
 
+/** The phone of the person, compared with this computer, that takes its notices. */
+export const PHONE = '66666666-6666-4666-8666-666666666666'
+export const withPocket = (over: Partial<CloudView['computers'][number]> = {}, view = signedInView()): CloudView => ({ ...view, computers: [...view.computers, { id: PHONE, name: 'Pocket', platform: 'android', state: 'approved', here: false, lastSeenAt: SEEN, phone: true, compared: true, notices: { on: true, sends: true }, ...over }] })
+
 /** Signed in, with a tower that was compared with this computer, does what is asked from here and has `shop-api` open. */
 export const askableView = (over: Partial<CloudView> = {}): CloudView => {
   const view = signedInView()
@@ -56,6 +60,8 @@ export interface CloudStub {
   /** What was asked between computers, and what a mission that another one has asks the person. */
   orders: OrderView[]
   asks: { asks: MissionAsk[]; last: string | null }
+  /** How a notice that is tried goes. */
+  noticeEnd: NoticeEnd
   /** Holds a clone until it is called. */
   cloning: Promise<void> | null
   service: CloudProfiles
@@ -87,7 +93,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     stub.then?.(name)
   }
   const stub: CloudStub = {
-    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] }, comes: [], orders: [], asks: { asks: [], last: null },
+    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] }, comes: [], orders: [], asks: { asks: [], last: null }, noticeEnd: 'taken',
     announce(bus, over) { stub.view = { ...stub.view, ...over }; bus.publish({ type: 'desktop.cloud', cloud: stub.view, timestamp: SEEN }) },
     service: {
       view: () => stub.view,
@@ -117,6 +123,10 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
         cancel: async (id: string) => { await change('cancelOrder', undefined)(id); return { ...stub.orders.find((item) => item.id === id)!, state: 'cancelled' } },
         one: (id: string) => { const order = stub.orders.find((item) => item.id === id); if (!order) throw new CloudError('not_found'); return order },
         page: (before?: string) => ({ orders: before ? [] : stub.orders, next: before ? null : 'next-page' }), asksOf: () => stub.asks,
+      },
+      notices: {
+        send: (...args: unknown[]) => { stub.calls.push(['sendNotices', ...args]) },
+        test: async (id: string) => { await change('testNotice', undefined)(id); return { how: stub.noticeEnd } },
       },
     } as unknown as CloudProfiles,
   }

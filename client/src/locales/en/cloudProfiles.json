@@ -138,7 +138,8 @@
     "removeKeys": "It stops receiving changes and the keys of your profiles change: nothing written from now on opens there.",
     "staysThere": "What it had already downloaded stays on it, and so do its projects.",
     "sameKeys": "The keys of your profiles do not change, because this cloud does not know how to yet: whoever has a copy of its keys and reached what the cloud keeps could go on reading it.",
-    "removeCodeOf": "If the recovery code was created on it, that code stops working and you get another right after."
+    "removeCodeOf": "If the recovery code was created on it, that code stops working and you get another right after.",
+    "removeFinish": "Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone."
   },
   "phones": {
     "card": "Your phones",
@@ -161,7 +162,21 @@
     "pairedNone": "A phone can also be paired directly with a computer, and that goes on after you remove it from your account. This computer has none paired. If you paired it with others, remove it on each of them, in Settings > Mobile.",
     "pairedUnknown": "A phone can also be paired directly with a computer, and that goes on after you remove it from your account. The list of this computer did not open: look in Settings > Mobile, here and on the others where you paired it.",
     "stillPaired": "{{phone}} is still paired with this computer. Remove it in Settings > Mobile.",
-    "one": "Phone"
+    "one": "Phone",
+    "notices": {
+      "send": "Send notices to this phone",
+      "on": "With Companion closed, this computer tells it when an agent waits for you or answers you, and when a Spec stops or is ready. Nothing of the projects you have muted here.",
+      "off": "With Companion closed, this computer tells it nothing.",
+      "phoneOff": "That phone takes no notices from this computer. They are turned on in Companion, on the phone: Settings > Cloud > Notices.",
+      "test": "Send a test",
+      "last": {
+        "taken": "The last one was sent {{when}}.",
+        "tested": "The test was sent {{when}}. If it did not show, check whether the phone silences notices.",
+        "unreachable": "The last one could not be sent, for lack of connection ({{when}}).",
+        "no_pass": "The last one could not be sent ({{when}}): the phone had left no permission for that day. Opening Companion on it renews it.",
+        "not_taken": "The last one was not taken for that phone ({{when}}). Opening Companion on it puts it right."
+      }
+    }
   },
   "untrusted": {
     "title": "Computers and phones to look at",
@@ -458,7 +473,7 @@
   },
   "orders": {
     "title": "Orders from your computers and phones",
-    "body": "A computer or phone you turn on here can make this computer work: build and stop Specs, answer what they ask, deliver them, launch chains and write in missions. All of them start turned off.",
+    "body": "A computer or phone you turn on here can make this computer work: build and stop Specs, answer what they ask, deliver them, launch chains and write in missions. At first it takes orders from none of them.",
     "notYet": "The cloud does not carry orders between computers yet. Until it does, each computer only does what you ask on it.",
     "nobody": "There is no other computer or phone in your account.",
     "accept": "Accept orders from {{computer}}",
@@ -669,6 +684,7 @@
     "only_key_there": "It is the only one that can open one of your profiles, so it has not been removed. Open Specrails on it so that it gives its keys to this computer, or delete that profile, and try again.",
     "not_compared": "First compare the letters of both, in Settings > Profiles.",
     "not_yet": "The cloud does not carry orders between computers yet.",
+    "notices_off": "That phone takes no notices from this computer now, or they are turned off here, in Settings > Profiles. On the phone they are turned on in Companion: Settings > Cloud > Notices.",
     "nothing_asked": "It has changed since you looked at it. Look again, and ask once more if you still want it.",
     "too_many_orders": "Too many things are already waiting for that computer. Cancel one, or wait until it is back."
   }

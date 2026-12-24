@@ -35,6 +35,7 @@ import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
+import { createPush } from './modules/cloud-profiles/adapters/push'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
 import { clearingCutClones, createCloneFolders } from './modules/cloud-profiles/runtime/clone-folders'
 import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
@@ -158,6 +159,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
       shared = now
     },
+    notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId) },
     projects: {
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })

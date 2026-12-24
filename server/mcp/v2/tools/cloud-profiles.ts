@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
-import { isAccountNamed, PRIVACY_URL, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type MissingView, type OpeningItem, type OpeningPlan, type OpeningView, type ProfileView, type ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
+import { isAccountNamed, PRIVACY_URL, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type MissingView, type NoticeEnd, type OpeningItem, type OpeningPlan, type OpeningView, type ProfileView, type ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
 import { whyNotAsked } from '../../../modules/cloud-profiles/domain/asking'
 import type { SpecAsks } from '../../../modules/specs/domain/spec-progress'
 import type { ProjectRow } from '../../../desktop-db'
@@ -58,6 +58,8 @@ const OPS: Record<string, Policy> = {
   open_all: { tier: 'write', confirm: 'external', person: true }, close_opening: WRITE, missing: READ,
   leave: { tier: 'write', confirm: 'risky', person: true },
   resolve: { ...WRITE, person: true },
+  // Where the work of this computer is told: the person says it. The same call takes it back.
+  phone_notices: { ...WRITE, person: true, here: true }, test_notice: { ...WRITE, person: true, here: true },
   sign_in: { ...WRITE, person: true, here: true }, sign_out: { tier: 'write', confirm: 'risky', person: true, here: true },
   // Who gets the keys of the profiles, who loses them, and what is believed without them.
   confirm: OF_KEYS, approve: OF_KEYS, compare: OF_KEYS, remove_computer: GONE_FOR_ALL, recovery_use: OF_KEYS, recovery_create: OF_KEYS,
@@ -111,7 +113,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   not_found: list('What there is now.'), refused: list('How each profile stands.'), already_shared: list('Which profile each project is in.'),
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), too_many_phones: list('The phones there are: one that is not used any more is removed (op remove_computer).'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
-  not_compared: list('Which computers are compared with this one.'), not_yet: [], too_many_orders: [], nothing_asked: list('What each computer waits for.'),
+  not_compared: list('Which computers are compared with this one.'), not_yet: [], notices_off: list('Of each phone, notices.on (it takes them from this computer) and notices.sends (this computer sends them).'), too_many_orders: [], nothing_asked: list('What each computer waits for.'),
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
   keys_unsupported: [], keys_busy: list('How each profile stands.'), no_key: list('Which computers there are: letters are compared with one that has the keys (op compare).'), only_key_there: list('What each profile has, before deleting one (op delete).'),
 }
@@ -440,12 +442,12 @@ function openingWords(ctx: V2CallContext, cloud: CloudView, { profileId, running
   const left = items.filter((item) => !isOpened(item)), params = { profile: profileName(cloud, profileId), done: items.length - left.length, total: items.length, projects: names(left) }
   return ctx.v2.t(running ? 'cloud.summary.opening' : left.length ? 'cloud.summary.opening_left' : 'cloud.summary.opening_done', params)
 }
-/** What this computer and another one can ask of each other. */
+/** What this computer and another one can ask of each other, and what it tells a phone. */
 function between(ctx: V2CallContext, { orders: { ready, from } }: CloudView, item: CloudView['computers'][number]): Row {
   if (item.here || item.state !== 'approved') return {}
   const why = whyNotAsked(item)
   // A phone asks, and nothing is asked of it.
-  return { ...(item.there ? { version: inLine(item.there.app, 40) } : {}), ...(from.includes(item.id) ? { mayAskThisOne: true } : {}), ...(ready && !item.phone ? why ? { cannotBeAsked: ctx.v2.t(`cloud.order.where.${why}`) } : { canBeAsked: true } : {}) }
+  return { ...(item.there ? { version: inLine(item.there.app, 40) } : {}), ...(item.notices ? { notices: { ...item.notices, ...(item.notices.last ? { last: { ...item.notices.last, at: minute(item.notices.last.at) } } : {}) } } : {}), ...(from.includes(item.id) ? { mayAskThisOne: true } : {}), ...(ready && !item.phone ? why ? { cannotBeAsked: ctx.v2.t(`cloud.order.where.${why}`) } : { canBeAsked: true } : {}) }
 }
 /** What the computer that builds it lets be decided from here (op order). */
 function canAsk(asks: SpecAsks | undefined): Row {
@@ -693,7 +695,7 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   if (op === 'remove_computer') {
     const cloud = await signedIn(ctx), gone = otherComputer(ctx, cloud, args)
     if (gone.state === 'pending') return said('refuse_computer', { computer: nameOf(gone) }, [gone.id, gone.state])
-    const { effect, version } = said(cloud.keys ? 'remove_computer_keys' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state]), also = `${cloud.keys && cloud.recovery.exists ? ` ${t('cloud.effect.remove_code')}` : ''}${cloud.keys ? leftOut(ctx, cloud, gone.id) : ''}${gone.phone ? await stillPaired(ctx) : ''}`
+    const { effect, version } = said(cloud.keys ? 'remove_computer_keys' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state]), also = `${cloud.keys && cloud.recovery.exists ? ` ${t('cloud.effect.remove_code')}` : ''}${cloud.keys ? leftOut(ctx, cloud, gone.id) : ''}${gone.phone ? await stillPaired(ctx) : mayHear(cloud) ? ` ${t('cloud.effect.finish_on_phone')}` : ''}`
     return { effect: `${effect}${also}`, refs: [], version: tag([version, also]) }
   }
   if (op === 'recovery_create') {
@@ -722,6 +724,17 @@ function waitingProfile(ctx: V2CallContext, cloud: CloudView, args: Args, op: 'g
   return named(ctx, needs, optionsOf(args).profile, 'options.profile', 'profile')
 }
 const nameOf = (computer: CloudView['computers'][number]): string => computer.state === 'pending' ? strangerName(computer.name, computer.id) : cloudName(computer.name, computer.id)
+/** A phone that may be taking notices from the computer that goes: one compared here that shows none is of a cloud that never carried them. */
+const mayHear = (cloud: CloudView): boolean => cloud.computers.some((item) => item.phone && item.state === 'approved' && (item.notices || !item.compared))
+/** The phone that a call about its notices names. */
+function phoneNamed(ctx: V2CallContext, cloud: CloudView, args: Args): CloudView['computers'][number] {
+  const phones = cloud.computers.filter((item) => item.phone && item.state === 'approved')
+  if (!phones.length) throw new V2ToolError('not_found', ctx.v2.t('cloud.error.no_phone'))
+  const found = named(ctx, phones, optionsOf(args).computer, 'options.computer', 'computer')
+  // One that was not compared is refused with what to do about that.
+  if (found.compared && !found.notices) throw new V2ToolError('conflict', ctx.v2.t('cloud.error.no_notices'), { next: [nextCall('Reaches the cloud now.', { op: 'sync' })] })
+  return found
+}
 function otherComputer(ctx: V2CallContext, cloud: CloudView, args: Args): CloudView['computers'][number] {
   const found = named(ctx, cloud.computers, optionsOf(args).computer, 'options.computer', 'computer', false)
   if (found.here) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.this_computer'), { next: [nextCall('Signs this computer out.', { op: 'sign_out' })] })
@@ -867,6 +880,16 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
       await send(ctx, 'PATCH', `/computers/${enc(which.id)}`, { name })
       return done('rename', { before: cloudName(which.name, which.id), name }, { computer: which.id, name })
     }
+    case 'phone_notices': {
+      const phone = phoneNamed(ctx, cloud, args), { send: on } = options
+      if (typeof on !== 'boolean') throw new V2ToolError('invalid_input', t('cloud.error.send'))
+      const { cloud: after } = await send(ctx, 'PUT', `/computers/${enc(phone.id)}/notices`, { send: on }), takes = after.computers.find((item) => item.id === phone.id)?.notices?.on === true
+      return done(`phone_notices_${on ? takes ? 'on' : 'waits' : 'off'}`, { phone: nameOf(phone) }, { computer: phone.id, sends: on, on: takes })
+    }
+    case 'test_notice': {
+      const phone = phoneNamed(ctx, cloud, args), { how } = await send(ctx, 'POST', `/computers/${enc(phone.id)}/notices/test`), end = how as NoticeEnd
+      return done(`test_notice_${end === 'gone' || end === 'refused' ? 'not_taken' : end}`, { phone: nameOf(phone) }, { computer: phone.id, how: end, ...(end === 'taken' ? {} : { next: [nextCall(end === 'unreachable' ? 'Tries again, once there is a connection.' : 'After the person opens Companion on the phone.', { op: 'test_notice', computer: phone.id })] }) })
+    }
     default: {
       const gone = otherComputer(ctx, cloud, args), { cloud: after } = await send(ctx, 'DELETE', `/computers/${enc(gone.id)}`, undefined, cloud.keys ? KEYS_TIMEOUT_MS : undefined)
       const read = gone.phone && gone.state !== 'pending' ? await pairedHere(ctx) : [], paired = read ?? []
@@ -928,7 +951,7 @@ export const profilesAction: V2ActionDef = {
   confirm: (args) => policyOf(args).confirm,
   ownYes: (ctx, args) => policyOf(args).own ? ctx.v2.t(opOf(args) === 'take_over' ? 'cloud.where.take_over' : opOf(args) === 'order' ? 'cloud.where.orders' : 'cloud.where.profiles') : null,
   doc: 'Cloud profiles: named groups of projects whose Specs, chains, missions and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
-    + 'list (default; session, computers, profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in, a clone or the next project of open_all); '
+    + 'list (default; session, computers and phones (of a phone, notices: on, it takes them from this computer; sends, this computer sends them; last, how the last one went), profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in, a clone or the next project of open_all); '
     + 'use (options.profile: id or name, local or all: what the app shows); sync (now); create (name); rename (options.profile, name); delete (options.profile; its projects stay on every computer as local ones); '
     + 'share (project, options.profile); open (options.cloudProject from notOpened, and one of project: an own one, path: its folder, options.destination: a new folder to clone into); '
     + 'open_all (options.profile, options.folder: absolute path where each one that is cloned gets its folder; every project of the profile not open here, one after another: list says how it goes in openingProfile, and again it goes on with what is left); close_opening (stops after the one being opened); missing (options.profile, options.recheck; what this computer lacks for its projects: programs, agents, names of variables without a value, repositories); '
@@ -938,9 +961,10 @@ export const profilesAction: V2ActionDef = {
     + 'spec.start and chain.launch (ref, options.engine {provider, model, effort}: of that computer, as check says; built there with nobody present), spec.stop, spec.discard, chain.hold, spec.answer (options.amendment, options.accept true | false), spec.deliver (options.accept true only when the person lets the blocking findings through), mission.send (ref of the mission, options.text), mission.card (options.card, options.answer: position or dismiss), mission.stop; '
     + 'orders (what was asked and how it ended, the newest first; options.before: the next page; options.order: one, with what a check found; comes: each Spec that would come with the one asked for; and from which computers and phones this one accepts orders, which only the person changes, in the window of this computer); cancel_order (options.order, until it starts); '
     + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); delete_account (everything the cloud keeps of the person, for all their computers and phones, for good; what is on each computer stays; options.account: its GitHub name, which the person types; options.without: the names of what this computer would not have, only as a refusal gave them and once the person knows); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys, takes none from it and accepts no orders from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working; a phone that is also paired directly with a computer is revoked there apart, specrails_integrations mobile); '
+    + 'phone_notices (options.computer: the phone, options.send true | false: whether this computer tells it, while Companion is closed, that an agent waits or answers, or that a Spec stops or is ready; the phone takes them only once the person turns them on in Companion, on the phone); test_notice (options.computer: sends that phone one now and says how it went); '
     + 'change_keys (other keys for every profile; options.profile: only that one, when it waits for a key); go_on_without (options.profile that waits for something written with earlier keys: goes on without it); write_over (options.profile with something that does not open: what this computer has goes in its place); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
-    + 'approve, confirm, compare, change_keys, go_on_without, write_over, order, recovery_create, recovery_use, take_over, remove, delete, delete_account, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app. From a phone or by an agent, who is in the account, its keys, what leaves the cloud and what is asked of another computer are refused, with where it is done.',
+    + 'approve, confirm, compare, change_keys, go_on_without, write_over, order, recovery_create, recovery_use, take_over, remove, delete, delete_account, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app. From a phone or by an agent, who is in the account, its keys, what leaves the cloud, what is asked of another computer and what a phone is told are refused, with where it is done.',
   preview,
   choose: { fields: ['options.profile', 'options.keep', 'options.letters', 'options.account'], point },
   handler: run,

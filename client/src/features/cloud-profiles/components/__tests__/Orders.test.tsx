@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
 import { cloudStore } from '../../lib/cloud-store'
-import type { CloudView } from '../../lib/types'
+import type { CloudView, NoticesView } from '../../lib/types'
 import { askableView, cloudView, fakeCloud, fakeOrders, orderView } from '../../lib/__tests__/cloud-fixtures'
 
 vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl: vi.fn(async () => true), isTauri: () => false }))
@@ -96,6 +96,70 @@ describe('who this computer takes orders from', () => {
     click('computer-more-office')
     await screen.findByTestId('computer-rename-office')
     expect(screen.queryByTestId('computer-compare-office')).toBeNull()
+  })
+})
+
+describe('which phones this computer tells things', () => {
+  const NOTICES: NoticesView = { on: true, sends: true }
+  const withPhone = (notices?: NoticesView, over: Partial<CloudView> = {}): CloudView => {
+    const view = askableView(over)
+    return { ...view, computers: [...view.computers, { ...view.computers[1]!, id: 'phone', name: 'My phone', phone: true, ...(notices ? { notices } : {}) }] }
+  }
+  const row = () => screen.getByTestId('notices-of-phone')
+  it('shows nothing of it with a cloud that never offered them, nor for a computer', () => {
+    section(withPhone())
+    expect(screen.getByTestId('accepts-phone')).not.toHaveTextContent('Send notices')
+    cleanup()
+    section(withPhone(NOTICES))
+    expect(within(screen.getByTestId('accepts-office')).getAllByRole('switch')).toHaveLength(1)
+    expect(within(screen.getByTestId('accepts-phone')).getAllByRole('switch')).toHaveLength(2)
+  })
+  it('turns them off and on with one press, says what the phone hears, and leaves its orders alone', async () => {
+    const { server, orders } = section(withPhone(NOTICES)), send = screen.getByRole('switch', { name: 'Send notices to this phone My phone' })
+    expect(send).toHaveAttribute('aria-checked', 'true')
+    expect(send).toHaveAccessibleDescription(/when an agent waits for you or answers you.*muted here/)
+    orders.view = withPhone({ on: true, sends: false })
+    fireEvent.click(send)
+    await waitFor(() => expect(send).toHaveAttribute('aria-checked', 'false'))
+    expect(send).toHaveAccessibleDescription('With Companion closed, this computer tells it nothing.')
+    expect(screen.queryByTestId('notice-test-phone')).toBeNull()
+    expect(screen.getByTestId('accept-phone')).toHaveAttribute('aria-checked', 'false')
+    orders.view = withPhone(NOTICES)
+    fireEvent.click(send)
+    await waitFor(() => expect(send).toHaveAttribute('aria-checked', 'true'))
+    expect(server.calls).toEqual([false, true].map((on) => ({ method: 'PUT', path: '/computers/phone/notices', body: { send: on } })))
+  })
+  it('says that a phone has them off and where they are turned on, and offers no test nor what went before', () => {
+    section(withPhone({ on: false, sends: true, last: { at: new Date().toISOString(), how: 'taken', test: false } }))
+    expect(row()).toHaveTextContent('They are turned on in Companion, on the phone: Settings > Cloud > Notices.')
+    expect(row()).not.toHaveTextContent('The last one was sent')
+    expect(screen.queryByTestId('notice-test-phone')).toBeNull()
+    expect(screen.getByTestId('notices-phone')).toBeEnabled()
+  })
+  it('sends one when it is asked for, and how it went is on screen and read aloud', async () => {
+    const at = new Date().toISOString()
+    const { server, orders } = section(withPhone({ ...NOTICES, last: { at, how: 'taken', test: false } }), ({ path }) => (path.endsWith('/test') ? { body: { how: 'no_pass', cloud: orders.view } } : undefined))
+    expect(screen.getByTestId('notice-last-phone')).toHaveTextContent('The last one was sent less than a minute ago.')
+    expect(within(row()).getByRole('status')).toBeEmptyDOMElement()
+    orders.view = withPhone({ ...NOTICES, last: { at, how: 'no_pass', test: true } })
+    const test = screen.getByRole('button', { name: 'Send a test' })
+    expect(test).toHaveAccessibleDescription('My phone')
+    fireEvent.click(test)
+    await waitFor(() => expect(within(row()).getByRole('status')).toHaveTextContent('Opening Companion on it renews it.'))
+    expect(screen.getByTestId('notice-last-phone')).toHaveTextContent('the phone had left no permission for that day')
+    expect(server.calls).toEqual([{ method: 'POST', path: '/computers/phone/notices/test', body: {} }])
+  })
+  it('a phone that turned them off meanwhile is told in words that say what to do', async () => {
+    section(withPhone(NOTICES), ({ path }) => (path.endsWith('/test') ? { status: 409, body: { error: 'notices_off', detail: '' } } : undefined))
+    click('notice-test-phone')
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('On the phone they are turned on in Companion'), expect.anything()))
+    expect(within(row()).getByRole('status')).toBeEmptyDOMElement()
+  })
+  it('is there with a cloud that carries notices and no orders', () => {
+    section(withPhone(NOTICES, { orders: { ready: false, from: [], sent: [] } }))
+    expect(screen.getByTestId('notices-phone')).toBeEnabled()
+    expect(screen.getByTestId('accept-phone')).toBeDisabled()
+    expect(screen.queryByTestId('accepts-office')).toBeNull()
   })
 })
 

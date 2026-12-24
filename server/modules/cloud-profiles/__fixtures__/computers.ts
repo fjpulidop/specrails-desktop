@@ -10,7 +10,7 @@ import { SpecRecordError } from '../../specs/domain/spec-record'
 import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles, WriteOrigin } from '../ports'
+import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles, PushMessage, SendPush, WriteOrigin } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
@@ -173,6 +173,12 @@ export interface TestComputer {
   equipment: { [Part in keyof Equipment]: Awaited<ReturnType<Equipment[Part]>> }
   missions: Missions
   host: TestHost
+  /** What left for the companies that deliver the notices of the phones, in order. */
+  pushed: PushMessage[]
+  /** What they answer. Without it: taken. */
+  delivers: ((message: PushMessage) => ReturnType<SendPush>) | null
+  /** The projects that the person wants to hear nothing of. */
+  muted: string[]
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** Which of the computers of the account it is, as its projects are told. */
@@ -212,6 +218,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const service: CloudProfiles = createCloudProfiles({
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
+      notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId) },
       projects: {
         files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); const source = self.missions.source(id, computers); project.missions = { ...source, write: (local, content) => { bind(); source.write(local, content) } }; self.who = computers; return project },
         ids: () => [...projects.keys()],
@@ -282,7 +289,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
+    name, db, identity, projects, pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },

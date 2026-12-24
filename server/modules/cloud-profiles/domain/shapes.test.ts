@@ -3,7 +3,7 @@ import { renderDeliverySummary } from '../../specs/domain/spec-delivery'
 import { renderSpecMarkdown } from '../../specs/domain/spec-markdown'
 import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, deliveryGaps, dismissMark, effectiveRules, markDelivered, mechanicalProblems, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { LIMITS, PREFERENCES_NAME, documentName, type Json, type JsonObject, type LocalName } from './contract'
-import { wrongIn } from './shapes'
+import { noticesSaid, wrongIn } from './shapes'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111', COMPUTER = '22222222-2222-4222-8222-222222222222', AT = '2026-12-22T10:00:00.000Z', PR = 'https://github.com/acme/shop/pull/7'
 const wrong = (local: LocalName, content: Json): string | null => wrongIn(documentName(PROJECT, local), content)
@@ -132,6 +132,22 @@ describe('a document that is not what it says it is', () => {
   it.each<Json>([5, 'x', true, []])('is not a document at all: %j', content => {
     for (const local of ['meta', 'spec/7', 'chain/K1', 'settings', 'rules', 'instructions', `mission/${COMPUTER}`, `spend/${COMPUTER}/2026-12`] as LocalName[]) expect(wrong(local, content), local).toBe('whole')
     expect(wrongIn(PREFERENCES_NAME, content)).toBe('whole')
+  })
+})
+
+describe('what a computer says of its notices', () => {
+  const PHONE = '33333333-3333-4333-8333-333333333333', last = { n: 4, day: '2026-12-24', how: 'taken' }
+  it('is given as it said it, and it is not known when it says nothing', () => {
+    for (const notices of [{}, { [PHONE]: { n: 0, sends: false } }, { [PHONE]: { n: 4, sends: true, last } }, { [PHONE]: { n: 4, sends: true, last: { ...last, how: 'no_pass', test: 'x' } } }]) expect(noticesSaid(notices)).toEqual(notices)
+    for (const nothing of [undefined, null, [], 'x', 7]) expect(noticesSaid(nothing)).toBeUndefined()
+  })
+  it('loses only what is wrong in it', () => {
+    const wrong = [null, [], {}, { n: 4 }, { sends: true }, { n: -1, sends: true }, { n: 1.5, sends: true }, { n: '4', sends: true }, { n: 4, sends: 1 }]
+    expect(noticesSaid({ ...Object.fromEntries(wrong.map((says, at) => [String(at), says])), [PHONE]: { n: 4, sends: true, last, more: 'x' } })).toEqual({ [PHONE]: { n: 4, sends: true, last } })
+    for (const bad of [null, 'x', { ...last, n: undefined }, { ...last, day: '24/12/2026' }, { ...last, how: 'heard' }, { ...last, test: 7 }]) expect(noticesSaid({ [PHONE]: { n: 4, sends: true, last: bad } }), JSON.stringify(bad)).toEqual({ [PHONE]: { n: 4, sends: true } })
+  })
+  it('never makes the rest of what it says unusable', () => {
+    for (const notices of [{ [PHONE]: { n: 4, sends: true, last } }, { [PHONE]: 'x' }, null, 7]) expect(wrongIn(`computer/${COMPUTER}`, { app: '4.2.0', accepts: [PHONE], projects: [PROJECT], notices })).toBeNull()
   })
 })
 

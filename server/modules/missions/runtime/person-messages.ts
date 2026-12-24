@@ -37,6 +37,9 @@ function automaticRefs(value: unknown): boolean {
   })
 }
 
+/** A user message that Specrails wrote by itself. `refs`: what it names. */
+export const isAppAuthored = (content: string, refs: unknown): boolean => content === LIMIT_CONTINUE_PROMPT || automaticRefs(refs)
+
 interface Row {
   content: string
   context_refs: string | null
@@ -76,8 +79,7 @@ export function personWroteSince(db: DbInstance, conversationId: string, sinceMs
     return rows.some((row) => {
       if (row.source_message_id || row.remote_files !== null || row.by_order !== null) return false
       if (row.turn_origin === 'subagent' || row.turn_origin === 'system') return false
-      if (automaticRefs(parseJson(row.context_refs))) return false
-      if (row.content === LIMIT_CONTINUE_PROMPT) return false
+      if (isAppAuthored(row.content, parseJson(row.context_refs))) return false
       if (row.input_status === null) return true
       if (row.input_status !== 'delivered') return false
       if (!row.input_created_at || !(row.input_created_at > since)) return false

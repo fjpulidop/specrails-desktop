@@ -72,6 +72,8 @@
   "cloud": {
     "error.not_compared": "cloudProfiles:errors.not_compared",
     "error.not_yet": "cloudProfiles:errors.not_yet",
+    "error.notices_off": "cloudProfiles:errors.notices_off",
+    "effect.finish_on_phone": "cloudProfiles:computers.removeFinish",
     "error.nothing_asked": "cloudProfiles:errors.nothing_asked",
     "error.too_many_orders": "cloudProfiles:errors.too_many_orders",
     "notice.order": "cloudProfiles:notices.order",

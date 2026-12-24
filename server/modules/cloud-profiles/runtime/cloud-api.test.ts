@@ -96,6 +96,14 @@ describe('what a request turns into', () => {
     expect(await outcome(api.write('p', batch))).toBe('unreachable')
   })
 
+  it('says what each phone left for its notices, and one that is not well made spoils nothing', async () => {
+    const row = { id: randomUUID(), name: 'iPhone', platform: 'web', kind: 'phone', publicKey: base64(65), state: 'approved', createdAt: 1, seenAt: 2 }, body = base64(2145), pass = { from: 5, body: base64(540) }
+    const listed = async (notices?: unknown) => (await answering(() => Response.json({ devices: [{ ...row, notices }, { ...row, name: 'Mac', kind: 'computer' }] })).devices())
+    for (const right of [null, { body, pass }, { body, pass: null }]) expect((await listed(right)).map(({ name, notices }) => [name, notices])).toEqual([['iPhone', right], ['Mac', undefined]])
+    // As if the server said nothing of them, which is not that the phone left nothing.
+    for (const wrong of [undefined, 'x', 7, [], {}, { body }, { body: '<b>', pass: null }, { body, pass: { from: 'now', body: pass.body } }, { body, pass: { from: 5 } }]) expect((await listed(wrong)).map(({ name, notices }) => [name, notices]), JSON.stringify(wrong)?.slice(0, 80)).toEqual([['iPhone', undefined], ['Mac', undefined]])
+  })
+
   it('says what was known with what is decided on it, and nothing when nothing was', async () => {
     const sent: unknown[] = [], past = { since: 3, tag: '0123456789abcdef' }, claim = { id: 'k', device: null, epoch: 2 }
     const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, fetch: (async (url, init) => { sent.push([String(url).split('/').pop(), JSON.parse(String(init!.body))]); return Response.json(/changes/.test(String(url)) ? { seq: 4, records: [], changedAt: 5 } : claim) }) as typeof fetch })

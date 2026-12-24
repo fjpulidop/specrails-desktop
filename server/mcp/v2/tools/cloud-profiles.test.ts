@@ -17,7 +17,7 @@ import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { CHOICES_IN_CLIENT_KEY } from '../core/choices'
 import { approxTokens } from '../core/size-guard'
 import { registerV2Surface } from '../index'
-import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, RECOVERY_CODE, SEEN, SHOP, signedInView, WORK, HOME, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, PHONE, RECOVERY_CODE, SEEN, SHOP, signedInView, withPocket, WORK, HOME, type CloudStub } from './__fixtures__/cloud-stub'
 import { connectFormClient, type FormClient } from './__fixtures__/form-client'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
@@ -288,6 +288,68 @@ describe('signing in, and the two computers that recognise each other', () => {
     expect(effect).toContain('A recovery code that it created stops working')
     expect(done).toMatchObject({ ok: true, warnings: [expect.stringContaining('no longer works')] })
     expect(cloud.calls.at(-1)).toEqual(['removeComputer', BEA])
+  })
+})
+
+describe('what this computer tells a phone', () => {
+  it('is in the list, phone by phone, and nothing of it with a cloud that never offered it', async () => {
+    cloud.view = withPocket({ notices: { on: true, sends: true, last: { at: SEEN, how: 'unreachable', test: false } } })
+    const rows = (await profiles()).envelope.data.computers as Array<Record<string, unknown>>
+    expect(rows.find((item) => item.id === PHONE)).toMatchObject({ phone: true, notices: { on: true, sends: true, last: { at: '2026-12-21T09:30Z', how: 'unreachable', test: false } } })
+    expect(rows.filter((item) => 'notices' in item)).toHaveLength(1)
+    cloud.view = withPocket({ notices: undefined })
+    expect(JSON.stringify((await profiles()).envelope.data)).not.toContain('notices')
+  })
+
+  it('is turned off and on for the one phone there is or the one that is named, with no yes to ask for, and says when the phone has them off', async () => {
+    cloud.view = withPocket()
+    const off = (await profiles({ op: 'phone_notices', send: false })).envelope, on = (await profiles({ op: 'phone_notices', computer: 'pocket', send: true })).envelope
+    expect(off).toMatchObject({ ok: true, summary: 'With Companion closed, this computer tells Pocket nothing.', data: { computer: PHONE, sends: false } })
+    expect(on).toMatchObject({ ok: true, summary: expect.stringContaining('this computer tells Pocket when an agent waits or answers'), data: { sends: true, on: true } })
+    expect(cloud.calls).toEqual([['sendNotices', PHONE, false], ['sendNotices', PHONE, true]])
+    cloud.view = withPocket({ notices: { on: false, sends: false } })
+    expect((await profiles({ op: 'phone_notices', send: true })).envelope).toMatchObject({ summary: expect.stringContaining('the person turns them on in Companion, on the phone (Settings > Cloud > Notices)'), data: { sends: true, on: false } })
+  })
+
+  it('is tried now, and how it went is said with what puts it right', async () => {
+    cloud.view = withPocket()
+    const ends = { taken: 'was sent', unreachable: 'lack of connection', no_pass: 'renewed when the person opens Companion', gone: 'put right when the person opens Companion', refused: 'put right when the person opens Companion' } as const
+    for (const [how, words] of Object.entries(ends)) {
+      cloud.noticeEnd = how as keyof typeof ends
+      const { data, summary } = (await profiles({ op: 'test_notice' })).envelope
+      expect(summary, how).toContain(words)
+      expect(data).toMatchObject({ computer: PHONE, how })
+      expect(data.next?.map((item: { args: { options: unknown } }) => item.args.options) ?? [], how).toEqual(how === 'taken' ? [] : [{ op: 'test_notice', computer: PHONE }])
+    }
+    expect(cloud.calls).toEqual(Object.keys(ends).map(() => ['testNotice', PHONE]))
+  })
+
+  it('needs a phone, whether it is on or off, and a cloud that carries it; and says what to do about each', async () => {
+    const refused = async (options: Record<string, unknown>) => (await profiles({ op: 'phone_notices', send: true, ...options })).envelope.error
+    expect(await refused({})).toMatchObject({ code: 'not_found', message: expect.stringContaining('signing in to Companion with the same account') })
+    cloud.view = withPocket()
+    expect(await refused({ computer: 'Tower' })).toMatchObject({ code: 'not_found', choices: [{ id: PHONE, name: 'Pocket' }] })
+    for (const send of [undefined, 'yes']) expect(await refused({ send })).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('options.send is true') })
+    cloud.view = withPocket({ notices: undefined })
+    expect(await refused({})).toMatchObject({ code: 'conflict', message: expect.stringContaining('does not carry notices to phones yet'), next: [{ args: { options: { op: 'sync' } } }] })
+    expect(cloud.calls).toEqual([])
+    cloud.view = withPocket()
+    cloud.refuse = new CloudError('notices_off')
+    expect((await profiles({ op: 'test_notice' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'notices_off', message: expect.stringContaining('On the phone they are turned on in Companion'), next: [{ args: { options: { op: 'list' } } }] })
+  })
+
+  it('removing a computer says who ends it on the phone, and until when it may still hear; not without a phone, nor when it is the phone that goes', async () => {
+    const words = 'Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone.'
+    const effect = async (computer: string) => { form.replies = ['no']; await call(form.client, 'specrails_projects', { action: 'profiles', options: { op: 'remove_computer', computer } }); return form.asked.at(-1)! }
+    expect(await effect('Tower')).not.toContain('Open Companion')
+    cloud.view = withPocket()
+    expect(await effect('Tower')).toContain(words)
+    expect(await effect('Pocket')).not.toContain('Open Companion')
+    // Not compared here, so what it takes is not known; compared and with nothing of it, that cloud never carried any.
+    cloud.view = withPocket({ notices: undefined, compared: undefined })
+    expect(await effect('Tower')).toContain(words)
+    cloud.view = withPocket({ notices: undefined })
+    expect(await effect('Tower')).not.toContain('Open Companion')
   })
 })
 
@@ -688,7 +750,7 @@ describe('an agent of a mission', () => {
     agent('live')
     cloud.view = { ...withPending(), account: { name: 'ana', canDelete: true } }
     expect((await profiles()).envelope.ok).toBe(true)
-    for (const options of [{ op: 'sign_in' }, { op: 'delete_account', account: 'ana' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
+    for (const options of [{ op: 'sign_in' }, { op: 'delete_account', account: 'ana' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'phone_notices', computer: PHONE, send: false }, { op: 'test_notice', computer: PHONE }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
       const { envelope } = await profiles(options, { project: 'shop-api' })
       expect(envelope.error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person does this') })
     }

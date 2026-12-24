@@ -1,4 +1,5 @@
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
@@ -1062,6 +1063,8 @@ function applyDesktopMigrations(db: DbInstance): void {
     },
     // 57: the records of a cloud profile that are not used here, and why (server/modules/cloud-profiles/runtime/store.ts).
     () => { db.exec(CLOUD_ASIDE_SCHEMA) },
+    // 58: what this computer has already told the phones of the person, and what waits to be told (server/modules/cloud-profiles/runtime/notice-ledger.ts).
+    () => { db.exec(NOTICES_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

@@ -264,7 +264,7 @@ describe('cloud profiles from a phone', () => {
     const { mobileArgumentRefusal } = await import('./mobile-mcp')
     const profiles = (options?: unknown) => mobileArgumentRefusal('specrails_projects', 'profiles', { action: 'profiles', ...(options === undefined ? {} : { options }) })
     for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }, { op: 'continue_mission' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
-    for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
+    for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'phone_notices', 'test_notice', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
     expect(mobileArgumentRefusal('specrails_projects', 'list', {})).toBeNull()
   })
 

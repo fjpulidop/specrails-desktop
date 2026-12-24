@@ -6,6 +6,7 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { z } from 'zod'
 import { CloudRefusal as Refusal, type WireClaim } from '../ports'
+import { createFakeNotices, type FakeNotices } from './fake-notices'
 import { orderRoutes, type FakeOrder } from './fake-orders'
 
 export const FAKE_LIMITS = {
@@ -16,7 +17,7 @@ const CODE_MS = 60_000, PENDING_MS = 24 * 3_600_000, SEEN_EVERY_MS = 60_000, BAT
 /** Where the web app is received back: whatever signs in from there is a phone. */
 export const WEB_APP = 'https://companion.specrails.dev/'
 /** What the server that comes after the first one says that it can do. */
-export const ALL_FEATURES = ['orders', 'keys', 'phones', 'account']
+export const ALL_FEATURES = ['orders', 'keys', 'phones', 'account', 'notices']
 
 type DeviceKind = 'computer' | 'phone'
 interface FakeDevice { id: string; accountId: string; name: string; platform: string; kind: DeviceKind; publicKey: string; token: string | null; state: 'pending' | 'approved' | 'revoked'; used: boolean; failedProofs: number; createdAt: number; seenAt: number; /** Another one each time there is something for it in its mailbox. */ mail?: string }
@@ -42,6 +43,8 @@ interface FakeData {
   recovery: Map<string, { publicKey: string; sealedKey: string; proof: string; deviceId: string }>
   profiles: Map<string, FakeProfile>
   orders: Map<string, FakeOrder>
+  /** By phone. */
+  notices: Map<string, FakeNotices>
 }
 
 const digest = (text: string): string => createHash('sha256').update(text).digest('base64url')
@@ -60,6 +63,8 @@ const Authorize = z.object({ redirect_uri: z.string().max(255), state: z.string(
 const PHONE_MAY: ReadonlyArray<[method: string, path: RegExp]> = [
   ['GET', /^\/(?:me|devices|profiles\/?|orders|profiles\/[^/]+\/changes|profiles\/[^/]+\/claims\/[^/]+)$/], ['POST', /^\/orders$/], ['DELETE', /^\/orders\/[^/]+$/],
 ]
+/** And this, since it carries notices. */
+const NOTICES = /^\/notices$/
 const Token = z.object({ code: Challenge, codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/), redirectUri: z.string().max(255), device: z.object({ name: DeviceName, platform: z.string().trim().min(1).max(32), publicKey: PublicKey }) })
 const Tag = z.string().regex(/^[0-9a-f]{16}$/), Past = z.object({ since: z.int().min(0), tag: Tag }).optional()
 const KeyId = z.string().regex(/^[0-9a-f]{32}$/), Key = KeyId.nullable().default(null), KeyVersion = z.int().min(1).max(2 ** 31 - 1)
@@ -76,7 +81,7 @@ export type FakeCloud = ReturnType<typeof startFakeCloud>
 export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; features?: string[] } = {}) {
   const limits = { ...FAKE_LIMITS, ...options.limits }, recipients = limits.devices + limits.phones + limits.pendingDevices + 1
   const knows = (feature: string): boolean => cloud.features?.includes(feature) ?? false
-  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map() }
+  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map(), notices: new Map() }
   const failures: Array<{ when: 'before' | 'after' | 'broken' | 'slow'; path?: RegExp; retryInMs: number }> = []
   let ahead = 0, last = 0
   // Never the same twice, so that what was created first is always listed first.
@@ -109,7 +114,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     const has = (profile: FakeProfile, recipientId: string): boolean => envelopesFor(profile, recipientId).some(({ senderId }) => mine === undefined || senderId === mine)
     return byIds(profilesOf(accountId).flatMap(profile => wanted.filter(({ recipientId, phone }) => (profile.keyVersion > 1 || !phone) && !has(profile, recipientId)).map(({ phone: _, ...recipient }) => ({ profileId: profile.id, keyVersion: profile.keyVersion, ...(knows('keys') && { keyId: profile.keyId }), ...recipient }))))
   }
-  /** Its keys and its orders go with it; the name stays. */
+  /** Its keys, its orders and its notices go with it; the name stays. */
   function removeDevice(accountId: string, id: string): 'pending' | 'in' {
     const target = data.devices.get(id)
     if (!target || target.accountId !== accountId) throw new Refusal(404, 'not_found')
@@ -117,6 +122,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     Object.assign(target, { state: 'revoked', token: null })
     forgetEnvelopes(id)
     for (const [key, order] of data.orders) if (order.from === id || order.to === id) data.orders.delete(key)
+    notices.forget(id)
     return 'in'
   }
   /** Whether somebody who can give it to others still holds the key of every profile: a phone cannot. */
@@ -172,6 +178,10 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
   const NOT_THERE = Symbol('not there')
   const ifKnown = (feature: string): void => { if (!knows(feature)) throw NOT_THERE }
 
+  const notices = createFakeNotices({ data, now, parse, known: () => ifKnown('notices') })
+  /** Left out, the server says nothing of them: null is that there is none. */
+  function noticesTo(own: FakeDevice, id: string): { notices?: object | null } { const row = notices.rowOf(own, id); return row === undefined ? {} : { notices: row } }
+
   const KB = 1024
   const routes: Route[] = [
     ['POST', /^\/auth\/token$/, 'anyone', 10 * KB, ({ body }) => {
@@ -208,6 +218,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       data.accounts.delete(accountId); data.recovery.delete(accountId)
       for (const things of [data.codes, data.devices, data.profiles] as Array<Map<string, { accountId: string }>>) for (const [id, thing] of things) if (thing.accountId === accountId) things.delete(id)
       for (const [key, order] of data.orders) if (!data.devices.has(order.from) || !data.devices.has(order.to)) data.orders.delete(key)
+      for (const id of data.notices.keys()) if (!data.devices.has(id)) data.notices.delete(id)
       return {}
     }],
     ['DELETE', /^\/devices\/([^/]+)$/, 'signed in', 0, ({ device: own, params }) => {
@@ -233,7 +244,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       return { json: { sealedKey: recovery.sealedKey, envelopes: byIds(profilesOf(device.accountId).flatMap(profile => envelopesFor(profile, device.accountId).map(({ keyVersion, sealedKey }) => ({ profileId: profile.id, keyVersion, ...(knows('keys') && { keyId: profile.keyId }), sealedKey })))) } }
     }],
 
-    ['GET', /^\/devices$/, 'approved', 0, ({ device }) => ({ json: { devices: devicesOf(device.accountId).filter(known => !expired(known)).map(({ id, name, platform, kind, publicKey, state, createdAt, seenAt }) => ({ id, name, platform, ...(knows('phones') && { kind }), publicKey, state, createdAt, seenAt })) } })],
+    ['GET', /^\/devices$/, 'approved', 0, ({ device }) => ({ json: { devices: devicesOf(device.accountId).filter(known => !expired(known)).map(({ id, name, platform, kind, publicKey, state, createdAt, seenAt }) => ({ id, name, platform, ...(knows('phones') && { kind }), publicKey, state, createdAt, seenAt, ...(knows('notices') && noticesTo(device, id)) })) } })],
     ['PATCH', /^\/devices\/([^/]+)$/, 'approved', 10 * KB, ({ device, params, body }) => {
       const { name } = parse(z.object({ name: DeviceName }), body), target = data.devices.get(parse(Uuid, params[0]))
       if (!target || target.accountId !== device.accountId) throw new Refusal(404, 'not_found')
@@ -449,6 +460,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     }],
     // The first version knows nothing of them.
     ...orderRoutes({ data, now, parse, known: () => ifKnown('orders') }),
+    ...notices.routes,
   ]
 
   function signedIn(authorization: string | null): FakeDevice {
@@ -468,7 +480,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       const route = routes.find(([verb, pattern]) => verb === method && pattern.test(path))
       const [, pattern, level, bodyLimit, answer] = route ?? [method, /^/, path.startsWith('/auth/') ? 'anyone' : 'approved', 0, null] as const
       const device = level === 'anyone' ? undefined : signedIn(headers.get('authorization'))
-      if (device?.kind === 'phone' && !PHONE_MAY.some(([verb, may]) => verb === method && may.test(path)) && !(method === 'DELETE' && path.toLowerCase() === `/devices/${device.id}`)) throw new Refusal(403, 'computers_only')
+      if (device?.kind === 'phone' && !PHONE_MAY.some(([verb, may]) => verb === method && may.test(path)) && !(knows('notices') && ['POST', 'DELETE'].includes(method) && NOTICES.test(path)) && !(method === 'DELETE' && path.toLowerCase() === `/devices/${device.id}`)) throw new Refusal(403, 'computers_only')
       if (level === 'approved' && device!.state !== 'approved') throw new Refusal(403, 'device_pending')
       if (!answer) return new Response(null, { status: 404 })
       let body: unknown
@@ -506,6 +518,8 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     failNext(when: 'before' | 'after' | 'broken' | 'slow', { times = 1, path, retryInMs = 30_000 }: { times?: number; path?: RegExp; retryInMs?: number } = {}): void { for (let time = 0; time < times; time++) failures.push({ when, retryInMs, ...(path && { path }) }) },
     /** It does not fail any more. */
     mend(): void { failures.length = 0 },
+    /** What time it is for it. */
+    now,
     /** Time goes by. */
     pass(ms: number): void { ahead += ms },
     /** The browser and GitHub, from the address Desktop opens to what comes back to it. */

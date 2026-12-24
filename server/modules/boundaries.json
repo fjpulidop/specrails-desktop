@@ -540,6 +540,7 @@
     "publicEntries": [
       "adapters/http.ts",
       "adapters/orders-http.ts",
+      "adapters/push.ts",
       "domain/asking.ts",
       "domain/contract.ts",
       "domain/orders.ts",
@@ -552,6 +553,7 @@
       "runtime/machine-id.ts",
       "runtime/missing.ts",
       "runtime/mission-files.ts",
+      "runtime/notice-ledger.ts",
       "runtime/order-asks.ts",
       "runtime/order-ledger.ts",
       "runtime/orders.ts",
@@ -580,6 +582,12 @@
         "./http",
         "express"
       ],
+      "adapters/push.ts": [
+        "../domain/notice-box",
+        "../ports",
+        "crypto",
+        "https"
+      ],
       "domain/asking.ts": [
         "./contract",
         "./orders"
@@ -600,6 +608,19 @@
         "../../specs/domain/spec-record",
         "./contract"
       ],
+      "domain/notice-box.ts": [
+        "./notice-texts",
+        "zod"
+      ],
+      "domain/notice-rule.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-progress",
+        "../../specs/domain/spec-record",
+        "./contract",
+        "./notice-box",
+        "./notice-texts"
+      ],
+      "domain/notice-texts.ts": [],
       "domain/order-state.ts": [
         "./orders"
       ],
@@ -654,6 +675,7 @@
       "runtime/computer-documents.ts": [
         "../../../semver-lite",
         "../domain/contract",
+        "../domain/shapes",
         "./store"
       ],
       "runtime/conflicts.ts": [
@@ -719,6 +741,28 @@
         "../domain/merge",
         "./documents",
         "./store"
+      ],
+      "runtime/notice-ledger.ts": [
+        "../../../db",
+        "../domain/contract",
+        "../domain/notice-rule"
+      ],
+      "runtime/notices.ts": [
+        "../../../db",
+        "../../missions/runtime/person-messages",
+        "../domain/contract",
+        "../domain/encryption",
+        "../domain/notice-box",
+        "../domain/notice-rule",
+        "../domain/notice-texts",
+        "../domain/shapes",
+        "../ports",
+        "./documents",
+        "./notice-ledger",
+        "./refusal",
+        "./session",
+        "./store",
+        "crypto"
       ],
       "runtime/open-profile.ts": [
         "../../../util/github-url",
@@ -903,6 +947,7 @@
         "./conflicts",
         "./documents",
         "./missing",
+        "./notices",
         "./open-profile",
         "./order-ledger",
         "./orders",

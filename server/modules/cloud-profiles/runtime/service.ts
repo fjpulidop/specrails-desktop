@@ -13,14 +13,15 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
-import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
+import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil, type SendPush } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { createComputerDocuments } from './computer-documents'
 import { localOf, messageOf } from './documents'
+import { createNotices } from './notices'
 import { createOrderLedger } from './order-ledger'
 import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
@@ -75,6 +76,8 @@ export interface CloudProfilesDeps {
   missions: MissionHomes
   /** What the app does for what is asked of this computer from another one, or from a phone. */
   orders: OrderHost
+  /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
+  notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -172,7 +175,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computer: profileId => said.own(profileId),
   })
   const ledger = createOrderLedger(deps.db)
-  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving })
+  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said() })
   const orders = createOrders({
     api: deps.api, session, store, ledger, rests, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
     read: (project, local) => { try { return filesOf(project.projectId).readOne(local, name => documentOf(project, name)) } catch { return undefined } },
@@ -185,6 +188,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       return { tools, variables: needs?.variables ?? [], repositories: needs?.repositories ?? [], ...(unchecked ? { unchecked } : {}) }
     },
     note, changed: announce, soon: () => atOnce(),
+  })
+  const notices = createNotices({
+    db: deps.db, store, session, now: at, ...deps.notices,
+    isActive: () => isIn() && !stopped && !leaving && !ending,
+    ours: () => { const here = session.deviceId(); return [...(here ? [here] : []), ...formerly()] },
+    nameOf: id => { const project = store.project(id); return (project && metaOf(project)?.name) ?? '' },
+    changed: isAwaited => { announce(); if (isAwaited) soon() },
   })
   // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.
   orders.recover()
@@ -213,7 +223,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
   /** Nothing of the account is known any more: every project of it goes on here as a local one, and so does what other computers had of them. */
-  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
+  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); notices.letGo(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
   /**
    * The person deleted the account from here. It may only be known a while later, by another round or after a restart, and by then nobody remembers how
    * the other computers were called: it is written down before it is asked for (`ENDED`).
@@ -238,6 +248,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
     orders.signedInAgain()
+    notices.signedInAgain()
     settings.set(COMPUTER, here)
   }
   /** Its projects go on here as local ones. */
@@ -346,7 +357,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
       else failure = error instanceof CloudRefusal ? error.code === 'older_cloud' ? { code: error.code } : { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
-    } finally { noteEnd(); settleMissions(); announce() }
+    } finally { noteEnd(); settleMissions(); await notices.attend(); announce() }
     conflicts.forgetSettled()
   }
   /** Rounds never overlap. Asking for one while another runs gives one more after it, shared by everybody who asked meanwhile. */
@@ -436,7 +447,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: conflicts.views(), recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
-    return { enabled: true, ...account, computers: account.computers.map(computer => { const there = orders.there(computer.id); return there ? { ...computer, there } : computer }), untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), orders: orders.view(), conflicts: open, recent: recent() }
+    return { enabled: true, ...account, computers: account.computers.map(computer => { const there = orders.there(computer.id), told = notices.view(computer.id); return { ...computer, ...(there && { there }), ...(told && { notices: told }) } }), untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), orders: orders.view(), conflicts: open, recent: recent() }
   }
 
   // ── What the person can do ───────────────────────────────────────────────────────────────
@@ -520,6 +531,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   /** One of the profiles, whose way out the person chooses. */
   const inProfile = (id: string, what: string, work: () => Promise<unknown>): Promise<void> => once(`${what} ${id}`, async () => { needIn(); if (!store.profile(id)) throw new CloudError('not_found'); await work() })
   const computerNamed = (id: string): CloudView['computers'][number] | undefined => session.view().computers.find(computer => computer.id === id)
+  /** Only a phone whose letters were compared here is told anything. */
+  function needPhone(id: string): void {
+    needIn()
+    const phone = computerNamed(id)
+    if (!phone?.phone) throw new CloudError('not_found')
+    if (!phone.compared) throw new CloudError('not_compared')
+  }
 
   /** One word for what it is: what the server could not do is not a no. */
   const refusalFor = (problem: SyncProblem): CloudError => problem.detail === 'not_found' ? new CloudError('not_found') : problem.code === 'server' ? new CloudError('server', problem.detail) : new CloudError('refused', problem.code)
@@ -796,6 +814,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       stopped = true
       opener.stop()
       orders.stop()
+      notices.stop()
       clearTimeout(timer)
       let limit: NodeJS.Timeout | undefined
       await Promise.race([current, new Promise(resolve => { limit = setTimeout(resolve, STOP_MS) })])
@@ -841,6 +860,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         const ended = settings.get(ENDED) ?? ''
         settings.set(ENDED, '')
         try { await session.signOut({ force }) } catch (error) { if (session.isDeleting()) settings.set(ENDED, ended); throw error }
+        notices.signedOut()
       } finally { leaving = false }
     }),
     /**
@@ -891,6 +911,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       /** Until nothing that came is in hand. */
       idle: orders.idle,
     },
+    /** What this computer tells a phone while its app is closed (`notices.ts`). */
+    notices: {
+      /** Whether it does. The phone has its own switch: this one is of this computer. */
+      send(id: string, on: boolean): void { needPhone(id); notices.send(id, on); announce(); atOnce() },
+      /** A test, now: how it went. */
+      test: async (id: string): Promise<{ how: NoticeEnd }> => { needPhone(id); return notices.test(id) },
+    },
     /** The version of Specrails of another computer, as it said it last. Null: one from before it was said. */
     versionOf: said.versionOf,
     renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
@@ -900,12 +927,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       // From the moment the person says it, whatever becomes of the rest: nothing more is done for it here, also of what it had asked and still waits.
       orders.accept(id, false)
       // One that waits was given nothing.
-      const changes = !!session.view().keys && computerNamed(id)?.state !== 'pending'
+      const removed = computerNamed(id), changes = !!session.view().keys && removed?.state !== 'pending'
       try { await (changes ? overWhatThereIs(read => session.removeDevice(id, read)) : session.removeDevice(id)) } catch (error) {
         throw error instanceof CloudRefusal && error.code === 'only_key' ? new CloudError('only_key_there', session.computerName(id)) : error
       }
       if (!isIn()) return
       orders.forgetStrangers()
+      if (removed?.state === 'approved' && !removed.phone) notices.removed(id)
       await noteProfiles()
     }),
     /** Other keys, for the computers and phones that are in and whose letters were compared here. `profileId`: only of that one, from the ones that this computer has. */

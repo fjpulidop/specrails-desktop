@@ -43,4 +43,17 @@ describe('what the server\'s own client seals', () => {
     const { proof, ...link } = vectors.direct
     expect(await encryption.isDirectProof(bytes(proof), device(link.phoneId), device(link.computerId), link)).toBe(true)
   })
+
+  it('opens here: what a phone leaves for its notices, only from that phone and with its own number', async () => {
+    for (const { from, to, n, content, sealed } of vectors.notices) {
+      const opened = await encryption.openNotices(bytes(sealed), device(to), device(from), account)
+      expect([opened.n, read(opened.content), bytes(sealed).length]).toEqual([n, content, 2145])
+      await expect(encryption.openNotices(bytes(sealed), device(to), { ...device(from), publicKey: device('mini').publicKey }, account)).rejects.toThrow()
+    }
+    for (const { phone, n, from, passKey, jwt, sealed } of vectors.passes) {
+      const place = { accountId: account, phoneId: phone, n, from }
+      expect([await encryption.openPass(bytes(sealed), bytes(passKey), place), bytes(sealed).length]).toEqual([jwt, 540])
+      for (const other of [{ n: n + 1 }, { from: from - 1 }]) await expect(encryption.openPass(bytes(sealed), bytes(passKey), { ...place, ...other })).rejects.toThrow()
+    }
+  })
 })
