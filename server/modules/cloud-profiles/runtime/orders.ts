@@ -258,8 +258,8 @@ export function createOrders(deps: OrdersDeps) {
     for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id)
     for (const { id, peer } of ledger.open('out')) if (!session.compared(peer)) { ledger.change('out', id, { state: 'unknown', reply: null, body: null }, now()); deps.changed() }
   }
-  /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. `isAwaited`: the person is waiting. */
-  async function attend(heard: string | null | undefined, isAwaited = false): Promise<void> {
+  /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. `isWhole`: it is looked at whatever the mark. `isAwaited`: the person is waiting. */
+  async function attend(heard: string | null | undefined, { isWhole = false, isAwaited = false } = {}): Promise<void> {
     if (!session.self()) return
     // Also of a cloud that says that it carries no orders now: by the time it does, that one may be in again.
     forgetStrangers()
@@ -269,7 +269,7 @@ export function createOrders(deps: OrdersDeps) {
     const isNews = heard !== undefined && heard !== tried
     if (rests.isOn(MAILBOX) && !isAwaited && !isNews) return
     if (heard !== undefined) tried = heard
-    try { await exchange(heard); isTried = true } catch (error) { if (!hasNoNetwork(error)) rests.failed(MAILBOX); throw error }
+    try { await exchange(isWhole ? undefined : heard); isTried = true } catch (error) { if (!hasNoNetwork(error)) rests.failed(MAILBOX); throw error }
   }
   /** What is taken and answered goes on after a look has ended, and nobody is told that it failed: at the next one there is something left to ask for again, or not. */
   function noteHowItWent(): void {

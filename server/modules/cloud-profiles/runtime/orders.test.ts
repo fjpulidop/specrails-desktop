@@ -585,9 +585,11 @@ describe('the rhythm', () => {
     expect(first()).toBe('waiting')
     await mac.cloud.stop()
   })
-  it('stops a build when it is asked to, although it cannot give the answer of something else', async () => {
+  // With one that waits, everything is looked at every time.
+  it.each([['', false], [', also while another computer waits to be let in', true]])('stops a build when it is asked to, although it cannot give the answer of something else%s', async (_, isPairing) => {
     const all = await pair(), { pc, ask } = all
     await buildingThere(all)
+    if (isPairing) await testComputer('Tower', server).signIn()
     vi.spyOn(Math, 'random').mockReturnValue(0.99)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     server.failNext('broken', { times: 10_000, path: /reply$/ })
@@ -596,6 +598,8 @@ describe('the rhythm', () => {
     const looked = looks()
     await pass(pc, 120)
     expect(looks() - looked).toBeLessThanOrEqual(3)
+    // It has just failed again: it is left alone for a minute.
+    for (const before = looks(); looks() === before;) await pass(pc, 1)
     const count = pc.host.calls.length
     await ask({ kind: 'spec.stop', item: 'spec/15', seen: S.stop })
     await pass(pc, 11)

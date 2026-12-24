@@ -49,6 +49,7 @@ type SignInError = NonNullable<CloudView['signInError']>
 type SignInResult = 'in' | 'waiting' | 'failed'
 type KnownComputer = CloudIdentity['computers'][string]
 type UntilOf = (profileId: string) => ReadUntil | undefined
+type Heard = Parameters<CloudApi['profiles']>[0]
 
 const ATTEMPT_MS = 10 * 60_000
 /** The server marks when it saw a computer once a minute: only what is well over that is a clock that is wrong, and what is shown does not move with each answer. */
@@ -172,7 +173,7 @@ export function createCloudSession(deps: SessionDeps) {
 
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
-  async function round(readUntil?: UntilOf): Promise<void> {
+  async function round(readUntil?: UntilOf, heard?: Heard): Promise<void> {
     if (!current()) return
     const me = await api.me(), features = me.features ?? []
     out = null
@@ -192,7 +193,7 @@ export function createCloudSession(deps: SessionDeps) {
       known.approvers = me.approvers ?? []
       return spellLetters()
     }
-    const [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(), api.missingEnvelopes(features.includes('keys'))])
+    const [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(heard), api.missingEnvelopes(features.includes('keys'))])
     known.devices = devices
     // This request is something that was seen of this computer, at most a minute ago: what is more than that is of the clocks.
     const seen = devices.find(({ id }) => id === signedIn().device.id)?.seenAt, ahead = seen === undefined ? known.ahead : now() - seen
@@ -715,9 +716,10 @@ export function createCloudSession(deps: SessionDeps) {
     /**
      * One round of everything that is kept in step with the server. `out` and `waiting` are answers, not failures;
      * it throws `CloudUnreachable` without one, and then nothing it had is given for lost. `readUntil`: until where each profile was read here.
+     * `heard`: told the mark that the mailbox had then.
      */
-    async refresh(readUntil?: UntilOf): Promise<CloudView['session']> {
-      try { await exclusive(() => round(readUntil)) } catch (error) { if (!isOut(error)) throw error }
+    async refresh(readUntil?: UntilOf, heard?: Heard): Promise<CloudView['session']> {
+      try { await exclusive(() => round(readUntil, heard)) } catch (error) { if (!isOut(error)) throw error }
       return state()
     },
 

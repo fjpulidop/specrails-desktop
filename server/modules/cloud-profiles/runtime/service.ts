@@ -252,12 +252,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   /** What this computer has of a profile. Undefined: something stops it from having all of it. */
   const readUntil = (id: string): ReadUntil | undefined => { const known = store.profile(id); return known && !sync.problemOf(id) ? { seq: known.seq, tag: known.tag } : undefined }
   type Standing = { id: string; seq: number; tag: string | null }
-  /** The mark of the mailbox when the profiles were asked about. Undefined: it is not known, and the mailbox is looked at. */
-  let mail: string | null | undefined
+  /** The mark of the mailbox when the profiles were asked about. Undefined: it is not known. When everything is looked at, so is the mailbox, whatever it says. */
+  let mail: string | null | undefined, isWhole = false
   /** One request is enough to know that nothing has changed. Null: it is time to look at everything, or something is different. */
   async function latest(): Promise<Standing[] | null> {
     // Whatever way the clock jumps, it is not waited for.
     if (!isIn() || refreshedAt === null || Math.abs(at() - refreshedAt) > REFRESH_MS || isPairing()) return null
+    isWhole = false
     try {
       const there = await deps.api.profiles(mark => { mail = mark }), known = store.profiles(), held = session.profiles()
       // With other keys, they are looked for at once.
@@ -271,8 +272,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function everything(): Promise<Standing[]> {
     // Before asking: what is done meanwhile asks for another one.
     refreshedAt = at()
-    mail = undefined
-    try { await session.refresh(readUntil) } catch (error) { refreshedAt = null; throw error }
+    mail = undefined; isWhole = true
+    try { await session.refresh(readUntil, mark => { mail = mark }) } catch (error) { refreshedAt = null; throw error }
     if (!isIn()) return []
     await noteProfiles()
     return session.profiles()
@@ -281,7 +282,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function measureAll(): Promise<void> { for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id) }
   /** Never fails. What goes wrong with a profile is of that profile; only no connection and who this computer is are everybody's. */
   async function round(): Promise<void> {
-    if (state() === 'out') return
+    if (stopped || state() === 'out') return
     const isAwaited = awaited
     awaited = false
     if (isAwaited) rests.interrupt()
@@ -292,7 +293,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       away = false; failure = undefined
       behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
       // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
-      if (isIn() && !leaving) await orders.attend(mail, isAwaited).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
+      if (isIn() && !leaving) await orders.attend(mail, { isWhole, isAwaited }).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
       for (const profile of there) {
         if (stopped) return
         if (deps.profileName(profile.id) === null) continue
@@ -350,7 +351,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
   }
-  const soon = (): void => { if (stopped) return; if (current && started) void run(); else schedule(SOON_MS) }
+  const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
   const atOnce = (): void => { awaited = true; soon() }
 
   /** That a round found nothing new is not news, nor that this computer was seen; of the others, often enough for nobody to take them for gone. */
