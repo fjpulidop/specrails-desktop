@@ -42,7 +42,7 @@ app's own push path (`pr-publisher`) uses — one rule set.
 | `gh-pr-merge` | `gh pr merge` |
 | `rm-outside-run` | `rm -r*`, `rimraf`, `npx rimraf`, `find … -delete`/`-exec rm`, `git clean -f` whose targets are not strictly inside the run directory or a temp dir (`os.tmpdir()`, `/tmp`, `/private/tmp`); targets that cannot be resolved (`$VAR`, `$(…)`, `xargs`) are denied; a trailing `/` follows a symlinked operand (warm `node_modules` links point at the base checkout) |
 | `machine-install` | Installing or changing a tool for the whole machine: `brew`/`apt-get`/`port`… install, upgrade or remove, `npm`/`pnpm`/`bun` with `-g`, `yarn global`, `cargo install`, `go install`, `gem install` without `--install-dir`, `pipx`, `pip install --user`/`--break-system-packages`, `rustup target/toolchain/component add`, `rustup default/update`, `corepack enable`, version managers (`nvm`, `asdf`, `mise`, `pyenv`…) installs, `dotnet tool -g`/`workload`, `xcode-select --install`. The deny reason tells the agent to report the exact install command instead. Workspace-local installs (`npm install`, a `.venv`, `npx --yes`, `bundle install`) are unaffected |
-| `secret-access` | any tool path or shell word resolving (lexically or through symlinks) into `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/Library/Keychains`, `/Library/Keychains`, or the Specrails secret store (`<home>/.specrails/{jira-secret.key,desktop.token,hub.token,mcp.token,cloud-identity.json*}`), also through a pattern (`~/.specrails/*.token`), as what is sent (`curl -d @…`, `-T…`, `file://…`), by searching, copying, moving or linking `~/.specrails` whole, or named in the code of an interpreter (`node -e`, `python3 - <<EOF`); `security find-*-password`/`dump-keychain`/`export`/`unlock-keychain`; asking the app for `/api/token` or `/api/cloud` (below) |
+| `secret-access` | any tool path or shell word resolving (lexically or through symlinks) into `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/Library/Keychains`, `/Library/Keychains`, or the Specrails secret store (`<home>/.specrails/{jira-secret.key,desktop.token,hub.token,mcp.token,cloud-identity.json*,desktop.sqlite*,hub.sqlite*,mobile/}`: the database has the phones that may come in), also through a pattern (`~/.specrails/*.token`), as what is sent (`curl -d @…`, `-T…`, `file://…`), by giving `~/.specrails` whole to any program that is not one that only shows names (`ls`, `du`, `find`…), by searching or copying from above it (`grep -r … ~`), by a list of its files that something opens (`find … \| xargs cat`, `cat $(…)`), through a variable of the same script, or named in the code of an interpreter (`node -e`, `python3 - <<EOF`, `echo … \| sh`), in the SQL of `sqlite3` or in what `$SPECRAILS_BROWSE --start` runs; starting the `specrails-mcp` bridge by hand, which would pass for the person's own assistant; `security find-*-password`/`dump-keychain`/`export`/`unlock-keychain`; asking the app for `/api/token`, `/api/cloud` or `/api/mobile` (below). For the tools of a connected MCP server, a value that is one of those paths, or a `command` |
 | `policy-tamper` | writes into `<home>/.specrails/agent-policy/` |
 | `policy-error` | fail-closed fallback, below |
 
@@ -59,8 +59,9 @@ out of scope.
 ### The routes of the app that are the person's
 
 The app answers `/api/token` to whoever asks from this computer, and with that token
-everything else, `/api/cloud` included: the person's account, computers and profile keys.
-An agent has its own MCP token, with what it may do, so both are denied
+everything else: `/api/cloud`, with the person's account, computers and profile keys, and
+`/api/mobile`, which lets phones in. An agent has its own MCP token, with what it may do,
+so the three are denied
 ([`domain/private-api.ts`](../../server/modules/agent-policy/domain/private-api.ts)).
 
 A project may have routes with the same names: only the ports of the app count, which the
@@ -68,9 +69,23 @@ hook gets in its command line (`--app-ports`: the server's, and the development 
 which passes on what it is asked). An address with its port is ours only if the port is.
 One put together from pieces (`$BASE/api/token`, `{ port: 4200, path: '/api/token' }`)
 is ours when the command mentions a port of the app at all. Commands that only show,
-search or keep text (`grep`, `git commit`, `cat > file <<EOF`) ask nobody, unless
-something in the same line runs or sends what it reads (`| sh`, `| xargs curl`, `| nc`,
-`/dev/tcp/…`).
+search or keep text (`grep`, `git commit`, `cat > file <<EOF`) ask nobody, unless what
+they write goes to something that runs or sends it (`| sh`, `| xargs curl`, `| nc`,
+`curl $(…)`, `/dev/tcp/…`). The port that Specrails leases to a run
+(`$SPECRAILS_RUN_PORT`) is the project's.
+
+### What an agent hands to Specrails
+
+A process, a terminal line, a proof, a check, a connected MCP server or an attached file
+reach the server through Specrails' tools, where the hook sees no command. The same
+`secret-access` rules are asked there
+([`adapters/commands.ts`](../../server/modules/agent-policy/adapters/commands.ts)), for
+every assistant, Codex included, and whoever said yes. `$SPECRAILS_BROWSE` never opens
+the app's ports, whatever `PORT` says: the launcher carries them.
+
+This is a guard rail, not a sandbox. It stops an agent that is asked, or tricked, into a
+plain command. Not one that writes a program to get around it, or that starts another
+assistant in a folder without the hook.
 
 ## Detached-process steering
 
@@ -145,7 +160,7 @@ Measured cost: ~70 ms per tool call (Node start + evaluation).
 - **Not covered**: the person's own checkout (Specrails never writes there);
   Windows (the rules are POSIX); Codex (its hooks live in the user's Codex home
   and need trust approval, so installing them would change the person's own Codex
-  configuration).
+  configuration). What they hand to Specrails is still asked (above).
 - **Kill switch**: `SPECRAILS_AGENT_POLICY_HOOK=false` stops installing and strips
   the entry from the files Specrails writes next.
 

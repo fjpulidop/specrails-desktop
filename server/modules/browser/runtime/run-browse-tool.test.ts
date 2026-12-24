@@ -31,10 +31,14 @@ describe('run browser tool installation', () => {
     fs.writeFileSync(path.join(dir, 'specrails-browse-000000000000.cjs'), 'old')
     ensureBrowseTool({ specrailsHome: home, playwrightDir: '/pw', node: '/bin/node' })
     expect(fs.existsSync(path.join(dir, 'specrails-browse-000000000000.cjs'))).toBe(false)
-    expect(renderBrowseLauncher({ node: "/o'brien/node", script: '/s.cjs', playwrightDir: '/pw', browsersDir: '/b', chromium: '/c' }, 'linux')).toContain(`'/o'\\''brien/node'`)
-    const cmd = renderBrowseLauncher({ node: 'C:\\node.exe', script: 'C:\\s.cjs', playwrightDir: 'C:\\pw', browsersDir: 'C:\\b', chromium: null }, 'win32')
+    expect(renderBrowseLauncher({ node: "/o'brien/node", script: '/s.cjs', playwrightDir: '/pw', browsersDir: '/b', chromium: '/c', appPorts: [4200, 4201] }, 'linux')).toContain(`'/o'\\''brien/node'`)
+    const cmd = renderBrowseLauncher({ node: 'C:\\node.exe', script: 'C:\\s.cjs', playwrightDir: 'C:\\pw', browsersDir: 'C:\\b', chromium: null, appPorts: [4200, 4201] }, 'win32')
     expect(cmd).toContain('"C:\\node.exe" "C:\\s.cjs" %*')
     expect(cmd).toContain('set "SPECRAILS_BROWSE_CHROMIUM="')
+    // The app's own ports go in the launcher, which the command that starts it cannot change.
+    expect(cmd).toContain('set "SPECRAILS_BROWSE_APP_PORTS=4200,4201"')
+    ensureBrowseTool({ specrailsHome: home, playwrightDir: '/pw', node: '/bin/node', platform: 'linux', appPorts: [4200] })
+    expect(fs.readFileSync(path.join(dir, 'specrails-browse'), 'utf8')).toContain("SPECRAILS_BROWSE_APP_PORTS='4200'")
   })
   it('offers nothing when Playwright is unavailable', () => {
     expect(ensureBrowseTool({ specrailsHome: tempHome(), playwrightDir: null })).toBeNull()

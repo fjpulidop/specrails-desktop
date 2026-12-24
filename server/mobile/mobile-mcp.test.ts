@@ -241,6 +241,12 @@ describe('phone-only argument guards', () => {
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'mobile'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['guardrails'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1' })).toMatch(/Project settings only/)
+    // What a write changes is its section: a list for reading beside it opens no other.
+    for (const section of ['external_mcp', 'mobile', 'webhooks', 'mcp']) {
+      expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', section, values: {}, options: { sections: ['rules'] } }), section).toMatch(/Project settings only/)
+      expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', section, options: { sections: ['rules'] } }), section).toMatch(/Project settings only/)
+    }
+    expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', values: {}, options: { sections: ['rules'] } })).toMatch(/Project settings only/)
   })
 })
 

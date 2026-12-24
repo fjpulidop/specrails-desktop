@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { pairedName, pairedPhone } from '../core/cloud'
+import { pairedName, pairedPhone, quotedName } from '../core/cloud'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf } from '../core/views'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
@@ -272,7 +272,8 @@ async function webhookPreview(ctx: V2CallContext, args: Row): Promise<PreviewInp
 
 // ── Mobile gateway (app-global, /api/mobile) ────────────────────────────────
 
-const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 'irreversible' | 'risky' | null }> = {
+/** `person`: never an agent of the app. `own`: only their own yes, in a dialog of the client: no token stands for it (`V2ActionDef.ownYes`). */
+const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 'irreversible' | 'risky' | null; person?: true; own?: true }> = {
   enable: { tier: 'write', confirm: 'risky' },
   disable: { tier: 'write', confirm: null },
   revoke: { tier: 'destructive', confirm: 'irreversible' },
@@ -280,10 +281,20 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   rotate: { tier: 'destructive', confirm: 'irreversible' },
   // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
   scope: { tier: 'write', confirm: 'risky' },
-  // Pairing with a short code: show it, then confirm the phone that typed it (it gets this Desktop's missions).
-  pair: { tier: 'write', confirm: null },
-  pair_approve: { tier: 'write', confirm: 'risky' },
+  // Pairing with a short code: show it, then confirm the phone that typed it (it gets this Desktop's missions). Whoever writes to
+  // a mission may do it from a phone that is lost: its agent would let in another one, which stays when that one is removed.
+  pair: { tier: 'write', confirm: null, person: true },
+  pair_approve: { tier: 'write', confirm: 'risky', person: true, own: true },
   pair_cancel: { tier: 'write', confirm: null },
+}
+
+/** Which op this is, and whether it may run at all. */
+function mobileOp(ctx: V2CallContext, args: Row): string {
+  const op = opOf(args, 'status')
+  if (op === 'status') return op
+  if (!Object.hasOwn(MOBILE_MUTATING, op)) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate, scope, pair, pair_approve or pair_cancel.')
+  if (MOBILE_MUTATING[op].person && ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('integrations.error.mobile_person'))
+  return op
 }
 
 async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[]; pairing: Row }> {
@@ -292,11 +303,13 @@ async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: 
     apiCall(ctx, 'GET', '/mobile/devices').catch(() => ({ devices: [] })),
     apiCall(ctx, 'GET', '/mobile/pair-code').catch(() => ({ status: 'idle' })),
   ])
-  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices), pairing: asRecord(pairing) }
+  // The code on the person's screen is theirs to type: an agent of the app only sees how the pairing stands.
+  const shown = ctx.firstPartyAgent === true ? { ...asRecord(pairing), code: null } : asRecord(pairing)
+  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices), pairing: shown }
 }
 
 async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const op = opOf(args, 'status')
+  const op = mobileOp(ctx, args)
   const { status, devices, pairing } = await mobileFacts(ctx)
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
@@ -304,7 +317,7 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
     const asking = asRecord(pairing.device)
     if (pairing.status !== 'confirm') throw new V2ToolError('conflict', 'No phone is waiting to be confirmed. options.op:pair shows a code for it to type.')
     return {
-      effect: ctx.v2.t('integrations.confirm.mobile_pair_approve', { device: neutralize(String(asking.name ?? '')).slice(0, 80), check: String(asking.check ?? '') }),
+      effect: ctx.v2.t('integrations.confirm.mobile_pair_approve', { device: quotedName(str(asking.name) ?? '', '?'), check: String(asking.check ?? '') }),
       // Another phone, or another number, is another decision.
       version: shortHash({ pair: asking.name, check: asking.check }),
     }
@@ -862,12 +875,12 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again; one that is also in the cloud account is removed there apart, specrails_projects profiles op remove_computer) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again; one that is also in the cloud account is removed there apart, specrails_projects profiles op remove_computer) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve asks the person in a dialog of the client (without one they do it in Settings > Mobile); pair_cancel declines. A mission agent cannot pair.',
+      ownYes: (ctx, args) => MOBILE_MUTATING[opOf(args, 'status')]?.own ? ctx.v2.t('integrations.where.mobile') : null,
       preview: mobilePreview,
       handler: async (ctx, args) => {
-        const op = opOf(args, 'status')
+        const op = mobileOp(ctx, args)
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate, scope, pair, pair_approve or pair_cancel.')
           const id = str(args.id)
           if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
           if (op === 'scope') {

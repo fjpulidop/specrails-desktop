@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "ペアリング済みのデバイス {{device}} を取り消します。再度ペアリングが必要になります。",
   "confirm.webhooks_url": "今後、アプリのイベントを {{url}} に送ります。",
   "confirm.mobile_rotate": "ゲートウェイの証明書を更新し、ペアリング済みの {{devices}} 台をすべて取り消します。各端末は再ペアリングが必要です。",
+  "error.mobile_person": "スマートフォンをペアリングできるのは本人だけです。Specrails の「設定 > モバイル」で行うよう伝えてください。",
+  "where.mobile": "「設定 > モバイル」",
   "confirm.mobile_pair_approve": "スマートフォン「{{device}}」をペアリングします。この Desktop のミッションと決定を扱えるようになります。その画面に確認番号 {{check}} が表示されている場合のみ。",
   "summary.mobile_tests_started": "アプリのテストを実行中です。mobile_tests_status で確認してください。",
   "summary.mobile_tests_status": "テスト {{state}}: {{total}} 件中 {{failed}} 件失敗",

@@ -818,6 +818,14 @@ describe('specrails_missions: an in-app agent changes only its own mission', () 
   const asAgentOf = (conversationId: string) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: conversationId, requestProjectId: 'p1', agentMode: 'live' })
   afterEach(() => { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) })
 
+  it('attaches nothing that is off limits to agents', async () => {
+    const id = mission()
+    asAgentOf(id)
+    for (const file of ['~/.ssh/id_rsa', path.join(testHome, '.specrails', 'desktop.token'), path.join(testHome, '.specrails', 'desktop.sqlite')]) {
+      expect((await missions({ action: 'attach', ref: `mission:${id}`, options: { file } })).envelope.error, file).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('off limits to agents') })
+    }
+  })
+
   it('may rename a mission but never re-engine or re-pin it', async () => {
     const id = mission()
     asAgentOf(id)

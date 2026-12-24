@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "撤销已配对的设备 {{device}}；它必须重新配对。",
   "confirm.webhooks_url": "从现在起将应用的事件发送到 {{url}}。",
   "confirm.mobile_rotate": "轮换网关证书并撤销全部 {{devices}} 台已配对设备；每台都需要重新配对。",
+  "error.mobile_person": "只有本人可以配对手机，在 Specrails 的“设置 > 移动端”中完成：请告诉对方。",
+  "where.mobile": "“设置 > 移动端”",
   "confirm.mobile_pair_approve": "配对手机“{{device}}”：它将可使用此 Desktop 的任务和决定。仅当其屏幕显示校验数字 {{check}} 时。",
   "summary.mobile_tests_started": "正在运行应用的测试；用 mobile_tests_status 查看。",
   "summary.mobile_tests_status": "测试 {{state}}：{{total}} 个中 {{failed}} 个失败",

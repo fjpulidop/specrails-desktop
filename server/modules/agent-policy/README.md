@@ -15,7 +15,9 @@ credential-touching tool calls inside agent turns (Claude runs with
 | Execution-slot steering (agent-facing, any session whose project declares classes) | [domain/slots.ts](domain/slots.ts); the ledger the hook reads is written by [execution-slots](../execution-slots/README.md) |
 | The interactive run profile the hook reads | [domain/run-profile.ts](domain/run-profile.ts); `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
 | Git rules (shared with the app's push path) | [../../git-guardrails.ts](../../git-guardrails.ts) |
-| The app's own routes that no agent may ask (`/api/token`, `/api/cloud`), by the app's ports | [domain/private-api.ts](domain/private-api.ts) |
+| The app's own routes that no agent may ask (`/api/token`, `/api/cloud`, `/api/mobile`), by the app's ports | [domain/private-api.ts](domain/private-api.ts) |
+| What is off limits in a command, file or address an agent hands to Specrails, for every assistant | [adapters/commands.ts](adapters/commands.ts), `evaluateOffLimits` in [domain/rules.ts](domain/rules.ts) |
+| What a command that reads a whole folder gets to (`find`, `grep`, `rg`, `cp`, `tar`…), with the options of each program, and patterns of names | [domain/readings.ts](domain/readings.ts), [domain/globs.ts](domain/globs.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
 | Denial marker and its recognition | [domain/denial.ts](domain/denial.ts) |
 | Merging our hook into Claude settings (owned entries only) | [domain/settings.ts](domain/settings.ts) |
@@ -29,6 +31,17 @@ Worktree installation lives in [worktree-overlay.ts](../../worktree-overlay.ts)
 (`delivery/runtime/isolated-worktree.ts`). Composition: `server/index.ts`
 (script at startup, spool drain), `missions/runtime/agent-chat-manager.ts`
 (mission cwd before each Claude turn).
+
+## What an agent hands to Specrails
+
+The hook reads the agent's own shell and file tools. A command it gives to a Specrails
+tool runs in the server, where no hook is, so those tools ask here first:
+`refusedCommand` (a background process, a terminal, a proof), `refusedEntry` (what is
+left written: the project's checks and setup, a connected MCP server) and `refusedFile`
+(an attached file). Give them the folder where it will really run: its relative paths are
+read from there, and a Spec's checkout is inside `~/.specrails`. Only the `secret-access` part of the list applies, also
+after the person said yes: a yes may come from whoever has their phone. A new tool
+that takes a command, a path or an address from an agent has to ask too.
 
 ## Busy-wait steering
 

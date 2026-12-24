@@ -361,7 +361,7 @@ describe('desktop-router', () => {
     })
 
     it('stores canonical project path when realpath differs', async () => {
-      realpathSyncSpy.mockReturnValue('/private/tmp/test-wizard')
+      realpathSyncSpy.mockImplementation((file: string) => file === '/tmp/test-wizard' ? '/private/tmp/test-wizard' : file)
       const { app } = createApp()
       const res = await request(app).post('/api/projects').send({ path: '/tmp/test-wizard' })
       expect(res.status).toBe(201)

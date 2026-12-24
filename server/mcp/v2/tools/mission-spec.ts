@@ -1,5 +1,7 @@
+import path from 'path'
 import { z } from 'zod'
 import { McpApiError, apiCall, requireProject, type McpToolContext } from '../../tools/types'
+import { refusedCommand } from '../../../modules/agent-policy'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import { inLine } from '../core/cloud'
 import { withPlanNudge } from './plan-nudge'
@@ -134,7 +136,7 @@ export function commandWords(line: string): string[] {
 /** What only a shell gives a line: pipes, sequences, redirections, substitutions, variables. */
 const NEEDS_SHELL = /[|&;<>`]|\$[({A-Za-z_]/
 
-interface Checkout { id: string; name: string }
+interface Checkout { id: string; name: string; path?: string }
 /** The command of a proof, however the agent wrote it, as the executable and its arguments in one repository of the Spec. */
 export function proofCommand(given: unknown, input: Record<string, unknown>, repositories: readonly Checkout[]): { repositoryId: string; command: string; args: string[]; cwd?: string } | undefined {
   if (given === undefined || given === null || given === '') return undefined
@@ -247,6 +249,10 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         let state: { workspace?: { repositories?: Checkout[] } }
         try { state = await apiCall(ctx, 'GET', `${build}/state`) as typeof state } catch (error) { throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`) }
         command = proofCommand(given, input, state.workspace?.repositories ?? [])
+        // It is run by the app, where no hook reads it.
+        const folder = state.workspace?.repositories?.find(item => item.id === command?.repositoryId)?.path
+        const refused = command && refusedCommand([command.command, ...command.args], folder ? path.resolve(folder, command.cwd ?? '.') : null)
+        if (refused) throw new McpToolError('unauthorized', `Rejected: ${refused}`)
       }
       if (kind === 'test' && !command) badForm('prove', 'A test proof needs the command that runs it.', input)
       const body = await ask(ctx, 'POST', `${build}/proofs`, { criterionId: criterion, kind, ...(command ? { command } : {}), ...(artifact ? { artifact } : {}), ...(note ? { note } : {}) }, { timeoutMs: 120_000 })

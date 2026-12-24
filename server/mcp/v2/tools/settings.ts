@@ -9,6 +9,7 @@ import { shortHash } from '../core/canonical'
 import { CONFIRM_ABOVE_USD_KEY, CONFIRM_IN_CLIENT_KEY, readConfirmInClient, readConfirmThreshold } from '../core/confirm'
 import { CHOICES_IN_CLIENT_KEY, readChoicesInClient } from '../core/choices'
 import { CONCEPT_HINTS, DISCLOSURE_CONCEPTS } from '../../../modules/disclosure'
+import { checkFolders, refusedEntry } from '../../../modules/agent-policy'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
@@ -154,6 +155,12 @@ function projectSettingsSection(keys: Record<string, Check>, extra: Partial<Sect
 
 // ── Project checks (verification and setup commands) ────────────────────────
 
+/** A command that an agent of the app leaves written runs later as the person, where no hook reads it: what is off limits to it is not taken. */
+function notOffLimits(ctx: V2CallContext, entry: unknown, folders?: readonly string[]): void {
+  const refused = ctx.firstPartyAgent === true ? refusedEntry(entry, folders) : null
+  if (refused) throw new V2ToolError('unauthorized', refused)
+}
+
 interface ChecksRead { config: Values | null; info: Values }
 
 async function readChecks(io: IO): Promise<ChecksRead> {
@@ -165,6 +172,13 @@ async function readChecks(io: IO): Promise<ChecksRead> {
 
 /** Saves the lists that are given, and the other one stays as it is. What a phone writes waits to be accepted on this computer. */
 async function writeChecks(io: IO, values: Values): Promise<void> {
+  if (io.ctx.firstPartyAgent && io.project) {
+    const listed = (lists: Values): Values[] => ['setup', 'verification'].flatMap((list) => Array.isArray(lists[list]) ? (lists[list] as unknown[]).map(rec) : [])
+    // The ones that were there already are the person's.
+    const same = (check: Values): string => JSON.stringify([check.command, check.args ?? [], check.cwd ?? null, check.env ?? {}])
+    const before = new Set(listed(rec((await readChecks(io)).config)).map(same)), folders = checkFolders(io.project)
+    for (const check of listed(values)) if (!before.has(same(check))) notOffLimits(io.ctx, check, folders)
+  }
   await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values) })
 }
 const linesOf = (checks: unknown, from?: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }), from)
@@ -441,6 +455,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       const body = await get(ctx, '/external-mcp')
       const servers = { ...rec(rec(body.settings).servers) }
       for (const [id, entry] of Object.entries(rec(values.servers))) {
+        notOffLimits(ctx, rec(entry).transport)
         if (entry === null) delete servers[id]
         else servers[id] = { ...rec(servers[id]), ...rec(entry) }
       }

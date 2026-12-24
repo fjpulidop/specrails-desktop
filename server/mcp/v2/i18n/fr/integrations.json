@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "Révoque l'appareil appairé {{device}} ; il devra être appairé à nouveau.",
   "confirm.webhooks_url": "Envoie désormais les événements de l'application à {{url}}.",
   "confirm.mobile_rotate": "Renouvelle le certificat de la passerelle et révoque les {{devices}} appareils appairés ; chacun doit être appairé à nouveau.",
+  "error.mobile_person": "Seule la personne connecte un téléphone, dans Paramètres > Mobile de Specrails : dites-le-lui.",
+  "where.mobile": "Paramètres > Mobile",
   "confirm.mobile_pair_approve": "Associe le téléphone « {{device}} » : il aura les missions et décisions de ce Desktop. Seulement si son écran affiche le nombre de vérification {{check}}.",
   "summary.mobile_tests_started": "Exécution des tests de l'app ; lisez-les avec mobile_tests_status.",
   "summary.mobile_tests_status": "Tests {{state}} : {{failed}} en échec sur {{total}}",

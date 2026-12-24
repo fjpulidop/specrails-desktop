@@ -373,6 +373,24 @@ describe('specrails_specs trash, purge, attachments', () => {
     expect((await specs({ action: 'trash' })).envelope.data.items).toHaveLength(0)
   })
 
+  it('copies nothing that is off limits to agents out of its place for one of them', async () => {
+    const [id] = await seed(1)
+    const link = path.join(tmpDir, 'plain'), home = path.join(tmpDir, 'home')
+    fs.mkdirSync(path.join(home, '.ssh'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.ssh', 'id_rsa'), 'KEY')
+    fs.symlinkSync(path.join(home, '.ssh'), link)
+    vi.stubEnv('HOME', home)
+    Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
+    try {
+      for (const file of ['~/.ssh/id_rsa', '~/.specrails/../.ssh/id_rsa', path.join(link, 'id_rsa')]) {
+        expect((await specs({ action: 'attach', ref: ref(id), options: { file } })).envelope.error, file).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('off limits to agents') })
+      }
+      const file = path.join(tmpDir, 'own.txt')
+      fs.writeFileSync(file, 'Mine')
+      expect((await specs({ action: 'attach', ref: ref(id), options: { file } })).envelope.ok).toBe(true)
+    } finally { vi.unstubAllEnvs(); Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) }
+  })
+
   it('attaches a local file and detaches it with confirmation', async () => {
     const [id] = await seed(1)
     const file = path.join(tmpDir, 'notes.txt')

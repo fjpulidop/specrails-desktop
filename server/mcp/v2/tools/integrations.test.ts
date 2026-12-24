@@ -20,6 +20,7 @@ import { approxTokens } from '../core/size-guard'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { v2Catalog } from '../index'
 import { integrationsTool } from './integrations'
+import { connectFormClient } from './__fixtures__/form-client'
 import { WEBHOOK_EVENTS } from '../../../desktop-db'
 
 // The tool → loopback HTTP → a stub of the app routes (Jira, plugins, code,
@@ -376,39 +377,83 @@ describe('webhooks and mobile', () => {
     expect(revoke.envelope.error.preview.effect).toContain('«Phone» (last seen 2026-12-20T08:15Z)')
   })
 
-  it('pairs a phone with a short code: shows the code, then confirms the phone by its check number', async () => {
-    route('GET /api/mobile/status', { body: { enabled: true } })
-    route('GET /api/mobile/devices', { body: { devices: [] } })
-    route('POST /api/mobile/pair-code/start', { body: { status: 'waiting', code: 'K7M29QXA' } })
-    route('POST /api/mobile/pair-code/approve', { body: { status: 'paired' } })
-    route('POST /api/mobile/pair-code/cancel', { body: { status: 'denied' } })
-    // Showing a code changes nothing yet: no confirmation.
-    route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: 'K7M29QXA', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
-    const shown = await tool({ action: 'mobile', options: { op: 'pair' } })
-    expect(shown.envelope.ok).toBe(true)
-    expect(shown.envelope.data.pairing).toMatchObject({ status: 'waiting', code: 'K7M29QXA' })
-    expect(calls('POST /api/mobile/pair-code/start')).toHaveLength(1)
-    // Nobody to confirm yet.
-    expect((await tool({ action: 'mobile', options: { op: 'pair_approve' } })).envelope.error.code).toBe('conflict')
+  describe('connecting a phone', () => {
+    const asking = (name = 'iPhone', check = '4821') => route('GET /api/mobile/pair-code', { body: { status: 'confirm', code: null, expiresAt: null, device: { name, platform: 'ios', check } } })
+    const approved = () => calls('POST /api/mobile/pair-code/approve').length
+    beforeEach(() => {
+      route('GET /api/mobile/status', { body: { enabled: true } })
+      route('GET /api/mobile/devices', { body: { devices: [] } })
+      route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: 'K7M29QXA', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
+      route('POST /api/mobile/pair-code/start', { body: { status: 'waiting', code: 'K7M29QXA' } })
+      route('POST /api/mobile/pair-code/approve', { body: { status: 'paired' } })
+      route('POST /api/mobile/pair-code/cancel', { body: { status: 'denied' } })
+    })
 
-    // The phone typed it: confirming names the phone and the number its screen must show.
-    route('GET /api/mobile/pair-code', { body: { status: 'confirm', code: null, expiresAt: null, device: { name: 'iPhone de Javi', platform: 'ios', check: '4821' } } })
-    const status = await tool({ action: 'mobile' })
-    expect(status.envelope.data.pairing.device).toEqual({ name: 'iPhone de Javi', platform: 'ios', check: '4821' })
-    const approve = await tool({ action: 'mobile', options: { op: 'pair_approve' } })
-    expect(approve.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { class: 'risky' } })
-    expect(approve.envelope.error.preview.effect).toMatch(/iPhone de Javi.*check number 4821/)
-    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(0)
-    // Another phone meanwhile is another decision: the old confirmation no longer holds.
-    route('GET /api/mobile/pair-code', { body: { status: 'confirm', code: null, expiresAt: null, device: { name: 'Someone else', platform: 'web', check: '0007' } } })
-    const stale = await tool({ action: 'mobile', options: { op: 'pair_approve' }, confirm: approve.envelope.error.confirmToken })
-    expect(stale.envelope.ok).toBe(false)
-    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(0)
-    const again = await tool({ action: 'mobile', options: { op: 'pair_approve' } })
-    await tool({ action: 'mobile', options: { op: 'pair_approve' }, confirm: again.envelope.error.confirmToken })
-    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(1)
-    // Declining needs no confirmation.
-    expect((await tool({ action: 'mobile', options: { op: 'pair_cancel' } })).envelope.ok).toBe(true)
-    expect(calls('POST /api/mobile/pair-code/cancel')).toHaveLength(1)
+    it('shows a short code, then lets in the phone that typed it on the person\'s own yes to its name and number', async () => {
+      const form = await connectFormClient(h)
+      try {
+        const pair = async (args: Record<string, unknown>) => (await call(form.client, 'specrails_integrations', { action: 'mobile', ...args })).envelope
+        // Showing a code changes nothing yet: no confirmation.
+        expect((await pair({ options: { op: 'pair' } })).data.pairing).toMatchObject({ status: 'waiting', code: 'K7M29QXA' })
+        expect(calls('POST /api/mobile/pair-code/start')).toHaveLength(1)
+        // Nobody to confirm yet.
+        expect((await pair({ options: { op: 'pair_approve' } })).error.code).toBe('conflict')
+        asking()
+        expect((await pair({})).data.pairing.device).toEqual({ name: 'iPhone', platform: 'ios', check: '4821' })
+        form.replies = ['no']
+        expect((await pair({ options: { op: 'pair_approve' } })).error).toMatchObject({ code: 'unauthorized', reason: 'declined' })
+        expect(form.asked.at(-1)).toMatch(/iPhone.*check number 4821/)
+        expect(approved()).toBe(0)
+        form.replies = ['yes']
+        expect((await pair({ options: { op: 'pair_approve' } })).ok).toBe(true)
+        expect(approved()).toBe(1)
+        // Declining needs no confirmation.
+        expect((await pair({ options: { op: 'pair_cancel' } })).ok).toBe(true)
+        expect(calls('POST /api/mobile/pair-code/cancel')).toHaveLength(1)
+      } finally { await form.client.close() }
+    })
+
+    it('gives no token that would stand for that yes, and says where the person can do it', async () => {
+      asking()
+      for (const extra of [{}, { dryRun: true }, { confirm: 'x' }]) {
+        const { envelope } = await tool({ action: 'mobile', options: { op: 'pair_approve' }, ...extra })
+        expect(JSON.stringify(envelope)).not.toContain('confirmToken')
+        expect(JSON.stringify(envelope)).toContain('Settings > Mobile')
+      }
+      expect(approved()).toBe(0)
+    })
+
+    it('does not go on with the yes to one phone when another one asks meanwhile', async () => {
+      asking()
+      const form = await connectFormClient(h)
+      try {
+        form.replies = ['yes']; form.meanwhile = () => asking('Someone else', '0007')
+        const { envelope } = await call(form.client, 'specrails_integrations', { action: 'mobile', options: { op: 'pair_approve' } })
+        expect(envelope.error.code).toBe('stale')
+        expect(approved()).toBe(0)
+      } finally { await form.client.close() }
+    })
+
+    it('is never done by an agent of the app: whoever writes to it may be on a lost phone', async () => {
+      try {
+        for (const agentMode of ['live', 'alone'] as const) {
+          Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'conv-1', agentMode, requestProjectId: 'p1' })
+          asking()
+          for (const op of ['pair', 'pair_approve']) for (const extra of [{}, { dryRun: true }]) {
+            const { envelope } = await tool({ action: 'mobile', options: { op }, ...extra })
+            expect(envelope.error, `${agentMode} ${op}`).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Settings > Mobile') })
+          }
+          // Reading how it is, and turning down who asks, let nobody in; the code on the person's screen is not for the agent.
+          route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: 'K7M29QXA', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
+          const read = (await tool({ action: 'mobile' })).envelope
+          expect(read.data.pairing).toMatchObject({ status: 'waiting', code: null })
+          expect(JSON.stringify(read)).not.toContain('K7M29QXA')
+          expect((await tool({ action: 'mobile', options: { op: 'pair_cancel' } })).envelope.ok).toBe(true)
+        }
+        expect([calls('POST /api/mobile/pair-code/start').length, approved()]).toEqual([0, 0])
+      } finally {
+        Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, agentMode: undefined, requestProjectId: undefined })
+      }
+    })
   })
 })

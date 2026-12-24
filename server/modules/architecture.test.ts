@@ -83,7 +83,9 @@ const coreDependencies: Record<string, string[]> = {
   'audit/index.ts': ['./application', './domain', './ports'],
   // Agent policy: pure rules (git rules shared with the app's push path), shell reader, denial marker, settings merge.
   'agent-policy/domain/shell.ts': [],
-  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots', './private-api'],
+  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots', './private-api', './globs', './readings'],
+  'agent-policy/domain/globs.ts': [],
+  'agent-policy/domain/readings.ts': ['./globs'],
   'agent-policy/domain/private-api.ts': ['./shell'],
   // Execution-slot steering reads the host's ledger with the shared (pure) setting rules.
   'agent-policy/domain/slots.ts': ['./shell', '../../../shared/execution-slots'],
@@ -93,7 +95,7 @@ const coreDependencies: Record<string, string[]> = {
   'agent-policy/domain/settings.ts': [],
   'agent-policy/domain/run-profile.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
-  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
+  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/commands', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
   // Execution slots: pure declarations, environment and state rules on the shared setting; the store and Core are ports.
   'execution-slots/domain.ts': ['../../shared/execution-slots'],
   'execution-slots/ports.ts': ['./domain'],

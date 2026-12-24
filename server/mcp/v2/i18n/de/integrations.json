@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "Widerruft das gekoppelte Gerät {{device}}; es muss sich erneut koppeln.",
   "confirm.webhooks_url": "Sendet die Ereignisse der App ab jetzt an {{url}}.",
   "confirm.mobile_rotate": "Erneuert das Zertifikat des Gateways und widerruft alle {{devices}} gekoppelten Geräte; jedes muss neu gekoppelt werden.",
+  "error.mobile_person": "Ein Telefon koppelt nur die Person selbst, unter Einstellungen > Mobil in Specrails: Sag es ihr.",
+  "where.mobile": "Einstellungen > Mobil",
   "confirm.mobile_pair_approve": "Koppelt das Telefon „{{device}}“: Es erhält die Missionen und Entscheidungen dieses Desktops. Nur wenn sein Bildschirm die Prüfzahl {{check}} zeigt.",
   "summary.mobile_tests_started": "Die Tests der App laufen; lies sie mit mobile_tests_status.",
   "summary.mobile_tests_status": "Tests {{state}}: {{failed}} von {{total}} fehlgeschlagen",

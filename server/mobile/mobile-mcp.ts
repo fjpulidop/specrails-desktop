@@ -137,7 +137,9 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
   if (tool === 'specrails_settings') {
     if (typeof args.project !== 'string' || !args.project.trim()) return 'Name the project: a phone changes a project\'s settings, not the app\'s.'
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
-    const sections = Array.isArray(options.sections) ? options.sections : [args.section]
+    // A read may name several; a write changes `section`, whatever else is listed beside it.
+    const listed = action === 'get' && Array.isArray(options.sections) ? options.sections : null
+    const sections = [...listed ?? [], ...(listed && args.section === undefined ? [] : [args.section])]
     if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
       return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
     }

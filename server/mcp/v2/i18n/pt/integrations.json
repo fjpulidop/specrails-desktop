@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "Revoga o dispositivo emparelhado {{device}}; terá de voltar a emparelhar.",
   "confirm.webhooks_url": "Envia os eventos da aplicação para {{url}} a partir de agora.",
   "confirm.mobile_rotate": "Renova o certificado do gateway e revoga os {{devices}} dispositivos emparelhados; cada um tem de voltar a emparelhar.",
+  "error.mobile_person": "Só a pessoa liga um telefone, em Definições > Móvel do Specrails: diga-lhe isso.",
+  "where.mobile": "Definições > Móvel",
   "confirm.mobile_pair_approve": "Emparelha o telefone «{{device}}»: terá as missões e decisões deste Desktop. Só se o ecrã dele mostrar o número de verificação {{check}}.",
   "summary.mobile_tests_started": "A executar os testes da app; leia-os com mobile_tests_status.",
   "summary.mobile_tests_status": "Testes {{state}}: {{failed}} falharam de {{total}}",

@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "Revokes the paired device {{device}}; it must pair again.",
   "confirm.webhooks_url": "Sends the app's events to {{url}} from now on.",
   "confirm.mobile_rotate": "Rotates the gateway certificate and revokes all {{devices}} paired devices; each must pair again.",
+  "error.mobile_person": "Only the person connects a phone, in Settings > Mobile of Specrails: tell them so.",
+  "where.mobile": "Settings > Mobile",
   "confirm.mobile_pair_approve": "Pairs the phone “{{device}}”: it gets this Desktop's missions and decisions. Only if its screen shows the check number {{check}}.",
   "summary.mobile_tests_started": "Running the app's tests; read them with mobile_tests_status.",
   "summary.mobile_tests_status": "Tests {{state}}: {{failed}} failed of {{total}}",

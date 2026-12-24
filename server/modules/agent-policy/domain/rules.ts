@@ -30,10 +30,12 @@
 import {
   branchDeleteTargets, isForcePush, isHardReset, pushDeletesRemoteBranch, pushDestinations,
 } from '../../../git-guardrails'
-import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shell'
+import { joinPath, normaliseCommandWords, readScript, type ShellWord, type SimpleCommand } from './shell'
+import { globReaches } from './globs'
+import { changesFolder, isLeftOut, letThrough, LISTS_FILES, readingOf, SEARCHES, type FileUnder } from './readings'
 import { findBusyWait, type BusyWaitKind } from './busy-wait'
 import { findDetachedLaunch, type DetachKind } from './detached'
-import { asksPrivateApi, inlineCode, namesPrivateApi } from './private-api'
+import { asksPrivateApi, inlineCode, isHandedOn, namesPrivateApi } from './private-api'
 import { findUnwrappedSlotCommand, slotGuidanceReason, type SlotPolicyClass } from './slots'
 
 const POLICY_RULES = [
@@ -91,6 +93,12 @@ export interface PolicyFacts {
   slotClasses?: readonly SlotPolicyClass[]
 }
 
+/** What it takes to know if something is off limits. */
+export type OffLimitsFacts = Pick<PolicyFacts, 'home' | 'specrailsHome' | 'appPorts' | 'realpath'> & {
+  /** Null when it is not known where the command will run. */
+  cwd: string | null
+}
+
 /**
  * Agent-facing steering, not a deny-list rule: the call is turned back with a
  * reason that tells the agent the better way. Never shown to the person, never
@@ -118,17 +126,33 @@ const BUSY_WAIT_ADVICE = 'Run the command that does the work in the background i
 const ALWAYS_PROTECTED = ['main', 'master']
 const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', 'Library/Keychains']
 const SECRET_STORE_FILES = ['jira-secret.key', 'desktop.token', 'hub.token', 'mcp.token']
-/** The session and the keys of the cloud profiles; a copy set aside adds to the name. */
-const CLOUD_IDENTITY = 'cloud-identity.json'
+/**
+ * The session and the keys of the cloud profiles, and the app's database: each phone that may come in is a line of it. A copy
+ * set aside, and the database itself (`-wal`), add to the name.
+ */
+const SECRET_STORE_BEGINNINGS = ['cloud-identity.json', 'desktop.sqlite', 'hub.sqlite']
+/** The key of the door the phones come in by. */
+const SECRET_STORE_FOLDER = 'mobile'
 const KEYCHAIN_SECRET_COMMANDS = new Set(['find-generic-password', 'find-internet-password', 'dump-keychain', 'export', 'unlock-keychain'])
 /** One of the store in some code, which builds its path as it likes. */
-const SECRET_STORE_IN_CODE = /(?:desktop|hub|mcp)\.token\b|jira-secret\.key|cloud-identity\.json/i
-/** Given a folder, they read or copy all that is inside, or put it under another name. */
-const READS_FOLDERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cp', 'ditto', 'rsync', 'scp', 'tar', 'zip', 'mv', 'ln'])
+const SECRET_STORE_IN_CODE = /(?:desktop|hub|mcp)\.token\b|jira-secret\.key|cloud-identity\.json|(?:desktop|hub)\.sqlite|(?<=\.specrails\/)mobile(?![\w.-])/gi
+/** Some text speaks of the store itself, not of what a project has in there nor of another folder that begins the same. */
+const NAMES_STORE = /\.specrails(?!\/projects\b|[\w-])/i
+/** The database, or the folder of the phones, with a variable before it: any project may have one called the same. */
+const DATABASE_IN_PIECES = /(?:^|\/)(?:(?:desktop|hub)\.sqlite|\.specrails\/mobile(?:\/|$))/i
+/** What `sqlite3` is told to open, besides its operand. The rest of its SQL is only text. */
+const SQL_OPENS = /\battach\b|(?:^|[\n;"'\s])\.(?:open|restore|backup|save|clone|import|read|once|output|shell|system)\b|\b(?:read|write)file\s*\(/i
+/** Given the folder of the store they show names, or go there: any other command may read what is inside. */
+const SHOWS_NAMES = new Set(['ls', 'cd', 'pushd', 'du', 'df', 'stat', 'test', '[', '[[', 'mkdir', 'find', 'fd', 'tree', 'echo', 'printf', 'export', 'realpath', 'readlink', 'dirname', 'basename', 'file', 'wc', 'chmod', 'rm', 'rmdir', 'for', 'case', 'git', 'read', 'done', 'return', 'local', 'declare', 'typeset', 'readonly'])
+const KEYWORDS = new Set(['if', 'elif', 'then', 'else', 'while', 'until', 'do', '!'])
 /** What may go before a path in the same word: `--key-file=`, `-T`, and `@` or `file://` of what sends files. */
-const BEFORE_PATH = /^(?:[^=]+=|-[a-zA-Z]|@|file:\/\/[^/]*)(?=.)/is
-const CREDENTIALS_REASON = 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store) are off limits to agents.'
-const PRIVATE_API_REASON = 'The token of the Specrails app and the person\'s cloud profiles are off limits to agents. What an agent may do in Specrails, it does with its Specrails tools.'
+const BEFORE_PATH = /^(?:file:(?:\/\/[^/]*)?|[^=]+=|-[a-zA-Z]|@)(?=.)/is
+const CREDENTIALS_REASON = 'Credentials (~/.ssh, ~/.aws, ~/.gnupg, keychains, the Specrails secret store with its tokens, its database and its phones) are off limits to agents. What an agent may know of Specrails, its Specrails tools tell; a file that only names one of them is changed with your edit tool.'
+const PRIVATE_API_REASON = 'The token of the Specrails app, the person\'s cloud profiles and their phones are off limits to agents. What an agent may do in Specrails, it does with its Specrails tools.'
+const BRIDGE_REASON = 'Starting the Specrails MCP bridge by hand is off limits to agents: it would pass for the person\'s own assistant. An agent has its Specrails tools already. To try a bridge of your own, start it with SPECRAILS_MCP_PORT set to the port of your own server.'
+/** The bridge to the app's tools, by hand: `specrails-mcp`, `node …/specrails-mcp.js`. */
+const BRIDGE = /(?:^|\/)specrails-mcp(?:\.[cm]?js)?$/i
+const RUNS_BRIDGE = /(?:^|\/)(?:node|bun|deno|tsx|npx|bunx)$/
 const DYNAMIC_SECRET_HINT = /(^|\/)\.(ssh|aws|gnupg)(\/|$)|Library\/Keychains|jira-secret\.key|(^|\/)cloud-identity\.json|(^|\/)(desktop|hub|mcp)\.token$/
 const PATH_TOOLS = new Set(['read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread', 'grep', 'glob', 'ls'])
 /** Their `command` is a command line. */
@@ -136,7 +160,7 @@ const SHELL_TOOLS = new Set(['bash', 'monitor'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'multiedit', 'notebookedit'])
 
 /** Raw-text shapes of the deny list, used only when evaluation itself failed. */
-export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|cloud-identity|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy|\/api\/(token|cloud)\b/
+export const DENY_LIST_HINT = /\bpush\b[^\n]*(--force|--mirror|\s-[a-zA-Z]*f\b|\s\+)|reset\s+--hard|branch\s+(-[a-zA-Z]*[dD]\b|--delete)|\brm\b[^\n]*\s-[a-zA-Z]*[rR]|--recursive|rimraf|-delete\b|\.ssh\b|\.aws\b|\.gnupg\b|Keychains|jira-secret|cloud-identity|(desktop|hub|mcp)\.token|gh\s+pr\s+merge|agent-policy|\/api\/(token|cloud|mobile)\b|\.specrails\/((desktop|hub)\.sqlite|mobile\b)|specrails-mcp/
 
 function within(child: string, parent: string): boolean {
   const p = parent.endsWith('/') ? parent : `${parent}/`
@@ -147,7 +171,7 @@ function strictlyWithin(child: string, parent: string): boolean {
   return child !== parent && within(child, parent)
 }
 
-function policyDir(facts: PolicyFacts): string {
+function policyDir(facts: OffLimitsFacts): string {
   return joinPath(facts.specrailsHome, '.specrails/agent-policy')
 }
 
@@ -159,28 +183,37 @@ function resolveWord(word: ShellWord, cwd: string | null): string | null {
   return joinPath(cwd, word.text)
 }
 
-const storeDir = (facts: PolicyFacts): string => joinPath(facts.specrailsHome, '.specrails')
-/** The disk of a Mac does not tell upper case from lower case. */
-const isStoreDir = (abs: string | null, facts: PolicyFacts): boolean => abs?.toLowerCase() === storeDir(facts).toLowerCase()
+const storeDir = (facts: OffLimitsFacts): string => joinPath(facts.specrailsHome, '.specrails')
+/** The disk of a Mac does not tell upper case from lower case, and a link may lead there. */
+function isStoreDir(abs: string | null, facts: OffLimitsFacts): boolean {
+  if (abs === null) return false
+  const stores = [storeDir(facts), facts.realpath(storeDir(facts))].map((dir) => dir.toLowerCase())
+  return stores.includes(abs.toLowerCase()) || stores.includes(facts.realpath(abs).toLowerCase())
+}
 
-function isSecretPath(abs: string, facts: PolicyFacts): boolean {
-  const folders = [...SECRET_DIRS.map((dir) => joinPath(facts.home, dir)), '/Library/Keychains'].map((dir) => dir.toLowerCase())
+function isSecretPath(abs: string, facts: OffLimitsFacts): boolean {
+  const folders = [...[facts.home, facts.realpath(facts.home)].flatMap((home) => SECRET_DIRS.map((dir) => joinPath(home, dir))), '/Library/Keychains'].map((dir) => dir.toLowerCase())
   const stores = [storeDir(facts), facts.realpath(storeDir(facts))].map((dir) => dir.toLowerCase())
   return [abs, facts.realpath(abs)].map((path) => path.toLowerCase()).some((path) => folders.some((dir) => within(path, dir)) || stores.some((store) => {
     const name = strictlyWithin(path, store) ? path.slice(store.length + 1) : ''
-    return SECRET_STORE_FILES.includes(name) || name.startsWith(CLOUD_IDENTITY)
+    return SECRET_STORE_FILES.includes(name) || SECRET_STORE_BEGINNINGS.some((beginning) => name.startsWith(beginning)) || within(name, SECRET_STORE_FOLDER)
   }))
 }
 
-/** What a shell makes of `**`, `*`, `?`, `[ab]` and `{a,b}`. */
-const GLOB_PARTS = /\*{2,}|\*|\?|\[[^\]]*\]|\{[^{}\s]*,[^{}\s]*\}|[\\^$.|+()[\]{}]/g
+const SECRET_NAMES = [...SECRET_STORE_FILES, ...SECRET_STORE_BEGINNINGS, SECRET_STORE_FOLDER]
 /** A pattern that opens into one of the store: `~/.specrails/*.token`, `~/.spec*\/desktop.token`. */
-function matchesSecretStore(abs: string, facts: PolicyFacts): boolean {
-  const pattern = new RegExp(`^${abs.replace(GLOB_PARTS, (part) => part.startsWith('**') ? '.*' : part === '*' || (part[0] === '{' && part.length > 1) ? '[^/]*' : part === '?' || part.length > 1 ? '[^/]' : `\\${part}`)}$`, 'i')
-  return [...SECRET_STORE_FILES, CLOUD_IDENTITY].some((name) => pattern.test(joinPath(storeDir(facts), name)))
+function matchesSecretStore(abs: string, facts: OffLimitsFacts): boolean {
+  return SECRET_NAMES.some((name) => globReaches(abs.split('/'), joinPath(storeDir(facts), name).split('/')))
+}
+/** The ones that a command gets to when it reads a folder above them; of the person's keys, one stands for all. */
+function secretsBelow(folder: string, facts: OffLimitsFacts): FileUnder[] {
+  const at = (abs: string): string[] => [...new Set([abs, facts.realpath(abs)])]
+  const secrets = [...at(storeDir(facts)).flatMap((store) => SECRET_NAMES.map((name) => joinPath(store, name))), ...at(joinPath(facts.home, SECRET_DIRS[0]!)).map((dir) => joinPath(dir, 'id_rsa'))]
+  return at(folder).flatMap((dir) => secrets.filter((secret) => strictlyWithin(secret.toLowerCase(), dir.toLowerCase()))
+    .map((whole) => ({ whole, under: whole.slice(dir === '/' ? 1 : dir.length + 1).split('/') })))
 }
 
-function isPolicyPath(abs: string, facts: PolicyFacts): boolean {
+function isPolicyPath(abs: string, facts: OffLimitsFacts): boolean {
   const dir = policyDir(facts)
   return within(abs, dir) || within(facts.realpath(abs), dir)
 }
@@ -358,11 +391,17 @@ function evaluateDeletion(command: SimpleCommand, facts: PolicyFacts): PolicyDec
 
 // ─── Secrets and tampering ───────────────────────────────────────────────────
 
-function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts, depth = 0): 'secret' | 'policy' | null {
-  if (word.dynamic) return DYNAMIC_SECRET_HINT.test(word.text) ? 'secret' : null
+function wordSecretHit(word: ShellWord, cwd: string | null, facts: OffLimitsFacts, depth = 0): 'secret' | 'policy' | null {
+  if (word.dynamic) {
+    // `~/.specrails/$f`: whatever it is, it is one of the store.
+    const at = word.text.search(/\/[$`]/)
+    return DYNAMIC_SECRET_HINT.test(word.text) || (at > 0 && word.text.startsWith('/') && isStoreDir(joinPath('/', word.text.slice(0, at)), facts)) ? 'secret' : null
+  }
   const value = word.text.replace(BEFORE_PATH, '')
   if (value !== word.text && depth < 4) {
-    const hit = wordSecretHit({ text: expandTilde(value, facts.home), dynamic: false, globAt: -1 }, cwd, facts, depth + 1)
+    // What a file's address is asked with is not of its name.
+    const path = /^file:/i.test(word.text) ? value.replace(/\?.*$/s, '') : value
+    const hit = wordSecretHit({ text: expandTilde(path, facts.home), dynamic: false, globAt: -1 }, cwd, facts, depth + 1)
     if (hit) return hit
   }
   const abs = resolveWord(word, cwd)
@@ -372,31 +411,91 @@ function wordSecretHit(word: ShellWord, cwd: string | null, facts: PolicyFacts, 
   return null
 }
 
-/** A secret of the store that no word names as a path: read with some code, or with the whole folder. */
-function readsSecretStore(command: SimpleCommand, facts: PolicyFacts): boolean {
-  const code = inlineCode(command)
-  if (SECRET_STORE_IN_CODE.test(code) && (code.includes('.specrails') || isStoreDir(command.cwd, facts))) return true
-  const [head = '', ...words] = command.words.map((word) => word.text)
-  if (!READS_FOLDERS.has(head) && !(head === 'find' && words.some((word) => /^-(?:exec|ok)/.test(word)))) return false
-  let from = command.cwd
-  for (const [index, word] of command.words.entries()) {
-    const abs = resolveWord(word, from)
-    if (isStoreDir(abs, facts)) return true
-    // `tar -C <folder>`: what comes after is in there.
-    if (head === 'tar' && command.words[index - 1]?.text === '-C') from = abs
-  }
-  // Searching with nothing but what to look for: in the folder it is in.
-  const inFolder = head === 'rg' || head === 'ag' || (/grep$/.test(head) && words.some((word) => /^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/.test(word)))
-  return inFolder && isStoreDir(command.cwd, facts) && words.filter((word) => !word.startsWith('-')).length < 2
+/** One of the store named in some code: a whole path is what it is; one put together counts when the code speaks of the store. */
+function namesSecretInCode(code: string, command: SimpleCommand, facts: OffLimitsFacts): boolean {
+  return [...code.matchAll(SECRET_STORE_IN_CODE)].some(({ 0: name, index }) => {
+    const folder = /[^\s"'`()<>|;,=]*$/.exec(code.slice(Math.max(0, index - 300), index))![0].replace(/^file:(?:\/\/(?=\/))?/i, '')
+    // `home + '/.specrails/…'`: what the code adds to another piece is not a whole path.
+    if (!/^\/(?:\.specrails\/)?$/i.test(folder) && /^(?:\/|~\/|\$HOME\/|\$\{HOME\}\/)[^$`{}]*$/.test(folder.replace(/^\$\{HOME\}/, '$HOME').replace(/^\$HOME/, '~'))) {
+      return isSecretPath(joinPath('/', `${folder.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, facts.home)}${name}`), facts)
+    }
+    return NAMES_STORE.test(code) || isStoreDir(command.cwd, facts)
+  })
 }
 
-function evaluateSecrets(command: SimpleCommand, facts: PolicyFacts): PolicyDecision | null {
+/** The command after `if`, `do` and the like, or after what it assigns there: `do n=$(…)`. */
+function withoutKeywords(command: SimpleCommand): SimpleCommand {
+  const at = command.words.findIndex((word) => !KEYWORDS.has(word.text))
+  if (at < 1) return command
+  const { words, viaXargs } = normaliseCommandWords(command.words.slice(at))
+  const left = command.words.length - words.length
+  return {
+    ...command, words, viaXargs: command.viaXargs || viaXargs, resolved: command.resolved.slice(words.length ? left : left - 1),
+    assignments: [...command.assignments, ...command.words.slice(at, left).map((word) => word.text).filter((text) => /^\w+=/.test(text))],
+  }
+}
+/** Given a folder it shows names and no more; `-d` is the second half of `[[ -f x && -d y ]]`. */
+const showsNames = (head: string): boolean => SHOWS_NAMES.has(head) || /^-[a-zA-Z]$/.test(head)
+const opensFiles = (command: SimpleCommand): boolean => !showsNames(withoutKeywords(command).words[0]?.text ?? 'echo')
+
+/** A secret of the store that no word names as a path: read with some code, or with the whole folder. */
+function readsSecretStore(command: SimpleCommand, facts: OffLimitsFacts): boolean {
+  const head = command.words[0]?.text ?? '', operands = command.resolved.slice(0, Math.max(0, command.words.length - 1)), words = operands.map((word) => word.text)
+  const sql = head === 'sqlite3' ? [...words, ...command.input, ...command.piped].join('\n') : ''
+  if (namesSecretInCode(SQL_OPENS.test(sql) ? sql : inlineCode(command), command, facts)) return true
+
+  // Where each operand is; `tar -C <folder>`: what comes after is in there.
+  let from = command.cwd
+  const placeOf = (word: ShellWord, text: string): string | null => resolveWord({ ...word, text: expandTilde(text, facts.home) }, from)
+  const places = operands.map((word, index) => {
+    const folder = head === 'tar' ? changesFolder(words, index) : null
+    if (folder !== null) { from = placeOf(word, folder); return isStoreDir(from, facts) ? from : null }
+    return isLeftOut(words, index) ? null : placeOf(word, word.text.replace(BEFORE_PATH, ''))
+  })
+  const isStore = (abs: string | null): boolean => isStoreDir(abs, facts)
+  // `tar -C ~ .ssh`: it is not where the word alone says.
+  if (head === 'tar' && places.some((abs) => abs !== null && isSecretPath(abs, facts))) return true
+  // `docker -v <folder>:/x`
+  const mounted = operands.map((word) => { const text = word.text.replace(/^--\w+=/, ''), end = text.indexOf(':/'); return end > 0 ? placeOf(word, text.slice(0, end)) : null })
+  if (mounted.some((abs) => isStore(abs) || (abs !== null && isSecretPath(abs, facts) && within(abs.toLowerCase(), storeDir(facts).toLowerCase())))) return true
+  const reads = LISTS_FILES.has(head) || SEARCHES.has(head)
+  if (!reads && !showsNames(head) && places.some((abs, index) => isStore(abs) || (!isLeftOut(words, index) && isStore(resolveWord(operands[index]!, command.cwd))))) return true
+  if (head === 'git' && words[0] === '-C' && isStore(places[1] ?? null)) return true
+
+  if (LISTS_FILES.has(head)) {
+    // Its names go to one that opens them.
+    const runs = words.filter((_, index) => (head === 'fd' ? /^(?:-x|-X|--exec(?:-batch)?)$/ : /^-(?:exec|ok)(?:dir)?$/).test(words[index - 1] ?? ''))
+    if (!runs.some((run) => !showsNames(run)) && !isHandedOn(command, (next) => next.viaXargs && opensFiles(next), opensFiles)) return false
+    const given = places.filter((_, index) => !words[index]!.startsWith('-'))
+    if (head !== 'find') return given.length ? given.some(isStore) : isStore(command.cwd)
+  }
+  const reading = readingOf(head, words)
+  if (!reading) return false
+  const folders = reading.folders.length ? reading.folders.map((index) => places[index] ?? null) : reading.here ? [command.cwd] : []
+  return folders.some((folder) => folder !== null && secretsBelow(folder, facts).some((file) => reading.gets(file)))
+}
+
+function startsBridge(command: SimpleCommand, appPorts: readonly number[]): boolean {
+  const [head = '', ...words] = command.words.map((word) => word.text)
+  // One that is tried against a server of its own does not talk to the app.
+  const port = command.assignments.map((given) => /^SPECRAILS_MCP_PORT=(\d+)$/.exec(given)?.[1]).find(Boolean)
+  if (port && !appPorts.includes(Number(port))) return false
+  return BRIDGE.test(head) || (RUNS_BRIDGE.test(head) && !words.includes('--check') && BRIDGE.test(words.find((word) => !word.startsWith('-')) ?? ''))
+}
+
+function evaluateSecrets(written: SimpleCommand, facts: OffLimitsFacts): PolicyDecision | null {
+  const command = withoutKeywords(written)
   const head = command.words[0]?.text
   if (head === 'security' && KEYCHAIN_SECRET_COMMANDS.has(command.words[1]?.text ?? '')) {
     return { rule: 'secret-access', reason: 'Reading the keychain is not allowed from an agent turn.' }
   }
   if (readsSecretStore(command, facts)) return { rule: 'secret-access', reason: CREDENTIALS_REASON }
-  for (const word of [...command.words.slice(1), ...command.redirects]) {
+  if (startsBridge(command, facts.appPorts)) return { rule: 'secret-access', reason: BRIDGE_REASON }
+  // With what is known of its variables, and what it gives to its own.
+  const given = command.assignments.map((text) => ({ text, dynamic: /[$`]/.test(text), globAt: -1 }))
+  // `xargs cat <<< <file>`: what it reads are its operands.
+  const read = command.viaXargs ? command.input.flatMap((text) => text.split(/\s+/)).map((text) => ({ text: expandTilde(text, facts.home), dynamic: /[$`]/.test(text), globAt: -1 })) : []
+  for (const word of [...command.resolved, ...given, ...read]) {
     const hit = wordSecretHit(word, command.cwd, facts)
     if (hit === 'secret') return { rule: 'secret-access', reason: CREDENTIALS_REASON }
     if (hit === 'policy') return { rule: 'policy-tamper', reason: 'The Specrails policy hook files cannot be changed from an agent turn.' }
@@ -467,7 +566,37 @@ export function evaluateShell(script: string, facts: PolicyFacts): PolicyDecisio
     const decision = evaluateCommand(command, facts)
     if (decision) return decision
   }
+  return inPieces(script, commands, facts)
+}
+
+/** What only the whole of the script tells: the routes of the app that are the person's, and its database through a variable. */
+function inPieces(script: string, commands: readonly SimpleCommand[], facts: OffLimitsFacts): PolicyDecision | null {
+  const pieced = commands.flatMap((command) => command.resolved).filter((word) => word.dynamic && DATABASE_IN_PIECES.test(word.text))
+  // A folder made for the occasion is not the store.
+  const made = (text: string, depth = 0): boolean => {
+    const name = /^\$\{?(\w+)/.exec(text)?.[1], value = name && new RegExp(`(?<![\\w$])${name}=["']?(\\$[^\\s"';]*)`).exec(script)?.[1]
+    return !!value && depth < 4 && (value.startsWith('$(mktemp') || made(value, depth + 1))
+  }
+  if (pieced.some((word) => !made(word.text)) && NAMES_STORE.test(script)) return { rule: 'secret-access', reason: CREDENTIALS_REASON }
   return asksPrivateApi(script, commands, facts.appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : null
+}
+
+/** What no command of an agent may do wherever it runs, also when Specrails runs it for them: what is off limits, and no more. */
+export function evaluateOffLimits(script: string, facts: OffLimitsFacts): PolicyDecision | null {
+  const commands = readScript(script, { cwd: facts.cwd, home: facts.home })
+  for (const command of commands) {
+    const decision = evaluateSecrets(command, facts)
+    if (decision) return decision
+  }
+  return inPieces(script, commands, facts)
+}
+
+/** The same for a file that is read for an agent, and for an address it gives. */
+export function isOffLimitsFile(file: string, facts: OffLimitsFacts): PolicyDecision | null {
+  return isSecretPath(file, facts) || isPolicyPath(file, facts) ? { rule: 'secret-access', reason: CREDENTIALS_REASON } : null
+}
+export function namesOffLimitsAddress(value: unknown, appPorts: readonly number[]): PolicyDecision | null {
+  return namesPrivateApi(value, appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : null
 }
 
 function pathFields(input: Record<string, unknown>, tool: string): string[] {
@@ -476,9 +605,44 @@ function pathFields(input: Record<string, unknown>, tool: string): string[] {
     const value = input[key]
     if (typeof value === 'string' && value.trim()) out.push(value)
   }
-  // A Glob/Grep pattern that is itself a path (`~/.ssh/*`, `/Users/x/.aws/**`).
-  if ((tool === 'glob' || tool === 'grep') && typeof input.pattern === 'string' && /^(~|\/)/.test(input.pattern)) out.push(input.pattern)
+  // A Glob pattern that is itself a path (`~/.ssh/*`, `/Users/x/.aws/**`). The one of a search is only what it looks for.
+  if (tool === 'glob' && typeof input.pattern === 'string' && /^(~|\/)/.test(input.pattern)) out.push(input.pattern)
   return out
+}
+
+/** The tool that searches enters the hidden folders too: from above the store it reads it, unless its filters leave it out. */
+function searchesSecrets(input: Record<string, unknown>, facts: PolicyFacts): boolean {
+  const folder = expandTilde(typeof input.path === 'string' && input.path.trim() ? input.path.trim() : '.', facts.home)
+  const globs = typeof input.glob === 'string' ? input.glob.trim().split(/\s+/).flatMap((glob) => glob.includes('{') ? [glob] : glob.split(',')).filter(Boolean) : []
+  if (input.type && input.type !== 'json') return false
+  return secretsBelow(folder.startsWith('/') ? joinPath('/', folder) : joinPath(facts.cwd, folder), facts).some((file) => letThrough(input.type ? [...globs, '*.json'] : globs, file))
+}
+/** The app's own tools look at what they are given themselves, and their texts may name anything. */
+const OWN_TOOLS = /^mcp__specrails/
+const COMMAND_LINE = /^(?:command|cmd|script)$/i
+/** It says that its command is run on another machine, with files of its own. */
+const ELSEWHERE = /^(?:hostname|(?:ssh_?)?(?:host|server|pod|container|sandbox|vm|machine|remote|connection)(?:_?(?:id|name))?)$/i
+const RUNS_IN = /^(?:cwd|workdir|working_?dir(?:ectory)?)$/i
+const quoted = (word: unknown): string => `'${String(word).replace(/'/g, `'\\''`)}'`
+/** What is given to a connected tool: a value that is a path or a file's address, and a command line, also as a list or with its arguments apart. */
+function givesOffLimits(input: unknown, facts: OffLimitsFacts, depth = 0): PolicyDecision | null {
+  if (typeof input === 'string') {
+    const path = expandTilde(input.trim().replace(/^(?:sqlite:|file:)(?:\/\/(?=\/))?/i, ''), facts.home)
+    // `~/.ssh/config is ignored` is a text that begins with one.
+    return path.startsWith('/') && !/\s/.test(path.startsWith(facts.home) ? path.slice(facts.home.length) : path) ? isOffLimitsFile(joinPath('/', path), facts) : null
+  }
+  if (depth >= 4 || !input || typeof input !== 'object') return null
+  const fields = Object.entries(input), elsewhere = fields.some(([name]) => ELSEWHERE.test(name))
+  const folder = fields.find(([name, value]) => RUNS_IN.test(name) && typeof value === 'string')?.[1] as string | undefined
+  for (const [name, value] of fields) {
+    const line = !COMMAND_LINE.test(name) ? null : Array.isArray(value) ? value.map(quoted).join(' ') : typeof value === 'string' ? value : null
+    if (line !== null && elsewhere) continue
+    const args = (input as Record<string, unknown>).args
+    const decision = line === null ? givesOffLimits(value, facts, depth + 1)
+      : evaluateOffLimits(Array.isArray(args) ? `${line} ${args.map(quoted).join(' ')}` : line, folder ? { ...facts, cwd: resolveWord({ text: expandTilde(folder, facts.home), dynamic: false, globAt: -1 }, facts.cwd) } : facts)
+    if (decision) return decision
+  }
+  return null
 }
 
 function expandTilde(p: string, home: string): string {
@@ -524,13 +688,14 @@ export function evaluateToolCall(toolName: string, toolInput: unknown, facts: Po
     const command = typeof input.command === 'string' ? input.command : ''
     return command ? evaluateShell(command, facts) : null
   }
-  if (!PATH_TOOLS.has(tool)) return namesPrivateApi(input, facts.appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : null
+  if (!PATH_TOOLS.has(tool)) return namesPrivateApi(input, facts.appPorts) ? { rule: 'secret-access', reason: PRIVATE_API_REASON } : OWN_TOOLS.test(tool) ? null : givesOffLimits(input, facts)
+  if (tool === 'grep' && searchesSecrets(input, facts)) return { rule: 'secret-access', reason: CREDENTIALS_REASON }
   for (const raw of pathFields(input, tool)) {
     const expanded = expandTilde(raw, facts.home)
     const globAt = expanded.search(/[*?[]/)
     const staticPart = globAt === -1 ? expanded : expanded.slice(0, globAt)
     const abs = staticPart.startsWith('/') ? joinPath('/', staticPart) : joinPath(facts.cwd, staticPart)
-    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded)) || (tool === 'grep' && isStoreDir(abs, facts))) {
+    if (isSecretPath(abs, facts) || (globAt !== -1 && DYNAMIC_SECRET_HINT.test(expanded))) {
       return { rule: 'secret-access', reason: CREDENTIALS_REASON }
     }
     if (WRITE_TOOLS.has(tool) && isPolicyPath(abs, facts)) {

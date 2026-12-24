@@ -58,7 +58,10 @@ Another program of the same person on the same computer is no boundary: it can r
 - What a removed computer or phone had downloaded stays with it.
 - Removing a phone from the account does not end its direct pairings, one in each computer it was paired with. The app says so, offers to
   end the ones of the computer where it is removed, and sends to Settings ▸ Mobile of the others, which
-  lists them also while mobile access is off: turning it off ends no pairing.
+  lists them also while mobile access is off: turning it off ends no pairing. No agent of the app shows a pairing code, lets a
+  phone in or touches the list of them: that is done in Settings ▸ Mobile, or by the person's own MCP client with their yes in
+  its dialog. It is a guard rail ([agent policy](agent-policy-and-continuity.md)), not a wall: whoever has a phone that is still paired can
+  have code written and run here. Removing the phone is what ends it, and the list then says whether there is one too many.
 - The server can hide something new, or keep it for later. It shows as a computer that has not been in step for a while.
 - It sees how much is written, when, by whom, and which computer orders which.
 - With a phone let in, whoever serves its web app is trusted as well, and a script that once ran in that page is a stolen

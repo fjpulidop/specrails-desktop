@@ -163,6 +163,7 @@ Rules:
 | `specs(bulk_update {trash: true})` over 20 specs | write, risky | Restorable, but many specs at once |
 | `specs(purge)`, `specs(detach)` | destructive, irreversible | Permanent |
 | `integrations(mobile enable)` | write, risky | Opens a LAN listener; `disable` undoes it. `revoke` is destructive, irreversible (the device must pair again) |
+| `integrations(mobile pair_approve)` | write, risky | Lets a phone in: only the person's own yes, in a dialog of the client (`ownYes`: no token). `pair` and `pair_approve` are refused to an agent of the app |
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |

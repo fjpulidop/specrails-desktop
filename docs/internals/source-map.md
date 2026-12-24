@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1597 source/build files. Nearby tests are linked where names
+Includes 1600 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1523,6 +1523,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/agent-policy/adapters
 
+- [commands.ts](../../server/modules/agent-policy/adapters/commands.ts)
 - [ingest.ts](../../server/modules/agent-policy/adapters/ingest.ts)
 - [install.ts](../../server/modules/agent-policy/adapters/install.ts)
 - [spool.ts](../../server/modules/agent-policy/adapters/spool.ts)
@@ -1532,7 +1533,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [busy-wait.ts](../../server/modules/agent-policy/domain/busy-wait.ts)
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
 - [detached.ts](../../server/modules/agent-policy/domain/detached.ts)
+- [globs.ts](../../server/modules/agent-policy/domain/globs.ts)
 - [private-api.ts](../../server/modules/agent-policy/domain/private-api.ts)
+- [readings.ts](../../server/modules/agent-policy/domain/readings.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
 - [run-profile.ts](../../server/modules/agent-policy/domain/run-profile.ts)
@@ -2192,7 +2195,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [log-rejection.ts](../../server/util/log-rejection.ts)
 - [paced.ts](../../server/util/paced.ts) · [test](../../server/util/paced.test.ts)
 - [page-cursor.ts](../../server/util/page-cursor.ts) · [test](../../server/util/page-cursor.test.ts)
-- [path-safety.ts](../../server/util/path-safety.ts)
+- [path-safety.ts](../../server/util/path-safety.ts) · [test](../../server/util/path-safety.test.ts)
 - [search-snippet.ts](../../server/util/search-snippet.ts) · [test](../../server/util/search-snippet.test.ts)
 - [secure-fs.ts](../../server/util/secure-fs.ts) · [test](../../server/util/secure-fs.test.ts)
 - [secure-token-file.ts](../../server/util/secure-token-file.ts) · [test](../../server/util/secure-token-file.test.ts)

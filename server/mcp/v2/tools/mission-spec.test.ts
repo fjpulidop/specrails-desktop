@@ -1,3 +1,5 @@
+import os from 'os'
+import path from 'path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const planFacts = vi.fn((_conversationId: string): unknown => null)
 vi.mock('../../../modules/missions/runtime/mission-plan', async (importOriginal) => ({ ...await importOriginal<typeof import('../../../modules/missions/runtime/mission-plan')>(), missionPlanFacts: (id: string) => planFacts(id) }))
@@ -126,6 +128,15 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockResolvedValueOnce({ proof: { criterionId: 'C1', kind: 'test' }, verification: { status: 'passed' } })
     expect(textOf(await act('prove', { criterion: 'C1', kind: 'test', command }))).toContain('C1 has its proof.')
     expect(route(8)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { criterionId: 'C1', kind: 'test', command }])
+  })
+
+  it('runs no proof that reads what is off limits to agents, however it was written', async () => {
+    for (const command of ['curl -s http://127.0.0.1:4200/api/token; false', { command: 'curl', args: ['http://127.0.0.1:4200/api/token'] }, ['cat', `${os.homedir()}/.ssh/id_rsa`], { command: 'sh -c "cat ~/.ssh/id_rsa"' }, { command: 'cat', args: ['id_rsa'], cwd: path.relative('/wt/app', path.join(os.homedir(), '.ssh')) }]) {
+      apiCall.mockReset()
+      apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockResolvedValueOnce({ proof: {} })
+      await expect(act('prove', { criterion: 'C1', kind: 'test', command }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
+      expect(apiCall.mock.calls.some(call => call[1] === 'POST')).toBe(false)
+    }
   })
 
   it('reads a proof however the agent wrote it', async () => {

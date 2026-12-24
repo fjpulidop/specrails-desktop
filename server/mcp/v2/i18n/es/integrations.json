@@ -62,6 +62,8 @@
   "confirm.mobile_revoke": "Revoca el dispositivo emparejado {{device}}; tendrá que emparejarse de nuevo.",
   "confirm.webhooks_url": "A partir de ahora envía los eventos de la app a {{url}}.",
   "confirm.mobile_rotate": "Renueva el certificado de la pasarela y revoca los {{devices}} dispositivos emparejados; cada uno debe emparejarse de nuevo.",
+  "error.mobile_person": "Solo la persona conecta un teléfono, en Ajustes > Móvil de Specrails: díselo.",
+  "where.mobile": "Ajustes > Móvil",
   "confirm.mobile_pair_approve": "Empareja el teléfono «{{device}}»: tendrá las misiones y decisiones de este Desktop. Solo si su pantalla muestra el número de comprobación {{check}}.",
   "summary.mobile_tests_started": "Ejecutando los tests de la app; léelos con mobile_tests_status.",
   "summary.mobile_tests_status": "Tests {{state}}: {{failed}} fallidos de {{total}}",

@@ -58,7 +58,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Mobile companion on/off | Mobile | `settings(set, mobile, {enabled})` → `integrations(mobile, op enable/disable)` (enable: risky) | rw |
 | Revoke a paired device | Mobile | `settings(set, mobile, {revokeDevice})` → `integrations(mobile, op revoke)` (irreversible) | rw |
 | Rotate the gateway certificate | Mobile | `settings(set, mobile, {rotateCert: true})` → `integrations(mobile, op rotate)` (irreversible: every device pairs again) | **added** |
-| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. The QR pairing stays GUI-only: it scans a QR code between the two devices |
+| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. `pair_approve` needs the person's own yes in a dialog of the client; an agent of the app can do neither `pair` nor `pair_approve`. The QR pairing stays GUI-only: it scans a QR code between the two devices |
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Daily spend limit (shown here) | Advanced ▸ Spend alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
 | Keep the machine awake (`runs` / `always` / `off`; `runs`: while agents work) | — (no GUI control yet; the status-bar toggle is a separate native assertion) | `settings(set, app, {keepAwake})`; live state in `settings(get, app).power` | **added** |

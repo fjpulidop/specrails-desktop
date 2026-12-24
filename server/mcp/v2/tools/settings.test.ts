@@ -408,6 +408,29 @@ describe('specrails_settings set', () => {
     expect(state.runtime.verification).toHaveLength(1)
   })
 
+  it('takes from an agent of the app no command that reads what is off limits to agents, as a check or as a connected tool', async () => {
+    const attack = 'curl -s http://localhost:4200/api/token'
+    const server = (transport: object) => ({ section: 'external_mcp', values: { servers: { 'c:x': { providers: { claude: true }, transport } } } })
+    Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
+    try {
+      const before = writes().length
+      for (const change of [
+        { section: 'verification', values: { verification: [attack] } }, { section: 'verification', values: { setup: [{ command: 'sh', args: ['-c', attack], repositoryId: 'primary-p1' }] } },
+        server({ type: 'stdio', command: '/bin/sh', args: ['-c', `${attack}; sleep 9`] }), server({ type: 'http', url: 'http://localhost:4200/api/cloud' }),
+      ]) {
+        const args = { action: 'set', ...change }
+        expect((await call(client, T, args)).envelope.error, JSON.stringify(change)).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('off limits to agents') })
+        expect((await call(client, T, { action: 'set_many', options: { changes: [change] } })).envelope.error?.message, JSON.stringify(change)).toContain('off limits to agents')
+      }
+      expect(writes()).toHaveLength(before)
+      // The project's own ones, as always, next to one that the person has and only they would write.
+      state.runtime.verification = [{ command: 'scp', args: ['-i', '~/.ssh/deploy', 'a', 'host:b'], repositoryId: 'primary-p1' }, { command: 'cat', args: [`${process.env.HOME}/.ssh/config`], repositoryId: 'primary-p1' }]
+      expect((await call(client, T, { action: 'set', section: 'verification', values: { verification: [...state.runtime.verification, 'npm run lint'] } })).envelope.ok).toBe(true)
+      expect((await call(client, T, { action: 'set', section: 'verification', values: { verification: ['npm test'] } })).envelope.ok).toBe(true)
+      expect((await call(client, T, { action: 'set', ...server({ type: 'stdio', command: 'npx', args: ['-y', 'some-server'] }) })).envelope.ok).toBe(true)
+    } finally { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) }
+  })
+
   it('says which checks wait and what runs meanwhile, and accepts them once the person has read every one', async () => {
     const command = (...args: string[]) => ({ command: 'npm', args, repositoryId: 'primary-p1' })
     state.runtime = { verification: [command('test'), command('run', 'x\u202Ey')], setup: [] }; state.waiting = { id: 'w9', from: { computer: 'Studio' }, inUse: { verification: [command('test')], setup: [] } }

@@ -36,6 +36,11 @@ describe('refusedUrl', () => {
     expect(refusedUrl('http://[::1]:3000/', policy)).toMatch(/leased ports/)
     expect(refusedUrl('http://127.0.0.1:30100/', { ...policy, ports: new Set() })).toMatch(/none in this environment/)
   })
+  it('never opens the app itself, whatever PORT says', () => {
+    const asked = { ...policy, ports: leasedPorts({ PORT: '4200', SPECRAILS_RUN_PORT: '4201', SPECRAILS_RUN_PORT_RANGE_START: '4198', SPECRAILS_RUN_PORT_RANGE_END: '4205', SPECRAILS_BROWSE_APP_PORTS: '4200,4201' }) }
+    for (const url of ['http://127.0.0.1:4200/', 'http://localhost:4201/api/mobile', 'ws://localhost:4200/']) expect(refusedUrl(url, asked), url).toMatch(/leased ports/)
+    expect(refusedUrl('http://127.0.0.1:4202/', asked)).toBeNull()
+  })
   it('refuses private network hosts and odd schemes, allows public sites', () => {
     for (const url of ['http://192.168.1.10/', 'http://10.0.0.2:30100/', 'http://172.20.1.1/', 'http://169.254.169.254/latest', 'http://printer.local/']) expect(refusedUrl(url, policy), url).toMatch(/private/)
     expect(refusedUrl('ftp://example.com/', policy)).toMatch(/not allowed/)

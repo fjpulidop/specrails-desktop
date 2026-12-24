@@ -61,7 +61,9 @@ const readings = new WeakMap<object, Promise<CloudReading>>()
 export const inLine = (text: string, max: number): string => oneLine(neutralize(text), max)
 export const cloudName = (name: string | null | undefined, id: string): string => inLine(name ?? '', 80) || id
 /** A computer that is not in yet: whoever has it chose its name, so it is short and said as a quotation. */
-export const strangerName = (name: string, id: string): string => `«${inLine(name.replace(/[«»]/g, ''), 40) || id}»`
+export const strangerName = (name: string, id: string): string => `«${quotedName(name, id)}»`
+/** What goes between the quotation marks of a sentence that has its own: it cannot close them. */
+export const quotedName = (name: string, id: string): string => inLine(name.replace(/[«»“”„"「」]/g, ''), 40) || id
 
 /** A phone paired directly with this computer, with when it was last here: every phone's browser gives the same name. */
 export interface PairedPhone { id: string; name: string; seenAt: string | null }

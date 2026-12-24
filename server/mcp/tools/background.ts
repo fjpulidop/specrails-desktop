@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from './types'
 import type { ProjectContext } from '../../project-registry'
 import { requireProject, requireRepository } from './types'
+import { McpToolError } from './envelope'
 import { startBackgroundProcess, getBackgroundProcess, getBackgroundProcessLogs, listBackgroundProcesses } from '../../transient-children'
 import { resolveBackgroundCwd, backgroundProcessHooks, stopOwnedBackgroundProcess } from '../../modules/terminals/runtime/background-process-service'
 import { missionCheckout, type MissionCheckout } from '../../modules/terminals/runtime/mission-checkout'
@@ -9,6 +10,7 @@ import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
 import { mobileTests } from '../../modules/tapflow'
+import { refusedCommand } from '../../modules/agent-policy'
 
 /**
  * `specrails_background`: long-running application processes (dev servers,
@@ -117,8 +119,11 @@ export function backgroundTool(): McpToolSpec {
           // While the conversation builds its Spec the app runs in that Spec's checkout (never the
           // project's own), tagged with the build so it is told apart from the project's processes.
           const build = ownBuild(projectCtx, chatId)
+          // No hook reads a command that the app runs, and a yes may come from whoever has the person's phone.
+          const allowed = (cwd: string): void => { const refused = refusedCommand(command, cwd); if (refused) throw new McpToolError('unauthorized', refused) }
           if (build) {
             const cwd = resolveBackgroundCwd(build.path, args.cwd as string | undefined, "the Spec's checkout")
+            allowed(cwd)
             const repository = getProjectRepositories(projectCtx.project).find((member) => member.id === build.repositoryId)
             const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
               backgroundProcessHooks(ctx.broadcast), { flowId: build.flowId, ...(repository ? { repositoryId: repository.id, repositoryName: repository.name } : {}) })
@@ -128,6 +133,7 @@ export function backgroundTool(): McpToolSpec {
           if (ctx.firstPartyAgent && !ctx.personConfirmed) throw new Error('Your Spec is no longer being built, so starting a process outside its checkout is an ordinary destructive action: call it again to ask the person first (it is not available while a Spec is built alone).')
           const repository = requireRepository(ctx, args.projectId as string | undefined, args.repositoryId as string | undefined)
           const cwd = resolveBackgroundCwd(repository.path, args.cwd as string | undefined)
+          allowed(cwd)
           const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
             backgroundProcessHooks(ctx.broadcast), { repositoryId: repository.id, repositoryName: repository.name })
           return { ok: true, repositoryId: repository.id, process,

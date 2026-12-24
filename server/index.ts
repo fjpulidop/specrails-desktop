@@ -78,7 +78,7 @@ import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/missi
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
-import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
+import { appPorts, createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
 import { UserEnvironmentCarrier, UserEnvironmentDetector, createUserEnvironmentRouter, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './modules/user-environment'
 import { resolveProjectExecution } from './workspace-resolution'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
@@ -968,8 +968,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   ensurePolicyHookScript()
   // Run browser tool ($SPECRAILS_BROWSE): install now with Playwright's own Chromium, then again
   // with the app's bundled Chromium once it is extracted (desktop mode only).
-  ensureBrowseTool()
-  void resolveBundledChromiumExecutable().then((chromium) => { if (chromium) ensureBrowseTool({ chromium }) }).catch(() => undefined)
+  ensureBrowseTool({ appPorts: appPorts() })
+  void resolveBundledChromiumExecutable().then((chromium) => { if (chromium) ensureBrowseTool({ chromium, appPorts: appPorts() }) }).catch(() => undefined)
   _policyDenialSpool = startDenialSpool({
     ingest: createDenialIngest({
       missionCwd: agentCwdPath,

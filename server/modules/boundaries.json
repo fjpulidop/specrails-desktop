@@ -156,6 +156,15 @@
       "index.ts"
     ],
     "dependencies": {
+      "adapters/commands.ts": [
+        "../../../feature-flags",
+        "../../../util/specrails-home",
+        "../domain/rules",
+        "./install",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
       "adapters/ingest.ts": [
         "../../../db/types",
         "../../audit",
@@ -191,8 +200,12 @@
       "domain/detached.ts": [
         "./shell"
       ],
+      "domain/globs.ts": [],
       "domain/private-api.ts": [
         "./shell"
+      ],
+      "domain/readings.ts": [
+        "./globs"
       ],
       "domain/report.ts": [
         "./rules"
@@ -201,7 +214,9 @@
         "../../../git-guardrails",
         "./busy-wait",
         "./detached",
+        "./globs",
         "./private-api",
+        "./readings",
         "./shell",
         "./slots"
       ],
@@ -229,6 +244,7 @@
         "../domain/run-profile"
       ],
       "index.ts": [
+        "./adapters/commands",
         "./adapters/ingest",
         "./adapters/install",
         "./adapters/spool",

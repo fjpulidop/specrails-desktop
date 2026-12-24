@@ -20,6 +20,7 @@ import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } 
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
 import { isSafeCommand } from '../../../modules/terminals/domain/safe-command'
+import { refusedCommand } from '../../../modules/agent-policy'
 import type { ProjectRow } from '../../../desktop-db'
 
 /**
@@ -318,6 +319,11 @@ const commandOf = (args: Row): string => {
 }
 /** The name of the terminals this tool opens. */
 const AGENT_TERMINAL = 'MCP'
+/** What an agent may not do in its own shell, the app does not do for it, whoever says yes. `cwd`: where it will run, null when that is not known yet. */
+function notOffLimits(ctx: V2CallContext, command: string, cwd: string | null): void {
+  const refused = ctx.firstPartyAgent === true ? refusedCommand(command, cwd) : null
+  if (refused) throw new V2ToolError('unauthorized', refused)
+}
 /**
  * An in-app agent, with the person there, may run a command of the closed safe
  * list without asking: in its own mission's project, and only in a new terminal
@@ -644,6 +650,7 @@ export const systemTool = defineTool({
           if (!ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
           // The person's yes covers this exact command, folder and repository (the token binds the call's arguments).
           const options = optionsOf(args)
+          notOffLimits(ctx, String(options.command ?? ''), null)
           return { effect: ctx.v2.t('system.confirm.background_start', { command: neutralize(String(options.command ?? '')).slice(0, 200) }), version: shortHash({ c: options.command ?? null, d: options.cwd ?? null, r: options.repositoryId ?? null }) }
         }
         const { base } = projectBase(ctx, args)
@@ -705,9 +712,13 @@ export const systemTool = defineTool({
           return { effect: ctx.v2.t('system.confirm.terminal_kill', { name: session.name }), version: shortHash({ id: session.id, exited: session.exited }) }
         }
         const command = commandOf(args)
-        if (!str(args.id)) return { effect: ctx.v2.t('system.confirm.terminal_run_new', { cwd: row.path, command }), version: shortHash({ p: row.id, command }) }
+        if (!str(args.id)) {
+          notOffLimits(ctx, command, row.path)
+          return { effect: ctx.v2.t('system.confirm.terminal_run_new', { cwd: row.path, command }), version: shortHash({ p: row.id, command }) }
+        }
         const session = terminalSession(ctx, row, String(args.id))
         const cwd = session.currentCwd ?? session.cwd
+        notOffLimits(ctx, command, cwd)
         return { effect: ctx.v2.t('system.confirm.terminal_run', { command, name: session.name, cwd }), version: shortHash({ id: session.id, cwd, exited: session.exited, command }) }
       },
       handler: async (ctx, args) => {
@@ -727,6 +738,8 @@ export const systemTool = defineTool({
         if (sub === 'run') {
           const command = commandOf(args)
           let id = str(args.id)
+          const open = id ? terminalSession(ctx, row, id) : null
+          notOffLimits(ctx, command, open ? open.currentCwd ?? open.cwd : row.path)
           if (!id) id = String(asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { name: AGENT_TERMINAL })).session).id)
           const session = terminalSession(ctx, row, id)
           if (session.exited) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.terminal_not_found', { id }))

@@ -16,6 +16,7 @@ import type { DecisionStateInput, OfferDraft } from '../core/decision-state'
 import { projectElsewhere, projectStopped } from '../core/decision-sources'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
 import { apiCall, mcpCaller } from '../../tools/types'
+import { refusedFile } from '../../../modules/agent-policy'
 import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import { specRecordActions } from './spec-records'
@@ -601,6 +602,8 @@ async function attachFile(ctx: V2CallContext, args: Row): Promise<unknown> {
     name = path.basename(file)
   } else {
     const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
+    if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)
     if (!stat?.isFile()) throw new V2ToolError('not_found', ctx.v2.t('specs.error.file_missing', { file }))
     if (stat.size > ATTACH_MAX_BYTES) throw new V2ToolError('invalid_input', ctx.v2.t('specs.error.file_too_large', { max: 5 }))

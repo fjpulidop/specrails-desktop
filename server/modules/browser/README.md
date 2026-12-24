@@ -34,7 +34,7 @@ run simple actions, read the PNG screenshots it writes. Pieces:
 
 | File | Role |
 | --- | --- |
-| [tool/browse-policy.ts](tool/browse-policy.ts) | Pure: arguments and which URLs it may open (loopback only on the worktree's leased ports, files only inside its repositories, never private hosts) |
+| [tool/browse-policy.ts](tool/browse-policy.ts) | Pure: arguments and which URLs it may open (loopback only on the worktree's leased ports and never the app's own, files only inside its repositories, never private hosts) |
 | [tool/main.ts](tool/main.ts) | Process entry: Chromium launch (bundled, or Playwright's in `~/.specrails/browsers`, installed on first use under a lock), `--start`, actions, screenshots, report |
 | [tool/browse-tool-bundle.generated.ts](tool/browse-tool-bundle.generated.ts) | The bundled script; regenerate with `npm run build:browse-tool` (a test fails when stale) |
 | [runtime/run-browse-tool.ts](runtime/run-browse-tool.ts) | Writes script and launcher at startup; `runBrowseToolEnv()` feeds `withRunPortEnv` ([terminals](../terminals/runtime/run-port-leases.ts)), so only processes with a port lease get it |

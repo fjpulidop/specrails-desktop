@@ -67,7 +67,7 @@ export function ensurePolicyHookScript(specrailsHome: string = resolveSpecrailsH
 }
 
 /** Where this app answers: its server, and the development client in front of it when there is one. */
-function appPorts(): number[] {
+export function appPorts(): number[] {
   const client = developmentClientPort(process.env, __filename.endsWith('.ts'))
   return [resolveServerPort(process.argv), ...(client === null ? [] : [client])]
 }

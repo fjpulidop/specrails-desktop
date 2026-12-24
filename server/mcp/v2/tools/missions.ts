@@ -19,6 +19,7 @@ import { apiCall, McpApiError, mcpCaller } from '../../tools/types'
 import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
+import { refusedFile } from '../../../modules/agent-policy'
 import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
@@ -466,6 +467,8 @@ async function readUpload(ctx: V2CallContext, args: Row): Promise<{ buffer: Buff
     if (buffer.length > ATTACH_INLINE_MAX) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.file_too_large', { max: 5 }))
   } else {
     const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
+    if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)
     if (!stat?.isFile()) throw new V2ToolError('not_found', ctx.v2.t('missions.error.file_missing', { file }))
     if (stat.size > ATTACH_PATH_MAX) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.file_too_large', { max: 25 }))

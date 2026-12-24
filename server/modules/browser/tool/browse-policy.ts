@@ -93,7 +93,10 @@ export function parseBrowseArgs(argv: readonly string[]): BrowseOptions {
   return options
 }
 
-/** The run's own ports: PORT and the leased block (inclusive). Empty outside a run. */
+/**
+ * The run's own ports: PORT and the leased block (inclusive). Empty outside a run. The app's are never among them, whatever
+ * PORT says: its page has the token, and `--eval` runs in the page.
+ */
 export function leasedPorts(env: Record<string, string | undefined>): Set<number> {
   const ports = new Set<number>()
   const valid = (value: number) => Number.isInteger(value) && value >= 1 && value <= 65535
@@ -103,6 +106,7 @@ export function leasedPorts(env: Record<string, string | undefined>): Set<number
     const value = Number(env[key])
     if (valid(value)) ports.add(value)
   }
+  for (const port of (env.SPECRAILS_BROWSE_APP_PORTS ?? '').split(',')) ports.delete(Number(port))
   return ports
 }
 
