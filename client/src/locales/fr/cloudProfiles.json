@@ -389,6 +389,7 @@
     "waitsForYou": "Vous attend sur {{computer}}",
     "noteSpec": "Cette Spec est en construction sur {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
     "noteSpecStopped": "Cette Spec est arrêtée sur {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
+    "noteSpecDelivered": "Cette Spec a été livrée depuis {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
     "noteChain": "La chaîne {{chain}} est en construction sur {{computer}}. Vous pouvez la lire ici ; pour la modifier, allez là-bas ou continuez sur cet ordinateur.",
     "noteSpecLeft": "{{computer}} construisait cette Spec et n’est plus l’un de vos ordinateurs. Vous pouvez la lire ici ; pour la modifier, continuez sur cet ordinateur.",
     "noteChainLeft": "{{computer}} construisait la chaîne {{chain}} et n’est plus l’un de vos ordinateurs. Vous pouvez la lire ici ; pour la modifier, continuez sur cet ordinateur.",

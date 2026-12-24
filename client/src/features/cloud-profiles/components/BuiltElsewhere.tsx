@@ -13,14 +13,14 @@ import type { Buildable, BuildView, ComesWithMission } from '../lib/types'
 /**
  * "Being built on X", at a glance: a card, the head of a Spec, a chain. `narrow`: the classes that leave only the icon where the
  * words do not fit. `step`: with how far it is in its plan ("3/7"), where nothing else says it. `short`: only where ("On X"),
- * beside what already says that it is being built. `isStopped`: it is there, and nothing goes on.
+ * beside what already says that it is being built. `atRest`: it is there, stopped or delivered, and nothing goes on.
  */
-export function BuiltElsewhereMark({ build, step = false, short = false, isStopped = false, narrow, className }: { build: BuildView | null; step?: boolean; short?: boolean; isStopped?: boolean; narrow?: string; className?: string }) {
+export function BuiltElsewhereMark({ build, step = false, short = false, atRest = false, narrow, className }: { build: BuildView | null; step?: boolean; short?: boolean; atRest?: boolean; narrow?: string; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { t: ts } = useTranslation('specPanel')
   const seen = useLastSeen(build), left = useHasLeft()(build?.computer.id ?? '')
   if (!build) return null
-  const label = t(left ? 'elsewhere.markLeft' : isStopped ? 'elsewhere.on' : 'elsewhere.mark', { computer: build.computer.name })
+  const label = t(left ? 'elsewhere.markLeft' : atRest ? 'elsewhere.on' : 'elsewhere.mark', { computer: build.computer.name })
   // One that has not been seen for a while may not be there any more.
   const at = seen === null ? build.progress?.step : undefined
   const whole = [label, seen ? t('elsewhere.seen', { when: seen }) : at ? ts('rails.step', { ...at }) : ''].filter(Boolean).join(' · ')
@@ -41,7 +41,7 @@ export function BuiltElsewhereMark({ build, step = false, short = false, isStopp
  * Of a computer that is not in the account any more it says so: there is nowhere to go, nobody who stops, and what it did not
  * upload does not come.
  */
-export function BuiltElsewhereNote({ build, isStopped = false, onTaken, className }: { build: BuildView; isStopped?: boolean; onTaken?: () => void; className?: string }) {
+export function BuiltElsewhereNote({ build, atRest, onTaken, className }: { build: BuildView; atRest?: 'stopped' | 'delivered'; onTaken?: () => void; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
   const [asking, setAsking] = useState(false)
@@ -69,7 +69,7 @@ export function BuiltElsewhereNote({ build, isStopped = false, onTaken, classNam
   return (
     <div className={cn('flex flex-wrap items-center justify-end gap-2', className)} data-testid="built-elsewhere-note">
       <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">
-        {t(isStopped && !left && 'spec' in item ? 'elsewhere.noteSpecStopped' : `elsewhere.note${kindOf(item)}`, { computer: computer.name, chain: 'chain' in item ? item.chain : '' })}
+        {t(atRest && !left && 'spec' in item ? `elsewhere.noteSpec${atRest === 'stopped' ? 'Stopped' : 'Delivered'}` as const : `elsewhere.note${kindOf(item)}`, { computer: computer.name, chain: 'chain' in item ? item.chain : '' })}
         {seen && ` ${t('elsewhere.lastSeen', { when: seen })}`}
       </p>
       <Button type="button" variant="outline" size="sm" onClick={() => { setAsked({ item }); setAsking(true) }} data-testid="take-over">{t('elsewhere.takeOver')}</Button>

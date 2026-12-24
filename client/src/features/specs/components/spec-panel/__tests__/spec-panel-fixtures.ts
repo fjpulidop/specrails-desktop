@@ -33,6 +33,7 @@ export function fakeServer(standing: () => SpecStanding, answer: (call: Call) =>
     const path = url.replace(/^.*\/api\/projects\/[^/]+/, '')
     const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (method === 'GET' && path.endsWith('/build/state')) return json(200, standing())
+    if (method === 'GET' && path === '/spec-records') return json(200, { records: [standing().summary] })
     const call: Call = { method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined }
     if (method !== 'GET') calls.push(call)
     const given = answer(call)

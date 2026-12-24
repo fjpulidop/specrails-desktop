@@ -11,7 +11,7 @@ const TURNS = turnsIn(ATLAS, { 'spec/2': STUDIO, 'spec/3': LAPTOP, 'spec/4': LOS
 const all = (more: Record<string, Json> = {}, options: Parameters<typeof deskOf>[1] = {}) => deskOf({ ...atlas(), ...brisa(), ...more }, { turns: TURNS, ...options })
 interface Envelope { summary: string; data: Record<string, never> & { items: Array<Record<string, unknown>> }; state?: Record<string, unknown>; warnings?: string[]; untrusted: string[] }
 const ok = ({ status, json }: Reply): Envelope => { expect(json).toMatchObject({ ok: true }); expect(status).toBe(200); return json as Envelope }
-const ELSEWHERE = 'Studio, another computer, is building it: here it can only be read.'
+const ELSEWHERE = 'Studio, another computer, has it: here it can only be read.'
 
 describe('projects', () => {
   it('are the ones of the profiles, each with its own', async () => {

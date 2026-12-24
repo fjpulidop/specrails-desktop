@@ -53,8 +53,8 @@ afterEach(async () => { await client.close(); await desktop.close(); vi.unstubAl
 
 const specs = (args: Record<string, unknown>) => call(client, 'specrails_specs', args)
 const cloudReads = () => desktop.calls.filter((item) => item.path === '/cloud').length
-const HOLD = 'Tower, another computer, is building it: here it can only be read.'
-const CHAIN_HOLD = 'Tower, another computer, is building the whole chain K1: here it can only be read.'
+const HOLD = 'Tower, another computer, has it: here it can only be read.'
+const CHAIN_HOLD = 'Tower, another computer, has the whole chain K1: here it can only be read.'
 const offers = (envelope: Record<string, any>): string[] => envelope.state.offers.map((offer: { id: string }) => offer.id)
 
 describe('a Spec that another computer builds', () => {
@@ -138,7 +138,7 @@ describe('a Spec that another computer builds', () => {
   })
 
   it('says it in the language of the person', async () => {
-    expect((await specs({ action: 'get', ref: 'spec:shop-api/7', lang: 'es' })).envelope.state.hold.reason).toBe('La está construyendo Tower, otro ordenador: aquí solo se puede leer.')
+    expect((await specs({ action: 'get', ref: 'spec:shop-api/7', lang: 'es' })).envelope.state.hold.reason).toBe('La tiene Tower, otro ordenador: aquí solo se puede leer.')
   })
 })
 

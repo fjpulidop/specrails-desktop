@@ -135,7 +135,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             )}
             {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
             <ChainChip projectId={projectId} specId={record.id} />
-            <BuiltElsewhereMark build={elsewhere} isStopped={record.state === 'stopped'} />
+            <BuiltElsewhereMark build={elsewhere} atRest={record.state !== 'building'} />
           </p>
           <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
         </div>
@@ -188,7 +188,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
       <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
 
-      {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} isStopped={record.state === 'stopped'} onTaken={refresh} /></footer>}
+      {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} atRest={record.state === 'stopped' || record.state === 'delivered' ? record.state : undefined} onTaken={refresh} /></footer>}
       {!elsewhere && record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
         <footer className="border-t border-border pt-3" data-testid="spec-panel-chain-order">
           <p className="text-body text-muted-foreground">{t(`chain.${chainOrder.kind}`, chainOrder)}</p>

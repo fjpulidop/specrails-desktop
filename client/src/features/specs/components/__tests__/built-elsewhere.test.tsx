@@ -14,6 +14,7 @@ import type { BuildView, Buildable } from '../../../cloud-profiles/lib/types'
 import { useSpecChains, useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
+import { specSummariesStore } from '../../lib/spec-summaries-store'
 import { SpecElsewhereMark } from '../SpecElsewhereMark'
 import { ChainCard } from '../spec-chain/ChainCard'
 import { chainOf, fakeChainServer, member } from '../spec-chain/__tests__/chain-fixtures'
@@ -24,7 +25,7 @@ const elsewhere = (item: Buildable, lastSeenAt = new Date().toISOString()): Buil
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 const step = { number: 3, of: 7, text: 'Put the total in the cart' }
 const building = (...builds: BuildView[]) => cloudView({ builds })
-beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1') })
+beforeEach(() => { specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1') })
 afterEach(() => { cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
 
 describe('a Spec another computer builds', () => {
@@ -35,6 +36,15 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere')).toHaveTextContent('Being built on Office')
     act(() => cloudStore.apply(building({ ...elsewhere({ spec: 7 }), projectId: 'p2' })))
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it.each(['stopped', 'delivered'] as const)('%s there, its card and its panel say where it is, and not that it is being built', async (state) => {
+    cloudStore.apply(building(elsewhere({ spec: 7 })))
+    const record = specRecord({ state, mode: 'alone', ...(state === 'stopped' ? { stop: { rule: 'person' as const, reason: 'The person stopped the build.' } } : {}) })
+    fakeServer(() => standingOf(record))
+    render(<><SpecElsewhereMark specId={7} /><SpecPanel projectId="p1" specId={7} /></>)
+    expect(await screen.findByTestId('built-elsewhere-note')).toHaveTextContent(state === 'stopped' ? 'This Spec is stopped on Office.' : 'This Spec was delivered from Office.')
+    await waitFor(() => expect(screen.getAllByTestId('built-elsewhere').map((mark) => mark.textContent)).toEqual(['On Office', 'On Office']))
   })
 
   it('says how far it is on its card, and when its computer was last seen instead once that is a while ago', () => {

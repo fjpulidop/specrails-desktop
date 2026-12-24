@@ -389,6 +389,7 @@
     "waitsForYou": "Wartet auf {{computer}} auf dich",
     "noteSpec": "Diese Spec wird auf {{computer}} gebaut. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
     "noteSpecStopped": "Diese Spec ist auf {{computer}} gestoppt. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
+    "noteSpecDelivered": "Diese Spec wurde von {{computer}} aus geliefert. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
     "noteChain": "Die Kette {{chain}} wird auf {{computer}} gebaut. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",
     "noteSpecLeft": "{{computer}} hat diese Spec gebaut und ist keiner deiner Computer mehr. Hier kannst du sie lesen; um sie zu ändern, mach auf diesem Computer weiter.",
     "noteChainLeft": "{{computer}} hat die Kette {{chain}} gebaut und ist keiner deiner Computer mehr. Hier kannst du sie lesen; um sie zu ändern, mach auf diesem Computer weiter.",
