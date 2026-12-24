@@ -300,6 +300,8 @@ export function createCloudSession(deps: SessionDeps) {
   function noteComputers(): void {
     const own = signedIn(), computers = { ...own.computers }, first = Object.keys(own.profiles).filter(id => !own.profiles[id]!.now)
     let hadKeys = false
+    // Only what a person said of who was removed is for ever. What the server said lasts while it says so; the trust does not come back with it.
+    for (const { id, state: listed } of known.devices) if (computers[id]?.removed) computers[id] = { ...computers[id]!, removed: listed === 'revoked' || !!computers[id]!.dismissed }
     for (const { id, name, state: listed } of known.devices) if (listed !== 'pending') {
       const { keyless, ...before } = computers[id] ?? { removed: false }
       // Another computer was letting it in when it was removed here: it was not only waiting.
@@ -308,7 +310,7 @@ export function createCloudSession(deps: SessionDeps) {
     }
     for (const [id, computer] of Object.entries(computers)) if (computer.dismissed && !computer.keeps) computers[id] = { ...computer, keeps: computer.keyless ? [] : first }
     const removed = removedIn({ ...own, computers })
-    update({ computers, trusted: without(own.trusted, ...removed), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
+    update({ computers, trusted: without(own.trusted, ...removed), compared: own.compared.filter(id => !removed.includes(id)), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
     if (hadKeys && own.changesKeys) owe(first)
     // The person removed it and the answer was lost: it was done.
     for (const [id, { leaving, changes }] of Object.entries(computers)) if (leaving && !known.devices.some(device => device.id === id && device.state !== 'revoked')) {

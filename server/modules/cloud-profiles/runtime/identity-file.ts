@@ -62,7 +62,8 @@ export interface CloudIdentity {
   pendingRecovery: { code: string; publicKey: string; seal: string; sealedKey: string; proof: string } | null
   profiles: Record<string, HeldProfile>
   /**
-   * The computers and phones of the account, to name them without a network. A removed one is never trusted again, whatever arrives later.
+   * The computers and phones of the account, to name them without a network. One that the person removed is never trusted again, whatever arrives later;
+   * one that only the server says is out may be in again, and the person compares its letters again.
    * `dismissed`: it is not only the server who says so, but the person, on a trusted computer: the profiles tell the others.
    * `leaving`: the person asked for it and the answer did not arrive; `changes`: with new keys. `entered`: it has opened a profile, so the keys are there too.
    * `keyless`: it was removed while it waited, and never had a key. `keeps`: the profiles that had their first key when it was removed, and

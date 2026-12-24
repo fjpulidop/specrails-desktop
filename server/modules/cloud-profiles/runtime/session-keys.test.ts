@@ -409,6 +409,82 @@ describe('a server that goes back to a copy', () => {
     expect(seen()).not.toHaveProperty('compare')
   })
 
+  it('has again one that only the server had said was removed: it gets nothing until its letters are compared here once more', async () => {
+    const { mac, pc, profile } = await twoComputers(), mini = computer('Mac mini')
+    // The Mac mini knows of the PC only what the server says.
+    await mini.signIn(); await letIn(mac, mini)
+    const before = backup(), shown = (on: Computer, who: Computer) => on.session.view().computers.find(({ id }) => id === idOf(who))
+    await pc.session.removeDevice(idOf(mac)); await mini.session.refresh()
+    expect([mini.session.view().left, mini.own().trusted[idOf(mac)], mini.session.compared(idOf(mac))]).toEqual([[idOf(mac)], undefined, null])
+    goBackTo(before)
+    // The one that removed it does not come back: nobody removes it again.
+    for (let time = 0; time < 2; time++) await mini.session.refresh()
+    expect(mini.session.untrusted()).toMatchObject([{ id: idOf(mac), why: 'unknown' }, { id: idOf(pc), why: 'unknown' }])
+    expect([mini.session.view().left, mini.session.view().keys!.without.map(({ id }) => id)]).toEqual([[], [idOf(mac), idOf(pc)]])
+    const team = await mini.session.createProfile('Team')
+    await mini.session.changeKeys(); await refresh(mac, mini)
+    expect([profile, team].map(id => envelopesOf(id).has(idOf(mac)))).toEqual([false, false])
+    // Nor is it believed: what it seals does not count.
+    await mac.session.changeKeys(undefined, profile); await mini.session.refresh()
+    expect([mac.session.standing(profile), mini.session.standing(profile)]).toEqual(['good', 'waiting'])
+    // Both show the letters, although on the Mac they were compared long ago.
+    const read = shown(mini, mac)!.compare!
+    expect([read, shown(mac, mini)]).toEqual([expect.stringMatching(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/), expect.objectContaining({ compared: true, compare: read })])
+    expect(await outcome(mini.session.compare(idOf(mac), 'AAAA-AAAA-AAAA-AAAA'))).toBe('letters_differ')
+    await mini.session.compare(idOf(mac), read)
+    await refresh(mac, mini)
+    expect([mac, mini].map(each => [profile, team].map(id => each.session.standing(id)))).toEqual([['good', 'good'], ['good', 'good']])
+    expect([await reads(mac, mini, profile), await reads(mini, mac, team)]).toEqual([true, true])
+  })
+
+  it('has again a phone that only the server had said was removed: it is still one, with the letters of a phone', async () => {
+    const { mac, pc, profile } = await threeComputers(), mobile = await phone(cloud)
+    await letPhoneIn(mac, mobile); await pc.session.refresh()
+    await pc.session.compare(mobile.id, pc.session.view().computers.find(({ id }) => id === mobile.id)!.compare!)
+    const before = backup()
+    cloud.data.devices.get(mobile.id)!.state = 'revoked'; await pc.session.refresh()
+    goBackTo(before); await pc.session.refresh()
+    expect(pc.session.compared(mobile.id)).toBeNull()
+    await pc.session.changeKeys()
+    expect(envelopesOf(profile).has(mobile.id)).toBe(false)
+    // As a computer, which could write, the letters are others.
+    expect(pc.session.view().computers.find(({ id }) => id === mobile.id)).toMatchObject({ phone: true, compare: expect.any(String) })
+    await pc.session.compare(mobile.id, pc.session.view().computers.find(({ id }) => id === mobile.id)!.compare!)
+    expect(pc.session.compared(mobile.id)).toMatchObject({ kind: 'phone' })
+    expect(envelopesOf(profile).has(mobile.id)).toBe(true)
+  })
+
+  it('has again, as one that waits, one that only the server had said was removed: the person may let it in from here', async () => {
+    const { mac, pc, profile } = await twoComputers(), mini = computer('Mac mini')
+    await mini.signIn(); await letIn(mac, mini)
+    const late = computer('Late')
+    await late.signIn()
+    const before = backup()
+    await letIn(pc, late); await mini.session.refresh()
+    await pc.session.removeDevice(idOf(late)); await mini.session.refresh()
+    expect(mini.session.view().left).toEqual([idOf(late)])
+    goBackTo(before); await mini.session.refresh()
+    expect(mini.session.view().left).toEqual([])
+    const read = mini.session.view().computers.find(({ id }) => id === idOf(late))!.letters!
+    expect(await outcome(mini.session.approve(idOf(late), 'AAAA-AAAA-AAAA-AAAA'))).toBe('letters_differ')
+    expect(envelopesOf(profile).has(idOf(late))).toBe(false)
+    expect(await outcome(mini.session.approve(idOf(late), read))).toBe('ok')
+    expect([cloud.data.devices.get(idOf(late))!.state, envelopesOf(profile).has(idOf(late)), mini.session.compared(idOf(late))]).toMatchObject(['approved', true, { id: idOf(late) }])
+  })
+
+  it('has again one that a profile says was removed, or that the person removed here: that is for ever', async () => {
+    const { mac, pc, mini, profile } = await threeComputers(), before = backup()
+    pc.session.learnTrust(profile, `trust/${idOf(mini)}`, { removed: true })
+    await mac.session.removeDevice(idOf(mini)); await pc.session.refresh()
+    for (const each of [mac, pc]) {
+      goBackTo(before); cloud.failNext('before', { path: /^POST \/v1\/keys$/, times: 9 })
+      await each.session.refresh().catch(() => undefined)
+      expect(each.session.untrusted()).toMatchObject([{ id: idOf(mini), why: 'removed' }])
+      expect(each.session.view().computers.find(({ id }) => id === idOf(mini))).not.toHaveProperty('compare')
+      expect(await outcome(each.session.compare(idOf(mini), 'AAAA-AAAA-AAAA-AAAA'))).toBe('not_found')
+    }
+  })
+
   it('does not have a computer let in by one that was removed on it', async () => {
     const { mac, pc, mini, profile } = await threeComputers()
     await mini.session.removeDevice(idOf(mac)); await mac.session.refresh(); await mac.signIn()
