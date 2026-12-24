@@ -11,7 +11,7 @@ const TURNS = turnsIn(ATLAS, { 'spec/2': STUDIO, 'spec/3': LAPTOP, 'spec/4': LOS
 const all = (more: Record<string, Json> = {}, options: Parameters<typeof deskOf>[1] = {}) => deskOf({ ...atlas(), ...brisa(), ...more }, { turns: TURNS, ...options })
 interface Envelope { summary: string; data: Record<string, never> & { items: Array<Record<string, unknown>> }; state?: Record<string, unknown>; warnings?: string[]; untrusted: string[] }
 const ok = ({ status, json }: Reply): Envelope => { expect(json).toMatchObject({ ok: true }); expect(status).toBe(200); return json as Envelope }
-const ELSEWHERE = 'Studio, another of the person\'s computers, is building it: here it can only be read.'
+const ELSEWHERE = 'Studio, another computer, is building it: here it can only be read.'
 
 describe('projects', () => {
   it('are the ones of the profiles, each with its own', async () => {
@@ -81,7 +81,7 @@ describe('Specs', () => {
 
   it('of a computer that left can only be read until another one goes on', async () => {
     const { data: { records } } = ok(await all().ask('specs', { action: 'record', project: 'atlas', options: { op: 'summaries' } })) as unknown as { data: { records: Array<{ id: number; hold?: { reason: string } }> } }
-    expect(records.find(({ id }) => id === 4)!.hold!.reason).toBe('The computer that had it is not one of the person\'s any more: it can only be read until one of them continues it.')
+    expect(records.find(({ id }) => id === 4)!.hold!.reason).toBe('The computer that had it is not in the account any more: it can only be read until another computer continues it.')
   })
 })
 

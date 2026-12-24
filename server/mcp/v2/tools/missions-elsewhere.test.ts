@@ -71,7 +71,7 @@ describe('a mission that another computer has', () => {
     expect(data.elsewhere).toEqual({ computer: 'Tower' })
     // Its question is answered there.
     expect(data).not.toHaveProperty('pendingCards')
-    expect(state).toMatchObject({ status: 'succeeded', hold: { kind: 'elsewhere', reason: 'This mission is on Tower, another of the person\'s computers: here it can only be read until it is continued here.' } })
+    expect(state).toMatchObject({ status: 'succeeded', hold: { kind: 'elsewhere', reason: 'This mission is on Tower, another computer: here it can only be read until it is continued here.' } })
     expect(state.offers).toMatchObject([{ id: 'continue_here', label: 'Continue here', call: { tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'continue_mission' } } } }])
     for (const field of ['/data/elsewhere/computer', '/state/hold/reason', '/state/offers/0/effect']) expect((untrusted as string[]).some((pattern) => matchesPointer(pattern, field)), field).toBe(true)
     expect((await missions({ action: 'search', query: 'checkout' })).data.items).toMatchObject([{ ref, elsewhere: { computer: 'Tower' } }])
@@ -81,7 +81,7 @@ describe('a mission that another computer has', () => {
     setMissionHome(h.db, mission, BEA, SINCE)
     expect((await missions({ action: 'list' })).data.items[0].elsewhere).toEqual({ computer: 'Tower', workingSince: '2026-12-21T09:12Z' })
     const { state } = await missions({ action: 'get', ref, lang: 'es' })
-    expect(state).toMatchObject({ status: 'running', hold: { reason: 'Su agente está trabajando en Tower, otro ordenador de la persona, desde 2026-12-21T09:12Z: aquí solo se puede leer hasta que se siga aquí.' } })
+    expect(state).toMatchObject({ status: 'running', hold: { reason: 'Su agente está trabajando en Tower, otro ordenador, desde 2026-12-21T09:12Z: aquí solo se puede leer hasta que se siga aquí.' } })
     expect(state.offers[0].label).toBe('Seguir aquí')
   })
 
