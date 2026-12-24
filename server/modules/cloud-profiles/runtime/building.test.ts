@@ -121,6 +121,16 @@ describe('a chain that one of the computers builds', () => {
     expect([...await ana.pass(), ...await bea.pass()]).toEqual([1]); await both()
     expect([states(ana), states(bea)]).toEqual([['building', 'saved', 'saved'], ['building', 'saved', 'saved']])
   })
+  it('waits while the server asks to be left alone, and goes on by itself once that is over', async () => {
+    await ana.launch(); await ana.pass(); await both()
+    // Added just now: its turn has to be asked for.
+    updateChain(ana.env, 'K1', { specs: [1, 3, 2] }); deliver(ana, 1); merge(ana, 1)
+    server.failNext('slow', { retryInMs: 60_000 })
+    expect([await ana.pass(), await ana.pass(), await code(ana.env.ownership!.claim({ spec: 3 }))]).toEqual([[], [], 'cloud-slow-down'])
+    expect([chainOn(ana).state, chainOn(ana).heldReason, states(ana)]).toEqual(['running', undefined, ['closed', 'saved', 'saved']])
+    ana.on.clock += 61_000
+    expect([await ana.pass(), states(ana)]).toEqual([[3], ['closed', 'saved', 'building']])
+  })
   it('does not start a Spec that has just been added to it and the other started by itself', async () => {
     await ana.launch(); await ana.pass(); await both()
     expect(await bea.start(3)).toBe('ok'); updateChain(ana.env, 'K1', { specs: [1, 3, 2] }); await both()

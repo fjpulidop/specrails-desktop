@@ -256,6 +256,14 @@ describe('going on with it here', () => {
     expect((await goOn({ ref: 'spec:shop-api/7' })).error.code).toBe('invalid_input')
   })
 
+  it('put out of the account, the person knows that nobody else will hear of it before it goes on', async () => {
+    cloud.view = signedInView({ session: 'out', account: null, signInError: 'signed_out', putOut: true, computers: [], profiles: [], projects: [] })
+    const asked = await goOn()
+    expect([asked.error, cloud.calls]).toMatchObject([{ code: 'confirmation_required', preview: { effect: expect.stringContaining('This computer is not in the account, so') } }, []])
+    expect((await goOn({ confirm: asked.error.confirmToken })).ok).toBe(true)
+    expect(cloud.calls).toEqual([['continueMission', mission, []]])
+  })
+
   it('the agent of a mission does not decide it for the person', async () => {
     h.ctx.firstPartyAgent = true
     expect((await goOn()).error.code).toBe('unauthorized')

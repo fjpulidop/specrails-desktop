@@ -181,7 +181,9 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - "Compare letters…" is offered where it solves something: the one that gets nothing, and the profile that waits for keys. In the menu of a computer it always is, also when they were compared here, because the other one may ask for them once more.
 - Deleting the account is offered only with `account.canDelete`, and takes the GitHub name typed. When this computer lacks something that the cloud has
   (`not_all_here`), nothing was deleted: the same dialog names it, and the name has to be typed again to go on without it, so that one more press is never enough.
-- `slow_down` is only the answer to something that the person asked for. Nothing in the window says that the cloud wants to be left alone: it goes on by itself.
+- `putOut` (out without having asked for it): the card of the account says that everything is still here, going on with a mission of another computer asks first because nobody there will find out,
+  and what waits for the person to choose is shown and settled as always. The menu keeps the way to it.
+- `slow_down` (of a Spec that is started, delivered or taken over, `cloud-slow-down`) is only the answer to something that the person asked for. Nothing in the window says that the cloud wants to be left alone: it goes on by itself.
 - The privacy notice is next to each place where a person can sign in: the card of the account and the menu.
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.

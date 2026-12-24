@@ -19,6 +19,7 @@ import { createKeyPair, createProfileKey, createRecovery as makeRecovery, enteri
 import { FORMAT, type CloudView, type Json } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type CloudKeys, type DeviceKeys, type KeyChange, type KeyStanding, type ReadUntil } from '../ports'
 import type { CloudIdentity, HeldProfile, IdentityStore } from './identity-file'
+import { CloudError } from './refusal'
 import { b64, bytes, highestOf, isEarlier, isPublicKey, keyIdOf, keysOf, mayBeOut, olderOf, openGiven, removedWithKeys, renewed, versionOf } from './profile-keys'
 
 export interface SessionDeps {
@@ -32,7 +33,7 @@ export interface SessionDeps {
   /** What `view()` or `profiles()` say is no longer what they said. */
   changed: () => void
 }
-export type SessionView = Pick<CloudView, 'session' | 'account' | 'signInError' | 'computers' | 'left' | 'approvers' | 'recovery'> & { keys?: Omit<NonNullable<CloudView['keys']>, 'stops'> }
+export type SessionView = Pick<CloudView, 'session' | 'account' | 'signInError' | 'putOut' | 'computers' | 'left' | 'approvers' | 'recovery'> & { keys?: Omit<NonNullable<CloudView['keys']>, 'stops'> }
 export interface SessionProfile { id: string; /** Null while this computer has no key for it. */ name: string | null; format: number; seq: number; /** Goes with `seq`. Null: the server has not said it yet. */ tag: string | null; /** The keys it has, not the ones that are held here. */ keyId: string | null; position: number }
 /**
  * A computer of the account that is given nothing, and why:
@@ -138,6 +139,8 @@ export function createCloudSession(deps: SessionDeps) {
   }
   /** What the person is told while signed out, until they try again. What was here is another computer's: this one is not signed in yet. */
   let signInError: SignInError | undefined = !current() && identity.copies().length ? 'signed_out' : undefined
+  /** It was in, and the cloud does not take it any more: the person did not sign out, and signing in may not be in their hands. */
+  let isPutOut = false
   /** Not of an action that was still waiting when the person signed out: there is nobody to be put out. */
   function noteOut(error: CloudRefusal): void {
     const own = current()
@@ -146,6 +149,7 @@ export function createCloudSession(deps: SessionDeps) {
     if (own.deleting && error.code === 'signed_out') return forgetHere()
     out = error.code as typeof out
     signInError = error.code as SignInError
+    isPutOut = true
   }
   /** Who this computer was in the account, its token and its keys. It is as one where nobody ever signed in. */
   function forgetHere(): void {
@@ -155,6 +159,7 @@ export function createCloudSession(deps: SessionDeps) {
     known = nothingYet()
     out = null
     signInError = undefined
+    isPutOut = false
   }
   const ownKeys = (own: Pick<CloudIdentity, 'publicKey' | 'privateKey'>): KeyPair => ({ publicKey: bytes(own.publicKey), privateKey: bytes(own.privateKey) })
   function warnOnce(text: string): void { if (!warned.has(text)) { warned.add(text); console.warn(`[cloud-profiles] ${text}`) } }
@@ -198,6 +203,7 @@ export function createCloudSession(deps: SessionDeps) {
     const me = await api.me(), features = me.features ?? []
     out = null
     signInError = undefined
+    isPutOut = false
     // The answer of deleting it was lost, and it is here: it was not done. Only the person asks for that again.
     if (signedIn().deleting) update({ deleting: undefined })
     // It would let whoever is removed go on reading.
@@ -626,7 +632,7 @@ export function createCloudSession(deps: SessionDeps) {
 
   function view(): SessionView {
     const own = current(), session = state()
-    if (!own || session === 'out') return { session, account: null, ...(signInError && { signInError }), computers: [], left: [], approvers: [], recovery: { exists: false } }
+    if (!own || session === 'out') return { session, account: null, ...(signInError && { signInError }), ...(isPutOut && { putOut: true as const }), computers: [], left: [], approvers: [], recovery: { exists: false } }
     return {
       session,
       account: { name: own.account.name, ...(session === 'in' && known.features.includes('account') && { canDelete: true as const }) },
@@ -730,10 +736,14 @@ export function createCloudSession(deps: SessionDeps) {
     /** The computers whose files these were, when they were copied here. What they hold is theirs: they may be working. */
     copiedFrom: (): string[] => identity.copies().map(({ device }) => device.id),
     accountId: (): string | null => current()?.account.id ?? null,
+    /** Deleting the account was asked for from here, and nobody has answered. */
+    isDeleting: (): boolean => !!current()?.deleting,
     /** Whether the server knows how to do that, as of the last round. */
     offers: (feature: 'orders' | 'keys' | 'phones' | 'account'): boolean => known.features.includes(feature),
     /** Also without a network, and of one that was removed: a claim may still name it. Empty when it was never seen. */
     computerName: (id: string): string => current()?.computers[id]?.name ?? '',
+    /** All the ones that are known, by their id. */
+    computerNames: (): Record<string, string> => Object.fromEntries(Object.entries(current()?.computers ?? {}).map(([id, { name }]) => [id, name])),
 
     /**
      * One round of everything that is kept in step with the server. `out` and `waiting` are answers, not failures;
@@ -824,8 +834,11 @@ export function createCloudSession(deps: SessionDeps) {
         if (isAsked && refusedWith(error, 'signed_out')) break
         // Asked again at once, it is known what became of it.
         if (!isAsked && error instanceof CloudUnreachable && !hasNoNetwork(error)) { isAsked = true; continue }
-        // A clear no, or the only one never got there or was no moment for it: it was not done.
-        if (error instanceof CloudRefusal && !isToWait(error) ? error.status < 500 : !isAsked) update({ deleting: undefined })
+        const answer = error instanceof CloudRefusal && !isToWait(error) ? error.status : 0, isNo = answer > 0 && answer < 500
+        // After one that was lost only a clear no says that it was not done.
+        if (isAsked && !isNo) throw new CloudError('maybe_deleted')
+        // Nor was it when the only one never got there or was no moment for it. Of a server that failed half-way, the next round knows.
+        if (answer < 500) update({ deleting: undefined })
         throw error
       }
       forgetHere()

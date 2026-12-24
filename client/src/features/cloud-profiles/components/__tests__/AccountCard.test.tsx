@@ -76,7 +76,8 @@ describe('deleting the account of the cloud', () => {
   it.each([
     ['offline', 'There is no connection with the cloud. Try again when it is back.'],
     ['slow_down', 'Too much has been asked of the cloud in a short time. Nothing was done: try again in a moment.'],
-    ['opening', 'Another profile is being opened on this computer. Try again when it ends.'],
+    ['opening', 'A profile or a project is still being opened on this computer. Try again when it ends.'],
+    ['maybe_deleted', 'The cloud did not answer, so it is not known whether the account was deleted. Specrails finds out as soon as it can ask, and you will see it here.'],
   ])('that it could not be done is said, and the question stays: %s', async (error, words) => {
     card(canDelete(), ({ method }) => method === 'DELETE' ? { status: 409, body: { error, detail: '' } } : undefined)
     click('cloud-delete-account')

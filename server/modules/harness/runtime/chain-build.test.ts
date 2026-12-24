@@ -462,12 +462,12 @@ describe('in a project the person\'s computers share', () => {
     expect(start).not.toHaveBeenCalled()
   })
 
-  it('tries again at the next pass when there is no connection, and holds it for any other refusal', async () => {
+  it.each(['cloud-offline', 'cloud-not-ready', 'cloud-slow-down'] as const)('tries again at the next pass when the cloud cannot be asked (%s), and holds it for any other refusal', async why => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
     launchChainByPerson(PERSON, env, 'K1')
     const d = startDeps(), p = ports(async (_project, chainEnv, chain, record) => (await startChainMember(chainEnv, chain, record, d)).change)
-    ownership.onClaim = () => { throw new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached.') }
+    ownership.onClaim = () => { throw new OwnershipError(why, 'Not now.') }
     await superviseChains(p); await superviseChains(p)
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'running' })
     expect(d.conversations).toEqual([])

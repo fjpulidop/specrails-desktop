@@ -14,7 +14,7 @@ import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../port
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
 import { seenOf } from './order-asks'
-import { DONE, answerOf, callsOf, deliveredOr, whyNotDelivered } from './order-kinds'
+import { DONE, answerOf, callsOf, deliveredOr, saidNo, whyNotDelivered } from './order-kinds'
 import type { OrderLedger, OrderRow } from './order-ledger'
 import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
 import { createOrderSender } from './order-sender'
@@ -176,7 +176,7 @@ export function createOrders(deps: OrdersDeps) {
         try { await deps.takeOver(projectId, item, order.from) } catch (error) {
           if (error instanceof MoreComes) return { ...refused('more_comes'), comes: allOf(project, error.comes).slice(0, 100) }
           const { code, message } = error as { code?: unknown; message?: string }
-          return refused((typeof code !== 'string' || code === 'built-elsewhere' ? 'elsewhere' : code) as OrderRefusalCode, message)
+          return saidNo(typeof code !== 'string' || code === 'built-elsewhere' ? 'elsewhere' : code, message?.slice(0, 500))
         }
       }
     }

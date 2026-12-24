@@ -68,7 +68,8 @@
       "slow_down": "Trop de tentatives en peu de temps. Réessayez dans un instant.",
       "failed": "La connexion n’a pas abouti. Réessayez.",
       "signed_out": "Cet ordinateur n’est plus connecté : il a peut-être été retiré depuis un autre, ou le compte a peut-être été supprimé. Tout ce qu’il avait est encore ici, comme projets locaux. Pour continuer avec le cloud, reconnectez-vous."
-    }
+    },
+    "stillHere": "Tout ce qu’il avait est encore ici, comme projets locaux."
   },
   "signOut": {
     "title": "Se déconnecter sur cet ordinateur ?",
@@ -85,7 +86,7 @@
     "typeName": "Pour confirmer, saisissez votre nom GitHub : {{name}}",
     "confirm": "Supprimer le compte",
     "missing": "Si vous continuez, ce qui manque ici ne sera plus que sur les ordinateurs qui l’ont :",
-    "missingWhy": "C’est peut-être un projet qui n’est pas ouvert ici, ou un changement qui attend votre choix.",
+    "missingWhy": "C’est peut-être un projet qui n’est pas ouvert ici, un projet dont les fichiers manquent ou datent d’avant, ou un changement qui attend votre choix.",
     "closedProfile": "Un profil qui ne s’ouvre pas sur cet ordinateur",
     "anyway": "Le supprimer quand même",
     "done": "Le compte est supprimé. Vos projets restent sur cet ordinateur."
@@ -445,6 +446,7 @@
     "confirmTitle": "Continuer cette mission ici ?",
     "confirmStops": "{{computer}} arrête d’y écrire dès qu’il l’apprend.",
     "left": "{{computer}} n’est plus l’un de vos ordinateurs. Ce qu’il n’avait pas envoyé ne sera pas ici.",
+    "apart": "Cet ordinateur n’est pas dans le compte : l’autre n’en saura rien. Ce que celui-là n’avait pas envoyé ne sera pas ici.",
     "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
     "confirmSpec": "{{spec}} vient avec elle, et {{computer}} arrête de la construire.",
     "confirmChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
@@ -655,12 +657,13 @@
     "folder": "Ce dossier ne peut pas être utilisé.",
     "numbers_taken": "Des Specs en cours utilisent des numéros qu’un autre ordinateur a déjà pris. Terminez-les ou fermez-les, puis réessayez.",
     "cannot_choose": "Ce texte n’a plus de place où revenir. Vous pouvez le copier et fermer la modification.",
-    "opening": "Un autre profil est en cours d’ouverture sur cet ordinateur. Réessayez à la fin.",
+    "opening": "Un profil ou un projet est encore en cours d’ouverture sur cet ordinateur. Réessayez à la fin.",
     "spec": "Cette Spec n’accepte pas cette modification maintenant.",
     "keys_unsupported": "Ce cloud ne sait pas encore changer les clés.",
     "account_unsupported": "Ce cloud ne sait pas encore supprimer un compte.",
     "name_differs": "Ce n’est pas le nom GitHub de ce compte.",
     "not_all_here": "Rien n’a été supprimé : cet ordinateur n’a pas tout ce qui est dans le cloud.",
+    "maybe_deleted": "Le cloud n’a pas répondu : on ne sait donc pas si le compte a été supprimé. Specrails le vérifiera dès qu’il pourra demander, et vous le verrez ici.",
     "no_key": "Cet ordinateur n’a jamais eu les clés de ce profil. Comparez les lettres avec un ordinateur qui les a.",
     "keys_busy": "Les clés n’ont pas pu être changées, car vos autres ordinateurs continuaient d’écrire. Rien n’est perdu : réessayez dans un instant.",
     "only_key_there": "C’est le seul à pouvoir ouvrir l’un de vos profils, il n’a donc pas été retiré. Ouvrez-y Specrails pour qu’il donne ses clés à cet ordinateur, ou supprimez ce profil, puis réessayez.",

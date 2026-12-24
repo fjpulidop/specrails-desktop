@@ -335,6 +335,8 @@ export interface CloudView {
    * not any more: it was removed on another one, or the account was deleted.
    */
   signInError?: 'access_denied' | 'not_invited' | 'no_room' | 'blocked' | 'github_unavailable' | 'too_many_computers' | 'slow_down' | 'failed' | 'signed_out'
+  /** While `out`: this computer was in and the cloud stopped taking it, for whatever `signInError` said then. What it had goes on here, and nobody else can be asked about it. */
+  putOut?: true
   computers: ComputerView[]
   /** The computers that are not in the account any more, removed or signed out. It is written down here: known without a connection too, while `computers` is still empty. */
   left: string[]
@@ -465,6 +467,7 @@ export interface ToldToCome { spec: number; chain?: string }
  * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
  * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`
  * (`/takeover`, `cloud-offline`), except the ones that need none: `GET /`, `GET /missions/:id/continue`, `/active`, the ones about opening a whole profile (what goes wrong with a project is in its list), `/leave`, `/conflicts/:id`.
+ * While the server asks to be left alone it is `slow_down` (`/takeover`, `cloud-slow-down`).
  */
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server'
@@ -474,6 +477,8 @@ export type CloudErrorCode =
   | 'slow_down'
   /** Deleting the account: the server does not know how to. What was typed is not its name. Something of it would be lost for this computer, and the person was not told. */
   | 'account_unsupported' | 'name_differs' | 'not_all_here'
+  /** It was asked for, and no answer says whether it was done. It is known as soon as the cloud can be asked. */
+  | 'maybe_deleted'
   /** The letters are not the ones this computer sees: somebody may be in the middle. */
   | 'letters_differ'
   /** It is the only computer that can open the profiles: without a recovery code they would be lost. */

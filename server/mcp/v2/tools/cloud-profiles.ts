@@ -100,6 +100,7 @@ function begin(ctx: V2CallContext, args: Args): string {
 /** What comes next after each refusal; nothing where its own sentence says it. */
 const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, NextCall[]> = {
   disabled: [], bad_request: [], server: [], letters_differ: [], clone_failed: [], folder: [], numbers_taken: [], slow_down: [], account_unsupported: [], name_differs: [],
+  maybe_deleted: list('Who is signed in here: nobody, once it is known that the account was deleted.'),
   signed_out: [nextCall('Gives the address the person signs in at.', { op: 'sign_in' })],
   not_invited: [nextCall('Another GitHub account of the person may be invited.', { op: 'sign_in' })], blocked: [nextCall('Another GitHub account of the person may use it.', { op: 'sign_in' })],
   // What this computer does not have is named in the call itself: `accountRefusal`.
@@ -122,7 +123,7 @@ const NONE = {
 }
 const CODES: Partial<Record<CloudErrorCode, ConstructorParameters<typeof V2ToolError>[0]>> = {
   disabled: 'not_found', not_found: 'not_found', bad_request: 'invalid_input', folder: 'invalid_input', other_repository: 'invalid_input', name_differs: 'invalid_input',
-  signed_out: 'unauthorized', waiting: 'unauthorized', not_invited: 'unauthorized', blocked: 'unauthorized', offline: 'provider_unavailable', server: 'provider_unavailable', slow_down: 'provider_unavailable',
+  signed_out: 'unauthorized', waiting: 'unauthorized', not_invited: 'unauthorized', blocked: 'unauthorized', offline: 'provider_unavailable', server: 'provider_unavailable', slow_down: 'provider_unavailable', maybe_deleted: 'provider_unavailable',
 }
 /** One that the cloud's server says ("internal"): for whoever looks into it, never in a sentence for the person. */
 const CODE = /^[a-z]+(_[a-z]+)*$/
@@ -249,13 +250,14 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
 }
 
-interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null; /** That computer is not in the account any more. */ left: boolean }
+interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null; /** That computer is not in the account any more. */ left: boolean; /** Nor is this one: nobody else hears of it. */ apart: boolean }
 /** A mission, and the computer that has it when it is not this one. */
 async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMission> {
-  const { computers, left } = await signedIn(ctx)
+  // Put out of the account there is nobody to ask: the mission goes on here as it was last seen.
+  const { computers, left, putOut } = await cloudView(ctx).then((cloud) => (cloud.putOut ? cloud : signedIn(ctx)))
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
-  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null, left: !!there && left.includes(there.computerId) }
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null, left: !!there && left.includes(there.computerId), apart: putOut === true }
 }
 
 /** What this call told the person that comes with a mission: `ctx.v2` is made for each one. */
@@ -341,7 +343,7 @@ async function point(ctx: V2CallContext, args: Args): Promise<ChoicePoint | null
     return cloud.profiles.length > 1 ? { question: t('cloud.ask.share', { project: row.name }), choices: cloud.profiles.map(toProfile) } : null
   }
   if (op === 'resolve') {
-    const cloud = await signedIn(ctx)
+    const cloud = await cloudView(ctx)
     if (!text(options.conflict) && cloud.conflicts.length > 1) return { question: t('cloud.ask.conflict'), choices: cloud.conflicts.slice(0, 10).map((item) => ({ id: optionId(item.id), label: conflictTitle(ctx, item), effect: [inLine(ctx.v2.projects().find((row) => row.id === item.projectId)?.name ?? '', 80), pathOf(item, ' › ')].filter(Boolean).join(' · ') || undefined, call: again({ conflict: item.id }) })) }
     if (!cloud.conflicts.length) return null
     const item = conflictOf(ctx, cloud, args), side = (value: unknown, max: number): string => quoted(clip(neutralize(inLines(value) || t('cloud.word.nothing')), max))
@@ -484,11 +486,12 @@ function shown(ctx: V2CallContext, cloud: CloudView, entered = false): ReturnTyp
   }
   const account = inLine(cloud.account?.name ?? '', 80), strangers = (all: ReadonlyArray<{ id: string; name: string }>): string => all.map((item) => strangerName(item.name, item.id)).join(', ')
   const keyless = cloud.profiles.some((item) => item.sync.problem?.code === 'waiting_key'), compare = entered || keyless ? notCompared(cloud).filter((item) => !item.phone) : []
-  const summary = cloud.session === 'out' ? [t('cloud.summary.out'), ...(cloud.signInError ? [t(`cloud.sign_in.${cloud.signInError}`)] : [])]
+  const clashes = cloud.conflicts.length ? [t('cloud.summary.conflicts', { count: cloud.conflicts.length })] : []
+  const summary = cloud.session === 'out' ? [t('cloud.summary.out'), ...(cloud.signInError ? [t(`cloud.sign_in.${cloud.signInError}`)] : []), ...(cloud.putOut && cloud.signInError !== 'signed_out' ? [t('cloud.sign_in.still_here')] : []), ...clashes]
     : cloud.session === 'waiting' ? [t(cloud.approvers.length ? 'cloud.summary.waiting' : cloud.recovery.exists ? 'cloud.summary.waiting_nobody' : 'cloud.summary.waiting_no_code', { account, computers: cloud.approvers.map((item) => strangerName(item.name, item.id)).join(', ') })]
     : [t('cloud.summary.in', { account, profiles: cloud.profiles.map((item) => cloudName(item.name, item.id)).join(', ') || '—', here: here.length, away: away.length }),
       ...(cloud.profiles.length ? [] : [t('cloud.summary.start')]), ...(cloud.opening ? [openingWords(ctx, cloud, cloud.opening)] : []),
-      ...(cloud.conflicts.length ? [t('cloud.summary.conflicts', { count: cloud.conflicts.length })] : []), ...(otherKey.length ? [t('cloud.summary.other_key', { computers: otherKey.map((item) => strangerName(item.name, item.id)).join(', ') })] : []), ...(pending.length ? [t('cloud.summary.pending', { computers: strangers(pending) })] : []),
+      ...clashes, ...(otherKey.length ? [t('cloud.summary.other_key', { computers: otherKey.map((item) => strangerName(item.name, item.id)).join(', ') })] : []), ...(pending.length ? [t('cloud.summary.pending', { computers: strangers(pending) })] : []),
       ...(compare.length ? [t('cloud.summary.compare', { computers: strangers(compare) })] : []), ...(cloud.keys?.kept.length ? [t('cloud.summary.kept', { computers: strangers(cloud.keys.kept) })] : []), ...(cloud.recovery.renew ? [t('cloud.summary.renew')] : [])]
   return result(data, { summary: summary.join(' '), untrusted: untrusted(...LISTED.filter((pointer) => pointer === '/summary' || Object.hasOwn(data, pointer.split('/')[2]!))) })
 }
@@ -651,14 +654,14 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said(there.left ? 'take_over_left' : 'take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
   }
   if (op === 'continue_mission') {
-    const { id, ref, title, there, computer, lastSeenAt, left } = await missionNamed(ctx, args), since = there?.workingSince, as = left ? '_left' : ''
+    const { id, ref, title, there, computer, lastSeenAt, left, apart } = await missionNamed(ctx, args), since = there?.workingSince, as = left ? '_left' : ''
     const comes = there && !there.coming ? (await send(ctx, 'GET', `/missions/${enc(id)}/continue`)).comes as ComesWithMission[] : []
     toldOf.set(ctx.v2, comes.map(({ spec, chain }) => ({ spec, ...(chain && { chain: chain.id }) })))
     const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}${as}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
     // Of one that is not seen nobody knows whether its agent still works: it is asked all the same, with when it was last seen.
     const working = [there?.gone ? goneSince(ctx, lastSeenAt).gone ?? '' : since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
     // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
-    return { ...said(`continue_mission${as}`, { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
+    return { ...said(`continue_mission${apart ? '_apart' : as}`, { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length || apart ? {} : { nothingToAsk: true as const }) }
   }
   if (LETTERS.includes(op)) {
     const who = await peer(ctx, args, op), { id, name, letters, phone } = who
@@ -788,7 +791,8 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     if (there) await bringHere(ctx, `/missions/${enc(id)}/continue`, { told: toldOf.get(ctx.v2) ?? [] })
     return done(there ? 'continue_mission' : 'mission_here', { mission: title, computer }, { mission: ref, ...(there && !there.coming ? { from: computer } : {}) }, { refs: { mission: ref }, untrusted: ['/data/from'] })
   }
-  const cloud = await signedIn(ctx)
+  // What waits to be chosen is of the projects of this computer, whoever is signed in.
+  const cloud = await (op === 'resolve' ? cloudView : signedIn)(ctx)
   switch (op) {
     case 'use': {
       const wanted = text(options.profile), fixed = wanted === 'local' || wanted === 'all' ? wanted : null, chosen = fixed ? null : profile(ctx, cloud, args)

@@ -35,7 +35,10 @@ export function ProfilesSection() {
   return (
     <>
       {session === 'waiting' && <EntryCard onEntered={() => setOffering(true)} />}
-      {session === 'in' && <><WaitingComputersCard /><WaitingPhonesCard onLook={setPhone} /><UntrustedComputersCard onRemove={setRemoving} /><ConflictsCard /><NoticesCard /></>}
+      {session === 'in' && <><WaitingComputersCard /><WaitingPhonesCard onLook={setPhone} /><UntrustedComputersCard onRemove={setRemoving} /></>}
+      {/* Of the projects of this computer, whoever is signed in. */}
+      <ConflictsCard />
+      {session === 'in' && <NoticesCard />}
       <AccountCard onCreateCode={createCode} />
       {session === 'in' && <><ProfileCards /><ComputersCard onRemove={setRemoving} /><PhonesCard onRemove={setRemoving} /><KeysCard /><OrdersCard /><OrdersHistoryCard /><RecoveryCard creating={busy !== null} onCreate={createCode} /></>}
       {removing && <RemoveComputerDialog computer={removing} onClose={() => setRemoving(null)} onCode={setCode} />}

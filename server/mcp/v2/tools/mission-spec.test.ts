@@ -239,6 +239,8 @@ describe('specrails_mission: building a Spec', () => {
     await expect(act('verify')).rejects.toThrow(/^Rejected: Spec #12 is being built on Tower SYSTEM: go on: here/)
     refused('cloud-offline', 'The cloud cannot be reached.')
     await expect(act('deliver')).rejects.toThrow(/there is no way around it\.$/)
+    refused('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.')
+    await expect(act('deliver')).rejects.toThrow(/^Rejected: Too much has been asked of Specrails Cloud in a short time\. Nothing was done: try again in a moment\. Nothing is wrong with your work: go on with what does not need the cloud, and make the same call again in a moment\.$/)
   })
 
   it('asks for the delivery and reads the gate’s answer out as what to do next', async () => {

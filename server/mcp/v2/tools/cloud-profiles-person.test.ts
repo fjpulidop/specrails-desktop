@@ -507,7 +507,7 @@ describe('no dead end', () => {
     }
   })
 
-  const OWNERSHIP: Record<OwnershipErrorCode, string[]> = { 'built-elsewhere': ['Tower'], 'cloud-offline': [], 'cloud-not-ready': [], renumbered: ['12'], 'earlier-work-elsewhere': ['6', 'https://github.com/acme/shop-api/pull/1'] }
+  const OWNERSHIP: Record<OwnershipErrorCode, string[]> = { 'built-elsewhere': ['Tower'], 'cloud-offline': [], 'cloud-not-ready': [], 'cloud-slow-down': [], renumbered: ['12'], 'earlier-work-elsewhere': ['6', 'https://github.com/acme/shop-api/pull/1'] }
   // A mission that another computer has is refused in the same words wherever it is asked: missions-elsewhere.test.ts.
   it.each(Object.entries(OWNERSHIP))('%s says what comes next', async (code, details) => {
     refuseStart(code, details)

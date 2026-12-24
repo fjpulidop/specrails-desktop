@@ -422,8 +422,9 @@ tokens.
   record, rails, chains, the inbox, the overview). `projectElsewhere` replaces every other offer: only opening it and
   `take_over`. A chain holds its Specs too, less the finished ones and the ones whose turn is of another computer or of
   this one: taking one of them over takes the chain, which is what is asked for. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
-  in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
-  `earlier-work-elsewhere`), each with its next call.
+  in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `cloud-slow-down`, `renumbered`,
+  `earlier-work-elsewhere`), each with its next call. With `cloud-slow-down` it is the same one again in a moment: op `sync` is
+  refused too while the cloud asks to be left alone.
 - **A computer that is not in the account any more** (`Elsewhere.left`, from `CloudView.left`) neither builds nor answers,
   nor can the person go there. Its texts are other ones (`core.hold.elsewhere.left`, the `*_left` keys of `cloud`), what
   it was building is `needs_you`, and the inbox has it: what it asked, or an item `abandoned` when it asked nothing.
@@ -454,7 +455,7 @@ tokens.
 - **Deleting the account** (`delete_account`) has the strictest treatment there is: irreversible, the person's own yes in a dialog of the client whatever
   `mcp_confirm_in_client` says, only at this computer, and refused to the agent of a mission. Before the question the person types their GitHub name in a form of the client
   (`options.account`); the one an agent passed is compared all the same, and the app compares it once more. The preview says what goes, what stays, that it cannot be undone and how long the daily copies take
-  to forget it. With `not_all_here` nothing was deleted: the answer names what would not be on this computer, and the next call takes those names in `options.without`, with another yes.
+  to forget it. With `not_all_here` nothing was deleted: the answer names what would not be on this computer, and the next call takes those names in `options.without`, with another yes. With `maybe_deleted` the cloud did not answer: `op: "list"` says it as soon as it is known (nobody signed in: it was deleted).
 - **What needs their own yes** (`own` in `OPS`, `ownYes` in the registry): what somebody would want of an agent they
   deceived with the name of a computer, a Spec that arrived from elsewhere or a file of a repository. Letting a computer
   in, the recovery code, taking a build over and what is dropped for good run only on a yes in a dialog of the client;

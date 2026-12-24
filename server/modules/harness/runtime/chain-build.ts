@@ -142,7 +142,7 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
       if (step.kind === 'start') {
         const record = entries.find(entry => entry.record.id === step.id)!.record
         try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
-        // Without a connection its turn cannot be asked for: nothing for the person to settle, the next pass tries again.
+        // Without a connection, or while the cloud asks to be left alone, its turn cannot be asked for: nothing for the person to settle, the next pass tries again.
         catch (error) { if (!(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))

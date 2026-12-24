@@ -984,7 +984,7 @@ describe('by itself', () => {
       await expect(mac.cloud.sync()).rejects.toMatchObject(refused)
       server.requests.length = 0
       for (const work of [mac.cloud.sync(), mac.cloud.createProfile('Work'), mac.cloud.renameComputer(mac.session.deviceId()!, 'Other'), mac.cloud.signOut(false)]) await expect(work).rejects.toMatchObject(refused)
-      expect(await code(mac.cloud.ownership('atlas').claim({ spec: 15 }))).toBe('cloud-not-ready')
+      expect(await code(mac.cloud.ownership('atlas').claim({ spec: 15 }))).toBe('cloud-slow-down')
       mac.cloud.looked()
       expect([server.requests, await requestsIn(mac, MINUTE), mac.cloud.view().session]).toEqual([[], 0, 'in'])
       await requestsIn(mac, 75)

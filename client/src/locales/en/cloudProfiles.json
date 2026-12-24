@@ -68,7 +68,8 @@
       "slow_down": "Too many attempts in a short time. Try again in a moment.",
       "failed": "Signing in did not work. Try again.",
       "signed_out": "This computer is no longer signed in: it may have been removed on another one, or the account may have been deleted. Everything it had is still here, as local projects. To go on with the cloud, sign in again."
-    }
+    },
+    "stillHere": "Everything it had is still here, as local projects."
   },
   "signOut": {
     "title": "Sign out on this computer?",
@@ -85,7 +86,7 @@
     "typeName": "To confirm, type your GitHub name: {{name}}",
     "confirm": "Delete the account",
     "missing": "If you go on, what is missing here will only be on the computers that have it:",
-    "missingWhy": "It may be a project that is not open here, or a change that waits for you to choose.",
+    "missingWhy": "It may be a project that is not open here, one whose files are missing or from before, or a change that waits for you to choose.",
     "closedProfile": "A profile that does not open on this computer",
     "anyway": "Delete it anyway",
     "done": "The account is deleted. Your projects stay on this computer."
@@ -445,6 +446,7 @@
     "confirmTitle": "Continue this mission here?",
     "confirmStops": "{{computer}} stops writing in it as soon as it finds out.",
     "left": "{{computer}} is no longer one of your computers. What it had not uploaded will not be here.",
+    "apart": "This computer is not in the account, so the other one will not find out. What that one had not uploaded will not be here.",
     "confirmWorking": "Its agent is working there now, and it is interrupted.",
     "confirmSpec": "{{spec}} comes with it, and {{computer}} stops building it.",
     "confirmChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
@@ -655,12 +657,13 @@
     "folder": "That folder cannot be used.",
     "numbers_taken": "Some Specs under way use numbers that another computer already used. Finish or close them, and try again.",
     "cannot_choose": "That text no longer has a place to go back to. You can copy it and close the change.",
-    "opening": "Another profile is being opened on this computer. Try again when it ends.",
+    "opening": "A profile or a project is still being opened on this computer. Try again when it ends.",
     "spec": "This Spec does not accept that change now.",
     "keys_unsupported": "This cloud does not know how to change the keys yet.",
     "account_unsupported": "This cloud does not know how to delete an account yet.",
     "name_differs": "That is not the GitHub name of this account.",
     "not_all_here": "Nothing was deleted: this computer does not have everything the cloud has.",
+    "maybe_deleted": "The cloud did not answer, so it is not known whether the account was deleted. Specrails finds out as soon as it can ask, and you will see it here.",
     "no_key": "This computer never had the keys of that profile. Compare letters with a computer that has them.",
     "keys_busy": "The keys could not be changed because your other computers kept writing meanwhile. Nothing was lost: try again in a moment.",
     "only_key_there": "It is the only one that can open one of your profiles, so it has not been removed. Open Specrails on it so that it gives its keys to this computer, or delete that profile, and try again.",

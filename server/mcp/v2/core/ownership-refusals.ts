@@ -18,7 +18,7 @@ import { optionsOf } from './views'
 
 type RefusedCode = OwnershipErrorCode | typeof MISSION_ELSEWHERE | 'foreign-pull-request'
 const KEYS: Record<RefusedCode, string> = {
-  'built-elsewhere': 'core.refused.built_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready',
+  'built-elsewhere': 'core.refused.built_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready', 'cloud-slow-down': 'core.refused.cloud_slow_down',
   renumbered: 'core.refused.renumbered', 'earlier-work-elsewhere': 'core.refused.earlier_work_elsewhere',
   'mission-elsewhere': 'core.refused.mission_elsewhere',
   // The record of a Spec may have been written on another computer, and what it says of its pull request with it.
@@ -63,7 +63,7 @@ export async function explainOwnership(ctx: V2CallContext, args: Record<string, 
   // Where the answer puts a number, only a number: it ends in a call that the agent may make.
   const first = body.code === 'built-elsewhere' || body.code === 'mission-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
   const profiles = (options: Record<string, unknown>, why: string, ref?: string): NextCall => ({ tool: 'specrails_projects', args: { action: 'profiles', ...(ref ? { ref } : {}), options }, why })
-  const next: NextCall[] = []
+  const { confirm: _confirm, dryRun: _dryRun, ...same } = args, next: NextCall[] = []
   if (body.code === 'built-elsewhere') {
     if (about?.ref) next.push(profiles({ op: 'take_over' }, left ? 'Only if the person wants it here.' : 'Only if the person wants it here: the other computer stops.', about.ref))
     next.push(profiles({ op: 'list' }, 'What each computer is building.'))
@@ -74,12 +74,14 @@ export async function explainOwnership(ctx: V2CallContext, args: Record<string, 
     else next.push(profiles({ op: 'list' }, 'Which computers there are.'))
   } else if (body.code === 'cloud-offline') next.push(profiles({ op: 'sync' }, 'Tries the connection again; then repeat the call.'))
   else if (body.code === 'cloud-not-ready') next.push(profiles({ op: 'sync' }, 'Brings the profile up to date, and says what it still lacks.'))
+  // Syncing would be refused too.
+  else if (body.code === 'cloud-slow-down') next.push({ tool: ctx.v2.tool, args: same, why: 'The same call, in a moment.' })
   else if (body.code === 'renumbered' && about && first) {
-    const { confirm: _confirm, dryRun: _dryRun, ...same } = args, isChain = /^K/.test(first)
+    const isChain = /^K/.test(first)
     next.push({ tool: ctx.v2.tool, args: isChain && !args.ref ? { ...same, options: { ...optionsOf(args), chain: first } } : { ...same, ref: formatRef(isChain ? 'chain' : 'spec', first, about.project) }, why: 'The same call, with its new number.' })
   } else if (body.code === 'earlier-work-elsewhere' && about && first) {
     next.push({ tool: 'specrails_specs', args: { action: 'record', ref: formatRef('spec', first, about.project), options: { op: 'merge_state' } }, why: 'Whether that earlier work can be merged now.' })
   }
   const params = { url: addressOf(said), number: first || '?', spec: first || '?', pr: second ? ` (${second})` : '', computer: first || ctx.v2.t('core.refused.another_computer') }
-  return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', left ? ctx.v2.t(holdKey(left), holdParams(left)) : ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
+  return new V2ToolError(body.code === 'cloud-offline' || body.code === 'cloud-slow-down' ? 'provider_unavailable' : 'conflict', left ? ctx.v2.t(holdKey(left), holdParams(left)) : ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
 }

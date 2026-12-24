@@ -68,7 +68,8 @@
       "slow_down": "Zu viele Versuche in kurzer Zeit. Versuch es gleich noch einmal.",
       "failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
       "signed_out": "Dieser Computer ist nicht mehr angemeldet: Vielleicht wurde er auf einem anderen entfernt, oder das Konto wurde gelöscht. Alles, was er hatte, ist noch hier, als lokale Projekte. Um mit der Cloud weiterzumachen, melde dich wieder an."
-    }
+    },
+    "stillHere": "Alles, was er hatte, ist noch hier, als lokale Projekte."
   },
   "signOut": {
     "title": "Auf diesem Computer abmelden?",
@@ -85,7 +86,7 @@
     "typeName": "Gib zur Bestätigung deinen GitHub-Namen ein: {{name}}",
     "confirm": "Konto löschen",
     "missing": "Wenn du weitermachst, ist das, was hier fehlt, nur noch auf den Computern, die es haben:",
-    "missingWhy": "Das kann ein Projekt sein, das hier nicht geöffnet ist, oder eine Änderung, die auf deine Entscheidung wartet.",
+    "missingWhy": "Das kann ein Projekt sein, das hier nicht geöffnet ist, eines, dessen Dateien fehlen oder von früher sind, oder eine Änderung, die auf deine Entscheidung wartet.",
     "closedProfile": "Ein Profil, das sich auf diesem Computer nicht öffnen lässt",
     "anyway": "Trotzdem löschen",
     "done": "Das Konto ist gelöscht. Deine Projekte bleiben auf diesem Computer."
@@ -445,6 +446,7 @@
     "confirmTitle": "Hier mit dieser Mission weitermachen?",
     "confirmStops": "{{computer}} hört auf, darin zu schreiben, sobald er davon erfährt.",
     "left": "{{computer}} ist keiner deiner Computer mehr. Was er nicht hochgeladen hatte, kommt nicht mit.",
+    "apart": "Dieser Computer ist nicht im Konto, deshalb erfährt der andere nichts davon. Was der nicht hochgeladen hatte, ist hier nicht dabei.",
     "confirmWorking": "Der Agent arbeitet dort gerade und wird unterbrochen.",
     "confirmSpec": "{{spec}} kommt mit, und {{computer}} hört auf, sie zu bauen.",
     "confirmChain": "{{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
@@ -655,12 +657,13 @@
     "folder": "Dieser Ordner lässt sich nicht verwenden.",
     "numbers_taken": "Einige laufende Specs haben Nummern, die ein anderer Computer schon vergeben hat. Beende oder schließe sie und versuche es noch einmal.",
     "cannot_choose": "Für diesen Text gibt es keinen Platz mehr. Du kannst ihn kopieren und die Änderung schließen.",
-    "opening": "Auf diesem Computer wird gerade ein anderes Profil geöffnet. Versuche es danach erneut.",
+    "opening": "Auf diesem Computer wird noch ein Profil oder ein Projekt geöffnet. Versuche es danach erneut.",
     "spec": "Diese Spec nimmt die Änderung gerade nicht an.",
     "keys_unsupported": "Diese Cloud kann die Schlüssel noch nicht wechseln.",
     "account_unsupported": "Diese Cloud kann noch kein Konto löschen.",
     "name_differs": "Das ist nicht der GitHub-Name dieses Kontos.",
     "not_all_here": "Es wurde nichts gelöscht: Dieser Computer hat nicht alles, was in der Cloud ist.",
+    "maybe_deleted": "Die Cloud hat nicht geantwortet, deshalb ist nicht bekannt, ob das Konto gelöscht wurde. Specrails prüft es, sobald es nachfragen kann, und du siehst es hier.",
     "no_key": "Dieser Computer hatte nie die Schlüssel dieses Profils. Vergleiche die Buchstaben mit einem Computer, der sie hat.",
     "keys_busy": "Die Schlüssel konnten nicht gewechselt werden, weil deine anderen Computer währenddessen weitergeschrieben haben. Nichts ist verloren: Versuch es gleich noch einmal.",
     "only_key_there": "Nur dort lässt sich eines deiner Profile öffnen, deshalb wurde nichts entfernt. Öffne Specrails dort, damit dieser Computer die Schlüssel bekommt, oder lösche das Profil, und versuch es noch einmal.",

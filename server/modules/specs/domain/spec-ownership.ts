@@ -44,7 +44,11 @@ export interface SpecOwnership {
   told?(spec: number): ToldOfSpec
 }
 
-export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
+/**
+ * The ones that begin with `cloud-` say nothing against the Spec, only that it cannot be asked now: a chain waits, and tries again by itself (`chain-build.ts`).
+ * `cloud-slow-down`: the server asks to be left alone for a while. Bringing the profile up to date is refused too until then.
+ */
+export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'cloud-slow-down' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 /** A refusal like any other of a Spec. `details`: the computer, the new number, or the earlier Spec and its pull request. */
 export class OwnershipError extends SpecRecordError {
   constructor(override readonly code: OwnershipErrorCode, message: string, details: Array<string | undefined> = []) { super(code, message, details.filter((detail): detail is string => !!detail)); this.name = 'OwnershipError' }

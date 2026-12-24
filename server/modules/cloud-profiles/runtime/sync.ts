@@ -545,7 +545,8 @@ export function createCloudSync(deps: SyncDeps) {
           // Opening it is accepting what it runs, as it is now: what another computer writes in it later waits to be accepted here.
           if (accepts) source.acceptCommands(new Map(store.documents(profileId, documentName(cloudProjectId, '')).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place && content !== null ? [[place.local, content] as const] : [] })))
         } catch (error) { store.saveProject({ id: cloudProjectId, profileId, projectId: null }); throw error }
-        return settle(profileId)
+        // Without anybody to ask, what is known of it enters all the same: the account may have been deleted meanwhile, and then nobody else would bring it.
+        try { return await settle(profileId) } catch (error) { await documents.catchUp(profileId); throw error }
       })
     },
     /** Takes a project out of the cloud, for every computer. Its files stay in each of them, as a local project. What cannot be done now, the rounds finish. */

@@ -85,7 +85,7 @@ Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil app
 
 Un téléphone associé parle directement à votre ordinateur, par une connexion chiffrée. Ainsi, vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
 
-Seule la reconnexion en utilise un : quand l'app se rouvre, le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
+Seuls l'appairage avec un code et la reconnexion en utilisent un : le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
 
 Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux appareils sur le même réseau privé, par exemple avec **Tailscale** : installez-le sur l'ordinateur et sur le téléphone, et connectez-vous au même compte.
 

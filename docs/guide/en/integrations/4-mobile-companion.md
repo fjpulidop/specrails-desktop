@@ -85,7 +85,7 @@ In **Settings ▸ Mobile** on Desktop, you can limit a paired device to some pro
 
 A paired phone talks to your computer directly, over an encrypted connection. That way, your missions, specs and code never pass through a server of ours.
 
-Only reconnecting uses one: when the app opens again, the phone and Desktop find each other through a small mailbox at specrails.dev. It carries the connection details (network addresses and device identifiers), which expire after 60 seconds, and nothing about your projects.
+Only pairing with a code and reconnecting use one: the phone and Desktop find each other through a small mailbox at specrails.dev. It carries the connection details (network addresses and device identifiers), which expire after 60 seconds, and nothing about your projects.
 
 On the same Wi-Fi it simply works. Away from home, put both devices on the same private network, for example with **Tailscale**: install it on the computer and on the phone and sign in to the same account.
 

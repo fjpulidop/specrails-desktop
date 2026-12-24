@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openDoor } from '../door'
 import { openKeep, type Attempt, type Identity } from '../keep'
 import { createAccount, SERVER } from './account'
 import { atlas, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
 import { createIndexedDb } from './indexed-db'
-import { letIn, openPhone, readingPhone, REDIRECT } from './phone'
+import { later, letIn, openPhone, readingPhone, REDIRECT } from './phone'
 
 const sha256 = async (text: string): Promise<string> => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const MINUTE = 60_000
@@ -151,7 +151,7 @@ describe('signing out', () => {
     const { phone, account } = await readingPhone(atlas()), { id } = account.phone()
     await phone.door.beginSignIn()
     expect(phone.db.rows('records').length).toBeGreaterThan(10)
-    await phone.door.signOut()
+    expect(await phone.door.signOut()).toBe('done')
     expect(left(phone.db)).toEqual([])
     expect(phone.state()).toEqual({ session: 'out', account: null, approvers: [], computers: [], reading: 'nothing', profiles: [], syncedAt: null, offline: false })
     expect(account.requests.at(-1)).toMatchObject({ method: 'DELETE', path: `/devices/${id}` })
@@ -160,11 +160,92 @@ describe('signing out', () => {
   })
 
   it('leaves nothing here also when the server cannot be told', async () => {
-    const { phone, account } = await readingPhone(atlas())
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { phone, account } = await readingPhone(atlas()), before = account.requests.length
     account.down()
-    await phone.door.signOut()
+    // Without a connection it is said at once: there is nothing to wait for.
+    expect(await phone.door.signOut()).toBe('not_told')
+    expect(account.requests.slice(before)).toMatchObject([{ method: 'DELETE' }])
     expect(left(phone.db)).toEqual([])
     expect(phone.state().session).toBe('out')
+  })
+
+  it('has nobody to take out when a computer had already removed it', async () => {
+    const { phone, account } = await readingPhone(atlas())
+    account.phones.length = 0
+    expect(await phone.door.signOut()).toBe('done')
+    expect(phone.state()).toMatchObject({ session: 'out' })
+    expect(phone.state()).not.toHaveProperty('error')
+  })
+
+  it('tells the server also when this browser does not let go, and says so without waiting for it', async () => {
+    const { phone, account } = await readingPhone(atlas())
+    let answer = (): void => undefined
+    const real = account.fetch, held = new Promise<void>(resolve => { answer = resolve }), again = await openPhone({ ...account, fetch: (async (address: string, init?: RequestInit) => { if (init?.method === 'DELETE') await held; return real(address, init) }) as typeof fetch }, { db: phone.db })
+    phone.db.silent('records')
+    await expect(again.door.signOut()).rejects.toMatchObject({ name: 'UnknownError' })
+    expect(account.phones).toHaveLength(1)
+    answer()
+    await vi.waitFor(() => expect(account.phones).toEqual([]))
+  })
+
+  describe('while the server asks to be left alone', () => {
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+    /** In, with the server resting for `ms` since its last answer if `asked`, and otherwise from the next one. Only the waits are of the test. */
+    async function resting(ms: number, asked: boolean) {
+      const clock = { now: NOW }, reading = await readingPhone(atlas(), { now: () => clock.now }), { phone, account } = reading, { id } = account.phone()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      account.slow(ms)
+      if (asked) await phone.door.refresh()
+      account.requests.length = 0
+      const out = phone.door.signOut(), told = vi.fn<(how: string) => void>()
+      void out.then(told)
+      for (let turn = 0; turn < 200; turn++) await later()
+      return { ...reading, out, told, left: () => left(phone.db), said: () => account.requests.map(({ method, path }) => `${method} ${path}`), leaving: `DELETE /devices/${id}`, pass: async (more: number) => { clock.now += more; await vi.advanceTimersByTimeAsync(more); for (let turn = 0; turn < 20; turn++) await later() } }
+    }
+
+    it('is out at once, and the server is told as soon as it attends', async () => {
+      const { phone, account, out, told, left, said, leaving, pass } = await resting(5000, true)
+      expect([phone.state().session, phone.states.at(-1)?.session, left()]).toEqual(['out', 'out', []])
+      account.slow(0)
+      await pass(4999)
+      expect([said(), told.mock.calls]).toEqual([[], []])
+      await pass(1)
+      expect([await out, said(), account.phones]).toEqual(['done', [leaving], []])
+      expect(phone.state()).toMatchObject({ session: 'out' })
+    })
+
+    it('also when that is what it answers to the one that leaves', async () => {
+      const { phone, account, out, told, left, said, leaving, pass } = await resting(3000, false)
+      expect([phone.state().session, left(), said(), told.mock.calls]).toEqual(['out', [], [leaving], []])
+      account.slow(0)
+      await pass(3000)
+      expect([await out, said(), account.phones]).toEqual(['done', [leaving, leaving], []])
+    })
+
+    it('does not wait for one that asks for too long, and says that it was not told', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const { phone, account, out, left, said } = await resting(15_001, true)
+      expect([await out, phone.state().session, left(), said(), account.phones.length]).toEqual(['not_told', 'out', [], [], 1])
+    })
+
+    it('nor for one that goes on asking for a little more', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const { out, told, said, leaving, pass } = await resting(6000, false)
+      await pass(6000)
+      expect(told).not.toHaveBeenCalled()
+      await pass(6000)
+      expect([await out, said()]).toEqual(['not_told', [leaving, leaving, leaving]])
+    })
+
+    it('knows only in memory who it was: the token is not here while it waits', async () => {
+      const { account, out, phone, pass } = await resting(5000, true), { token } = account.phone()
+      expect(JSON.stringify([phone.states.at(-1), ...['own', 'attempts', 'copies', 'records', 'orders'].map(name => phone.db.rows(name))])).not.toContain(token)
+      account.slow(0)
+      await pass(5000)
+      await out
+      expect(account.requests.at(-1)?.headers.Authorization).toBe(`Bearer ${token}`)
+    })
   })
 
   it('leaves nothing here when a computer removes it, before it says so', async () => {

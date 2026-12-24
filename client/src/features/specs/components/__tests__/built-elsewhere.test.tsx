@@ -219,13 +219,13 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere-note')).toBeInTheDocument()
   })
 
-  it('a take over that is refused says why, in words', async () => {
+  it.each([['cloud-offline', /no connection/i], ['cloud-slow-down', /^Too much has been asked of Specrails Cloud/]])('a take over that is refused says why, in words (%s)', async (error, words) => {
     cloudStore.apply(building(elsewhere({ spec: 7 })))
-    fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error: 'cloud-offline', detail: 'SERVER WORDS' } } : undefined)
+    fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/cloud/takeover') ? { status: 409, body: { error, detail: 'SERVER WORDS' } } : undefined)
     render(<SpecPanel projectId="p1" specId={7} />)
     fireEvent.click(await screen.findByTestId('take-over'))
     fireEvent.click(await screen.findByTestId('take-over-confirm'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringMatching(/no connection/i), expect.objectContaining({ detail: undefined })))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringMatching(words), expect.objectContaining({ detail: undefined })))
     expect(screen.getByTestId('built-elsewhere-note')).toBeInTheDocument()
   })
 
@@ -351,6 +351,7 @@ describe('a start the shared project refuses', () => {
   it.each([
     ['cloud-offline', [], /no connection/i],
     ['cloud-not-ready', [], /./],
+    ['cloud-slow-down', [], /^Too much has been asked of Specrails Cloud in a short time\. Nothing was done: try again in a moment\.$/],
     ['built-elsewhere', ['Office'], /Office/],
     ['renumbered', ['9'], /#9/],
     ['earlier-work-elsewhere', ['5'], /#5/],

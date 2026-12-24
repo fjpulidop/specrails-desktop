@@ -82,7 +82,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **A server that asks to be left alone** (429 `slow_down`, `isToWait`) did nothing of what it was asked, and nothing is wrong with it. `cloud-api.ts`, where every
   request passes, sends nothing more to that address until `retryInMs` is over (an hour at most, whatever it says) and answers the same in its place, whoever asks:
   here not even the person cuts it short. A round just ends: the cloud is not `offline`, nothing is told or marked, and what was waiting to go (`cloud_outbox`, an order,
-  a removal, new keys) goes later as it was. What the person asked for is refused with `slow_down`: to be tried again in a moment. `too_many_orders` is another 429, only of the orders.
+  a removal, new keys) goes later as it was. What the person asked for is refused with `slow_down`, and starting, delivering or taking over
+  a Spec with `cloud-slow-down` (`OwnershipErrorCode`): to be tried again in a moment. A chain that runs waits, and tries again by itself. `too_many_orders` is another 429, only of the orders.
 - **Merging** is by field, by criterion and by element. What only one computer changed is taken.
   What both changed keeps what was already published and becomes a conflict with the other value in
   it, for the person to choose. A criterion of a saved Spec still changes only by amendment. The app's
@@ -247,15 +248,20 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   was only taking from it (`builds`); starting it here makes it of this one. What was known is kept, so signing in again merges instead of
   starting over. Another account starts empty.
 - **Out without having asked for it** is said in the window (`account.signInError`): `signed_out` (this computer was removed, or the account was deleted),
-  `not_invited` and `blocked` (this GitHub account may not use this cloud). In the three cases everything that is here stays, as when signing out.
+  `not_invited` and `blocked` (this GitHub account may not use this cloud). In the three cases everything that is here stays, as when signing out, and the window says so.
+  Nobody else can be asked any more (`putOut`), so what the person does goes on here with what was last known: a mission that another computer had is continued here, after saying that the other one will not
+  find out and that what it had not uploaded is not here, and a project that was arriving enters with what had come. Who signs out by themselves goes on being asked to sign in for that.
+- **What waits for the person to choose** (`conflicts`) is of the projects of this computer: it is shown, and settled, whoever is signed in.
 - **Deleting the account** (`DELETE /account`, only where the cloud says `account` in its `features`: `account.canDelete`) takes away all that the cloud keeps, for every computer
   and phone. On each computer it is as signing out: its projects go on as local ones with all they had. This one forgets its token and its keys at once, and the others in their next round, with `signed_out`.
   - **Nothing is lost without a word.** Nothing is uploaded on purpose, because nobody would read it, but what the others had published and is not here yet would go with the cloud. So it is
     brought first, and without an answer of the server nothing is deleted. What would still be missing here is named (`not_all_here`): a project that is not open here, one with something
-    that could not be put in its files or that waits for the person to choose, a profile that does not open. It is deleted only when it is asked for again `without` those names; if there is more by then, it is told again.
+    that could not be put in its files or that waits for the person to choose, one whose files are missing or from before, a profile that does not open. While a profile or a project is being opened, here or by the person in the window, it is not deleted (`opening`). It is deleted only when it is asked for again `without` those names; if there is more by then, it is told again.
   - **Nothing is half done.** What is in hand of another computer's orders ends first, and nothing else is taken. No round, nor anything else that changes the account, goes on at the same time.
-    That it was asked for is written down before (`deleting` in the identity file): when the answer is lost, `signed_out` says that it was done, also after a restart, and finding the account
+    That it was asked for is written down before (`deleting` in the identity file): when the answer is lost the person is told that it is not known (`maybe_deleted`), never that nothing was done; `signed_out` says that it was done, also after a restart, and finding the account
     there says that it was not. Then only the person asks for it again.
+  - **What was of another computer is of this one.** With the account gone nobody else can go on with it here: its missions can be continued without asking, and what it was building stops as with a computer that left,
+    with its name, which is written down before asking for the deletion (`cloud_ended`).
   - **The person types their GitHub name**, which the server of this app checks (`name_differs`): no caller does it with a yes alone.
   - The daily copies of the cloud take up to about five weeks to forget it, and whoever asks for it is told so.
 - **A computer is a machine.** The identity remembers which one it was made on: in a copied home folder

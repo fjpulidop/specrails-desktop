@@ -48,6 +48,7 @@ const ELSEWHERE: Record<string, string> = {
   'built-elsewhere': ' Only one computer builds it at a time. Stop here, change nothing more, and tell the person.',
   'cloud-offline': ' This needs the connection of the person\'s cloud profile. Go on with what does not, and try it again later; there is no way around it.',
   'cloud-not-ready': ' Tell the person, and try it again once it is up to date.',
+  'cloud-slow-down': ' Nothing is wrong with your work: go on with what does not need the cloud, and make the same call again in a moment.',
 }
 
 /** A refusal the route gave becomes the agent's reason; anything else from Specrails is labelled as its own failure. */

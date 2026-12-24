@@ -148,6 +148,7 @@
   "refused.built_elsewhere": "{{computer}} 正在构建，而此人的电脑同一时间只有一台能构建：在这里只能读取。此人可以去那台电脑，或在这里继续，届时那台会停止。",
   "refused.cloud_offline": "无法连接云端。此项目在云端配置档中，启动或交付都需要云端，以免两台电脑构建同一内容。其余照常；有连接时再试，不要绕过。",
   "refused.cloud_not_ready": "此项目所在的云端配置档在这台电脑上尚未更新，在此之前不会启动或交付任何内容。请先更新；若缺少什么，应答会说明。",
+  "refused.cloud_slow_down": "短时间内向 Specrails Cloud 发出的请求太多。什么都没有执行：请稍后再试。",
   "refused.renumbered": "另一台电脑已用过该编号：现在是 {{number}}。用新编号发出相同调用即可。",
   "refused.earlier_work_elsewhere": "排在它前面的 Spec #{{spec}} 在另一台电脑上构建，尚未合并{{pr}}。这一个以它的成果为起点：请先合并它。",
   "refused.foreign_pull_request": "拉取请求 {{url}} 不属于此项目在这台电脑上的任何仓库，因此 Specrails 不会读取、合并或关闭它。它的地址是随 Spec 一起到来的。不要寻找绕过的办法：请告诉本人；如果它属于此项目，本人可以把它的仓库添加进来。",

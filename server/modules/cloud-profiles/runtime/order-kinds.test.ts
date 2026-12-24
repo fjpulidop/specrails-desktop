@@ -42,6 +42,9 @@ describe('how it ended', () => {
     expect(answerOf({ status: 202, body: {} })).toBeNull()
     expect(answerOf({ status: 409, body: { error: 'rail-full', detail: 'Two are being built.' } })).toEqual({ v: 1, state: 'refused', code: 'rail-full', detail: 'Two are being built.' })
     expect(answerOf({ status: 400, body: { error: 'The Spec has no criteria.' } })).toEqual({ v: 1, state: 'refused', code: 'refused', detail: 'The Spec has no criteria.' })
+    // That it was asked too much is said as an order says it, and not in the words of that computer.
+    expect(answerOf({ status: 409, body: { error: 'cloud-slow-down', detail: 'Try again in a moment.' } })).toEqual({ v: 1, state: 'refused', code: 'too_many' })
+    expect(whyNotDelivered(new SpecRecordError('cloud-slow-down', 'Try again in a moment.'))).toEqual({ v: 1, state: 'refused', code: 'too_many' })
     expect(answerOf({ status: 404, body: 'x' })).toEqual({ v: 1, state: 'refused', code: 'refused' })
     expect(answerOf({ status: 500, body: { error: 'boom' } })).toEqual({ v: 1, state: 'failed', code: 'failed', detail: 'boom' })
     // What the answer says travels sealed, and still no more than what somebody reads.

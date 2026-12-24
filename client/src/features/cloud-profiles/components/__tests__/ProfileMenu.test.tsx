@@ -78,6 +78,11 @@ describe('the profile menu', () => {
     open()
     expect(screen.getByTestId('profile-local')).toHaveTextContent('Needs your attention')
     expect(screen.getByTestId('profile-work')).toHaveTextContent('Up to date')
+    // Signed out too, with the way to it.
+    act(() => cloudStore.apply(cloudView({ session: 'out', account: null, profiles: [], projects: [], conflicts: [clash] })))
+    expect(screen.getByTestId('profile-manage')).toHaveTextContent('1 change to decide')
+    act(() => cloudStore.apply(cloudView({ session: 'out', account: null, profiles: [], projects: [] })))
+    expect(screen.queryByTestId('profile-manage')).toBeNull()
   })
 
   it('says a computer is waiting to be let in, and goes where it is let in', () => {

@@ -106,6 +106,17 @@ describe('the strip in the mission', () => {
     expect(onContinued).toHaveBeenCalledTimes(1)
   })
 
+  it('put out of the account, says that nobody else will know before it goes on', async () => {
+    const server = fakeCloud(cloudView({ session: 'out', account: null, signInError: 'signed_out', putOut: true, computers: [], profiles: [], projects: [] }), ({ method }) => (method === 'GET' ? { body: { comes: [] } } : undefined))
+    const { onContinued } = strip(office)
+    await goOn()
+    expect([server.calls, onContinued.mock.calls]).toEqual([[], []])
+    expect(screen.getByTestId('continue-here-dialog')).toHaveTextContent('This computer is not in the account, so the other one will not find out.')
+    expect(screen.getByTestId('continue-here-dialog')).not.toHaveTextContent('stops writing')
+    await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
+    expect([server.calls.map(({ method }) => method), onContinued.mock.calls.length]).toEqual([['POST'], 1])
+  })
+
   it.each([['', undefined], [' and so does its whole chain (Chain K1 «First steps»)', { id: 'K1', name: 'First steps' }]])('of a computer that left says so, and nothing of what it would stop doing%s', async (_, chain) => {
     const gone = { computerId: 'tower', name: 'Tower', workingSince: ago(80) }
     const server = cloud(ago(0), ({ method }) => (method === 'GET' ? { body: { comes: [{ spec: 15, title: 'Slow checkout', ...(chain && { chain }) }] } } : undefined))

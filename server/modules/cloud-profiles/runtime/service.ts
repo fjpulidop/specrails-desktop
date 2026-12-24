@@ -82,7 +82,7 @@ export interface CloudProfilesDeps {
 }
 export type CloudProfiles = ReturnType<typeof createCloudProfiles>
 
-const ACTIVE = 'cloud_active', RECENT = 'cloud_recent', ACCOUNT = 'cloud_account', COMPUTER = 'cloud_computer', FORMER = 'cloud_former_computers', TOLD = 'cloud_told_missions_travel'
+const ACTIVE = 'cloud_active', RECENT = 'cloud_recent', ACCOUNT = 'cloud_account', COMPUTER = 'cloud_computer', FORMER = 'cloud_former_computers', TOLD = 'cloud_told_missions_travel', ENDED = 'cloud_ended'
 const RECENT_KEPT = 100
 /** Nobody is looking and nothing is being built: often enough for when they come back. */
 const IDLE_INTERVAL_MS = 60_000
@@ -164,7 +164,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     // Signed out meanwhile, nobody can say what was already this computer's (see `ownership`): it waits until it is signed in again.
     tookOver: (projectId, item, computer) => { needIn(); deps.handover.taken(projectId, item, computer) },
     notice: noteOnce,
-    computerName: session.computerName,
+    computerName: id => session.computerName(id) || namesAtTheEnd()[id] || '',
     profileName: deps.profileName,
     isGone,
     hasLeft,
@@ -212,6 +212,19 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
+  /** Nothing of the account is known any more: every project of it goes on here as a local one, and so does what other computers had of them. */
+  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
+  /**
+   * The person deleted the account from here. It may only be known a while later, by another round or after a restart, and by then nobody remembers how
+   * the other computers were called: it is written down before it is asked for (`ENDED`).
+   */
+  function noteEnd(): void {
+    if (stopped || !settings.get(ENDED)) return
+    if (session.accountId() === null) { letGo(); settings.set(ACCOUNT, '') } else if (session.isDeleting()) return
+    settings.set(ENDED, '')
+  }
+  function namesAtTheEnd(): Record<string, string> { try { return JSON.parse(settings.get(ENDED) || '{}') as Record<string, string> } catch { return {} } }
+
   /** Signing in again gives this computer another identity; another person's account is another cloud. */
   function noteWhoWeAre(): void {
     const id = session.accountId(), here = session.deviceId()
@@ -219,7 +232,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
     if (account === id && before === here) return
     const former = account === id ? formerly() : []
-    if (account && account !== id) { sync.letGo(); store.clear(); orders.clear(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
+    if (account && account !== id) letGo()
     settings.set(FORMER, JSON.stringify(former))
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
@@ -332,7 +345,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
       else failure = error instanceof CloudRefusal ? error.code === 'older_cloud' ? { code: error.code } : { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
-    } finally { settleMissions(); announce() }
+    } finally { noteEnd(); settleMissions(); announce() }
     conflicts.forgetSettled()
   }
   /** Rounds never overlap. Asking for one while another runs gives one more after it, shared by everybody who asked meanwhile. */
@@ -418,7 +431,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     .map(({ id, name, why }) => ({ id, name, why }))
   function view(): CloudView {
     const inside = isIn(), { keys, ...who } = session.view(), account = { ...who, ...(keys && { keys: { ...keys, stops: stops() } }) }
-    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [] }
+    // What two computers changed at once is of the projects of this one, and waits for the person whoever is signed in.
+    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: conflicts.views(), recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
     return { enabled: true, ...account, computers: account.computers.map(computer => { const there = orders.there(computer.id); return there ? { ...computer, there } : computer }), untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: opener.view(), builds: builds(), orders: orders.view(), conflicts: open, recent: recent() }
@@ -428,11 +442,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
   /** Letters typed by hand are the same whatever their case and spaces. */
   const asShown = (typed: string, shown: string | undefined): string => { const plain = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'); return shown && plain(typed) === plain(shown) ? shown : typed }
+  /** It was in, and the cloud does not take it any more: there is nobody to ask, and signing in may not be in the hands of the person. */
+  const isPutOut = (): boolean => session.view().putOut === true
   const needIn = (): void => { const where = state(); if (where !== 'in') throw new CloudError(where === 'waiting' ? 'waiting' : 'signed_out') }
   async function done<T>(work: () => Promise<T> | T): Promise<T> {
-    try { return await work() } catch (error) { away ||= isAway(error); throw error } finally { refreshedAt = null; announce(); atOnce() }
+    try { return await work() } catch (error) { away ||= isAway(error); throw error } finally { if (!current) noteEnd(); refreshedAt = null; announce(); atOnce() }
   }
   const asked = new Map<string, { how: string; answer: Promise<unknown> }>()
+  /** The name of deleting the account among them. */
+  const DELETING = 'delete account'
   /**
    * Asked again while it is under way, from another window or with a second click, it is the same action: both get its answer.
    * Asked in another way (`how`: another profile, another folder), it waits, and then it is seen what it finds.
@@ -458,8 +476,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   }
   /**
    * Brings what the others published before the cloud forgets it, and says what would still be missing on this computer, by its name: the projects
-   * that are not open here, that have something which could not be put in their files or a change that waits for the person, and the profiles that could
-   * not be read whole. An empty name is a profile that does not open here.
+   * that are not open here, whose files cannot be read or are from before, that have something which could not be put in them or a change that waits for the
+   * person, and the profiles that could not be read whole. An empty name is a profile that does not open here.
    */
   async function bringAll(): Promise<string[]> {
     await session.refresh(readUntil)
@@ -471,7 +489,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (name === null || !sync.isWhole(id)) missing.add(name ?? '')
     }
     const waits = new Set(conflicts.views().map(({ projectId }) => projectId)), views = projectViews()
-    for (const project of store.projects()) if (!project.projectId || !sync.isInFiles(project) || waits.has(project.projectId)) missing.add(views.find(({ id }) => id === project.id)!.name)
+    for (const project of store.projects()) if (!project.projectId || !sync.isInFiles(project) || sync.problemOf(project.profileId, project.id) || waits.has(project.projectId)) missing.add(views.find(({ id }) => id === project.id)!.name)
     // Of the preferences of the app, which go in the first profile.
     if (waits.has(null)) missing.add(session.profiles()[0]?.name ?? '')
     return [...missing].sort((a, b) => a.localeCompare(b))
@@ -694,6 +712,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   }
 
   const open = (id: string, from: OpenFrom, quiet = false): Promise<string> => once(`open ${id}`, async () => {
+    // Of an account that is being deleted, it would be left without what it has: first it is known what becomes of it.
+    await asked.get(DELETING)?.answer.catch(() => undefined)
     needIn()
     const project = store.project(id)
     if (!project) throw new CloudError('not_found')
@@ -769,7 +789,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
     /** Until the first round has ended: from then on it is known what the other computers did, or that they cannot be asked. */
-    start(): Promise<void> { tellWhatIsNew(); started = true; return run() },
+    start(): Promise<void> { noteEnd(); tellWhatIsNew(); started = true; return run() },
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true
@@ -816,19 +836,22 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
           // Something failed. Once on its own is no reason to leave without publishing.
           if (!force && (away || rests.areAny())) { awaited = true; await run() }
         }
+        // Asked for before, that the account was deleted is known by now if it can be. Otherwise the person only signs out.
+        settings.set(ENDED, '')
         await session.signOut({ force })
       } finally { leaving = false }
     }),
     /**
-     * The whole account, for every computer and phone, for good. What each computer has stays on it, and here everything goes on as when signing out. What the
+     * The whole account, for every computer and phone, for good. What each computer has stays on it, and here everything goes on as only of this one. What the
      * others published goes with the cloud, so it is brought first; what still would not be here is told, and nothing is deleted until the person says that
      * they know (`without`: the names they were told). Nothing goes up on purpose: nobody would read it.
      */
-    deleteAccount: (typed: string, without: readonly string[] = []): Promise<void> => once('delete account', async () => {
+    deleteAccount: (typed: string, without: readonly string[] = []): Promise<void> => once(DELETING, async () => {
       needIn()
       if (!session.offers('account')) throw away ? new CloudError('offline') : new CloudError('account_unsupported')
       if (!isAccountNamed(typed, session.view().account?.name)) throw new CloudError('name_differs')
-      if (opener.view()?.running) throw new CloudError('opening')
+      // Without its account, a project that is still being opened would end with nothing in it.
+      if (opener.view()?.running || [...asked.keys()].some(action => action.startsWith('open '))) throw new CloudError('opening')
       ending = true
       try {
         // What another computer asked for and is in hand here ends first.
@@ -836,7 +859,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         await orders.idle()
         const missing = await bringAll()
         if (missing.some(name => !without.includes(name))) throw new CloudError('not_all_here', '', missing)
+        settings.set(ENDED, JSON.stringify(session.computerNames()))
         await session.deleteAccount()
+        // A round that went on meanwhile ends before what it uses is forgotten.
+        await current
       } finally { ending = false }
     }, JSON.stringify([typed, without])),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
@@ -964,7 +990,6 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
     /** The conflict is read when its turn comes: one that was already settled needs nothing more. `by`: the person, and from where they chose. */
     resolve: (id: string, keep: 'in-force' | 'other', by: ChangeAuthor = PERSON): Promise<void> => done(async () => {
-      needIn()
       const conflict = store.conflict(id)
       if (!conflict) return
       try { await sync.alone(profileOf(conflict.projectId) ?? '', () => conflicts.decide(id, keep, by)) } catch (error) { throw error instanceof NoPlace ? new CloudError('cannot_choose', error.message) : error }
@@ -972,9 +997,11 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     takeOver,
     /** What going on here with that mission would bring besides it, as this computer knows it now. Nothing is asked of the network. */
     comesWithMission(id: string): ComesWithMission[] {
-      needIn()
+      if (!isPutOut()) needIn()
       const mission = deps.missions.find(id), project = mission?.projectId ? store.projectOf(mission.projectId) : undefined
       if (mission === undefined) throw new CloudError('not_found')
+      // Without the account a Spec is taken from nobody: the person starts it here when they want (`startApart` in `turns.ts`).
+      if (isPutOut()) return []
       return mission && project ? comesWith(project, mission) : []
     },
     /** Another computer is working in that mission, or building a Spec in it, as far as it is seen: of one that is gone nobody waits for the end. */
@@ -984,7 +1011,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     },
     /** The person goes on here with a mission of another computer, and with what is being built in it there. `told`: what they know that comes with it. */
     continueMission: (id: string, told: readonly ToldToCome[] = []): Promise<void> => once(`mission ${id}`, async () => {
-      if (deps.missions.find(id) === null) return
+      const known = deps.missions.find(id)
+      if (known === null) return
+      // As with a Spec: from here on it is this computer's. If it is let in again, that is what it says, and what both said is kept.
+      if (known && isPutOut()) return deps.missions.arrived(id)
       needIn()
       /** Still of another computer. A project that is only here has none. */
       const find = (): MissionAway | null => { settleMissions(); const mission = deps.missions.find(id); if (mission === undefined) throw new CloudError('not_found'); return mission }

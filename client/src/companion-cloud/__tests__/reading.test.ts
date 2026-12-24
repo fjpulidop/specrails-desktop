@@ -434,7 +434,7 @@ describe('the browser', () => {
     const { phone, account, profile } = await readingPhone(atlas(), { page: 1 })
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     for (const title of ['One', 'Two']) { await account.write(profile, SPEC, renamed(title)); await account.write(profile, documentName(ATLAS, 'spec/7'), renamed(title)) }
-    let out: Promise<void> | undefined
+    let out: ReturnType<typeof phone.door.signOut> | undefined
     account.lie((path, answer) => { if (path.endsWith('/changes')) out ??= phone.door.signOut(); return answer })
     await phone.door.refresh()
     await out

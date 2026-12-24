@@ -696,7 +696,7 @@ it('what only looks is not among what was asked, nor takes its place', async () 
 describe('who this phone is', () => {
   it('may be nobody while it is asked: nothing is kept, and nothing more is said', async () => {
     const { account, phone } = await asking(), body = await offer(phone, SPEC, 'spec.discard')
-    let out: Promise<void> | undefined
+    let out: ReturnType<typeof phone.door.signOut> | undefined
     account.lie((path, answer) => { if (path === '/orders') out ??= phone.door.signOut(); return answer })
     expect(await post(phone, body)).toEqual({ status: 409, json: { error: 'not_available' } })
     await out

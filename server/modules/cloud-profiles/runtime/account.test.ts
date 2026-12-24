@@ -1,11 +1,11 @@
 /** Deleting the whole account from a computer: the cloud forgets everything, each computer keeps what it had, and nothing that only the cloud had is lost in silence. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindMissionHomes } from '../../agents/runtime/mission-home'
-import { build, code, plain, settle, state, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
+import { build, code, moveChain, plain, settle, spec, state, title, told, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { phone } from '../__fixtures__/phones'
-import type { OrderRequest } from '../domain/contract'
+import type { JsonObject, OrderRequest } from '../domain/contract'
 import { refusalOf } from './refusal'
 
 const M = '11111111-1111-4111-8111-111111111111', DELETE = 'DELETE /v1/account'
@@ -31,16 +31,16 @@ describe('deleting the account', () => {
     const { onMac, onPc, pcProject } = atlas, there = pc.cloud.ownership(pcProject), here = mac.cloud.ownership('atlas')
     onPc.said.add(M, 'Hello'); await mac.cloud.recoveryKept(await mac.cloud.createRecovery()); await phone(server)
     await here.claim({ spec: 15 }); build(onMac, 15); await there.claim({ chain: 'K1' }); build(onPc, 16); await settle(mac, pc)
-    const before = [plain(onMac), plain(onPc)]
+    const before = [title(onMac, 15), title(onMac, 16), plain(onPc)]
     expect([mac, pc].map(({ cloud }) => cloud.view().account)).toEqual([{ name: 'ana', canDelete: true }, { name: 'ana', canDelete: true }])
     expect(await remove()).toBe('ok')
     expect([kept(), who(mac), mac.cloud.view().projects]).toEqual([NOTHING, ['out', undefined, true], []])
-    // What it was building is its own, and what the other one was building is not begun here by itself.
-    expect([here.builds({ spec: 15 }), here.builds({ spec: 16 }), await code(here.claim({ spec: 17 }))]).toEqual([true, false, 'ok'])
+    // What it was building is its own, and what the other one was building stops here until the person starts it.
+    expect([here.builds({ spec: 15 }), state(onMac, 15), state(onMac, 16), JSON.stringify(onMac.spec(16)!.record), await code(here.claim({ spec: 17 }))]).toEqual([true, 'building', 'stopped', expect.stringContaining('PC'), 'ok'])
     // The other one learns of it when it asks. It says so, and keeps its keys as when it is removed.
     await pc.cloud.sync()
     expect([who(pc), there.builds({ spec: 16 }), await code(there.confirm({ spec: 16 })), pc.lost, mac.lost]).toEqual([['out', 'signed_out', false], true, 'ok', [], []])
-    expect([plain(onMac), plain(onPc), onMac.said.texts(M), onPc.said.texts(M)]).toEqual([...before, ['Hello'], ['Hello']])
+    expect([title(onMac, 15), title(onMac, 16), plain(onPc), onMac.said.texts(M), onPc.said.texts(M)]).toEqual([...before, ['Hello'], ['Hello']])
     // Nobody asks for anything any more.
     server.requests.length = 0
     await settle(mac, pc); mac.restart(); await settle(mac)
@@ -56,6 +56,32 @@ describe('deleting the account', () => {
     expect(pc.cloud.view().projects).toMatchObject([{ name: 'atlas', projectId: null }])
     onMac.edit(15, document => { document.record.title = 'Fifteen, again' }); await settle(mac, pc)
     expect([title(onMac, 15), title(onPc, 15)]).toEqual(['Fifteen, again', 'Fifteen'])
+  })
+  it('leaves the missions of the other computers here, for the person to go on with them', async () => {
+    const { onMac, onPc } = atlas, N = '22222222-2222-4222-8222-222222222222'
+    onPc.said.add(M, 'From the PC'); onMac.said.add(N, 'From the Mac'); await settle(pc, mac)
+    expect([onMac.said.homeOf(M), onPc.said.homeOf(N)]).toEqual(['PC', 'Mac'])
+    expect([await remove(), onMac.said.homeOf(M), mac.missionNews]).toEqual(['ok', null, [`taken ${M}`]])
+    // The other one only hears that it is not in the account any more. It may be let in again, so it waits for the person to say it.
+    await pc.cloud.sync()
+    expect([who(pc)[1], pc.cloud.view().putOut, onPc.said.homeOf(N), told(pc, N)]).toEqual(['signed_out', true, 'Mac', []])
+    pc.restart(); await pc.cloud.sync()
+    expect([await code(pc.cloud.continueMission(N)), onPc.said.homeOf(N), onPc.said.texts(N), pc.missionNews]).toEqual(['ok', null, ['From the Mac'], [`taken ${N}`]])
+  })
+  it('a mission gone on with on a computer that was only removed is of that one if it comes back, with what both said', async () => {
+    const { onMac, onPc } = atlas
+    onMac.said.add(M, 'From the Mac'); await settle(mac, pc)
+    await mac.cloud.removeComputer(idOf(pc)); await pc.cloud.sync()
+    await pc.cloud.continueMission(M); onPc.said.say(M, 'Later, from the PC'); onMac.said.say(M, 'Later, from the Mac')
+    await pc.signIn(); await letIn(mac, pc); await settle(mac, pc)
+    expect([onPc.said.homeOf(M), onMac.said.homeOf(M), onPc.said.texts(M).sort(), onMac.said.texts(M).sort()]).toEqual([null, 'PC', ...Array(2).fill(['From the Mac', 'Later, from the Mac', 'Later, from the PC'])])
+  })
+  it('stops a chain that another computer was moving, with its name', async () => {
+    const { onMac, onPc, pcProject } = atlas
+    await pc.cloud.ownership(pcProject).claim({ chain: 'K1' }); moveChain(onPc, 'K1', { state: 'running' }); build(onPc, 16); await settle(pc, mac)
+    const chain = (): JsonObject => onMac.documents.get('chain/K1') as JsonObject
+    expect([chain().state, state(onMac, 16)]).toEqual(['running', 'building'])
+    expect([await remove(), chain().state, JSON.stringify(chain()), state(onMac, 16)]).toEqual(['ok', 'held', expect.stringContaining('PC'), 'stopped'])
   })
   it('asks for the name of the person, as they write it', async () => {
     expect([await remove(mac, { name: 'eva' }), await remove(mac, { name: '' }), times(), kept()[0]]).toEqual(['name_differs', 'name_differs', 0, 1])
@@ -118,6 +144,49 @@ describe('what only the cloud has', () => {
     expect(await remove(pc)).toEqual(['not_all_here', 'Personal'])
     expect([times(), kept()[0]]).toEqual([0, 1])
   })
+  it('is also a project whose files are lost here, are from before or cannot be read', async () => {
+    const { onMac, cloudId } = atlas, whole = onMac.documents.size, all = onMac.read.bind(onMac)
+    onMac.documents.clear(); onMac.boardRevision = 0
+    expect([await remove(), kept()[0]]).toEqual([['not_all_here', 'atlas'], 1])
+    // What the cloud has brings it back.
+    await mac.cloud.leave(cloudId); await mac.cloud.open(cloudId, { projectId: 'atlas' })
+    expect([onMac.documents.size, title(onMac, 15)]).toEqual([whole, 'Fifteen'])
+    onMac.read = () => { throw new Error('the folder is not there') }
+    expect([await remove(), kept()[0]]).toEqual([['not_all_here', 'atlas'], 1])
+    onMac.read = all
+    expect([await remove(), kept()]).toEqual(['ok', NOTHING])
+  })
+  it('a change that waits for the person goes on waiting, on whatever computer it is', async () => {
+    const { onMac, onPc } = atlas
+    onMac.edit(15, document => { document.card.priority = 'high' }); onPc.edit(15, document => { document.card.priority = 'low' })
+    await settle(mac, pc)
+    expect(await remove()).toBe('ok')
+    pc.restart(); await pc.cloud.sync()
+    const [conflict, ...others] = pc.cloud.view().conflicts
+    expect([who(pc)[0], conflict?.other, others]).toEqual(['out', 'low', []])
+    await pc.cloud.resolve(conflict!.id, 'other')
+    expect([onPc.spec(15)!.card.priority, pc.cloud.view().conflicts]).toEqual(['low', []])
+  })
+  it('waits for one project that is being opened, and what is asked to be opened meanwhile waits for it', async () => {
+    const { profile } = atlas
+    const cloudId = (mac.addProject('web'), await mac.cloud.share('web', profile)); mac.projects.get('web')!.set('settings', { budgets: { day: 7 } }); await settle(mac, pc)
+    const { promise, resolve } = Promise.withResolvers<void>()
+    pc.cloning = () => promise
+    const opening = pc.cloud.open(cloudId, { destination: '/PC/web' })
+    expect([await remove(pc), await remove(pc, { without: ['web'] }), kept()[0]]).toEqual(['opening', 'opening', 1])
+    resolve(); await opening
+    mac.addProject('blog'); const other = await mac.cloud.share('blog', profile); await pc.cloud.sync(); pc.cloning = null
+    const going = remove(pc, { without: ['blog'] })
+    expect([await code(pc.cloud.open(other, { destination: '/PC/blog' })), await going, kept(), pc.clones.length]).toEqual(['signed_out', 'ok', NOTHING, 2])
+  })
+  it('one that was being opened on another computer enters with what that one knew of it', async () => {
+    const { profile } = atlas, web = mac.addProject('web')
+    web.set('spec/1', spec(1, 'One')); const cloudId = await mac.cloud.share('web', profile); await settle(mac, pc)
+    pc.cloning = async () => { await mac.cloud.deleteAccount('ana') }
+    const here = await pc.cloud.open(cloudId, { destination: '/PC/web' })
+    await pc.cloud.sync()
+    expect([kept(), who(pc)[0], title(pc.projects.get(here)!, 1)]).toEqual([NOTHING, 'out', 'One'])
+  })
   it('waits for a whole profile that is being opened', async () => {
     const { profile } = atlas
     mac.addProject('web'); await mac.cloud.share('web', profile); await pc.cloud.sync()
@@ -136,15 +205,18 @@ describe('an answer that is lost', () => {
     expect([await remove(), times(), kept(), who(mac)]).toEqual(['ok', 2, NOTHING, ['out', undefined, true]])
   })
   it.each(['later', 'opened again'])('twice, it is known at the next round: %s', async when => {
+    atlas.onPc.said.add(M, 'From the PC'); await settle(pc, mac)
     server.failNext('after', { path: /account/ }); server.failNext('before', { path: /account/ })
-    expect([await remove(), who(mac), kept()]).toEqual(['offline', ['in', undefined, false], NOTHING])
+    expect([await remove(), who(mac), kept()]).toEqual(['maybe_deleted', ['in', undefined, false], NOTHING])
     if (when === 'opened again') mac.restart()
     await mac.cloud.sync()
     expect(who(mac)).toEqual(['out', undefined, true])
+    // And what follows from it, too.
+    expect(atlas.onMac.said.homeOf(M)).toBeNull()
   })
   it('of something that never got there leaves everything as it was, and nobody asks for it again by itself', async () => {
     server.failNext('before', { path: /account/, times: 2 })
-    expect([await remove(), times()]).toEqual(['offline', 2])
+    expect([await remove(), times()]).toEqual(['maybe_deleted', 2])
     mac.restart(); await settle(mac, pc)
     expect([who(mac), who(pc), kept()[0], times()]).toEqual([['in', undefined, false], ['in', undefined, false], 1, 2])
     // By now it says something else: another computer removed this one.
@@ -168,7 +240,7 @@ describe('an answer that is lost', () => {
     expect([await remove(), mac.identity.read()!.deleting]).toEqual(['slow_down', undefined])
     mac.clock += 31_000
     server.failNext('after', { path: /account/ }); server.failNext('slow', { path: /account/ })
-    expect([await remove(), mac.identity.read()!.deleting, kept()]).toEqual(['slow_down', true, NOTHING])
+    expect([await remove(), mac.identity.read()!.deleting, kept()]).toEqual(['maybe_deleted', true, NOTHING])
     mac.clock += 31_000; await mac.cloud.sync()
     expect(who(mac)).toEqual(['out', undefined, true])
   })

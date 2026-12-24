@@ -186,7 +186,12 @@ describe('profiles list', () => {
 
   it('answers in the language of the person', async () => {
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], signInError: 'not_invited' })
-    expect((await profiles({}, { lang: 'es' })).envelope.summary).toBe('Sin cuenta (op sign_in): todos los proyectos están solo en este ordenador. El último intento fue con una cuenta de GitHub que todavía no tiene invitación.')
+    expect((await profiles({}, { lang: 'es' })).envelope.summary).toBe('Sin cuenta (op sign_in): todos los proyectos están solo en este ordenador. La cuenta de GitHub todavía no tiene invitación.')
+    // One that was in and is not taken any more is told what becomes of what it had, and what is left for it to choose.
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], signInError: 'blocked', putOut: true })
+    expect((await profiles({}, { lang: 'en' })).envelope.summary).toMatch(/cannot use Specrails Cloud\. Everything it had is still here, as local projects\.$/)
+    cloud.view = { ...cloud.view, signInError: 'signed_out' }
+    expect((await profiles({}, { lang: 'en' })).envelope.summary.match(/still here/g)).toHaveLength(1)
   })
 
   it('refuses an op there is not, with the ones there are', async () => {
@@ -569,6 +574,10 @@ describe('profiles and their projects', () => {
     cloud.then = () => { cloud.view = signedInView({ conflicts: [conflict('x-1')] }) }
     expect((await profiles({ op: 'resolve', conflict: 'x-2', keep: 'other' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-2', keep: 'other', left: 1 } })
     expect(cloud.calls).toEqual([['resolve', 'x-2', 'other', { actor: 'person', via: 'mcp' }]])
+    // Whoever is signed in: it is of the projects of this computer.
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], conflicts: [conflict('x-3')] }); cloud.then = undefined
+    expect((await profiles()).envelope.summary).toContain('Changes that clashed, for the person to decide (op resolve): 1.')
+    expect((await profiles({ op: 'resolve', conflict: 'x-3', keep: 'in-force' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-3' } })
   })
 
   it('a clash that can only be read is told whole, and only closes', async () => {
@@ -657,6 +666,10 @@ describe('taking over what another computer builds', () => {
     cloud.refuse = new OwnershipError('cloud-offline', 'The cloud cannot be reached.')
     const refused = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
     expect(refused.done.error).toMatchObject({ code: 'provider_unavailable', backendCode: 'cloud-offline', message: expect.stringContaining('look for no way around it') })
+    cloud.refuse = new OwnershipError('cloud-slow-down', 'Too much has been asked.')
+    const later = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
+    expect(later.done.error).toMatchObject({ code: 'provider_unavailable', backendCode: 'cloud-slow-down', next: [{ tool: 'specrails_projects', args: { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } } }] })
+    expect(later.done.error.next).toHaveLength(1)
   })
 })
 

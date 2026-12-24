@@ -85,7 +85,7 @@ In **Einstellungen ▸ Mobil** in Desktop kannst du ein gekoppeltes Gerät auf e
 
 Ein gekoppeltes Smartphone spricht direkt mit deinem Computer, über eine verschlüsselte Verbindung. Auf diesem Weg laufen deine Missionen, Specs und dein Code nie über einen Server von uns.
 
-Nur das erneute Verbinden nutzt einen: Wenn die App wieder geöffnet wird, finden sich Smartphone und Desktop über einen kleinen Briefkasten auf specrails.dev. Er enthält die Verbindungsdaten (Netzwerkadressen und Gerätekennungen), die nach 60 Sekunden ablaufen, und nichts über deine Projekte.
+Nur das Koppeln mit einem Code und das erneute Verbinden nutzen einen: Smartphone und Desktop finden sich über einen kleinen Briefkasten auf specrails.dev. Er enthält die Verbindungsdaten (Netzwerkadressen und Gerätekennungen), die nach 60 Sekunden ablaufen, und nichts über deine Projekte.
 
 Im selben WLAN funktioniert es einfach. Unterwegs bringst du beide Geräte ins selbe private Netz, zum Beispiel mit **Tailscale**: Installiere es auf dem Computer und dem Smartphone und melde dich mit demselben Konto an.
 

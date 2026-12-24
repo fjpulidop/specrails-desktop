@@ -166,6 +166,8 @@ export interface CloudView {
   /** `canDelete`: only when this computer can delete the whole account now. */
   account: { name: string; canDelete?: true } | null
   signInError?: 'access_denied' | 'not_invited' | 'no_room' | 'blocked' | 'github_unavailable' | 'too_many_computers' | 'slow_down' | 'failed' | 'signed_out'
+  /** While `out`: this computer was in and the cloud stopped taking it. What it had goes on here, and nobody else can be asked about it. */
+  putOut?: true
   computers: ComputerView[]
   /** The computers that are not in the account any more, known without a connection too. */
   left: string[]
@@ -195,6 +197,6 @@ export interface CloudView {
 export type CloudErrorCode =
   | 'disabled' | 'bad_request' | 'not_found' | 'signed_out' | 'waiting' | 'offline' | 'server' | 'not_invited' | 'blocked' | 'slow_down' | 'refused'
   | 'letters_differ' | 'only_key' | 'no_recovery' | 'wrong_recovery_code' | 'recovery_damaged' | 'profile_exists' | 'too_many_profiles' | 'too_many_phones'
-  | 'keys_unsupported' | 'no_key' | 'keys_busy' | 'only_key_there' | 'account_unsupported' | 'name_differs' | 'not_all_here'
+  | 'keys_unsupported' | 'no_key' | 'keys_busy' | 'only_key_there' | 'account_unsupported' | 'name_differs' | 'not_all_here' | 'maybe_deleted'
   | 'already_shared' | 'other_repository' | 'clone_failed' | 'folder' | 'numbers_taken' | 'cannot_choose' | 'opening'
   | 'not_compared' | 'not_yet' | 'nothing_asked' | 'too_many_orders'

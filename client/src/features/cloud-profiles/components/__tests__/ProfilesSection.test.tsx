@@ -30,6 +30,17 @@ describe('Settings ▸ Profiles', () => {
     expect(screen.getByTestId('cloud-account')).toHaveTextContent('Sign in to work on the same projects from several computers')
     expect(screen.getByTestId('cloud-sign-in-error')).toHaveTextContent('This GitHub account is not invited yet.')
     expect(screen.queryByTestId('cloud-computers')).toBeNull()
+    expect(screen.getByTestId('cloud-sign-in-error')).not.toHaveTextContent('still here')
+  })
+
+  it('put out of the account, says that everything is still here, and what waits to be chosen can be', async () => {
+    const server = section(cloudView({ session: 'out', account: null, signInError: 'blocked', putOut: true, computers: [], profiles: [], projects: [], conflicts: [conflict()] }))
+    expect(screen.getByTestId('cloud-sign-in-error')).toHaveTextContent('This GitHub account cannot use Specrails Cloud. Everything it had is still here, as local projects.')
+    click('conflict-keep-other-x1')
+    await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/conflicts/x1', body: { keep: 'other' } }]))
+    // Its own words say it already.
+    act(() => cloudStore.apply({ ...server.view, signInError: 'signed_out' }))
+    expect(screen.getByTestId('cloud-sign-in-error').textContent!.match(/still here/g)).toHaveLength(1)
   })
 
   it('waiting: the letters of each computer that can let it in, or the recovery code', async () => {

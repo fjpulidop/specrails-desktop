@@ -1100,7 +1100,7 @@ describe('leaving', () => {
     const { mac, pc, profile } = await twoComputers()
     await mac.session.removeDevice(pc.own().device.id)
     expect(await pc.session.refresh()).toBe('out')
-    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], left: [], approvers: [], recovery: { exists: false } })
+    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', putOut: true, computers: [], left: [], approvers: [], recovery: { exists: false } })
     expect(await pc.session.cipher(profile)).not.toBeNull()
     // Signing in again is a new computer, that somebody has to let in.
     expect(await pc.signIn()).toBe('waiting')

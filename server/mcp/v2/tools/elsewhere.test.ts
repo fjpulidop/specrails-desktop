@@ -326,6 +326,19 @@ describe('a change that meets another computer', () => {
     expect((await start()).envelope.error).toMatchObject({ code: 'conflict', reason: 'This Spec is not in the cloud yet.', next: [{ args: { options: { op: 'sync' } } }] })
   })
 
+  it('a cloud that asks to be left alone leads to the same call in a moment, and not to syncing, that would be refused too', async () => {
+    refuse('cloud-slow-down')
+    const asked = { ref: 'spec:shop-api/7', options: { op: 'start', mode: 'alone' } }
+    expect((await start()).envelope.error).toEqual({
+      code: 'provider_unavailable', backendCode: 'cloud-slow-down', retryable: true, message: 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.',
+      next: [{ tool: 'specrails_specs', args: { action: 'record', ...asked }, why: 'The same call, in a moment.' }],
+    })
+    expect((await start({ lang: 'es' })).envelope.error.message).toBe('Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. No se ha hecho nada: inténtalo dentro de un momento.')
+    // The yes that the person gave was for that call: the next one is asked again.
+    const taking = { action: 'record', ref: 'spec:shop-api/7', options: { op: 'take_back' } }
+    expect((await confirmed(taking)).envelope.error.next).toEqual([{ tool: 'specrails_specs', args: taking, why: 'The same call, in a moment.' }])
+  })
+
   it('a number that changed gives the same call with the new one', async () => {
     refuse('renumbered', ['12'])
     expect((await start()).envelope.error).toMatchObject({ message: expect.stringContaining('it is now 12'), next: [{ tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop-api/12', options: { op: 'start', mode: 'alone' } } }] })

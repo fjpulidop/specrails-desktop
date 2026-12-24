@@ -922,6 +922,7 @@
         "../ports",
         "./identity-file",
         "./profile-keys",
+        "./refusal",
         "crypto"
       ],
       "runtime/spend-between.ts": [

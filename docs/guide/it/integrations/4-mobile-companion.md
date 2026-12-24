@@ -85,7 +85,7 @@ In **Impostazioni ▸ Mobile** su Desktop puoi limitare un dispositivo associato
 
 Un telefono abbinato parla direttamente con il tuo computer, tramite una connessione cifrata. Così le tue missioni, Spec e codice non passano mai da un nostro server.
 
-Solo la riconnessione ne usa uno: quando l’app si riapre, il telefono e Desktop si trovano tramite una piccola casella su specrails.dev. Trasporta i dettagli della connessione (indirizzi di rete e identificatori dei dispositivi), che scadono dopo 60 secondi, e nulla sui tuoi progetti.
+Solo l’associazione con un codice e la riconnessione ne usano uno: il telefono e Desktop si trovano tramite una piccola casella su specrails.dev. Trasporta i dettagli della connessione (indirizzi di rete e identificatori dei dispositivi), che scadono dopo 60 secondi, e nulla sui tuoi progetti.
 
 Sullo stesso Wi-Fi funziona e basta. Fuori casa, metti i due dispositivi sulla stessa rete privata, per esempio con **Tailscale**: installalo sul computer e sul telefono e accedi allo stesso account.
 

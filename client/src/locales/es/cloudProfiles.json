@@ -68,7 +68,8 @@
       "slow_down": "Demasiados intentos en poco tiempo. Inténtalo dentro de un momento.",
       "failed": "No se ha podido entrar. Inténtalo otra vez.",
       "signed_out": "Este ordenador ya no está dentro de la cuenta: puede que se haya quitado desde otro o que se haya borrado la cuenta. Todo lo que tenía sigue aquí, como proyectos locales. Para seguir con la nube, entra otra vez."
-    }
+    },
+    "stillHere": "Todo lo que tenía sigue aquí, como proyectos locales."
   },
   "signOut": {
     "title": "¿Cerrar la sesión en este ordenador?",
@@ -85,7 +86,7 @@
     "typeName": "Para confirmar, escribe tu nombre de GitHub: {{name}}",
     "confirm": "Borrar la cuenta",
     "missing": "Si sigues, lo que falta aquí solo estará en los ordenadores que lo tengan:",
-    "missingWhy": "Puede ser un proyecto que no está abierto aquí o un cambio que espera a que elijas.",
+    "missingWhy": "Puede ser un proyecto que no está abierto aquí, uno al que le faltan archivos o los tiene de antes, o un cambio que espera a que elijas.",
     "closedProfile": "Un perfil que no se abre en este ordenador",
     "anyway": "Borrarla de todos modos",
     "done": "La cuenta está borrada. Tus proyectos se quedan en este ordenador."
@@ -445,6 +446,7 @@
     "confirmTitle": "¿Seguir con esta misión aquí?",
     "confirmStops": "{{computer}} deja de escribir en ella en cuanto se entere.",
     "left": "{{computer}} ya no es uno de tus ordenadores. Lo que no llegó a subir no estará aquí.",
+    "apart": "Este ordenador no está en la cuenta, así que el otro no se enterará. Lo que ese no había subido no estará aquí.",
     "confirmWorking": "Su agente está trabajando allí ahora, y se interrumpe.",
     "confirmSpec": "{{spec}} viene con ella, y {{computer}} deja de construirla.",
     "confirmChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
@@ -655,12 +657,13 @@
     "folder": "Esa carpeta no se puede usar.",
     "numbers_taken": "Hay Specs en marcha con números que otro ordenador ya ha usado. Termínalas o ciérralas e inténtalo otra vez.",
     "cannot_choose": "Ese texto ya no tiene un sitio al que volver. Puedes copiarlo y cerrar el cambio.",
-    "opening": "Se está abriendo otro perfil en este ordenador. Inténtalo de nuevo cuando termine.",
+    "opening": "Todavía se está abriendo un perfil o un proyecto en este ordenador. Inténtalo de nuevo cuando termine.",
     "spec": "Esta Spec no admite ahora ese cambio.",
     "keys_unsupported": "Esta nube todavía no sabe cambiar las claves.",
     "account_unsupported": "Esta nube todavía no sabe borrar una cuenta.",
     "name_differs": "Ese no es el nombre de GitHub de esta cuenta.",
     "not_all_here": "No se ha borrado nada: este ordenador no tiene todo lo que hay en la nube.",
+    "maybe_deleted": "La nube no ha respondido, así que no se sabe si la cuenta se ha borrado. Specrails lo comprueba en cuanto pueda preguntar, y lo verás aquí.",
     "no_key": "Este ordenador nunca tuvo las claves de ese perfil. Compara las letras con un ordenador que las tenga.",
     "keys_busy": "No se han podido cambiar las claves porque tus otros ordenadores seguían escribiendo. No se ha perdido nada: inténtalo dentro de un momento.",
     "only_key_there": "Es el único que puede abrir uno de tus perfiles, así que no se ha quitado. Abre Specrails en él para que dé sus claves a este ordenador, o elimina ese perfil, e inténtalo de nuevo.",

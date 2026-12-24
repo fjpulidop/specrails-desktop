@@ -115,6 +115,26 @@ describe('a turn for each thing', () => {
   })
 })
 
+describe('with a server that asks to be left alone', () => {
+  const REST = 30_000
+  it.each([
+    ['starting', 'what there is', /GET .*changes/, () => here().claim({ spec: 16 })], ['starting', 'its turn', /acquire/, () => here().claim({ spec: 16 })],
+    ['delivering', 'its turn', /GET .*claims/, () => here().confirm({ spec: 15 })],
+    ['taking over', 'what there is', /GET .*changes/, () => pc.cloud.takeOver(atlas.pcProject, { spec: 15 })], ['taking over', 'its turn', /takeover/, () => pc.cloud.takeOver(atlas.pcProject, { spec: 15 })],
+  ])('%s is to be tried again in a moment, when it is asked for %s, and then it is done', async (what, _, path, work) => {
+    const asks = what === 'taking over' ? pc : mac
+    await here().claim({ spec: 15 }); build(atlas.onMac, 15); await settle(mac, pc)
+    server.failNext('slow', { path, retryInMs: REST })
+    await expect(work()).rejects.toMatchObject({ name: 'OwnershipError', code: 'cloud-slow-down', message: 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.' })
+    // The same while it lasts, without asking the server.
+    server.requests.length = 0; asks.clock += REST - 5_000
+    expect([await code(work()), server.requests, onServer(), pc.took]).toEqual(['cloud-slow-down', [], ['Mac'], []])
+    asks.clock += 10_000
+    expect(await code(work())).toBe('ok')
+    if (what === 'taking over') expect([onServer(), pc.took]).toEqual([['PC'], [{ projectId: atlas.pcProject, item: { spec: 15 }, computer: 'Mac' }]])
+  })
+})
+
 describe('taking over, and losing a turn', () => {
   it.each(['before', 'after'] as const)('is finished by the rounds when it is cut %s it gets to the server', async when => {
     const { onMac, onPc, pcProject } = atlas

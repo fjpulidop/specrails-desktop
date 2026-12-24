@@ -28,7 +28,7 @@ export function AccountCard({ onCreateCode }: { onCreateCode: () => void }) {
     return (
       <SettingsCard title={t('account.title')} description={t('account.what')} data-testid="cloud-account">
         <p className="text-body text-muted-foreground">{t('account.private')}</p>
-        {cloud.signInError && <p role="alert" className="text-body text-destructive" data-testid="cloud-sign-in-error">{t(`account.failed.${cloud.signInError}`)}</p>}
+        {cloud.signInError && <p role="alert" className="text-body text-destructive" data-testid="cloud-sign-in-error">{[t(`account.failed.${cloud.signInError}`), cloud.putOut && cloud.signInError !== 'signed_out' && t('account.stillHere')].filter(Boolean).join(' ')}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant={signIn.waiting ? 'outline' : 'default'} disabled={signIn.busy} onClick={signIn.signIn} data-testid="cloud-sign-in">
             {signIn.busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}{t(signIn.waiting ? 'account.openAgain' : 'account.signIn')}

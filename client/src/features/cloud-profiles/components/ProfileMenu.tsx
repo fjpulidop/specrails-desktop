@@ -114,7 +114,7 @@ export function ProfileMenu() {
           {/* The way back to it also with the sidebar folded. */}
           {opening && whole && <Action label={openingWords(t, opening, profileName(t, whole))} onSelect={() => openingDialog.show(whole.id)} testId="profile-opening" />}
           {cloud.session === 'in' && <Action label={t('menu.new')} onSelect={() => setNaming(true)} disabled={busy !== null} testId="profile-new" />}
-          {cloud.session === 'in' && <Action label={t('menu.manage')} hint={toSettle} onSelect={() => openAppSettings('profiles')} testId="profile-manage" />}
+          {(cloud.session === 'in' || cloud.conflicts.length > 0) && <Action label={t('menu.manage')} hint={toSettle} onSelect={() => openAppSettings('profiles')} testId="profile-manage" />}
         </DropdownMenuContent>
       </DropdownMenu>
       <ProfileOpeningHost />

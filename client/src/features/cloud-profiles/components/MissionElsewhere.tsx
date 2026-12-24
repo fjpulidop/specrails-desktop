@@ -68,6 +68,8 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
   const continued = useRef(false), button = useRef<HTMLButtonElement>(null)
   // A refusal knows only its name.
   const computer = useCloud((cloud) => cloud.computers.find(({ id, name }) => (place.computerId ? id === place.computerId : !!name && name === place.name)))
+  /** Put out of the account, nobody else hears of it. */
+  const apart = useCloud((cloud) => cloud.putOut === true)
   const seen = useSeenPlace(place), since = seen.workingSince, now = useNow(30_000, !!since)
   const gone = goneSince(computer?.lastSeenAt)
   // On its way here, the computer that is named is this one.
@@ -95,7 +97,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
       if (!isSure && !place.coming) {
         // As it is now: something may have started there since the mission was opened here.
         const { comes: along } = await cloudApi.comesWithMission(missionId)
-        if (along.length || place.workingSince || (computer && !gone)) { setAsked({ comes: along }); setAsking(true); return 'asked' }
+        if (apart || along.length || place.workingSince || (computer && !gone)) { setAsked({ comes: along }); setAsking(true); return 'asked' }
       }
       try { await cloudApi.continueMission(missionId, isSure ? asked.comes : []) } catch (error) {
         if (!(error instanceof CloudError && error.comes)) throw error
@@ -132,7 +134,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
       {children}
       {note && <p className="order-last basis-full pl-1 text-caption text-muted-foreground" data-testid="mission-elsewhere-note">{note}</p>}
       <ConfirmDialog open={asking} onOpenChange={setAsking} busy={busy !== null} tone="default" title={t('mission.confirmTitle')}
-        description={[t(left ? 'mission.left' : 'mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
+        description={[apart ? t('mission.apart') : t(left ? 'mission.left' : 'mission.confirmStops', { computer: that }), since && t('mission.confirmWorking'), place.workingSince && !since && gone && t('elsewhere.lastSeen', { when: sinceWords(gone) })].filter(Boolean).join(' ')}
         confirmLabel={t('elsewhere.confirm')} onConfirm={() => goOn(true)}
         // Gone on with, the focus is of the composer. If not, of the button: it was disabled while it looked what comes, so the dialog did not see it there.
         onCloseAutoFocus={(event) => { event.preventDefault(); if (!continued.current) button.current?.focus() }} testId="continue-here-dialog" confirmTestId="continue-here-confirm">

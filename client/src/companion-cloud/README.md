@@ -21,6 +21,9 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
   a chain or a mission, of whom, and what was asked), `POST /v1/orders`, `GET /v1/orders`, `GET /v1/orders/<id>` and
   `POST /v1/orders/<id>/cancel`. Each time one moves there is a frame `cloud.order`. What can be asked is announced in
   `features.orders`, and a refusal is `{ error }` with one word. A `check` only looks: it has its answer by its id and is in no list.
+- `signOut()`: `onState` says that it is out as soon as nothing is left here, and the promise ends later, when the server was told. It is
+  `not_told` when it could not be: the phone still takes a place in the account, and the app tells the person to remove it on a computer. A
+  script from before that was said answers nothing, and for the app that is that it went well. It fails only if something may be left in the browser.
 - What this source does not know is answered 409 `not_available`, never empty, and is not in the capabilities. An
   answer that lacks a part says which one in `warnings` (`partial: …`). The app looks for the ones of `missing` in
   [door.ts](door.ts) by their words.
@@ -75,6 +78,8 @@ No tool changes anything from here.
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
 - It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
+- Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
+  soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.
 - Nothing made out of a text is run, nothing is brought at run time: it works under a content policy without `unsafe-eval`.
 - Every document passes the same checks of shape as in Desktop, and what is compressed is opened up to a limit, one at a time.
 

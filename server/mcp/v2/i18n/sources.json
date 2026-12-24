@@ -38,7 +38,8 @@
     "hold.stopped_why.specrailsFailure": "specPanel:stop.why.specrailsFailure",
     "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
-    "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived"
+    "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived",
+    "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown"
   },
   "specs": {
     "field.title": "cloudProfiles:field.title",

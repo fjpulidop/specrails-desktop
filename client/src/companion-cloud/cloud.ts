@@ -105,6 +105,8 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
 
   return {
     server,
+    /** For how long it still asks to be left alone, in ms. */
+    rest: (): number => rests.left(base),
     /** Where the browser goes to sign in. */
     signInAddress: (query: { redirectUri: string; state: string; challenge: string }): string =>
       `${base}/auth/authorize?${new URLSearchParams({ redirect_uri: query.redirectUri, state: query.state, code_challenge: query.challenge })}`,

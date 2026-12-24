@@ -148,6 +148,7 @@
   "refused.built_elsewhere": "{{computer}} baut daran, und das tut immer nur ein Computer der Person: Hier ist es nur lesbar. Die Person kann dort weitermachen oder hier fortsetzen, dann hört jener Computer auf.",
   "refused.cloud_offline": "Die Cloud ist nicht erreichbar. Dieses Projekt ist in einem Cloud-Profil; zum Starten oder Ausliefern wird sie gebraucht, damit nie zwei Computer dasselbe bauen. Alles andere läuft weiter; versuche es mit Verbindung noch einmal und such keinen Umweg.",
   "refused.cloud_not_ready": "Dieses Projekt ist in einem Cloud-Profil, das auf diesem Computer noch nicht aktuell ist; bis dahin wird nichts gestartet oder ausgeliefert. Bring es auf den neuesten Stand; fehlt etwas, sagt die Antwort was.",
+  "refused.cloud_slow_down": "Von Specrails Cloud wurde in kurzer Zeit zu viel verlangt. Es wurde nichts getan: Versuch es gleich noch einmal.",
   "refused.renumbered": "Ein anderer Computer hatte diese Nummer schon benutzt: Jetzt ist es {{number}}. Derselbe Aufruf funktioniert mit der neuen.",
   "refused.earlier_work_elsewhere": "Spec #{{spec}} davor wurde auf einem anderen Computer gebaut und ist noch nicht gemergt{{pr}}. Diese baut auf ihrer Arbeit auf: Merge sie zuerst.",
   "refused.foreign_pull_request": "Der Pull Request {{url}} gehört zu keinem Repository dieses Projekts auf diesem Computer, deshalb liest, mergt und schließt Specrails ihn nicht. Die Adresse kam mit der Spec. Such keinen Umweg: Sag es der Person, sie kann sein Repository zum Projekt hinzufügen, falls er dazugehört.",

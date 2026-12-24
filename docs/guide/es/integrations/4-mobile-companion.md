@@ -85,7 +85,7 @@ En **Ajustes ▸ Móvil** de Desktop puedes limitar un dispositivo emparejado a 
 
 Un móvil vinculado habla directamente con tu ordenador, por una conexión cifrada. Así, tus misiones, Specs y código nunca pasan por un servidor nuestro.
 
-Solo la reconexión usa uno: cuando la app se abre de nuevo, el móvil y Desktop se encuentran a través de un pequeño buzón en specrails.dev. Contiene los datos de la conexión (direcciones de red e identificadores de dispositivo), que caducan a los 60 segundos, y nada sobre tus proyectos.
+Solo emparejar con un código y reconectar usan uno: el móvil y Desktop se encuentran a través de un pequeño buzón en specrails.dev. Contiene los datos de la conexión (direcciones de red e identificadores de dispositivo), que caducan a los 60 segundos, y nada sobre tus proyectos.
 
 En la misma Wi-Fi funciona sin más. Fuera de casa, pon los dos dispositivos en la misma red privada, por ejemplo con **Tailscale**: instálalo en el ordenador y en el móvil e inicia sesión con la misma cuenta.
 

@@ -12,7 +12,7 @@ import { ORDER_KINDS } from '../../../server/modules/cloud-profiles/domain/order
 import { CloudRefusal, CloudUnreachable, isToWait } from '../../../server/modules/cloud-profiles/ports'
 import { createAbout } from './about'
 import { createAnswers, notAvailable, type Reply } from './answers'
-import { createCloud } from './cloud'
+import { createCloud, type Credentials } from './cloud'
 import { createCopy, type ProfileCopy, type Reading } from './copy'
 import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
@@ -25,6 +25,8 @@ import { bytesOf } from './unseal'
 export const CONTRACT = 1
 /** The format of a profile whose key can change. A higher one is of a newer Specrails. */
 const NEWEST_FORMAT = FORMAT + 1
+/** A phone that leaves waits this long, at most, for a server that asks to be left alone: whoever left is still to be told if it did not work. */
+const LEAVING_MS = 15_000
 
 export interface Options {
   server: string
@@ -47,6 +49,8 @@ export interface State {
   offline: boolean
   needsUpdate?: true
 }
+/** One from before this was said answers nothing: for the app, that is `done`. */
+export type SignedOut = 'done' | 'not_told'
 export interface Door {
   state(): string
   beginSignIn(): Promise<string>
@@ -54,7 +58,8 @@ export interface Door {
   confirm(computerId: string, letters: string): Promise<'done' | 'letters_differ' | 'not_found'>
   refresh(): Promise<void>
   send(frame: string): void
-  signOut(): Promise<void>
+  /** Out as soon as `onState` says so. It ends later, once the server was told. `not_told`: it could not be, and has this phone in the account. */
+  signOut(): Promise<SignedOut>
   close(): void
 }
 /** Of the page it runs in. */
@@ -151,6 +156,23 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   async function leave(why?: SignInError): Promise<void> {
     forgetAll()
     try { await session.signedOut(why) } finally { await publish() }
+  }
+
+  /** Who it was is only in memory by now: if the page goes away before this ends, the server is not told. */
+  async function sayGoodbye(who: Credentials): Promise<SignedOut> {
+    for (let left = LEAVING_MS; ;) {
+      const rest = cloud.rest()
+      if (rest > left) { console.warn('[cloud] the server could not be told: it asks to be left alone'); return 'not_told' }
+      left -= rest
+      if (rest) await new Promise(resolve => setTimeout(resolve, rest))
+      try { await cloud.leave(who); return 'done' } catch (error) {
+        if (isToWait(error)) continue
+        // Somebody had already removed it.
+        if (refusalOf(error) === 'signed_out') return 'done'
+        console.warn('[cloud] the server could not be told:', (error as Error).message)
+        return 'not_told'
+      }
+    }
   }
 
   // ── What the server says ─────────────────────────────────────────────────────────────────
@@ -274,8 +296,9 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     },
     async signOut() {
       const who = session.identity() && session.credentials()
-      // First what is here: the server may not answer. It is told all the same if this browser does not let go.
-      try { await leave() } finally { if (who) await cloud.leave(who).catch(error => console.warn('[cloud] the server could not be told:', (error as Error).message)) }
+      // First what is here: the server may not answer. If this browser does not let go, it is told all the same, and the person does not wait for that to know.
+      try { await leave() } catch (error) { if (who) void sayGoodbye(who); throw error }
+      return who ? sayGoodbye(who) : 'done'
     },
     close() { if (closed) return; closed = true; looks.stop(); keep.close(); bindDesk(null) },
   }

@@ -205,6 +205,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
 const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(Object.entries({
   'cloud-offline': { key: 'cloudOffline' },
   'cloud-not-ready': { key: 'cloudNotReady' },
+  'cloud-slow-down': { key: 'cloudSlowDown' },
   'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },

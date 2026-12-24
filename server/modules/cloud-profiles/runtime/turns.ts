@@ -81,7 +81,7 @@ export function createHolders(store: CloudStore, keys: CloudKeys, formerly: () =
 export const isAboutSession = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && (error.status === 401 || ['not_invited', 'blocked', 'device_pending'].includes(error.code) || isToWait(error)))
 /** In the words of whoever builds. */
 export const asOwnership = (error: unknown): unknown => error instanceof CloudUnreachable ? new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached. In a cloud profile, starting and delivering need it, so that two computers never build the same thing.')
-  : isToWait(error) ? new OwnershipError('cloud-not-ready', 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
+  : isToWait(error) ? new OwnershipError('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Nothing was done: try again in a moment.')
   : error instanceof CloudRefusal ? new OwnershipError('cloud-not-ready', error.code === 'rewound' ? 'Specrails Cloud has just gone back to an earlier copy of itself: look at it again before repeating this.' : `Specrails Cloud refused it: ${error.code}.`) : error
 
 type Known = { name?: string; specs?: number[]; state?: string; record?: { state?: string; title?: string } } | null | undefined
@@ -418,7 +418,8 @@ export function createTurns(deps: TurnsDeps) {
       if (!linked) throw new OwnershipError('cloud-not-ready', 'This project is only on this computer.')
       const project = { ...linked, projectId }, { profileId } = project, local = localOf(item)
       return deps.inOrder(profileId, async () => {
-        await deps.settle(profileId, project.id, local)
+        // Asked to wait before or after it asks for the turn, the person is told the same.
+        await deps.settle(profileId, project.id, local).catch(error => { throw isToWait(error) ? asOwnership(error) : error })
         const id = recordId(project, local), claim = id ? store.claim(profileId, id) : undefined, from = id ? elsewhere(profileId, id) : null, isTaken = !!claim?.deviceId && !holders.isGiven(claim)
         const { under, chain } = files(project, source => {
           const all = documents.underWay(source, project).map(one => one.local), name = chainOf(source, local), isWhole = !!name && all.includes(name) && (store.claim(profileId, recordId(project, name) ?? '')?.deviceId ?? null) === (claim?.deviceId ?? null)

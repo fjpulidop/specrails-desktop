@@ -42,13 +42,15 @@ const CODE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/
 const text = (value: unknown): string | undefined => typeof value === 'string' && value ? value.slice(0, 500) : undefined
 const failed = (detail?: string): OrderReply => ({ v: 1, state: 'failed', code: 'failed', ...(detail ? { detail } : {}) })
 export const DONE: OrderReply = { v: 1, state: 'done' }
+/** A no in the words of the app. The cloud asking that computer to wait is what an order already has a word for, which whoever asked is told in their language. */
+export const saidNo = (code: string, detail?: string): OrderReply => code === 'cloud-slow-down' ? refused('too_many') : { v: 1, state: 'refused', code, ...(detail ? { detail } : {}) }
 /** What the app said no to is a refusal, in its own words. What broke is a failure. Null: it was done. */
 export function answerOf({ status, body }: { status: number; body: unknown }): OrderReply | null {
   if (status < 400) return null
   const { error, detail } = (body && typeof body === 'object' ? body : {}) as { error?: unknown; detail?: unknown }
   if (status >= 500) return failed(text(detail) ?? text(error))
   const code = typeof error === 'string' && CODE.test(error) ? error : 'refused', why = text(detail) ?? (code === error ? undefined : text(error))
-  return { v: 1, state: 'refused', code, ...(why ? { detail: why } : {}) }
+  return saidNo(code, why)
 }
 /** How the gate ended (`DeliverOutcome`, or what the route says of it). */
 export function deliveredOr(outcome: unknown): OrderReply {
@@ -58,4 +60,4 @@ export function deliveredOr(outcome: unknown): OrderReply {
   return refused(Array.isArray(findings) && findings.length ? 'findings' : (typeof step === 'string' && CODE.test(step) ? step : 'refused') as OrderRefusalCode, text(reason))
 }
 /** What cut a delivery: a no of the app (it was stopped, another computer took it), or something that broke. */
-export const whyNotDelivered = (error: unknown): OrderReply => error instanceof SpecRecordError ? { v: 1, state: 'refused', code: error.code, detail: error.message.slice(0, 500) } : failed(text(error instanceof Error ? error.message : undefined))
+export const whyNotDelivered = (error: unknown): OrderReply => error instanceof SpecRecordError ? saidNo(error.code, error.message.slice(0, 500)) : failed(text(error instanceof Error ? error.message : undefined))
