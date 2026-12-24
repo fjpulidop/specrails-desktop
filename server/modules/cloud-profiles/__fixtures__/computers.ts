@@ -40,6 +40,8 @@ export class MemoryProject implements ProjectFiles {
   /** What it may run here, by hash, and who wrote each thing that was written. */
   accepted: string[] = []
   writers: Array<[LocalName, string | undefined]> = []
+  /** The other repositories that it was given here. */
+  private others: ProjectMeta['repositories'] = []
   /** Its missions, which are in the database of its computer. */
   missions: DocumentSource | undefined
   /** The same ones, in the words of the tests of who has each. */
@@ -51,6 +53,7 @@ export class MemoryProject implements ProjectFiles {
     this.note(local)
     if (content === null) this.documents.delete(local); else this.documents.set(local, copy(content))
   }
+  addRepository(name: string): void { this.boardRevision++; this.others.push({ id: name, name, remote: null, primary: false }) }
   /** Changes part of a Spec, as the person or an agent would. */
   edit(number: number, change: (document: { uid: string; card: JsonObject; record: JsonObject; [key: string]: Json }) => void): void {
     const document = copy(this.documents.get(`spec/${number}`)) as Parameters<typeof change>[0]
@@ -63,7 +66,11 @@ export class MemoryProject implements ProjectFiles {
   read(known: (local: LocalName) => Json | undefined, versions?: ReadonlyMap<LocalName, string>): Map<LocalName, Json> {
     return new Map([['meta', this.meta(known)], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const), ...this.missions?.read(known, versions) ?? []])
   }
-  private meta(known: (local: LocalName) => Json | undefined): Json { return known('meta') ?? { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] } satisfies ProjectMeta }
+  private meta(known: (local: LocalName) => Json | undefined): Json {
+    const meta = known('meta') ?? { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] } satisfies ProjectMeta
+    const { repositories = [] } = meta as Partial<ProjectMeta>, added = this.others.filter(({ id }) => !repositories.some(there => there.id === id))
+    return added.length ? { ...meta as JsonObject, repositories: [...repositories, ...added] } as unknown as Json : meta
+  }
   readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined {
     if (local === 'meta') return this.meta(known)
     if (local.startsWith('mission/')) return this.missions?.readOne(local, known)

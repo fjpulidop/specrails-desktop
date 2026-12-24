@@ -246,7 +246,11 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
-  after the copy. Each write, take-over and release says which past it was decided on, so one decided before
+  after the copy. What is only published again adds no mark of its own, so it does not pass for a change: whoever had
+  changed or deleted it since says so again, and that stands. A project that was taken out of the cloud stays out,
+  whoever puts it there again because they had not heard: there it goes on as a local project, and is told. A deleted
+  profile is not deleted again by itself: it is listed, with nothing of it open, and the person deletes it.
+  Each write, take-over and release says which past it was decided on, so one decided before
   the server went back is refused by the server itself (`rewound`), read again and decided again.
   Two things may still need the person after it. A Spec can end up twice, under two numbers, on every
   computer: when its title was changed on one before it heard of the new number, or when the server goes
@@ -397,6 +401,12 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 - Only the person in front of this computer says whom it accepts orders from. What comes by order is carried out at most once.
 - `apply` is synchronous and one record is finished before the next: stopping half-way repeats at
   most one. What is about to be sent is written in `cloud_outbox` first and sent again as it was.
+- `publish` adds a mark to what the files have different from `cloud_documents`, and to nothing else. What the person decides and is
+  written there directly (a project taken out, what is put over something that does not open) gets its mark when it is written.
+- When a project is taken out of the cloud nothing is deleted in any computer. On its own, the deletion of a Spec, or of the settings,
+  is one that somebody made in the project, and the others do the same. So each one that is only because of that says so, sealed with it
+  (`out`): one is enough for whoever gets it to let go of the project, even if the server keeps the one of its `meta` to itself. Computers
+  with an earlier version do not know `out`, and for them the one of the `meta` goes up before any other.
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
   (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
@@ -415,7 +425,7 @@ drives several computers at random, also removing each other, changing the keys,
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them
-offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [deleted.test.ts](runtime/deleted.test.ts) has what was taken away, and a server that goes back. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

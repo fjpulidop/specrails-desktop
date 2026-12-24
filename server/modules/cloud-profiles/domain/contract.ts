@@ -157,6 +157,8 @@ export interface SealedContent {
   content: Json
   /** By computer, the mark of the last thing it wrote that this comes from. A server that goes back to a copy uses its numbers again, so this travels sealed with it. */
   writes?: { [deviceId: string]: number }
+  /** Of a deletion: nobody deleted this by itself, its whole project was taken out of the cloud. */
+  out?: true
 }
 
 // ── Merging ────────────────────────────────────────────────────────────────────────────────

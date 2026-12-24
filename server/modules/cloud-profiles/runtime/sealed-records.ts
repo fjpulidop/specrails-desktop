@@ -9,10 +9,10 @@
  * And the other half: this computer seals again, with the keys of now, what is as it knows it.
  */
 import { KeyNotHeld, type ProfileCipher } from '../domain/encryption'
-import { LIMITS, type SealedContent } from '../domain/contract'
+import { LIMITS } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past } from '../ports'
-import { breather, type Arrived } from './documents'
+import { breather, isTakenOut, type Arrived } from './documents'
 import { readSealed } from './sealed'
 import type { CloudStore } from './store'
 
@@ -39,10 +39,10 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
   const finished = new Map<string, { keyId: string; at: number }>()
 
   /** Throws when it does not open, and when it is not what it says. */
-  async function inside(cipher: ProfileCipher, recordId: string, open: Promise<Uint8Array>): Promise<SealedContent & { text: Uint8Array }> {
-    const text = await open, { name, content, writes } = readSealed(new TextDecoder().decode(text)) ?? {}
+  async function inside(cipher: ProfileCipher, recordId: string, open: Promise<Uint8Array>): Promise<Pick<Arrived, 'name' | 'content' | 'writes' | 'out'> & { text: Uint8Array }> {
+    const text = await open, { name, content, writes, out } = readSealed(new TextDecoder().decode(text)) ?? {}
     if (typeof name !== 'string' || content === undefined || await cipher.id(name) !== recordId) throw new Error('it is not what it says')
-    return { name, content, writes: writes ?? {}, text }
+    return { name, content, writes: writes ?? {}, ...(out === true && content === null && { out }), text }
   }
   const older = (cipher: ProfileCipher, { id, rev, keyVersion, body }: Pick<Listed, 'id' | 'rev' | 'keyVersion' | 'body'>): ReturnType<typeof inside> => inside(cipher, id, cipher.openOlder(id, rev, Buffer.from(body, 'base64'), keyVersion))
 
@@ -50,7 +50,7 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
   async function read(profileId: string, cipher: ProfileCipher, record: Listed, without: boolean): Promise<Arrived | Unread> {
     const { id: recordId, rev, changedAt, device } = record, place = { recordId, rev, changedAt, device }
     if (record.keyVersion >= cipher.version) {
-      try { const { name, content, writes } = await inside(cipher, recordId, cipher.open(recordId, rev, Buffer.from(record.body, 'base64'), record.keyVersion)); return { ...place, name, content, writes: writes! } } catch { return { ...place, why: 'unopened' } }
+      try { const { text: _, ...said } = await inside(cipher, recordId, cipher.open(recordId, rev, Buffer.from(record.body, 'base64'), record.keyVersion)); return { ...place, ...said } } catch { return { ...place, why: 'unopened' } }
     }
     const aside = store.aside(profileId, recordId), before = store.documentByRecord(profileId, recordId)
     if (aside && aside.why !== 'shape') { if (aside.rev === rev && aside.changedAt === changedAt) return { ...place, why: aside.why } } else if (before) {
@@ -77,7 +77,8 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
       store.saveAside(profileId, { recordId, rev, changedAt, why })
       return why === 'unopened'
     }
-    const isBehind = !!before && changedAt <= before.changedAt
+    // Nor over the end of a project: it stays out, whatever is there now (`arrive`).
+    const isBehind = !!before && (changedAt <= before.changedAt || isTakenOut(before))
     // What this computer has goes over one that the server went back to. Over any other, only what is changed here from now on.
     if (before) store.saveDocument(profileId, { ...before, rev, changedAt, owed: isBehind || before.owed, fresh: true })
     if (isBehind) store.forgetAside(profileId, recordId); else store.saveAside(profileId, { recordId, rev, changedAt, why })
@@ -112,7 +113,7 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
         // Of another revision, the feed says. One that was put aside is not what is known here.
         if (!before || before.owed || before.rev !== record.rev || store.aside(profileId, record.id)) continue
         const found = await older(cipher, record).catch(() => null)
-        if (!found || found.name !== before.name || !sameContent(found.content, before.content) || !sameContent(found.writes ?? {}, before.writes)) {
+        if (!found || found.name !== before.name || !sameContent(found.content, before.content) || !sameContent(found.writes, before.writes)) {
           // Somebody changed it there: what this computer has goes over it.
           store.saveDocument(profileId, { ...before, owed: true })
           again = true

@@ -19,7 +19,7 @@ const NOTHING_DONE: SpecProgress = { workedMs: 0, spentUsd: null, turns: 0 }
 
 export type OpenProject = StoredProject & { projectId: string }
 /** A document as its record brings it. */
-export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes }
+export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes; /** As in `SealedContent`. */ out?: true }
 /** What is about to enter, all of it at once. */
 export interface Coming { name: string; content: Json; rev: number; changedAt: number }
 /** What a document should be in the cloud, and what is known of it there. */
@@ -64,6 +64,10 @@ export const isMission = ({ name }: { name: string }): boolean => name.startsWit
 export const isHistory = ({ name }: { name: string }): boolean => name.startsWith('history/')
 /** How a person knows it: `#15`, `K1`, `settings`. */
 export const shortName = (local: LocalName): string => local.replace('spec/', '#').replace('chain/', '')
+/** Of what a project is: somebody took it out of the cloud. */
+export const isTakenOut = ({ name, content }: { name: string; content: Json }): boolean => content === null && parseDocumentName(name)?.kind === 'meta'
+/** The marks of something that comes from both. */
+export const together = (some: Writes, others: Writes): Writes => ({ ...some, ...Object.fromEntries(Object.entries(others).map(([device, mark]) => [device, Math.max(mark, some[device] ?? 0)])) })
 /** What it and the files last had in common. */
 const groundOf = (stored: StoredDocument | undefined): Json | undefined => stored?.applied ? stored.content : stored?.ground
 /** When it was created says which one it is: a copy of the project that was apart for a while has the same ones. */
@@ -138,8 +142,6 @@ export function createDocuments(deps: DocumentsDeps) {
     const others = [...keys.trustDocuments(profileId), ...deps.computer(profileId), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
     return [...others.map(document => ({ ...document, stored: store.document(profileId, document.name) })), ...open(profileId).flatMap(readProject)]
   }
-  /** Of the ones about the computers and whom to trust, those that this one writes. */
-  const isWrittenHere = (profileId: string, name: string): boolean => [...keys.trustDocuments(profileId), ...deps.computer(profileId)].some(document => document.name === name)
   /** Changes when anything of a profile may have changed here. */
   function standing(profileId: string): string {
     const print = ({ projectId }: OpenProject): string => { try { return deps.files(projectId).fingerprint() } catch (error) { return messageOf(error) } }
@@ -292,10 +294,11 @@ export function createDocuments(deps: DocumentsDeps) {
 
   /** A record that this computer did not have. `diverged`: see `put`. */
   function arrive(profileId: string, record: Arrived, coming: readonly Coming[], diverged: boolean): void {
-    if (!isUsable(record)) return leaveOut(profileId, record)
     const before = store.document(profileId, record.name), ground = diverged ? undefined : groundOf(before), place = parseDocumentName(record.name), { name, recordId, rev, changedAt, content, writes } = record
-    // The person took the project out of the cloud, and meanwhile another computer changed what it is: it is still being taken out.
-    if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
+    // A project that was taken out of the cloud stays out: also when somebody who had not heard changes what it is, or puts it there again because the
+    // server went back to a copy. That one goes on with it as a local project, and is told. If it came back, what was deleted with it would be deleted there.
+    if (before && isTakenOut(before) && content !== null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: true, fresh: true }); return }
+    if (!isUsable(record)) return leaveOut(profileId, record)
     let applied = false
     if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(profileId, record.name, record.content); applied = true }
     else if (isComputerDocument(record.name)) applied = true
@@ -309,7 +312,7 @@ export function createDocuments(deps: DocumentsDeps) {
       }
     } else if (place) {
       let project = store.project(place.cloudProjectId)
-      if (place.kind === 'meta' && record.content === null) { if (project) takenOut(project, deps.computerName(record.device)); project = undefined }
+      if (place.kind === 'meta' && record.content === null) { takenOut(profileId, record); project = undefined }
       else if (place.kind === 'meta' && !project) store.saveProject(project = { id: place.cloudProjectId, profileId, projectId: null })
       if (project?.projectId) applied = apply({ ...project, projectId: project.projectId }, record, ground, coming, diverged)
     }
@@ -340,11 +343,29 @@ export function createDocuments(deps: DocumentsDeps) {
       if (quiet !== null) store.saveDocument(profileId, { ...document, content: quiet, owed: true })
     }
   }
-  /** Another computer took it out of the cloud: here it goes on as a local project. */
-  function takenOut(project: StoredProject, computer: string): void {
+  /**
+   * Another computer took the project of this record out of the cloud: here it goes on as a local one. The record is what says so, or something that
+   * was deleted because of that. A server can keep to itself the one that says so, and one by one the others would pass for things that somebody
+   * deleted in the project. So any of them is enough, and this computer says it again.
+   */
+  function takenOut(profileId: string, record: Arrived): void {
+    const project = store.project(parseDocumentName(record.name)?.cloudProjectId ?? ''), known = store.document(profileId, record.name)?.writes ?? {}
+    if (!project) return
     letGo(project)
-    if (project.projectId) deps.notice({ code: 'removed', at: at(), projectId: project.projectId, computer })
-    store.transaction(() => { store.unapply(project.profileId, prefixesOf(project.id)); store.forgetProject(project.id) })
+    // Whoever brought it may only have said it again: what is told is who wrote what was not known here.
+    const news = Object.fromEntries(Object.entries(record.writes).filter(([computer, mark]) => mark > (known[computer] ?? 0)))
+    store.transaction(() => {
+      if (project.projectId) deps.notice({ code: 'removed', at: at(), projectId: project.projectId, computer: lastWriter(news) || deps.computerName(record.device) })
+      store.unapply(profileId, prefixesOf(project.id)); store.forgetProject(project.id)
+      const meta = store.document(profileId, documentName(project.id, 'meta'))
+      if (!meta) return
+      store.saveDocument(profileId, { ...meta, content: null, applied: false, ground: undefined, owed: true, writes: together(meta.writes, record.writes) })
+    })
+  }
+  /** What says that the project of a document was taken out of the cloud, if it was. */
+  function endOf(profileId: string, name: string): StoredDocument | undefined {
+    const place = parseDocumentName(name), meta = place && place.kind !== 'meta' ? store.document(profileId, documentName(place.cloudProjectId, 'meta')) : undefined
+    return meta?.content === null ? meta : undefined
   }
   /** A project whose `meta` was deleted is no longer in the cloud: whatever is left of it goes too, and nothing of it is shown. */
   function forgetGone(profileId: string): void {
@@ -460,5 +481,5 @@ export function createDocuments(deps: DocumentsDeps) {
 
   const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
 
-  return { open, trouble, isUsable, isWrittenHere, leaveOutUnusable, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  return { open, trouble, isUsable, leaveOutUnusable, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, takenOut, endOf, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }
