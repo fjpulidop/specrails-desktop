@@ -104,7 +104,7 @@ export interface MissingView {
   /** Something could not be found out in time. */
   unchecked?: true
 }
-/** `phone`: it reads, and builds nothing. `letters`: of one that waits to be let in. `compare`: of one that is in, and whose letters were not compared here. */
+/** `phone`: it reads, and builds nothing. `letters`: of one that waits to be let in. `compare`: of another one that is in, also when they were `compared` here: the other one may ask for them. */
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[] } }
 export type OrderKind = 'check' | 'spec.start' | 'spec.stop' | 'spec.answer' | 'spec.deliver' | 'spec.discard' | 'chain.launch' | 'chain.hold' | 'mission.send' | 'mission.card' | 'mission.stop'
 /** What a computer has to build something with, as it says it itself. `usual`: what it would build with if nothing is said. */

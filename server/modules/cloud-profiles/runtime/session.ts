@@ -300,6 +300,8 @@ export function createCloudSession(deps: SessionDeps) {
   function noteComputers(): void {
     const own = signedIn(), computers = { ...own.computers }, first = Object.keys(own.profiles).filter(id => !own.profiles[id]!.now)
     let hadKeys = false
+    // Only what a person said of who was removed is for ever. What the server said lasts while it says so; the trust does not come back with it.
+    for (const { id, state: listed } of known.devices) if (computers[id]?.removed) computers[id] = { ...computers[id]!, removed: listed === 'revoked' || !!computers[id]!.dismissed }
     for (const { id, name, state: listed } of known.devices) if (listed !== 'pending') {
       const { keyless, ...before } = computers[id] ?? { removed: false }
       // Another computer was letting it in when it was removed here: it was not only waiting.
@@ -308,7 +310,7 @@ export function createCloudSession(deps: SessionDeps) {
     }
     for (const [id, computer] of Object.entries(computers)) if (computer.dismissed && !computer.keeps) computers[id] = { ...computer, keeps: computer.keyless ? [] : first }
     const removed = removedIn({ ...own, computers })
-    update({ computers, trusted: without(own.trusted, ...removed), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
+    update({ computers, trusted: without(own.trusted, ...removed), compared: own.compared.filter(id => !removed.includes(id)), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
     if (hadKeys && own.changesKeys) owe(first)
     // The person removed it and the answer was lost: it was done.
     for (const [id, { leaving, changes }] of Object.entries(computers)) if (leaving && !known.devices.some(device => device.id === id && device.state !== 'revoked')) {
@@ -457,8 +459,8 @@ export function createCloudSession(deps: SessionDeps) {
     return { approver, newcomer, kind, name: `${approver} ${newcomer} ${kind}` }
   }
   const lettersWith = (id: string): string | undefined => keyOf(id) && letters.get(pairWith(id).name)
-  /** Of one that is in already and whose letters were not compared here: another computer let it in, or the recovery code did. */
-  const comparable = ({ id, state: listed }: Listed): boolean => { const own = signedIn(); return listed === 'approved' && id !== own.device.id && !own.compared.includes(id) && !own.computers[id]?.removed }
+  /** Of one that is in already: another computer let it in, or the recovery code did. Also when they were compared here, because on the other one they may have to be compared once more. */
+  const comparable = ({ id, state: listed }: Listed): boolean => { const own = signedIn(); return listed === 'approved' && id !== own.device.id && !own.computers[id]?.removed }
   const betweenName = (id: string): string => `between ${keyOf(id)} ${kindOf(id)}`
   async function spellLetters(): Promise<void> {
     const waiting = state() === 'waiting', own = signedIn()
@@ -613,7 +615,7 @@ export function createCloudSession(deps: SessionDeps) {
         const compare = session === 'in' && comparable(device) ? letters.get(betweenName(id)) : undefined
         return [{
           id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(kindOf(id) === 'phone' && { phone: true as const }), ...(read && { letters: read }),
-          ...(id !== own.device.id && (own.compared.includes(id) ? { compared: true as const } : compare && { compare })),
+          ...(id !== own.device.id && own.compared.includes(id) && { compared: true as const }), ...(compare && { compare }),
         }]
       }),
       left: removedIn(own),

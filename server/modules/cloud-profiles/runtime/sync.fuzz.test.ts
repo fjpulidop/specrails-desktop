@@ -501,14 +501,15 @@ async function signBackIn(world: World, computer: Computer): Promise<void> {
   await computer.cloud.confirmApprover(approver.id, letters); await other.cloud.approve(id, letters); await computer.cloud.sync()
 }
 
-/** The person reads on one what the other shows, and on the other what the one shows. */
+/** The person reads on one what the other shows, and on the other what the one shows: with letters on only one of the screens there is nothing to compare. */
 async function compare(computer: Computer, other: Computer): Promise<boolean> {
   await computer.cloud.sync(); await other.cloud.sync()
   const seen = (on: Computer, who: Computer) => on.cloud.view().computers.find(({ id }) => id === who.identity.read()?.device.id)?.compare
   const [here, there] = [seen(computer, other), seen(other, computer)]
-  if (here) await computer.cloud.compare(other.identity.read()!.device.id, here)
-  if (there) await other.cloud.compare(computer.identity.read()!.device.id, there)
-  return !!(here || there)
+  if (!here || here !== there) return false
+  await computer.cloud.compare(other.identity.read()!.device.id, here)
+  await other.cloud.compare(computer.identity.read()!.device.id, there)
+  return true
 }
 
 // ── What one is asked from another ─────────────────────────────────────────────────────────
@@ -882,6 +883,9 @@ it.each<[string, number, Array<[number, string, number]>]>([
   ['one that was removed and is there again is not offered to be compared', 3, [[0, 'learns', 0], [1, 'spoil', 2110179338], [2, 'copy', 1373131823], [2, 'dismiss', 479998225], [0, 'restore', 2098431936], [1, 'dismiss', 1267183411]]],
   ['what goes with a project that is taken out is not deleted on who had not heard, when the server goes back', 3, [[2, 'copy', 659571964], [0, 'second', 1713634582], [0, 'swell', 936287763], [1, 'sync', 1], [1, 'erase', 518848242], [0, 'restore', 25021895]]],
   ['what somebody seals again after the person went on without it is taken', 2, [[0, 'learns', 0], [0, 'spoil', 2017192365], [1, 'edit', 936426127], [1, 'keys', 610092569], [0, 'keys', 1199508555], [0, 'goOn', 1518207528]]],
+  ['one that only the server had said was removed, and is there again, has the keys once its letters are compared', 3, [[0, 'learns', 0], [1, 'compare', 251806379], [2, 'copy', 444688731], [1, 'dismiss', 1403444118], [2, 'sync', 770938129], [2, 'edit', 1476572682], [2, 'restore', 2102397433], [2, 'dismiss', 1381354611]]],
+  ['one that signs in again to the first keys, after others, asks for nothing more', 3, [[0, 'learns', 0], [0, 'spoil', 95337210], [0, 'copy', 190052091], [0, 'keys', 790242162], [0, 'signOut', 1645529081], [0, 'restore', 524141382]]],
+  ['nor does one that was removed, came in as another one and left a project', 3, [[0, 'learns', 0], [1, 'dismiss', 7], [2, 'copy', 7], [0, 'sync', 7], [0, 'signIn', 7], [1, 'sync', 7], [0, 'keys', 7], [0, 'leave', 7], [0, 'restore', 7]]],
 ])('%s', async (_what, computers, steps) => {
   const { log, problems } = await play(computers, steps.map(([who, does, seed]) => ({ who, does, seed })))
   expect(problems, log.join('\n')).toEqual([])

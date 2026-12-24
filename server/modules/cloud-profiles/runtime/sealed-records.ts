@@ -85,9 +85,10 @@ export function createSealedRecords({ api, store, keys, pastOf, now }: SealedRec
     return !isBehind && why === 'unopened'
   }
 
-  /** The last time is too long ago. */
-  const isDue = (profileId: string): boolean => { const last = finished.get(profileId); return !!last && Math.abs(now().getTime() - last.at) >= LOOK_AGAIN_MS }
-  const isPending = (profileId: string): boolean => finished.get(profileId)?.keyId !== keys.keyId(profileId) || isDue(profileId) || store.asides(profileId).some(({ why }) => why === 'older')
+  const isFinished = (profileId: string): boolean => finished.get(profileId)?.keyId === keys.keyId(profileId)
+  /** The last time is too long ago. Not of other keys than the ones held now: signed in again after the server went back, those may be the first ones, that nothing is sealed again with. */
+  const isDue = (profileId: string): boolean => isFinished(profileId) && Math.abs(now().getTime() - finished.get(profileId)!.at) >= LOOK_AGAIN_MS
+  const isPending = (profileId: string): boolean => !isFinished(profileId) || isDue(profileId) || store.asides(profileId).some(({ why }) => why === 'older')
   /**
    * Seals again what is still under earlier keys and is as this computer has it: what whoever was removed may have made up is not. True:
    * something has to be published or brought because of it.

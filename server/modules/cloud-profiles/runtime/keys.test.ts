@@ -370,6 +370,20 @@ describe('a server that goes back to a copy from before', () => {
     pc.clock += 3_601_000; await settle(pc)
     expect([versions(), status(pc)]).toEqual([[2], FINE])
   })
+
+  it('and has the first keys again is not asked for ever by one that had others and signs in once more', async () => {
+    const copy = structuredClone(server.data)
+    await mac.cloud.changeKeys(); await settle(mac)
+    // The app goes on open: what it had sealed with the other ones is still in its memory.
+    await mac.cloud.signOut(); goBackTo(copy)
+    await mac.signIn(); await letIn(pc, mac); await settle(mac, pc)
+    expect([held(mac).now, status(mac)]).toEqual([undefined, FINE])
+    mac.clock += 3_601_000; await settle(mac)
+    const asked = server.requests.length
+    for (let minute = 0; minute < 3; minute++) { mac.clock += 61_000; await mac.cloud.sync() }
+    expect(server.requests.slice(asked).filter(request => request.includes('/profiles/'))).toEqual([])
+    expect(status(mac)).toEqual(FINE)
+  })
 })
 
 describe('a phone', () => {

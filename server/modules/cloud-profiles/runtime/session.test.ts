@@ -362,8 +362,8 @@ describe('a dishonest host', () => {
     await mini.signIn(); await letIn(mac, mini); await syncTrust(mac, pc, mini); await syncTrust(mac, pc, mini)
     await Promise.all([pc, mini].map(each => each.session.refresh()))
     const row = (of: Computer, who: Computer) => of.session.view().computers.find(({ id }) => id === who.own().device.id)!, id = mini.own().device.id
-    // The one that let both in has nothing left to compare; these two know of each other only because it said so.
-    expect([row(mac, pc), row(mac, mini)].map(({ compared, compare }) => [compared, compare])).toEqual([[true, undefined], [true, undefined]])
+    // The one that let both in compared them already; these two know of each other only because it said so.
+    expect([row(mac, pc), row(mac, mini), row(pc, mini), row(mini, pc)].map(({ compared }) => compared)).toEqual([true, true, undefined, undefined])
     const read = row(pc, mini).compare!
     expect(read).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/)
     expect(row(mini, pc).compare).toBe(read)
@@ -373,8 +373,8 @@ describe('a dishonest host', () => {
     expect(await outcome(pc.session.compare(crypto.randomUUID(), read))).toBe('not_found')
     await pc.session.compare(id, read)
     expect(pc.session.compared(id)).toMatchObject({ id, name: 'Mini' })
-    expect(row(pc, mini)).toMatchObject({ compared: true })
-    expect(row(pc, mini).compare).toBeUndefined()
+    // They can still be read here: on the other one the person has them to compare.
+    expect(row(pc, mini)).toMatchObject({ compared: true, compare: read })
     // Only here: on the other one the person has not said anything yet.
     expect(mini.session.compared(pc.own().device.id)).toBeNull()
     await pc.session.compare(id, 'anything: it was said already')

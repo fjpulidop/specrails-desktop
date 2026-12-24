@@ -269,7 +269,10 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   let somebody in, is worth nothing. `trust/<id>` documents are still written, for earlier versions, and of them only the removals
   are believed. Who was trusted before this rule stays. Two computers that are both in have letters of their own
   (`ComputerView.compare`, `POST /computers/:id/compare`), other than the ones of somebody who comes in; it is done once on each. Until then neither
-  gives the other new keys: that one waits (`waiting_key`) and says so.
+  gives the other new keys: that one waits (`waiting_key`) and says so. The letters go on being shown where they were compared, because the other one may need them again.
+- **Who was removed.** What a person says (`dismissed`: here, or on a computer that is trusted here) is for ever: a server that has it again is asked to remove it, every time.
+  What only the server says is not passed on to the others, and lasts while it says so. When it has that one again, after going back to a copy, nobody here knows whether somebody wanted it
+  out: the trust does not come back, it is shown as `unknown`, and the person compares its letters once more or removes it.
 - **When they change.** Removing a computer or a phone changes the keys of every profile whose keys are held here, in the same request that removes
   it, so whoever is out reads nothing written afterwards. The person can also ask for it (`POST /keys`; `POST /profiles/:id/keys` for one that waits
   for keys this computer was not given). The first phone changes them too, because a phone is only let in where the keys of reading and writing are apart
