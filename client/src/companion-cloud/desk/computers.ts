@@ -39,7 +39,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
       known = new Map(computers.map(computer => [computer.id, computer]))
       says = new Map(computers.map(({ id }) => [id, lastSaid(documents.flatMap(({ name, content, changedAt }) => name === `computer/${id}` ? [{ at: changedAt, ...content as unknown as ComputerSays }] : []))]))
     },
-    nameOf, isGone, holderOf,
+    nameOf, hasLeft, isGone, holderOf,
     /** What one says of itself. Null: nothing, as one with an older version. */
     saysOf: (id: string): ComputerSays | null => says.get(id) ?? null,
     ownershipOf: (project: DeskProject): SpecOwnership => ({

@@ -11,6 +11,7 @@ export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   for (let at = 0; at < characters.length; at++) bytes[at] = characters.charCodeAt(at)
   return bytes
 }
+export function base64Of(bytes: Uint8Array): string { let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text) }
 
 let last: Promise<void> = Promise.resolve()
 /** Stops at `longest`, whatever is left: what is compressed says nothing of how long it is. One at a time: a phone has no room for many of the longest. */

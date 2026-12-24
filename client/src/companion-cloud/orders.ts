@@ -17,7 +17,7 @@ import type { Reply } from './answers'
 import type { Cloud, HeardOrder } from './cloud'
 import type { KeptOrder, Keep } from './keep'
 import type { Session } from './session'
-import { bytesOf } from './unseal'
+import { base64Of, bytesOf } from './unseal'
 
 /** As the app shows it. */
 export interface OrderShown extends Pick<OrderReply, 'code' | 'detail' | 'comes' | 'check'> {
@@ -186,7 +186,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     let content: Uint8Array
     try { content = writeOrder(sealing) } catch { throw badOrder() }
     if (content.length > ORDER_BYTES) throw badOrder()
-    const body = base64(await sealOrder(content, own, peer, { accountId: own.accountId, orderId: id }))
+    const body = base64Of(await sealOrder(content, own, peer, { accountId: own.accountId, orderId: id }))
     const order: KeptOrder = { id, to, kind, ...place, item, seq, at: sealing.at, expiresAt: sealing.expiresAt, state: 'sending', replies: 0, body, changedAt: sealing.at }
     if (!await keep.addOrder(device, order, one => !isAwaited(one))) throw notHere()
     if (can) offered.set(id, { key: keyOf(can), rev: about.revOf(thing) })
@@ -359,4 +359,3 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
   }
 }
 export type Orders = ReturnType<typeof createOrders>
-const base64 = (some: Uint8Array): string => { let text = ''; for (const byte of some) text += String.fromCharCode(byte); return btoa(text) }

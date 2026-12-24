@@ -131,6 +131,26 @@ describe('what waits for the person, and today', () => {
     expect(ok(await ask('inbox', { action: 'open', ref: data.items[0]!.ref })).data).toMatchObject({ title: 'Session list' })
   })
 
+  it('has the deliveries that wait, as the computer that has each one says it, whatever that computer lets this phone ask', async () => {
+    const spec = documentName(ATLAS, 'spec/3' as never), { progress: _none, ...session } = atlas()[spec] as Record<string, Json>, seen = 'x'.repeat(43)
+    const asking = (delivery: Json, by = LAPTOP, more: object = {}): Record<string, Json> => ({ [spec]: { ...session, ...more, progress: { [by]: { workedMs: 1000, spentUsd: null, turns: 1, asks: { delivery } } } } as Json })
+    const listed = async (documents: Record<string, Json>, options?: Parameters<typeof deskOf>[1]) => ok(await all(documents, options).ask('inbox', { action: 'list', view: 'detail' })).data.items.filter(({ kind }) => kind === 'delivery')
+    const word = asking({ waits: 'word', seen })
+    expect(await listed(word)).toEqual([expect.objectContaining({ ref: `inbox:${ATLAS}:delivery:3`, title: 'Session list', subject: 'spec:atlas/3', delivery: { waits: 'word' } })])
+    expect(ok(await all(word).ask('inbox', { action: 'open', ref: `inbox:${ATLAS}:delivery:3` })).data).toMatchObject({ title: 'Session list' })
+    expect(ok(await all(word).ask('overview', { action: 'app' })).data).toMatchObject({ counts: { needsYou: 3 } })
+    expect(await listed(asking({ waits: 'findings', findings: ['F1'], seen }))).toHaveLength(1)
+    // Nobody has it any more, and one that did still says it.
+    expect(await listed(word, { turns: {} })).toHaveLength(1)
+    // It passed to another computer, which has verified nothing yet; it is of one that left; it is in the trash.
+    expect(await listed(asking({ waits: 'word', seen }, STUDIO))).toEqual([])
+    expect(await listed(asking({ waits: 'word', seen }, LOST), { turns: turnsIn(ATLAS, { 'spec/3': LOST }) })).toEqual([])
+    expect(await listed(asking({ waits: 'word', seen }, LAPTOP, { trashedAt: at(-60) }))).toEqual([])
+    // Another computer ended it, and gave back its turn, while the one that was asking was off.
+    const { record } = session as unknown as { record: object }
+    for (const state of ['closed', 'discarded', 'stopped', 'saved']) expect(await listed(asking({ waits: 'word', seen }, LAPTOP, { record: { ...record, state } }), { turns: {} })).toEqual([])
+  })
+
   it('counts what is being built, and what was spent on every computer', async () => {
     const { data, warnings } = ok(await all().ask('overview', { action: 'app' }))
     expect(data).toMatchObject({ mood: 'needs_you', counts: { needsYou: 2, building: 1, projects: 2, missionsRunning: 1 }, building: [{ ref: 'spec:atlas/2', step: '2/5 Write the mail', hold: { reason: ELSEWHERE } }], spend: { todayUsd: 2.5 } })

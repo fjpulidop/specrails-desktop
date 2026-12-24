@@ -4,7 +4,8 @@
  *
  * It keeps the keys and opens the records. The app gets words and answers, and never a key, a token or a sealed record.
  *
- * It changes nothing by itself. What the person decides leaves as an order, sealed to the one computer that does it (`orders.ts`).
+ * It changes nothing by itself. What the person decides leaves as an order, sealed to the one computer that does it (`orders.ts`). And the
+ * computers may tell this phone something while the page is closed, if the person wants it (`notices.ts`).
  */
 import { SUPPORTED_LANGS } from '../../../server/mcp/v2/core/lang'
 import { FORMAT, parseDocumentName } from '../../../server/modules/cloud-profiles/domain/contract'
@@ -18,7 +19,9 @@ import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
 import { openKeep } from './keep'
 import { createLooks, thisPage, type Around } from './looks'
+import { createNotices, type NoticesState, type SetNotices, type TestNotices } from './notices'
 import { createOrders } from './orders'
+import { createPush, type Browser } from './push'
 import { createSession, type Approver, type KnownComputer, type SignInError } from './session'
 import { bytesOf } from './unseal'
 
@@ -33,6 +36,8 @@ export interface Options {
   redirectUri: string
   device: { name: string; platform: string }
   language: string
+  /** The path of the script that shows the notices, which has to be served next to the page. Without it there are none. */
+  worker?: string
   onState(state: string): void
   onFrame(frame: string): void
 }
@@ -48,6 +53,8 @@ export interface State {
   syncedAt: string | null
   offline: boolean
   needsUpdate?: true
+  /** Only while it is in, once it is known whether the server has them. */
+  notices?: NoticesState
 }
 /** One from before this was said answers nothing: for the app, that is `done`. */
 export type SignedOut = 'done' | 'not_told'
@@ -60,10 +67,14 @@ export interface Door {
   send(frame: string): void
   /** Out as soon as `onState` says so. It ends later, once the server was told. `not_told`: it could not be, and has this phone in the account. */
   signOut(): Promise<SignedOut>
+  /** `change`: `{ on?, names?, computers?: { [id]: boolean } }`. To turn them on it has to be called straight from a tap: the browser asks the person. It never fails. */
+  setNotices(change: string): Promise<SetNotices>
+  /** That computer sends one within about a minute, if it is on. It never fails. */
+  testNotices(computer: string): Promise<TestNotices>
   close(): void
 }
 /** Of the page it runs in. */
-export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; now?: () => number }
+export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; browser?: Browser; now?: () => number }
 
 interface OneProfile { name: string; copy: ProfileCopy; /** What the server gives now opens it. */ opens: boolean; /** It could not be read to the end the last time. */ failed: boolean }
 
@@ -77,11 +88,11 @@ const refusalOf = (error: unknown): string | null => error instanceof CloudRefus
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const count = (many: number, one: string, more: string): string => `${many} ${many === 1 ? one : more}`
 
-export async function openDoor(options: Options, { factory, fetch, around = thisPage, now = Date.now }: Surroundings = {}): Promise<Door> {
+export async function openDoor(options: Options, { factory, fetch, around = thisPage, browser = globalThis as Browser, now = Date.now }: Surroundings = {}): Promise<Door> {
   const server = originOf(options.server), language = (SUPPORTED_LANGS as readonly string[]).includes(options.language) ? options.language : 'en'
   let isReplaced = false
   const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
-  const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, now })
+  const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, entering: async () => notices?.undo(), now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
   const answers = createAnswers({ desk, language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
@@ -96,6 +107,13 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline,
     tell: order => tell('onFrame', JSON.stringify({ type: 'cloud.order', order })), look: () => void looks.look(), soon: () => looks.plan(),
   })
+
+  const notices = options.worker ? createNotices({
+    keep, cloud, session, push: createPush(options.worker, browser), saysOf: desk.computers.saysOf, isRead: () => reading() === 'ready', page: options.redirectUri, language, now,
+    changed: () => publish().catch(error => console.error('[cloud]', error)),
+  }) : null
+  /** The last list of devices that the notices were brought in step with. */
+  let looked: ReturnType<typeof session.row> = null
 
   const isReady = ({ opens, copy }: OneProfile): boolean => opens && copy.reading() === 'ready'
   const readingOf = ({ opens, copy }: OneProfile): Reading => opens ? copy.reading() : 'preparing'
@@ -120,11 +138,11 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     try { options[how](text) } catch (error) { console.error('[cloud] the app failed:', error) }
   }
   async function stateNow(): Promise<State> {
-    const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()])
+    const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()]), told = notices?.state()
     return {
       session: !own ? 'out' : session.isIn() ? 'in' : 'waiting', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers, computers,
       reading: reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
-      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}),
+      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}),
     }
   }
   let shown = '', last = 0
@@ -152,10 +170,13 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     desk.put([], new Set(), '', [])
     told = { ids: new Set(), projects: '[]', computers: '[]' }
   }
-  /** Nothing of this account stays in the browser. It is said once it is so. */
-  async function leave(why?: SignInError): Promise<void> {
+  /** Nothing of this account stays in the browser. It is said once it is so. What it answers ends once no computer can tell this phone anything: nobody has to wait for that. */
+  async function leave(why?: SignInError): Promise<{ undone: Promise<unknown> }> {
     forgetAll()
+    const undoing = notices?.undo()
     try { await session.signedOut(why) } finally { await publish() }
+    // Once more now that nobody is in: another tab may have made a subscription meanwhile.
+    return { undone: Promise.all([undoing, notices?.undo()]) }
   }
 
   /** Who it was is only in memory by now: if the page goes away before this ends, the server is not told. */
@@ -214,7 +235,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   async function look(hurry: boolean): Promise<void> {
     try {
       await session.load()
-      if (!isOwner()) { forgetAll(); owner = session.identity()?.device }
+      const isOther = !isOwner()
+      if (isOther) { forgetAll(); owner = session.identity()?.device; await notices?.load() }
+      // Also when nobody is in: what was left of whoever was has to go. Nothing here waits for it.
+      if (isOther || !owner) void notices?.bring()
       if (!owner) return
       if (await session.meetServer()) {
         // What is under way does not wait for the rest to be read, and that it fails does not leave the person without the rest.
@@ -235,9 +259,21 @@ export async function openDoor(options: Options, { factory, fetch, around = this
         if (offline) console.warn('[cloud] not up to date:', (error as Error).message)
         await orders.lapse().catch(reason => console.warn('[cloud] the orders could not be looked at:', reason))
       }
-    } finally { if (!closed) await publish().catch(error => console.error('[cloud]', error)) }
+    } finally {
+      if (session.row() !== looked) { looked = session.row(); if (looked) void notices?.bring() }
+      if (!closed) await publish().catch(error => console.error('[cloud]', error))
+    }
   }
-  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, around, now })
+  let wasHidden = around.isHidden()
+  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, now, around: {
+    isHidden: around.isHidden,
+    listen: heard => around.listen(what => {
+      const isShown = wasHidden && !around.isHidden()
+      wasHidden = around.isHidden()
+      if (isShown) { void notices?.shown(); void notices?.bring() }
+      heard(what)
+    }),
+  } })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
@@ -266,9 +302,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     tell('onFrame', JSON.stringify({ type: 'rpc_result', id, ...reply }))
   }
 
-  try { await session.load(); shown = JSON.stringify(await stateNow()) } catch (error) { looks.stop(); keep.close(); throw error }
+  try { await session.load(); await notices?.load(); shown = JSON.stringify(await stateNow()) } catch (error) { looks.stop(); keep.close(); throw error }
   bindDesk(desk)
   looks.used()
+  if (!wasHidden) void notices?.shown()
 
   return {
     state: () => shown,
@@ -297,10 +334,13 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     async signOut() {
       const who = session.identity() && session.credentials()
       // First what is here: the server may not answer. If this browser does not let go, it is told all the same, and the person does not wait for that to know.
-      try { await leave() } catch (error) { if (who) void sayGoodbye(who); throw error }
-      return who ? sayGoodbye(who) : 'done'
+      const { undone } = await leave().catch((error: unknown) => { if (who) void sayGoodbye(who); throw error })
+      const [how] = await Promise.all([who ? sayGoodbye(who) : 'done' as const, undone])
+      return how
     },
-    close() { if (closed) return; closed = true; looks.stop(); keep.close(); bindDesk(null) },
+    setNotices: async change => notices ? notices.set(change) : 'unsupported',
+    testNotices: async computer => notices ? notices.test(computer) : 'failed',
+    close() { if (closed) return; closed = true; notices?.stop(); looks.stop(); keep.close(); bindDesk(null) },
   }
 }
 

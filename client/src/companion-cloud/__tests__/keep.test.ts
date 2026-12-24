@@ -34,6 +34,18 @@ describe('what stays in the browser', () => {
     expect([(await keep.identity())!.device, db.rows('records'), db.rows('copies')]).toEqual(['phone-2', [], []])
   })
 
+  it('has the notices of who is in, and of nobody else', async () => {
+    const { db, keep } = await keepOf(), on = { on: true, names: false, off: [] }
+    expect(await keep.notices()).toEqual({ identity: identity() })
+    expect(await Promise.all([1, 2, 3].map(() => keep.changeNotices(ME, kept => ({ ...kept, n: kept.n + 1, wanted: on }))))).toEqual([1, 2, 3].map(n => ({ device: ME, n, wanted: on })))
+    expect((await keep.notices()).kept).toEqual({ device: ME, n: 3, wanted: on })
+    await keep.enter(identity('phone-2'))
+    expect([await keep.changeNotices(ME, kept => kept), await keep.notices(), db.rows('own').length]).toEqual([undefined, { identity: identity('phone-2') }, 1])
+    expect(await keep.changeNotices('phone-2', kept => kept)).toEqual({ device: 'phone-2', n: 0, wanted: { on: false, names: false, off: [] } })
+    await keep.wipe('phone-2')
+    expect(await keep.notices()).toEqual({})
+  })
+
   it('has nothing of an earlier key once another one opens it', async () => {
     const { keep, ids } = await keepOf()
     expect(await keep.save(ME, PROFILE, null, { mark: 'm2', cursor: cursor(1, 'k3') }, [record('a', 3)])).toBe(true)

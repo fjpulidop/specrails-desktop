@@ -50,11 +50,37 @@ describe('an order', () => {
   })
 })
 
+describe('how the computers may tell this phone something', () => {
+  const left = { boxes: [{ to: OTHER, body: 'AAAA' }], passes: [{ from: 1, body: 'AAAA' }] }
+  it('is left, and taken back', async () => {
+    const fetch = answering(json({ changedAt: 7, kept: [OTHER] }), json({ changedAt: null, kept: [] })), cloud = cloudOf(fetch)
+    expect(await cloud.leaveNotices(who, left)).toEqual({ changedAt: 7, kept: [OTHER] })
+    await cloud.forgetNotices(who)
+    expect(fetch.mock.calls.map(([address, init]) => [init!.method, address.slice(SERVER.length), init!.body ?? null])).toEqual([['POST', '/v1/notices', JSON.stringify(left)], ['DELETE', '/v1/notices', null]])
+  })
+  it('too many times is refused by itself: everything else is still asked for', async () => {
+    const fetch = answering(json({ error: 'too_many_notices', retryInMs: 60_000 }, 429), json({ profiles: [] })), cloud = cloudOf(fetch)
+    await expect(cloud.leaveNotices(who, left)).rejects.toMatchObject({ name: 'CloudRefusal', code: 'too_many_notices' })
+    expect(await cloud.profiles(who)).toEqual([])
+  })
+  it.each([[{}], [{ changedAt: 7 }], [{ changedAt: 'now', kept: [] }], [{ changedAt: 7, kept: ['studio'] }]])('was not taken by who answers %j', async said => {
+    await expect(cloudOf(answering(json(said))).leaveNotices(who, left)).rejects.toBeInstanceOf(CloudUnreachable)
+  })
+})
+
 describe('what comes in', () => {
   it('is a refusal only if it is said in one word', async () => {
     const cloud = cloudOf(answering(json({ error: 'signed_out' }, 401), json({ error: 'Sign in to the hotel' }, 401), new Response('<html>', { status: 200 }), json({ error: 'x' }, 200)))
     await expect(cloud.profiles(who)).rejects.toMatchObject({ name: 'CloudRefusal', code: 'signed_out', status: 401 } satisfies Partial<CloudRefusal>)
     for (let at = 0; at < 3; at++) await expect(cloud.profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
+  })
+
+  it('says what the server has of the notices of this phone, and one that is not well made spoils nothing', async () => {
+    const row = { id: ID, name: 'iPhone', platform: 'web', publicKey: 'AAAA', state: 'approved', seenAt: 1, kind: 'phone' }, studio = { ...row, id: OTHER, name: 'Studio', kind: 'computer' }
+    const listed = async (notices?: unknown) => (await cloudOf(answering(json({ devices: [{ ...row, notices }, studio] }))).devices(who)).map(({ name, notices }) => [name, notices])
+    for (const right of [null, { changedAt: 5, to: [] }, { changedAt: 5, to: [OTHER] }]) expect(await listed(right)).toEqual([['iPhone', right], ['Studio', undefined]])
+    // As if the server said nothing of them, which is not that it has none.
+    for (const wrong of [undefined, 'x', 7, [], {}, { changedAt: 5 }, { changedAt: 'now', to: [] }, { changedAt: 5, to: ['studio'] }]) expect(await listed(wrong), JSON.stringify(wrong)).toEqual([['iPhone', undefined], ['Studio', undefined]])
   })
 
   it('is not asked for while the server wants to be left alone, whoever asks', async () => {

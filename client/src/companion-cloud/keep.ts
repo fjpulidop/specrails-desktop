@@ -1,7 +1,7 @@
 /**
  * What stays in this browser when the page is closed (IndexedDB): who this phone is, the records of the
- * profiles as they came, sealed, and what was asked of the computers, without a word of what it is about. What
- * opens the records is never written.
+ * profiles as they came, sealed, what was asked of the computers, without a word of what it is about, and how they
+ * are to tell this phone something. What opens the records is never written.
  *
  * Several tabs share it. Nobody writes over what it did not read: a copy has a mark that changes with each
  * writing, and whoever comes with an old one is told so. Who the phone is says whose copy it is: after
@@ -39,6 +39,23 @@ export interface Identity {
   versions: Record<string, number>
   /** The server has carried orders: one that says later that it does not is not an older one. */
   carries?: true
+}
+/** What the person wants of the notices on this phone, and what was left for the computers. */
+export interface KeptNotices {
+  /** Whose it is. */
+  device: string
+  /** The number of the last boxes. It only grows, also when they are turned off: a computer takes none with a lower one than the last it took. */
+  n: number
+  /** `off`: the computers that are not to tell anything. One that is compared later may. */
+  wanted: { on: boolean; names: boolean; off: string[] }
+  /** The subscription of the browser, with what was said of it to the computers in `to`. `signKey` can be used, never read. */
+  made?: { endpoint: string; publicKey: string; signKey: CryptoKey; topicKey: string; n: number; names: boolean; to: string[]; lang: string; /** By the clock of the server. */ at: number; /** When the last pass ends. */ until: number }
+  /** What the server answered that it has. Absent: it has not said, or it has nothing. */
+  told?: { changedAt: number; to: string[] }
+  /** The last time that another subscription was made because a computer said that this one was no good. */
+  repairedAt?: number
+  /** The last test that was asked for, and of which computer. */
+  test?: { id: string; to: string }
 }
 /** A sign-in that left for the browser's page and has not come back. */
 export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }
@@ -228,6 +245,19 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       const seq = next(await asked(store('own').get('seq') as IDBRequest<number | undefined>) ?? 0)
       await asked(store('own').put(seq, 'seq'))
       return seq
+    }),
+    /** Who is in and what is kept of the notices, as they are at one moment. */
+    notices: (): Promise<{ identity?: Identity; kept?: KeptNotices }> => step(['own'], 'readonly', async store => {
+      const [identity, kept] = await Promise.all([identityIn(store('own')), asked(store('own').get('notices') as IDBRequest<KeptNotices | undefined>)])
+      return { ...(identity ? { identity } : {}), ...(kept && kept.device === identity?.device ? { kept } : {}) }
+    }),
+    /** Undefined: it is not `device` any more, and nothing was written. */
+    changeNotices: (device: string, change: (kept: KeptNotices) => KeptNotices): Promise<KeptNotices | undefined> => step(['own'], 'readwrite', async store => {
+      if (!await isStill(device, store('own'))) return undefined
+      const before = await asked(store('own').get('notices') as IDBRequest<KeptNotices | undefined>)
+      const after = change(before?.device === device ? before : { device, n: 0, wanted: { on: false, names: false, off: [] } })
+      await asked(store('own').put(after, 'notices'))
+      return after
     }),
     /** False: it is not `device` any more, and nothing was written. */
     addOrder: (device: string, order: KeptOrder, isOver: (order: KeptOrder) => boolean): Promise<boolean> => step(['own', 'orders'], 'readwrite', async store => {

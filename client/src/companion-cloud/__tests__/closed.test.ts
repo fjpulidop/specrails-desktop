@@ -3,6 +3,7 @@ import { V2_TOOLS } from '../../../../server/mcp/v2/tools'
 import { READS } from '../answers'
 import { ORDER_KINDS } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { createAccount, PROFILE_ID } from './account'
+import { createBrowser } from './browser'
 import { ATLAS, atlas, brisa, LOGIN_MISSION, NOW, STUDIO } from './documents'
 import { letIn, openPhone, readingPhone, type Phone } from './phone'
 
@@ -111,6 +112,25 @@ describe('what leaves this page', () => {
     expect(Object.keys(body as object).sort()).toEqual(['body', 'expiresInMs', 'id', 'to', 'urgent'])
   })
 
+  it('is also, once the person turns them on, how the computers may tell this phone something: that, and taking it back', async () => {
+    const account = await createAccount(), browser = createBrowser(), phone = await openPhone(account, { browser }), wrote = (): string[] => account.requests.map(({ method, path }) => `${method} ${path}`).filter(line => WRITES.test(line))
+    account.knows(['orders', 'keys', 'phones', 'notices'])
+    await account.profile('Work', atlas())
+    await letIn(account, phone)
+    await browser.settled()
+    expect(wrote()).toEqual(['POST /auth/token'])
+    expect(await phone.door.setNotices('{"on":true}')).toBe('done')
+    expect(await phone.door.setNotices('{"on":false}')).toBe('done')
+    expect(wrote()).toEqual(['POST /auth/token', 'POST /notices', 'DELETE /notices'])
+    // Each box is only for its computer, and the server can use none of the passes.
+    const { boxes, passes, ...more } = account.requests.find(({ method, path }) => method === 'POST' && path === '/notices')!.body as unknown as { boxes: object[]; passes: object[] }
+    expect([more, boxes.map(box => Object.keys(box).sort()), new Set(passes.flatMap(pass => Object.keys(pass)))]).toEqual([{}, [['body', 'to']], new Set(['from', 'body'])])
+    expect([new Set(passes.map(pass => atob((pass as { body: string }).body).length)), new Set(boxes.map(box => atob((box as { body: string }).body).length))]).toEqual([new Set([540]), new Set([2145])])
+    // Nothing of it is asked for through the tools or the frames of the app.
+    for (const [method, path] of [['POST', '/v1/notices'], ['DELETE', '/v1/notices'], ['GET', '/v1/notices']] as const) expect(await phone.ask(method, path, {})).toMatchObject({ status: 409 })
+    expect(wrote()).toHaveLength(3)
+  })
+
   it('has no orders with a server that does not carry them, until it does', async () => {
     let clock = NOW
     const account = await createAccount(), phone = await openPhone(account, { now: () => clock })
@@ -126,5 +146,18 @@ describe('what leaves this page', () => {
     clock -= 5 * 3_600_000
     await phone.door.refresh()
     expect((await phone.ask('GET', '/v1/capabilities')).json).toHaveProperty('features.orders')
+  })
+
+  it('goes on the same with a server that carries no notices, or carries them no more', async () => {
+    let clock = NOW
+    const account = await createAccount(), phone = await openPhone(account, { now: () => clock })
+    await account.profile('Work', atlas())
+    await letIn(account, phone)
+    for (const more of [['notices'], [], ['notices', 'something newer']]) {
+      account.knows(['orders', 'keys', 'phones', ...more])
+      clock += 3_600_000
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', offline: false, syncedAt: new Date(clock).toISOString() })
+    }
   })
 })

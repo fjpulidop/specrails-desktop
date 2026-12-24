@@ -13,7 +13,7 @@ const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
 const LONGEST_BYTES = 32 * 1024 * 1024
 
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-/** What a phone says to the server: it reads, asks computers for things in sealed orders, and leaves. `self`: only of itself. */
+/** What a phone says to the server: it reads, asks computers for things in sealed orders, leaves how it is to be told something, and leaves. `self`: only of itself. */
 const LEAVES: ReadonlyArray<{ method: string; path: RegExp; self?: true }> = [
   { method: 'POST', path: /^\/auth\/token$/ },
   { method: 'GET', path: /^\/(?:me|devices|profiles)$/ },
@@ -21,6 +21,8 @@ const LEAVES: ReadonlyArray<{ method: string; path: RegExp; self?: true }> = [
   { method: 'POST', path: /^\/orders$/ },
   { method: 'GET', path: /^\/orders\?since=\d{1,16}(?:&after=\d{1,16})?$/ },
   { method: 'DELETE', path: new RegExp(`^/orders/${ID}$`) },
+  { method: 'POST', path: /^\/notices$/ },
+  { method: 'DELETE', path: /^\/notices$/ },
   { method: 'DELETE', path: new RegExp(`^/devices/(${ID})$`), self: true },
 ]
 
@@ -28,11 +30,16 @@ const Id = z.guid(), Key = z.base64().min(1).max(4096), Name = z.string().max(10
 /** Which key it is. Absent on a server from before keys changed. */
 const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullish()
 const OrderState = z.enum(['waiting', 'taken', 'answered', 'cancelled'])
+/**
+ * In the row of this phone: when it left its boxes, and for which computers. Null: the server has none. Undefined: it says nothing of them, or
+ * nothing that is well made, and that spoils nothing of the list.
+ */
+const Notices = z.object({ changedAt: Time, to: z.array(Id).max(100) }).nullable().optional().catch(undefined)
 const State = z.enum(['pending', 'approved']), Account = z.object({ id: Id, name: Name })
 const Answers = {
   token: z.object({ token: z.string().min(1).max(4096), account: Account, device: z.object({ id: Id, state: State }) }),
   me: z.object({ account: Account, device: z.object({ id: Id, state: State }), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).max(100).optional(), features: z.array(Name).max(100).optional() }),
-  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: Name, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), seenAt: Time, kind: z.enum(['computer', 'phone']).optional() })).max(1000) }),
+  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: Name, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), seenAt: Time, kind: z.enum(['computer', 'phone']).optional(), notices: Notices })).max(1000) }),
   profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: z.base64().min(1).max(100_000), format: Count, keyVersion: Count, keyId: KeyId, seq: Count, tag: Tag, sealedKey: Key.nullable(), sealedBy: Id.nullable() })).max(1000) }),
   changes: z.object({
     seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), keyId: KeyId,
@@ -42,6 +49,8 @@ const Answers = {
   sent: z.object({ state: OrderState }), cancelled: z.object({ cancelled: z.boolean() }),
   /** What came for this phone is left out: nobody asks it for anything. */
   orders: z.object({ sent: z.array(z.object({ id: z.string().max(100), to: Id, state: OrderState, reply: z.base64().max(200_000).nullable() })).max(1000), since: Time, more: z.boolean() }),
+  /** `kept`: the computers that have their box now. */
+  notices: z.object({ changedAt: Time.nullable(), kept: z.array(Id).max(100) }),
 }
 export type Listed = z.infer<typeof Answers.devices>['devices'][number]
 export type ListedProfile = z.infer<typeof Answers.profiles>['profiles'][number]
@@ -123,6 +132,10 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
     orders: (who: Credentials, since: number, after?: number) => send(Answers.orders, 'GET', `/orders?since=${since}${after === undefined ? '' : `&after=${after}`}`, { who }),
     /** False: a computer had already taken it. */
     cancelOrder: async (who: Credentials, id: string): Promise<boolean> => (await send(Answers.cancelled, 'DELETE', `/orders/${id}`, { who })).cancelled,
+    /** How each computer may tell this phone something, and the passes to do it with: they take the place of all that there was. */
+    leaveNotices: (who: Credentials, notices: { boxes: Array<{ to: string; body: string }>; passes: Array<{ from: number; body: string }> }) => send(Answers.notices, 'POST', '/notices', { who, body: notices }),
+    /** No computer may any more. */
+    forgetNotices: async (who: Credentials): Promise<void> => { await send(Answers.notices, 'DELETE', '/notices', { who }) },
     /** This phone leaves the account. */
     leave: async (who: Credentials): Promise<void> => { await send(z.unknown(), 'DELETE', `/devices/${who.device}`, { who }) },
   }

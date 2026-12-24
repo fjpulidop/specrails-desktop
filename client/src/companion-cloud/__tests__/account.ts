@@ -3,8 +3,9 @@
  * it with the same functions as Desktop. The server can lie: each test changes what it needs in what is here.
  */
 import { gzipSync } from 'node:zlib'
-import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, openOrder, profileCipher, sealProfileKeys, sealReply, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
+import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, openNotices, openOrder, openPass, profileCipher, sealProfileKeys, sealReply, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
 import type { Json } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { readNoticeBox, type NoticeBox } from '../../../../server/modules/cloud-profiles/domain/notice-box'
 import { readOrder, writeReply, type Order, type OrderReply } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { LAPTOP, NOW, STUDIO } from './documents'
 
@@ -13,7 +14,9 @@ const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(te
 class Refusal extends Error { constructor(readonly status: number, readonly code: string) { super(code) } }
 
 export interface Computer { id: string; name: string; platform: string; keys: KeyPair; state: 'approved' | 'revoked'; seenAt: number }
-interface Phone { id: string; name: string; token: string; publicKey: string; state: 'pending' | 'approved' }
+/** How the computers may tell a phone something, as it left it. */
+export interface Left { boxes: Array<{ to: string; body: string }>; passes: Array<{ from: number; body: string }>; changedAt: number }
+interface Phone { id: string; name: string; token: string; publicKey: string; state: 'pending' | 'approved'; notices: Left | null }
 interface Row { rev: number; seq: number; keyVersion: number; body: string; changedAt: number }
 export interface Profile {
   id: string; name: string; keys: ProfileKeys; format: number; seq: number; tags: Map<number, string>
@@ -30,7 +33,7 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   const computers = new Map<string, Computer>(), phones: Phone[] = [], profiles = new Map<string, Profile>(), codes = new Map<string, { challenge: string; redirectUri: string }>()
   const requests: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown }> = []
   const mail = new Map<string, Mail>(), replies = new Map<string, number>()
-  let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, rest = 0, answering: ((path: string, answer: unknown) => unknown) | null = null
+  let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, rest = 0, answering: ((path: string, answer: unknown) => unknown) | null = null, changes = 0
   for (const [id, name, platform] of [[STUDIO, 'Studio', 'darwin'], [LAPTOP, 'Laptop', 'win32']] as const) computers.set(id, { id, name, platform, keys: await createKeyPair(), state: 'approved', seenAt: NOW - 1000 })
 
   function advance(profile: Profile): number { profile.seq++; profile.tags.set(profile.seq, `t${++tags}`); return profile.seq }
@@ -56,6 +59,17 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     slow(ms = 0): void { rest = ms },
     /** The computers go on asking it for what is new. */
     seen(at: number): void { for (const computer of computers.values()) if (computer.state === 'approved') computer.seenAt = at },
+    /** What time it is for the server. */
+    time(at: number): void { clock = at },
+    /** The passes and the box that a phone left for a computer, as that computer opens them. Null: there are none. */
+    async noticesFor(computer: string): Promise<{ n: number; box: NoticeBox; passes: Array<{ from: number; pass: string }> } | null> {
+      const phone = world.phone(), left = phone.notices, sealed = left?.boxes.find(({ to }) => to === computer)
+      if (!left || !sealed) return null
+      const { n, content } = await openNotices(bytes(sealed.body), { ...computers.get(computer)!.keys, id: computer }, { id: phone.id, publicKey: bytes(phone.publicKey) }, account.id), box = readNoticeBox(content, SERVER)
+      if (!box) throw new Error('a computer would not take that box')
+      const key = bytes(box.passKey.replace(/-/g, '+').replace(/_/g, '/'))
+      return { n, box, passes: await Promise.all(left.passes.map(async ({ from, body }) => ({ from, pass: await openPass(bytes(body), key, { accountId: account.id, phoneId: phone.id, n, from }) }))) }
+    },
     /** Another thing instead of what it would answer. */
     lie(lying: ((path: string, answer: unknown) => unknown) | null): void { answering = lying },
 
@@ -143,7 +157,7 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
       codes.delete(code)
       const challenge = base64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
       if (!asked || asked.challenge !== challenge || asked.redirectUri !== redirectUri) throw new Refusal(400, 'invalid_code')
-      phones.push({ id: crypto.randomUUID(), name: device.name, token: `token-${phones.length}`, publicKey: device.publicKey, state: 'pending' })
+      phones.push({ id: crypto.randomUUID(), name: device.name, token: `token-${phones.length}`, publicKey: device.publicKey, state: 'pending', notices: null })
       return { token: world.phone().token, account, device: { id: world.phone().id, state: 'pending' } }
     }
     const phone = phones.find(({ token }) => headers.Authorization === `Bearer ${token}`)
@@ -174,8 +188,16 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
       const from = Math.max(Number(query.get('since')), Number(query.get('after') ?? 0)), later = [...mail.values()].filter(one => one.from === phone.id && one.changed > from).sort((a, b) => a.changed - b.changed), sent = later.slice(0, Math.min(50, page))
       return { waiting: [], sent: sent.map(({ id, to, urgent, state, reply, changed }) => ({ id, to, urgent, state, reply, createdAt: NOW, expiresAt: NOW, changedAt: changed })), since: sent.at(-1)?.changed ?? from, more: later.length > sent.length }
     }
+    if (path === '/notices' && features?.includes('notices')) {
+      if (method === 'DELETE') { phone.notices = null; return { changedAt: null, kept: [] } }
+      const { boxes, passes } = body as unknown as Left, kept = boxes.filter(({ to }) => computers.get(to)?.state === 'approved').map(({ to }) => to).sort(), changedAt = clock + ++changes
+      phone.notices = kept.length ? { boxes: boxes.filter(({ to }) => kept.includes(to)), passes, changedAt } : null
+      return { changedAt, kept }
+    }
     if (method !== 'GET') throw new Refusal(403, 'computers_only')
-    if (path === '/devices') return { devices: [...[...computers.values()].map(({ keys, ...computer }) => ({ ...computer, kind: 'computer', publicKey: base64(keys.publicKey) })), ...phones.map(({ id, name, publicKey, state }) => ({ id, name, publicKey, state, kind: 'phone', platform: 'web', seenAt: clock }))] }
+    if (path === '/devices') return { devices: [...[...computers.values()].map(({ keys, ...computer }) => ({ ...computer, kind: 'computer', publicKey: base64(keys.publicKey) })), ...phones.map(({ id, name, publicKey, state, notices }) => ({
+      id, name, publicKey, state, kind: 'phone', platform: 'web', seenAt: clock, ...(id === phone.id && features?.includes('notices') ? { notices: notices && { changedAt: notices.changedAt, to: notices.boxes.map(({ to }) => to).sort() } } : {}),
+    }))] }
     if (path === '/profiles') return { mail: null, profiles: await Promise.all([...profiles.values()].map(async ({ id, name, keys, format, seq, tags: known, envelopes }) => ({
       id, format, keyVersion: keys.version, keyId: await keyId(id, keys), seq, tag: known.get(seq), role: 'owner', sealedName: base64(await (await profileCipher(id, keys)).sealName(name)), sealedKey: null, sealedBy: null, ...envelopes.get(phone.id),
     }))) }

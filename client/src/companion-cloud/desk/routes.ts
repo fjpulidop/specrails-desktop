@@ -19,6 +19,8 @@ import { railLog, readRailState } from '../../../../server/modules/harness/runti
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from '../../../../server/modules/harness/runtime/rail-view'
 import { collectInbox } from '../../../../server/modules/inbox/application'
 import { specInboxItems } from '../../../../server/modules/inbox/adapters/spec-source'
+import { inboxItemId, type InboxItem } from '../../../../server/modules/inbox/domain'
+import { readProgress } from '../../../../server/modules/specs/domain/spec-progress'
 import type { Computers } from './computers'
 import type { Missions } from './missions'
 import type { DeskProject, Projects } from './projects'
@@ -84,9 +86,24 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     const env = envOf(project), read = loadSpec(env, id), record: SpecRecord = shownAutoCheck(env, read.record)
     return { record, persisted: read.persisted, summary: summarizeSpec(record), ...specRules(env, record), ...repositoriesToShow(project) }
   }
+  /**
+   * The deliveries that wait for the person, as the computer that has each Spec says it: what was verified is there, so nobody
+   * else knows. Also when that computer does nothing that this phone asks: that it waits is so all the same. What a computer said
+   * last stays after another one ended the Spec, so it counts only where a delivery may wait (`delivery-waiting.ts`).
+   */
+  const mayWait = ({ state, mode, delivery }: SpecRecord): boolean => (state === 'building' || (state === 'delivered' && !!delivery?.candidateHash)) && (mode ?? 'live') === 'live'
+  const deliveriesOf = (project: DeskProject): InboxItem[] => [...project.specs].flatMap(([spec, { content: { record, trashedAt, progress, mission } }]) => {
+    const holder = computers.holderOf(project, { spec }), asked = Object.entries(readProgress(progress)).find(([id, { asks }]) => asks?.delivery && !computers.hasLeft(id) && (holder ?? id) === id)?.[1].asks!.delivery
+    if (!record || trashedAt || !asked || !mayWait(record as unknown as SpecRecord)) return []
+    const { row: { id, name } } = project, { waits, findings, seen } = asked, { title, updatedAt } = record as unknown as SpecRecord
+    return [{
+      id: inboxItemId(id, 'delivery', String(spec)), projectId: id, projectName: name, kind: 'delivery', title, detail: null, at: updatedAt ?? new Date(now()).toISOString(), version: `delivery:${waits}:${seen}`,
+      action: 'open-spec', subjectId: String(spec), conversationId: mission && project.missions.has(mission) ? mission : null, specId: spec, delivery: { waits, ...(findings ? { findings } : {}) },
+    }]
+  })
   const inbox = (): unknown => collectInbox(projects.all().map(project => ({
     projectId: project.row.id, projectName: project.row.name,
-    collect: () => specInboxItems({ project: project.row, env: envOf(project, computers.askedOf(project)), facts: null }, new Date(now()).toISOString()),
+    collect: () => [...specInboxItems({ project: project.row, env: envOf(project, computers.askedOf(project)), facts: null }, new Date(now()).toISOString()), ...deliveriesOf(project)],
   })), () => new Date(now()))
 
   const P = '/projects/([^/]+)'

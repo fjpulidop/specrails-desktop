@@ -31,14 +31,19 @@ const BROUGHT: readonly string[] = ['access_denied', 'not_invited', 'no_room', '
 const secret = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)))
 const refusedWith = (error: unknown, ...codes: string[]): boolean => error instanceof CloudRefusal && codes.includes(error.code)
 
+/** A computer of the account that is believed: the person compared its letters here, and it has not left. */
+export const believes = ({ compared, gone }: Pick<Identity, 'compared' | 'gone'>, id: string): boolean => compared.includes(id) && !gone.includes(id)
+
 export interface SessionDeps {
   keep: Keep
   cloud: Cloud
   redirectUri: string
   device: { name: string; platform: string }
+  /** Somebody is about to enter where nobody was. */
+  entering?: () => Promise<unknown>
   now?: () => number
 }
-export function createSession({ keep, cloud, redirectUri, device, now = Date.now }: SessionDeps) {
+export function createSession({ keep, cloud, redirectUri, device, entering, now = Date.now }: SessionDeps) {
   let own: Identity | undefined
   /** The server has said since this page opened that it is in. */
   let askedAt = -Infinity
@@ -47,6 +52,8 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
   let error: SignInError | undefined
   /** The computers of the account, as the server listed them the last time. */
   let computers: Listed[] = [], waitingFor: Array<{ id: string; name: string }> = [], computersAt = -Infinity
+  /** What the last list said of this phone, how far its clock was from the one of the server then, and its place among the `turns`. */
+  let row: { notices: Listed['notices']; skew: number; asked: number } | null = null, turns = 0
   const spelled = new Map<string, Promise<string>>()
   const open = new Map<string, OpenProfile>()
 
@@ -62,13 +69,13 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
     }
     return spelled.get(name)
   }
-  const isCompared = (id: string): boolean => !!own?.compared.includes(id) && !own.gone.includes(id)
+  const isCompared = (id: string): boolean => !!own && believes(own, id)
   /** It may read: the server let it in, and it believes some computer. */
   const isIn = (): boolean => !!own?.entered && own.compared.some(isCompared)
 
   const known = (): KnownComputer[] => own?.entered ? computers.map(({ id, name, platform, seenAt }) => ({ id, name, platform, lastSeenAt: new Date(seenAt).toISOString(), compared: isCompared(id) })) : []
 
-  function forget(): void { own = undefined; askedAt = -Infinity; features = null; computers = []; waitingFor = []; computersAt = -Infinity; open.clear(); spelled.clear() }
+  function forget(): void { own = undefined; askedAt = -Infinity; features = null; computers = []; waitingFor = []; computersAt = -Infinity; row = null; open.clear(); spelled.clear() }
   async function change(changing: (identity: Identity) => Identity): Promise<void> {
     const after = await keep.change(own!.device, changing)
     if (after) own = after
@@ -86,9 +93,12 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
     if (fresh.length || asked.length) await change(identity => ({ ...identity, seen: { ...Object.fromEntries(fresh.map(({ id, publicKey }) => [id, publicKey])), ...identity.seen }, approvers: [...new Set([...identity.approvers, ...asked.map(({ id }) => id)])] }))
   }
   async function meetComputers(): Promise<void> {
+    const asked = ++turns, since = now(), all = await cloud.devices(credentials()), mine = all.find(({ id }) => id === own?.device)
     // Another phone lets nobody in and gives no keys. Older servers say no kind, and have no phones.
-    const listed = (await cloud.devices(credentials())).filter(({ kind, id }) => kind !== 'phone' && id !== own?.device && !own?.gone.includes(id))
+    const listed = all.filter(({ kind, id }) => kind !== 'phone' && id !== own?.device && !own?.gone.includes(id))
     if (!own) return
+    // It answered at some moment since it was asked, and a phone may sleep in between: that is not a clock that is wrong.
+    row = mine ? { notices: mine.notices, skew: Math.max(since - mine.seenAt, Math.min(0, now() - mine.seenAt)), asked } : null
     computers = listed.filter(({ state }) => state === 'approved')
     computersAt = now()
     await meet(computers, false)
@@ -126,6 +136,7 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
       if (attempt.expiresAt < now()) return fail('failed')
       if (!code) return fail(BROUGHT.includes(refusal!) ? refusal as SignInError : 'failed')
       try {
+        await entering?.()
         const { publicKey, privateKey } = await createLockedKeyPair()
         const given = await cloud.token({ code, codeVerifier: attempt.verifier, redirectUri: attempt.redirectUri, device: { ...device, publicKey: base64(publicKey) } })
         await keep.enter({ server: cloud.server, token: given.token, account: given.account, device: given.device.id, publicKey, privateKey, entered: given.device.state === 'approved', seen: {}, approvers: [], compared: [], gone: [], versions: {} })
@@ -168,6 +179,12 @@ export function createSession({ keep, cloud, redirectUri, device, now = Date.now
 
     /** Whether an order can go: the server carries them now, or it did and says that it does not, or it never has. */
     carries: (): 'now' | 'before' | 'never' => (features ? features.includes('orders') : own?.carries) ? 'now' : own?.carries ? 'before' : 'never',
+    /** Whether the server knows how to do something. Null: it has not said since this page opened. */
+    offers: (what: string): boolean | null => features && features.includes(what),
+    /** What the server says of this phone itself. Null: it has not listed it since this page opened. `asked`: later than a `turn` if it was asked for after it. */
+    row: () => row,
+    /** A moment, to tell what was asked for before it from what was asked for after. */
+    turn: (): number => ++turns,
     /** This phone, to seal and to open what it asks a computer for. */
     self: (): (OwnKeys & Peer & { accountId: string }) | null => own ? { id: own.device, publicKey: own.publicKey, privateKey: own.privateKey, accountId: own.account.id } : null,
     /** A computer whose letters were compared here, with the key that it had then. */
