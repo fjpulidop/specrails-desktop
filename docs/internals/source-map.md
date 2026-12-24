@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1595 source/build files. Nearby tests are linked where names
+Includes 1597 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -337,6 +337,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [OpenProjectDialog.tsx](../../client/src/features/cloud-profiles/components/OpenProjectDialog.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/OpenProjectDialog.test.tsx)
 - [OrderStatus.tsx](../../client/src/features/cloud-profiles/components/OrderStatus.tsx)
 - [OrdersCard.tsx](../../client/src/features/cloud-profiles/components/OrdersCard.tsx)
+- [PairedHere.tsx](../../client/src/features/cloud-profiles/components/PairedHere.tsx)
 - [Phones.tsx](../../client/src/features/cloud-profiles/components/Phones.tsx)
 - [ProfileCards.tsx](../../client/src/features/cloud-profiles/components/ProfileCards.tsx)
 - [ProfileEmptyScreen.tsx](../../client/src/features/cloud-profiles/components/ProfileEmptyScreen.tsx)
@@ -832,6 +833,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-runtime.ts](../../client/src/features/settings/lib/agent-runtime.ts)
 - [effects-prefs.ts](../../client/src/features/settings/lib/effects-prefs.ts) · [test](../../client/src/features/settings/lib/__tests__/effects-prefs.test.ts)
+- [paired-phones.ts](../../client/src/features/settings/lib/paired-phones.ts)
 - [project-settings-section-ids.ts](../../client/src/features/settings/lib/project-settings-section-ids.ts)
 - [setting-anchor.ts](../../client/src/features/settings/lib/setting-anchor.ts)
 - [settings-registry.ts](../../client/src/features/settings/lib/settings-registry.ts)

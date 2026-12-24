@@ -56,6 +56,9 @@ Another program of the same person on the same computer is no boundary: it can r
 - A computer that is in the account and has been taken over reads everything in the profiles, and can order what the
   computers that accept orders from it allow. The cure is removing it, which changes the keys.
 - What a removed computer or phone had downloaded stays with it.
+- Removing a phone from the account does not end its direct pairings, one in each computer it was paired with. The app says so, offers to
+  end the ones of the computer where it is removed, and sends to Settings ▸ Mobile of the others, which
+  lists them also while mobile access is off: turning it off ends no pairing.
 - The server can hide something new, or keep it for later. It shows as a computer that has not been in step for a while.
 - It sees how much is written, when, by whom, and which computer orders which.
 - With a phone let in, whoever serves its web app is trusted as well, and a script that once ran in that page is a stolen

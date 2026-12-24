@@ -15,6 +15,7 @@ import { LeftOutByKeys } from './ChangeKeys'
 import { InsideList } from './InsideList'
 import { Letters } from './Letters'
 import { AcceptedMeans } from './OrdersCard'
+import { PairedHere, usePairedHere } from './PairedHere'
 import { useRemoval } from './RemoveComputerDialog'
 
 /** A phone of the person asks to come in. What it means is in the dialog, with the letters. */
@@ -51,12 +52,12 @@ export function LetPhoneInDialog({ phone: asked, onClose, onCode }: { phone: Com
   const old = computers.filter((other) => other.phone && other.state === 'approved' && other.id !== phone.id)
   const [replaces, setReplaces] = useState(NONE), canAsk = useCloud((cloud) => cloud.orders.ready), [asks, setAsks] = useState(false)
   const { busy: entering, run } = useCloudAction()
-  const removal = useRemoval(onCode), busy = entering !== null || removal.busy
+  const removal = useRemoval(onCode), busy = entering !== null || removal.busy, paired = usePairedHere(replaces === NONE ? null : replaces)
   const letIn = async (): Promise<void> => {
     if (!await run('let-in', () => cloudApi.letIn(phone.id, phone.letters!))) return
     // It is in whatever becomes of this: if it fails that is said, and it is left turned off.
     if (canAsk && asks) await run('accept', () => cloudApi.acceptOrders(phone.id, true))
-    if (replaces !== NONE) await removal.remove(replaces)
+    if (replaces !== NONE) await removal.remove(replaces, paired.cut)
     onClose()
   }
   return (
@@ -79,7 +80,7 @@ export function LetPhoneInDialog({ phone: asked, onClose, onCode }: { phone: Com
                   {old.map((other) => <SelectItem key={other.id} value={other.id}>{other.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {replaces !== NONE && <p className="text-caption text-muted-foreground">{t('phones.replacesHint')}</p>}
+              {replaces !== NONE && <div className="space-y-1.5 text-caption text-muted-foreground"><p>{t('phones.replacesHint')}</p><PairedHere paired={paired} disabled={busy} /></div>}
             </div>
           )}
           {canAsk && (
@@ -99,7 +100,7 @@ export function LetPhoneInDialog({ phone: asked, onClose, onCode }: { phone: Com
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={!phone.letters || busy} onClick={() => void letIn()} data-testid="let-phone-in-confirm">
+          <Button type="button" disabled={!phone.letters || busy || paired.waiting} onClick={() => void letIn()} data-testid="let-phone-in-confirm">
             {busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}{t('waiting.letIn')}
           </Button>
         </DialogFooter>

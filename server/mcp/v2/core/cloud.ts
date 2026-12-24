@@ -63,6 +63,18 @@ export const cloudName = (name: string | null | undefined, id: string): string =
 /** A computer that is not in yet: whoever has it chose its name, so it is short and said as a quotation. */
 export const strangerName = (name: string, id: string): string => `«${inLine(name.replace(/[«»]/g, ''), 40) || id}»`
 
+/** A phone paired directly with this computer, with when it was last here: every phone's browser gives the same name. */
+export interface PairedPhone { id: string; name: string; seenAt: string | null }
+export function pairedPhone(row: Record<string, unknown>): PairedPhone {
+  // The database's own times: UTC, without saying so.
+  const at = [row.lastSeenAt, row.createdAt].find((time): time is string => typeof time === 'string' && time !== '')
+  return { id: String(row.id), name: typeof row.name === 'string' ? row.name : '', seenAt: at ? at.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z') : null }
+}
+export const pairedName = (ctx: V2CallContext, { id, name, seenAt }: PairedPhone): string => {
+  const phone = strangerName(name, id)
+  return seenAt ? ctx.v2.t('cloud.effect.paired_seen', { phone, at: minute(seenAt)! }) : phone
+}
+
 export const minute = (iso: string | null): string | null => iso ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z') : null
 const rounded = (usd: number): number => Math.round(usd * 100) / 100
 /** The step of its plan an agent is on, in a few words: `3/7 Put the total in the cart`. */

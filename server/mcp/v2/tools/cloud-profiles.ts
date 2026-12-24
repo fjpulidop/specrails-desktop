@@ -14,7 +14,7 @@ import { apiCall, McpApiError } from '../../tools/types'
 import { waitMsOf } from '../core/bus'
 import { shortHash } from '../core/canonical'
 import { readChoicesInClient, type Choice, type ChoicePoint } from '../core/choices'
-import { cloudFrom, cloudName, goneSince, inLine, minute, progressLine, strangerName, type Elsewhere } from '../core/cloud'
+import { cloudFrom, cloudName, goneSince, inLine, minute, pairedName, pairedPhone, progressLine, strangerName, type Elsewhere, type PairedPhone } from '../core/cloud'
 import { bindingArgs } from '../core/confirm'
 import type { ConfirmClass } from '../core/decision-state'
 import { PreviewOutdated, V2ToolError, result } from '../core/envelope'
@@ -278,6 +278,20 @@ function lettersOf(ctx: V2CallContext, args: Args, op: string, { name: computer,
   return letters
 }
 /** What changing the keys leaves without the profiles, in this call's own words: who may have an earlier Specrails, and whose letters nobody compared here. */
+/** The phones paired directly with this computer, which is another way in: removing one from the account does not end it, and nobody knows which is the same one. Null: this computer did not say. */
+async function pairedHere(ctx: V2CallContext): Promise<PairedPhone[] | null> {
+  try {
+    const { devices } = asRecord(await apiCall(ctx, 'GET', '/mobile/devices'))
+    return Array.isArray(devices) ? devices.map(asRecord).filter(({ id, revoked }) => typeof id === 'string' && revoked !== true).map(pairedPhone) : null
+  } catch { return null }
+}
+/** Each one told from the others: by its name, as a quotation, and by when it was last here. */
+const pairedNames = (ctx: V2CallContext, paired: readonly PairedPhone[]): string => [...paired.slice(0, 10).map((phone) => pairedName(ctx, phone)), ...(paired.length > 10 ? [`+${paired.length - 10}`] : [])].join(', ')
+/** What the person is told of that before a phone is removed. */
+async function stillPaired(ctx: V2CallContext): Promise<string> {
+  const paired = await pairedHere(ctx), { t } = ctx.v2
+  return ` ${t('cloud.effect.paired')}${!paired ? ` ${t('cloud.effect.paired_unknown')}` : paired.length ? ` ${t('cloud.effect.paired_here', { phones: pairedNames(ctx, paired) })}` : ''}`
+}
 function leftOut(ctx: V2CallContext, { keys }: CloudView, gone?: string): string {
   const some = (key: string, who: ReadonlyArray<{ id: string; name: string }> = []): string => { const those = who.filter((item) => item.id !== gone); return those.length ? ` ${ctx.v2.t(`cloud.effect.${key}`, { computers: names(those) })}` : '' }
   return some('stops', keys?.stops) + some('without', keys?.without)
@@ -640,7 +654,7 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   if (op === 'remove_computer') {
     const cloud = await signedIn(ctx), gone = otherComputer(ctx, cloud, args)
     if (gone.state === 'pending') return said('refuse_computer', { computer: nameOf(gone) }, [gone.id, gone.state])
-    const { effect, version } = said(cloud.keys ? 'remove_computer_keys' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state]), also = `${cloud.keys && cloud.recovery.exists ? ` ${t('cloud.effect.remove_code')}` : ''}${cloud.keys ? leftOut(ctx, cloud, gone.id) : ''}`
+    const { effect, version } = said(cloud.keys ? 'remove_computer_keys' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state]), also = `${cloud.keys && cloud.recovery.exists ? ` ${t('cloud.effect.remove_code')}` : ''}${cloud.keys ? leftOut(ctx, cloud, gone.id) : ''}${gone.phone ? await stillPaired(ctx) : ''}`
     return { effect: `${effect}${also}`, refs: [], version: tag([version, also]) }
   }
   if (op === 'recovery_create') {
@@ -810,8 +824,12 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     }
     default: {
       const gone = otherComputer(ctx, cloud, args), { cloud: after } = await send(ctx, 'DELETE', `/computers/${enc(gone.id)}`, undefined, cloud.keys ? KEYS_TIMEOUT_MS : undefined)
-      // The code goes with it: the person has to know, or they would trust one that opens nothing.
-      return done(gone.state === 'pending' ? 'refuse_computer' : 'remove_computer', { computer: nameOf(gone) }, { removed: gone.id }, cloud.recovery.exists && !after.recovery.exists ? { warnings: [t('cloud.done.recovery_gone')] } : {})
+      const read = gone.phone && gone.state !== 'pending' ? await pairedHere(ctx) : [], paired = read ?? []
+      // The code goes with it: the person has to know, or they would trust one that opens nothing. And a phone may have another way in.
+      const warnings = [...(cloud.recovery.exists && !after.recovery.exists ? [t('cloud.done.recovery_gone')] : []), ...(paired.length ? [t('cloud.done.paired_here', { phones: pairedNames(ctx, paired) })] : read ? [] : [`${t('cloud.effect.paired')} ${t('cloud.effect.paired_unknown')}`])]
+      const next = read ? paired.slice(0, 10).map((phone) => ({ tool: 'specrails_integrations', args: { action: 'mobile', id: phone.id, options: { op: 'revoke' } }, why: `Only if the person says that ${pairedName(ctx, phone)} is the phone that was removed, or that they do not know it.` }))
+        : [{ tool: 'specrails_integrations', args: { action: 'mobile' }, why: 'Which phones are paired directly with this computer.' }]
+      return done(gone.state === 'pending' ? 'refuse_computer' : 'remove_computer', { computer: nameOf(gone) }, { removed: gone.id, ...(next.length ? { next } : {}) }, { ...(warnings.length ? { warnings } : {}), ...(paired.length ? { untrusted: ['/data/next/*/why', '/warnings/*'] } : {}) })
     }
   }
 }
@@ -874,7 +892,7 @@ export const profilesAction: V2ActionDef = {
     + 'order (asks another computer of the person for something, options.computer: the one that has it, or the one that is to begin it; it does only what the person lets it do from this one, which they turn on in its own window). options.kind: check (ref of a Spec or chain; what is missing there to build it, its agents and models, its places), '
     + 'spec.start and chain.launch (ref, options.engine {provider, model, effort}: of that computer, as check says; built there with nobody present), spec.stop, spec.discard, chain.hold, spec.answer (options.amendment, options.accept true | false), spec.deliver (options.accept true only when the person lets the blocking findings through), mission.send (ref of the mission, options.text), mission.card (options.card, options.answer: position or dismiss), mission.stop; '
     + 'orders (what was asked and how it ended, the newest first; options.before: the next page; options.order: one, with what a check found; comes: each Spec that would come with the one asked for; and from which computers and phones this one accepts orders, which only the person changes, in the window of this computer); cancel_order (options.order, until it starts); '
-    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys, takes none from it and accepts no orders from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working); '
+    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys, takes none from it and accepts no orders from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working; a phone that is also paired directly with a computer is revoked there apart, specrails_integrations mobile); '
     + 'change_keys (other keys for every profile; options.profile: only that one, when it waits for a key); go_on_without (options.profile that waits for something written with earlier keys: goes on without it); write_over (options.profile with something that does not open: what this computer has goes in its place); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
     + 'approve, confirm, compare, change_keys, go_on_without, write_over, order, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app. From a phone or by an agent, who is in the account, its keys, what leaves the cloud and what is asked of another computer are refused, with where it is done.',

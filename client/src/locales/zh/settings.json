@@ -168,7 +168,11 @@
     "projectAccessLabel": "{{name}} 可访问的项目",
     "allProjects": "全部项目",
     "projectAccessHint": "在手机上使用任务和做决定需要全部项目。",
-    "projectAccessFailed": "无法更改设备的项目"
+    "projectAccessFailed": "无法更改设备的项目",
+    "revokeFailed": "无法吊销 {{name}}：它仍可以连接",
+    "lastSeen": "上次在线：{{when}}",
+    "devicesUnknown": "已配对设备列表打不开。",
+    "alsoInCloud": "这里只会断开直接连接。通过云读取你配置档的手机，请在“设置 > 配置档”中移除。"
   },
   "pairWeb": {
     "title": "配对网页伴侣",

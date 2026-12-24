@@ -16,9 +16,12 @@ import { ProfilesSection } from '../ProfilesSection'
 const computer = (id: string, name: string, over: Partial<ComputerView> = {}): ComputerView => ({ id, name, platform: 'linux', state: 'approved', here: false, lastSeenAt: '2026-12-22T09:00:00Z', ...over })
 const HERE = computer('here', 'This Mac', { here: true }), OFFICE = computer('office', 'Office', { compared: true, compare: 'ZWVT-1234' }), TOWER = computer('tower', 'Tower', { compare: 'KQXM-ABCD' })
 const NO_KEYS = { kept: [], without: [], stops: [] }
+/** What is paired directly with this computer (without `phones`, that cannot be read), and whether it stays when it is cut. */
+interface Paired { phones?: Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null; revoked: boolean }>; stays?: boolean }
 /** `then`: how the view is after each thing that is asked. */
-function section(view: Partial<CloudView>, then: Record<string, Partial<CloudView> | { status: number; error: string; detail?: string }> = {}) {
+function section(view: Partial<CloudView>, then: Record<string, Partial<CloudView> | { status: number; error: string; detail?: string }> = {}, paired: Paired = {}) {
   const server = fakeCloud(cloudView(view), ({ method, path }) => {
+    if (/\/api\/mobile\/devices/.test(path)) return method === 'GET' ? { status: paired.phones ? 200 : 500, body: { devices: paired.phones } } : { status: paired.stays ? 500 : 200, body: { ok: true } }
     if (method === 'GET' && path === '/orders') return { body: { orders: [], next: null } }
     const after = then[`${method} ${path}`]
     if (after && 'error' in after) return { status: after.status as number, body: { error: after.error, detail: after.detail ?? '' } }
@@ -28,7 +31,7 @@ function section(view: Partial<CloudView>, then: Record<string, Partial<CloudVie
   render(<ProfilesSection />)
   return server
 }
-const asked = (server: ReturnType<typeof fakeCloud>): string[] => server.calls.map(({ method, path }) => `${method} ${path}`)
+const asked = (server: ReturnType<typeof fakeCloud>): string[] => server.calls.map(({ method, path }) => `${method} ${path.replace(/^.*\/api\/mobile/, 'direct:')}`)
 const click = (id: string) => fireEvent.click(screen.getByTestId(id))
 const more = async (id: string, item: string) => { click(`computer-more-${id}`); fireEvent.click(await screen.findByTestId(`computer-${item}-${id}`)) }
 afterEach(() => { cleanup(); cloudStore.reset(); vi.unstubAllGlobals(); vi.clearAllMocks(); localStorage.clear() })
@@ -101,6 +104,7 @@ describe('a phone', () => {
     fireEvent.click(screen.getByTestId('phone-replaces'))
     fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
     expect(asked(server)).toEqual([])
+    await screen.findByTestId('paired-none')
     click('let-phone-in-confirm')
     expect(await screen.findByTestId('recovery-code')).toHaveTextContent('WXYZ-1234')
     expect(asked(server)).toEqual(['POST /computers/new/approve', 'DELETE /computers/old', 'POST /recovery'])
@@ -127,6 +131,7 @@ describe('a phone', () => {
     expect(dialog).toHaveTextContent('nothing can be merged')
     fireEvent.click(screen.getByTestId('phone-replaces'))
     fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+    await screen.findByTestId('paired-none')
     expect(asked(server)).toEqual([])
     click('let-phone-in-confirm')
     await waitFor(() => expect(asked(server)).toEqual(['POST /computers/new/approve', 'PUT /computers/new/orders', 'DELETE /computers/old']))
@@ -155,11 +160,118 @@ describe('a phone', () => {
     expect(screen.queryByTestId('phone-asks')).toBeNull()
   })
 
+  describe('that is also paired directly with a computer', () => {
+    const direct = (id: string, name: string, revoked = false) => ({ id, name, createdAt: '2026-12-01 09:00:00', lastSeenAt: null, revoked })
+    const PAIRED = { phones: [direct('d1', 'iPhone'), direct('d2', 'Tablet'), direct('d3', 'Long gone', true)] }
+    const view = { computers: [HERE, OFFICE, OLD], keys: NO_KEYS }, GOES = { 'DELETE /computers/old': { computers: [HERE, OFFICE] } }
+    const removeOld = async () => { await more('old', 'remove'); return screen.findByTestId('remove-computer-dialog') }
+
+    it('is told when it is removed, and the one that the person marks is cut before the cloud is asked', async () => {
+      const server = section(view, GOES, PAIRED), dialog = await removeOld()
+      const list = await within(dialog).findByRole('group', { name: 'Paired directly with this computer' })
+      expect(list).toHaveTextContent('that goes on after you remove it from your account')
+      expect(list).toHaveTextContent('If you paired it with other computers, remove it on each of them, in Settings > Mobile.')
+      expect(list).not.toHaveTextContent('Long gone')
+      // Nobody knows which one it is: it is not guessed.
+      for (const box of within(list).getAllByRole('checkbox')) expect(box).not.toBeChecked()
+      fireEvent.click(within(list).getByRole('checkbox', { name: /^Tablet/ })); fireEvent.click(within(list).getByRole('checkbox', { name: /^iPhone/ })); fireEvent.click(within(list).getByRole('checkbox', { name: /^Tablet/ }))
+      expect(asked(server)).toEqual([])
+      click('remove-computer-confirm')
+      await waitFor(() => expect(screen.queryByTestId('remove-computer-dialog')).toBeNull())
+      expect(asked(server)).toEqual(['DELETE direct:/devices/d1', 'DELETE /computers/old'])
+    })
+
+    /** The list of paired phones arrives when it is told to. */
+    const slowly = (): (() => void) => {
+      const answer = fetch
+      let arrives = (): void => {}
+      const list = new Promise<void>((resolve) => { arrives = resolve })
+      vi.stubGlobal('fetch', async (...asks: Parameters<typeof fetch>) => { if (String(asks[0]).endsWith('/devices')) await list; return answer(...asks) })
+      return () => arrives()
+    }
+
+    it('cannot be confirmed before the person sees the list, whatever it says, and nothing is left on its way after a no', async () => {
+      for (const paired of [PAIRED, { phones: [] }, {}]) {
+        const server = section(view, GOES, paired), arrive = slowly(), dialog = await removeOld()
+        expect(within(dialog).getByRole('status')).toHaveTextContent('Loading')
+        expect(screen.getByTestId('remove-computer-confirm')).toBeDisabled()
+        click('remove-computer-confirm'); arrive()
+        await waitFor(() => expect(screen.getByTestId('remove-computer-confirm')).toBeEnabled())
+        expect(screen.getByTestId(paired.phones?.length ? 'paired-here' : 'paired-none')).toBeInTheDocument()
+        expect(asked(server)).toEqual([])
+        cleanup()
+      }
+      const server = section(view, GOES, { phones: [] }), arrive = slowly()
+      await removeOld(); click('remove-computer-confirm'); fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); arrive()
+      await waitFor(() => expect(screen.queryByTestId('remove-computer-dialog')).toBeNull())
+      await act(async () => {})
+      expect(asked(server)).toEqual([])
+    })
+
+    it('goes on being asked about when another computer takes it out meanwhile, and what was marked is cut', async () => {
+      const server = section(view, GOES, PAIRED), dialog = await removeOld()
+      fireEvent.click(await screen.findByTestId('paired-d1'))
+      expect(within(dialog).getByRole('status')).toHaveTextContent('Paired directly with this computer: iPhone, Tablet')
+      act(() => { cloudStore.apply(cloudView({ computers: [HERE, OFFICE], keys: NO_KEYS })) })
+      expect(screen.getByTestId('paired-d1')).toBeChecked()
+      click('remove-computer-confirm')
+      await waitFor(() => expect(asked(server)).toEqual(['DELETE direct:/devices/d1', 'DELETE /computers/old']))
+    })
+
+    it('is cut also when the cloud does not answer, and leaves the account also when it could not be cut, which is said', async () => {
+      let server = section(view, { 'DELETE /computers/old': { status: 503, error: 'unreachable' } }, PAIRED)
+      await removeOld(); fireEvent.click(await screen.findByTestId('paired-d1')); click('remove-computer-confirm')
+      await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
+      expect(asked(server)).toEqual(['DELETE direct:/devices/d1', 'DELETE /computers/old'])
+
+      cleanup(); notifyError.mockClear()
+      server = section(view, GOES, { ...PAIRED, stays: true })
+      await removeOld(); fireEvent.click(await screen.findByTestId('paired-d1')); click('remove-computer-confirm')
+      await waitFor(() => expect(notifyError).toHaveBeenCalledWith('iPhone is still paired with this computer. Remove it in Settings > Mobile.', expect.anything()))
+      await waitFor(() => expect(asked(server)).toEqual(['DELETE direct:/devices/d1', 'DELETE /computers/old']))
+      // The notice outlives the question, and tries again from there.
+      act(() => { (notifyError.mock.calls[0]![1] as { retry: () => void }).retry() })
+      await waitFor(() => expect(asked(server).at(-1)).toBe('DELETE direct:/devices/d1'))
+    })
+
+    it('says where to look when this computer has none, and when its list cannot be read', async () => {
+      section(view, GOES, { phones: [] }); await removeOld()
+      expect(await screen.findByTestId('paired-none')).toHaveTextContent('This computer has none paired. If you paired it with others, remove it on each of them')
+      cleanup(); section(view, GOES); await removeOld()
+      expect(await screen.findByTestId('paired-none')).toHaveTextContent('The list of this computer did not open: look in Settings > Mobile')
+    })
+
+    it('is told of the one that another takes the place of too, and not of a computer', async () => {
+      const server = section({ computers: [HERE, OFFICE, NEW, OLD], keys: NO_KEYS }, LETS, PAIRED)
+      click('look-new'); await screen.findByTestId('let-phone-in')
+      expect(screen.queryByTestId('paired-here')).toBeNull()
+      fireEvent.click(screen.getByTestId('phone-replaces')); fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+      fireEvent.click(await screen.findByTestId('paired-d2')); click('let-phone-in-confirm')
+      await waitFor(() => expect(asked(server)).toEqual(['POST /computers/new/approve', 'DELETE direct:/devices/d2', 'DELETE /computers/old']))
+
+      // What is marked belongs to the one it was marked for.
+      cleanup()
+      const both = section({ computers: [HERE, NEW, OLD, computer('older', 'Older phone', { phone: true, compared: true })], keys: NO_KEYS }, LETS, PAIRED)
+      const replace = async (name: string) => { fireEvent.click(screen.getByTestId('phone-replaces')); fireEvent.click(await screen.findByRole('option', { name })) }
+      click('look-new'); await screen.findByTestId('let-phone-in')
+      await replace('Older phone'); fireEvent.click(await screen.findByTestId('paired-d1'))
+      await replace('Old phone'); expect(await screen.findByTestId('paired-d1')).not.toBeChecked()
+      click('let-phone-in-confirm')
+      await waitFor(() => expect(asked(both)).toEqual(['POST /computers/new/approve', 'DELETE /computers/old']))
+
+      cleanup(); section(view, GOES, PAIRED)
+      await more('office', 'remove'); await screen.findByTestId('remove-computer-dialog')
+      await act(async () => {})
+      expect(screen.queryByTestId('paired-here')).toBeNull(); expect(screen.queryByTestId('paired-none')).toBeNull()
+    })
+  })
+
   it('that is not let in leaves the old one where it was', async () => {
     const server = section({ computers: [HERE, NEW, OLD], keys: NO_KEYS }, { 'POST /computers/new/approve': { status: 409, error: 'keys_busy' } })
     click('look-new')
     fireEvent.click(await screen.findByTestId('phone-replaces'))
     fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+    await screen.findByTestId('paired-none')
     click('let-phone-in-confirm')
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('Nothing was lost: try again in a moment.'), expect.anything()))
     expect(asked(server)).toEqual(['POST /computers/new/approve'])

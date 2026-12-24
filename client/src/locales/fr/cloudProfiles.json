@@ -136,6 +136,12 @@
     "renameTitle": "Renommer le téléphone",
     "orders": "Le laisser demander des choses à cet ordinateur",
     "ordersLater": "Vous pourrez le changer plus tard, sur cette page.",
+    "paired": "Connectés directement à cet ordinateur",
+    "pairedBody": "Un téléphone peut aussi entrer avec un QR ou un code, sans passer par le cloud, et cela continue même si vous le retirez de votre compte. Si le téléphone que vous retirez est dans cette liste, cochez-le, ainsi que tout autre que vous ne reconnaissez pas : leur connexion est coupée aussi.",
+    "pairedElsewhere": "Si vous l’avez connecté à d’autres ordinateurs, retirez-le sur chacun d’eux, dans Paramètres > Mobile.",
+    "pairedNone": "Un téléphone peut aussi être connecté directement à un ordinateur, et cela continue même si vous le retirez de votre compte. Cet ordinateur n’en a aucun. Si vous l’avez connecté à d’autres, retirez-le sur chacun d’eux, dans Paramètres > Mobile.",
+    "pairedUnknown": "Un téléphone peut aussi être connecté directement à un ordinateur, et cela continue même si vous le retirez de votre compte. La liste de cet ordinateur ne s’est pas ouverte : regardez dans Paramètres > Mobile, ici et sur les autres où vous l’avez connecté.",
+    "stillPaired": "{{phone}} est toujours connecté à cet ordinateur. Retirez-le dans Paramètres > Mobile.",
     "one": "Téléphone"
   },
   "untrusted": {

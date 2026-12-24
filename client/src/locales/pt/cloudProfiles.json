@@ -136,6 +136,12 @@
     "renameTitle": "Mudar o nome do telefone",
     "orders": "Deixar que peça coisas a este computador",
     "ordersLater": "Pode mudar isso mais tarde, nesta página.",
+    "paired": "Ligados diretamente a este computador",
+    "pairedBody": "Um telefone também pode entrar com um QR ou um código, sem passar pela nuvem, e isso continua mesmo que o retire da sua conta. Se o telefone que está a retirar aparecer nesta lista, marque-o, e marque também qualquer outro que não reconheça: essa ligação também é cortada.",
+    "pairedElsewhere": "Se o ligou a outros computadores, retire-o em cada um, em Definições > Móvel.",
+    "pairedNone": "Um telefone também pode estar ligado diretamente a um computador, e isso continua mesmo que o retire da sua conta. Este computador não tem nenhum. Se o ligou a outros, retire-o em cada um, em Definições > Móvel.",
+    "pairedUnknown": "Um telefone também pode estar ligado diretamente a um computador, e isso continua mesmo que o retire da sua conta. Não foi possível abrir a lista deste computador: veja em Definições > Móvel, aqui e nos outros a que o ligou.",
+    "stillPaired": "{{phone}} continua ligado a este computador. Retire-o em Definições > Móvel.",
     "one": "Telefone"
   },
   "untrusted": {

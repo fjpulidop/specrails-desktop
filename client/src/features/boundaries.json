@@ -259,6 +259,7 @@
       "context/LanguageContext.tsx",
       "context/ThemeContext.tsx",
       "lib/effects-prefs.ts",
+      "lib/paired-phones.ts",
       "lib/project-settings-section-ids.ts",
       "lib/settings-registry.ts",
       "lib/terminal-settings-events.ts",

@@ -168,7 +168,11 @@
     "projectAccessLabel": "Projects {{name}} can reach",
     "allProjects": "Every project",
     "projectAccessHint": "Missions and decisions from the phone need every project.",
-    "projectAccessFailed": "Could not change the device's projects"
+    "projectAccessFailed": "Could not change the device's projects",
+    "revokeFailed": "Could not revoke {{name}}: it can still come in",
+    "lastSeen": "Last seen {{when}}",
+    "devicesUnknown": "The list of paired devices did not open.",
+    "alsoInCloud": "Revoking a phone here only ends its direct pairing. A phone that reads your profiles through the cloud is removed in Settings > Profiles."
   },
   "pairWeb": {
     "title": "Pair web companion",

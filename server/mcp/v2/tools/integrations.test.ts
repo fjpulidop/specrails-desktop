@@ -360,7 +360,7 @@ describe('webhooks and mobile', () => {
 
   it('enables after a risky confirmation, disables at once and revokes a device as irreversible', async () => {
     route('GET /api/mobile/status', { body: { enabled: false } })
-    route('GET /api/mobile/devices', { body: { devices: [{ id: 'd', name: 'Phone' }] } })
+    route('GET /api/mobile/devices', { body: { devices: [{ id: 'd', name: 'Phone', lastSeenAt: '2026-12-20 08:15:30' }] } })
     route('POST /api/mobile/enable', { body: { ok: true } })
     route('POST /api/mobile/disable', { body: { ok: true } })
     route('DELETE /api/mobile/devices/d', { body: { ok: true } })
@@ -373,7 +373,7 @@ describe('webhooks and mobile', () => {
     expect((await tool({ action: 'mobile', options: { op: 'disable' } })).envelope.ok).toBe(true)
     const revoke = await tool({ action: 'mobile', id: 'd', options: { op: 'revoke' } })
     expect(revoke.envelope.error.preview).toMatchObject({ class: 'irreversible', reversible: false })
-    expect(revoke.envelope.error.preview.effect).toContain('Phone')
+    expect(revoke.envelope.error.preview.effect).toContain('«Phone» (last seen 2026-12-20T08:15Z)')
   })
 
   it('pairs a phone with a short code: shows the code, then confirms the phone by its check number', async () => {

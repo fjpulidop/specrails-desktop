@@ -136,6 +136,12 @@
     "renameTitle": "Rinomina il telefono",
     "orders": "Lascia che chieda cose a questo computer",
     "ordersLater": "Puoi cambiarlo più avanti, in questa pagina.",
+    "paired": "Collegati direttamente a questo computer",
+    "pairedBody": "Un telefono può entrare anche con un QR o un codice, senza passare dal cloud, e questo continua anche se lo rimuovi dal tuo account. Se il telefono che rimuovi è in questo elenco, spuntalo, e spunta anche quelli che non riconosci: viene interrotto anche quel collegamento.",
+    "pairedElsewhere": "Se lo hai collegato ad altri computer, rimuovilo su ognuno, in Impostazioni > Mobile.",
+    "pairedNone": "Un telefono può anche essere collegato direttamente a un computer, e questo continua anche se lo rimuovi dal tuo account. Questo computer non ne ha nessuno. Se lo hai collegato ad altri, rimuovilo su ognuno, in Impostazioni > Mobile.",
+    "pairedUnknown": "Un telefono può anche essere collegato direttamente a un computer, e questo continua anche se lo rimuovi dal tuo account. L’elenco di questo computer non si è aperto: guarda in Impostazioni > Mobile, qui e sugli altri a cui lo hai collegato.",
+    "stillPaired": "{{phone}} è ancora collegato a questo computer. Rimuovilo in Impostazioni > Mobile.",
     "one": "Telefono"
   },
   "untrusted": {

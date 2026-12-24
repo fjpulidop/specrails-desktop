@@ -168,7 +168,11 @@
     "projectAccessLabel": "Projekte, die {{name}} erreicht",
     "allProjects": "Alle Projekte",
     "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
-    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern"
+    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern",
+    "revokeFailed": "{{name}} konnte nicht widerrufen werden: Es kommt weiterhin herein",
+    "lastSeen": "Zuletzt gesehen {{when}}",
+    "devicesUnknown": "Die Liste der gekoppelten Geräte ließ sich nicht öffnen.",
+    "alsoInCloud": "Ein Telefon hier zu widerrufen, trennt nur seine direkte Kopplung. Ein Telefon, das deine Profile über die Cloud liest, entfernst du unter Einstellungen > Profile."
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",

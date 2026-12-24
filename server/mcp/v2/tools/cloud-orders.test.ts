@@ -296,7 +296,9 @@ describe('waiting for it', () => {
     const waiting = wait({ timeoutMs: 10_000 })
     await new Promise((resolve) => setTimeout(resolve, 50))
     cloud.announce(h.ctx.eventBus, { orders: { ready: true, from: [], sent: [orderView({ state: 'running' })] } })
-    cloud.announce(h.ctx.eventBus, { orders: { ready: true, from: [], sent: [orderView({ state: 'refused', code: 'commands', detail: 'npm run migrate' })] } })
+    // On a slow machine it may not be listening yet: then it finds it ended.
+    cloud.orders = [orderView({ state: 'refused', code: 'commands', detail: 'npm run migrate' })]
+    cloud.announce(h.ctx.eventBus, { orders: { ready: true, from: [], sent: cloud.orders } })
     const { data } = await waiting
     expect(data.fired).toEqual([expect.objectContaining({
       ref: `order:${ORDER}`, status: 'failed', what: 'order.status', title: 'Export', detail: 'npm run migrate', reason: expect.stringContaining('commands that nobody has accepted'),

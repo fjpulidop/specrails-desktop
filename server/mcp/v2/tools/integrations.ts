@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pairedName, pairedPhone } from '../core/cloud'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf } from '../core/views'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
@@ -310,7 +311,7 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
   }
   return {
     effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
-      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
+      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: pairedName(ctx, pairedPhone({ ...device, id })) })
       : op === 'rotate' ? ctx.v2.t('integrations.confirm.mobile_rotate', { devices: devices.length })
         : ctx.v2.t('integrations.confirm.mobile_enable'),
     version: shortHash({ enabled: status.enabled === true, devices: devices.map((d) => asRecord(d).id) }),
@@ -861,7 +862,7 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again; one that is also in the cloud account is removed there apart, specrails_projects profiles op remove_computer) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')

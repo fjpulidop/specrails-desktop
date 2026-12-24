@@ -136,6 +136,12 @@
     "renameTitle": "Rename the phone",
     "orders": "Let it ask this computer for things",
     "ordersLater": "You can change it later, on this page.",
+    "paired": "Paired directly with this computer",
+    "pairedBody": "A phone can also come in with a QR or a code, without the cloud, and that goes on after you remove it from your account. If the phone you are removing is in this list, tick it, and any you do not recognize: their pairing is cut too.",
+    "pairedElsewhere": "If you paired it with other computers, remove it on each of them, in Settings > Mobile.",
+    "pairedNone": "A phone can also be paired directly with a computer, and that goes on after you remove it from your account. This computer has none paired. If you paired it with others, remove it on each of them, in Settings > Mobile.",
+    "pairedUnknown": "A phone can also be paired directly with a computer, and that goes on after you remove it from your account. The list of this computer did not open: look in Settings > Mobile, here and on the others where you paired it.",
+    "stillPaired": "{{phone}} is still paired with this computer. Remove it in Settings > Mobile.",
     "one": "Phone"
   },
   "untrusted": {

@@ -168,7 +168,11 @@
     "projectAccessLabel": "Projetos a que {{name}} chega",
     "allProjects": "Todos os projetos",
     "projectAccessHint": "As missões e as decisões a partir do telemóvel precisam de todos os projetos.",
-    "projectAccessFailed": "Não foi possível alterar os projetos do dispositivo"
+    "projectAccessFailed": "Não foi possível alterar os projetos do dispositivo",
+    "revokeFailed": "Não foi possível revogar {{name}}: ainda pode entrar",
+    "lastSeen": "Visto pela última vez {{when}}",
+    "devicesUnknown": "Não foi possível abrir a lista de dispositivos emparelhados.",
+    "alsoInCloud": "Revogar um telefone aqui só corta a sua ligação direta. Um telefone que lê os seus perfis pela nuvem retira-se em Definições > Perfis."
   },
   "pairWeb": {
     "title": "Emparelhar companion web",

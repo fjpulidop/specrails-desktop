@@ -136,6 +136,12 @@
     "renameTitle": "Telefon umbenennen",
     "orders": "Darf diesem Computer Aufträge geben",
     "ordersLater": "Du kannst das später auf dieser Seite ändern.",
+    "paired": "Direkt mit diesem Computer gekoppelt",
+    "pairedBody": "Ein Telefon kann auch mit einem QR-Code oder einem Code hereinkommen, ohne die Cloud, und das bleibt so, wenn du es aus deinem Konto entfernst. Wenn das Telefon, das du entfernst, in dieser Liste steht, kreuze es an, ebenso jedes, das du nicht kennst: Dann wird auch diese Kopplung getrennt.",
+    "pairedElsewhere": "Wenn du es mit anderen Computern gekoppelt hast, entferne es auf jedem davon unter Einstellungen > Mobil.",
+    "pairedNone": "Ein Telefon kann auch direkt mit einem Computer gekoppelt sein, und das bleibt so, wenn du es aus deinem Konto entfernst. Mit diesem Computer ist keines gekoppelt. Wenn du es mit anderen gekoppelt hast, entferne es auf jedem davon unter Einstellungen > Mobil.",
+    "pairedUnknown": "Ein Telefon kann auch direkt mit einem Computer gekoppelt sein, und das bleibt so, wenn du es aus deinem Konto entfernst. Die Liste dieses Computers ließ sich nicht öffnen: Sieh unter Einstellungen > Mobil nach, hier und auf den anderen, mit denen du es gekoppelt hast.",
+    "stillPaired": "{{phone}} ist noch mit diesem Computer gekoppelt. Entferne es unter Einstellungen > Mobil.",
     "one": "Telefon"
   },
   "untrusted": {

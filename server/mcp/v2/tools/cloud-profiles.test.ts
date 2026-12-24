@@ -475,8 +475,9 @@ describe('profiles and their projects', () => {
     expect(done).toMatchObject({ ok: true, summary: expect.stringContaining('on this computer: 2.'), data: { profile: WORK, folder: '/tmp/v2-code', status: 'running', wait: { args: { options: { op: 'list' } } } } })
     expect(cloud.calls).toEqual([['openProfile', WORK, '/tmp/v2-code']])
     // Which one it is with is not worth an answer; that one is done, it is.
+    const reads = () => desktop.calls.filter((item) => item.path === '/cloud').length, before = reads()
     const waiting = call(client, done.data.wait.tool, done.data.wait.args)
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    await vi.waitFor(() => expect(reads()).toBeGreaterThan(before))
     cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opening' }, {}, { state: 'waiting' }]))
     cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opened', projectId: 'p2' }, { state: 'opening' }]))
     expect((await waiting).envelope).toMatchObject({ summary: expect.stringContaining('1 of 3 projects so far'), data: { openingProfile: { profile: 'Work', folder: '/tmp/v2-code', status: 'running', opened: 1, projects: [{ name: 'Ledger', state: 'opening' }, { name: 'Site', state: 'waiting' }] } } })

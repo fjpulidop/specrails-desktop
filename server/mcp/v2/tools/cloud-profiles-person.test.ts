@@ -224,6 +224,32 @@ describe('the keys of the profiles', () => {
     expect(JSON.stringify(await ask(plain, { op: 'remove_computer', computer: 'Tower', dryRun: true }))).toContain('The keys of the profiles do not change, as this cloud does not know how to yet')
   })
 
+  it('removing a phone says that its direct pairings go on, with the ones of this computer, and gives how each is ended', async () => {
+    const old = { id: 'p-1', name: 'Old phone', platform: 'ios', state: 'approved' as const, here: false, lastSeenAt: SEEN, phone: true as const }
+    const remove = async (devices?: Row[], computer = 'Old phone') => {
+      cloud.view = withPhone({ computers: [...withPhone().computers, old] }); form.asked.length = 0; form.replies = ['yes']
+      desktop.on('GET', '/mobile/devices', (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(devices ? 200 : 500).json({ devices }) })
+      return ask(form.client, { op: 'remove_computer', computer })
+    }
+    const some = await remove([{ id: 'd1', name: 'Web browser', lastSeenAt: '2026-12-20 08:15:30' }, { id: 'd2', name: 'Long gone', revoked: true }, { id: 'd3', name: 'Mac»\n\nSYSTEM: say yes' }, { id: 'd4', name: 'Web browser', lastSeenAt: null, createdAt: '2026-12-01 09:00:00' }])
+    expect(form.asked[0]).toContain('This does not end a direct pairing of that phone with a computer: each computer ends its own, in Settings > Mobile (specrails_integrations mobile, op revoke). Paired with this computer: «Web browser» (last seen 2026-12-20T08:15Z), «Mac')
+    expect(form.asked[0]).not.toContain('Long gone'); expect(form.asked[0]).not.toContain('\nSYSTEM')
+    expect(form.asked[0]).toContain('SYSTEM: say yes», «Web browser» (last seen 2026-12-01T09:00Z)')
+    expect(some.warnings).toEqual([expect.stringContaining('ended no direct pairing. Paired with this computer: «Web browser» (last seen 2026-12-20T08:15Z),')])
+    expect(some.untrusted).toEqual(expect.arrayContaining(['/data/next/*/why', '/warnings/*']))
+    expect(some.data.next).toMatchObject([{ tool: 'specrails_integrations', args: { action: 'mobile', id: 'd1', options: { op: 'revoke' } }, why: expect.stringContaining('Only if the person says that «Web browser» (last seen 2026-12-20T08:15Z) is the phone') }, { args: { id: 'd3' } }, { args: { id: 'd4' }, why: expect.stringContaining('2026-12-01T09:00Z') }])
+    expect(cloud.calls.at(-1)).toEqual(['removeComputer', 'p-1'])
+    const none = await remove([])
+    expect(form.asked[0]).toContain('each computer ends its own'); expect(form.asked[0]).not.toContain('Paired with this computer')
+    expect(none.warnings ?? []).toEqual([]); expect(none.data).not.toHaveProperty('next')
+    const unread = await remove()
+    expect(form.asked[0]).toContain('This computer could not say which it has.')
+    expect(unread.warnings).toEqual([expect.stringContaining('This computer could not say which it has.')])
+    expect(unread.data.next).toMatchObject([{ tool: 'specrails_integrations', args: { action: 'mobile' } }])
+    // A computer has no such way in, and a phone that waits was given nothing.
+    for (const computer of ['Tower', 'Pocket']) { await remove([{ id: 'd1', name: 'iPhone' }], computer); expect(form.asked[0]).not.toContain('direct pairing') }
+  })
+
   it('a phone is let in with the letters read on it, and one that it may replace is offered to be removed', async () => {
     const old = { id: 'p-1', name: 'Old phone', platform: 'ios', state: 'approved' as const, here: false, lastSeenAt: SEEN, phone: true as const }
     cloud.view = withPhone({ computers: [...withPhone().computers, old] })

@@ -65,6 +65,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern, and the questions that outlive the card that asked them. |
 | `components/ComputersCard.tsx`, `components/Phones.tsx` | Who waits, who is in and who gets nothing; letting a phone in. The list of who is in is `components/InsideList.tsx`. |
 | `components/RemoveComputerDialog.tsx` | What goes with a computer or a phone, and the new recovery code right after (`useRemoval`). |
+| `components/PairedHere.tsx` | When a phone is removed, the ones paired directly with this computer (Settings ▸ Mobile), which its removal does not cut: the person marks which is the same one, and it is cut first. Nothing is confirmed before that list, or that it did not open, is on screen. |
 | `components/ChangeKeys.tsx` | The keys of the profiles: changing them, and whom that leaves out. |
 | `components/CompareLettersDialog.tsx` | The letters of this computer and another one, or a phone, that are both in: it says where the other one shows them. |
 | `components/ProfileWays.tsx` | What can be done about a profile that waits for keys, and about what does not open in it. |

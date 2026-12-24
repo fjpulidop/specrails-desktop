@@ -278,6 +278,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   for keys this computer was not given). The first phone changes them too, because a phone is only let in where the keys of reading and writing are apart
   (version 2 on). While there is one, a profile that was made elsewhere changes its first keys here once all that is in it was read, and not before: who wrote it may be off for days.
   Who was removed without a change, with a cloud that did not know how to, with an earlier version or while a profile did not open here, is in `keys.kept` until the person asks for one.
+- **Another way in.** A phone may also be paired directly with a computer (`server/mobile`), which this module knows nothing of: its removal from the account
+  does not end that. Nobody can tell which paired phone is which phone of the account, and each computer only has its own list. So the window, and `remove_computer` of the MCP server,
+  show the ones of this computer for the person to say, and send them to Settings ▸ Mobile of the others.
 - **The new version** is one more than the highest ever seen here (`highest`) or there, and nothing is written with keys below it: a server that goes back
   to a copy cannot bring back the ones of somebody who is out. Then they are changed again before anything goes up (`mayBeOut`).
 - **Which ones are good.** A server can only name keys. They are taken when a computer that is trusted here sealed them, they are the ones it names, their ring opens,

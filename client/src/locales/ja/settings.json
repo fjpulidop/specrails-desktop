@@ -168,7 +168,11 @@
     "projectAccessLabel": "{{name}} がアクセスできるプロジェクト",
     "allProjects": "すべてのプロジェクト",
     "projectAccessHint": "電話からのミッションと決定にはすべてのプロジェクトが必要です。",
-    "projectAccessFailed": "デバイスのプロジェクトを変更できませんでした"
+    "projectAccessFailed": "デバイスのプロジェクトを変更できませんでした",
+    "revokeFailed": "{{name}} を無効化できませんでした。まだ接続できます",
+    "lastSeen": "最終確認 {{when}}",
+    "devicesUnknown": "ペアリング済みデバイスの一覧を開けませんでした。",
+    "alsoInCloud": "ここで切れるのは直接の接続だけです。クラウド経由でプロファイルを読むスマートフォンは「設定 > プロファイル」で外します。"
   },
   "pairWeb": {
     "title": "Web コンパニオンをペアリング",

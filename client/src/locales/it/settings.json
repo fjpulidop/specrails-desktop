@@ -168,7 +168,11 @@
     "projectAccessLabel": "Progetti raggiungibili da {{name}}",
     "allProjects": "Tutti i progetti",
     "projectAccessHint": "Le missioni e le decisioni dal telefono richiedono tutti i progetti.",
-    "projectAccessFailed": "Impossibile modificare i progetti del dispositivo"
+    "projectAccessFailed": "Impossibile modificare i progetti del dispositivo",
+    "revokeFailed": "Impossibile revocare {{name}}: può ancora entrare",
+    "lastSeen": "Visto l’ultima volta {{when}}",
+    "devicesUnknown": "L’elenco dei dispositivi associati non si è aperto.",
+    "alsoInCloud": "Revocare un telefono qui interrompe solo il suo collegamento diretto. Un telefono che legge i tuoi profili dal cloud si rimuove in Impostazioni > Profili."
   },
   "pairWeb": {
     "title": "Associa companion web",

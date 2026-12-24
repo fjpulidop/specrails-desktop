@@ -136,6 +136,12 @@
     "renameTitle": "Cambiar el nombre del teléfono",
     "orders": "Dejar que le pida cosas a este ordenador",
     "ordersLater": "Puedes cambiarlo más tarde, en esta misma página.",
+    "paired": "Conectados directamente a este ordenador",
+    "pairedBody": "Un teléfono también puede entrar con un QR o un código, sin pasar por la nube, y eso sigue aunque lo quites de tu cuenta. Si el teléfono que quitas está en esta lista, márcalo, y también cualquiera que no reconozcas: se corta su conexión.",
+    "pairedElsewhere": "Si lo conectaste a otros ordenadores, quítalo en cada uno, en Ajustes > Móvil.",
+    "pairedNone": "Un teléfono también puede estar conectado directamente a un ordenador, y eso sigue aunque lo quites de tu cuenta. Este ordenador no tiene ninguno. Si lo conectaste a otros, quítalo en cada uno, en Ajustes > Móvil.",
+    "pairedUnknown": "Un teléfono también puede estar conectado directamente a un ordenador, y eso sigue aunque lo quites de tu cuenta. No se ha podido abrir la lista de este ordenador: míralo en Ajustes > Móvil, aquí y en los demás donde lo conectaste.",
+    "stillPaired": "{{phone}} sigue conectado a este ordenador. Quítalo en Ajustes > Móvil.",
     "one": "Teléfono"
   },
   "untrusted": {
