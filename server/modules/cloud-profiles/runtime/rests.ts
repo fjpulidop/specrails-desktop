@@ -18,6 +18,8 @@ export function createRests(now: () => number) {
     },
     /** It attends. */
     over(of: string): void { rests.delete(of) },
+    /** Another cloud: what failed with the one before says nothing of it. */
+    forget(): void { rests.clear() },
     /** Somebody is waiting: it is asked now. If it fails again, the rest that follows is as long as it was going to be. */
     interrupt(): void { for (const rest of rests.values()) rest.ms = 0 },
     /** Something failed the last time that it was asked. */

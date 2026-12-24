@@ -10,7 +10,7 @@ import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
-import type { CloudApi, MissionAway } from '../ports'
+import { hasNoNetwork, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
 import { seenOf } from './order-asks'
@@ -251,20 +251,25 @@ export function createOrders(deps: OrdersDeps) {
   let since = 0, mail: string | null | undefined, isLooked = false
   /** It has been looked at, and it is not known yet whether the server attended to everything. */
   let isTried = false
+  /** The mark that there was then. */
+  let tried: string | null | undefined
   /** Who is not in the account any more, or has another key, sends nothing here: letting it in again is another decision. And nobody will say how what it was asked for went. */
   function forgetStrangers(): void {
     for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id)
     for (const { id, peer } of ledger.open('out')) if (!session.compared(peer)) { ledger.change('out', id, { state: 'unknown', reply: null, body: null }, now()); deps.changed() }
   }
-  /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. */
-  async function attend(heard: string | null | undefined): Promise<void> {
+  /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. `isAwaited`: the person is waiting. */
+  async function attend(heard: string | null | undefined, isAwaited = false): Promise<void> {
     if (!session.self()) return
     // Also of a cloud that says that it carries no orders now: by the time it does, that one may be in again.
     forgetStrangers()
     if (!session.offers('orders')) return
     noteHowItWent()
-    if (rests.isOn(MAILBOX)) return
-    try { await exchange(heard); isTried = true } catch (error) { rests.failed(MAILBOX); throw error }
+    // Something has come since: it may be somebody who wants a build stopped, and that does not wait for whatever else fails here.
+    const isNews = heard !== undefined && heard !== tried
+    if (rests.isOn(MAILBOX) && !isAwaited && !isNews) return
+    if (heard !== undefined) tried = heard
+    try { await exchange(heard); isTried = true } catch (error) { if (!hasNoNetwork(error)) rests.failed(MAILBOX); throw error }
   }
   /** What is taken and answered goes on after a look has ended, and nobody is told that it failed: at the next one there is something left to ask for again, or not. */
   function noteHowItWent(): void {
@@ -330,7 +335,7 @@ export function createOrders(deps: OrdersDeps) {
     /** It is another person's account. */
     clear: ledger.clear,
     /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */
-    signedInAgain(): void { since = 0; mail = undefined; isLooked = false; runner.forget(); sender.forget() },
+    signedInAgain(): void { since = 0; mail = tried = undefined; isLooked = false; runner.forget(); sender.forget() },
     idle: runner.idle,
     stop: runner.stop,
   }

@@ -215,7 +215,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
     if (account === id && before === here) return
     const former = account === id ? formerly() : []
-    if (account && account !== id) { sync.letGo(); store.clear(); orders.clear(); settings.set(RECENT, '[]'); settleMissions() }
+    if (account && account !== id) { sync.letGo(); store.clear(); orders.clear(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
     settings.set(FORMER, JSON.stringify(former))
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
@@ -282,7 +282,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   /** Never fails. What goes wrong with a profile is of that profile; only no connection and who this computer is are everybody's. */
   async function round(): Promise<void> {
     if (state() === 'out') return
-    if (awaited) { awaited = false; rests.interrupt() }
+    const isAwaited = awaited
+    awaited = false
+    if (isAwaited) rests.interrupt()
     try {
       if (rests.isOn(EVERYTHING)) return await measureAll()
       const there = await latest() ?? await everything()
@@ -290,7 +292,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       away = false; failure = undefined
       behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
       // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
-      if (isIn() && !leaving) await orders.attend(mail).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
+      if (isIn() && !leaving) await orders.attend(mail, isAwaited).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
       for (const profile of there) {
         if (stopped) return
         if (deps.profileName(profile.id) === null) continue
@@ -348,7 +350,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
   }
-  const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
+  const soon = (): void => { if (stopped) return; if (current && started) void run(); else schedule(SOON_MS) }
   const atOnce = (): void => { awaited = true; soon() }
 
   /** That a round found nothing new is not news, nor that this computer was seen; of the others, often enough for nobody to take them for gone. */
@@ -780,7 +782,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     },
     signOut: (force: boolean): Promise<void> => once(`sign out ${force}`, async () => {
       // What is not up yet goes up first, when it can. That it could not a while ago says nothing of now.
-      try { if (isIn()) { leaving = true; awaited = true; await run() } await session.signOut({ force }) } finally { leaving = false }
+      try {
+        if (isIn()) {
+          leaving = true; awaited = true
+          await run()
+          // Something failed. Once on its own is no reason to leave without publishing.
+          if (!force && (away || rests.areAny())) { awaited = true; await run() }
+        }
+        await session.signOut({ force })
+      } finally { leaving = false }
     }),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
     compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, computerNamed(id)?.compare))),
@@ -890,9 +900,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       needIn()
       const project = store.project(id)
       if (!project) return
-      // What is known of the cloud may be of a while ago.
-      if (away) { awaited = true; await run() }
-      if (!away) await sync.sync(project.profileId).catch(() => undefined)
+      // Whatever is known of the cloud, which may be of a while ago. Not a whole round: that one takes what is asked of this computer, and it could begin in the project that is being left.
+      await sync.sync(project.profileId).catch(() => undefined)
       await sync.leave(id)
       settleMissions()
     }),

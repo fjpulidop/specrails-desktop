@@ -346,6 +346,15 @@ describe('asking the server for it', () => {
     expect((await heard(came.id)).at(-1)).toEqual({ v: 1, state: 'done' })
     expect([ran.length, runner.owes()]).toEqual([1, false])
   })
+  it('does not go on asking for what somebody asked who is not in the account any more', async () => {
+    deps.api = { ...deps.api, takeOrder: async () => { throw new CloudUnreachable('away') } }
+    runner = createOrderRunner(deps)
+    await attend(await send(order()))
+    expect([runner.owes(), runner.isAsking()]).toEqual([true, true])
+    trusted = [phone]
+    await attend()
+    expect([runner.owes(), runner.isAsking(), ran]).toEqual([false, false, []])
+  })
 })
 
 describe('how it ended', () => {

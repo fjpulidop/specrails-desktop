@@ -897,6 +897,44 @@ describe('by itself', () => {
       await pc.cloud.sync()
       expect(title(onPc, 15)).toBe('The last one')
     })
+    it.each([
+      ['does not answer when it is asked which profiles there are', 'before', /profiles$/], ['fails when it is asked which profiles there are', 'broken', /profiles$/], ['fails with what is in a profile', 'broken', /changes/],
+    ] as const)('publishes what has just changed here before signing out, although the server %s, once', async (_, how, path) => {
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      server.failNext(how, { path })
+      await mac.cloud.signOut(false)
+      expect(mac.cloud.view().session).toBe('out')
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
+    })
+    it('asks for nothing when a window is opened while Specrails closes', async () => {
+      server.offline = true
+      await requestsIn(mac, 60)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } })
+      for (let second = 0; second < 90; second++) { mac.clock += 1; await vi.advanceTimersByTimeAsync(1000) }
+      await asking
+      const stopped = mac.cloud.stop()
+      await vi.advanceTimersByTimeAsync(5_000); await stopped
+      let more = 0
+      mac.before = () => { more++ }
+      mac.cloud.looked()
+      // The one that was waiting has no answer either.
+      fail(); await vi.advanceTimersByTimeAsync(120_000)
+      expect(more).toBe(0)
+    })
+    it('does not hold what failed with the account of somebody against the one of another person', async () => {
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 60)
+      await mac.cloud.signOut(true)
+      server.mend(); server.invited.add('eva')
+      await mac.signIn('eva'); await requestsIn(mac, 60)
+      const asked = await requestsIn(mac, 60)
+      server.requests.length = 0
+      for (let second = 0; second < 60; second++) { if (second % 5 === 0) mac.cloud.looked(); mac.clock += 1; await vi.advanceTimersByTimeAsync(1000); await roundOver() }
+      expect(server.requests.length).toBe(asked)
+    })
     it('takes what is here before signing out, as soon as it can', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0.99)
       server.failNext('broken', { times: 10_000, path: /changes/ })

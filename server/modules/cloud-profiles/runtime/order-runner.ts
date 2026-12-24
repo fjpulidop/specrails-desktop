@@ -174,6 +174,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     if (!content || !sender || (known && known.peer !== from)) {
       if (unopened.size >= UNOPENED_KEPT) unopened.clear()
       unopened.add(id)
+      asked.delete(id)
       // Nothing can be told to somebody nobody here knows, except that.
       await api.answerOrder(id, null, true).catch(error => { if (!isSettledThere(error)) owed = true })
       return

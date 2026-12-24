@@ -334,6 +334,18 @@ describe('who is listened to', () => {
 })
 
 describe('what goes wrong', () => {
+  it('does not begin in a project that is being left, although it had not heard of it yet', async () => {
+    const { pc, mac, onPc, ask, cloudId } = await pair()
+    server.offline = true
+    await pc.cloud.sync()
+    server.offline = false
+    const id = await ask({ kind: 'spec.start', item: 'spec/15' })
+    onPc.edit(16, document => { document.record.title = 'The last one' })
+    await pc.cloud.leave(cloudId)
+    await pc.cloud.orders.idle()
+    await pc.cloud.sync(); await pc.cloud.orders.idle(); await mac.cloud.sync()
+    expect([ended(mac.cloud.orders.one(id)), pc.host.calls]).toEqual([['refused', 'project_closed'], []])
+  })
   it('does nothing of a project that is not open there', async () => {
     const { pc, onPc, ask, carry, cloudId } = await pair()
     await pc.cloud.leave(cloudId)
@@ -552,6 +564,43 @@ describe('the rhythm', () => {
     await mac.cloud.sync()
     expect([pc.host.calls.length, mac.cloud.view().orders.sent.map(ended)]).toEqual([2, ['done', 'done']])
     await failing.cloud.stop()
+  })
+  it.each([
+    ['updates now', ({ mac }: Pair) => mac.cloud.sync()], ['opens a window', ({ mac }: Pair) => mac.cloud.looked()], ['asks for something else', ({ ask }: Pair) => ask({ kind: 'spec.start', item: 'spec/16' })],
+  ] as const)('is asked at once when the person %s, although it has just failed', async (_, act) => {
+    const all = await pair(), { mac, ask } = all, first = (): unknown => ended(mac.cloud.view().orders.sent.find(({ item }) => item === 'spec/15')!)
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    void mac.cloud.start(); await pass(mac, 2)
+    server.failNext('broken', { times: 10_000, path: /^POST .*orders$/ })
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    const tries = (): number => server.requests.filter(request => request === 'POST /v1/orders').length
+    await pass(mac, 100)
+    // Up to the next try, and then the server is well.
+    for (const before = tries(); tries() === before;) await pass(mac, 1)
+    server.mend()
+    expect(first()).toBe('sending')
+    await act(all)
+    await pass(mac, 2)
+    expect(first()).toBe('waiting')
+    await mac.cloud.stop()
+  })
+  it('stops a build when it is asked to, although it cannot give the answer of something else', async () => {
+    const all = await pair(), { pc, ask } = all
+    await buildingThere(all)
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    server.failNext('broken', { times: 10_000, path: /reply$/ })
+    await ask({ kind: 'check', item: 'spec/16' })
+    void pc.cloud.start(); await pass(pc, 100)
+    const looked = looks()
+    await pass(pc, 120)
+    expect(looks() - looked).toBeLessThanOrEqual(3)
+    const count = pc.host.calls.length
+    await ask({ kind: 'spec.stop', item: 'spec/15', seen: S.stop })
+    await pass(pc, 11)
+    expect(pc.host.calls).toHaveLength(count + 1)
+    await pc.cloud.stop()
   })
   it('stays close for a moment once it is done, to bring what was done, and then is the one of always', async () => {
     const { mac, pc, ask } = await pair(), profiles = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length

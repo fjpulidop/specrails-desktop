@@ -74,8 +74,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   row it is left alone, up to 20 s, 40 s and then a minute, each computer a different while. Rounds go on counting what changes
   here, and ask for nothing. Everything, the mailbox and each profile rest separately: what fails with one profile does not hold
   the others back, and costs one or two requests a minute more until it is over. What the person asks for (an action, updating now,
-  opening a window) is tried at once, also when it is asked while a round is failing; and signing out or leaving a project asks
-  again before deciding that what is here cannot go up. Having no network here (`hasNoNetwork`) is not a failure of the server: it is
+  opening a window) is tried at once, also when it is asked while a round is failing, and so is what has just come to the mailbox:
+  somebody may want a build stopped. Signing out asks again when something failed, and leaving a project always tries to publish what
+  is here, whatever was known of the cloud. Having no network here (`hasNoNetwork`) is not a failure of the server: it is
   asked at the usual pace, to be in step as soon as there is one.
 - **Merging** is by field, by criterion and by element. What only one computer changed is taken.
   What both changed keeps what was already published and becomes a conflict with the other value in
