@@ -776,6 +776,7 @@
         "./order-runner",
         "./order-sender",
         "./refusal",
+        "./rests",
         "./session",
         "./store"
       ],

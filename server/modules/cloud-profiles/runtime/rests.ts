@@ -14,11 +14,13 @@ export function createRests(now: () => number) {
     isOn(of: string): boolean { const rest = rests.get(of); return !!rest && Math.abs(now() - rest.since) < rest.ms },
     failed(of: string): void {
       const failures = (rests.get(of)?.failures ?? 0) + 1
-      rests.set(of, { failures, since: now(), ms: failures === 1 ? 0 : Math.min(LONGEST_MS, FIRST_MS * 2 ** (failures - 2)) * (1 + Math.random()) / 2 })
+      rests.set(of, { failures, since: now(), ms: failures === 1 ? 0 : Math.min(LONGEST_MS, FIRST_MS * 2 ** (failures - 2)) * (3 + Math.random()) / 4 })
     },
     /** It attends. */
     over(of: string): void { rests.delete(of) },
     /** Somebody is waiting: it is asked now. If it fails again, the rest that follows is as long as it was going to be. */
     interrupt(): void { for (const rest of rests.values()) rest.ms = 0 },
+    /** Something failed the last time that it was asked. */
+    areAny: (): boolean => rests.size > 0,
   }
 }

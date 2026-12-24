@@ -21,16 +21,18 @@ it('gives nothing for a failure on its own, and then up to twice as long each ti
   for (let time = 0; time < 2000; time++) own.failed('one')
   expect(lasts(own)).toBe(60)
 })
-it('is not the same for every computer, and never less than half', () => {
+it('is not the same for every computer, and never less than three quarters', () => {
   random = 0
   const own = rests(), each: number[] = []
   for (let time = 0; time < 5; time++) { own.failed('one'); each.push(lasts(own)) }
-  expect(each).toEqual([0, 10, 20, 30, 30])
+  expect(each).toEqual([0, 15, 30, 45, 45])
 })
 it('ends when the server attends, and each thing has its own', () => {
   const own = rests()
+  expect(own.areAny()).toBe(false)
   for (const of of ['one', 'one', 'other', 'other']) own.failed(of)
   own.over('one')
+  expect(own.areAny()).toBe(true)
   expect([own.isOn('one'), own.isOn('other')]).toEqual([false, true])
   own.failed('one')
   expect(own.isOn('one')).toBe(false)

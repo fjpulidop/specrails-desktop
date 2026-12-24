@@ -70,12 +70,13 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   back turns, publish. One at a time for each profile. Every 10 s while a window is open or
   something is being built, every 60 s otherwise, and at once after a change made here. One light
   request is enough to know that nothing has changed.
-- **A server that fails** is asked for less, never for more ([rests.ts](runtime/rests.ts)). A failure on its own changes nothing. From
-  the second one in a row it is left alone, up to 20 s, 40 s and then a minute, each computer a different while. Rounds go on
-  counting what changes here, and ask for nothing. Everything, the mailbox and each profile rest separately: what fails with one
-  profile does not hold the others back. What the person asks for (an action, updating now, opening a window) is tried at once, also
-  when it is asked while a round is failing. Having
-  no network here (`hasNoNetwork`) is not a failure of the server: it is asked at the usual pace, to be in step as soon as there is one.
+- **A server that fails** is asked for less ([rests.ts](runtime/rests.ts)). A failure on its own changes nothing. From the second one in a
+  row it is left alone, up to 20 s, 40 s and then a minute, each computer a different while. Rounds go on counting what changes
+  here, and ask for nothing. Everything, the mailbox and each profile rest separately: what fails with one profile does not hold
+  the others back, and costs one or two requests a minute more until it is over. What the person asks for (an action, updating now,
+  opening a window) is tried at once, also when it is asked while a round is failing; and signing out or leaving a project asks
+  again before deciding that what is here cannot go up. Having no network here (`hasNoNetwork`) is not a failure of the server: it is
+  asked at the usual pace, to be in step as soon as there is one.
 - **Merging** is by field, by criterion and by element. What only one computer changed is taken.
   What both changed keeps what was already published and becomes a conflict with the other value in
   it, for the person to choose. A criterion of a saved Spec still changes only by amendment. The app's

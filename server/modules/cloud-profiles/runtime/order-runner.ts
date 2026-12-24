@@ -202,6 +202,8 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     },
     /** There is something to ask the server for again, with news or without. */
     owes: (): boolean => owed || [...asked.keys()].some(id => !inHand.has(id)),
+    /** The server has not said yet whether it gives what it was asked for. */
+    isAsking: (): boolean => asked.size > 0,
     /** Specrails starts: what was being carried out when it closed is over. */
     recover(): void {
       for (const row of ledger.open('in')) {

@@ -769,13 +769,14 @@ describe('by itself', () => {
     let onMac: MemoryProject, onPc: MemoryProject
     const sync = (computer: TestComputer): string => { const { state, pending } = computer.cloud.view().profiles[0]!.sync; return `${state} ${pending}` }
     beforeEach(async () => { ({ onMac, onPc } = await twoComputers()); await started(mac) })
-    afterEach(async () => { await mac.cloud.stop() })
+    afterEach(async () => { vi.mocked(Math.random).mockRestore?.(); await mac.cloud.stop() })
 
     it.each([
       // Usually, 45 in five minutes, and 315 with an agent working.
-      ['everything', /./, 12, 12], ['which profiles there are', /profiles$/, 35, 35], ['which computers there are', /devices$/, 45, 45],
+      ['everything', /./, 12, 12], ['which profiles there are', /profiles$/, 35, 35], ['which computers there are', /devices$/, 40, 40],
       ['what is in a profile', /changes/, 45, 45 + 45 + 15], ['what is written', /^POST .*changes/, 45, 45 + 45 + 45],
-    ])('asks for less, never for more, while it fails with %s, and gets in step by itself after', async (_, path, looking, working) => {
+    ].flatMap(row => [[0, ...row], [0.999, ...row]] as Array<[number, string, RegExp, number, number]>))('asks for less, never for more (%s), while it fails with %s, and gets in step by itself after', async (chance, _, path, looking, working) => {
+      vi.spyOn(Math, 'random').mockReturnValue(chance)
       server.failNext('broken', { times: 10_000, path })
       expect(await requestsIn(mac, FIVE_MINUTES)).toBeLessThanOrEqual(looking)
       expect(await requestsWhileWorking(mac, FIVE_MINUTES)).toBeLessThanOrEqual(working)
@@ -840,6 +841,61 @@ describe('by itself', () => {
       await second
       expect(sync(mac)).toBe('synced 0')
       mac.before = null
+    })
+    it('attends to who opens a window while a round is failing, or while only a profile is left alone', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.offline = true
+      await requestsIn(mac, 150)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } })
+      for (let second = 0; second < 90; second++) { mac.clock += 1; await vi.advanceTimersByTimeAsync(1000) }
+      await asking
+      mac.cloud.looked()
+      // It comes back while that one waits for an answer that it will not have.
+      mac.before = null; server.offline = false; server.failNext('before')
+      fail(); await roundOver()
+      expect(sync(mac)).toBe('synced 0')
+
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 152)
+      server.mend()
+      expect(sync(mac)).toMatch(/^attention/)
+      mac.cloud.looked()
+      await requestsIn(mac, 1)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it('says that a profile is in step when what the person does brings it there, and forgets that it failed', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      const profile = server.data.profiles.keys().next().value!
+      server.failNext('before', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 200)
+      server.mend()
+      expect(sync(mac)).toBe('offline 1')
+      mac.addProject('shop').set('spec/1', spec(1, 'One')); await mac.cloud.share('shop', profile)
+      await requestsIn(mac, 11)
+      expect(sync(mac)).toBe('synced 0')
+      await requestsIn(mac, 600)
+      // One failure, long after.
+      server.failNext('broken', { path: /changes/ })
+      onMac.edit(15, document => { document.record.title = 'Long after' }); mac.cloud.ownership('atlas').publish()
+      await requestsIn(mac, 1)
+      expect(sync(mac)).toMatch(/^attention/)
+      await requestsIn(mac, 11)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it.each([
+      ['signing out', 'a long failure', 15], ['signing out', 'a failure on its own', 3], ['leaving a project', 'a long failure', 15], ['leaving a project', 'a failure on its own', 3],
+    ])('publishes what is here before %s, after %s', async (action, failure, seconds) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      if (failure === 'a long failure') { server.offline = true; await requestsIn(mac, 150); server.offline = false }
+      else { server.failNext('broken', { path: /profiles$/ }); await requestsIn(mac, 10) }
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      await requestsIn(mac, seconds)
+      expect(sync(mac)).toMatch(/^offline/)
+      if (action === 'signing out') await mac.cloud.signOut(false); else await mac.cloud.leave(mac.cloud.view().projects[0]!.id)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
     })
     it('takes what is here before signing out, as soon as it can', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0.99)

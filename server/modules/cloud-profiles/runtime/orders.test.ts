@@ -525,6 +525,34 @@ describe('the rhythm', () => {
     expect(ended(mac.cloud.view().orders.sent[0]!)).toBe('done')
     await mac.cloud.stop()
   })
+  it.each([['takes', /take$/, 0], ['answers', /reply$/, 0], ['is asked for', /^POST .*orders$/, 1]] as const)('leaves the mailbox alone too when what it %s fails, and nothing is lost', async (_, path, atSender) => {
+    const { mac, pc, ask } = await pair(), failing = atSender ? mac : pc, count = (): number => server.requests.filter(request => /orders/.test(request)).length
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    server.failNext('broken', { times: 10_000, path })
+    if (atSender) { void mac.cloud.start(); await pass(mac, 2) }
+    await ask({ kind: 'spec.start', item: 'spec/15' })
+    if (!atSender) { void pc.cloud.start(); await pass(pc, 2) }
+    await pass(failing, 60)
+    const asked = count()
+    // Four or five times, and at each one what is owed is asked for and the mailbox is looked at.
+    await pass(failing, 240)
+    expect(count() - asked).toBeLessThanOrEqual(5 * (atSender ? 1 : 3))
+    expect(failing.cloud.view().profiles[0]!.sync.state).toBe('synced')
+    server.mend()
+    await pass(failing, 75)
+    if (atSender) { await pc.cloud.sync(); await pc.cloud.orders.idle() }
+    await mac.cloud.sync()
+    expect([pc.host.calls.length, ended(mac.cloud.view().orders.sent[0]!)]).toEqual([1, 'done'])
+    // What failed then does not count any more: after one failure it is asked again when it was going to be.
+    server.failNext('broken', { path })
+    await ask({ kind: 'spec.start', item: 'spec/16' })
+    await pass(failing, 32)
+    if (atSender) { await pc.cloud.sync(); await pc.cloud.orders.idle() }
+    await mac.cloud.sync()
+    expect([pc.host.calls.length, mac.cloud.view().orders.sent.map(ended)]).toEqual([2, ['done', 'done']])
+    await failing.cloud.stop()
+  })
   it('stays close for a moment once it is done, to bring what was done, and then is the one of always', async () => {
     const { mac, pc, ask } = await pair(), profiles = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length
     mac.watched = false

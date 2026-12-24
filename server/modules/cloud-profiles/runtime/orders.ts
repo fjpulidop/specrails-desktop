@@ -19,6 +19,7 @@ import type { OrderLedger, OrderRow } from './order-ledger'
 import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
 import { createOrderSender } from './order-sender'
 import { CloudError, MoreComes } from './refusal'
+import type { Rests } from './rests'
 import type { CloudSession } from './session'
 import type { CloudStore, StoredProject } from './store'
 
@@ -47,6 +48,8 @@ export interface OrdersDeps {
   session: CloudSession
   store: CloudStore
   ledger: OrderLedger
+  /** How long what fails is left alone; the mailbox by itself. */
+  rests: Rests
   computers: ComputerDocuments
   settings: { get(key: string): string | undefined; set(key: string, value: string): void }
   host: OrderHost
@@ -81,12 +84,14 @@ const CLOSELY_MS = 3_000, CLOSELY_FOR_MS = 2 * 60_000, AWAITED_MS = 10_000
 const ARRIVES_MS = 15_000
 /** Whoever sends an order here waits this long for it to be seen. */
 const ACCEPTING_MS = 15_000
+/** What it is called among what is left alone (`rests.ts`). */
+const MAILBOX = 'mailbox'
 const PAGE = 100
 const short = (text: string, most = 200): string => text.slice(0, most)
 
 export type Orders = ReturnType<typeof createOrders>
 export function createOrders(deps: OrdersDeps) {
-  const { api, session, store, ledger, host, now, read } = deps
+  const { api, session, store, ledger, rests, host, now, read } = deps
   type Open = StoredProject & { projectId: string }
   const holderOf = (project: StoredProject, local: LocalName): string | null => { const record = store.recordOf(project.profileId, documentName(project.id, local)); return record ? store.claim(project.profileId, record.recordId)?.deviceId ?? null : null }
   const isHere = (id: string | null): boolean => id !== null && deps.isOurs(id)
@@ -244,6 +249,8 @@ export function createOrders(deps: OrdersDeps) {
 
   /** `since`: what it has already been told of its own. `mail`: the mark the mailbox had when it was looked at last. */
   let since = 0, mail: string | null | undefined, isLooked = false
+  /** It has been looked at, and it is not known yet whether the server attended to everything. */
+  let isTried = false
   /** Who is not in the account any more, or has another key, sends nothing here: letting it in again is another decision. And nobody will say how what it was asked for went. */
   function forgetStrangers(): void {
     for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id)
@@ -255,6 +262,19 @@ export function createOrders(deps: OrdersDeps) {
     // Also of a cloud that says that it carries no orders now: by the time it does, that one may be in again.
     forgetStrangers()
     if (!session.offers('orders')) return
+    noteHowItWent()
+    if (rests.isOn(MAILBOX)) return
+    try { await exchange(heard); isTried = true } catch (error) { rests.failed(MAILBOX); throw error }
+  }
+  /** What is taken and answered goes on after a look has ended, and nobody is told that it failed: at the next one there is something left to ask for again, or not. */
+  function noteHowItWent(): void {
+    if (!isTried) return
+    if (runner.owes() || ledger.open('out').some(({ state, body }) => state === 'sending' && body !== null)) rests.failed(MAILBOX)
+    else if (runner.isAsking()) return
+    else rests.over(MAILBOX)
+    isTried = false
+  }
+  async function exchange(heard: string | null | undefined): Promise<void> {
     await sender.flush()
     if (!isLooked || heard === undefined || heard !== mail || runner.owes()) {
       let page: Awaited<ReturnType<CloudApi['orders']>>, after: number | undefined
