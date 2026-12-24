@@ -3,7 +3,7 @@ import { bindMissionHomes } from '../../agents/runtime/mission-home'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
 import type { Json, JsonObject, OrderRequest, OrderView } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
-import { another, build, code, moveChain, settle } from '../__fixtures__/atlas'
+import { another, build, code, moveChain, roundOver, settle } from '../__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { missionAsk, seenOf } from './order-asks'
@@ -471,7 +471,7 @@ describe('with a cloud that does not carry orders yet', () => {
 describe('the rhythm', () => {
   const looks = (): number => server.requests.filter(request => request === 'GET /v1/orders').length
   async function pass(computer: TestComputer, seconds: number): Promise<void> {
-    for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); for (let turn = 0; turn < 40; turn++) await new Promise(resolve => setImmediate(resolve)) }
+    for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); await roundOver() }
     await computer.cloud.orders.idle()
   }
   it('is of fifteen seconds with nobody in front, only for a computer that listens to another, and costs one request', async () => {

@@ -1,4 +1,5 @@
 /** A project named Atlas and the computers that have it, for the tests of the engine and of the service. */
+import { vi } from 'vitest'
 import type { Json, JsonObject, LocalName, ToldToCome } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from './computers'
@@ -20,6 +21,8 @@ export const code = (work: Promise<unknown>): Promise<string> => work.then(() =>
 
 /** Until nobody has anything to say. */
 export async function settle(...computers: TestComputer[]): Promise<void> { for (let time = 0; time < 4; time++) for (const computer of computers) await computer.cloud.sync() }
+/** With the timers of `vi` (`setTimeout`, `clearTimeout`): the round that runs is over. It sets the timer of the next one when it ends, however long it took: what is sealed and spelled takes real time, more on a busy machine. */
+export async function roundOver(): Promise<void> { while (!vi.getTimerCount()) await new Promise(resolve => setImmediate(resolve)) }
 /** What a project says, whatever the order it was written in. The `uid` is only known once it has been published. */
 export const plain = (project: MemoryProject): Array<[LocalName, Json]> => [...project.documents].map(([name, content]): [LocalName, Json] => [name, name.startsWith('spec/') ? { ...content as JsonObject, uid: '' } : content]).sort(([a], [b]) => a.localeCompare(b))
 /** The documents that are not the same in both. */

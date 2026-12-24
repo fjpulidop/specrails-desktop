@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GONE_AFTER_MS, type JsonObject } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
-import { build, chain, code, differences, settle, spec, title } from '../__fixtures__/atlas'
+import { build, chain, code, differences, roundOver, settle, spec, title } from '../__fixtures__/atlas'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, MemoryProject, testComputer, type TestComputer } from '../__fixtures__/computers'
 
@@ -698,8 +698,6 @@ describe('what is shown', () => {
 })
 
 describe('by itself', () => {
-  /** A round sets the timer of the next one when it ends, however long it took: the letters of a pair, for one, are slow to spell. */
-  const roundOver = async (): Promise<void> => { while (!vi.getTimerCount()) await new Promise(resolve => setImmediate(resolve)) }
   /** What it asks for in so many seconds. They only go by between rounds, and each a little late, as they do. */
   async function requestsIn(computer: TestComputer, seconds: number): Promise<number> {
     server.requests.length = 0
