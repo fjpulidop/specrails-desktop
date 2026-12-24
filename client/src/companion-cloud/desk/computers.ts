@@ -78,8 +78,6 @@ export function createComputers(projects: Projects, now: () => number = Date.now
         profiles: [...profiles.values()].map(({ id, name }) => ({ id, name, sync: { state: 'synced' as const, at: null, pending: 0 } })),
         projects: projects.all().map(({ row, profile }) => ({ id: row.id, profileId: profile.id, name: row.name, projectId: row.id, remote: null })),
         builds,
-        // What a phone asks for goes apart (`acts` of `../door.ts`), and nobody asks a phone for anything.
-        orders: { ready: false, from: [], sent: [] },
       }
     },
   }

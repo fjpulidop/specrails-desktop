@@ -41,6 +41,9 @@ export const isItem = (item: unknown): item is string => typeof item === 'string
 const WHAT: Record<SpecRecord['amendments'][number]['change'], What> = { added: 'add', changed: 'change', retired: 'retire' }
 /** Of several of the same kind, which one. */
 export const keyOf = (can: Pick<Can, 'kind'> & { change?: { id: string }; card?: string }): string => [can.kind, can.change?.id, can.card].filter(Boolean).join(' ')
+/** On now, as the app says it: a computer is heard of every few minutes. */
+const THERE_MS = 10 * 60_000
+const isThere = ({ lastSeenAt }: KnownComputer): boolean => Date.now() - Date.parse(lastSeenAt) < THERE_MS
 const revOf = ({ rev, changedAt }: Held): string => `${rev} ${changedAt}`
 
 export interface AboutDeps { desk: Desk; session: Pick<Session, 'identity' | 'known' | 'computers' | 'carries'> }
@@ -150,7 +153,8 @@ export function createAbout({ desk, session }: AboutDeps) {
       const { project, item, title, holder } = thing, can = await canOf(thing, before)
       // The letters take a while: they are asked for once it is known that something is shown.
       const computers = await session.computers(), at = computers.find(({ id }) => id === holder), isUsable = (computer: KnownComputer): boolean => whyNot(computer, project) === null
-      const places = can.some(({ kind }) => isLaunch(kind)) ? computers.filter(({ id }) => goesTo(thing, id)).sort((a, b) => Number(isUsable(b)) - Number(isUsable(a)) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt)).map(computer => placeOf(computer, project)) : undefined
+      // Never by when each was last seen, which changes all the time: a list that moves makes the person choose another one.
+      const places = can.some(({ kind }) => isLaunch(kind)) ? computers.filter(({ id }) => goesTo(thing, id)).sort((a, b) => Number(isUsable(b)) - Number(isUsable(a)) || Number(isThere(b)) - Number(isThere(a)) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)).map(computer => placeOf(computer, project)) : undefined
       return { item, title, at: at ? placeOf(at, project) : null, can, ...(places ? { places } : {}) }
     },
   }

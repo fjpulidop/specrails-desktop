@@ -1,15 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { documentName, type Json, type JsonObject, type MissionDocument, type SpecDocument } from '../../../../server/modules/cloud-profiles/domain/contract'
 import { seenToDiscard, seenToHold, seenToLaunch, seenToStart } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { missionAsk, seenOf, specAsks, type DeliveryWaits } from '../../../../server/modules/cloud-profiles/runtime/order-asks'
 import type { SpecProgress } from '../../../../server/modules/specs/domain/spec-progress'
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { createAbout, type Before, type Can } from '../about'
+import type { KnownComputer } from '../session'
 import { deskOf, turnsIn } from './desk-of'
-import { at, ATLAS, atlas, LAPTOP, LOGIN_MISSION, LOST, OLD_MISSION, PLAN_MISSION, RESET_MISSION, STUDIO } from './documents'
+import { at, ATLAS, atlas, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, PLAN_MISSION, RESET_MISSION, STUDIO } from './documents'
+
+beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
+afterEach(() => { vi.useRealTimers() })
 
 const ME = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', THIRD = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
-const COMPUTERS = [
+const COMPUTERS: KnownComputer[] = [
   { id: STUDIO, name: 'Studio', platform: 'darwin', lastSeenAt: at(-1), compared: true },
   { id: LAPTOP, name: 'Laptop', platform: 'win32', lastSeenAt: at(-300), compared: true },
   { id: THIRD, name: 'Third', platform: 'linux', lastSeenAt: at(0), compared: false },
@@ -24,12 +28,12 @@ function working(documents: Record<string, Json>, spec: number, computer: string
   document.progress = { ...document.progress, [computer]: { workedMs: 1, spentUsd: null, turns: 1, ...more, ...(asks ? { asks } : {}) } }
 }
 
-interface World { documents?: (all: Record<string, Json>) => void; turns?: Record<string, string>; carries?: 'now' | 'before' | 'never' }
-function world({ documents, turns = {}, carries = 'now' }: World = {}) {
+interface World { documents?: (all: Record<string, Json>) => void; turns?: Record<string, string>; carries?: 'now' | 'before' | 'never'; computers?: KnownComputer[] }
+function world({ documents, turns = {}, carries = 'now', computers = COMPUTERS }: World = {}) {
   const all: Record<string, Json> = { ...structuredClone(atlas()), [`computer/${STUDIO}`]: says(), [`computer/${LAPTOP}`]: says() }
   documents?.(all)
-  const { desk } = deskOf(all, { turns: turnsIn(ATLAS, turns), computers: COMPUTERS })
-  const about = createAbout({ desk, session: { identity: () => ({ device: ME }) as never, known: () => COMPUTERS, computers: async () => COMPUTERS.map(computer => computer.compared ? computer : { ...computer, letters: 'AB12' }), carries: () => carries } })
+  const { desk } = deskOf(all, { turns: turnsIn(ATLAS, turns), computers })
+  const about = createAbout({ desk, session: { identity: () => ({ device: ME }) as never, known: () => computers, computers: async () => computers.map(computer => computer.compared ? computer : { ...computer, letters: 'AB12' }), carries: () => carries } })
   const of = (item: string, before: Before[] = []) => about.about(about.find(ATLAS, item)!, before)
   return { all, about, of, can: async (item: string, before?: Before[]): Promise<Can[]> => (await of(item, before)).can, kinds: async (item: string, before?: Before[]): Promise<string[]> => (await of(item, before)).can.map(({ kind }) => kind) }
 }
@@ -43,6 +47,17 @@ describe('a Spec', () => {
       { id: LAPTOP, name: 'Laptop', platform: 'win32', lastSeenAt: at(-300), accepts: true, compared: true, project: true, app: '4.2.0' },
       { id: THIRD, name: 'Third', platform: 'linux', lastSeenAt: at(0), accepts: false, compared: false, letters: 'AB12', project: false, app: null },
     ])
+  })
+  it('has the computers in an order that stays while they are heard of', async () => {
+    const seen = async (studio: number, laptop: number): Promise<string[]> => {
+      const computers = COMPUTERS.map(computer => ({ ...computer, lastSeenAt: at(computer.id === STUDIO ? studio : computer.id === LAPTOP ? laptop : 0) }))
+      return (await world({ documents: all => { delete all[named('chain/K1')] }, computers }).of('spec/6')).places!.map(({ name }) => name)
+    }
+    // Both are on: by their names, whoever was heard last.
+    expect(await seen(-1, -2)).toEqual(['Laptop', 'Studio', 'Third'])
+    expect(await seen(-2, -1)).toEqual(['Laptop', 'Studio', 'Third'])
+    // One that is off goes after.
+    expect(await seen(-1, -300)).toEqual(['Studio', 'Laptop', 'Third'])
   })
   it('says its own limits over the ones of the project, and none when there is none', async () => {
     const limits = async (own: object | undefined, project: Json | null) => (await world({ documents: all => { delete all[named('chain/K1')]; if (project) all[named('rules')] = project; else delete all[named('rules')]; if (own) recordOf(all, 6).rules = own } }).can('spec/6'))[0]
