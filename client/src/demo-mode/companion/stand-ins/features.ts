@@ -2,3 +2,5 @@
 export const isCodeExplorerEnabled = (): boolean => false
 /** Everything in the demo is on this computer. */
 export const isCloudProfilesEnabled = (): boolean => false
+/** No agent runs here. */
+export const isAgentPolicyHookEnabled = (): boolean => false
