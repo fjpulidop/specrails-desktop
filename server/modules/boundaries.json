@@ -2844,6 +2844,21 @@
   "schedule": {
     "publicEntries": [],
     "dependencies": {
+      "adapters/http.ts": [
+        "../../../caller",
+        "../application",
+        "../domain/changes",
+        "../domain/schedule",
+        "../ports",
+        "express"
+      ],
+      "adapters/schema.ts": [],
+      "adapters/store.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "../domain/schedule",
+        "../ports"
+      ],
       "application.ts": [
         "./domain/changes",
         "./domain/hours",

@@ -10,9 +10,10 @@ here is it said that it has an hour. Whatever happens to it somewhere else (it i
 edited, launched by hand, closed, deleted, taken by another computer) is found
 out by looking at it, never by being told.
 
-There is no clock, table, process or Spec in this folder. [ports.ts](ports.ts)
-says what whoever composes it has to give: the moment, the rows, how every Spec
-stands, the door that launches and the look at what may be missing.
+The rules have no clock, table, process or Spec of their own. [ports.ts](ports.ts)
+says what whoever composes them has to give: the moment, the rows, how every Spec
+stands, the door that launches and the look at what may be missing. The rows are
+kept, and the routes answered, in `adapters/`.
 
 ## The words
 
@@ -87,6 +88,8 @@ before anything is asked for again.
 | Figures, holds and rows as they are shown | [view.ts](domain/view.ts) |
 | Silence at night, the notice before, the account of the morning | [night.ts](domain/night.ts) |
 | Running rounds and looks, late answers, what is announced | [application.ts](application.ts) |
+| The two tables of `desktop.sqlite`, and what was chosen the last time | [schema.ts](adapters/schema.ts), [store.ts](adapters/store.ts) |
+| `/api/schedule`: what is sent and answered, and who may ask for it | [http.ts](adapters/http.ts) |
 
 Figures and codes only: the words are of whoever shows them, in the language of
 the person. A new code needs its sentence in every language before it is used.
@@ -99,8 +102,12 @@ npx vitest run server/modules/schedule server/modules/architecture.test.ts
 
 The tests move a clock over a computer that is all made up
 ([world.ts](__fixtures__/world.ts)): a night takes milliseconds. A change that
-touches launching runs `never-twice.test.ts` first.
+touches launching runs `never-twice.test.ts` first. The rows of the made-up
+computer are in memory; `store.test.ts` has the ones of the database.
 
 ## Reviewed public entry points
 
 - [index.ts](index.ts)
+- [adapters/schema.ts](adapters/schema.ts)
+- [adapters/store.ts](adapters/store.ts)
+- [adapters/http.ts](adapters/http.ts)
