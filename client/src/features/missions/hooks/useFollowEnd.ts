@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createFollowEnd, type FollowEnd } from '../lib/follow-end'
 import { readMissionScroll, saveMissionScroll } from '../lib/mission-view-state'
 
@@ -34,8 +34,9 @@ export function useFollowEnd(conversationId: string | undefined, isDrawn: boolea
       scroller.removeEventListener('scroll', save)
     }
   }, [follow, isDrawn, leftAt, conversationId])
-  // Where nothing says that a height has changed, what is drawn does.
-  useEffect(() => { if (typeof ResizeObserver === 'undefined') follow.settle() })
+  // Something may go and something as tall come in its place: no height changes, but the browser may have made the scroll
+  // fit what there was in between.
+  useLayoutEffect(() => { follow.settle() })
 
   return { scrollRef, contentRef, follow, isFollowing, isAway, leftAt }
 }

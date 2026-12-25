@@ -1708,6 +1708,22 @@ describe('Mission conversation accessibility and navigation', () => {
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
   })
 
+  it('stays at the end when something as tall comes in the place of what goes, and the browser had made the scroll fit', async () => {
+    const { log } = await openTall()
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    const turn = turnOf('c1'), statusLine = screen.getByTestId('agent-activity-chip')
+    await act(async () => { turn.say('Done.', 'said-1') })
+    const remove = Node.prototype.removeChild
+    const goes = vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function removeChild<T extends Node>(this: Node, node: T): T {
+      if (node.contains(statusLine)) log.scrollTop = 772
+      return remove.call(this, node) as T
+    })
+    await act(async () => { turn.close('said-1'); turn.done() })
+    await waitFor(() => expect(statusLine).not.toBeInTheDocument())
+    goes.mockRestore()
+    expect(log.scrollTop).toBe(800)
+  })
+
   it('goes to the end when the person sends, even if they had gone up to read', async () => {
     const { log, goUp } = await openTall()
     act(goUp)

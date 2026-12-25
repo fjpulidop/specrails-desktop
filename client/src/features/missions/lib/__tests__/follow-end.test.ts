@@ -52,6 +52,15 @@ describe('following the end', () => {
     expect(follow.state()).toEqual({ isFollowing: true, isAway: false })
   })
 
+  it('holds the end when the browser moves it, because for a moment there was less', () => {
+    open()
+    move(end() - 28)
+    expect(top).toBe(end())
+    wheel(-1)
+    move(end() - 28)
+    expect(top).toBe(end() - 28)
+  })
+
   it('lets go with the smallest gesture upwards, and goes on where the person is', () => {
     open()
     wheel(-1)

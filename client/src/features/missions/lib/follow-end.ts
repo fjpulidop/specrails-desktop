@@ -94,6 +94,8 @@ export function createFollowEnd(isFollowing = true): FollowEnd {
         own = null
         // The bar, or the keyboard going from one thing to another; the browser too, when what is above changes its height.
         if (now < before && !isNear()) goUp()
+        // Nobody did: for a moment there was less, and the browser made it fit.
+        else if (now < before) return settle()
         else if (now > before && (isGoingDown || (isHeld && !isSelecting()))) goDown()
         set(state.isFollowing)
       })
