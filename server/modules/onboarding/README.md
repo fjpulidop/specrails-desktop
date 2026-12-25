@@ -9,20 +9,20 @@ else reuses the ordinary project and spec machinery.
 
 | Change | Owner |
 | --- | --- |
-| Sample vocabulary, the suggested **provider preset** (cheapest priced model, local engine), folder naming | [domain.ts](domain.ts) (pure) |
+| Sample vocabulary, the **preset** that builds the first Spec (the ready provider's own model, or a local engine), folder naming | [domain.ts](domain.ts) (pure) |
 | Ports: files, git, specs, project registry, record store | [ports.ts](ports.ts) |
 | Create (idempotent, rolled back on failure), current sample, complete an older one, remove | [application.ts](application.ts) |
 | The bundled sample repository (embedded source text, no Tauri resource) and what each of its three Specs points at | [catalog.ts](catalog.ts) |
 | What the three Specs say, one file per locale | [sample-specs/](sample-specs/index.ts) |
 | Disk / `git init` + commit / Specs / settings adapters | [adapters/runtime.ts](adapters/runtime.ts) |
-| Providers as the preset chooser sees them (detection snapshot + rate card) | [adapters/providers.ts](adapters/providers.ts) |
+| Providers as the preset chooser sees them (detection snapshot, the model each one starts with) | [adapters/providers.ts](adapters/providers.ts) |
 | Routes; composition of the project registry port | [adapters/http.ts](adapters/http.ts), [desktop-router-projects.ts](../../desktop-router-projects.ts) |
 
 ## API
 
 - `GET /api/onboarding/sample[?refresh=1]` - catalog, the current sample (or null), the default
   parent folder and `launch`: `{ ready, preset, localPreset }` (a preset is `{ provider, model,
-  local }`) or `{ ready: false, reason: 'no_provider' | 'not_signed_in' }`. `refresh=1`
+  label, local }`) or `{ ready: false, reason: 'no_provider' | 'not_signed_in' }`. `refresh=1`
   re-probes providers.
 - `POST /api/onboarding/sample` `{ sampleId?, locale?, path?, parentDir? }` - 201 created, 200 reused.
 - `DELETE /api/onboarding/sample[?deleteFolder=1]` - unregister; optionally delete the folder.

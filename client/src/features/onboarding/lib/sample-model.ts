@@ -4,9 +4,12 @@
  * that answer and words the cost statement the person sees BEFORE anything runs.
  */
 
+/** The agent that builds the first Spec. */
 export interface SamplePreset {
   provider: string
   model: string
+  /** The model's name as it is shown everywhere else. */
+  label: string
   local: boolean
 }
 
@@ -44,7 +47,7 @@ function preset(value: unknown): SamplePreset | null {
   if (typeof value !== 'object' || value === null) return null
   const v = value as Record<string, unknown>
   if (typeof v.provider !== 'string' || typeof v.model !== 'string') return null
-  return { provider: v.provider, model: v.model, local: v.local === true }
+  return { provider: v.provider, model: v.model, label: typeof v.label === 'string' ? v.label : v.model, local: v.local === true }
 }
 
 /** Tolerant reader: an unreadable answer is "not ready", never a crash. */

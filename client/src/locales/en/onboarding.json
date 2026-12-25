@@ -35,7 +35,7 @@
     "plan": "Uses your plan, no extra charge · {{time}} (estimate)",
     "metered": "≈ {{usd}} · {{time}} (estimate)",
     "unknown": "≈ {{usd}} if billed per use · {{time}} (estimate)",
-    "using": "{{model}} on {{provider}}"
+    "using": "With {{model}}"
   },
   "guide": {
     "label": "Sample project guide",

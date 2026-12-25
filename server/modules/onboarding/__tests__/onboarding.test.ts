@@ -5,7 +5,7 @@ import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  SAMPLE_LOCALES, SampleError, cheapestModel, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
+  SAMPLE_LOCALES, SampleError, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
   type PresetProviderCandidate, type SampleRecord,
 } from '../domain'
 import { completeSample, createSample, currentSample, removeSample, type SampleDeps } from '../application'
@@ -21,37 +21,27 @@ import { changeSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-record
 import { mutateStore, readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 
 const claude = (over: Partial<PresetProviderCandidate> = {}): PresetProviderCandidate => ({
-  id: 'claude', local: false, usable: true, authState: 'authenticated', defaultModel: 'sonnet',
-  models: [{ value: 'sonnet', priceUsdPer1M: 12 }, { value: 'haiku', priceUsdPer1M: 6 }, { value: 'opus', priceUsdPer1M: 24 }, { value: 'fable', priceUsdPer1M: 60 }],
-  ...over,
+  id: 'claude', local: false, usable: true, authState: 'authenticated', model: { value: 'sonnet', label: 'Claude Sonnet 5.6' }, ...over,
 })
 const codex = (over: Partial<PresetProviderCandidate> = {}): PresetProviderCandidate => ({
-  id: 'codex', local: false, usable: true, authState: 'authenticated', defaultModel: 'gpt-6.1-sol',
-  models: [{ value: 'gpt-5.6-sol', priceUsdPer1M: 35 }, { value: 'gpt-5.6-luna', priceUsdPer1M: 7 }],
-  ...over,
+  id: 'codex', local: false, usable: true, authState: 'authenticated', model: { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }, ...over,
 })
 const localEngine = (over: Partial<PresetProviderCandidate> = {}): PresetProviderCandidate => ({
-  id: 'local-lan', local: true, usable: true, authState: 'unknown', defaultModel: 'qwen', models: [{ value: 'qwen3-coder', priceUsdPer1M: null }], ...over,
+  id: 'local-lan', local: true, usable: true, authState: 'unknown', model: { value: 'qwen3-coder', label: 'qwen3-coder' }, ...over,
 })
 
 describe('sample provider preset', () => {
-  it('suggests the cheapest model of a ready provider, and nothing about running a workflow', () => {
-    const verdict = chooseSamplePreset([claude()])
-    expect(verdict).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'haiku', local: false } })
+  it('names the model that a ready provider starts with, as the app writes it', () => {
+    expect(chooseSamplePreset([claude(), codex()])).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'sonnet', label: 'Claude Sonnet 5.6', local: false } })
   })
 
-  it('picks the cheapest ready cloud provider and ignores unusable or signed-out ones', () => {
-    expect(chooseSamplePreset([claude(), codex()])).toMatchObject({ preset: { provider: 'claude', model: 'haiku' } })
-    expect(chooseSamplePreset([claude({ authState: 'unauthenticated' }), codex()])).toMatchObject({ preset: { provider: 'codex', model: 'gpt-5.6-luna' } })
+  it('ignores a provider that cannot work now', () => {
+    expect(chooseSamplePreset([claude({ authState: 'unauthenticated' }), codex()])).toMatchObject({ preset: { provider: 'codex', model: 'gpt-6.2-sol' } })
     expect(chooseSamplePreset([claude({ usable: false }), codex()])).toMatchObject({ preset: { provider: 'codex' } })
   })
 
-  it('falls back to the provider default when no model is priced', () => {
-    expect(cheapestModel(claude({ models: [{ value: 'x', priceUsdPer1M: null }] }))).toBe('sonnet')
-  })
-
   it('offers a configured local engine alongside or instead of the cloud preset', () => {
-    const both = chooseSamplePreset([claude(), localEngine()])
+    const both = chooseSamplePreset([localEngine(), claude()])
     expect(both).toMatchObject({ ready: true, preset: { provider: 'claude' }, localPreset: { provider: 'local-lan', model: 'qwen3-coder', local: true } })
     const only = chooseSamplePreset([localEngine()])
     expect(only).toMatchObject({ ready: true, preset: { provider: 'local-lan', local: true }, localPreset: null })
@@ -362,7 +352,7 @@ describe('HTTP routes', () => {
     expect(res.body.catalog).toEqual([{ id: 'tic-tac-toe', name: 'tic-tac-toe', specCount: 3 }])
     expect(res.body.sample).toBeNull()
     expect(res.body.defaultParentDir).toBe(path.join(home, 'Specrails Samples'))
-    expect(res.body.launch).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'haiku', local: false } })
+    expect(res.body.launch).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'sonnet', label: 'Claude Sonnet 5.6', local: false } })
   })
 
   it('GET falls back to "not ready" when no provider works or detection fails', async () => {

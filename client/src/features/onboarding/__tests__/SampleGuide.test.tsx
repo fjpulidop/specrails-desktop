@@ -145,7 +145,7 @@ describe('SampleGuide: run the first spec', () => {
     expect(screen.getByTestId('sample-cost')).toHaveTextContent(/estimate/i)
     await user.click(screen.getByTestId('run-first-spec'))
     await waitFor(() => expect(launchFirstSpec).toHaveBeenCalledTimes(1))
-    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11)
+    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11, expect.objectContaining({ provider: 'claude', model: 'sonnet' }))
     expect(await screen.findByTestId('sample-launched')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(SAMPLE_GUIDE_KEY) as string)).toMatchObject({ launched: true })
     expect(screen.queryByTestId('run-first-spec')).not.toBeInTheDocument()

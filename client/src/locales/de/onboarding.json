@@ -35,7 +35,7 @@
     "plan": "Nutzt dein Abo, keine Zusatzkosten · {{time}} (Schätzung)",
     "metered": "≈ {{usd}} · {{time}} (Schätzung)",
     "unknown": "≈ {{usd}} bei nutzungsabhängiger Abrechnung · {{time}} (Schätzung)",
-    "using": "{{model}} bei {{provider}}"
+    "using": "Mit {{model}}"
   },
   "guide": {
     "label": "Anleitung zum Beispielprojekt",

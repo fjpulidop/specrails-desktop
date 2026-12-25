@@ -35,7 +35,7 @@
     "plan": "Usa o seu plano, sem custo extra · {{time}} (estimativa)",
     "metered": "≈ {{usd}} · {{time}} (estimativa)",
     "unknown": "≈ {{usd}} se faturado por utilização · {{time}} (estimativa)",
-    "using": "{{model}} em {{provider}}"
+    "using": "Com {{model}}"
   },
   "guide": {
     "label": "Guia do projeto de exemplo",

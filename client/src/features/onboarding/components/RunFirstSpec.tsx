@@ -49,12 +49,12 @@ export function RunFirstSpec({ projectId, specId, launch, launched, onLaunched, 
     return <p className="text-body text-accent-success" role="status" data-testid="sample-launched">{t('run.started', { low: launch.estimate.minutes[0], high: launch.estimate.minutes[1] })}</p>
   }
 
-
+  const { preset } = launch
   async function run() {
     if (specId === null) return
     setState('launching')
     setDetail(null)
-    const outcome = await launchFirstSpec(projectId, specId)
+    const outcome = await launchFirstSpec(projectId, specId, preset)
     if (outcome.ok) { setState('idle'); onLaunched(); return }
     setState(outcome.code === 'over_budget' ? 'over_budget' : 'error')
     setDetail(outcome.detail ?? null)
@@ -62,7 +62,7 @@ export function RunFirstSpec({ projectId, specId, launch, launched, onLaunched, 
 
   return (
     <div className="space-y-2.5" data-testid="sample-run">
-      <SampleCostStatement preset={launch.preset} estimate={launch.estimate} />
+      <SampleCostStatement preset={preset} estimate={launch.estimate} />
       <Button onClick={() => { void run() }} disabled={state === 'launching' || specId === null} className="gap-1.5" data-testid="run-first-spec">
         {state === 'launching' ? <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
         {state === 'launching' ? t('run.launching') : t('run.cta')}

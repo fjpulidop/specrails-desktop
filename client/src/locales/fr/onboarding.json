@@ -35,7 +35,7 @@
     "plan": "Utilise votre abonnement, sans frais supplémentaires · {{time}} (estimation)",
     "metered": "≈ {{usd}} · {{time}} (estimation)",
     "unknown": "≈ {{usd}} si facturé à l'usage · {{time}} (estimation)",
-    "using": "{{model}} sur {{provider}}"
+    "using": "Avec {{model}}"
   },
   "guide": {
     "label": "Guide du projet exemple",
