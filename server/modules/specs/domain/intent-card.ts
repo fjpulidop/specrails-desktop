@@ -600,6 +600,11 @@ export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | '
   const { round, startedAt, unlooked } = readingOf(record, now)
   return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(why ? { why } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
 }
+/** The agent has to write in what the person decided: it is not whole in the Intent yet. */
+export function noteTheirs(record: SpecRecord, now: string): SpecRecord {
+  const next = noteReading(record, 'settling', now)
+  return { ...next, reading: { ...next.reading!, theirs: true } }
+}
 const readingOf = (record: SpecRecord, now: string): Pick<IntentReading, 'round' | 'startedAt' | 'unlooked'> => record.reading ?? { round: 1, startedAt: now }
 /**
  * The reading is over and nobody is settling its marks any more. What only the person can answer becomes a question of

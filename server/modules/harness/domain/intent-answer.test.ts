@@ -9,8 +9,8 @@ const said = (intent: Partial<AnsweredIntent>): string => intentAnswer([{ id: 12
 
 describe('what an agent is answered when it presents an Intent', () => {
   it('is how it stands and the one thing that is next', () => {
-    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
-    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Give your short reply: what you found, without asking them again.')
+    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
+    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. Do not ask them again.')
     expect(said({ next: 'not-looked' })).toContain('open the project, then send found')
     expect(said({ next: 'failed', detail: 'The limit is used up.' })).toContain('It is stored, but it could not be read (The limit is used up.).')
     expect(said({ next: 'incomplete', missing: ['It has no title.'] })).toBe('Spec 12: corrected.\nMissing: It has no title.\nSend what is missing with keep: true.')
@@ -22,7 +22,7 @@ describe('what an agent is answered when it presents an Intent', () => {
   })
   it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
     expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')
-    expect(said({ said: true })).toBe('Spec 12: corrected.\nRead and ready. If what they wrote was their yes too, call agree now with all they wrote, and tell them what you decided since. If not, give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
+    expect(said({ said: true })).toBe('Spec 12: corrected.\nRead and ready. If what they wrote was their yes too, call agree now with all they wrote, and tell them what you decided since. If not, your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
     expect(said({ said: true, missing: ['It has no title.'], next: 'incomplete' })).not.toContain('agree')
     // One thing is next, also when there is something to settle before.
     expect(said({ said: true, next: 'settle', marks: [mark] })).toMatch(/\nA reader who was not here marked this\. Settle all of it in one more call, .* and then call agree with all they wrote\.$/)
@@ -49,6 +49,7 @@ describe('the numbers it is given', () => {
 it('tells in one turn all that waits for it, of every Intent', () => {
   const text = toldApart([{ id: 1, title: 'Export', marks: [mark], hasWritten: false, asked: [] }, { id: 2, title: 'Import', marks: [], hasWritten: true, asked: ['And the date?'] }])
   expect(text).toContain('Spec 1, "Export":\nA reader who was not here marked this. Settle it: it is not for the user.\n- M1 (C2)')
-  expect(text).toContain('Spec 2, "Import":\nThe user wrote on the card, as said above. Write what it changes in the Intent.\nThe user asks, from the card: "And the date?"')
+  expect(text).toContain('Spec 2, "Import":\nWhat the user decided on the card, as said above, is not whole in it yet. Write in all that it changes: ')
+  expect(text).toContain('\nThe user asks, from the card: "And the date?"')
   expect(text).toMatch(/All of it in one specrails_mission\(intent\) call, with keep: true\./)
 })
