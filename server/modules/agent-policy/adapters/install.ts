@@ -18,7 +18,7 @@ import { runProfileFile } from '../domain/run-profile'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
 import {
-  hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, type ClaudeSettings,
+  hasAnyPolicyHook, limitShell, mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, hasShellLimit, type ClaudeSettings,
 } from '../domain/settings'
 
 /** Keep superseded scripts this long: runs started before an update still reference them. */
@@ -131,8 +131,18 @@ export function installPolicyHookIn(dir: string, specrailsHome: string = resolve
   }
 }
 
+/** Whether the person or the project already say how long a command of the shell may take. */
+function saysShellLimit(dir: string): boolean {
+  if (hasShellLimit(process.env)) return true
+  try {
+    const project = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8')) as unknown
+    return isRecord(project) && isRecord(project.env) && hasShellLimit(project.env)
+  } catch { return false }
+}
+
 /**
- * Bring the policy hook a checkout already carries up to the current script.
+ * Bring the policy hook a checkout already carries up to the current script,
+ * and give the agent's shell its limit there.
  * The worktree overlay installs the hook when the checkout is laid out; a
  * Specrails update writes a new script later, and a turn in a checkout laid out
  * before it would run the superseded rules. Only where our hook is already
@@ -146,8 +156,12 @@ export function refreshPolicyHookIn(dir: string, specrailsHome: string = resolve
     if (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) return false
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown
     if (!isRecord(parsed) || !hasAnyPolicyHook(parsed)) return false
-    const command = currentPolicyHookCommand(specrailsHome)
-    updateClaudeLocalSettings(dir, (settings) => (command ? mergePolicyHook(settings, command) : stripPolicyHook(settings)))
+    const command = currentPolicyHookCommand(specrailsHome), limited = saysShellLimit(dir)
+    updateClaudeLocalSettings(dir, (settings) => {
+      if (!command) return stripPolicyHook(settings)
+      const next = mergePolicyHook(settings, command)
+      return limited ? next : limitShell(next)
+    })
     return command !== null
   } catch (error) {
     console.warn(`[agent-policy] policy hook not refreshed in ${dir}: ${(error as Error).message}`)

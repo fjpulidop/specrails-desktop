@@ -1,12 +1,14 @@
 import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
+import { unanswered, type IntentView } from '../../specs/domain/intent-card'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { readStore } from '../../specs/runtime/ticket-store'
-import { chainViews } from '../../harness/runtime/chain-service'
+import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
+import { summaryOf } from '../../harness/runtime/intent-shown'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
-import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../domain'
+import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiting } from '../domain'
 
 /**
  * What the Specs of ONE project ask of the person, read from the harness's own
@@ -14,6 +16,13 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  *
  * - a Spec that stopped: the rule that stopped it and why;
  * - an amendment the agent asked for with the person present, still unanswered;
+ * - an Intent that waits for the person's yes, or for an answer only they can
+ *   give; a plan that is still to be agreed to is one item. Not while it is
+ *   read or the agent of its mission is in a turn, nor once the mission was put
+ *   away: like the mission itself, it asks where its mission is. One from
+ *   before Intents were read by themselves says nothing until it is read;
+ * - a Spec, or a plan, they said yes to building and that could not start:
+ *   until they start it or give it up;
  * - a Spec built with the person present whose last verification and review
  *   leave nothing between it and a delivery: publishing waits for their word.
  *   When the reviews ran out and findings still block, only the person can let
@@ -35,6 +44,8 @@ export interface SpecInboxHandle {
   env: BuildEnv
   /** Whether a conversation is in a turn right now; null when nobody can say. */
   facts: ConversationFactsReader | null
+  /** The mission is archived, deleted or on another computer: nothing is asked here for it. */
+  isAway?(conversationId: string): boolean
 }
 
 const base = (handle: SpecInboxHandle, record: SpecRecord) => ({
@@ -53,9 +64,16 @@ export function waitingOnLimit(handle: Omit<SpecInboxHandle, 'project'>): LimitW
   return { rails: paused.size, chains }
 }
 
-/** What one Spec asks, whoever builds it. */
-function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): InboxItem[] {
+/** What one Spec asks, whoever builds it. `chain`: the one it is a step of. */
+function askedBy(handle: SpecInboxHandle, record: SpecRecord, chain: ChainView | undefined, nowIso: string): InboxItem[] {
   const items: InboxItem[] = []
+  if (record.state === 'saved' && record.notStarted) {
+    const { at, ...start } = record.notStarted
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'start', chain?.id ?? String(record.id)), kind: 'start', detail: oneLine(start.reason, 200), at, version: `start:${at}`, start,
+      ...(chain ? { title: chain.name, action: 'open-chain' as const, subjectId: chain.id, conversationId: chain.conversationId ?? record.conversationId ?? null } : {}),
+    })
+  }
   if (record.state === 'stopped' && record.stop) {
     items.push({
       ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
@@ -82,6 +100,30 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): I
   return items
 }
 
+const isWaiting = (stage: IntentView['stage'] | undefined): stage is InboxIntent['stage'] => stage === 'ready' || stage === 'asks' || stage === 'unread' || stage === 'failed'
+/** The Intents that wait for the person: each plan as one, then the ones that are in none. */
+function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[], chains: readonly ChainView[], nowIso: string): InboxItem[] {
+  const { env, project, facts, isAway } = handle, items: InboxItem[] = [], planned = new Set<number>()
+  const add = (steps: readonly SpecRecord[], view: IntentView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
+    const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
+    if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
+    if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
+    items.push({
+      ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
+      detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}`,
+      intent: { stage: view.stage, asks: steps.flatMap(unanswered).length, ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
+    })
+  }
+  for (const chain of chains) {
+    if (!chain.intent) continue
+    const ids = new Set(chain.members.map(member => member.id)), steps = records.filter(record => ids.has(record.id) && record.state === 'intent')
+    for (const id of ids) planned.add(id)
+    if (steps.length) add(steps, chain.intent, { title: chain.name, action: 'open-chain', subjectId: chain.id, conversationId: chain.conversationId ?? steps[0]!.conversationId ?? null })
+  }
+  for (const record of records) if (record.state === 'intent' && record.reading && !planned.has(record.id)) add([record], summaryOf(env, record).intent, base(handle, record))
+  return items
+}
+
 /** The other computer that has it. Unless it is not in the account any more (`left`), what it asks is answered there. */
 function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { name: string; left: boolean } | null {
   const name = ownership?.elsewhere(item)
@@ -91,13 +133,14 @@ function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { n
 const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
 export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
-  const items: InboxItem[] = [], stopped = new Set<number>()
+  const records = listSpecRecords(handle.env.projectHome), chains = chainViews(handle.env)
+  const items = intentsWaiting(handle, records, chains, nowIso), stopped = new Set<number>()
   /** The Specs of a computer that left that are told by themselves. */
   const told = new Set<number>()
   let cards: Record<string, unknown> | undefined
   const isOnBoard = (id: number): boolean => String(id) in (cards ??= readStore(handle.env.ticketStorePath).tickets)
-  for (const record of listSpecRecords(handle.env.projectHome)) {
-    let asked = askedBy(handle, record, nowIso)
+  for (const record of records) {
+    let asked = askedBy(handle, record, chains.find(chain => chain.members.some(({ id }) => id === record.id)), nowIso)
     if (!asked.length && record.state !== 'building') continue
     const holder = holderOf(handle, { spec: record.id })
     if (holder && !holder.left) continue
@@ -110,7 +153,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
     if (holder) told.add(record.id)
     items.push(...asked)
   }
-  for (const chain of chainViews(handle.env)) {
+  for (const chain of chains) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason, underWay = chain.standing === 'working' || chain.standing === 'checks'
     if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay) continue
     const holder = holderOf(handle, { chain: chain.id })

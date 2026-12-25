@@ -44,7 +44,8 @@ export function byWords(t: SpecT, { actor, via, computer }: Pick<HistoryLine, 'a
 export function versionWords(t: SpecT, version: SpecVersion, field: SpecVersionField, nameOfRepository: (id: string) => string): string {
   const parts = (() => {
     switch (field) {
-      case 'criteria': return version.criteria?.map(({ id, text, kind }) => `${id}. ${text}${kind === 'judgement' ? ` (${t('criteria.kind.judgement')})` : ''}`)
+      case 'criteria': return version.criteria?.map(({ id, text, kind, shown }) => `${id}. ${text}${kind === 'judgement' ? ` (${t('criteria.kind.judgement')})` : ''}${shown ? `\n${t('cloudProfiles:field.shown')}: ${shown}` : ''}`)
+      case 'decisions': return version.decisions?.map(({ text, reason }) => reason ? `${text}\n${reason}` : text)
       case 'openQuestions': return version.openQuestions?.map(({ question, answer, delegated }) => [question, answer ? `→ ${answer}` : delegated ? `→ ${t('intent.delegated')}` : ''].filter(Boolean).join('\n'))
       case 'repositories': return version.repositories?.map(nameOfRepository)
       case 'priority': return version.priority && [t(`tickets:priority.${version.priority as 'high'}`, { defaultValue: version.priority })]

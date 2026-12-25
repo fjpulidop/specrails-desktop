@@ -237,6 +237,21 @@ describe('strip panel', () => {
     act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: 'review-2' })]))
     await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
   })
+
+  it('one that opens by itself leaves the keyboard to whoever is writing, and Esc there closes only it', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    const box = within(screen.getByTestId('agent-composer-dock')).getByRole('textbox')
+    act(() => box.focus())
+    act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: 'review-1' })]))
+    await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+    await act(async () => { await new Promise(requestAnimationFrame) })
+    expect(box).toHaveFocus()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(box).toHaveFocus()
+  })
 })
 
 // ── The primary action the run's panel declares ───────────────────────────────

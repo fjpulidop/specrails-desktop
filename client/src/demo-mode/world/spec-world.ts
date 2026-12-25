@@ -1,18 +1,18 @@
 /**
  * The demo's Specs, kept in memory and changed by the same rules the server applies.
  *
- * The domain of a Spec (`server/modules/specs/domain/spec-record.ts`) is pure: no file, no
- * network. The demo imports it as it is, so accepting a criterion, answering the reader or
- * saving an Intent refuses and words exactly what the app would. What the server does around
- * it (files, models, Git) is played by the scene: a reader that finds what the scene wrote,
- * a build that moves on a timer.
+ * The domain of a Spec (`server/modules/specs/domain/`) is pure: no file, no network. The demo
+ * imports it as it is, so answering a question, agreeing to an Intent or changing a criterion
+ * refuses and words exactly what the app would. What the server does around it (files, models,
+ * Git) is played by the scene: a reader that finds what the scene wrote, a build that moves on
+ * a timer.
  */
+import { changeIntentPart, defineIntent, intentView } from '../../../../server/modules/specs/domain/intent-card'
 import {
-  acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
-  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
+  acceptCriteria, activeCriteria, answerMark, applyReaderPass, deliveryGaps, dismissMark, effectiveRules, mechanicalProblems, openFindings, openMarks, pendingAmendments, readerScope, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
-import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
+import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
 import type { SpecProgress, TotalProgress } from '../../../../server/modules/specs/domain/spec-progress'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
@@ -129,20 +129,17 @@ export function summarize(record: SpecRecord, notAccepted: readonly string[] = [
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}),
     ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
-    ...(record.state === 'intent' ? { missing: mechanicalProblems(record) } : {}),
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), intent: intentView(record, demoHash) } : {}),
   }
 }
 
-/** The person's changes to an Intent and a saved Spec, as the record routes apply them. */
+/** The person's changes to an Intent, as the record routes apply them. */
 export const intentActions = {
-  edit: (id: number, patch: Record<string, unknown>) => specWorld.change(id, (record, now) => proposeIntent(record, patch, 'person', now)),
-  item: (id: number, item: Record<string, unknown>) => specWorld.change(id, (record, now) => changeIntentItem(record, item, 'person', now)),
+  edit: (id: number, patch: Record<string, unknown>) => specWorld.change(id, (record, now) => defineIntent(record, patch, 'person', now)),
+  item: (id: number, item: Record<string, unknown>) => specWorld.change(id, (record, now) => changeIntentPart(record, item, now)),
   accept: (id: number, ids?: string[]) => specWorld.change(id, (record, now) => acceptCriteria(record, ids, now)),
   dismiss: (id: number, mark: string) => specWorld.change(id, (record, now) => dismissMark(record, mark, now)),
   answer: (id: number, mark: string, given: { answer?: unknown; delegated?: unknown }) => specWorld.change(id, (record, now) => answerMark(record, mark, given, now)),
-  /** The fresh reader: in the demo it says what the scene wrote for this content, then nothing more. */
-  check: (id: number, findings: (record: SpecRecord) => ReaderFinding[]) =>
-    specWorld.change(id, (record, now) => unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record),
   /** Auto Check as the server runs it (`auto-check-service.ts`), one reading at a time: false when it has ended. */
   autoCheckStart: (id: number) => specWorld.change(id, (record, now) => beginAutoCheck(record, now)),
   autoCheckStop: (id: number) => specWorld.change(id, (record, now) => record.autoCheck?.state === 'running' ? endAutoCheck(record, { state: 'stopped', reason: 'person' }, now) : record),
@@ -150,17 +147,9 @@ export const intentActions = {
   autoCheckSettle(id: number, findings: (record: SpecRecord) => ReaderFinding[]): boolean {
     if (specWorld.get(id)?.autoCheck?.state !== 'running') return false
     const after = specWorld.change(id, (record, now) => {
-      const read = unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record
-      const last = (read.autoCheck?.pass ?? 0) >= AUTO_CHECK_PASSES
-      const settled = settleMarks(read, now, { rewrite: !last })
-      if (openMarks(settled.record).length) return endAutoCheck(settled.record, { state: 'needs-you', reason: last ? 'passes' : 'marks' }, now)
-      return settled.rewrote ? settled.record : saveAutoChecked(settled.record, now)
+      const settled = settleMarks(unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record, now)
+      return unread(settled) && mayReadAgain(settled) ? settled : finishAutoCheck(settled, demoHash, now)
     })
     return after.autoCheck?.state === 'running'
-  },
-  /** As the server saves: what nobody read yet is read first, and what the reader marks stays written even when saving is refused. */
-  save(id: number, findings: (record: SpecRecord) => ReaderFinding[]): SpecRecord {
-    intentActions.check(id, findings)
-    return specWorld.change(id, (record, now) => saveSpec(record, now))
   },
 }

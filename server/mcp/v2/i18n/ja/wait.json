@@ -12,5 +12,8 @@
   "error.too_many_refs": "一度に待機できる ref は最大 {{max}} 件です。",
   "error.kind": "{{kind}} の ref は待機で追跡できません。対応しているもの: {{kinds}}。",
   "notice": "{{ref}} があなたの対応を必要としています。specrails_wait(until) を呼び出すか、開いてください。",
-  "reason.chain_stopped": "Spec の一つが停止し、後続は待機中です。"
+  "reason.chain_stopped": "Spec の一つが停止し、後続は待機中です。",
+  "reason.intent_asks": "あなたにしか出せない答えを待っています。",
+  "reason.intent_ready": "準備ができ、あなたの同意を待っています。",
+  "reason.intent_failed": "読み取れませんでした。このまま同意するか、もう一度読ませてください。"
 }

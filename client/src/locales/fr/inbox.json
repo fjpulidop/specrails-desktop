@@ -6,7 +6,7 @@
   "loading": "Vérification de vos projets…",
   "empty": {
     "title": "Rien en attente",
-    "description": "Les Specs qui s'arrêtent ou attendent votre accord, les chaînes en attente et les limites atteintes de tous les projets apparaissent ici."
+    "description": "Les Intents et les Specs qui attendent votre accord, les Specs qui s'arrêtent, les chaînes en attente et les limites atteintes de tous les projets apparaissent ici."
   },
   "error": {
     "title": "Impossible de charger la liste À traiter",
@@ -18,6 +18,11 @@
     "capReached": "Travail en pause",
     "stopped": "Spec arrêtée",
     "amendment": "Modification d'un critère demandée",
+    "intentWord": "Un Intent attend votre accord",
+    "planWord": "Un plan attend votre accord",
+    "start": "Démarrage impossible",
+    "intentAsks_one": "Une question vous attend",
+    "intentAsks_other": "{{count}} questions vous attendent",
     "deliveryWord": "Prêt : attend votre accord",
     "deliveryFindings": "Des remarques de revue bloquent encore",
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
@@ -29,6 +34,8 @@
     "retry": "Réessayer",
     "raiseCap": "Relever le plafond",
     "openMission": "Ouvrir la mission",
+    "openIntent": "Ouvrir l'Intent",
+    "openPlan": "Ouvrir le plan",
     "openSpec": "Ouvrir la Spec",
     "openChain": "Ouvrir la chaîne"
   },

@@ -80,6 +80,8 @@ export interface WsAgentMsg {
   messages?: AgentMessage[]
   /** The other computer, or the phone, the person wrote it on. */
   byOrder?: string
+  /** `mcp`: an assistant outside the app worded it. */
+  surface?: 'mcp' | null
   /** The turn it is of. */
   turnId?: string
   origin?: 'user' | 'subagent' | 'system'

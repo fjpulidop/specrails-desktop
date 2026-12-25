@@ -15,11 +15,12 @@ import { CommandsInLaunch, useCommandsElsewhere } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 import { useWhere, WhereToBuild } from './WhereToBuild'
+import type { AgreeResult } from '../../hooks/useAgreement'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
-export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conversationId, purpose = 'launch', holder, onStarted }: {
+export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conversationId, purpose = 'launch', holder, place, onAgree, onStarted }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
@@ -30,6 +31,10 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
   purpose?: 'launch' | 'relaunch' | 'rules'
   /** The other computer that has it: it is built again there or on another one, with the rules it has. Here it is taken over first. */
   holder?: { id: string; name: string }
+  /** No rail is free: how many work, of how many. */
+  place?: { running: number; most: number }
+  /** It is still an Intent: launching it agrees to it. `stopped`: nothing was done and its card says why. `failed`: nor was it, and the person was told. */
+  onAgree?: (then: 'alone' | 'save') => Promise<AgreeResult>
   onStarted?: (conversationId: string) => void
 }) {
   const { t } = useTranslation('specPanel')
@@ -61,7 +66,11 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
       else await applyRules(projectId, record.id, standing.rules, rules, project ?? standing.rules, project ? changed : new Set())
       if (purpose === 'rules') { onOpenChange(false); return }
       if (commands?.length) await specApi.acceptCommands(projectId, { spec: record.id }, commands.map((command) => command.hash))
+      // Another computer is asked for a Spec, never for an Intent.
+      const agreed = onAgree ? await onAgree(isElsewhere ? 'save' : 'alone') : 'done'
+      if (agreed !== 'done') { if (agreed === 'stopped') onOpenChange(false); return }
       if (isElsewhere) { if (await where.launch()) onOpenChange(false); return }
+      if (onAgree) { onOpenChange(false); return }
       const conversation = await startInConversation(projectId, record, 'alone', conversationId)
       onOpenChange(false)
       onStarted?.(conversation)
@@ -78,6 +87,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
         <DialogBody className="py-1">
           <WhereToBuild where={where} here={!holder} holder={holder ?? (record.state === 'saved' ? undefined : 'here')} />
           <CommandsInLaunch commands={commands} />
+          {place && <p className="pb-2 text-body text-foreground" data-testid="spec-launch-place">{t('card.noPlace', place)}</p>}
           {!holder && <>
           <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} />
           <details className="border-t border-border/50" data-testid="spec-launch-more">

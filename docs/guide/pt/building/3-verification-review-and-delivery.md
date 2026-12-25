@@ -49,6 +49,7 @@ Entregar faz commit só do trabalho (nenhum dos ficheiros próprios do Specrails
 
 - Um repositório sem remoto é entregue no seu ramo local, e a Spec diz qual.
 - Entregar de novo depois de mais trabalho acrescenta commits ao mesmo pull request. O histórico nunca é reescrito.
+- Quando o tiver visto e quiser outra coisa, diga-o na conversa. Entra primeiro na Spec, como um critério com as suas palavras, e depois é construído, comprovado e entregue no mesmo pull request.
 - Se se trabalhar depois de uma entrega em direto, a Spec mostra **Entregar de novo**. Cada entrega abre mais uma ronda de revisão que olha para o que foi corrigido, para que uma constatação resolvida se feche em vez de sair em aberto.
 - Depois de uma entrega construída sozinha, o rail vigia as verificações do pull request e corrige-as, ou um conflito com o ramo base, dentro do mesmo limite. Quando as verificações passam, o rail termina.
 

@@ -2,16 +2,18 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { acceptCriteria, amend, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecModelCall } from '../../specs/runtime/spec-records'
+import { getAdapter } from '../../../providers'
 import type { ProjectionOp, ProjectionSink, PumpListener } from '../../agent-sessions'
 import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
-import { writeSpecWorkspace } from './spec-workspace'
+import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { storeVerification, writeSpecWorkspace } from './spec-workspace'
+import type { VerificationResult } from '../domain/verification'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -27,7 +29,7 @@ let used: Set<string>
 function host(): AgentSessionHost {
   let listener: PumpListener | undefined, sink: ProjectionSink | undefined
   return {
-    acquire: vi.fn(async () => ({ initialize: { drivers: [{ id: 'claude', displayName: 'Claude', capabilities: { toolFiltering: true } }, { id: 'codex', displayName: 'Codex', capabilities: { toolFiltering: false } }] as never },
+    acquire: vi.fn(async () => ({ initialize: { drivers: [{ id: 'claude', displayName: 'Claude', capabilities: { toolFiltering: true } }, { id: 'codex', displayName: 'Codex', capabilities: { toolFiltering: false } }, { id: 'kimi', displayName: 'Kimi', capabilities: { toolFiltering: false } }] as never },
       onEvent: () => () => {}, onLagged: () => () => {}, onClose: () => () => {}, close: async () => {},
       request: async (method: string, params: Record<string, unknown> = {}) => {
         if (method === 'session.open') {
@@ -70,7 +72,7 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('reviewing a Spec’s work', () => {
-  it('hands the work to a read-only agent of its own, with the Spec and the diff as a file, and writes its findings into the Spec', async () => {
+  it('hands the work to a read-only agent of its own, with the Spec and the diff in its first message, and writes its findings into the Spec', async () => {
     const id = building()
     write('src/export.ts', 'export const exportCsv = () => 1\n'); write('src/list.test.ts', '// weakened\n')
     answers = ['{"summary":"The proof does not show the criterion.","findings":[{"blocking":true,"about":"proof","ref":"C1","text":"The test never clicks the button.","file":"src/list.test.ts","line":1},{"blocking":false,"about":"defect","text":"A typo in a comment."}]}']
@@ -84,10 +86,42 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.prompt).toContain('Changed files:\n- src/export.ts (added)\n- src/list.test.ts')
     expect(sent.prompt).toContain('Tests that existed before and were modified or removed:\n- src/list.test.ts')
     const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '1', 'app.diff')
-    expect(sent.prompt).toContain(`The whole diff is in the file ${diffFile}: read it.`)
+    expect(sent.prompt).toContain(`The whole diff is below, and in the file ${diffFile}.`)
+    expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*\+export const exportCsv = \(\) => 1[\s\S]*<\/diff>/)
     expect(fs.readFileSync(diffFile, 'utf8')).toContain('+export const exportCsv = () => 1')
     // The review left nothing in the checkout.
     expect(git('status', '--porcelain').trim().split('\n').map(line => line.trim()).sort()).toEqual(['?? src/export.ts', 'M src/list.test.ts'])
+  })
+
+  it('puts in the message the whole of each function that changed while that is short, only the change when it is not, and the file when the change itself is long', async () => {
+    const body = (last: string): string => `export function total(rows: number[]): number {\n${Array.from({ length: 30 }, (_, line) => `  // step ${line}\n`).join('')}  return ${last}\n}\n`
+    write('src/total.ts', body('0')); git('add', '-A'); git('commit', '-q', '-m', 'total')
+    const id = building()
+    write('src/total.ts', body('rows.length'))
+    const read = async (diff?: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps(diff ? { diff } : {}), { full: true }); return prompts.at(-1)!.prompt }
+    // The first line of the function is thirty lines above the one that changed.
+    expect(await read()).toContain('  // step 0')
+    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
+    expect(await read(sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
+    expect(await read(sized(1_000, 90_000))).toContain('<diff repository="app">\nPLAIN')
+    expect(await read(sized(100_000, 100_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read(sized(130_000, 0))
+    expect(long).not.toContain('<diff')
+    expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
+  })
+
+  it('puts in the message only what the reviewer’s program can be given in one', async () => {
+    const id = building(), { capabilities } = getAdapter('kimi'), before = capabilities.messageBytes
+    capabilities.messageBytes = 24_000
+    onTestFinished(() => { capabilities.messageBytes = before })
+    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
+    const read = async (driver: string, diff: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps({ diff, reviewer: { driver, model: 'some' } }), { full: true }); return prompts.at(-1)!.system + prompts.at(-1)!.prompt }
+    expect(await read('kimi', sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
+    expect(await read('kimi', sized(1_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read('kimi', sized(30_000, 30_000))
+    expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
+    expect(Buffer.byteLength(long)).toBeLessThan(24_000)
+    expect(await read('claude', sized(30_000, 30_000))).toContain('<diff repository="app">\nWHOLE')
   })
 
   it('then only checks: it settles what it found, and a new finding counts only on what changed since', async () => {
@@ -112,6 +146,23 @@ describe('reviewing a Spec’s work', () => {
     await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'invalid-state' })
     // Only the person can open the door to another full review.
     expect((await reviewSpec(env, id, deps(), { full: true })).round).toMatchObject({ round: 4, kind: 'full' })
+  })
+
+  it('judges in its checks what is asked for since, though no file that shows it changed', async () => {
+    const id = building(), since = (): string[] => criteriaSinceReview(env, id, loadSpec(env, id).record)
+    write('src/export.ts', 'one\n')
+    await reviewSpec(env, id, deps())
+    expect(since()).toEqual([])
+    changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
+    expect(since()).toEqual(['C1'])
+    // The content it read is the same, and it counts for nothing here: it is read again.
+    const beside = reviewBeside(env, id, deps(), loadSpec(env, id).record, [])
+    expect(beside).toBeDefined(); beside!.drop()
+    answers = ['{"summary":"s","findings":[{"blocking":true,"about":"criterion","ref":"C1","text":"It is below the list."},{"blocking":true,"about":"defect","text":"I also dislike the list.","file":"src/list.ts"}]}']
+    const second = await reviewSpec(env, id, deps())
+    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review: nobody has judged them as they are now:\n- C1')
+    expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
+    expect(since()).toEqual([])
   })
 
   it('after the branch took its base in, reviews only the Spec’s own work, as the pull request reads it', async () => {
@@ -181,5 +232,88 @@ describe('reviewing a Spec’s work', () => {
     const id = building()
     fs.rmSync(path.join(env.projectHome, 'specs', String(id), 'workspace.json'))
     await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'not-building' })
+  })
+})
+
+describe('a review that is read while the same content is verified', () => {
+  const spotless = (over: Partial<VerificationResult> = {}): VerificationResult => ({ apiVersion: 1, status: 'passed', deliverable: true, reused: false, scoped: false, candidateHash: 'verified', planHash: 'p', receiptId: 'r', completedAt: '2026-12-18T10:00:00.000Z', checks: [],
+    counts: { passed: 1, new: 0, preexisting: 0, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: 0, ...over })
+  const ran = (result: VerificationResult['checks'][number]['class']): VerificationResult => spotless({ status: result === 'new' ? 'failed' : 'passed', deliverable: result !== 'new', checks: [{ key: 'suite', kind: 'check', repositoryId: 'app', command: 'npm', args: ['test'], cwd: '.', class: result, exitCode: result === 'passed' ? 0 : 1, durationMs: 1, output: '' }] })
+  const beside = (id: number, over: Partial<ReviewDeps> = {}, signal?: AbortSignal): ReturnType<typeof reviewBeside> => reviewBeside(env, id, deps(over), loadSpec(env, id).record, [{ key: 'C1', repositoryId: 'app', command: 'npm', args: ['test'] }], signal)
+  const reviews = (id: number): number => loadSpec(env, id).record.reviews.length
+  /** Until the reviewer has been given the work. */
+  const reading = (): Promise<void> => vi.waitFor(() => { expect(prompts.at(-1)?.prompt).toBeTruthy() })
+
+  it('counts, on the content that passed, once everything passes with nothing to tell the reviewer', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = ['{"summary":"s","findings":[{"blocking":false,"about":"defect","text":"A typo."}]}']
+    const review = beside(id)!
+    await reading()
+    // Nothing is written while it is not known whether it counts.
+    expect(reviews(id)).toBe(0)
+    expect(prompts[0]!.prompt).toContain('- C1: npm test')
+    expect(prompts[0]!.prompt).toContain('Your review counts only if every one of them passes')
+    expect((await review.settle(spotless()))!.round).toMatchObject({ round: 1, approved: true, candidateHash: 'verified' })
+    expect(loadSpec(env, id).record.findings).toMatchObject([{ id: 'R1', blocking: false }])
+  })
+
+  it.each([
+    ['something fails', ran('new')],
+    ['something was already failing, which the reviewer has to be told', ran('preexisting')],
+    ['a test passes only sometimes', ran('flaky')],
+  ])('is thrown away when %s, and uses up none of the reviews', async (_what, verification) => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    const review = beside(id)!
+    await reading()
+    expect(await review.settle(verification)).toBeUndefined()
+    expect(reviews(id)).toBe(0)
+    // The one that follows is a full one, with the results in front.
+    answers = []
+    expect((await reviewSpec(env, id, deps())).round).toMatchObject({ round: 1, kind: 'full' })
+  })
+
+  it('is thrown away when the content moved while it was being read', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    const review = beside(id)!
+    await reading()
+    write('src/export.ts', 'two\n')
+    expect(await review.settle(spotless())).toBeUndefined()
+    expect(reviews(id)).toBe(0)
+  })
+
+  it('does not start when it would not count: the last run was not clean, the unchanged code fails, the same content was read, or no review is left', async () => {
+    const id = building(), started = (): boolean => { const review = beside(id); review?.drop(); return review !== undefined }
+    write('src/export.ts', 'one\n')
+    storeVerification(env.projectHome, id, { state: {}, last: ran('new') })
+    expect(started()).toBe(false)
+    storeVerification(env.projectHome, id, { state: {}, last: ran('passed'), baseline: { status: 'red' } })
+    expect(started()).toBe(false)
+    storeVerification(env.projectHome, id, { state: {}, baseline: { status: 'green' } })
+    expect(started()).toBe(true)
+    for (const content of ['one', 'two', 'three']) {
+      write('src/export.ts', `${content}\n`); answers = []
+      await reviewSpec(env, id, deps())
+      expect(started(), content).toBe(false)
+    }
+    write('src/export.ts', 'four\n')
+    expect(started()).toBe(false)
+  })
+
+  it('is cut with what it was read for, says what it had spent, and leaves nobody waiting', async () => {
+    const calls: SpecModelCall[] = [], id = building(), cut = new AbortController()
+    env = { ...env, noteModelCall: call => { calls.push(call) } }
+    write('src/export.ts', 'one\n')
+    // A reviewer that does not end its turn until it is interrupted.
+    const silent = host(), acquire = silent.acquire
+    silent.acquire = async scope => { const client = await acquire(scope); return { ...client, request: async (method: string, params?: Record<string, unknown>) => method === 'session.send' ? {} as never : client.request(method === 'session.interrupt' ? 'session.send' : method, method === 'session.interrupt' ? { input: { text: '' } } : params) } }
+    const review = beside(id, { host: silent }, cut.signal)!
+    await vi.waitFor(() => { expect(prompts).toHaveLength(1) })
+    cut.abort(new Error('taken over'))
+    await expect(review.settle(spotless())).rejects.toThrow('taken over')
+    expect(reviews(id)).toBe(0)
+    expect(calls.map(call => call.ok)).toEqual([false])
   })
 })

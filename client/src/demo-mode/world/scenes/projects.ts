@@ -3,7 +3,8 @@
  * needs and proposes the workspace. Approved, the project appears with one repository that was
  * already on the computer, one cloned and one new, and the mission goes on to its Intent.
  */
-import { applyReaderPass, newIntent, proposeIntent, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
+import { defineIntent } from '../../../../../server/modules/specs/domain/intent-card'
+import { newIntent, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
 import type { DesktopProject } from '../../../hooks/useDesktop'
 import type { AgentMessage } from '../../../features/missions/lib/agent-api'
 import { newMission } from '../mission-world'
@@ -11,7 +12,7 @@ import { DEMO_PROJECT } from '../project'
 import { projectWorld } from '../project-world'
 import type { BuildScript, Scene, SceneTurn } from '../scene'
 import { cardOf, savedSpec } from '../spec-seeds'
-import { demoHash, specWorld } from '../spec-world'
+import { specWorld } from '../spec-world'
 import { cardIntent, type Card } from './cards-text'
 import { projectsSceneText, type ProjectsSceneText } from './projects-text'
 
@@ -65,9 +66,12 @@ export function projectsScene(language: string, now = Date.now()): Scene {
   async function intentFor({ conversation, stage, define }: SceneTurn): Promise<void> {
     await stage.tool({ tool: 'Read', input: 'orders-api/src/orders/position.ts' })
     await stage.tool({ tool: 'Grep', input: 'orderStatus', output: 'shop-web/src/pages/Order.tsx\nshop-web/src/lib/orders.ts' })
-    const at = new Date().toISOString(), { repositories } = projectWorld.repositories(conversation.pinned_project_id!), { criteria, ...intent } = text.intent
-    const record = proposeIntent(setRepositories(newIntent(SPEC, at, { conversationId: conversation.id }), repositories.map(item => item.id), at), { ...intent, criteria: criteria.map(criterion => ({ text: criterion })) }, 'agent', at)
-    define(applyReaderPass(record, [], demoHash, at))
+    const at = new Date().toISOString(), { repositories } = projectWorld.repositories(conversation.pinned_project_id!), { criteria, shown, ...intent } = text.intent
+    const place = (name: string, path: string) => ({ repositoryId: repositories.find(item => item.name === name)?.id, path, why: '' })
+    await define(defineIntent(setRepositories(newIntent(SPEC, at, { conversationId: conversation.id }), repositories.map(item => item.id), at), {
+      ...intent, criteria: criteria.map((criterion, index) => ({ text: criterion, shown: shown[index]! })),
+      found: { places: [place('orders-api', 'src/orders/position.ts'), place('shop-web', 'src/pages/Order.tsx')] },
+    }, 'agent', at))
     await stage.say(text.ready)
   }
   return {

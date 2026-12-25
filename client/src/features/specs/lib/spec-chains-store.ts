@@ -37,15 +37,25 @@ export const specChainsStore = {
     if (target.loaded) return Promise.resolve()
     return target.loading ?? specChainsStore.reload(projectId)
   },
-  /** Reads them again. Asked while a read is running, it runs once more when that one ends: many Specs changing at once cost two reads, not one each. */
+  /**
+   * Reads them again. Asked while a read is running, it runs once more when that one ends: many Specs changing at once
+   * cost two reads, not one each. Whoever asked waits for the last one.
+   */
   reload(projectId: string): Promise<void> {
     const target = entry(projectId)
     if (target.loading) { target.again = true; return target.loading }
-    // An answer that is not a list (a server from before chains) reads as no chains.
-    const run: Promise<void> = specApi.chains(projectId).then((chains) => { target.loaded = true; publish(target, Array.isArray(chains) ? chains : EMPTY) }, () => undefined).finally(() => {
-      target.loading = null
-      if (target.again) { target.again = false; void specChainsStore.reload(projectId) }
-    })
+    const run = (async () => {
+      for (;;) {
+        target.again = false
+        try {
+          const chains = await specApi.chains(projectId)
+          target.loaded = true
+          // An answer that is not a list (a server from before chains) reads as no chains.
+          publish(target, Array.isArray(chains) ? chains : EMPTY)
+        } catch { /* What was read before stays, and the next call reads it. */ }
+        if (!target.again) { target.loading = null; return }
+      }
+    })()
     target.loading = run
     return run
   },

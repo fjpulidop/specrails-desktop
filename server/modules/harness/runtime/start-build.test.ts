@@ -9,8 +9,8 @@ import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './running-jobs'
-import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
+import { cancelJobs, DEFAULT_WAIT_MS, endHeard, runningJob, specJobs, startOrJoin } from './running-jobs'
+import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace, writeTakenBack } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -109,6 +109,34 @@ describe('starting to build a Spec', () => {
     expect(readSpecWorkspace(env.projectHome, id)?.released).toBeDefined()
   })
 
+  it('mounts again only the folder that somebody deleted', async () => {
+    const id = savedSpec(['app', 'api']), d = deps({ isThere: at => !at.endsWith(path.join('wt', 'api')), remount: vi.fn(async input => ({ ...prepared(input.repositoryId, input.branch), worktreePath: path.join(root, 'again', input.repositoryId) })) })
+    const first = await startBuild(PERSON, env, id, 'live', d, 'conv-1'), again = await startBuild(PERSON, env, id, 'live', d)
+    expect((d.remount as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].repositoryId)).toEqual(['api'])
+    expect(again.workspace).toEqual({ ...first.workspace, repositories: [first.workspace.repositories[0], { ...first.workspace.repositories[1], path: path.join(root, 'again', 'api') }] })
+  })
+
+  it('starts from nothing when neither the folder nor its branch are there, unless something had been done', async () => {
+    const id = savedSpec(), d = deps({ isThere: () => false, remount: vi.fn(async () => { throw new Error('The branch spec/1-export is no longer in app.') }) })
+    await startBuild(PERSON, env, id, 'live', d, 'conv-1')
+    expect(await startBuild(PERSON, env, id, 'live', d)).toMatchObject({ created: true, change: { record: { state: 'building' } } })
+    expect(d.prepare).toHaveBeenCalledTimes(2)
+    changeSpec(PERSON, env, id, record => ({ ...record, proofs: [{ criterionId: 'C1', kind: 'note', note: 'Open it.', registeredAt: record.createdAt }] }))
+    await expect(startBuild(PERSON, env, id, 'live', d)).rejects.toThrow('no longer in app')
+    expect(d.prepare).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not go on in the checkouts of a start that was taken back, and says from when its own is', async () => {
+    const id = savedSpec(), d = deps(), { workspace } = await startBuild(PERSON, env, id, 'live', d, 'conv-1')
+    // Specrails closed after it was written down that they go, and before anything else of it was.
+    changeSpec(PERSON, env, id, record => ({ ...record, state: 'saved' }))
+    writeTakenBack(env.projectHome, workspace.repositories.map(checkout => ({ ...checkout, spec: id, since: workspace.createdAt })))
+    env.now = () => '2030-01-01T10:00:00.000Z'
+    ;(d.prepare as ReturnType<typeof vi.fn>).mockImplementation(async () => { env.now = () => '2030-01-01T10:00:09.000Z'; return prepared('app', 'spec/1-export-2') })
+    // Asked for at ten: cutting it took nine seconds.
+    expect(await startBuild(PERSON, env, id, 'live', d)).toMatchObject({ created: true, workspace: { createdAt: '2030-01-01T10:00:00.000Z', repositories: [{ branch: 'spec/1-export-2' }] } })
+  })
+
   it('undoes the checkouts it made when a later one fails, and starts nothing', async () => {
     const id = savedSpec(['app', 'api'])
     const d = deps({ prepare: vi.fn(async input => { if (input.repositoryId === 'api') throw new Error('no commits'); return prepared(input.repositoryId) }) })
@@ -156,18 +184,32 @@ describe('starting to build a Spec', () => {
   it('keeps a baseline only when the content did not move while it was measured', async () => {
     const id = savedSpec()
     await startBuild(PERSON, env, id, 'alone', deps())
-    await measureBaselineInBackground(env, id)
+    await measureBaselineInBackground('p1', env, id)
     expect(readStoredVerification(env.projectHome, id).baseline).toEqual({ status: 'green' })
     const other = savedSpec()
     await startBuild(PERSON, env, other, 'alone', deps())
     env.verification.identify = vi.fn(async () => 'hash-moved')
-    await measureBaselineInBackground(env, other)
+    await measureBaselineInBackground('p1', env, other)
     expect(readStoredVerification(env.projectHome, other).baseline).toBeUndefined()
     // A baseline that cannot be measured costs only the comparison.
     env.verification.baseline = vi.fn(async () => { throw new Error('core is down') })
     const seen: unknown[] = []
-    await measureBaselineInBackground(env, other, error => seen.push(error))
+    await measureBaselineInBackground('p1', env, other, error => seen.push(error))
     expect(seen).toHaveLength(1)
+  })
+
+  it('stops measuring the baseline of a Spec whose build is cut, like any other work of it', async () => {
+    const id = savedSpec()
+    await startBuild(PERSON, env, id, 'alone', deps())
+    let cut: AbortSignal | undefined
+    env.verification.baseline = vi.fn((_input, options) => new Promise<never>((_resolve, reject) => { cut = options?.signal; cut?.addEventListener('abort', () => reject(new Error('cut'))) }))
+    const measured = measureBaselineInBackground('p1', env, id)
+    await vi.waitFor(() => expect(cut).toBeDefined())
+    expect(runningJob(`${specJobs('p1', id)}baseline`)).toBeDefined()
+    cancelJobs(specJobs('p1', id), new Error('stopped'))
+    await measured
+    expect(cut!.aborted).toBe(true)
+    expect(readStoredVerification(env.projectHome, id).baseline).toBeUndefined()
   })
 })
 
@@ -198,6 +240,32 @@ describe('work that takes longer than a call', () => {
     expect(work).toHaveBeenCalledTimes(1)
     expect(runningJob('k1')).toBeUndefined()
     expect(DEFAULT_WAIT_MS).toBeLessThan(60_000)
+  })
+
+  it('gives its end to whoever was told that it goes on and calls when it is over, once, and not to a call that brings something else', async () => {
+    let finish: (value: string) => void = () => {}
+    const work = vi.fn(() => new Promise<string>(resolve => { finish = resolve })), told = (asked: string, waitMs = 5): ReturnType<typeof startOrJoin<string>> => startOrJoin('k3', work, waitMs, asked)
+    const endedBetween = async (value: string, asked = 'proofs'): Promise<void> => { expect(await told(asked)).toMatchObject({ running: true }); finish(value); await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined()) }
+    await endedBetween('one')
+    expect([await told(''), work.mock.calls.length]).toEqual([{ running: false, value: 'one' }, 1])
+    // It was given once: from here on the same call asks for new work.
+    await endedBetween('two')
+    expect([await told('proofs'), work.mock.calls.length]).toEqual([{ running: false, value: 'two' }, 2])
+    await endedBetween('three')
+    expect([await told('other proofs'), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 4])
+    finish('four')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    // Whoever heard it in another way, or followed it without waiting, is owed nothing.
+    endHeard('k3')
+    expect([await told('', 0), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 5])
+    finish('five')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    expect([await told(''), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 6])
+    cancelJobs('k3', new Error('stopped'))
+    finish('six')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    expect([await told(''), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 7])
+    finish('seven')
   })
 
   it('hands a failure to whoever is waiting and forgets the work', async () => {

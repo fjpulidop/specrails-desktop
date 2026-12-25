@@ -2,11 +2,12 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { proposeIntent, type SpecRecord } from '../../specs/domain/spec-record'
-import { changeSpec, loadSpec, summarizeSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { applyReaderPass, proposeIntent, type SpecRecord } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec, specHash, summarizeSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
-import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
+import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
 import { presentIntent, type ReaderDeps } from './intent-service'
+import { shownIntent, whenRead } from './intent-shown'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -26,7 +27,7 @@ const deps = (): ReaderDeps => ({ projectId: 'p1', project: { slug: 'proj', path
 }) })
 const run = () => startAutoCheck(PERSON, env, id, deps(), (change: SpecChange) => { steps.push(change.record) })
 const now = (): SpecRecord => loadSpec(env, id).record
-const vague = (n: number) => [{ about: 'criterion', criterion: 'C1', text: 'Vague.', suggestion: `Wording ${n}.` }]
+const vague = (wording: string) => [{ about: 'criterion', criterion: 'C1', text: 'Vague.', suggestion: wording }]
 const untilAborted = (request: PureModelRequest) => new Promise<object[]>((_, reject) => { request.signal!.addEventListener('abort', () => reject(new Error('aborted'))) })
 
 beforeEach(() => {
@@ -34,33 +35,38 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') }
   steps = []; asked = []; answers = []
-  id = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }], openQuestions: [{ question: 'Comma?' }] }, 'agent').record.id
+  id = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { title: 'Export', problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }] }, 'agent').record.id
 })
 afterEach(async () => { await stopAutoCheck(env, id, 'person'); fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('Auto Check', () => {
-  it('reads, settles and reads again what is new until nothing is marked, and saves', async () => {
-    answers = [[...vague(1), { about: 'question', text: 'Which columns?' }], []]
+  it('reads, settles, reads once more what that changed, and saves', async () => {
+    answers = [[...vague('One.'), { about: 'question', text: 'Which columns?', who: 'project' }], []]
     const started = run()
     expect(started.record.autoCheck).toMatchObject({ state: 'running', pass: 0 })
     await started.done
     expect(asked).toHaveLength(2)
-    expect(now()).toMatchObject({ state: 'saved', criteria: [{ id: 'C1', text: 'Wording 1.', accepted: true }], openQuestions: [{ question: 'Comma?', delegated: true }, { question: 'Which columns?', delegated: true }], autoCheck: { state: 'saved', pass: 2 } })
+    expect(now()).toMatchObject({ state: 'saved', criteria: [{ id: 'C1', text: 'One.', accepted: true }], openQuestions: [{ question: 'Which columns?', delegated: true }], autoCheck: { state: 'saved', pass: 2 } })
     // Every reading is told as it starts, so the count is on screen while it lasts.
     expect(steps.map(step => step.autoCheck!.pass)).toEqual([0, 1, 1, 2, 2, 2])
   })
-  it('does not read again when all the reader left were questions', async () => {
-    answers = [[{ about: 'question', text: 'Which columns?' }]]
+  it('does not read again when nothing was reworded', async () => {
+    answers = [[{ about: 'question', text: 'Which columns?', who: 'builder' }]]
     await run().done
     expect(asked).toHaveLength(1)
     expect(now()).toMatchObject({ state: 'saved', autoCheck: { pass: 1 } })
   })
-  it('stops after four readings with the last suggestions left for the person', async () => {
-    answers = [vague(1), vague(2), vague(3), vague(4), vague(5)]
+  it('reads twice at most, and takes what the last reading suggests', async () => {
+    answers = [vague('One.'), vague('Another.'), vague('Yet another.')]
     await run().done
-    expect(asked).toHaveLength(4)
-    expect(now()).toMatchObject({ state: 'intent', criteria: [{ text: 'Wording 3.' }], autoCheck: { state: 'needs-you', reason: 'passes', pass: 4 } })
-    expect(summarizeSpec(now()).autoCheck).toEqual({ state: 'needs-you', pass: 4, maxPasses: 4, reason: 'passes' })
+    expect(asked).toHaveLength(2)
+    expect(now()).toMatchObject({ state: 'saved', criteria: [{ text: 'Another.' }], autoCheck: { state: 'saved', pass: 2, maxPasses: 2 } })
+  })
+  it('stops at what only the person can answer, asked of them on the card', async () => {
+    answers = [[{ about: 'question', text: 'Who may see it?', who: 'person' }]]
+    await run().done
+    expect(now()).toMatchObject({ state: 'intent', openQuestions: [{ question: 'Who may see it?' }], autoCheck: { state: 'needs-you', reason: 'marks', pass: 1 } })
+    expect(summarizeSpec(now()).autoCheck).toEqual({ state: 'needs-you', pass: 1, maxPasses: 2, reason: 'marks' })
     // Once the person goes on by themselves, how it ended is not news any more.
     await new Promise(resolve => setTimeout(resolve, 5))
     changeSpec(PERSON, env, id, (record, at) => proposeIntent(record, { title: 'Export it' }, 'person', at))
@@ -71,25 +77,31 @@ describe('Auto Check', () => {
     await run().done
     expect(now()).toMatchObject({ state: 'intent', autoCheck: { state: 'needs-you', reason: 'marks' } })
   })
+  it('settles what was already marked without another reading, when nothing changed since', async () => {
+    changeSpec(PERSON, env, id, (record, at) => applyReaderPass(record, [{ about: 'question', text: 'Which columns?', who: 'builder' }], specHash, at))
+    await run().done
+    expect(asked).toHaveLength(0)
+    expect(now()).toMatchObject({ state: 'saved', openQuestions: [{ question: 'Which columns?', delegated: true }] })
+  })
   it('stops when the person says so, and keeps what it settled; meanwhile nobody else reads or saves', async () => {
     answers = [untilAborted]
     run()
     expect(run().record.autoCheck).toMatchObject({ state: 'running' })
-    expect(asked).toHaveLength(1)
+    await vi.waitFor(() => { expect(asked).toHaveLength(1) })
     expect(() => refuseDuringAutoCheck(env, id)).toThrow(expect.objectContaining({ code: 'auto-checking' }))
     await stopAutoCheck(env, id, 'person')
     expect(now()).toMatchObject({ state: 'intent', criteria: [{ accepted: true }], autoCheck: { state: 'stopped', reason: 'person', pass: 1 } })
     expect(() => refuseDuringAutoCheck(env, id)).not.toThrow()
   })
   it('gives way to an edit made while it was being read', async () => {
-    answers = [async () => { await new Promise(resolve => setTimeout(resolve, 5)); changeSpec(PERSON, env, id, (record, at) => proposeIntent(record, { title: 'Mine' }, 'person', at)); return vague(1) }]
+    answers = [async () => { await new Promise(resolve => setTimeout(resolve, 5)); changeSpec(PERSON, env, id, (record, at) => proposeIntent(record, { title: 'Mine' }, 'person', at)); return vague('One.') }]
     await run().done
     expect(now()).toMatchObject({ state: 'intent', title: 'Mine', criteria: [{ text: 'There is a button.' }], autoCheck: { state: 'stopped', reason: 'edited' } })
   })
   it('writes nothing on the Spec of another computer that took its number meanwhile', async () => {
     answers = [untilAborted]
     const { done } = run()
-    const theirs: SpecRecord = { ...now(), title: 'Theirs', createdAt: '2026-12-01T00:00:00.000Z', autoCheck: { state: 'needs-you', reason: 'marks', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }
+    const theirs: SpecRecord = { ...now(), title: 'Theirs', createdAt: '2026-12-01T00:00:00.000Z', autoCheck: { state: 'needs-you', reason: 'marks', pass: 2, maxPasses: 2, startedAt: '', changes: [] } }
     // As the number is given away: it is told to stop, and the other one is written before it has done so.
     const stopped = stopAutoCheck(env, id, 'edited')
     writeSpecRecord(env.projectHome, { ...now(), id: 9 })
@@ -104,7 +116,14 @@ describe('Auto Check', () => {
     expect(now().autoCheck).toMatchObject({ state: 'failed', reason: 'specrails', detail: expect.stringContaining('no network') })
   })
   it('shows as interrupted one that was running when the server closed', () => {
-    const left = { ...now(), autoCheck: { state: 'running' as const, pass: 2, maxPasses: 4, startedAt: '', changes: [] } }
-    expect(shownAutoCheck(env, left).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted', pass: 2 })
+    const left = { ...now(), autoCheck: { state: 'running' as const, pass: 2, maxPasses: 2, startedAt: '', changes: [] } }
+    expect(shownIntent(env, left).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted', pass: 2 })
+  })
+  it('lets whoever waits for the reading go on once it has ended', async () => {
+    answers = [untilAborted]
+    run()
+    const waited = whenRead(env, id).then(() => now().autoCheck!.state)
+    await stopAutoCheck(env, id, 'person')
+    expect(await waited).toBe('stopped')
   })
 })

@@ -38,18 +38,14 @@
     "criteria": "标准",
     "constraints": "约束",
     "outOfScope": "不在范围内",
-    "questions": "待解决的问题"
+    "careful": "需要注意",
+    "found": "在项目中找到的"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Spec 分支",
     "intentEmpty": "正在定义 Intent",
-    "intent_one": "含 {{count}} 条标准的 Intent",
-    "intent_other": "含 {{count}} 条标准的 Intent",
-    "intentPending_one": "保存前还差 {{count}} 项",
-    "intentPending_other": "保存前还差 {{count}} 项",
-    "intentReady": "可以保存",
     "building": "正在与你一起构建",
     "task": {
       "amendment": "代理请求修订一条标准",
@@ -61,71 +57,159 @@
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "每一条都应是任何人看了都能回答“是”或“否”的事。",
     "criterionLabel": "标准 {{id}}",
     "kindLabel": "谁能判定 {{id}} 已满足",
-    "accept": "接受",
-    "accepted": "已接受",
-    "acceptAll_one": "接受待处理的 {{count}} 条",
-    "acceptAll_other": "接受待处理的 {{count}} 条",
-    "wordedByAgent": "由代理撰写",
     "addCriterion": "添加一条标准",
     "removeCriterion": "移除 {{id}}",
-    "onePerLine": "每行一项",
-    "questionsHint": "逐一回答，或交给代理。",
-    "answerLabel": "回答：{{question}}",
-    "delegate": "交给代理",
     "delegated": "已交给代理：它会做出决定并记录原因。",
-    "readerHeading": "新读者标出的内容",
-    "gapsHeading": "保存前还需处理",
-    "readyUnread": "什么都不缺。保存时会先交给一位没看过这段对话的新读者阅读。",
-    "readyChanged": "什么都不缺。保存时会先让新读者阅读上次阅读之后的改动。",
-    "readyRead": "什么都不缺，并且已有新读者读过。",
-    "check": "让新读者检查",
-    "checking": "阅读中…",
-    "save": "保存为 Spec",
-    "saving": "保存中…",
     "placeholder": {
       "title": "用一行为它命名",
       "problem": "为什么值得做",
       "outcome": "完成后什么会成立",
-      "criterion": "完成后可以观察到的事",
-      "answer": "你的回答",
-      "constraints": "必须遵守的：技术、兼容性、风格",
-      "outOfScope": "不能碰的东西"
-    },
-    "mark": {
-      "label": "读者的标记",
-      "suggestion": "建议：",
-      "useSuggestion": "采用建议",
-      "addAsCriterion": "添加为标准",
-      "dismiss": "这样就好",
-      "answerPlaceholder": "你的回答…",
-      "delegate": "交给代理"
+      "criterion": "完成后可以观察到的事"
     },
     "gap": {
       "title": "没有标题。",
       "problem": "没有说明它解决什么问题。",
       "outcome": "没有说明完成后什么会成立。",
       "criteria": "至少需要一条标准。",
-      "acceptance_one": "{{ids}} 由代理撰写，等待你接受。",
-      "acceptance_other": "{{ids}} 由代理撰写，等待你接受。",
-      "questions_one": "{{count}} 个待解决的问题既未回答，也未交给代理。",
-      "questions_other": "{{count}} 个待解决的问题既未回答，也未交给代理。",
-      "marks_one": "{{count}} 条读者的标记既未解决，也未忽略。",
-      "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。",
       "repositories": "没有说明其工作会修改哪些仓库。"
     }
   },
+  "card": {
+    "state": {
+      "looking": "代理正在查看项目",
+      "reading": "自动检查正在以全新的眼光阅读",
+      "settling": "自动检查：代理正在处理读出的问题",
+      "ready": "已就绪。自动检查已读过",
+      "asks_one": "有 1 个问题等你回答",
+      "asks_other": "有 {{count}} 个问题等你回答",
+      "unread": "自动检查还没有读过，会先读一遍",
+      "changed": "自动检查读过之后又有改动，会先读改动的部分",
+      "failed": "自动检查没能读取",
+      "failedWhy": "这与你的操作无关。{{reason}}",
+      "incomplete": "还不完整",
+      "notLooked": "写下时没有查看项目"
+    },
+    "retry": "重试",
+    "small": {
+      "name": "小改动",
+      "full": "再仔细看看",
+      "back": "按小改动处理"
+    },
+    "questions": "由你决定",
+    "recommended": "推荐",
+    "other": "其他…",
+    "youDecide": "让代理决定",
+    "answerFirst": "先回答这个",
+    "answerTo": "你的回答：{{question}}",
+    "yourAnswer": "你的回答",
+    "criteria": "完成之后",
+    "shown": "如何确认：{{how}}",
+    "shownLabel": "如何确认：",
+    "shownOf": "如何确认 {{id}}",
+    "shownPlaceholder": "你会做什么，会看到什么",
+    "before": "之前写的是：{{text}}",
+    "renamed": "之前的名称：{{text}}",
+    "fromRecommended": "来自推荐的回答",
+    "decisions": "你不说的话，我会这样做",
+    "why": "原因",
+    "instead": "改为：{{text}}",
+    "insteadOf": "你想把这一条改成什么：{{text}}",
+    "whatInstead": "你想改成什么",
+    "asYouAsked": "按你的要求",
+    "turned": "原来是：{{text}}",
+    "back": "恢复原样",
+    "decidedLater": "我在构建时决定",
+    "seeing": "你会怎样看到它：{{how}}",
+    "sketch": "草图",
+    "sketchLarge": "放大查看",
+    "careful": "注意：{{text}}",
+    "fresh": {
+      "new": "新增",
+      "changed": "已改动"
+    },
+    "details": "详情",
+    "outOfScope": "我不会做的",
+    "constraints": "必须遵守的",
+    "found": "我找到的",
+    "foundParts": {
+      "places": "要改动的位置",
+      "today": "现在是怎样运作的",
+      "reuse": "已经有、可以直接用的",
+      "commands": "如何检查",
+      "discarded": "看过后排除的"
+    },
+    "check": {
+      "settled_one": "自动检查：已处理 1 项",
+      "settled_other": "自动检查：已处理 {{count}} 项",
+      "nothing": "自动检查：无需改动",
+      "nothingHint": "它通读了全文，没有想改的地方。",
+      "open_one": "自动检查：还有 1 处想改",
+      "open_other": "自动检查：还有 {{count}} 处想改",
+      "after": "在最后一次阅读之后改写",
+      "run": "运行自动检查",
+      "about": "关于：{{text}}",
+      "suggests": "它建议：{{text}}",
+      "with": "处理方式：{{text}}",
+      "reworded": "已通过修改 Intent 处理",
+      "left": "你选择保持原样",
+      "toBuilder": "代理会在构建时决定，并说明原因"
+    },
+    "useIt": "采用",
+    "fine": "这样就好",
+    "sortItOut": "让代理处理",
+    "sent": "已发给代理",
+    "unplaced": {
+      "title": "你写了这些，但它所说的内容已经不在了",
+      "send": "发给代理",
+      "drop": "丢弃"
+    },
+    "agree": {
+      "live": "立即构建",
+      "alone": "让它独自构建",
+      "save": "仅保存",
+      "plan": "构建计划",
+      "whenRead": "读完就开始",
+      "kept": "改变主意就再按一次",
+      "recommended_one": "其中 1 个问题采用推荐的回答",
+      "recommended_other": "其中 {{count}} 个问题采用推荐的回答"
+    },
+    "off": {
+      "autoCheck": "自动检查正在处理，结束后会保存",
+      "asks_one": "还有 1 个问题等你回答",
+      "asks_other": "还有 {{count}} 个问题等你回答",
+      "needsGit": "要构建它，这个项目需要一个 Git 仓库。请在项目设置中添加",
+      "building": "这个任务正在构建 #{{id}}：先交付它，或让这个独自构建"
+    },
+    "limits": "限制…",
+    "marksLeft_one": "自动检查还有 1 处想改。再按一次即按现状继续",
+    "marksLeft_other": "自动检查还有 {{count}} 处想改。再按一次即按现状继续",
+    "changedSince": "它刚刚有改动。继续之前请再读一遍",
+    "takenOut": "有内容被移除了。继续之前请再读一遍",
+    "notice": {
+      "changed": "一个 Intent 在阅读期间有改动",
+      "needsYou": "一个 Intent 需要你处理后才能继续"
+    },
+    "undo": "撤销",
+    "undoLate": "已经在构建了。请停止构建，或在对话中提出改动。",
+    "undoKept": "开始构建时已经写入了一些内容",
+    "undoKeptIn": "保存在 {{places}}。",
+    "youSaid": "你说过：“{{words}}”",
+    "notStarted": "已保存，但未能启动：{{reason}}",
+    "noPlace": "所有 Rail 都在忙（{{running}}/{{most}}）。有空闲时就会启动",
+    "step": {
+      "name": "第 {{step}} 步",
+      "criteria_one": "{{count}} 条标准",
+      "criteria_other": "{{count}} 条标准",
+      "waits": "最后几条标准稍后再写：{{text}}"
+    }
+  },
   "autoCheck": {
-    "name": "自动检查",
-    "explain": "接受标准，把问题交给代理，采用读者的建议，并反复阅读直到可以保存，然后保存。",
+    "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存。如果还有只有你才能回答的问题，它会停下来问你。",
     "running": "自动检查 · 第 {{pass}} 轮，共 {{max}} 轮",
     "stop": "停止",
     "before": "之前",
-    "hint_one": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
-    "hint_other": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
     "passes_one": "自动检查 · {{count}} 轮",
     "passes_other": "自动检查 · {{count}} 轮",
     "end": {
@@ -160,6 +244,10 @@
       "verified": "已在当前内容上验证",
       "judgement": "由你判断",
       "retired": "已由 {{amendment}} 撤回"
+    },
+    "since": {
+      "added": "在你同意之后由代理添加",
+      "changed": "在你同意之后由代理改写"
     }
   },
   "amend": {
@@ -241,6 +329,11 @@
     "by": {
       "agent": "代理",
       "person": "你"
+    },
+    "answer": {
+      "person": "你的回答",
+      "recommended": "推荐的回答",
+      "delegated": "交给代理"
     }
   },
   "rules": {
@@ -403,14 +496,14 @@
   },
   "build": {
     "prompt": "已保存。与代理一起构建，或让代理独自构建。",
-    "live": "实时构建",
-    "alone": "在 Rail 上启动…"
+    "live": "立即构建",
+    "alone": "让它独自构建…"
   },
   "launch": {
     "moreRules": "更多规则",
     "forProject": "此项目之后的 Spec 也使用这些规则",
     "title": {
-      "launch": "在 Rail 上启动",
+      "launch": "让它在 Rail 上独自构建",
       "relaunch": "放宽后重新启动",
       "rules": "此 Spec 的规则"
     },
@@ -489,8 +582,6 @@
     "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec",
-    "readerMarks_one": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
-    "readerMarks_other": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
     "openLimit": "更改上限",
     "limitSpentDetail": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等到 {{when}}。",
     "limitSpentDetailNoReset": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等待重置。",
@@ -505,6 +596,8 @@
     "noRepository_one": "{{specs}} 没有说明在哪些仓库中构建。请在该 Spec 中选择。",
     "noRepository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
     "noGitRepository": "此项目没有可用于构建的 Git 仓库。",
+    "noCommits": "此项目的仓库还没有任何提交。请先提交一次，再重新构建。",
+    "closedBeforeStart": "Specrails 在它开始之前就关闭了。",
     "cloudOffline": "没有与云端的连接，而这个项目需要它才能开始。请在恢复后再试。",
     "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",
     "cloudSlowDown": "短时间内向 Specrails Cloud 发出的请求太多。请稍后再试。",
@@ -537,10 +630,9 @@
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
-    "nextIntent": "下一个 Intent：#{{id}} {{title}}",
     "autoCheck": {
       "start": "自动检查全部 {{count}} 个",
-      "explain": "依次处理计划中的每个 Intent 并逐个保存：接受标准，把问题留给代理，采用阅读者的建议。不会启动计划。",
+      "explain": "依次处理计划中的每个 Intent：采用推荐的回答，处理读者标出的问题，并逐个保存。遇到只有你才能回答的问题会停下，也不会启动计划。",
       "running": "自动检查 · 第 {{position}} 个 Spec，共 {{total}} 个",
       "pass": "第 {{pass}} 轮，共 {{max}} 轮",
       "needsYou": "需要你处理",
@@ -599,8 +691,6 @@
     "strip": {
       "headline_one": "{{count}} 个 Spec 的计划",
       "headline_other": "{{count}} 个 Spec 的计划",
-      "unsaved_one": "{{count}} 个未保存",
-      "unsaved_other": "{{count}} 个未保存",
       "ready": "可以启动"
     },
     "startsItself": "链「{{name}}」会在轮到它时启动它。",

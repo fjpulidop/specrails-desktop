@@ -102,6 +102,8 @@ describe('inbox item text and place', () => {
   it('words the return toast by what the item is: kind, project and title', () => {
     expect(inboxAttentionCopy(mk())).toEqual({ kind: 'review', project: 'Alpha', subject: 'Add login' })
     expect(inboxAttentionCopy(mk({ kind: 'amendment' })).kind).toBe('question')
+    expect(inboxAttentionCopy(mk({ kind: 'intent', intent: { asks: 0 } })).kind).toBe('review')
+    expect(inboxAttentionCopy(mk({ kind: 'intent', intent: { asks: 1 } })).kind).toBe('question')
     expect(inboxAttentionCopy(mk({ kind: 'stopped' })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } })).kind).toBe('held')

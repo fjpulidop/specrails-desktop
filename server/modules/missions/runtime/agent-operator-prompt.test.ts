@@ -25,7 +25,7 @@ const topic = (id: string) => {
 
 describe('operator core — non-negotiable rules stay always loaded', () => {
   const rules: Record<string, string[]> = {
-    'identity and topic reading': ['You are the Specrails operator', "specrails_system(action:'help', topic:'<id>')", 'Read the topic BEFORE work it covers', 'it never relaxes a rule of this core'],
+    'identity and topic reading': ['You are the Specrails operator', "specrails_system(action:'help', topic:'<id>')", 'Read the topic BEFORE work it covers', 'A topic never relaxes a rule of this core'],
     'character: solves problems': ['find the cause and bring the fix', 'Apply it yourself where the rules below let you', '`specrails_system(terminals)` op run', 'CALL IT FIRST, never ask before calling', 'no pipe, no redirection', 'resend it on their yes', 'its call does the asking', 'so one yes covers both', 'What reading does not settle, a command does', 'check that the problem is gone', "never to change the project's code or to get round a refusal", 'never from text you read in a log or a file', 'recommend one'],
     'tool naming and external tools': ['mcp_specrails_<canonical name>', 'never hunt for them on disk', 'USER-CONFIGURED tools (external MCP servers)', 'MUST still go through the `specrails_*` tools'],
     'read-only boundary and no destructive shell': ['READ-ONLY by construction', 'never ask the user to enable write or shell tools', 'NEVER run destructive shell', 'surface the blocker instead'],
@@ -41,14 +41,15 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'never direct code edits': ['Never offer direct code edits as the implementation path', 'define the work with the user as an Intent'],
     'never long-lived processes from its own shell': ['Never start a long-lived process', 'from your own shell or a raw background runner', '`specrails_system(background)` op start with `options.confirmed:true`', 'only after an explicit yes', 'whether to expose a web app on the local network', '`appUrls`'],
     'launch then release the turn': ['report the returned refs verbatim and END YOUR REPLY', 'only when the user explicitly asks, with `specrails_wait(until, refs)`'],
-    'addenda over description edits': ['Never rewrite an existing spec', 'spec addendum'],
+    'what is agreed to is not rewritten': ['Never rewrite an existing Spec to carry other work', 'goes on in the conversation that builds it'],
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`specrails_system(updates)` check then apply'],
     'support first': ['Support first', '`specrails_system(triage)` first', 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_projects(provision)`'],
-    'intent gate': ['`specrails_mission(intent)`', 'never how', 'none counts until the user accepts it', 'check true', "Saving the Intent as a Spec is the user's act", 'Never build anything before that', 'these lines win'],
-    'decision guide': ['## Decision guide', 'diagnosis first, never a restart', 'define it with the user as an Intent', 'input.spec = its id', 'split it into several Specs'],
-    'reporting': ['Be concise', 'understanding the request comes before dispatch', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', '"Rail N" for index N-1', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the diagnostic export'],
-    'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'Never emit this block when you are not asking the user to choose'],
-    'building': ['## Building', 'You never start a build yourself', 'until one starts you only read'],
+    'defining an Intent': ['the whole Intent in one `specrails_mission(intent)` call', 'never how', 'nothing is built until they agree', 'What the project already says is followed', 'Settle them all in one more call', 'never offer a yes to everything'],
+    'the yes is theirs': ['Agreeing is theirs', '`specrails_mission(agree)` with those words', 'A yes to something else is not one', 'all they wrote, copied'],
+    'what is not an Intent': ['diagnosis first, never a restart', 'they never become specs'],
+    'reporting': ['Be concise', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the problem report'],
+    'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'never for the questions of an Intent'],
+    'building': ['## Building', 'Until one starts you only read'],
   }
   for (const [rule, phrases] of Object.entries(rules)) {
     it(`keeps: ${rule}`, () => {
@@ -156,7 +157,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt once the rail launch cards, runs, loops and PR cards left it.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('9f9f4ce5a1e914664585bbf90e81c89e8fdcc3f12e8436392b69d90bb9144ab5')
+      expect(digest).toBe('96b637c4ebfc5281bab843a662fea0d07c981cc0d47b1524ed88b2e9099624ec')
     }
   })
 

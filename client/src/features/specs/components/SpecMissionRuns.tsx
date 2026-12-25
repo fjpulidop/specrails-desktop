@@ -1,8 +1,9 @@
 // ─── The Spec of a conversation in the mission's run strip ─────────────────────
 // A conversation defines one Spec and then builds it. That Spec is ONE entry of
 // the strip above the composer, keyed by the Spec so the strip morphs in place:
-//   Intent      → calm; its panel is the card the person corrects and saves. It
-//                 opens by itself the first time the agent presents the Intent.
+//   Intent      → calm; its panel is the card the person reads and agrees to. It
+//                 opens by itself when the agent first presents the Intent, when a
+//                 question of theirs comes up and when what they pressed could not go on.
 //   saved       → calm; the panel offers to build it, with the person or alone.
 //   building    → running; the panel says how every criterion stands and what is
 //                 left before a delivery.
@@ -11,6 +12,8 @@
 //                 shows its attention dot.
 //   delivered   → calm while its pull request waits; running while a rail still
 //                 watches its checks.
+//   it was defined here and is built in a conversation of its own → calm, with the
+//                 way to it: here the person goes on with something else.
 //   the mission is on another computer → calm, with that computer's mark: it runs
 //                 and waits for the person there, not here.
 //   another computer builds the Spec or the chain → calm too: it is decided there.
@@ -33,12 +36,16 @@ import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecBuiltElsewhere, useSpecTurnElsewhere } from '../hooks/useBuiltElsewhere'
 import { useConversationPlan } from '../hooks/useSpecChains'
-import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
+import { useAgreementOf } from '../hooks/useAgreement'
+import { useConversationSpec, useMovedSpec, useSpecStanding } from '../hooks/useSpecStanding'
+import { useStandingsOf } from '../hooks/useStandingsOf'
+import { pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
+import { unanswered } from '../lib/intent-card'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
-import { useBuildableRepositories } from './spec-panel/SpecRepositories'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
@@ -47,15 +54,21 @@ const planRunKey = (chainId: string): string => `chain:${chainId}`
 /** What the entry of a mission that another computer has does not do here: run, wait for the person, open by itself. */
 const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false } as const satisfies Partial<MissionLiveRun>
 
+/** What they pressed on the card, when it has not happened yet, or what came of it. `plan`: on the card of several. */
+const pressed = (t: SpecT, agreement: Pressed | null, plan = false): string => agreement?.state === 'kept' || agreement?.state === 'sending' || agreement?.state === 'held'
+  ? `${t(plan && agreement.then !== 'save' ? 'card.agree.plan' : `card.agree.${agreement.then}`)} · ${t('card.agree.whenRead')}`
+  : agreement?.state === 'changed' ? changedWords(t, agreement) : ''
+/** What stops an Intent or a plan, or what they pressed on it: the card says it, so it is put in front of them again. */
+const stoppedAt = (agreement: Agreement | null, stage: IntentStage | undefined): string => agreement?.state === 'changed' || agreement?.state === 'marks' ? `:${agreement.state}:${agreement.at}` : stage === 'asks' ? ':asks' : ''
+
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held
- * together by a chain. While it is a plan the panel is where each step is corrected and
- * saved; once launched it says how far the chain is. `there`: another computer builds it, when that one was last seen, and
+ * together by a chain. While it is a plan the panel is the card the person agrees to, one
+ * for all of them; once launched it says how far the chain is. `there`: another computer builds it, when that one was last seen, and
  * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer.
  */
-function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
-  const unsaved = chain.members.filter((member) => member.state === 'intent').length
-  const draft = chain.state === 'draft'
+function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asking: number, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
+  const draft = chain.state === 'draft', view = draft ? chain.intent : undefined
   const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
@@ -65,13 +78,17 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
     key: planRunKey(chain.id),
     label: t('chain.label'),
     tone,
-    state: draft && unsaved > 0 ? 'review' : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
+    state: view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
     headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
-    meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total }) : draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
+    meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
+      : view ? pressed(t, pressedOn(agreement, chain.kept), true) || (view.stage === 'asks' && asking ? t('card.state.asks', { count: asking }) : stageWords(t, view, null))
+        : draft ? t('chain.strip.ready') : t('chain.progress', { done: chain.done, total: chain.total }),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
-    // It opens by itself when the agent adds a step, and whenever the chain waits for the person.
-    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : abandoned ? `chain:${chain.id}:abandoned` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}` : null,
+    // It opens by itself when the agent adds a step, when something of it stops them, and whenever the chain waits for the person.
+    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : abandoned ? `chain:${chain.id}:abandoned` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}${stoppedAt(agreement, view?.stage)}` : null,
+    // The one gesture for all of it stays one click away while the panel is folded.
+    wantsPrimary: !!view && !there,
     mode: { label: t('chain.label'), icon: Link2 },
     attributes: { 'data-chain-id': chain.id, 'data-chain-standing': chain.standing },
   }
@@ -81,31 +98,30 @@ const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-inp
 
 function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, tasks: PersonTask[]): string {
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
-  if (summary.state === 'intent') return summary.criteria.total ? t('strip.intent', { count: summary.criteria.total }) : t('strip.intentEmpty')
+  if (summary.state === 'intent') return summary.intent && summary.criteria.total ? stageWords(t, summary.intent, standing?.record ?? null) : t('strip.intentEmpty')
   if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t('strip.building') : stateLabel(t, 'delivered')
   return stateLabel(t, summary.state)
 }
 
-function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, buildable: number): string {
-  if (summary.state === 'intent') {
-    const auto = standing?.record.autoCheck
-    if (auto?.state === 'running') return t('autoCheck.running', { pass: Math.max(1, auto.pass), max: auto.maxPasses })
-    const gaps = standing ? intentGaps(standing.record, buildable) : []
-    if (!summary.criteria.total) return ''
-    return gaps.length ? t('strip.intentPending', { count: gaps.length }) : t('strip.intentReady')
-  }
+function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null): string {
+  if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept))
   const parts = [summary.state === 'saved' ? '' : t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total }), standing?.usage && summary.state === 'building' ? formatElapsed((standing.usage.total ?? standing.usage).workedMs) : '']
   return parts.filter(Boolean).join(' · ')
 }
 
 export function useSpecLiveRuns({ conversationId, projectId }: MissionConversationSlotProps): readonly MissionLiveRun[] {
   const { t } = useTranslation('specPanel')
-  const { spec } = useConversationSpec(projectId, conversationId)
-  const { standing } = useSpecStanding(spec ? projectId : null, spec?.id ?? null)
+  const { spec: own } = useConversationSpec(projectId, conversationId)
+  const gone = useMovedSpec(own ? null : projectId, conversationId)
+  const { standing } = useSpecStanding(own || gone !== null ? projectId : null, own?.id ?? gone)
+  const spec = useMemo(() => own ?? (gone !== null && standing?.record.id === gone ? { id: gone, state: standing.record.state, summary: standing.summary } : null), [own, gone, standing])
+  const agreement = useAgreementOf(projectId ?? '', own?.id ?? 0)
   // Another computer builds it: nothing of it waits for the person in this conversation.
   const built = useSpecBuiltElsewhere(spec ? projectId : null, spec?.id ?? 0), seen = useLastSeen(built)
   const { t: tc } = useTranslation('cloudProfiles')
   const plan = useConversationPlan(projectId, conversationId)
+  const planAgreement = useAgreementOf(projectId ?? '', plan?.id ?? '')
+  const steps = useStandingsOf(projectId, useMemo(() => plan?.state === 'draft' ? plan.members.map(({ id }) => id) : [], [plan]))
   // The same of its chain, which may also wait for a Spec that another computer has by itself.
   const planBuilt = useChainBuiltElsewhere(projectId ?? '', plan?.id ?? ''), planSeen = useLastSeen(planBuilt)
   const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0)
@@ -115,14 +131,13 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const streaming = useIsStreaming() && active?.id === conversationId
   // Another computer has the mission: it is only read here.
   const place = active?.id === conversationId ? active?.elsewhere : undefined
-  const buildable = useBuildableRepositories(projectId ?? '').length
   return useMemo((): readonly MissionLiveRun[] => {
     const inPlace = (run: MissionLiveRun): MissionLiveRun => place
       ? { ...run, ...(run.tone === 'decision' && hasLeft(place.computerId) ? {} : CALM), meta: <><MissionElsewhereMark place={place} />{run.meta}</> } : run
     // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
     if (plan && plan.state !== 'done' && projectId && conversationId) {
       const asksThere = [planBuilt, waitsThere].some((build) => build && !hasLeft(build.computer.id))
-      return [inPlace(planRun(t, plan, projectId, conversationId, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere))]
+      return [inPlace(planRun(t, plan, projectId, conversationId, planAgreement, [...steps.values()].reduce((sum, { record }) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere))]
     }
     if (!spec || !projectId) return []
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
@@ -130,30 +145,33 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const summary = known?.summary ?? spec.summary
     if (summary.state === 'closed' || summary.state === 'discarded') return []
     const left = !!built && hasLeft(built.computer.id)
-    const tasks = !known || (built && !left) || (place && !hasLeft(place.computerId)) ? [] : left ? abandonedTasks(known) : personTasks(known)
+    // It is decided where it is built.
+    const away = !own
+    const tasks = !known || away || (built && !left) || (place && !hasLeft(place.computerId)) ? [] : left ? abandonedTasks(known) : personTasks(known)
     const building = summary.state === 'building'
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
     const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
-      : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.criteria.total > 0 ? 'review' : specRunState(summary.state, left ? undefined : known?.standing)
-    const working = (building || watching) && seen === null && ((streaming && !built) || known?.usage?.turnLive === true || known?.delivering === true)
-    return [inPlace({
+      : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.intent && summary.criteria.total > 0 ? STAGE_STATE[summary.intent.stage] : specRunState(summary.state, left ? undefined : known?.standing)
+    const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)
+    const run: MissionLiveRun = {
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       tone, state, working,
-      headline: <span data-testid="spec-strip-headline">{abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
-      meta: meta(t, summary, known, buildable) || undefined,
-      panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} className="px-0.5" />,
+      headline: <span data-testid="spec-strip-headline">{away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
+      meta: meta(t, summary, known, agreement) || undefined,
+      panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} turnRunning={streaming} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
-      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built ? `intent:${spec.id}` : null,
-      // Build and Deliver stay one click away while the panel is folded.
-      wantsPrimary: summary.state === 'saved' && !built,
+      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built ? `intent:${spec.id}${stoppedAt(agreement, summary.intent?.stage)}` : null,
+      // The gesture of an Intent, Build and Deliver stay one click away while the panel is folded.
+      wantsPrimary: (summary.state === 'saved' || (summary.state === 'intent' && summary.criteria.total > 0)) && !built,
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
-    })]
-  }, [spec, standing, built, seen, plan, planBuilt, planSeen, waitsThere, hasLeft, projectId, conversationId, streaming, place, buildable, t, tc])
+    }
+    return [away ? { ...run, ...CALM } : inPlace(run)]
+  }, [own, spec, standing, agreement, built, seen, plan, planAgreement, steps, planBuilt, planSeen, waitsThere, hasLeft, projectId, conversationId, streaming, place, t, tc])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */

@@ -9,7 +9,7 @@ import { readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { chainOfConversation, chainViews, launchChainByPerson, loadChain } from './chain-service'
-import { draftPlanOf, presentPlanStep } from './plan-service'
+import { draftPlanOf, presentPlanStep, presentSteps } from './plan-service'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -105,5 +105,37 @@ describe('a plan: one conversation, several Intents in order', () => {
     ownership.away.set('K1', 'MacBook')
     expect(() => presentPlanStep(PERSON, env, 'conv-1', 3, intent('Reports'), 'agent')).toThrow('Chain K1 is being built on MacBook')
     expect(cards()).toBe(2)
+  })
+
+  const several = (steps: unknown[], name?: string) => presentSteps(PERSON, env, 'conv-1', { entries: steps, name }, 'agent', () => ({}))
+  it('takes all its steps at once, in the order they come, or by the place each one says', () => {
+    const { steps, refused, chain, chainChanged } = several([intent('Export'), intent('Import'), intent('Merge duplicates')], 'Customers')
+    expect([steps.map(({ step, record }) => [step, record.title]), refused, chainChanged]).toEqual([[[1, 'Export'], [2, 'Import'], [3, 'Merge duplicates']], [], true])
+    expect(chain).toMatchObject({ name: 'Customers', specs: steps.map(({ record }) => record.id) })
+    // More of them in another call, and a correction of one that says its place, or only its title.
+    expect(several([{ ...intent('Reports'), step: 4 }, { ...intent('Alerts'), step: '5' }]).chain?.specs).toHaveLength(5)
+    const again = several([{ step: 2, keep: true, outcome: 'It takes a CSV.' }, { ...intent('Export'), outcome: 'It gives a CSV.' }])
+    expect(again).toMatchObject({ chainChanged: false, steps: [{ step: 2, created: false, record: { title: 'Import', outcome: 'It takes a CSV.' } }, { step: 1, created: false, record: { outcome: 'It gives a CSV.' } }] })
+    expect(loadChain(env, 'K1').specs).toHaveLength(5)
+  })
+  it('never writes over the first step what does not say which step it is', () => {
+    several([intent('Export'), intent('Import'), intent('Reports')])
+    const alone = (entry: object) => presentSteps(PERSON, env, 'conv-1', { entries: [entry], isList: false }, 'agent', () => ({}))
+    const before = [1, 2, 3].map(id => loadSpec(env, id).record)
+    const lost = { steps: [], refused: [{ reason: 'This plan has 3 steps: say in step which one (1 "Export", 2 "Import", 3 "Reports").' }] }
+    expect(alone({ keep: true, title: 'Export the list', criteria: [{ id: 'C1', text: 'It has a header.' }] })).toMatchObject(lost)
+    expect(alone(intent('Another thing'))).toMatchObject(lost)
+    expect(several([{ keep: true, outcome: 'It gives a CSV.' }])).toMatchObject(lost)
+    expect([1, 2, 3].map(id => loadSpec(env, id).record)).toEqual(before)
+    // Its title says which one it is, and a new one of a list is a new step.
+    expect(alone({ keep: true, title: 'Import', outcome: 'It takes a CSV.' })).toMatchObject({ steps: [{ step: 2, record: { outcome: 'It takes a CSV.' } }], refused: [] })
+    expect(several([intent('Alerts')])).toMatchObject({ steps: [{ step: 4, created: true }], refused: [] })
+  })
+  it('stores the others when one is wrong, and keeps the place of a new one with its title', () => {
+    const { steps, refused } = several([intent('Export'), { ...intent('Import'), constraints: 7, criteria: { text: 5 } }, { ...intent('Reports'), openQuestions: 'x' }])
+    expect(steps.map(({ step, record }) => [step, record.title])).toEqual([[1, 'Export'], [2, 'Import'], [3, 'Reports']])
+    expect(refused).toEqual([])
+    const lost = several([{ step: 9, title: 'Far away' }, { step: 1, keep: true, outcome: 'It gives a CSV.' }])
+    expect(lost).toMatchObject({ steps: [{ step: 1 }], refused: [{ step: 9, reason: 'This plan has 3 steps so far: present step 4 before any later one.' }] })
   })
 })

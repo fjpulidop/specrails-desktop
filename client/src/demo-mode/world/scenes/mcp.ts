@@ -3,17 +3,18 @@
  * the person launches the chain, turns an idea into a Spec that builds itself, asks what waits for
  * them and merges, and the app beside it follows because the calls reach it as any other.
  */
-import { applyReaderPass, newIntent, proposeIntent, setRepositories } from '../../../../../server/modules/specs/domain/spec-record'
+import { defineIntent } from '../../../../../server/modules/specs/domain/intent-card'
+import { newIntent, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
 import { statusFromChain, statusFromSpecState } from '../../../../../server/mcp/v2/core/status-map'
 import { specApi } from '../../../features/specs/lib/spec-record-api'
 import type { MergeView, RailRow, SpecSummary } from '../../../features/specs/lib/spec-record'
 import { fetchInbox } from '../../../features/inbox/lib/inbox-api'
 import type { SessionScript, SessionStage } from '../agent-session'
+import { buildWorld, RAIL_CAPACITY } from '../build-world'
 import { missionWorld, type TurnStage } from '../mission-world'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from '../project'
 import type { Scene, SceneTurn } from '../scene'
-import { demoHash } from '../spec-world'
-import { mcpSceneText } from './mcp-text'
+import { mcpSceneText, type McpSceneText } from './mcp-text'
 import { railsScene, script } from './rails'
 import { railsSceneText } from './rails-text'
 
@@ -39,10 +40,19 @@ const railNow = async (id: number): Promise<RailRow> => (await specApi.rails(PRO
 /** Its rail has nothing left to do: a delivered Spec still waits for the checks of its pull request. */
 const over = ({ standing }: RailRow): boolean => standing === 'stopped' || standing === 'delivered'
 
+/** The Intent of an earlier order repeated, as its agent presents it. `said`: what the person decided in the conversation. */
+export function orderAgain({ title, problem, outcome, criteria, shown }: McpSceneText['again'], conversationId: string, said?: { question: string; answer: string }): SpecRecord {
+  const at = new Date().toISOString()
+  return defineIntent(setRepositories(newIntent(AGAIN, at, { conversationId }), [DEMO_REPOSITORY.id], at), {
+    title, problem, outcome, criteria: criteria.map((text, index) => ({ text, shown: shown[index]! })), ...(said ? { openQuestions: [said] } : {}),
+    found: { places: [{ path: 'src/pages/OrderList.tsx', why: '' }, { path: 'src/cart/cart.ts', symbol: 'addToCart', why: '' }] },
+  }, 'agent', at)
+}
+
 export function mcpScene(language: string, now?: number): Scene {
   const text = mcpSceneText(language), rails = railsSceneText(language), board = railsScene(language, now)
   /** Written by the agent of the mission: the scene's turn for whatever this terminal starts. */
-  let define: SceneTurn['define'] = () => undefined
+  let define: SceneTurn['define'] = async () => undefined
 
   async function launch(stage: SessionStage): Promise<void> {
     const { t } = stage
@@ -72,12 +82,11 @@ export function mcpScene(language: string, now?: number): Scene {
 
   /** The mission's own turn: it looks at the code and writes the Intent down. */
   const missionTurn = (conversationId: string) => async (turn: TurnStage): Promise<void> => {
+    await turn.say(text.idea.looks)
     await turn.tool({ tool: 'Read', input: 'src/pages/OrderList.tsx' })
     await turn.tool({ tool: 'Grep', input: 'addToCart', output: 'src/cart/cart.ts\nsrc/pages/Product.tsx' })
-    const at = new Date().toISOString(), { title, problem, outcome, criteria } = text.again
-    const intent = proposeIntent(setRepositories(newIntent(AGAIN, at, { conversationId }), [DEMO_REPOSITORY.id], at), { title, problem, outcome, criteria: criteria.map(criterion => ({ text: criterion })) }, 'agent', at)
-    define(applyReaderPass(intent, [], demoHash, at))
-    missionWorld.name(conversationId, title)
+    await define(orderAgain(text.again, conversationId))
+    missionWorld.name(conversationId, text.again.title)
     await turn.say(text.idea.found)
   }
 
@@ -100,10 +109,17 @@ export function mcpScene(language: string, now?: number): Scene {
   async function build(stage: SessionStage): Promise<void> {
     const { t } = stage, ref = specRef(AGAIN), before = await specNow(AGAIN)
     if (before?.state !== 'intent') { await stage.say(text.build.already); stage.suggest('waiting', 'launch'); return }
-    const changed = () => t('specs.summary.record_changed', { ref })
-    await stage.call(SPECS, { action: 'record', ref, options: { op: 'accept' } }, { run: () => specApi.accept(PROJECT, AGAIN), summary: changed, writes: true })
-    await stage.call(SPECS, { action: 'record', ref, options: { op: 'save' } }, { run: () => specApi.save(PROJECT, AGAIN), summary: changed, writes: true })
-    await stage.call(SPECS, { action: 'record', ref, options: { op: 'start', mode: 'alone' } }, { run: () => specApi.start(PROJECT, AGAIN, 'alone'), summary: changed, writes: true })
+    const { record } = await specApi.standing(PROJECT, AGAIN), running = buildWorld.working(), isFull = running >= RAIL_CAPACITY
+    // The client asks them with everything their yes takes with it, and it is to what they read there.
+    const asked = [
+      t('specs.confirm.agree.alone', { target: ref }), `“${record.title}”: ${record.outcome}`, ...record.criteria.map(({ text: criterion, shown }) => `- ${criterion}${shown ? ` (${shown})` : ''}`),
+      ...(isFull ? [t('specs.agree.place', { running, most: RAIL_CAPACITY })] : []), t('specs.agree.can_undo'),
+    ].join('\n')
+    const agreed = await stage.call(SPECS, { action: 'record', ref, options: { op: 'agree', then: 'alone' } }, {
+      run: () => specApi.agree(PROJECT, AGAIN, { then: 'alone', seen: before.intent!.version, ...(isFull ? { decided: true } : {}) }), writes: true, confirm: asked,
+      summary: ({ queued }) => t(`specs.summary.agreed.${queued ? 'queued' : 'alone'}`, { target: ref }),
+    })
+    if (!agreed) { await stage.say(text.build.declined); stage.suggest('build', 'launch', 'waiting'); return }
     await stage.say(text.build.onRail)
     const { standing, title, prUrl } = await wait(stage, ref, () => railNow(AGAIN), over, rail => statusFromSpecState(rail.standing, rail.standing))
     if (standing === 'stopped') { await stage.say(text.launch.stopped); stage.suggest('waiting', 'launch'); return }

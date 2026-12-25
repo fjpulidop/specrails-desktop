@@ -124,7 +124,8 @@
     ],
     "dependencies": [
       "cloud-profiles",
-      "integrations"
+      "integrations",
+      "specs"
     ]
   },
   "integrations": {
@@ -293,6 +294,7 @@
       "components/SpecStateBadge.tsx",
       "components/SpecsBoard.tsx",
       "components/TicketDetailModal.tsx",
+      "components/intent-card/KeptAgreements.tsx",
       "components/spec-chain/ChainCard.tsx",
       "components/spec-chain/ChainChip.tsx",
       "components/spec-panel/ProjectSpecRulesSection.tsx",
@@ -305,6 +307,7 @@
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",
       "lib/bulk-report.ts",
+      "lib/refusal-words.ts",
       "lib/spec-history.ts",
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",

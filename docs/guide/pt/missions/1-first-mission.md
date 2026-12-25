@@ -11,7 +11,7 @@ Escolha **Nova missão**, ou **Nova spec** no Quadro: ambos abrem uma conversa n
 
 ## Dar ao agente um briefing útil
 
-Descreva o resultado, não a solução. Por exemplo: «Os utilizadores que esquecem a palavra-passe não conseguem voltar a entrar. Acorda comigo o que conta como concluído antes de construíres seja o que for.» Mencione os limites, o comportamento existente e como vai avaliar o resultado.
+Descreva o resultado, não a solução. Por exemplo: «Os utilizadores que esquecem a palavra-passe não conseguem voltar a entrar. Quero que o resolvam sozinhos, sem terem de nos escrever.» Mencione os limites, o comportamento existente e como vai avaliar o resultado.
 
 Na caixa de mensagem:
 
@@ -21,9 +21,9 @@ Na caixa de mensagem:
 
 ## Da conversa à Spec
 
-Enquanto define o que construir, o agente só lê: pode olhar para o seu código, mas não o pode alterar. Quando souber o suficiente, escreve um cartão **Intent**. Corrija-o, aceite os seus critérios e guarde-o como Spec. Veja [do Intent à Spec](2-from-intent-to-spec.md).
+Enquanto define o que construir, o agente só lê: pode olhar para o seu código, mas não o pode alterar. Quando souber o suficiente, mostra-lhe um **Intent** num cartão: o que será verdade quando estiver pronto, o que lhe cabe decidir e o que fará se não disser nada. Altera o que quiser e diz que sim uma só vez. Veja [do Intent à Spec](2-from-intent-to-spec.md).
 
-Depois de guardada, a Spec é construída nesta mesma conversa, consigo (**Construí-la em direto**), ou pelo agente sozinho (**Lançar num rail…**). Veja [em direto ou sozinho](../building/1-live-or-alone.md).
+O seu sim guarda-o como Spec e põe-no a construir. **Construir agora** fá-lo nesta mesma conversa, consigo; **Que se construa sozinho** deixa-o num rail, e você continua aqui com outra coisa. Veja [em direto ou sozinho](../building/1-live-or-alone.md).
 
 ## Enquanto o agente trabalha
 

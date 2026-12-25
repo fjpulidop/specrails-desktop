@@ -204,6 +204,8 @@ Spec and its plan.
   the strip reports it while mounted (`reportRunAttention`).
 - Shortcuts are conversation-scoped ([`run-strip-keys.ts`](components/run-strip-keys.ts)):
   ⌥R jumps to the strip, ⌥[ / ⌥] switch runs outside text fields.
+- A card that opens by itself leaves the keyboard to whoever is writing; **Esc** in the
+  composer closes it before it interrupts the turn.
 
 Things that happened in the mission are one event line each
 ([`AgentRunEventLine`](components/AgentRunEventLine.tsx)). A run of the app's own

@@ -6,6 +6,7 @@ The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Window
 
 | Item | What waits for you |
 | --- | --- |
+| **An Intent waits for your word**, **One question waits for you** | An Intent, or a whole plan, has been read and waits for your yes, or for an answer only you can give |
 | **Spec stopped** | A Spec built alone stopped, and says which rule stopped it. Take it up live, relaunch it with more margin or discard it |
 | **Change to a criterion asked** | The agent asks to add, change or retire a criterion. Accept or reject it |
 | **Ready: waits for your word** | A Spec built live passed every check and waits for your go-ahead to deliver |

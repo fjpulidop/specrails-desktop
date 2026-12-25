@@ -12,5 +12,8 @@
   "error.too_many_refs": "一次最多等待 {{max}} 个 ref。",
   "error.kind": "等待无法跟进 {{kind}} 类型的 ref。支持的类型：{{kinds}}。",
   "notice": "{{ref}} 需要你处理。调用 specrails_wait(until) 或打开它。",
-  "reason.chain_stopped": "其中一个 Spec 已停止，后面的在等待。"
+  "reason.chain_stopped": "其中一个 Spec 已停止，后面的在等待。",
+  "reason.intent_asks": "等待一个只有你能给出的回答。",
+  "reason.intent_ready": "已就绪，等你同意。",
+  "reason.intent_failed": "没能读完它：可以就这样同意，也可以让它再读一遍。"
 }

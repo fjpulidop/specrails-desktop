@@ -20,7 +20,7 @@ credential-touching tool calls inside agent turns (Claude runs with
 | What a command that reads a whole folder gets to (`find`, `grep`, `rg`, `cp`, `tar`…), with the options of each program, and patterns of names | [domain/readings.ts](domain/readings.ts), [domain/globs.ts](domain/globs.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
 | Denial marker and its recognition | [domain/denial.ts](domain/denial.ts) |
-| Merging our hook into Claude settings (owned entries only) | [domain/settings.ts](domain/settings.ts) |
+| Merging our hook into Claude settings (owned entries only), and how long a command of the shell holds a build's turn before it goes on in the background | [domain/settings.ts](domain/settings.ts), `refreshPolicyHookIn` in [adapters/install.ts](adapters/install.ts) |
 | Spooled denial format | [domain/report.ts](domain/report.ts) |
 | Hook process contract, fail-open policy, git facts from files | [hook/policy-hook.ts](hook/policy-hook.ts), [hook/main.ts](hook/main.ts) |
 | Script on disk, mission-cwd settings, shared `settings.local.json` writer | [adapters/install.ts](adapters/install.ts) |
@@ -92,6 +92,9 @@ Stack-neutral: the project's own declaration is the only list of commands.
   other settings key (the connectors' `deniedMcpServers`, the person's own hooks
   and plugins that [user-environment](../user-environment/README.md) chains
   beside ours) is kept.
+- A command of a build's shell holds its turn 60 seconds, and 90 when the agent asks
+  for more; then Claude goes on with it in the background. Whoever sets either limit,
+  in the project or on their computer, keeps theirs.
 - The hook never answers `allow`; it fails open except for deny-list shapes.
 - Steering is agent-facing only: never a marker, a spooled report or a
   `systemMessage`.

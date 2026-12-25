@@ -80,7 +80,7 @@ export function registerTicketHistoryRoutes(deps: ProjectRoutesDeps): void {
       const { way, ticket, record, revision, changes } = bringBack(changeAuthor(req), envOf(req), historyOf(req), Number(id), String(req.params.change), expect, asNew === true)
       const timestamp = new Date().toISOString(), card = ticket as unknown as LocalTicket
       if (way === 'new') { context.ticketWatcher.notifyDesktopWrite(revision); context.broadcast({ type: 'ticket_created', ticket: card, projectId: context.project.id, timestamp } satisfies TicketCreatedMessage) }
-      if (record) announceSpec(context, record, ticket, revision, way !== 'new')
+      if (record) announceSpec(context, envOf(req), { record, ticket, revision, cardChanged: way !== 'new' })
       else { context.ticketWatcher.notifyDesktopWrite(revision); context.broadcast({ type: 'ticket_updated', ticket: card, projectId: context.project.id, timestamp } satisfies TicketUpdatedMessage) }
       const sent = linked ? forJira(way, changes) : []
       try {

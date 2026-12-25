@@ -11,6 +11,7 @@ import { initDesktopDb, setDesktopSetting } from './desktop-db'
 import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import { record } from './modules/cloud-profiles/__fixtures__/disk'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { enqueueAgentInput } from './modules/missions/runtime/agent-input-store'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
@@ -89,6 +90,7 @@ describe('what it says of this computer', () => {
     expect(host().places()).toEqual({ total: 2, taken: 0 })
     setDesktopSetting(db, 'harness_rail_capacity', '3')
     writeSpecRecord(env().projectHome, record(1, { state: 'building', mode: 'alone', conversationId: 'm-1' })); writeSpecRecord(env().projectHome, record(2, { state: 'building', mode: 'live', conversationId: 'm-2' }))
+    writeSpecWorkspace(env().projectHome, 1, { createdAt: record(1).createdAt, repositories: [{ id: 'primary', name: 'shop', path: shop, branch: 'spec/1', baseSha: 'base' }] })
     expect(host().places()).toEqual({ total: 3, taken: 1 })
     expect(['m-1', 'm-2', 'm-3'].map(mission => host().isRail('shop', mission))).toEqual([true, false, false])
     // Another computer builds it: here it takes no place.

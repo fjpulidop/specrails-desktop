@@ -4,17 +4,17 @@ Um agente constrói uma Spec, do início à entrega, na própria conversa da Spe
 
 ## Em direto
 
-Escolha **Construí-la em direto** numa Spec guardada. Fica na conversa (o painel diz **Consigo**) e o agente pergunta-lhe antes de:
+Escolha **Construir agora**, no Intent ou numa Spec guardada. Fica na conversa (o painel diz **Consigo**) e o agente pergunta-lhe antes de:
 
 - emendar um critério,
 - corrigir algo fora da Spec,
 - abrir o pull request: quando tudo passa, **Tudo passa. Entregar?** espera pelo seu **Entregar**.
 
-Pergunta sobre as dúvidas que mudariam o resultado. Por omissão não há limite de tempo nem de gastos: está a acompanhar.
+Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho entra na Spec com as suas palavras, e é comprovado como o resto. Por omissão não há limite de tempo nem de gastos: está a acompanhar.
 
 ## Sozinha, num rail
 
-Escolha **Lançar num rail…**. A janela mostra primeiro o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
+Escolha **Que se construa sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Que se construa sozinha…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
 
 Se tiver mais de um computador e o projeto estiver num perfil na nuvem, a janela tem também **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#where).
 

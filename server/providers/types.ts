@@ -187,6 +187,12 @@ interface ProviderCapabilities {
    */
   supportsImageInput?: boolean
   /**
+   * The most bytes that a message can have, when the CLI takes it as an argument:
+   * the system limits a command line (Linux one argument, Windows all of it).
+   * What is longer is handed over in a file. Absent: messages go in another way.
+   */
+  messageBytes?: number
+  /**
    * Non-default tool boundaries that the CLI enforces natively in headless
    * mode. Absence/empty means output-only and read-only actions MUST fail
    * closed; prompt wording is never a permission boundary.

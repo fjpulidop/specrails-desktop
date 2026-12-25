@@ -6,6 +6,7 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 
 | Elemento | Qué espera de ti |
 | --- | --- |
+| **Un Intent espera tu palabra**, **Una pregunta te espera** | Un Intent, o un plan entero, está leído y espera tu sí, o una respuesta que solo tú puedes dar |
 | **Spec parada** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
 | **Piden cambiar un criterio** | El agente pide añadir, cambiar o retirar un criterio. Acéptalo o recházalo |
 | **Listo: espera tu palabra** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |

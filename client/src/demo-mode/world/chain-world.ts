@@ -8,6 +8,7 @@ import {
   adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, memberFinished, newChain, personStartRefusal,
   SpecChainError, type ChainInput, type ChainMember, type SpecChain,
 } from '../../../../server/modules/specs/domain/spec-chain'
+import { intentView, planView } from '../../../../server/modules/specs/domain/intent-card'
 import { discardSpec, setRule, SpecRecordError, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, DemoRefusal, takenReason } from './build-world'
 import { chainItem, computers, specItem } from './computers'
@@ -54,8 +55,11 @@ function view(chain: SpecChain) {
   const records = recordsOf(chain), members = records.map(member)
   const begun = records.some(record => record.state !== 'intent' && record.state !== 'saved')
   const prUrl = records.map(record => record.delivery?.prUrl).filter(Boolean).pop()
+  // A plan: how all it still has to agree to stands together.
+  const intents = chain.state === 'draft' ? records.filter(record => record.state === 'intent').map(record => intentView(record, demoHash)) : []
   return {
     ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' }, ...(walks.has(chain.id) ? { autoCheck: walks.get(chain.id)! } : {}),
+    ...(intents.length ? { intent: planView(intents, demoHash) } : {}),
     members: records.map((record, index) => {
       const { criteria } = summarize(record), standing = buildWorld.standing(record), waitsFor = chainPlace(chain, members, record.id)?.waitsFor
       return {
@@ -110,6 +114,8 @@ export const chainWorld = {
     const chain = chainOfSpec([...chains.values()], id)
     return chain && { chain: chain.id, branch: branchOf(chain), prUrl: pullRequestOf(chain) }
   },
+  /** The Specs of a plan that are still Intents. */
+  intentsOf: (id: string): number[] => intentsOf(load(id)),
   views: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).map(view).sort(chainListOrder),
   view: (id: string) => view(load(id)),
   ofConversation(conversationId: string) {
@@ -202,7 +208,7 @@ export const chainWorld = {
   /** The person starts a Spec by itself: refused when its chain keeps another order; when it was its turn, the chain runs from there. */
   mayStart(id: number): void {
     const chain = chainOfSpec([...chains.values()], id)
-    const refusal = chain && specWorld.get(id)?.state === 'saved' ? personStartRefusal(chain, membersOf(chain), id) : null
+    const state = specWorld.get(id)?.state, refusal = chain && (state === 'saved' || state === 'intent') ? personStartRefusal(chain, membersOf(chain), id) : null
     if (refusal) throw new SpecRecordError('in-chain', refusal)
   },
   started(id: number): void {

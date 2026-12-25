@@ -16,8 +16,11 @@ import { asRecord, type Row } from './text'
 
 type LoopbackMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-async function apiRow(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown): Promise<Row> {
-  return asRecord(await apiCall(ctx, method, path, body))
+/** `timeoutMs`: for what takes longer than a call usually waits. */
+type Waits = Parameters<typeof apiCall>[4]
+
+async function apiRow(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown, waits?: Waits): Promise<Row> {
+  return asRecord(await apiCall(ctx, method, path, body, waits))
 }
 
 /** The typed v2 error for a refused loopback call. */
@@ -31,15 +34,20 @@ export function typedApiError(err: McpApiError): V2ToolError {
   const reasons = Array.isArray(data.details) ? data.details.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10) : []
   const action = typeof data.action === 'string' && data.action ? [data.action] : []
   const text = [head, ...reasons, ...action].filter(Boolean).join(' ').slice(0, 2000) || err.message
-  const typed = new V2ToolError(codeForStatus(err.status, err.code), text, err.status >= 500 ? { retryable: true } : {})
+  const typed = new V2ToolError(codeForStatus(err.status, err.code), text, {
+    ...(err.status >= 500 ? { retryable: true } : {}),
+    // For a screen, that words the refusal by itself and asks what it needs.
+    ...(typeof data.error === 'string' && /^[a-z0-9_-]+$/i.test(data.error) ? { backendCode: data.error } : {}),
+    ...(reasons.length ? { details: reasons } : {}), ...(data.needs && typeof data.needs === 'object' ? { needs: data.needs } : {}),
+  })
   // The route's own answer stays reachable: the registry words the refusals that name another computer from it.
   typed.cause = err
   return typed
 }
 
-export async function api(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown): Promise<Row> {
+export async function api(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown, waits?: Waits): Promise<Row> {
   try {
-    return await apiRow(ctx, method, path, body)
+    return await apiRow(ctx, method, path, body, waits)
   } catch (err) {
     throw err instanceof McpApiError ? typedApiError(err) : err
   }

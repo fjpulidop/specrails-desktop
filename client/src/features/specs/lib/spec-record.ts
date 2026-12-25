@@ -8,14 +8,34 @@ export type SpecMode = 'live' | 'alone'
 type SpecActor = 'agent' | 'person'
 export type CriterionKind = 'checkable' | 'judgement'
 
-export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string }
-export interface SpecQuestion { question: string; answer?: string; delegated?: boolean }
-export interface ReaderMark { id: string; about: 'criterion' | 'coverage' | 'question'; criterionId?: string; text: string; suggestion?: string; state: 'open' | 'dismissed' | 'resolved'; at: string }
+/** What the person wrote that an act of theirs came from. */
+export interface Said { text: string; at: string; messageId?: string }
+/** A criterion worded before it is needed: what choosing something adds (no `id`) or rewords. */
+export interface PreparedCriterion { id?: string; text: string; kind?: CriterionKind; shown?: string }
+/** `shown`: how it will be shown to be met. `before`: what it said when the person wrote or accepted it, while an agent's rewording waits for them. */
+export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string; shown?: string; before?: string }
+/** `careful`: what choosing it may collide with, said beside it. */
+export interface QuestionOption { text: string; recommended?: true; criteria?: PreparedCriterion[]; careful?: string }
+/** What a choice of the person wrote. Without `before`, it added the criterion. */
+interface WrittenCriterion { id: string; text: string; before?: Omit<SpecCriterion, 'id' | 'retiredBy'> }
+/** `answer`: the text of the option chosen, or what the person wrote. `settledBy` `recommended`: taken by agreeing, without touching it. */
+export interface SpecQuestion { question: string; answer?: string; delegated?: boolean; options?: QuestionOption[]; changes?: string; settledBy?: 'person' | 'recommended'; wrote?: WrittenCriterion[]; said?: Said }
+/** `settled`: how it was settled without a change, and where the answer already was. */
+export interface ReaderMark { id: string; about: 'criterion' | 'coverage' | 'question'; criterionId?: string; text: string; suggestion?: string; state: 'open' | 'dismissed' | 'resolved'; at: string; answeredBy?: string; who?: 'project' | 'person' | 'builder'; settled?: { by: SpecActor | 'builder'; text: string; where?: string; at: string } }
 export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'delegated'; pass: number; criterionId?: string; text: string; before?: string }
 /** The readings of an Intent settled without the person, up to the save; `pass` counts the readings, the one in progress included. */
 export interface AutoCheck { state: 'running' | 'saved' | 'needs-you' | 'stopped' | 'failed'; pass: number; maxPasses: number; startedAt: string; endedAt?: string; reason?: 'marks' | 'passes' | 'person' | 'edited' | 'interrupted' | 'specrails'; detail?: string; changes: AutoCheckChange[] }
-interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }
-export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected' }
+/** `defining`: taken while the Intent was defined. `turned`: what the agent had decided, when the person wanted something else (`text`). */
+export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; defining?: true; otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }; turned?: { text: string; reason: string; at: string; wrote?: WrittenCriterion[]; said?: Said } }
+export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; decidedAt?: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; said?: Said }
+/** What was seen in the project while defining: where to start, never what to do. */
+export interface SpecFound { at: string; places: Array<{ repositoryId?: string; path: string; symbol?: string; why: string }>; today?: string; reuse?: string[]; commands?: string[]; discarded?: string[] }
+/** The reading by someone who was not there. `after`: the criteria reworded since the last look. */
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; unlooked?: true; after?: { criteria: string[] } }
+export type AgreedNext = 'live' | 'alone' | 'save'
+export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unread' | 'ready'
+/** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
+export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
 interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
 interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
 export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
@@ -35,6 +55,8 @@ export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'k
 export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
+/** Why a building could not start. `code` and `details`: which refusal it was, for the ones the app words itself. */
+export interface NotStartedWhy { reason: string; code?: string; details?: string[] }
 export interface SpecRecord {
   id: number
   state: SpecState
@@ -49,6 +71,21 @@ export interface SpecRecord {
   marks: ReaderMark[]
   readerSeen?: unknown
   autoCheck?: AutoCheck
+  reading?: IntentReading
+  found?: SpecFound
+  /** How the person will see the result. */
+  seeing?: string
+  pictures?: Array<{ id: string; name: string }>
+  sketch?: { hash: string; at: string; note?: string }
+  /** A step of a plan: what its last criteria wait for. */
+  completes?: string
+  /** Whether it goes the light way of a small change, and who said so last. `IntentView.small` says if it does. */
+  small?: { on: boolean; by: SpecActor }
+  /** What it may collide with: the law, money, safety, other people's data. */
+  careful?: string[]
+  agreed?: { at: string; via: 'app' | 'companion' | 'mcp' | 'words'; then: AgreedNext; said?: Said }
+  /** Agreed and saved, and its building could not start. */
+  notStarted?: { mode: SpecMode; at: string } & NotStartedWhy
   decisions: SpecDecision[]
   amendments: SpecAmendment[]
   proofs: SpecProof[]
@@ -78,6 +115,8 @@ export interface SpecSummary {
   stop?: SpecStop
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
   missing?: string[]
+  /** Only while it is an Intent. */
+  intent?: IntentView
 }
 
 type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
@@ -125,6 +164,10 @@ export interface SpecStanding {
   delivering: boolean
   /** An Intent: something in it has not been read by the fresh reader (all of it, or what changed since). */
   unread?: boolean
+  /** It was agreed to and nothing is built yet: it can go back to an Intent. */
+  undoable?: true
+  /** They said yes on their phone or in words while it was being read: it goes on by itself as soon as it is. */
+  kept?: { then: AgreedNext } | null
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: boolean
 }
@@ -143,28 +186,42 @@ export interface RailRow extends SpecWork {
 }
 
 export const activeCriteria = (record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] => record.criteria.filter((criterion) => !criterion.retiredBy)
+/** What the agent did to a criterion, building alone, after the person agreed to the rest: nobody has said yes to it. */
+export function sinceAgreed(record: Pick<SpecRecord, 'amendments'>, criterionId: string): 'added' | 'changed' | null {
+  const applied = record.amendments.filter((item) => item.criterionId === criterionId && item.state === 'applied')
+  // With the person there it waits for them; alone it is decided the moment it is asked for.
+  const alone = (item: SpecAmendment | undefined): boolean => item?.by === 'agent' && item.decidedAt === item.at
+  if (!alone(applied[applied.length - 1])) return null
+  return applied.some((item) => item.change === 'added' && alone(item)) ? 'added' : 'changed'
+}
 export const openMarks = (record: Pick<SpecRecord, 'marks'>): ReaderMark[] => record.marks.filter((mark) => mark.state === 'open')
+/** The questions nobody has answered or left to the agent. */
+export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter((item) => !item.answer && !item.delegated)
+/** The option shown as chosen, by its position: the person's, or the recommended one until they touch the question. */
+export function chosenOption(question: SpecQuestion): number | null {
+  const position = question.options?.findIndex((option) => question.answer === undefined ? !question.delegated && option.recommended : option.text === question.answer) ?? -1
+  return position < 0 ? null : position
+}
+/** What has to be said before agreeing: of the whole Intent, or of what was chosen or would be taken by agreeing. */
+export function carefulOf(record: Pick<SpecRecord, 'openQuestions' | 'decisions' | 'careful'>): string[] {
+  const chosen = record.openQuestions.map((item) => { const position = chosenOption(item); return position === null ? undefined : item.options?.[position] })
+  const turned = record.decisions.filter((item) => item.turned && item.otherwise?.text === item.text).map((item) => item.otherwise)
+  return [...new Set([...(record.careful ?? []), ...[...chosen, ...turned].flatMap((item) => (item?.careful ? [item.careful] : []))])]
+}
+/** What the agent decided while defining, as the person can turn it over. */
+export const definingDecisions = (record: Pick<SpecRecord, 'decisions'>): SpecDecision[] => record.decisions.filter((item) => item.defining)
 const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] => record.amendments.filter((item) => item.state === 'pending')
 
-/** What an Intent still lacks before it can be saved, as codes the screen words itself. */
-export type IntentGap =
-  | { kind: 'title' } | { kind: 'problem' } | { kind: 'outcome' } | { kind: 'criteria' }
-  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number } | { kind: 'repositories' }
+/** What an Intent does not say yet, as codes the screen words itself. */
+export type IntentGap = 'title' | 'problem' | 'outcome' | 'criteria' | 'repositories'
 /** `buildable`: how many repositories of the project a Spec can be built in; with several, the Intent names the ones it changes. */
-export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks' | 'repositoryIds'>, buildable = 0): IntentGap[] {
+export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'repositoryIds'>, buildable = 0): IntentGap[] {
   const gaps: IntentGap[] = []
-  if (!record.title.trim()) gaps.push({ kind: 'title' })
-  if (!record.problem.trim()) gaps.push({ kind: 'problem' })
-  if (!record.outcome.trim()) gaps.push({ kind: 'outcome' })
-  const criteria = activeCriteria(record)
-  if (!criteria.length) gaps.push({ kind: 'criteria' })
-  const pending = criteria.filter((criterion) => !criterion.accepted).map((criterion) => criterion.id)
-  if (pending.length) gaps.push({ kind: 'acceptance', ids: pending })
-  const unanswered = record.openQuestions.filter((item) => !item.answer && !item.delegated).length
-  if (unanswered) gaps.push({ kind: 'questions', count: unanswered })
-  const marks = openMarks(record).length
-  if (marks) gaps.push({ kind: 'marks', count: marks })
-  if (buildable > 1 && !record.repositoryIds?.length) gaps.push({ kind: 'repositories' })
+  if (!record.title.trim()) gaps.push('title')
+  if (!record.problem.trim()) gaps.push('problem')
+  if (!record.outcome.trim()) gaps.push('outcome')
+  if (!activeCriteria(record).length) gaps.push('criteria')
+  if (buildable > 1 && !record.repositoryIds?.length) gaps.push('repositories')
   return gaps
 }
 
@@ -268,6 +325,10 @@ export interface SpecChain {
   branch?: string
   prUrl?: string
   autoCheck?: PlanAutoCheck
+  /** A plan that still has an Intent: how all of them stand together. Its `version` is what agreeing to the plan sends back. */
+  intent?: IntentView
+  /** A yes to the whole plan that waits for it to be read, like the one of a Spec. */
+  kept?: { then: AgreedNext } | null
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

@@ -882,6 +882,7 @@
         "../../accepted-commands/runtime/project-commands",
         "../../harness/runtime/build-service",
         "../../harness/runtime/chain-service",
+        "../../harness/runtime/intent-shown",
         "../../harness/runtime/rail-supervisor",
         "../../harness/runtime/spec-workspace",
         "../../specs/domain/spec-chain",
@@ -1050,7 +1051,6 @@
         "node:crypto"
       ],
       "runtime/code-explorer-router.ts": [
-        "../../../build-dirs",
         "../../../db",
         "../../../feature-flags",
         "../../../project-registry",
@@ -1058,16 +1058,36 @@
         "../../../project-repository-provenance",
         "../../../providers",
         "../../../types",
-        "../../../util/git-invocation",
         "./code-activity",
+        "./code-files",
+        "./code-search",
         "./file-provenance",
         "./file-story",
         "./file-story-manager",
         "./file-summary-manager",
-        "child_process",
         "express",
         "fs",
         "node:crypto",
+        "path"
+      ],
+      "runtime/code-files.ts": [
+        "../../../build-dirs",
+        "../../../project-repositories",
+        "../../../util/git-invocation",
+        "./file-provenance",
+        "child_process",
+        "fs",
+        "path"
+      ],
+      "runtime/code-search.ts": [
+        "../../../build-dirs",
+        "../../../project-repositories",
+        "../../../util/git-invocation",
+        "./code-files",
+        "./file-provenance",
+        "child_process",
+        "crypto",
+        "fs",
         "path"
       ],
       "runtime/file-provenance.ts": [
@@ -1118,7 +1138,8 @@
         "../../../feature-flags",
         "../../../project-repositories",
         "./code-explorer-router",
-        "node:crypto",
+        "./code-files",
+        "./code-search",
         "node:fs",
         "node:path"
       ]
@@ -1465,23 +1486,37 @@
   },
   "harness": {
     "publicEntries": [
+      "domain/delivery-answer.ts",
       "domain/instructions.ts",
+      "domain/intent-answer.ts",
+      "domain/intent-reader.ts",
       "domain/verification.ts",
+      "runtime/about-to-start.ts",
+      "runtime/agree-service.ts",
+      "runtime/agreements-of-mission.ts",
       "runtime/auto-check-service.ts",
       "runtime/bring-back-service.ts",
+      "runtime/build-input.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
       "runtime/chain-build.ts",
       "runtime/chain-service.ts",
       "runtime/checkout-release.ts",
       "runtime/core-verification.ts",
+      "runtime/define-service.ts",
       "runtime/deliver-service.ts",
       "runtime/delivered-branch.ts",
       "runtime/delivery-waiting.ts",
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
+      "runtime/intent-news.ts",
+      "runtime/intent-reading.ts",
       "runtime/intent-service.ts",
+      "runtime/intent-shown.ts",
+      "runtime/intent-sketch.ts",
+      "runtime/kept-agreements.ts",
       "runtime/launch-commands.ts",
+      "runtime/left-apart.ts",
       "runtime/ownership-handover.ts",
       "runtime/plan-auto-check-service.ts",
       "runtime/plan-service.ts",
@@ -1491,40 +1526,104 @@
       "runtime/rail-view.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
+      "runtime/spec-files.ts",
       "runtime/spec-merge.ts",
       "runtime/spec-workspace.ts",
       "runtime/start-build.ts",
-      "runtime/stop-build.ts"
+      "runtime/stop-build.ts",
+      "runtime/taken-back.ts",
+      "runtime/undo-service.ts",
+      "runtime/unheard-delivery.ts"
     ],
     "dependencies": {
+      "domain/delivery-answer.ts": [],
       "domain/instructions.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-record"
+      ],
+      "domain/intent-answer.ts": [
+        "../../specs/domain/spec-record"
+      ],
+      "domain/intent-input.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-record"
+      ],
+      "domain/intent-news.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
       ],
       "domain/intent-reader.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-record"
+      ],
+      "domain/intent-sketch.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
       ],
       "domain/reviewer.ts": [
         "../../specs/domain/spec-record",
+        "./instructions",
         "./verification"
       ],
       "domain/supervisor.ts": [
-        "../../specs/domain/spec-record"
+        "../../specs/domain/spec-record",
+        "./instructions"
       ],
       "domain/verification.ts": [],
+      "runtime/about-to-start.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./spec-workspace"
+      ],
       "runtime/agent-run.ts": [
         "../../agent-sessions",
         "./harness-failure",
         "crypto"
       ],
+      "runtime/agree-service.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./about-to-start",
+        "./auto-check-service",
+        "./build-service",
+        "./chain-service",
+        "./intent-service",
+        "./intent-shown",
+        "./kept-agreements",
+        "./launch-commands",
+        "./plan-auto-check-runs",
+        "./presses"
+      ],
+      "runtime/agreements-of-mission.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/ticket-store",
+        "./build-service",
+        "./kept-agreements"
+      ],
       "runtime/auto-check-service.ts": [
         "../../specs/domain/auto-check",
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
-        "./intent-service"
+        "./intent-reading",
+        "./intent-service",
+        "./intent-shown"
       ],
       "runtime/bring-back-service.ts": [
         "../../specs/domain/intent",
+        "../../specs/domain/intent-card",
         "../../specs/domain/non-goals",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1536,6 +1635,13 @@
         "./auto-check-service",
         "./build-turns",
         "crypto"
+      ],
+      "runtime/build-input.ts": [
+        "../../specs/domain/spec-record",
+        "../domain/delivery-answer",
+        "../domain/verification",
+        "./build-service",
+        "./deliver-service"
       ],
       "runtime/build-service.ts": [
         "../../accepted-commands/domain/command-hash",
@@ -1550,7 +1656,9 @@
         "./change-measure",
         "./core-verification",
         "./harness-failure",
-        "./spec-workspace"
+        "./intent-shown",
+        "./spec-workspace",
+        "./unchanged-code"
       ],
       "runtime/build-turns.ts": [
         "../../missions/runtime/flow-turn-context",
@@ -1559,6 +1667,8 @@
         "../../specs/runtime/spec-records",
         "../domain/instructions",
         "./build-service",
+        "./found-since",
+        "./plan-settled",
         "./spec-workspace",
         "fs",
         "path"
@@ -1581,14 +1691,16 @@
         "path"
       ],
       "runtime/chain-service.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
-        "./auto-check-service",
         "./build-service",
+        "./intent-shown",
+        "./kept-agreements",
         "./plan-auto-check-runs",
         "./rail-supervisor",
         "./rail-view",
@@ -1619,6 +1731,25 @@
         "node:path",
         "node:readline"
       ],
+      "runtime/define-service.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../domain/intent-answer",
+        "../domain/intent-input",
+        "../domain/intent-news",
+        "./auto-check-service",
+        "./build-service",
+        "./intent-host",
+        "./intent-news",
+        "./intent-reading",
+        "./intent-service",
+        "./intent-shown",
+        "./plan-service"
+      ],
       "runtime/deliver-service.ts": [
         "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
@@ -1628,6 +1759,8 @@
         "../domain/verification",
         "./build-service",
         "./harness-failure",
+        "./left-apart",
+        "./rail-supervisor",
         "./review-service",
         "./spec-workspace"
       ],
@@ -1640,20 +1773,79 @@
         "./rail-view",
         "./spec-workspace"
       ],
+      "runtime/found-since.ts": [
+        "../../specs/domain/spec-record",
+        "../domain/instructions",
+        "./spec-workspace",
+        "child_process"
+      ],
       "runtime/harness-failure.ts": [],
       "runtime/harness-hosts.ts": [
         "./agent-run",
         "./rail-view"
       ],
+      "runtime/intent-host.ts": [
+        "../../../project-repositories",
+        "../../../worktree-manager",
+        "../../code/runtime/code-explorer-router",
+        "../../specs/domain/spec-record",
+        "../domain/intent-input",
+        "fs",
+        "os",
+        "path"
+      ],
+      "runtime/intent-news.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../../specs/runtime/ticket-store",
+        "../domain/intent-news",
+        "fs",
+        "path"
+      ],
+      "runtime/intent-reading.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "../domain/intent-answer",
+        "./harness-hosts",
+        "./intent-service",
+        "./intent-shown",
+        "./pure-model"
+      ],
       "runtime/intent-service.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../domain/intent-input",
+        "../domain/intent-news",
         "../domain/intent-reader",
+        "../domain/intent-sketch",
         "./harness-failure",
-        "./pure-model",
-        "crypto"
+        "./intent-sketch",
+        "./pure-model"
+      ],
+      "runtime/intent-shown.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records"
+      ],
+      "runtime/intent-sketch.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../domain/intent-sketch",
+        "fs",
+        "path"
+      ],
+      "runtime/kept-agreements.ts": [
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records"
       ],
       "runtime/launch-commands.ts": [
         "../../accepted-commands/domain/command-hash",
@@ -1663,6 +1855,12 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./chain-service"
+      ],
+      "runtime/left-apart.ts": [
+        "./change-measure",
+        "./spec-workspace",
+        "fs",
+        "path"
       ],
       "runtime/ownership-handover.ts": [
         "../../specs/domain/spec-chain",
@@ -1692,6 +1890,7 @@
         "./plan-auto-check-runs"
       ],
       "runtime/plan-service.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1701,6 +1900,15 @@
         "./build-service",
         "./chain-service",
         "./intent-service"
+      ],
+      "runtime/plan-settled.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "./build-service"
+      ],
+      "runtime/presses.ts": [
+        "./spec-workspace"
       ],
       "runtime/pure-model.ts": [
         "../../../providers",
@@ -1747,6 +1955,7 @@
         "./rail-supervisor"
       ],
       "runtime/review-service.ts": [
+        "../../../providers",
         "../../agent-sessions",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1754,10 +1963,12 @@
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
         "../domain/reviewer",
+        "../domain/verification",
         "./agent-run",
         "./build-service",
         "./change-measure",
         "./harness-failure",
+        "./plan-settled",
         "./spec-workspace",
         "child_process",
         "crypto",
@@ -1765,6 +1976,13 @@
         "path"
       ],
       "runtime/running-jobs.ts": [],
+      "runtime/spec-files.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "fs",
+        "path"
+      ],
       "runtime/spec-merge.ts": [
         "../../delivery/runtime/pr-merge/pr-merge",
         "../../specs/domain/spec-history",
@@ -1779,6 +1997,7 @@
       ],
       "runtime/spec-workspace.ts": [
         "../../../worktree-overlay",
+        "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../domain/verification",
         "crypto",
@@ -1786,13 +2005,16 @@
         "path"
       ],
       "runtime/start-build.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "./build-service",
         "./build-turns",
-        "./spec-workspace"
+        "./running-jobs",
+        "./spec-workspace",
+        "./taken-back"
       ],
       "runtime/stop-build.ts": [
         "../../specs/domain/spec-history",
@@ -1800,7 +2022,47 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./running-jobs"
-      ]
+      ],
+      "runtime/taken-back.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "./spec-workspace",
+        "path"
+      ],
+      "runtime/unchanged-code.ts": [
+        "../../../repo-lock",
+        "../../../worktree-manager",
+        "../../../worktree-node-modules",
+        "../../specs/runtime/spec-record-store",
+        "../../terminals/runtime/run-port-leases",
+        "../domain/verification",
+        "./build-service",
+        "./change-measure",
+        "./spec-workspace",
+        "fs",
+        "path"
+      ],
+      "runtime/undo-service.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./agree-service",
+        "./build-service",
+        "./build-turns",
+        "./chain-service",
+        "./kept-agreements",
+        "./rail-supervisor",
+        "./running-jobs",
+        "./spec-workspace",
+        "./start-build",
+        "./taken-back",
+        "fs",
+        "path"
+      ],
+      "runtime/unheard-delivery.ts": []
     }
   },
   "inbox": {
@@ -1815,6 +2077,7 @@
         "../../../project-router-tickets-build",
         "../../../util/event-loop-slices",
         "../../../workspace-resolution",
+        "../../agents/runtime/agent-store",
         "../../harness/runtime/harness-hosts",
         "../application",
         "../domain",
@@ -1842,7 +2105,9 @@
         "../../harness/runtime/build-service",
         "../../harness/runtime/chain-service",
         "../../harness/runtime/delivery-waiting",
+        "../../harness/runtime/intent-shown",
         "../../harness/runtime/rail-view",
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
@@ -1873,6 +2138,7 @@
       "runtime/agent-cwd-manager.ts",
       "runtime/agent-fence-promotion.ts",
       "runtime/agent-input-store.ts",
+      "runtime/agent-operator-prompt.ts",
       "runtime/agent-steering.ts",
       "runtime/agent-tier.ts",
       "runtime/flow-turn-context.ts",
@@ -1885,7 +2151,9 @@
       "runtime/mission-session-projector.ts",
       "runtime/mobile-view.ts",
       "runtime/person-messages.ts",
+      "runtime/project-guide.ts",
       "runtime/session-renewal.ts",
+      "runtime/turn-news.ts",
       "runtime/turn-rows.ts",
       "runtime/turn-transcript.ts"
     ],
@@ -1954,6 +2222,7 @@
         "./person-messages",
         "./process-turn",
         "./session-renewal",
+        "./turn-news",
         "./turn-transcript",
         "child_process",
         "crypto",
@@ -1999,13 +2268,17 @@
       "runtime/agent-context-resolver.ts": [
         "../../../db",
         "../../../desktop-db",
+        "../../../install-config-path",
         "../../../project-registry",
         "../../../project-repositories",
         "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
         "../../code/runtime/code-explorer-router",
+        "../../specs/domain/decided-before",
         "../../specs/runtime/spec-addenda-core",
+        "../../specs/runtime/spec-record-store",
         "../../specs/runtime/ticket-store",
+        "./project-guide",
         "./turn-rows"
       ],
       "runtime/agent-cwd-manager.ts": [
@@ -2081,6 +2354,7 @@
         "../../agent-sessions",
         "../../agent-sessions/runtime/session-host-registry",
         "../../agents/runtime/agent-store",
+        "../../agents/runtime/conversation-context-usage",
         "../../audit",
         "./agent-session-store",
         "./core-session-runner",
@@ -2199,7 +2473,8 @@
         "node:string_decoder"
       ],
       "runtime/person-messages.ts": [
-        "../../../db"
+        "../../../db",
+        "../../specs/domain/spec-record"
       ],
       "runtime/process-turn.ts": [
         "../../../providers/types",
@@ -2207,6 +2482,12 @@
         "../../agents/runtime/agent-store",
         "./mission-live",
         "./turn-transcript"
+      ],
+      "runtime/project-guide.ts": [
+        "../../../project-repositories",
+        "../../code/runtime/code-explorer-router",
+        "fs",
+        "path"
       ],
       "runtime/session-renewal.ts": [
         "../../../db",
@@ -2217,6 +2498,7 @@
         "./mission-plan",
         "./mission-session-summary"
       ],
+      "runtime/turn-news.ts": [],
       "runtime/turn-rows.ts": [
         "../../agent-sessions",
         "../../agents/runtime/agent-store"
@@ -2484,6 +2766,8 @@
   "specs": {
     "publicEntries": [
       "domain/auto-check.ts",
+      "domain/decided-before.ts",
+      "domain/intent-card.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
       "domain/spec-chain.ts",
@@ -2508,6 +2792,13 @@
     ],
     "dependencies": {
       "domain/auto-check.ts": [
+        "./intent-card",
+        "./spec-record"
+      ],
+      "domain/decided-before.ts": [
+        "./spec-record"
+      ],
+      "domain/intent-card.ts": [
         "./spec-record"
       ],
       "domain/intent.ts": [],
@@ -2523,6 +2814,7 @@
         "./spec-record"
       ],
       "domain/spec-markdown.ts": [
+        "./intent-card",
         "./spec-record"
       ],
       "domain/spec-ownership.ts": [
@@ -2558,6 +2850,7 @@
         "path"
       ],
       "runtime/spec-records.ts": [
+        "../domain/intent-card",
         "../domain/spec-chain",
         "../domain/spec-history",
         "../domain/spec-ownership",
@@ -2565,6 +2858,7 @@
         "./spec-history-binding",
         "./spec-record-store",
         "./ticket-store",
+        "crypto",
         "fs",
         "path"
       ],

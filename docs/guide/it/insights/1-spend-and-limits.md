@@ -4,7 +4,7 @@ Analytics mostra dove va la tua spesa in IA e ti permette di fissarle dei limiti
 
 ## Leggere la pagina Analytics
 
-La pagina **Analytics** di un progetto conta ogni chiamata all’IA in quel progetto: la costruzione delle Spec (l’agente, il lettore nuovo e il revisore), le missioni legate al progetto e le spiegazioni del codice. Le missioni senza progetto vengono contate solo nella vista di tutti i progetti.
+La pagina **Analytics** di un progetto conta ogni chiamata all’IA in quel progetto: la costruzione delle Spec (l’agente, Auto Check e il revisore), le missioni legate al progetto e le spiegazioni del codice. Le missioni senza progetto vengono contate solo nella vista di tutti i progetti.
 
 Dall’alto in basso trovi:
 

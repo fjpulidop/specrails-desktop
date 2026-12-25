@@ -6,6 +6,9 @@ import { addProject, initDesktopDb, type ProjectRow } from '../../../desktop-db'
 import { initDb, type DbInstance } from '../../../db'
 import type { ProjectContext } from '../../../project-registry'
 import type { AgentMessage } from '../../agents/runtime/agent-store'
+import { projectHomeDir } from '../../../install-config-path'
+import { newIntent } from '../../specs/domain/spec-record'
+import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { resolveTicketStoragePath } from '../../specs/runtime/ticket-store'
 import { PROJECT_SNAPSHOT_MAX_REPEATS, PROJECT_SNAPSHOT_UNCHANGED, buildAgentHistoryBlock, buildAgentProjectContextBlock, buildResolvedAgentContextBlock, projectSnapshotForTurn, rememberProjectSnapshot, type AgentContextReference, type AgentContextRegistry, type ProjectSnapshotMemory } from './agent-context-resolver'
 
@@ -142,6 +145,44 @@ describe('agent project context isolation', () => {
       expect(first).toContain('spec.counts: {"done":1,"in_progress":1,"todo":1}')
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('does not send the guides of the project again when only the board moved', () => {
+    fs.mkdirSync(projects[0].path, { recursive: true })
+    fs.writeFileSync(path.join(projects[0].path, 'AGENTS.md'), 'Prices are kept in cents.')
+    const build = (): string => buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })
+    const before = build()
+    expect(before).toContain('<guide file="AGENTS.md">\nPrices are kept in cents.\n</guide>')
+    writeTicket(projects[0], 'A new card')
+    const after = build(), previous: ProjectSnapshotMemory = { session: 'conv', snapshot: before, usedTokens: 40_000, repeats: 0 }
+    const resumed = { session: 'conv', fresh: false, context: { usedTokens: 52_000 } }
+    const told = projectSnapshotForTurn(after, previous, resumed)
+    expect(told.unchanged).toBe(false)
+    expect(told.text).toContain('A new card')
+    expect(told.text).not.toContain('Prices are kept in cents.')
+    expect(projectSnapshotForTurn(after, previous, { ...resumed, fresh: true }).text).toBe(after)
+    // What was held back is sent whole after as many turns as the rest.
+    expect(rememberProjectSnapshot(previous, { session: 'conv', snapshot: after, unchanged: false, usedTokens: 60_000 })?.repeats).toBe(1)
+    fs.writeFileSync(path.join(projects[0].path, 'AGENTS.md'), 'Prices are kept in euros.')
+    expect(projectSnapshotForTurn(build(), previous, resumed).text).toContain('Prices are kept in euros.')
+  })
+
+  it('says what the person already decided in the project, in other missions than this one', () => {
+    const previous = process.env.SPECRAILS_REGISTRY_HOME
+    process.env.SPECRAILS_REGISTRY_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'decided-home-'))
+    try {
+      const build = (conversationId?: string): string => buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a', ...(conversationId ? { conversationId } : {}) })
+      expect(build('here')).not.toContain('already decided')
+      const decide = (id: number, conversationId: string, answer: string): void => { writeSpecRecord(projectHomeDir(projects[0].slug), { ...newIntent(id, `2026-12-0${id}T10:00:00.000Z`), title: 'Discounts', state: 'closed', conversationId, openQuestions: [{ question: 'Once for each customer?', answer, settledBy: 'person' }] }) }
+      decide(1, 'elsewhere', 'Once.'); decide(2, 'here', 'As often as they like.')
+      expect(build('here')).toContain('### What they already decided here, in earlier Specs (the newest first, and it wins)\n\n- Once for each customer? Once. (Spec 1, Discounts)')
+      expect(build('here')).not.toContain('As often as they like.')
+      expect(build('another')).toContain('As often as they like.')
+    } finally {
+      fs.rmSync(process.env.SPECRAILS_REGISTRY_HOME!, { recursive: true, force: true })
+      if (previous === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+      else process.env.SPECRAILS_REGISTRY_HOME = previous
     }
   })
 

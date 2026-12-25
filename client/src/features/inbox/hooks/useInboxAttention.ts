@@ -26,6 +26,7 @@ export function inboxAttentionText(item: InboxItem): { title: string; body: stri
 /** What the item is, for the return toast: its kind, project and title ("Alpha · Add login is ready for review"). */
 export function inboxAttentionCopy(item: InboxItem): AttentionCopy {
   const kind: AttentionCopyKind = item.kind === 'amendment' ? 'question'
+    : item.kind === 'intent' ? (item.intent?.asks ? 'question' : 'review')
     : item.kind === 'delivery' ? 'review'
     : item.kind === 'stopped' ? 'stopped'
     : item.kind === 'chain' ? (item.chain?.standing === 'held' ? 'held' : 'stopped')

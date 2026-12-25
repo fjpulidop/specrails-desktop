@@ -1,0 +1,120 @@
+/**
+ * What the agent that defines an Intent is told of it: how it stands, what the reader marked, what is missing, and the
+ * one thing that is next. In the answer of its own call, or in a turn of its own when it comes after it.
+ */
+import { activeCriteria, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
+
+/** What presenting it led to. `settle`: it has marks for the agent. `late`: the reader is still at it. */
+export type NextStep = 'incomplete' | 'waits' | 'not-looked' | 'settle' | 'late' | 'failed' | 'asks' | 'done'
+export type AnsweredMark = Pick<ReaderMark, 'id' | 'about' | 'criterionId' | 'text' | 'suggestion' | 'who'>
+export interface AnsweredIntent {
+  id: number
+  /** Its place in a plan, from 1. */
+  step?: number
+  created?: boolean
+  next: NextStep
+  marks?: readonly AnsweredMark[]
+  /** What code alone says is missing of it. */
+  missing?: readonly string[]
+  /** What was not kept of what was sent, and what else has to be put right. */
+  left?: readonly string[]
+  /** What the person did on the card since the agent was last told. */
+  meanwhile?: string
+  /** They wrote on it something that has to be written into the Intent. */
+  hasWritten?: boolean
+  /** What they ask for from the card, in their words. */
+  asked?: readonly string[]
+  /** The numbers given to what came without one. */
+  numbers?: string
+  /** It was changed in the person's own words, and a yes given with them would cover it as it stands. */
+  said?: boolean
+  /** Why it could not be read. */
+  detail?: string
+}
+
+const WHOSE = { project: 'the project answers it', person: 'only the user can answer it', builder: 'there is a sensible answer' } as const
+const markLine = (mark: AnsweredMark): string => {
+  const about = mark.about === 'criterion' ? mark.criterionId : mark.about === 'coverage' ? 'missing' : `a question${mark.who ? `, ${WHOSE[mark.who]}` : ''}`
+  return `- ${mark.id} (${about}): ${mark.text}${mark.suggestion ? ` ${mark.about === 'criterion' ? 'Instead' : 'Add'}: "${mark.suggestion}"` : ''}`
+}
+const HOW_TO_SETTLE = 'A criterion, decision or question that settles a mark names it (answers: ["M1"]); what is already answered goes in marks: [{ id, answer, where }].'
+const WRITE_IT_IN = 'The user wrote on the card, as said above. Write what it changes in the Intent.'
+const askedLines = (asked: readonly string[] = []): string[] => asked.map(text => `The user asks, from the card: "${text}"`)
+const NEXT: Record<'settle' | 'waits' | 'not-looked', string> = {
+  settle: `A reader who was not here marked this. Settle all of it in one more call, saying nothing of it: it is not for the user. ${HOW_TO_SETTLE}`,
+  waits: 'It is read when what was left out comes.',
+  'not-looked': 'Nothing was looked at: open the project, then send found with what you saw. It is not read or ready until then.',
+}
+/** It can be left as it is: how it stands, and what the agent does then. */
+const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, string]> = {
+  late: ['It is still being read.', 'finish your answer: the marks will reach you.'],
+  failed: ['It is stored, but it could not be read.', 'give your short reply: the user can have it read again from the card.'],
+  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found and what you need from them.'],
+  done: ['Read and ready.', 'give your short reply: the user has the card.'],
+}
+/** Only the agent knows whether they were. */
+const THEIR_YES = 'If what they wrote was their yes too,'
+/** The first that applies speaks for all the steps of a plan. */
+const ORDER: readonly NextStep[] = ['incomplete', 'waits', 'not-looked', 'settle', 'late', 'failed', 'asks', 'done']
+
+function nextLine(intents: readonly AnsweredIntent[]): string {
+  const next = ORDER.find(step => intents.some(intent => intent.next === step))!, those = intents.filter(intent => intent.next === next)
+  const named = those.length < intents.length && next !== 'settle' ? `Step ${those.map(intent => intent.step).join(', ')}: ` : ''
+  if (next === 'settle' && !those.some(intent => intent.marks?.length)) return 'Do it in one more call, with keep: true.'
+  if (next === 'incomplete') return `${named}Send what is missing with keep: true.`
+  const isTheirs = intents.some(({ said }) => said)
+  if (next === 'settle') return NEXT.settle + (isTheirs ? ` ${THEIR_YES} decide what has a usual answer instead of asking them again, and then call agree with all they wrote.` : '')
+  if (next === 'waits' || next === 'not-looked') return named + NEXT[next]
+  const [stands, then] = STANDS[next], why = next === 'failed' && those[0]!.detail ? ` (${those[0]!.detail})` : ''
+  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then}` : then[0]!.toUpperCase() + then.slice(1)}`
+}
+
+/** The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could not be taken, and why. */
+export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = []): string {
+  const each = intents.map(intent => [
+    `${plan && intent.step ? `Step ${intent.step}, Spec ${intent.id}` : `Spec ${intent.id}`}: ${intent.created ? 'the user has its card.' : 'corrected.'}${intent.numbers ? ` ${intent.numbers}` : ''}`,
+    ...(intent.meanwhile ? [`On the card meanwhile: ${intent.meanwhile} That stays as they have it.`] : []),
+    ...(intent.left ?? []), ...(intent.hasWritten ? [WRITE_IT_IN] : []), ...askedLines(intent.asked),
+    ...(intent.marks?.length ? ['Marks:', ...intent.marks.map(markLine)] : []),
+    ...(intent.missing?.length ? [`Missing: ${intent.missing.join(' ')}`] : []),
+  ].join('\n'))
+  return [
+    ...(plan ? [`The plan "${plan.name}" has ${plan.steps} ${plan.steps === 1 ? 'step' : 'steps'}, built in this order.`] : []), ...each,
+    ...refused.map(({ step, reason }) => `${step ? `Step ${step}` : 'One of them'} was not taken: ${reason}${intents.length ? ' The others are stored: send only this one again, with its step.' : ''}`),
+    ...(intents.length ? [nextLine(intents)] : []),
+  ].join('\n')
+}
+
+const spanOf = (ids: readonly string[]): string => {
+  const inARow = ids.length > 2 && ids.every((id, index) => index === 0 || Number(id.slice(1)) === Number(ids[index - 1]!.slice(1)) + 1)
+  return inARow ? `${ids[0]}–${ids.at(-1)}` : ids.join(', ')
+}
+/** The numbers its criteria and decisions were given: whoever sent them without one needs them to correct it. */
+export function numbersOf(before: SpecRecord | undefined, after: SpecRecord): string {
+  const criteria = spanOf(activeCriteria(after).map(item => item.id).filter(id => !before?.criteria.some(item => item.id === id)))
+  const decisions = spanOf(after.decisions.filter(item => item.defining && !before?.decisions.some(each => each.id === item.id)).map(item => item.id))
+  if (!criteria && !decisions) return ''
+  if (before) return `New in it: ${[criteria, decisions].filter(Boolean).join(' and ')}, in the order you sent them.`
+  return `${[...(criteria ? [`Its criteria are ${criteria}`] : []), ...(decisions ? [`${criteria ? 'its' : 'Its'} decisions ${decisions}`] : [])].join(' and ')}, in the order you sent them.`
+}
+
+/** Something about an Intent that has to reach its agent outside a call of its own. */
+export interface ToTell {
+  id: number
+  title: string
+  /** What the reader marked after its turn, or what the person left to it. */
+  marks: readonly AnsweredMark[]
+  /** The person wrote on the card something that has to be written into the Intent. */
+  hasWritten: boolean
+  /** What they ask for from the card, in their words. */
+  asked: readonly string[]
+}
+/** The message of a turn that Specrails starts for it. What they did on the card comes with every turn (`newsOf`). */
+export function toldApart(intents: readonly ToTell[]): string {
+  const about = intents.map(({ id, title, marks, hasWritten, asked }) => [
+    `Spec ${id}, "${title}":`,
+    ...(hasWritten ? [WRITE_IT_IN] : []), ...askedLines(asked),
+    ...(marks.length ? ['A reader who was not here marked this. Settle it: it is not for the user.', ...marks.map(markLine)] : []),
+  ].join('\n'))
+  return [...about, `All of it in one specrails_mission(intent) call, with keep: true.${intents.some(intent => intent.marks.length) ? ` ${HOW_TO_SETTLE}` : ''} Then one line to the user, only if something they had read is different now.`].join('\n')
+}

@@ -12,7 +12,7 @@ import type { ProjectRow } from '../../../desktop-db'
 
 const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
 const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
-const ctx = (over: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row }, ...over }) as unknown as V2CallContext
+const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, ...over }) as unknown as V2CallContext
 const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
@@ -38,6 +38,26 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rules')
   })
 
+  it('tells the agent of a mission how what they ask for there gets into a Spec that another conversation builds', async () => {
+    const read = async (state: string, over: Record<string, unknown>) => { api.mockResolvedValue({ ...body, record: { id: 7, state, conversationId: 'builder' } }); return (await action.handler(ctx(over), { ref: 'spec:proj/7' }) as { data: Record<string, unknown> }).data.next }
+    const mission = { firstPartyAgent: true, originConversationId: 'm1' }
+    expect(await read('delivered', mission)).toMatch(/^mission:builder builds it\. .*specrails_mission\(amend\), with spec 7 and all they wrote in words/)
+    expect(await read('building', mission)).toBeDefined()
+    // Not to who builds it, nor of what nobody builds, nor to an assistant outside, who has no words of theirs to copy.
+    expect([await read('delivered', { ...mission, originConversationId: 'builder' }), await read('saved', mission), await read('delivered', {})]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('leaves what is the person’s to them, and tells the agent of their mission how it passes on what they said', async () => {
+    const agent = ctx({ firstPartyAgent: true, originConversationId: 'm1', v2: { t: (key: string, values: Record<string, unknown> = {}) => [key, ...Object.values(values)].join(' ') } })
+    const refused = async (op: string) => (await action.handler(agent, { ref: 'spec:proj/7', options: { op, chain: 'K1' } }).then(() => { throw new Error('it went through') }, (error: V2ToolError) => error)).message
+    expect(await refused('check')).toBe('specs.error.person_only specs.error.in_their_words specrails_mission(agree)')
+    expect(await refused('undo')).toContain('specrails_mission(undo)')
+    expect(await refused('edit')).toContain('specrails_mission(intent)')
+    // A rule is never passed on.
+    expect(await refused('rule')).toBe('specs.error.person_only')
+    expect(api).not.toHaveBeenCalled()
+  })
+
   it('sends each change to its route', async () => {
     // A launch asks afterwards what it goes on without.
     const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls.filter(([, , path]) => !String(path).endsWith('/commands')).at(-1)!.slice(1) }
@@ -51,7 +71,7 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer_mark', mark: 'M1', delegated: true })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { delegated: true }])
     expect(await call({ op: 'repositories', repositories: ['specrails-web'] })).toEqual(['PUT', '/projects/p1/tickets/7/record/repositories', { repositories: ['specrails-web'] }])
     expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
-    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'r' }])
+    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, shown: undefined, reason: 'r' }])
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])

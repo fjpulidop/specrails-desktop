@@ -9,6 +9,7 @@ import { AGENT, PERSON, SPECRAILS, type ChangeAuthor } from '../../specs/domain/
 import { acceptCriteria, amend, closeSpec, discardSpec, markDelivered, markProofsPassed, proposeIntent, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { createSpecHistory, type SpecHistory } from '../../specs/runtime/spec-history'
 import { bindSpecHistory } from '../../specs/runtime/spec-history-binding'
+import { changeIntentPart, defineIntent } from '../../specs/domain/intent-card'
 import { changeSpec, createIntentCard, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { mutateStore, readStore, type Ticket } from '../../specs/runtime/ticket-store'
@@ -66,6 +67,32 @@ describe('an Intent', () => {
     expect(ticket(id)).toMatchObject({ title: 'Export invoices', priority: null, labels: [], assignee: null })
     expect(lines(id)[0]).toMatchObject({ op: 'brought_back', actor: 'person', via: 'app', ref: first })
     expect(history.now(id)!.definition).toEqual(preview.after)
+  })
+
+  it('has again what was decided, how it is shown and seen, and what to be careful with', () => {
+    const id = intent()
+    change(id, (record, at) => defineIntent(record, {
+      keep: true, criteria: [{ id: 'C1', text: 'A file is written.', shown: 'A test' }], decisions: [{ text: 'With a header', reason: 'They open it in a sheet', otherwise: { text: 'Without a header', criteria: [{ text: 'The first line is a row.' }] } }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Press Export', careful: ['Names of customers'],
+    }, 'agent', at), AGENT)
+    const first = lines(id)[0]!.id
+    change(id, (record, at) => changeIntentPart(changeIntentPart(record, { decision: 'D1', turn: true }, at), { criterion: 'C1', shown: 'By hand' }, at))
+    const turned = lines(id)[0]!.id
+    change(id, (record, at) => defineIntent(record, { seeing: '', careful: [], decisions: [{ id: 'D1', text: 'Without a header', reason: 'r' }, { text: 'Another one', reason: 'r' }] }, 'agent', at), AGENT)
+    const preview = bringBackPreview(env, history, id, first)
+    expect(preview).toMatchObject({ way: 'intent', stays: [], changes: ['criteria', 'decisions', 'seeing', 'careful'] })
+    back(id, first)
+    expect(loadSpec(env, id).record).toMatchObject({
+      seeing: 'Press Export', careful: ['Names of customers'], criteria: [{ id: 'C1', shown: 'A test' }, { id: 'C2' }],
+      // The one that is still there is that one, with its other way.
+      decisions: [{ id: 'D1', text: 'With a header', by: 'agent', otherwise: { text: 'Without a header' } }, { text: 'It is a file', reason: 'It travels', by: 'person' }],
+    })
+    expect(loadSpec(env, id).record.criteria).toHaveLength(2)
+    expect(bringBackPreview(env, history, id, turned)).toMatchObject({ stays: [], changes: ['criteria', 'decisions'] })
+    back(id, turned)
+    expect(loadSpec(env, id).record).toMatchObject({ decisions: [{ id: 'D1', text: 'Without a header', by: 'person', turned: { text: 'With a header' } }, { text: 'It is a file' }], criteria: [{ shown: 'By hand' }, {}, { text: 'The first line is a row.' }] })
+    // Out of it, a new one: what the person said without a reason has one.
+    const made = back(id, turned, true).record!
+    expect(made).toMatchObject({ seeing: 'Press Export', decisions: [{ id: 'D1', text: 'Without a header', reason: expect.stringMatching(/^Back to the version of /) }, { text: 'It is a file', reason: 'It travels' }] })
   })
 
   it('has to be read again by the fresh reader before it is saved', () => {

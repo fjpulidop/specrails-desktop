@@ -2,13 +2,13 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, closeSpec, decideAmendment, markDelivered, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec } from '../../specs/runtime/spec-records'
 import { BUILD_INSTRUCTIONS, modeInstructions } from '../domain/instructions'
 import { DEFINE_INSTRUCTIONS } from '../../missions/runtime/agent-operator-prompt'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
-import { createBuildTurnContext } from './build-turns'
+import { briefAgain, createBuildTurnContext, undoBuildSession } from './build-turns'
 import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
@@ -74,7 +74,7 @@ describe('a conversation that builds a Spec', () => {
     expect(first).toContain(`# The Spec you are building (${id})`)
     expect(first).toContain('- C1: There is an Export button.')
     expect(first).toContain('- C2 (for the person to judge): It looks tidy.')
-    expect(first).toContain('Left for you to decide (record each with decide):\n- Comma or semicolon?')
+    expect(first).toContain('Left for you to decide (record each):\n- Comma or semicolon?')
     expect(first).toContain('Budget: 90 minutes of work, no spend limit.')
     expect(first).toContain('The person is here.')
     await turns.briefingDelivered!('conv-1', `spec-${id}`)
@@ -99,6 +99,20 @@ describe('a conversation that builds a Spec', () => {
     expect('handoff' in turns || 'offerable' in turns).toBe(false)
   })
 
+  it('is handed what only this computer knows: what became of what was found, and the files that go with it', () => {
+    const id = spec('conv-1', 'live')
+    // Its checkout cannot be read here: that is no reason to stay without a turn.
+    env.filesOf = vi.fn(() => ['/home/specs/1/sketch.html'])
+    changeSpec(PERSON, env, id, record => ({ ...record, found: { at: '', places: [{ path: 'src/list.ts', why: 'the rows' }], commits: [{ repositoryId: 'r0', sha: 'b'.repeat(40) }] } }))
+    expect(context().forConversation('conv-1')!.briefing).toContain('- src/list.ts: the rows [changed since: read it]')
+    expect(context().forConversation('conv-1')!.briefing).toContain('- /home/specs/1/sketch.html')
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    env.filesOf = () => { throw new Error('no folder') }
+    expect(context().forConversation('conv-1')!.briefing).toContain('# The Spec you are building')
+    expect(warned).toHaveBeenCalledTimes(1)
+    warned.mockRestore()
+  })
+
   it('names every checkout when the Spec spans several repositories, and prepares the turn', () => {
     const prepare = vi.fn(() => { throw new Error('the preparation failed') })
     const turns = context(prepare)
@@ -108,10 +122,10 @@ describe('a conversation that builds a Spec', () => {
   })
 
   it('carries instructions that are the same on every turn and say what the design promised', () => {
-    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'look at spec', 'record it with decide at that moment', 'Leave a proof for every criterion', 'verify is for before delivering', 'preexisting or flaky is not yours',
+    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'Look at spec', 'record it with its reason: decide, or decisions in deliver', 'Leave a proof for every criterion', 'preexisting or flaky is not yours',
       'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change them']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
     expect(BUILD_INSTRUCTIONS).not.toMatch(/orchestrat|delegate the|OpenSpec|scribe/i)
-    for (const phrase of ['specrails_mission(intent)', 'what and why,\n  never how', 'none counts until the user accepts it', 'check true', 'is the user\'s act']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
+    for (const phrase of ['specrails_mission(intent)', 'never how', 'nothing is built until they agree', 'Agreeing is theirs']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
   })
 })
 
@@ -161,6 +175,43 @@ describe('the session a Spec is built in', () => {
     expect(turnOf('conv-1')).toMatchObject({ coreSessionId: first.coreSessionId })
     expect(turnOf('conv-1').briefing).toBeUndefined()
     expect(left).toEqual([])
+  })
+
+  it('lets whoever defined it go on with what it read, live and once: nobody else, not on a rail, and not after its first turn', async () => {
+    const here = spec('conv-1'), elsewhere = spec('conv-2'), rail = spec('conv-3')
+    await startBuild(PERSON, env, here, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, elsewhere, 'live', deps(), 'conv-4')
+    await startBuild(PERSON, env, rail, 'alone', deps())
+    // Its session may keep the instructions it was opened with: the ones for building come in this turn, with the Spec.
+    for (const told of [BUILD_INSTRUCTIONS, `# The Spec you are building (${here})`, 'You defined this Spec here', modeInstructions('live')]) expect(turnOf('conv-1').goesOn).toContain(told)
+    // Whoever cannot go on is told everything, as anybody else, in a session opened with those instructions.
+    for (const only of [BUILD_INSTRUCTIONS, 'You defined this Spec here']) expect(turnOf('conv-1').briefing).not.toContain(only)
+    expect(turnOf('conv-1').systemPrompt).toBe(BUILD_INSTRUCTIONS)
+    expect([turnOf('conv-4').goesOn, turnOf('conv-3').goesOn]).toEqual([undefined, undefined])
+    await context().briefingDelivered!('conv-1', `spec-${here}`)
+    expect(turnOf('conv-1').goesOn).toBeUndefined()
+    // Told again whole (its record changed where it could not see it), it is in the session it already had.
+    briefAgain(env, here)
+    expect(turnOf('conv-1')).toMatchObject({ briefing: expect.stringContaining('# The Spec you are building') })
+    expect(turnOf('conv-1').goesOn).toBeUndefined()
+  })
+
+  it('of a start that was undone is left, and the Spec is again as if nobody had built it', async () => {
+    const id = spec('conv-1')
+    expect(undoBuildSession(env, id)).toBeUndefined()
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
+    const first = turnOf('conv-1')
+    await context().briefingDelivered!('conv-1', first.flowId)
+    const session = undoBuildSession(env, id)!
+    expect([session.conversationId, session.flowId, session.coreSessionId('p1')]).toEqual(['conv-1', first.flowId, first.coreSessionId])
+    // Agreed again there: another session, and it goes on with what it read. In another mission, that one is told everything.
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
+    expect(turnOf('conv-1').coreSessionId).not.toBe(first.coreSessionId)
+    expect(turnOf('conv-1').goesOn).toContain('You defined this Spec here')
+    undoBuildSession(env, id)
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-2')
+    expect(turnOf('conv-2').goesOn).toBeUndefined()
+    expect(turnOf('conv-2').briefing).toContain('# The Spec you are building')
   })
 
   it('is not shared when another conversation goes on with the Spec: that one starts its own, told the Spec whole, and the one before is closed', async () => {
@@ -231,6 +282,71 @@ describe('the session a Spec is built in', () => {
     expect(building.flowId).toBe(`spec-${second}`)
     await context().briefingDelivered!('conv-1', `spec-${first}`)
     expect(turnOf('conv-1').briefing).toBe(building.briefing)
+  })
+})
+
+describe('what changes in the criteria of a Spec while it is built', () => {
+  type Change = Partial<Parameters<typeof amend>[1]> & { change: Parameters<typeof amend>[1]['change'] }
+  const said = { text: 'Name the file after the day.', at: '2026-01-01T00:00:00.000Z', messageId: 'm1' }
+  const added: Change = { change: 'added', text: 'The file is named after the day.', shown: 'A test that reads its name.' }
+  const isNew = '- C3 is new: The file is named after the day. Shown by: A test that reads its name.'
+  const change = (id: number, input: Change) => changeSpec(PERSON, env, id, (record, at) => amend(record, { reason: 'It was asked for.', by: 'person', ...input }, record.mode!, at).record)
+  function building(mode: SpecMode, reached = true) {
+    const tellNow = vi.fn(async (_conversationId: string, _text: string) => reached)
+    const turns = createBuildTurnContext({ conversationProject: () => 'p1', envFor: () => env, tellNow }), id = spec('conv-1', mode)
+    return { id, tellNow, turns, first: turns.forConversation('conv-1')!, briefing: () => turns.forConversation('conv-1')!.briefing }
+  }
+  /** What a change sets off has been carried out. */
+  const settled = async (): Promise<void> => { for (let round = 0; round < 5; round++) await new Promise(resolve => setImmediate(resolve)) }
+
+  it('reaches its agent at its next step, and is not told again', async () => {
+    const { id, tellNow, turns, first, briefing } = building('alone')
+    change(id, added)
+    await settled()
+    expect(tellNow.mock.calls).toEqual([['conv-1', expect.stringContaining(isNew)]])
+    await turns.briefingDelivered!('conv-1', first.flowId, first.told)
+    expect(briefing()).toBeUndefined()
+  })
+
+  it('comes with the next turn, and only that, when it could not be told while the agent worked', async () => {
+    const { id, turns, first, briefing } = building('alone', false)
+    change(id, added)
+    await settled()
+    await turns.briefingDelivered!('conv-1', first.flowId, first.told)
+    const next = turns.forConversation('conv-1')!
+    expect(next.briefing).toContain(isNew)
+    expect(next.briefing).not.toContain('There is an Export button.')
+    await turns.briefingDelivered!('conv-1', next.flowId, next.told)
+    expect(briefing()).toBeUndefined()
+    change(id, { change: 'retired', criterionId: 'C1' })
+    expect(briefing()).toContain('- C1 is not asked for any more.')
+  })
+
+  it('is told of what the person answers, and not of what the agent did itself or passed on', async () => {
+    const live = building('live')
+    change(live.id, { ...added, by: 'agent' })
+    change(live.id, { change: 'changed', criterionId: 'C1', text: 'There is a Save button.', by: 'agent' })
+    change(live.id, { change: 'changed', criterionId: 'C2', text: 'It looks like the rest.', said })
+    await settled()
+    expect(live.tellNow).not.toHaveBeenCalled()
+    changeSpec(PERSON, env, live.id, (record, at) => decideAmendment(decideAmendment(record, 'A1', false, at), 'A2', true, at))
+    await settled()
+    expect(live.tellNow.mock.calls.map(([, text]) => text.split('\n').filter(line => line.startsWith('- ')))).toEqual([['- A1 was not accepted: that criterion is not in the Spec.', '- C1 says now: There is a Save button.']])
+    // Alone, who passes on what they wrote is the agent of another mission.
+    const alone = building('alone')
+    change(alone.id, { change: 'changed', criterionId: 'C1', text: 'There is a Save button.', by: 'agent' })
+    change(alone.id, { ...added, said })
+    await settled()
+    expect(alone.tellNow.mock.calls.map(([, text]) => text)).toEqual([expect.stringContaining(isNew)])
+  })
+
+  it('is followed until the Spec is over', async () => {
+    const { id, tellNow } = building('alone')
+    changeSpec(PERSON, env, id, (record, at) => closeSpec(markDelivered(record, { branch: 'spec/7-export', commit: 'sha' }, at), at))
+    await settled()
+    changeSpec(PERSON, env, id, record => ({ ...record, title: 'Export' }))
+    await settled()
+    expect(tellNow).not.toHaveBeenCalled()
   })
 })
 

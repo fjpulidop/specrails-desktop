@@ -4,9 +4,9 @@ Uma Spec guardada conserva o que foi acordado e, à medida que é construída, t
 
 ## O que contém
 
-- **O que foi acordado**: título, problema, resultado, critérios, restrições, o que fica fora do âmbito e, com vários repositórios, onde é construída. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
+- **O que foi acordado**: título, resultado, critérios e como se comprova cada um, as suas respostas, o que se decidiu ao defini-la, problema, restrições, o que fica fora do âmbito e, com vários repositórios, onde é construída. Se disse que sim na conversa, também as suas palavras. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
 - **Decisões**: o que o agente decidiu e a Spec não dizia, cada uma com o seu motivo (`D1`, `D2`…).
-- **Emendas**: um critério acrescentado, alterado ou retirado, com o seu motivo. Em direto, o agente pergunta e você aceita ou rejeita. Sozinho, aplica a emenda e regista-a.
+- **Emendas**: um critério acrescentado, alterado ou retirado, com o seu motivo. O que você pede entra de imediato, com as suas palavras. O que o agente propõe em direto espera que o aceite ou rejeite; sozinho, aplica a emenda e regista-a.
 - **Provas**: como se demonstra cada critério, um teste ou alguma evidência, ou uma nota para você julgar.
 - **Verificações e revisões**: a última execução das verificações do projeto e todas as constatações da revisão.
 - **As regras** sob as quais é construída, e quanto já trabalhou e gastou.

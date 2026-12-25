@@ -46,8 +46,8 @@ Por baixo de cada resposta do agente tem **Copiar** e **Ramificar a partir daqui
 
 O ecrã da Spec abre a partir da pílula no chat, do quadro ou dos rails. Faz o mesmo que o painel da Spec no Desktop:
 
-- **Enquanto é um Intent**: corrija-o, aceite os seus critérios, responda às perguntas ou delegue-as, verifique-o com um leitor novo e guarde-o como Spec. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
-- **Guardada**: construa-a em direto, ou lance-a num rail com o seu limite.
+- **Enquanto é um Intent**: leia-o, responda ao que lhe cabe decidir, altere o que quiser e diga que sim uma só vez: **Construir agora**, **Que se construa sozinho** ou **Só guardar**. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
+- **Guardada**: construa-a agora, ou deixe que se construa sozinha com o seu limite.
 - **Em construção**: cada critério com a sua prova, o que falta antes da entrega, a última verificação, a revisão, as decisões, as regras e o que o supervisor fez. Cada coisa que espera por si é um cartão com a sua decisão.
 - **Entregue**: se o GitHub já aceita o seu pull request, fixo no fundo do ecrã enquanto percorre a Spec, com **Integrar**; quando o seu agente o pode corrigir, **Resolver conflitos**, **Corrigir verificações** ou **Atualizar**. Veja [a integração](../building/3-verification-review-and-delivery.md#merging).
 

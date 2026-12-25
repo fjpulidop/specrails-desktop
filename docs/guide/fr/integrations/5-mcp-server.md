@@ -40,7 +40,7 @@ Un projet possède un seul ensemble de Specs. Une Spec peut nommer plusieurs dé
 
 ### Définir et construire une Spec
 
-La conversation d'une mission définit un Intent ; vous l'enregistrez comme Spec avec ses critères d'acceptation. Un seul agent la construit ensuite, en direct dans cette conversation ou seul sur un rail avec ses règles, et la livraison passe par une vérification de chaque critère et une revue indépendante. Un assistant lit une Spec avec `specrails_specs` (`record`) et l'attend avec `specrails_wait` ; modifier une Spec reste votre affaire.
+La conversation d'une mission définit un Intent ; avec votre oui, il devient une Spec. Un seul agent la construit ensuite, en direct dans cette conversation ou seul sur un rail avec ses règles, et la livraison passe par une vérification de chaque critère et une revue indépendante. Un assistant lit une Spec avec `specrails_specs` (`record`) et l'attend avec `specrails_wait` ; le oui, et toute modification de la Spec, restent votre affaire.
 
 ### Lire le résultat
 

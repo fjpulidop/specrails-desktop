@@ -98,6 +98,30 @@ describe('inbox panel: chains and mission cards', () => {
     }
   })
 
+  it('an Intent, or a plan, opens its card where it was defined, and is never agreed to from the list', async () => {
+    window.addEventListener(OPEN_MISSION_EVENT, listener)
+    try {
+      items = [chainItem({ id: 'p1:intent:ch1', kind: 'intent', title: 'Customers', detail: null, chain: null, specId: null, intent: { asks: 0 } })]
+      mount()
+      const row = await openRow('p1:intent:ch1')
+      expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open plan')
+      await waitFor(() => expect(requests).toEqual(['conv-9']))
+      await waitFor(() => expect(loc.search).not.toContain('inbox'))
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/projects/'))).toBe(false)
+    } finally {
+      window.removeEventListener(OPEN_MISSION_EVENT, listener)
+    }
+  })
+  it('an Intent opens over the mission that defines it', async () => {
+    items = [chainItem({ id: 'p1:intent:7', kind: 'intent', title: 'Export the customers', detail: null, chain: null, action: 'open-spec', specId: 7, intent: { asks: 1 } })]
+    mount()
+    const row = await openRow('p1:intent:7')
+    expect(row).toHaveTextContent('One question waits for you')
+    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open Intent')
+    await waitFor(() => expect(`${loc.pathname}${loc.search}`).toBe('/?mission=conv-9&spec=7'))
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/projects/'))).toBe(false)
+  })
+
   it('a chain no mission holds opens the Spec it waits on', async () => {
     items = [chainItem({ conversationId: null })]
     mount()

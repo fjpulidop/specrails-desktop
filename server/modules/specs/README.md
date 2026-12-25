@@ -6,7 +6,10 @@ subdirectories, where present, enforce inward dependency rules.
 
 ## Reviewed public entry points
 
+- [domain/auto-check.ts](domain/auto-check.ts)
+- [domain/decided-before.ts](domain/decided-before.ts)
 - [domain/intent.ts](domain/intent.ts)
+- [domain/intent-card.ts](domain/intent-card.ts)
 - [domain/non-goals.ts](domain/non-goals.ts)
 - [domain/spec-chain.ts](domain/spec-chain.ts)
 - [domain/spec-delivery.ts](domain/spec-delivery.ts)
@@ -39,6 +42,16 @@ readable `spec.md` written on every change.
   only through amendments (`A1`…). Decisions (`D1`…), proofs, review findings (`R1`…)
   and the rules of a rail are added to it. Identifiers are never reused. A refused
   change throws a `SpecRecordError` whose code a tool hands back as the reason.
+- [`domain/intent-card.ts`](domain/intent-card.ts) is the Intent as the person agrees
+  to it, pure too, on top of the record: questions with options and what each one
+  writes, decisions they can turn over, what was found in the project, where the
+  reading stands, and one gesture that accepts and saves (`agree`), undone while
+  nothing was built (`reopenIntent`). `isSmall` is the light way of a small change and
+  `carefulOf` what the person has to be told before they agree. An agent corrects it
+  with `keep` and `drop`, naming only what changes. `intentView` is how the card stands, in every
+  summary of an Intent; its `version` is what a gesture sends back, so that nobody
+  agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
+  stays 1, because a profile's other computers may run an older version.
 - [`runtime/spec-record-store.ts`](runtime/spec-record-store.ts) reads and writes
   records and the project's default rules (`spec-rules.json`).
 - [`runtime/spec-records.ts`](runtime/spec-records.ts) reads and changes the Spec of
@@ -51,17 +64,28 @@ readable `spec.md` written on every change.
 
 ### Defining it
 
-An Intent is presented (`POST /spec-intents`, which opens its card the first time a
-conversation presents one), read by a fresh reader (`POST /tickets/:id/record/check`)
-and saved by the person (`POST /tickets/:id/record/save`). The reader and the save
-live in [`../harness/`](../harness/): a model that sees nothing but the Intent marks
-what cannot be observed, what no criterion covers and what it would have to guess.
-It reads everything once; afterwards only what changed.
+An Intent is presented by its agent (`POST /spec-intents`, which opens its card the first
+time a conversation presents one). A reader who was not there marks what cannot be
+observed, what is missing and what would have to be guessed, and the agent settles it
+before the person looks: how that goes is in [`../harness/`](../harness/README.md#defining-an-intent).
+It reads everything once; afterwards only what changed. What it marks says who can settle
+it (`who`): whoever builds it, or only the person, and then it is a question on the card.
 
-With `POST /tickets/:id/record/auto-check` the person has all of it settled for them
-([`domain/auto-check.ts`](domain/auto-check.ts)): criteria accepted, questions left to
-the agent, suggestions taken as written, read again while a wording is new, at most
-four times. `autoCheck` in the record keeps the count and every change it made.
+With `POST /tickets/:id/record/auto-check` the person has the rest settled for them
+([`domain/auto-check.ts`](domain/auto-check.ts)): criteria accepted, the recommended answers
+taken, suggestions written as they are, read twice at most (once in a small change), and
+saved. What only they can answer is never decided: it stops there. `autoCheck` in the record
+keeps the count and every change it made.
+
+The person says yes to it in one gesture, that saves it and starts its building when they
+want (`POST /tickets/:id/record/agree`), and can take it back while nothing is done
+(`undo`): [the person's yes](../harness/README.md#the-persons-yes). How its card stands and
+which one they had in front (`IntentView`) come from
+[`domain/intent-card.ts`](domain/intent-card.ts), the same for every screen.
+
+What the person settled in earlier Specs is not asked again
+([`domain/decided-before.ts`](domain/decided-before.ts)): the agent has it with the project,
+and the reader with the Intent.
 
 ### Chains
 
@@ -84,6 +108,9 @@ after each change ([`domain/spec-history.ts`](domain/spec-history.ts), pure;
 [`runtime/spec-history.ts`](runtime/spec-history.ts), in the project's database: tables
 `spec_histories` and `spec_changes`).
 
+- **A version is what the person can bring back**: what the Spec asks for, how each criterion is shown, the answers, what
+  was decided while defining it, how it will be seen and what to be careful with. Never what was offered or found, nor how
+  it was read. A field that nobody wrote is not said, so an older Spec is not a change.
 - **It is written where Specs are written.** `changeSpec` and the card store's
   `mutateStore` take who makes the change as their first argument. A route gets it from
   the request ([`changeAuthor`](../../caller.ts)) and never from the body. `mutateStore`

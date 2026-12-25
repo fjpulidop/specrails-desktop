@@ -5,11 +5,13 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AgreedNext, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
-import { SpecNotFoundError, changeSpec, loadSpec, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
-import { shownAutoCheck } from './auto-check-service'
+import { SpecNotFoundError, changeSpec, loadSpec, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
+import { shownIntent } from './intent-shown'
+import { keptAgreement } from './kept-agreements'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
@@ -80,11 +82,21 @@ export interface ChainView extends ChainProgress {
   builtBy?: SpecChain['engine']
   /** The Auto Check of the whole plan: the one that runs, or how the last one ended since Specrails opened. */
   autoCheck?: PlanAutoCheck
+  /** Not launched, with Intents in it: how they stand together, and which ones the person has in front. */
+  intent?: IntentView
+  /** The person agreed to it while it was being read: what follows as soon as that ends. */
+  kept: { then: AgreedNext } | null
   members: ChainMemberView[]
 }
 
+/** The Intents among these Specs as one card: the person agrees to all of them at once. Nothing when none is left. */
+export function planIntent(env: BuildEnv, records: readonly SpecRecord[]): IntentView | undefined {
+  const views = records.filter(record => record.state === 'intent').map(record => intentView(shownIntent(env, record), specHash, env.repositories?.()))
+  return views.length ? planView(views, specHash) : undefined
+}
+
 function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
-  const run = record.state === 'intent' || record.state === 'saved' ? shownAutoCheck(env, record).autoCheck : undefined
+  const run = record.state === 'intent' || record.state === 'saved' ? shownIntent(env, record).autoCheck : undefined
   if (!run) return {}
   const settled: Partial<Record<AutoCheckChange['kind'], number>> = {}
   for (const { kind } of run.changes) settled[kind] = (settled[kind] ?? 0) + 1
@@ -98,11 +110,12 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
   const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
+  const intent = chain.state === 'draft' ? planIntent(env, entries.map(entry => entry.record)) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), kept: keptAgreement(env, { chain: chain.id }),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
       return {
@@ -192,8 +205,8 @@ export function launchChainByPerson(author: ChangeAuthor, env: BuildEnv, id: str
     const held = (record.rules as Record<string, unknown>)[rule]
     return value === null || value === undefined ? held !== undefined : JSON.stringify(held) !== JSON.stringify(value)
   })
-  const changes = waiting.filter(({ record }) => moves(record).length > 0)
-    .map(({ record }) => changeSpec(author, env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
+  const changes = waiting.filter(({ record }) => moves(record).length > 0 || record.notStarted)
+    .map(({ record }) => changeSpec(author, env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), triedAgain(current))))
   return { chain: saveChain(env, launched), changes }
 }
 

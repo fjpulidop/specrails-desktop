@@ -6,7 +6,7 @@
   "loading": "Revisando tus proyectos…",
   "empty": {
     "title": "No tienes nada pendiente",
-    "description": "Aquí aparecen, de todos los proyectos, las Specs que se paran o esperan tu palabra, las cadenas que esperan y los límites alcanzados."
+    "description": "Aquí aparecen, de todos los proyectos, los Intents y las Specs que esperan tu palabra, las Specs que se paran, las cadenas que esperan y los límites alcanzados."
   },
   "error": {
     "title": "No se pudieron cargar los pendientes",
@@ -18,6 +18,11 @@
     "capReached": "Trabajo en pausa",
     "stopped": "Spec parada",
     "amendment": "Piden cambiar un criterio",
+    "intentWord": "Un Intent espera tu palabra",
+    "planWord": "Un plan espera tu palabra",
+    "start": "No ha podido empezar",
+    "intentAsks_one": "Una pregunta te espera",
+    "intentAsks_other": "{{count}} preguntas te esperan",
     "deliveryWord": "Listo: espera tu palabra",
     "deliveryFindings": "Hallazgos de la revisión aún lo bloquean",
     "chainStopped": "Cadena a la espera de una Spec parada",
@@ -29,6 +34,8 @@
     "retry": "Reintentar",
     "raiseCap": "Subir límite",
     "openMission": "Abrir misión",
+    "openIntent": "Abrir Intent",
+    "openPlan": "Abrir plan",
     "openSpec": "Abrir Spec",
     "openChain": "Abrir cadena"
   },

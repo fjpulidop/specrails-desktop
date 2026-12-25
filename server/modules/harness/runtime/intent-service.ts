@@ -1,18 +1,22 @@
 /**
- * Defining a Spec: an Intent is presented, read by a fresh reader, and saved by the person.
+ * Defining a Spec: an Intent is presented, and read by a fresh reader, which is a model that was not in the conversation.
  *
- * Two checks stand before the save, and neither is the conversing agent's:
- * - what code alone can tell (`mechanicalProblems`);
- * - the fresh reader, a model that sees only the Intent.
- * The reader runs once in full; afterwards only on what changed.
+ * When it is read, and what becomes of what the reader marks, is `intent-reading.ts`. This is one presentation and one
+ * reading: the first in full, afterwards only on what changed.
  */
-import { createHash } from 'crypto'
-import { applyReaderPass, mechanicalProblems, openMarks, proposeIntent, readerScope, resolveRepositories, saveSpec, type IntentInput, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, repositoriesToName, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { CARD_LIMITS, defineIntent, untouchedQuestions, type DefineInput, type HostKnows } from '../../specs/domain/intent-card'
+import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
-import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt } from '../domain/intent-reader'
+import { listSpecChains, readSpecRecord } from '../../specs/runtime/spec-record-store'
+import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
+import { fitIntent, settledBeyond, type Place } from '../domain/intent-input'
+import { closeSketch } from '../domain/intent-sketch'
+import { withTheirHand, type IntentFacts } from '../domain/intent-news'
 import type { PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
+import { keepSketchPage } from './intent-sketch'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 export { HarnessFailure } from './harness-failure'
@@ -23,6 +27,8 @@ export interface ReaderDeps {
   project: { slug: string; path: string }
   provider: string
   model: string
+  /** What it is told besides the Intent. */
+  given?: ReaderGiven
   signal?: AbortSignal
 }
 export interface IntentStanding {
@@ -37,44 +43,85 @@ export interface IntentStanding {
   usage?: PureModelUsage
 }
 
-const hash = (text: string): string => createHash('sha256').update(text).digest('hex')
-/** What cannot be put in front of a reader yet: there is not enough to read. */
-function unreadable(record: SpecRecord): boolean {
-  return !record.title || !record.problem || !record.outcome || !record.criteria.some(criterion => !criterion.retiredBy) || record.openQuestions.some(item => !item.answer && !item.delegated)
-}
+/** Whether there is enough of it to put in front of a reader. */
+export const canBeRead = (record: SpecRecord): boolean => Boolean(record.title && record.problem && record.outcome && activeCriteria(record).length)
 /** Whether an Intent holds something the fresh reader has not read: all of it, or what changed since it last read. */
 export function intentUnread(record: SpecRecord): boolean {
   if (record.state !== 'intent') return false
-  const scope = readerScope(record, hash)
+  const scope = readerScope(record, specHash)
   return scope.full || scope.body || scope.criteria.length > 0
 }
-function standing(env: SpecRecordsEnv, record: SpecRecord, extra: Partial<IntentStanding> = {}): IntentStanding {
+export function standingOf(env: SpecRecordsEnv, record: SpecRecord, extra: Partial<IntentStanding> = {}): IntentStanding {
   return { record, missing: mechanicalProblems(record, env.repositories?.()), marks: openMarks(record), read: false, ...extra }
 }
 
+const planOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, id: number) => chainOfSpec(listSpecChains(env.projectHome), id)
+/** The mission whose agent defines it: its own, or the one that planned the steps it is one of. */
+export const missionOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, record: SpecRecord): string | undefined => record.conversationId ?? planOf(env, record.id)?.conversationId
+/** How many questions may wait for the person in it. The steps of a plan share them: they are all in front at once. `steps`: when it is not in the plan yet. */
+export function roomForQuestions(env: SpecRecordsEnv, id: number | undefined, steps: readonly number[] = (id === undefined ? undefined : planOf(env, id)?.specs) ?? []): number {
+  const asked = steps.filter(step => step !== id).flatMap(step => { const record = readSpecRecord(env.projectHome, step); return record?.state === 'intent' ? untouchedQuestions(record) : [] })
+  return Math.max(0, CARD_LIMITS.asked - asked.length)
+}
+
+/** An Intent as it is sent: with a page that shows it, when seeing it says more than words. */
+export interface PresentedInput extends DefineInput { sketch?: unknown }
+/** What only the host can tell about what an agent sends. */
+export interface PresentFacts extends HostKnows {
+  /** Where a path is in the project. Without it, a path is taken as it is written. */
+  place?: Place
+  /** What the agent knows of the Intent: what the person changed since is theirs (`intent-news.ts`). */
+  told?: IntentFacts
+  /** The other steps of the plan it is about to be one of. */
+  beside?: readonly number[]
+}
+export interface Presented extends IntentStanding {
+  created: boolean
+  /** What was not kept of what the agent sent, in words for it. */
+  left: string[]
+  /** What was left out is a part of the Intent itself: it is not read until it comes. */
+  waits: boolean
+}
+
+/** The repositories the work changes as the project's ids. A name it lacks is refused to the person, and told to an agent. */
+function withRepositories({ repositories, repositoryIds, ...input }: DefineInput, own: readonly BuildableRepository[], by: SpecActor, left: string[]): DefineInput {
+  if (by === 'person') return repositories === undefined ? { ...input, ...(repositoryIds === undefined ? {} : { repositoryIds }) } : { ...input, repositoryIds: resolveRepositories(repositories, own) }
+  const named = repositories ?? repositoryIds
+  if (named === undefined || named === null) return input
+  const ids = (Array.isArray(named) ? named : [named]).flatMap(name => { try { return resolveRepositories([name], own) } catch (error) { left.push(error instanceof Error ? error.message : String(error)); return [] } })
+  // The only one there is changes nothing, and a yes that waits would have to be given again.
+  return ids.length && repositoriesToName(own) ? { ...input, repositoryIds: [...new Set(ids)] } : input
+}
+
 /**
- * Presents or corrects the Intent of a conversation. The first call opens its card on the
- * board. An agent's wording waits for the person; the person's own is accepted as written (`by`).
- * `author`: who the history says did it.
+ * Presents or corrects the Intent of a conversation. The first call opens its card on the board. An agent's wording
+ * waits for the person; the person's own is accepted as written (`by`). `author`: who the history says did it.
  */
-export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, given: IntentInput, by: SpecActor): IntentStanding & { created: boolean } {
-  // The repositories the work changes, named by the agent or the person, become the project's ids (a name it lacks is refused).
-  const { repositories: named, ...rest } = given
-  const input: IntentInput = named === undefined ? rest : { ...rest, repositoryIds: resolveRepositories(named, env.repositories?.() ?? []) }
-  let id = target.id
-  let created = false
-  if (id === undefined) {
-    const existing = target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
-    if (existing) id = existing.id
-    else {
-      id = createIntentCard(author, env, { ...(input.title ? { title: input.title } : {}), ...(target.conversationId ? { conversationId: target.conversationId } : {}), ...(input.repositoryIds ? { repositoryIds: input.repositoryIds } : {}) }).record.id
-      created = true
-    }
-  }
+export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, { sketch: drawn, ...given }: PresentedInput, by: SpecActor, facts: PresentFacts = {}): Presented {
+  const { place = (path, repositoryId) => ({ path, ...(repositoryId ? { repositoryId } : {}) }), told, beside, ...knows } = facts
+  const { sketch, wrong } = closeSketch(drawn)
+  if (wrong && by === 'person') refuse('invalid-sketch', wrong)
+  const existing = target.id !== undefined ? loadSpec(env, target.id).record : target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
+  const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place) : { input: given, left: [], waits: false }
+  const asks = roomForQuestions(env, existing?.id, beside)
+  const named = withRepositories(fitted, env.repositories?.() ?? [], by, left)
+  const input = told && existing ? withTheirHand(told, existing, named) : named
   // A card that already existed becomes the Intent of the conversation that takes it up.
-  const owner = target.conversationId
-  const change = changeSpec(author, env, id, (record, at) => { const proposed = proposeIntent(record, input, by, at); return owner && !proposed.conversationId ? { ...proposed, conversationId: owner } : proposed })
-  return { ...standing(env, change.record, { change }), created }
+  const define = (record: SpecRecord, at: string): SpecRecord => {
+    const defined = defineIntent(record, input, by, at, { ...knows, asks, ...(sketch === undefined ? {} : { sketch: sketch && { hash: specHash(sketch.html), at, ...(sketch.note ? { note: sketch.note } : {}) } }) })
+    return target.conversationId && !defined.conversationId ? { ...defined, conversationId: target.conversationId } : defined
+  }
+  let id = existing?.id
+  if (id === undefined) {
+    // Refused before it has a card.
+    define(newIntent(0, ''), '')
+    id = createIntentCard(author, env, { ...(input.title ? { title: input.title } : {}), ...(target.conversationId ? { conversationId: target.conversationId } : {}), ...(input.repositoryIds ? { repositoryIds: input.repositoryIds } : {}) }).record.id
+  }
+  const { projectHome } = env, card = id
+  // Its page goes with the change that says it is there, and not with one that is refused.
+  const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined })
+  if (by === 'agent') left.push(...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
+  return { ...standingOf(env, change.record, { change }), created: !existing, left, waits }
 }
 
 /**
@@ -83,10 +130,11 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
  */
 export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding> {
   const { record } = loadSpec(env, id)
-  if (record.state !== 'intent' || unreadable(record)) return standing(env, record)
-  const scope = readerScope(record, hash)
-  if (!scope.full && !scope.body && !scope.criteria.length) return standing(env, record)
+  if (record.state !== 'intent' || !canBeRead(record)) return standingOf(env, record)
+  const scope = readerScope(record, specHash)
+  if (!scope.full && !scope.body && !scope.criteria.length) return standingOf(env, record)
   refuseElsewhere(env.ownership, { spec: id })
+  const refuseIfRenumbered = refuseRenumbered(env, { spec: id })
   let usage: PureModelUsage | undefined
   let failure: unknown
   const note = (spent: PureModelUsage, startedAt: string, ok: boolean): void => {
@@ -95,34 +143,24 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
   for (let attempt = 0; attempt < 2; attempt++) {
     const startedAt = new Date().toISOString()
     try {
-      const answer = await deps.runModel({ label: 'Intent reader', projectId: deps.projectId, project: deps.project, provider: deps.provider, model: deps.model, systemPrompt: READER_SYSTEM_PROMPT, userPrompt: readerUserPrompt(record, scope), ...(deps.signal ? { signal: deps.signal } : {}) })
+      const answer = await deps.runModel({ label: 'Intent reader', projectId: deps.projectId, project: deps.project, provider: deps.provider, model: deps.model, systemPrompt: READER_SYSTEM_PROMPT, userPrompt: readerUserPrompt(record, scope, deps.given), ...(deps.signal ? { signal: deps.signal } : {}) })
       const { text, ...spent } = answer
       usage = spent
-      const findings = parseReaderAnswer(text, record, scope)
+      const findings = parseReaderAnswer(text, record, scope, deps.given)
       note(spent, startedAt, findings !== null && findings !== undefined)
       if (!findings) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
+      refuseIfRenumbered()
       // The Intent may have been edited while it was being read: what the reader saw is what gets recorded as seen.
-      const change = changeSpec(SPECRAILS, env, id, (current, at) => current.updatedAt === record.updatedAt ? applyReaderPass(current, findings, hash, at) : current)
-      return standing(env, change.record, { change, read: true, usage })
+      const change = changeSpec(SPECRAILS, env, id, (current, at) => applyReaderPass(current, findings, specHash, at, record))
+      return standingOf(env, change.record, { change, read: true, usage })
     } catch (error) {
       // What a failed call was billed before failing is still spent.
       const partial = error && typeof error === 'object' ? (error as { partial?: PureModelUsage }).partial : undefined
       if (partial && typeof partial === 'object' && typeof partial.provider === 'string') note(partial, startedAt, false)
-      if (deps.signal?.aborted) throw error
+      // Cut, or the Intent is not there to be read any more: asking a model again would change nothing.
+      if (deps.signal?.aborted || error instanceof SpecRecordError) throw error
       failure = error
     }
   }
   throw new HarnessFailure(`The Intent could not be read: ${failure instanceof Error ? failure.message : String(failure)}`, failure)
-}
-
-/**
- * The person saves the Intent as a Spec. Whatever was not read yet is read first; a
- * refusal (`SpecRecordError` with code `not-sufficient`) lists exactly what is missing.
- */
-export async function saveIntent(author: ChangeAuthor, env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding & { saved: true }> {
-  const stillIt = refuseRenumbered(env, { spec: id })
-  const checked = await checkIntent(env, id, deps)
-  stillIt()
-  const change = changeSpec(author, env, id, (record, at) => saveSpec(record, at, env.repositories?.()))
-  return { ...standing(env, change.record, { change, read: checked.read, ...(checked.usage ? { usage: checked.usage } : {}) }), saved: true }
 }

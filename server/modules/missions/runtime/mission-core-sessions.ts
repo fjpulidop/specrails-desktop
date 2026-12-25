@@ -6,7 +6,8 @@ import { hostSupportsFlowSessions, hostSupportsSessionEnv, hostSupportsFreshProv
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
-import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
+import type { ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
+import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionContextUsage, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProjectedTurnEnd } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -69,6 +70,14 @@ interface MissionSessionObserver {
 const GLOBAL_SCOPE = 'global'
 /** The longest `freshSeed` Core accepts (contract 5.24); a handoff seed is far shorter. */
 const FRESH_SEED_MAX_CHARS = 1_048_576
+/**
+ * A build goes on in the session that defined its Spec while that one holds at most this much, and never more than a third
+ * of what its model takes: resuming it writes all of it once more, and the build has to fit before it is renewed for its size.
+ */
+const GOES_ON_TOKENS = 120_000
+const GOES_ON_ELSEWHERE = 'This conversation goes on in another of its sessions.'
+type Requests = { request<T>(method: string, params?: Record<string, unknown>): Promise<T> }
+const codeOf = (error: unknown): string | undefined => (error as { code?: string }).code
 
 type SessionContext = Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'> & { conversationId: string; sessionId: string; projectId: string | null; scope: string; provider: string; drivers: DriverDescriptor[]; delegation: boolean; flow: boolean }
 
@@ -91,6 +100,10 @@ export class MissionCoreSessions {
   private readonly contexts = new Map<string, SessionContext>()
   /** The Core session the conversation's latest turn ran in (sub-agent tools act on it). */
   private readonly current = new Map<string, string>()
+  /** The provider session each build session started from (null: a new one), decided once: its first turn may take more than one try. */
+  private readonly startedFrom = new Map<string, string | null>()
+  /** Core sessions whose provider session another one has spoken in since: what that cost would be counted again as theirs, so they take no other turn. */
+  private readonly takenOver = new Set<string>()
   /** Core sessions closed (Intent pause/hand-off/renewal, mission generation renewal): never sent another turn. */
   private readonly closedSessions = new Set<string>()
   /** Every Core session projected so far (every mission generation and Intent session), and the conversation that owns it. */
@@ -209,6 +222,13 @@ export class MissionCoreSessions {
     } else if (!state.provider) {
       setMissionCoreSessionProvider(this.deps.db, conversationId, adapter.id)
     }
+    if (!renewed && !(await this.onlyWriter(client, conversationId, sessionId))) {
+      sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_still_running')
+      renewed = true
+    } else if (!renewed && this.takenOver.has(missionSessionKey(conversationId, sessionId))) {
+      // It goes on where the build left it, in a session opened there now: it knows what was counted by then.
+      sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_went_on_there')
+    }
     if (!this.isTracked(conversationId, sessionId)) await this.track(scope, conversationId, sessionId, this.deps.broadcast)
     this.current.set(conversationId, sessionId)
 
@@ -291,7 +311,10 @@ export class MissionCoreSessions {
   private async prepareFlowTurn(conversation: AgentConversation, adapter: ProviderAdapter, turn: { capability: string; external: ResolvedExternalServer[]; plugins?: AgentMcpServerSpec[]; flow: IntentTurn }): Promise<CoreSessionTurnContext> {
     const { scope, client } = await this.assertFlowSupport(conversation, adapter.id)
     const conversationId = conversation.id
-    const sessionId = turn.flow.coreSessionId
+    const sessionId = turn.flow.coreSessionId, key = missionSessionKey(conversationId, sessionId)
+    if (turn.flow.goesOn && !this.startedFrom.has(key)) this.startedFrom.set(key, await this.letGoOn(conversation, adapter.id, client))
+    const goesOnIn = turn.flow.goesOn ? this.startedFrom.get(key) : null
+    if (!(await this.onlyWriter(client, conversationId, sessionId))) console.warn(`[agent-chat] mission ${conversationId} still runs something in the session its build goes on in`)
     if (!this.isTracked(conversationId, sessionId)) await this.track(scope, conversationId, sessionId, this.deps.broadcast)
     this.current.set(conversationId, sessionId)
     const mcpServers = prepareAgentMcpSpec({ conversationId, port: this.deps.port, capability: turn.capability, external: turn.external })
@@ -328,6 +351,7 @@ export class MissionCoreSessions {
       inputDelivery: 'steer',
       // The Spec's checkout has its own ports; a Core that takes them passes them to the agent.
       ...(hostSupportsSessionEnv(client.initialize) ? { sessionEnv: true } : {}),
+      ...(goesOnIn ? { legacyProviderSessionRef: goesOnIn, goesOn: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
       onReleased: (inputId) => this.detachInput(conversationId, sessionId, inputId),
@@ -340,13 +364,75 @@ export class MissionCoreSessions {
   }
 
   /**
-   * Whether an Intent session's Core session can take this turn: not closed, and opened
-   * (if at all in this process) with the same provider — a Core session is
-   * bound to the driver it was opened with.
+   * The provider session a build goes on in: the one this mission defined the Spec in, so that nothing it read is read
+   * again. The process open there lets go of it first, since only one may write in it; the mission's next turn of its
+   * own takes it up where the build leaves it. Null, and the build gets a session of its own, when there is none of this
+   * provider, it holds too much to go on with (or nobody knows how much), or something of it still runs.
+   */
+  private async letGoOn(conversation: AgentConversation, provider: string, client: Requests): Promise<string | null> {
+    const { id, session_id: ref, contextUsage } = getAgentConversation(this.deps.db, conversation.id) ?? conversation
+    const last = this.lastReading(id, contextUsage ?? null), most = Math.min(GOES_ON_TOKENS, (last?.held.windowTokens ?? GOES_ON_TOKENS * 3) / 3)
+    if (!ref || !last?.held.usedTokens || last.held.usedTokens > most || getMissionCoreSession(this.deps.db, id).provider !== provider) return null
+    try {
+      // The next Spec of a mission is defined in the session of the one it built, which may be another one.
+      if (last.sessionId !== this.missionSessionId(id) && (await client.request<{ providerSessionRef?: string | null }>('session.snapshot', { sessionId: last.sessionId })).providerSessionRef !== ref) return null
+      if (!(await this.letGo(client, last.sessionId))) return null
+      this.takenOver.add(missionSessionKey(id, last.sessionId))
+      return ref
+    } catch (error) {
+      console.warn(`[agent-chat] mission ${id} builds in a new session: ${(error as Error).message}`)
+      return null
+    }
+  }
+
+  /** The session a conversation was last spoken to in, its own or the one of a Spec it built, and what it held then. Null when nobody knows. */
+  private lastReading(conversationId: string, own: ContextUsageSnapshot | null): { sessionId: string; held: ContextUsageSnapshot } | null {
+    const mission = this.missionSessionId(conversationId), current = this.current.get(conversationId)
+    const kept = listSessionCursors(this.deps.db, conversationId).filter(({ coreSessionId: id }) => id === mission || !isMissionCoreSessionId(conversationId, id))
+    const [last] = [{ sessionId: mission, held: own }, ...kept.map(({ coreSessionId: id }) => ({ sessionId: id, held: getSessionContextUsage(this.deps.db, conversationId, id) }))]
+      .flatMap(({ sessionId, held }) => held ? [{ sessionId, held }] : []).sort((a, b) => b.held.measuredAt.localeCompare(a.held.measuredAt))
+    return last && (!current || current === last.sessionId) ? last : null
+  }
+
+  /**
+   * Ends the process a session left idle, and only that: the session stays, and its next turn starts another one. False
+   * when something still runs there. It is done by giving it other instructions; that next turn sends its own again.
+   */
+  private async letGo(client: Requests, sessionId: string): Promise<boolean> {
+    try {
+      return (await client.request<{ outcome?: string }>('session.update', { sessionId, systemPrompt: GOES_ON_ELSEWHERE })).outcome === 'applied'
+    } catch (error) {
+      if (codeOf(error) === 'session_not_found' || codeOf(error) === 'session_closed') return true
+      throw error
+    }
+  }
+
+  /**
+   * A mission and the build that goes on in its provider session write there one at a time: what the last of the two left
+   * open ends before the other takes its turn, which then reads all that was said. False when something still runs there.
+   */
+  private async onlyWriter(client: Requests, conversationId: string, sessionId: string): Promise<boolean> {
+    const last = this.current.get(conversationId)
+    if (!last || last === sessionId) return true
+    try {
+      const [left, next] = await Promise.all([last, sessionId].map((id) => client.request<{ providerSessionRef?: string | null; process?: { alive?: boolean } }>('session.snapshot', { sessionId: id })))
+      return left?.process?.alive === false || !left?.providerSessionRef || left.providerSessionRef !== next?.providerSessionRef || await this.letGo(client, last)
+    } catch (error) {
+      // One that Core does not know has nothing open.
+      if (codeOf(error) !== 'session_not_found') console.warn(`[agent-chat] could not tell what ${last} has open: ${(error as Error).message}`)
+      return true
+    }
+  }
+
+  /**
+   * Whether an Intent session's Core session can take this turn: not closed, nobody has gone on in its provider
+   * session since, and opened (if at all in this process) with the same provider — a Core session is bound to the
+   * driver it was opened with.
    */
   flowSessionUsable(conversationId: string, coreSessionId: string, providerId: string): boolean {
-    if (this.isClosed(conversationId, coreSessionId)) return false
-    const context = this.contexts.get(missionSessionKey(conversationId, coreSessionId))
+    const key = missionSessionKey(conversationId, coreSessionId)
+    if (this.isClosed(conversationId, coreSessionId) || this.takenOver.has(key)) return false
+    const context = this.contexts.get(key)
     return !context || !context.flow || context.provider === providerId
   }
 

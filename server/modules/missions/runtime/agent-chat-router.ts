@@ -46,7 +46,7 @@ import {
 } from '../../agents/runtime/agent-store'
 import { missionLiveElsewhere } from '../../agents/runtime/mission-home'
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
-import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
+import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError, type WordedBy } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
 import { withOpenableWork } from './turn-transcript'
@@ -964,10 +964,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const contextRefs = sanitizeContextRefs(body.contextRefs)
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
-    // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
-    const byAgent = body.byAgent === true
-    // The mark says it, never the body: the person wrote it in front of another computer, or of a phone.
-    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined
+    // `byOrder`: the person wrote it in front of another computer, or of a phone. The mark says it, never the body.
+    // `byAgent`: the agent of another mission sent it (v2 send); it is never the person's yes to a confirmation, nor their words.
+    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined, byAgent = body.byAgent === true || caller.kind === 'agent'
     // The app's (or MCP session's) language: the agent writes its intent card in it.
     const language = normalizeAppLanguage(body.language) ?? undefined
     // Fire-and-forget: the turn streams over WS.
@@ -977,7 +976,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const queued = manager.isBusy(conversation.id)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, ...(byOrder ? { byOrder } : {}) }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -994,8 +993,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      // They are not present here: a build that goes on alone still does.
-      if (!byOrder) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      // They are not present here, and the agent of another mission is not them: a build that goes on alone still does.
+      if (!byOrder && !byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
       void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
@@ -1059,6 +1058,19 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ message: result.message })
   })
 
+  /** What waits and an agent did not write is not an agent's to change or take out: those words can be the person's yes. */
+  const refuseToAgent = (req: Request, res: Response, conversationId: string): boolean => {
+    const written = callerOf(req).kind === 'agent' ? getAgentInput(desktopDb, conversationId, String(req.params.queueId)) : undefined
+    if (!written || written.options.byAgent) return false
+    res.status(403).json({ error: 'person-only', detail: 'The person wrote it: only they change it or take it out.' })
+    return true
+  }
+  /** Who words what a request writes, when it is not the person here. */
+  const wordedBy = (req: Request): WordedBy => {
+    const caller = callerOf(req)
+    return caller.kind === 'mcp' ? { surface: 'mcp' } : caller.kind === 'agent' ? { byAgent: true } : caller.kind === 'order' ? { byOrder: caller.device } : {}
+  }
+
   // Edit a still-queued (not yet dispatched) message in place. 409 when the
   // queue already consumed it — the client keeps the user's text as a draft so
   // nothing is lost (never-lose-input semantics).
@@ -1078,7 +1090,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'text is required' })
       return
     }
-    const edited = manager.editQueued(conversation.id, String(req.params.queueId), text)
+    if (refuseToAgent(req, res, conversation.id)) return
+    const edited = manager.editQueued(conversation.id, String(req.params.queueId), text, wordedBy(req))
     if (!edited) {
       res.status(409).json({ error: 'Message already dispatched' })
       return
@@ -1109,6 +1122,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(404).json({ error: 'Unknown conversation' })
       return
     }
+    if (refuseToAgent(req, res, conversation.id)) return
     if (!manager.removeQueued(conversation.id, String(req.params.queueId))) {
       res.status(409).json({ error: 'Message already dispatched' })
       return

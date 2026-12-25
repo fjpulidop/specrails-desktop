@@ -4,7 +4,7 @@ Eine Kette sind mehrere gespeicherte Specs in einer Reihenfolge, die auf einmal 
 
 ## Eine Kette bilden
 
-- **Aus einem Plan.** In einer Mission kann der Agent mehrere Intents in einer Reihenfolge vorlegen. Sobald alle gespeichert sind, ist der Plan bereit, als Kette gestartet zu werden.
+- **Aus einem Plan.** In einer Mission kann der Agent mehrere Intents in einer Reihenfolge vorlegen. **Den Plan bauen** nimmt alle an und startet die Kette; **Nur speichern** lässt sie startbereit.
 - **Von Hand.** Wähle bei einer gespeicherten Spec **Zu einer Kette hinzufügen…** und dann eine **Kette** oder eine **Neue Kette** mit ihrem Namen.
 
 Ketten erscheinen über den [Rails](1-live-or-alone.md#rails-list), jede als Karte: ihre Specs in Reihenfolge, wie viele fertig sind und wo sie steht (**Startbereit**, **In Arbeit**, **Wartet auf ihre Prüfungen**, **Eine Spec hat angehalten**, **Angehalten** oder **Fertig**). Jede Spec zeigt ihren Platz, etwa **2/3**, und die wartende zeigt **Wartet auf #12**. Eine Spec auf einem Rail zeigt in ihrer Zeile, was die Liste der Rails zeigt (wie ihr Rail steht, die letzte Zeile der Aufsicht, Zeit und Ausgaben), und wird darunter nicht noch einmal aufgeführt.

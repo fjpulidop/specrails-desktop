@@ -124,7 +124,7 @@ describe('the supervisor, running over the rails', () => {
     rail('conv-live', 'live')
     const p = ports()
     expect((await superviseRails(p)).map(item => [item.id, item.action.kind])).toEqual([[id, 'tell']])
-    expect(talks).toMatchObject([{ kind: 'say', to: 'conv-1', text: expect.stringContaining('You are alone on this Spec') }])
+    expect(talks).toMatchObject([{ kind: 'say', to: 'conv-1', text: expect.stringContaining('You are alone on it until it is delivered') }])
     conversations['conv-1'] = base({ turnLive: true })
     await superviseRails(p)
     expect(talks).toHaveLength(1)
@@ -137,6 +137,39 @@ describe('the supervisor, running over the rails', () => {
     expect(said('continue')).toBe(1)
     expect(codes(id)).toEqual(['started', 'continued', 'continued'])
     expect(readRailState(env, id)).toMatchObject({ started: true, turnsSeen: 1, idleTurns: 0, lastContent: 'c2' })
+  })
+
+  it('goes on each time the app was closed in the middle of a turn, and counts what that turn had worked', async () => {
+    const id = rail('conv-1'), p = ports(), minutes = (count: number): void => { clock += count * 60_000 }
+    /** The app closes while its agent works, and opens again: the turn is over and nothing says that it ended. */
+    const closed = (): void => { conversations['conv-1'] = base({ workedMs: 0 }); writeRailState(env, id, { ...readRailState(env, id)!, said: { ...readRailState(env, id)!.said!, run: 'another' } }) }
+    await superviseRails(p)
+    for (const time of [1, 2, 3]) {
+      conversations['conv-1'] = base({ turnLive: true, workedMs: 0 }); minutes(10)
+      await superviseRails(p)
+      closed()
+      await superviseRails(p); await superviseRails(p)
+      expect([said('start'), said('continue')], `closed ${time} times`).toEqual([1, time])
+    }
+    expect(readRailState(env, id)!.cut).toMatchObject({ turns: 3 })
+    expect(Math.round(readRailState(env, id)!.cut!.workedMs / 60_000)).toBe(30)
+    // They count for the time that the Spec has.
+    changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 30, spendUsd: null }, at))
+    await superviseRails(p)
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'budget' } })
+  })
+
+  it('wakes its agent again for the same failing checks when the app was closed while it put them right', async () => {
+    const id = rail('conv-1'), p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'lint' }
+    await superviseRails(p); await superviseRails(p)
+    expect(said('ci')).toBe(1)
+    writeRailState(env, id, { ...readRailState(env, id)!, said: { ...readRailState(env, id)!.said!, run: 'another' } })
+    await superviseRails(p); await superviseRails(p)
+    expect(said('ci')).toBe(2)
   })
 
   it('tells whoever shows a rail each time it stands somewhere else, and only then', async () => {
@@ -158,6 +191,19 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p)
     expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
     expect(p.moved).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives its first turn to a rail that was just launched, in its place, without looking at the ones that work', async () => {
+    capacity = 2
+    const working = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z')
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    const launched = rail('conv-2'), waits = rail('conv-3', 'alone', '2026-12-18T11:00:00.000Z')
+    expect((await superviseRails(p, true)).map(item => [item.id, item.action.kind])).toEqual([[launched, 'tell'], [waits, 'wait']])
+    expect([codes(working), codes(launched), codes(waits)]).toEqual([['started'], ['started'], ['waiting-queue']])
+    await superviseRails(p)
+    expect(codes(working)).toEqual(['started', 'continued'])
   })
 
   it('lets only as many rails work as there are places, in the order they were saved', async () => {
@@ -245,11 +291,14 @@ describe('the supervisor, running over the rails', () => {
   it('counts the same verification failing on the same content', async () => {
     const id = rail('conv-1')
     const p = ports()
+    writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'spec/x', excludes: ['.env.local'] }], createdAt: '2026-12-18T10:00:00.000Z' })
     await superviseRails(p)
     conversations['conv-1'] = base({ turnsEnded: 1 })
     storeVerification(env.projectHome, id, { standing: { candidateHash: 'c1', deliverable: false, status: 'failed', at: '', repeats: 3, fingerprint: 'f', summary: '' } })
     await superviseRails(p)
     expect(codes(id)).toEqual(['started', 'warned-no-progress'])
+    // It names the content as the verification does, without what is not the work: any other name would never be the same.
+    expect(vi.mocked(env.verification.identify).mock.calls[0]![0].repositories[0]!.exclude).toContain('.env.local')
     // The content moved: an old failure says nothing about it.
     content = 'c2'
     conversations['conv-1'] = base({ turnsEnded: 2 })

@@ -4,7 +4,7 @@ Una cadena son varias Specs guardadas, en orden, lanzadas a la vez. Se construye
 
 ## Crea una cadena
 
-- **Desde un plan.** En una misión, el agente puede presentar varios Intents en orden. En cuanto están todos guardados, el plan está listo para lanzarse como cadena.
+- **Desde un plan.** En una misión, el agente puede presentar varios Intents en orden. **Construir el plan** los acepta todos y lanza la cadena; **Solo guardar** la deja lista para lanzarse.
 - **A mano.** En una Spec guardada, elige **Añadir a una cadena…** y luego una **Cadena** o una **Cadena nueva** con su nombre.
 
 Las cadenas aparecen encima de los [rails](1-live-or-alone.md#rails-list), cada una como una tarjeta: sus Specs en orden, cuántas están terminadas y cómo va (**Lista para lanzar**, **Trabajando**, **Esperando sus comprobaciones**, **Una Spec se ha parado**, **En pausa** o **Terminada**). Cada Spec muestra su lugar, como **2/3**, y la que espera dice **Espera a #12**. Una Spec en un rail muestra en su fila lo que muestra la lista de rails (cómo va su rail, la última línea del supervisor, el tiempo y el gasto), y no se vuelve a listar debajo.

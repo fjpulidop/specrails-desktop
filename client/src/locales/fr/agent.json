@@ -1143,7 +1143,8 @@
   "automaticTurn": {
     "generic": "Tour automatique",
     "network": "Tour automatique · Reprise après la coupure",
-    "rail": "Tour automatique · Superviseur du rail"
+    "rail": "Tour automatique · Superviseur du rail",
+    "intent": "Tour automatique · Du nouveau sur l'Intent"
   },
   "terminalTabs": {
     "mission": "Mission",

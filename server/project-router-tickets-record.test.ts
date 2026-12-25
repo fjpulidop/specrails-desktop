@@ -11,6 +11,8 @@ import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
+import { addAgentMessage, createAgentConversation } from './modules/agents/runtime/agent-store'
+import { callerMark } from './caller'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 
@@ -24,6 +26,7 @@ let home: string
 let previousHome: string | undefined
 let app: express.Express
 let broadcast: ReturnType<typeof vi.fn>
+let desktopDb: ReturnType<typeof initDesktopDb>
 const onSpecMoved = vi.fn()
 
 function createApp(repositories?: unknown[]): express.Express {
@@ -35,7 +38,8 @@ function createApp(repositories?: unknown[]): express.Express {
     jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
     broadcast,
   } as unknown as ProjectContext
-  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  desktopDb = initDesktopDb(':memory:')
+  const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
   server.use(express.json())
   server.use('/api/projects', createProjectRouter(registry))
@@ -200,45 +204,106 @@ describe('the Spec of a card', () => {
     expect((await request(app).put(`${api}/spec-rules/noProgress`).send({ value: 'never' })).body.error).toBe('invalid-rule')
   })
 
-  it('opens a card when an agent presents the Intent of a conversation, reads it and lets the person save it', async () => {
-    const intent = { conversationId: 'conv-1', by: 'agent', title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It works well.' }] }
-    const presented = await request(app).post(`${api}/spec-intents`).send(intent)
+  const answersWith = (...marks: object[]): void => { runPureModel.mockResolvedValueOnce({ text: JSON.stringify({ marks }), model: 'sonnet', provider: 'claude', costUsd: 0.02, costEstimated: false, tokensIn: 10, tokensOut: 5, durationMs: 1 }) }
+  const INTENT = { conversationId: 'conv-1', by: 'agent', title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It works well.' }] }
+
+  it('opens a card when an agent presents the Intent of a conversation, reads it in that call and lets the person save it', async () => {
+    answersWith({ about: 'criterion', criterion: 'C2', text: 'Cannot be observed.', suggestion: 'It has a row for each customer.' })
+    const presented = await request(app).post(`${api}/spec-intents`).send(INTENT)
     expect(presented.status).toBe(201)
-    expect(presented.body).toMatchObject({ created: true, record: { state: 'intent', conversationId: 'conv-1', criteria: [{ id: 'C1', accepted: false, proposedBy: 'agent' }, { id: 'C2' }] }, missing: ['The person has not accepted C1, C2.'], marks: [] })
+    expect(presented.body).toMatchObject({ created: true, record: { state: 'intent', conversationId: 'conv-1', criteria: [{ id: 'C1', accepted: false, proposedBy: 'agent' }, { id: 'C2' }] }, missing: ['The person has not accepted C1, C2.'], marks: [{ id: 'M1', criterionId: 'C2' }],
+      intents: [{ next: 'settle', marks: [{ id: 'M1' }], numbers: 'Its criteria are C1, C2, in the order you sent them.' }], refused: [] })
+    expect(runPureModel.mock.calls[0]![0]).toMatchObject({ label: 'Intent reader', provider: 'claude', project: { slug: 'proj' } })
     const id = presented.body.record.id as number
     expect(await ticket(id)).toMatchObject({ status: 'draft', title: 'Export customers', origin_conversation_id: 'conv-1' })
-    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(expect.arrayContaining(['ticket_created', 'spec_record_updated']))
-    // A second call from the same conversation corrects the same Intent.
-    expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', constraints: ['No new dependency.'] })).body).toMatchObject({ created: false, record: { id } })
-    runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"criterion","criterion":"C2","text":"Cannot be observed.","suggestion":"It exports 10,000 customers in under 5 seconds."}]}', model: 'sonnet', provider: 'claude', costUsd: 0.02, costEstimated: false, tokensIn: 10, tokensOut: 5, durationMs: 3 })
-    const checked = await request(app).post(`${api}/tickets/${id}/record/check`).send()
-    expect(checked.body).toMatchObject({ read: true, marks: [{ id: 'M1', criterionId: 'C2' }], usage: { costUsd: 0.02 } })
-    expect(runPureModel.mock.calls[0]![0]).toMatchObject({ label: 'Intent reader', provider: 'claude', project: { slug: 'proj' } })
+    // It is on the board before it is read.
+    const told = broadcast.mock.calls.map(call => call[0]).filter(message => ['ticket_created', 'spec_record_updated'].includes(message.type))
+    expect(told.map(message => message.summary?.intent.stage ?? message.type).slice(0, 3)).toEqual(['ticket_created', 'unread', 'checking'])
+    // The summary says how its card stands, and which one the person would be saying yes to.
+    const card = async (): Promise<Record<string, unknown> | undefined> => (await request(app).get(`${api}/spec-records`)).body.records.find((item: { id: number }) => item.id === id).intent
+    const marked = await card()
+    expect(marked).toMatchObject({ stage: 'checking', asks: 0, looked: true, version: expect.any(String) })
+    // A second call from the same conversation corrects the same Intent, and settles the mark.
+    const settled = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', keep: true, criteria: [{ id: 'C2', text: 'It has a row for each customer.', answers: ['M1'] }] })
+    expect(settled.body).toMatchObject({ created: false, record: { id }, intents: [{ next: 'done' }] })
+    expect(await card()).toMatchObject({ stage: 'ready' })
+    expect((await card())!.version).not.toBe(marked!.version)
     const refused = await request(app).post(`${api}/tickets/${id}/record/save`).send()
     expect(refused.status).toBe(409)
     expect(refused.body).toMatchObject({ error: 'not-sufficient', details: ['The person has not accepted C1, C2.'] })
     await request(app).post(`${api}/tickets/${id}/record/accept`).send({})
-    await request(app).post(`${api}/tickets/${id}/record/marks/M1/dismiss`).send()
     const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
     expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, missing: [], marks: [] })
+    expect(await card()).toBeUndefined()
     expect((await ticket(id)).status).toBe('todo')
-    expect(runPureModel).toHaveBeenCalledTimes(1)
+    // Once whole, and once what was reworded.
+    expect(runPureModel).toHaveBeenCalledTimes(2)
   })
 
-  it('takes the person’s answer to a question the reader asked, and then saves', async () => {
-    const presented = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-q', by: 'person', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }] })
-    const id = presented.body.record.id as number
-    runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"question","text":"Comma or semicolon?"},{"about":"question","text":"Which columns?"}]}', model: 'sonnet', provider: 'claude', costUsd: null, costEstimated: false, tokensIn: null, tokensOut: null, durationMs: 1 })
-    await request(app).post(`${api}/tickets/${id}/record/check`).send()
-    const answered = await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Comma.' })
+  it('shows the sketch of an Intent as text, for a closed frame', async () => {
+    const sent = await request(app).post(`${api}/spec-intents`).send({ ...INTENT, by: 'person', sketch: { html: '<h1>Customers</h1>', note: 'The list' } }), id = sent.body.record.id as number
+    const shown = await request(app).get(`${api}/tickets/${id}/record/sketch`)
+    expect(shown.type).toBe('application/json')
+    expect(shown.body).toEqual({ html: expect.stringContaining('<h1>Customers</h1>'), note: 'The list', hash: sent.body.record.sketch.hash })
+    expect((await request(app).post(`${api}/spec-intents`).send({ spec: id, by: 'person', sketch: { html: '<form>' } }))).toMatchObject({ status: 409, body: { error: 'invalid-sketch' } })
+    const without = (await request(app).post(`${api}/spec-intents`).send({ ...INTENT, conversationId: 'conv-other', by: 'person' })).body.record.id as number
+    expect((await request(app).get(`${api}/tickets/${without}/record/sketch`))).toMatchObject({ status: 404, body: { error: 'no-sketch' } })
+    expect((await request(app).get(`${api}/tickets/999/record/sketch`)).status).toBe(404)
+  })
+  it('has read what a person wrote when they ask for it, and says what it cost', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ ...INTENT, by: 'person' })).body.record.id as number
+    expect(runPureModel).not.toHaveBeenCalled()
+    answersWith({ about: 'question', text: 'Comma or semicolon?', who: 'person' }, { about: 'question', text: 'Which columns?', who: 'project' })
+    const checked = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    expect(checked.body).toMatchObject({ read: true, usage: { costUsd: 0.02 }, record: { openQuestions: [{ question: 'Comma or semicolon?' }, { question: 'Which columns?', delegated: true }] }, summary: { intent: { stage: 'asks' } } })
+    const answered = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 0, answer: 'Comma.' })
     expect(answered.status).toBe(200)
-    await request(app).post(`${api}/tickets/${id}/record/marks/M2/answer`).send({ delegated: true })
-    expect(readSpecRecord(projectHome(), id)!.openQuestions).toEqual([{ question: 'Comma or semicolon?', answer: 'Comma.' }, { question: 'Which columns?', delegated: true }])
-    const wrong = await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Again.' })
-    expect(wrong.status).toBe(409)
-    // The reader reads what changed (the answers) and the Intent is saved.
+    // The answer is read, and the Intent is saved.
     const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
     expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, marks: [] })
+    expect(runPureModel).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes the person’s answer to a mark that is a question', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ ...INTENT, by: 'person' })).body.record.id as number
+    writeSpecRecord(projectHome(), applyReaderPass(readSpecRecord(projectHome(), id)!, [{ about: 'question', text: 'Comma or semicolon?' }, { about: 'question', text: 'Which columns?' }], text => text, '2026-12-18T10:00:00.000Z'))
+    expect((await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Comma.' })).status).toBe(200)
+    await request(app).post(`${api}/tickets/${id}/record/marks/M2/answer`).send({ delegated: true })
+    expect(readSpecRecord(projectHome(), id)!.openQuestions).toEqual([{ question: 'Comma or semicolon?', answer: 'Comma.' }, { question: 'Which columns?', delegated: true }])
+    expect((await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Again.' })).status).toBe(409)
+  })
+
+  it('takes several steps of a plan at once, and says which could not be taken', async () => {
+    const { conversationId, by, ...step } = INTENT
+    const sent = await request(app).post(`${api}/spec-intents`).send({ conversationId, by, plan: 'Customers', steps: [step, { ...step, title: 'Import customers' }, { step: 9, title: 'Far away' }] })
+    expect(sent.status).toBe(201)
+    expect(sent.body).toMatchObject({ plan: { name: 'Customers', standing: 'plan', members: [{ id: 1 }, { id: 2 }] }, intents: [{ id: 1, step: 1, next: 'done' }, { id: 2, step: 2, next: 'done' }], refused: [{ step: 9 }] })
+    expect(broadcast.mock.calls.map(call => call[0]).filter(message => message.type === 'spec_chain_updated')).toHaveLength(1)
+    // Nothing of it could be taken.
+    const none = await request(app).post(`${api}/spec-intents`).send({ conversationId, by, steps: [{ step: 9, title: 'Far away' }] })
+    expect([none.status, none.body.error]).toEqual([409, 'missing-field'])
+  })
+
+  it('takes as the person’s the words that their agent brings only when they wrote them there, after it was in front of them', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id, words = 'Sí, pero con la cabecera en negrita'
+    const send = (body: object, caller = { kind: 'agent' as const, mission }) => request(app).post(`${api}/spec-intents`).set(callerMark(caller)).send({ conversationId: mission, by: 'agent', ...body })
+    const { id } = (await send({ ...INTENT, conversationId: mission })).body.record
+    const change = { keep: true, criteria: [{ text: 'The header is in bold.' }], words }
+    expect((await send(change)).body.intents[0]).toMatchObject({ left: [expect.stringContaining('Those words are not something they wrote')] })
+    const front = readSpecRecord(projectHome(), id)!
+    // They write it a while later.
+    writeSpecRecord(projectHome(), { ...front, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+    addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: `${words}.` })
+    const taken = await send({ ...change, criteria: [{ text: 'The header is in bold and black.' }] })
+    expect(taken.body.intents[0]).toMatchObject({ said: true, left: [] })
+    // Whoever is not the agent of that mission brings nobody's words, and what they change is not in the yes that came with them.
+    const covered = readSpecRecord(projectHome(), id)!, another = createAgentConversation(desktopDb, { pinnedProjectId: 'proj-1' }).id
+    for (const other of [request(app).post(`${api}/spec-intents`), request(app).post(`${api}/spec-intents`).set(callerMark({ kind: 'agent', mission: another }))]) {
+      writeSpecRecord(projectHome(), covered)
+      expect((await other.send({ spec: id, by: 'agent', keep: true, seeing: 'Open it.', words })).body.intents[0]).not.toHaveProperty('said')
+      expect(readSpecRecord(projectHome(), id)!.wordedAt).not.toBe(covered.wordedAt)
+    }
+    expect((await send({ ...change, criteria: [{ text: 'The header is black.' }] })).body.intents[0]).toMatchObject({ left: [expect.stringContaining('Those words are not something they wrote')] })
   })
 
   it('changes one part of an Intent over its own route, leaving the rest as it is written', async () => {
@@ -246,7 +311,7 @@ describe('the Spec of a card', () => {
     const id = presented.body.record.id as number
     const answered = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 1, answer: 'Semicolon.' })
     expect(answered.status).toBe(200)
-    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.', settledBy: 'person' }])
     const reworded = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' })
     expect(reworded.body.record.criteria.map((criterion: { id: string; text: string; accepted: boolean }) => [criterion.id, criterion.text, criterion.accepted])).toEqual([['C1', 'The file /Users/ana/out.csv is written.', false], ['C2', 'It exports 10,000 customers in under 5 seconds.', true]])
     const refused = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C7', text: 'x' })
@@ -264,9 +329,12 @@ describe('the Spec of a card', () => {
     expect(sentences.body.missing).toEqual(['The person has not accepted C1.', '2 open questions are neither answered nor delegated.'])
     const objects = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ text: 'What about other symbols?' }] })
     expect(objects.body).toMatchObject({ created: false, record: { openQuestions: [{ question: 'What about other symbols?' }] } })
-    const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ ask: 'What?' }] })
+    // An agent keeps all that can be read; a client that writes for the person is told.
+    const some = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', outcome: 'They all go.', openQuestions: [{ ask: 'What?' }] })
+    expect(some.body.record).toMatchObject({ outcome: 'They all go.', openQuestions: [] })
+    const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'person', openQuestions: [{ ask: 'What?' }] })
     expect(refused.status).toBe(409)
-    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, answer?, delegated? }.' })
+    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.' })
   })
 
   it('answers a reader that keeps failing as a failure of Specrails', async () => {

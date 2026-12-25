@@ -4,9 +4,9 @@ Una Spec guardada conserva lo acordado y, mientras se construye, todo lo que le 
 
 ## Qué contiene
 
-- **Lo acordado**: título, problema, resultado, criterios, restricciones, lo que queda fuera de alcance y, con varios repositorios, dónde se construye. Consulta [del Intent a la Spec](../missions/2-from-intent-to-spec.md).
+- **Lo acordado**: título, resultado, criterios y cómo se comprueba cada uno, tus respuestas, lo que se decidió al definirla, problema, restricciones, lo que queda fuera de alcance y, con varios repositorios, dónde se construye. Si dijiste que sí en la conversación, también tus palabras. Consulta [del Intent a la Spec](../missions/2-from-intent-to-spec.md).
 - **Decisiones**: lo que el agente resolvió y la Spec no decía, cada una con su motivo (`D1`, `D2`…).
-- **Enmiendas**: un criterio añadido, cambiado o retirado, con su motivo. En vivo, el agente pregunta y tú aceptas o rechazas. Solo, aplica la enmienda y la deja registrada.
+- **Enmiendas**: un criterio añadido, cambiado o retirado, con su motivo. Lo que pides tú entra al momento, con tus palabras. Lo que propone el agente en vivo espera a que lo aceptes o lo rechaces; solo, aplica la enmienda y la deja registrada.
 - **Pruebas**: cómo se demuestra cada criterio, con un test o alguna evidencia, o con una nota para que lo juzgues tú.
 - **Verificaciones y revisiones**: la última vez que se pasaron las comprobaciones del proyecto y cada hallazgo de las revisiones.
 - **Las reglas** con las que se construye, y lo que lleva trabajado y gastado.

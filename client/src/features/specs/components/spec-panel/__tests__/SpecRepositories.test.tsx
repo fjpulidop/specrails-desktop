@@ -12,7 +12,8 @@ vi.mock('../../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ activeP
 
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
-import type { SpecRecord, SpecStanding } from '../../../lib/spec-record'
+import type { IntentStage, SpecRecord, SpecStanding } from '../../../lib/spec-record'
+import { intentRecord, intentStanding } from '../../intent-card/__tests__/intent-fixtures'
 import { SpecPanel } from '../SpecPanel'
 import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixtures'
 
@@ -25,26 +26,28 @@ async function panel(initial: SpecStanding, answer?: (call: Call, now: { current
   await screen.findByTestId('spec-panel')
   return { ...server, now }
 }
-const accepted = [{ id: 'C1', text: 'The export is fast.', kind: 'checkable' as const, accepted: true, proposedBy: 'person' as const }]
-const intent = (over: Partial<SpecRecord> = {}): SpecRecord => specRecord({ state: 'intent', savedAt: undefined, criteria: accepted, ...over })
+const standing = (over: Partial<SpecRecord> = {}, stage: IntentStage = 'ready'): SpecStanding => intentStanding(intentRecord(over), { stage })
 const chips = (): Array<[string, boolean]> => within(screen.getByTestId('spec-repositories')).getAllByTestId('spec-repository').map((chip) => [chip.textContent ?? '', chip.getAttribute('aria-pressed') === 'true'])
 
 describe('the repositories of a Spec, in a project with several', () => {
   it('are one more thing an Intent needs, and the person chooses them among the Git ones', async () => {
-    const { calls, now } = await panel(standingOf(intent()), (call, current) => {
-      if (call.path === '/tickets/7/record/repositories') current.current = standingOf(intent({ repositoryIds: (call.body as { repositories: string[] }).repositories }))
+    const { calls, now } = await panel(standing({}, 'incomplete'), (call, current) => {
+      if (call.path === '/tickets/7/record/repositories') current.current = standing({ repositoryIds: (call.body as { repositories: string[] }).repositories })
       return undefined
     })
-    expect(within(screen.getByTestId('spec-intent-gaps')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['It does not say which repositories its work changes.'])
-    expect(screen.getByTestId('spec-intent-save')).toBeDisabled()
+    const build = screen.getByTestId('spec-intent-build')
+    expect(build).toHaveAccessibleDescription('It does not say which repositories its work changes.')
     // The context folder holds no work of its own: it is not offered.
     expect(chips()).toEqual([['desktop', false], ['web', false]])
     expect(screen.getByTestId('spec-repositories-none')).toHaveTextContent('Not chosen yet: it cannot be built until it says which ones.')
+    // The gesture takes them to it, and nothing is agreed to.
+    fireEvent.click(build)
+    expect(within(screen.getByTestId('spec-repositories')).getByText('desktop').closest('button')).toHaveFocus()
     fireEvent.click(within(screen.getByTestId('spec-repositories')).getByText('web'))
-    await waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/tickets/7/record/repositories', body: { repositories: ['r-web'] } }))
+    await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: '/tickets/7/record/repositories', body: { repositories: ['r-web'] } }]))
     await waitFor(() => expect(chips()).toEqual([['desktop', false], ['web', true]]))
     expect(now.current.record.repositoryIds).toEqual(['r-web'])
-    expect(screen.queryByTestId('spec-intent-gaps')).not.toBeInTheDocument()
+    expect(build).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByTestId('spec-repositories-none')).not.toBeInTheDocument()
   })
 

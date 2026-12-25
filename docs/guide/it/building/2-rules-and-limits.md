@@ -17,7 +17,7 @@ Le stesse regole valgono dal vivo, tranne che dal vivo non c’è nessun limite 
 
 ## Cambiarle per una Spec
 
-Ogni regola si può cambiare per una sola Spec: nella finestra **Lancia su un rail**, con **Rilancia con più margine…** oppure con **Cambia le sue regole**. Alcuni esempi:
+Ogni regola si può cambiare per una sola Spec: prima che vada su un rail (**Limiti…** sull’Intent, **Lascia che si costruisca da sola…** su una Spec salvata), con **Rilancia con più margine…** oppure con **Cambia le sue regole**. Alcuni esempi:
 
 - **Limite**: di più, di meno, o nessuno.
 - **La macchina**: **Consentito solo per questa Spec**, una riga per ogni installazione o accesso che le serve. Consenti qualcosa di specifico invece di allentare l’intera regola: è il tuo computer e nessuno sta guardando.

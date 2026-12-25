@@ -14,10 +14,11 @@ import type { InboxItem } from '../../../modules/inbox'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { projectHomeDir } from '../../../install-config-path'
 import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, stopBuilding, type SpecMode } from '../../../modules/specs/domain/spec-record'
-import { changeSpec } from '../../../modules/specs/runtime/spec-records'
+import { changeSpec, specHash } from '../../../modules/specs/runtime/spec-records'
 import { writeSpecChain } from '../../../modules/specs/runtime/spec-record-store'
 import { storeVerification } from '../../../modules/harness/runtime/spec-workspace'
 import { presentIntent } from '../../../modules/harness/runtime/intent-service'
+import { closeReading } from '../../../modules/specs/domain/intent-card'
 import type { BuildEnv } from '../../../modules/harness/runtime/build-service'
 import { compareUrgency, inboxStateInput, snoozeUntil, subjectRefOf } from './inbox'
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
@@ -66,6 +67,13 @@ function deliveryWaiting(env: BuildEnv, conversationId: string): number {
   changeSpec(PERSON, env, id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Look at it.' }, at),
     { kind: 'full', candidateHash: 'hash-1', summary: 'Reviewed.', findings: [] }, at).record)
   storeVerification(env.projectHome, id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
+  return id
+}
+/** An Intent of a mission that is there, read, and with what it still asks. */
+function intent(env: BuildEnv, conversationId: string, openQuestions: Array<{ question: string; options?: Array<{ text: string }> }> = []): number {
+  h.db.prepare("INSERT INTO agent_conversations (id, title, model, provider) VALUES (?, ?, 'sonnet', 'claude')").run(conversationId, conversationId)
+  const { record: { id } } = presentIntent(PERSON, env, { conversationId }, { title: 'Export the customers', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }], openQuestions }, 'person')
+  changeSpec(PERSON, env, id, (record, at) => closeReading(applyReaderPass(record, [], specHash, at), specHash, at))
   return id
 }
 function deadJira(db: DbInstance, issue: string): number {
@@ -260,6 +268,33 @@ describe('specrails_inbox(act)', () => {
     expect(desktop.calls.some((c) => c.method === 'POST' && c.path === `/projects/p2/jira/outbox/${ids.jira}/retry`)).toBe(true)
   })
 
+  it('an Intent waits for the person\'s yes, given from here as from its own card', async () => {
+    const id = intent(shop, 'conv-define'), ref = itemRef('p1', 'intent', id)
+    const [listed] = (await inbox({ action: 'list' })).envelope.data.items
+    expect(listed).toMatchObject({ ref, kind: 'intent', status: 'needs_you', subject: `spec:shop-api/${id}`, why: 'It is ready and waits for your yes.' })
+    expect(listed.choices.map((choice: { id: string }) => choice.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'auto_check'])
+    expect(listed.choices[0]).toMatchObject({ recommended: true })
+    const foreseen = { version: 'v1', specs: [{ id, title: 'Export the customers', criteria: [{ text: 'There is an Export button.' }] }], took: [], careful: [], setAside: [] }
+    desktop.on('GET', new RegExp(`/projects/p1/tickets/${id}/record/agree`), foreseen)
+    const asked = await inbox({ action: 'act', ref, offerId: 'agree.save' })
+    expect(asked.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining('There is an Export button.') } })
+    desktop.on('POST', `/projects/p1/tickets/${id}/record/agree`, { record: { id, title: 'Export the customers', state: 'saved' }, summary: { id, title: 'Export the customers', state: 'saved' }, version: 'v1', then: 'save' })
+    expect((await inbox({ action: 'act', ref, offerId: 'agree.save', confirm: asked.envelope.error.confirmToken })).envelope.ok).toBe(true)
+    expect(desktop.calls.find((sent) => sent.method === 'POST')?.body).toMatchObject({ then: 'save', seen: 'v1' })
+  })
+
+  it('an Intent that asks is answered from here, the question it asked and no other', async () => {
+    const id = intent(shop, 'conv-define', [{ question: 'Who may export?', options: [{ text: 'Everybody' }, { text: 'The owner' }] }]), ref = itemRef('p1', 'intent', id)
+    const { envelope: { data, state } } = await inbox({ action: 'open', ref })
+    expect(data).toMatchObject({ detail: 'Who may export?', intent: { stage: 'asks', asks: 1, first: { asked: 'Who may export?', options: ['Everybody', 'The owner'] } } })
+    expect(state).toMatchObject({ hold: { kind: 'question' }, recommended: 'answer' })
+    expect(state.offers.map((offer: { id: string }) => offer.id)).toEqual(['answer', 'auto_check', 'open'])
+    desktop.on('PUT', `/projects/p1/tickets/${id}/record/intent/item`, { record: { id, state: 'intent' }, summary: { id, state: 'intent', intent: { stage: 'unread', version: 'v2' } } })
+    expect((await inbox({ action: 'act', ref, offerId: 'answer', options: { answer: 'The owner' } })).envelope.ok).toBe(true)
+    expect(desktop.calls.find((sent) => sent.method === 'PUT')?.body).toEqual({ question: 0, asked: 'Who may export?', answer: 'The owner' })
+    expect((await inbox({ action: 'act', ref })).envelope.data.question).toBe('Export the customers — Who may export?')
+  })
+
   it('refuses an unknown offer and a stale version', async () => {
     seedMixed()
     const ref = itemRef('p1', 'stopped', ids.stopped)
@@ -294,7 +329,12 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:chain:K2', kind: 'chain', action: 'open-chain', subjectId: 'K2', chain: { id: 'K2', name: 'Checkout', standing: 'stopped', current: 7, done: 0, total: 2 } }),
       item({ id: 'p1:limit:desktop-day', kind: 'limit', action: 'raise-limit', subjectId: 'desktop:day', specId: undefined, limit: { scope: 'desktop', period: 'day', limitUsd: 5, spentUsd: 5.5, resetsAt: '2026-11-22T00:00:00.000Z' } }),
       item({ id: 'p1:jira:12', kind: 'jira', action: 'retry-jira', subjectId: '12', specId: undefined }),
+      item({ id: 'p1:intent:K3', kind: 'intent', action: 'open-chain', subjectId: 'K3', intent: { stage: 'asks', asks: 2, first: { question: 0, asked: 'Who may export?' } } }),
+      item({ id: 'p1:intent:K4', kind: 'intent', action: 'open-chain', subjectId: 'K4', intent: { stage: 'ready', asks: 0 } }),
+      item({ id: 'p1:intent:7', kind: 'intent', intent: { stage: 'failed', asks: 0 } }),
       item({ id: 'p1:mission:k:network-wait:0', kind: 'mission', action: 'open-mission', subjectId: 'k:network-wait:0', specId: undefined, card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } }),
+      item({ id: 'p1:start:7', kind: 'start', start: { mode: 'live', reason: 'git worktree add failed' } }),
+      item({ id: 'p1:start:K5', kind: 'start', action: 'open-chain', subjectId: 'K5', start: { mode: 'alone', reason: 'Specrails closed before it started.', code: 'closed-before-start' } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -308,7 +348,14 @@ describe('inbox projection against the domain', () => {
     expect(state(6, 'es').hold?.reason).toBe('Se alcanzó el límite de gasto (de toda la app, diario): 5.50 de 5.00 USD; se reinicia 2026-11-22T00:00:00.000Z.')
     expect(state(6).offers.map((offer) => [offer.id, offer.call.args.scope, offer.needs])).toEqual([['limit.view', 'app', undefined], ['limit.raise', 'app', ['options.limits']]])
     expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
-    expect(state(8).recommended).toBe('network.resume')
+    // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.
+    expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
+    expect(state(9)).toMatchObject({ recommended: 'agree.alone', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.alone', call: { args: { options: { op: 'agree_chain', then: 'alone', chain: 'K4' } } } }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
+    expect(state(10).offers.map((offer) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'])
+    expect(state(11).recommended).toBe('network.resume')
+    // What could not start is started again as they had asked for it; a plan, launched.
+    expect(state(12)).toMatchObject({ recommended: 'build.live', hold: { reason: 'It is saved, but it could not start: git worktree add failed' }, offers: [{ id: 'build.live' }, { id: 'build.alone' }, { id: 'discard' }, { id: 'open' }] })
+    expect(state(13, 'es')).toMatchObject({ hold: { reason: 'Está guardada, pero Specrails se cerró antes de que empezara.' }, offers: [{ id: 'chain.launch', call: { args: { options: { op: 'launch_chain', chain: 'K5' } } } }, { id: 'open' }] })
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {

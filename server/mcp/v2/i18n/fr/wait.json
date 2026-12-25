@@ -12,5 +12,8 @@
   "error.too_many_refs": "Attendez au plus {{max}} refs à la fois.",
   "error.kind": "Une attente ne peut pas suivre des refs {{kind}}. Pris en charge : {{kinds}}.",
   "notice": "{{ref}} a besoin de vous. Appelez specrails_wait(until) ou ouvrez-le.",
-  "reason.chain_stopped": "Une de ses Specs s’est arrêtée ; celles qui suivent attendent."
+  "reason.chain_stopped": "Une de ses Specs s’est arrêtée ; celles qui suivent attendent.",
+  "reason.intent_asks": "Il attend une réponse qui vous revient.",
+  "reason.intent_ready": "Il est prêt et attend votre accord.",
+  "reason.intent_failed": "Il n’a pas pu être lu : acceptez-le tel quel ou faites-le relire."
 }

@@ -326,6 +326,7 @@ describe('MissionSessionProjector', () => {
       { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
       { type: 'turn.tool', turnId: 't1', toolUseId: 'r', name: 'Read', phase: 'started', input: { file_path: 'README.md' } },
       { type: 'turn.tool', turnId: 't1', toolUseId: 'td', name: 'TodoWrite', phase: 'started', input: { todos: [{ content: 'Minecart', status: 'in_progress' }] } },
+      { type: 'subagent.started', subagentId: 'sh1', parentId: null, kind: 'foreground', agentType: 'shell', description: 'npm test' },
       { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', agentType: 'general-purpose', description: '[step 2] Build the poses' },
       { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
     ])

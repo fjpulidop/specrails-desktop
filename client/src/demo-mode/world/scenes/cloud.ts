@@ -79,7 +79,7 @@ export function cloudScene(language: string, now = Date.now()): Scene {
   }
 
   const there = [
-    startBuilding(savedSpec(AGAIN, { title: again.title, problem: again.problem, outcome: again.outcome, criteria: accepted(again.criteria), constraints: [companion.decided.replace('{answer}', text.price)] }, ago(16), missionOf(AGAIN)), 'alone', ago(14), missionOf(AGAIN)),
+    startBuilding(savedSpec(AGAIN, { title: again.title, problem: again.problem, outcome: again.outcome, criteria: accepted(again.criteria), openQuestions: [{ question: companion.price, answer: text.price }] }, ago(16), missionOf(AGAIN)), 'alone', ago(14), missionOf(AGAIN)),
     startBuilding(savedSpec(RETURNS, { title: returns.title, problem: returns.problem, outcome: returns.outcome, criteria: accepted(returns.criteria) }, ago(25), missionOf(RETURNS)), 'live', ago(23), missionOf(RETURNS)),
   ]
   const board = railsScene(language, now - LEFT * 60_000), here = board.records.filter(({ id }) => id !== STOPPED)

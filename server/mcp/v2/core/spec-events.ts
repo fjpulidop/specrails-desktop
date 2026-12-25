@@ -9,8 +9,9 @@ import type { JournalDraft } from '../../../modules/events-journal'
  * - `spec.state`: the Spec's state. A stopped Spec waits for the person
  *   (`blocked`, with the rule and why); a pending amendment is a `question`.
  *   Stopped, delivered, closed and discarded are settled: nothing more happens
- *   without the person.
- *   So is an Intent whose Auto Check ended without saving it.
+ *   without the person. An Intent that was read waits for them too: for an
+ *   answer (`question`, held by `asks`), for their yes (`approval`, by `ready`),
+ *   or because it could not be read (`failed`).
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -32,15 +33,18 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     const state = text(summary?.state)
     if (!summary || typeof id !== 'number' || !state) return []
     const stop = row(summary.stop)
-    // Auto Check ended without saving, and nothing changed since: the rest is the person's.
-    const unsettled = state === 'intent' && ['needs-you', 'failed'].includes(String(row(summary.autoCheck)?.state))
+    const stage = text(row(summary.intent)?.stage), checked = text(row(summary.autoCheck)?.state)
+    // Auto Check that ended without saving, with nothing changed since, leaves the rest to the person as well.
+    const waits = state !== 'intent' ? null : stage === 'asks' || stage === 'ready' || stage === 'failed' ? stage : checked === 'needs-you' ? 'asks' : checked === 'failed' ? checked : null
+    // They agreed to have it built, and nobody builds it.
+    const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : null,
-      attention: state === 'stopped' ? 'blocked' : pending || unsettled ? 'question' : null,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : waits,
+      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
-      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : null,
+      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text(failed?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,
       source: 'spec_record_updated',
     }]

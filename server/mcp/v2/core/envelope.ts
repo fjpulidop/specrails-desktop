@@ -48,6 +48,10 @@ interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   reason?: string
   /** `budget_exceeded`: the spend limit that refused it. */
   budget?: BudgetRefusal
+  /** The reasons a route gave, one each (also in `message`). */
+  details?: string[]
+  /** What the person has to decide first, as the route says it. */
+  needs?: unknown
 }
 
 /** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
@@ -106,7 +110,7 @@ interface PageBase {
   path?: string
 }
 
-interface V2Result<D = unknown> extends ResultMeta {
+export interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase
@@ -116,10 +120,12 @@ interface V2Result<D = unknown> extends ResultMeta {
    * Not part of the envelope.
    */
   bounded?: true
+  /** The most tokens this answer may take, whatever its view: a whole with no pages, which a cut would leave without a way to the rest. Not part of the envelope. */
+  capTokens?: number
 }
 
 /** What a v2 handler returns: data plus its own summary/refs/state/page. Plain data also works. */
-export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true } = {}): V2Result<D> {
+export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true; capTokens?: number } = {}): V2Result<D> {
   return { ...meta, data, [RESULT]: true }
 }
 

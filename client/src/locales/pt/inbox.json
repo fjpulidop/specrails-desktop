@@ -6,7 +6,7 @@
   "loading": "A verificar os seus projetos…",
   "empty": {
     "title": "Nenhuma pendência",
-    "description": "Aqui aparecem, de todos os projetos, as Specs que param ou aguardam a sua palavra, as cadeias em espera e os limites atingidos."
+    "description": "Aqui aparecem, de todos os projetos, os Intents e as Specs que aguardam a sua palavra, as Specs que param, as cadeias em espera e os limites atingidos."
   },
   "error": {
     "title": "Não foi possível carregar as pendências",
@@ -18,6 +18,11 @@
     "capReached": "Trabalho em pausa",
     "stopped": "Spec parada",
     "amendment": "Pedida alteração de um critério",
+    "intentWord": "Um Intent aguarda a sua palavra",
+    "planWord": "Um plano aguarda a sua palavra",
+    "start": "Não conseguiu começar",
+    "intentAsks_one": "Uma pergunta espera por si",
+    "intentAsks_other": "{{count}} perguntas esperam por si",
     "deliveryWord": "Pronta: aguarda a sua palavra",
     "deliveryFindings": "Achados da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
@@ -29,6 +34,8 @@
     "retry": "Tentar novamente",
     "raiseCap": "Aumentar limite",
     "openMission": "Abrir missão",
+    "openIntent": "Abrir Intent",
+    "openPlan": "Abrir plano",
     "openSpec": "Abrir Spec",
     "openChain": "Abrir cadeia"
   },

@@ -6,6 +6,7 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 
 | Elemento | Cosa ti aspetta |
 | --- | --- |
+| **Un Intent attende il tuo via libera**, **Una domanda ti aspetta** | Un Intent, o un intero piano, è stato letto e aspetta il tuo sì, o una risposta che solo tu puoi dare |
 | **Spec fermata** | Una Spec costruita da sola si è fermata, e dice quale regola l’ha fermata. Riprendila dal vivo, rilanciala con più margine o scartala |
 | **Richiesta modifica di un criterio** | L’agente chiede di aggiungere, modificare o ritirare un criterio. Accetta o rifiuta |
 | **Pronto: attende il tuo via libera** | Una Spec costruita dal vivo ha superato ogni controllo e aspetta il tuo via libera per la consegna |

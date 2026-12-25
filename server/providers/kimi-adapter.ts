@@ -329,6 +329,9 @@ export const kimiAdapter = {
     // Kimi has no image argv; validated absolute paths are inspected through
     // ReadMediaFile by provider-neutral workflow guidance.
     supportsImageInput: true,
+    // `-p <message>`: Core refuses a Windows command line of over 28,000 characters
+    // in all, and Linux takes 131,072 bytes in one argument.
+    messageBytes: process.platform === 'win32' ? 24_000 : 120_000,
     toolPolicies: [],
     // Kimi aliases are configured by the user; the built-in catalog is only a
     // convenient default/discovery set, not an exhaustive validation boundary.

@@ -38,18 +38,14 @@
     "criteria": "Critères",
     "constraints": "Contraintes",
     "outOfScope": "Hors périmètre",
-    "questions": "Questions ouvertes"
+    "careful": "Attention à",
+    "found": "Ce qui a été trouvé dans le projet"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Branche de la Spec",
     "intentEmpty": "Définition de l’Intent",
-    "intent_one": "Intent avec {{count}} critère",
-    "intent_other": "Intent avec {{count}} critères",
-    "intentPending_one": "Encore {{count}} point à régler avant d’enregistrer",
-    "intentPending_other": "Encore {{count}} points à régler avant d’enregistrer",
-    "intentReady": "Prêt à enregistrer",
     "building": "En construction avec vous",
     "task": {
       "amendment": "L’agent demande à amender un critère",
@@ -61,71 +57,159 @@
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "Chacun, quelque chose que n’importe qui peut regarder pour répondre oui ou non.",
     "criterionLabel": "Critère {{id}}",
     "kindLabel": "Qui peut dire que {{id}} est rempli",
-    "accept": "Accepter",
-    "accepted": "Accepté",
-    "acceptAll_one": "Accepter {{count}} critère en attente",
-    "acceptAll_other": "Accepter les {{count}} en attente",
-    "wordedByAgent": "Rédigé par l’agent",
     "addCriterion": "Ajouter un critère",
     "removeCriterion": "Supprimer {{id}}",
-    "onePerLine": "Un par ligne",
-    "questionsHint": "Répondez à chacune, ou laissez-la à l’agent.",
-    "answerLabel": "Réponse à : {{question}}",
-    "delegate": "À toi de décider",
     "delegated": "Laissé à l’agent : il décidera et notera pourquoi.",
-    "readerHeading": "Ce qu’un lecteur neuf a relevé",
-    "gapsHeading": "Avant de pouvoir l’enregistrer",
-    "readyUnread": "Il ne manque rien. L’enregistrer le fait d’abord lire par un lecteur neuf, qui n’a pas vu cette conversation.",
-    "readyChanged": "Il ne manque rien. L’enregistrer fait d’abord lire à un lecteur neuf ce qui a changé depuis la dernière lecture.",
-    "readyRead": "Il ne manque rien et un lecteur neuf l’a lu.",
-    "check": "Vérifier avec un lecteur neuf",
-    "checking": "Lecture…",
-    "save": "Enregistrer comme Spec",
-    "saving": "Enregistrement…",
     "placeholder": {
       "title": "Une ligne qui le nomme",
       "problem": "Pourquoi cela vaut la peine d’être fait",
       "outcome": "Ce qui sera vrai quand ce sera fait",
-      "criterion": "Quelque chose d’observable quand ce sera fait",
-      "answer": "Votre réponse",
-      "constraints": "Ce qu’il faut respecter : technique, compatibilité, style",
-      "outOfScope": "Ce à quoi il ne faut pas toucher"
-    },
-    "mark": {
-      "label": "Remarque du lecteur",
-      "suggestion": "Suggestion :",
-      "useSuggestion": "Utiliser la suggestion",
-      "addAsCriterion": "Ajouter comme critère",
-      "dismiss": "C’est bien ainsi",
-      "answerPlaceholder": "Votre réponse…",
-      "delegate": "Laissez-le à l’agent"
+      "criterion": "Quelque chose d’observable quand ce sera fait"
     },
     "gap": {
       "title": "Il n’a pas de titre.",
       "problem": "Il ne dit pas quel problème il résout.",
       "outcome": "Il ne dit pas ce qui sera vrai quand ce sera fait.",
       "criteria": "Il lui faut au moins un critère.",
-      "acceptance_one": "{{ids}} a été rédigé par l’agent et attend que vous l’acceptiez.",
-      "acceptance_other": "{{ids}} ont été rédigés par l’agent et attendent que vous les acceptiez.",
-      "questions_one": "{{count}} question ouverte n’a pas de réponse et n’est pas laissée à l’agent.",
-      "questions_other": "{{count}} questions ouvertes n’ont pas de réponse et ne sont pas laissées à l’agent.",
-      "marks_one": "{{count}} remarque du lecteur n’est ni réglée ni écartée.",
-      "marks_other": "{{count}} remarques du lecteur ne sont ni réglées ni écartées.",
       "repositories": "Elle ne dit pas quels dépôts son travail modifie."
     }
   },
+  "card": {
+    "state": {
+      "looking": "L’agent regarde le projet",
+      "reading": "Auto Check le lit d’un œil neuf",
+      "settling": "Auto Check : l’agent règle ce qui en est ressorti",
+      "ready": "Prêt. Auto Check l’a lu",
+      "asks_one": "Une question vous attend",
+      "asks_other": "{{count}} questions vous attendent",
+      "unread": "Auto Check ne l’a pas encore lu. C’est par là qu’on commence",
+      "changed": "Il a changé depuis qu’Auto Check l’a lu. Ce qui a changé est relu d’abord",
+      "failed": "Auto Check n’a pas pu le lire",
+      "failedWhy": "Vous n’y êtes pour rien. {{reason}}",
+      "incomplete": "Il n’est pas encore complet",
+      "notLooked": "Écrit sans regarder le projet"
+    },
+    "retry": "Réessayer",
+    "small": {
+      "name": "Petit changement",
+      "full": "Y regarder de plus près",
+      "back": "Le traiter comme un petit changement"
+    },
+    "questions": "À vous de décider",
+    "recommended": "Recommandée",
+    "other": "Autre chose…",
+    "youDecide": "Laisser l’agent décider",
+    "answerFirst": "Répondez d’abord à ceci",
+    "answerTo": "Votre réponse à : {{question}}",
+    "yourAnswer": "Votre réponse",
+    "criteria": "Quand ce sera fait",
+    "shown": "Comment le vérifier : {{how}}",
+    "shownLabel": "Comment le vérifier :",
+    "shownOf": "Comment vérifier {{id}}",
+    "shownPlaceholder": "Ce que vous ferez, et ce que vous verrez",
+    "before": "Avant, on y lisait : {{text}}",
+    "renamed": "Avant, il s’appelait : {{text}}",
+    "fromRecommended": "D’après la réponse recommandée",
+    "decisions": "Ce que je ferai si vous ne dites rien",
+    "why": "Pourquoi",
+    "instead": "À la place : {{text}}",
+    "insteadOf": "Ce que vous voulez à la place de : {{text}}",
+    "whatInstead": "Ce que vous voulez à la place",
+    "asYouAsked": "Comme vous l’avez demandé",
+    "turned": "C’était : {{text}}",
+    "back": "Laisser comme c’était",
+    "decidedLater": "Je le décide en construisant",
+    "seeing": "Comment vous le verrez : {{how}}",
+    "sketch": "Un croquis",
+    "sketchLarge": "Voir en grand",
+    "careful": "Attention : {{text}}",
+    "fresh": {
+      "new": "Nouveau",
+      "changed": "Modifié"
+    },
+    "details": "Détails",
+    "outOfScope": "Ce que je laisse de côté",
+    "constraints": "Ce qu’il faut respecter",
+    "found": "Ce que j’ai trouvé",
+    "foundParts": {
+      "places": "Où se trouve le travail",
+      "today": "Comment ça marche aujourd’hui",
+      "reuse": "Ce qui existe déjà et peut servir",
+      "commands": "Comment on le vérifie",
+      "discarded": "Regardé, puis écarté"
+    },
+    "check": {
+      "settled_one": "Auto Check : un point réglé",
+      "settled_other": "Auto Check : {{count}} points réglés",
+      "nothing": "Auto Check : rien à changer",
+      "nothingHint": "Il l’a lu en entier et ne changerait rien.",
+      "open_one": "Auto Check : un point qu’il changerait encore",
+      "open_other": "Auto Check : {{count}} points qu’il changerait encore",
+      "after": "Reformulé après la dernière lecture",
+      "run": "Lancer Auto Check",
+      "about": "À propos de : {{text}}",
+      "suggests": "Il propose : {{text}}",
+      "with": "Réglé avec : {{text}}",
+      "reworded": "Réglé en modifiant l’Intent",
+      "left": "Vous l’avez laissé tel quel",
+      "toBuilder": "L’agent le décide en construisant, et dit pourquoi"
+    },
+    "useIt": "L’utiliser",
+    "fine": "C’est bien ainsi",
+    "sortItOut": "Laisser l’agent s’en charger",
+    "sent": "Envoyé à l’agent",
+    "unplaced": {
+      "title": "Vous avez écrit ceci, mais ce dont cela parlait n’est plus là",
+      "send": "L’envoyer à l’agent",
+      "drop": "Le supprimer"
+    },
+    "agree": {
+      "live": "Construire maintenant",
+      "alone": "Le laisser se construire seul",
+      "save": "Enregistrer seulement",
+      "plan": "Construire le plan",
+      "whenRead": "Dès qu’il sera lu",
+      "kept": "Appuyez de nouveau si vous changez d’avis",
+      "recommended_one": "Avec la réponse recommandée à une question",
+      "recommended_other": "Avec la réponse recommandée à {{count}} questions"
+    },
+    "off": {
+      "autoCheck": "Auto Check s’en occupe : il l’enregistre quand il a fini",
+      "asks_one": "Il attend votre réponse à une question",
+      "asks_other": "Il attend votre réponse à {{count}} questions",
+      "needsGit": "Pour le construire, ce projet a besoin d’un dépôt Git. Ajoutez-en un dans les paramètres du projet",
+      "building": "Cette mission construit la #{{id}} : livrez-la d’abord, ou laissez celui-ci se construire seul"
+    },
+    "limits": "Limites…",
+    "marksLeft_one": "Auto Check changerait encore un point. Appuyez de nouveau pour continuer tel quel",
+    "marksLeft_other": "Auto Check changerait encore {{count}} points. Appuyez de nouveau pour continuer tel quel",
+    "changedSince": "Il vient de changer. Relisez-le avant de continuer",
+    "takenOut": "Quelque chose en a été retiré. Relisez-le avant de continuer",
+    "notice": {
+      "changed": "Un Intent a changé pendant sa lecture",
+      "needsYou": "Un Intent a besoin de vous avant de continuer"
+    },
+    "undo": "Annuler",
+    "undoLate": "Elle est déjà en construction. Arrêtez la construction, ou demandez le changement dans la conversation.",
+    "undoKept": "Quelque chose avait déjà été écrit au démarrage",
+    "undoKeptIn": "C’est conservé dans {{places}}.",
+    "youSaid": "Vous avez dit : « {{words}} »",
+    "notStarted": "Elle est enregistrée, mais n’a pas pu démarrer : {{reason}}",
+    "noPlace": "Tous les rails sont occupés ({{running}} sur {{most}}). Elle démarrera dès qu’un rail se libérera",
+    "step": {
+      "name": "Étape {{step}}",
+      "criteria_one": "{{count}} critère",
+      "criteria_other": "{{count}} critères",
+      "waits": "Ses derniers critères s’écrivent plus tard : {{text}}"
+    }
+  },
   "autoCheck": {
-    "name": "Auto Check",
-    "explain": "Accepte les critères, laisse les questions à l’agent, applique les suggestions du lecteur et relit jusqu’à pouvoir enregistrer. Puis il enregistre.",
+    "explain": "Il prend les réponses recommandées, règle ce que le lecteur signale et l’enregistre. S’il reste une question dont la réponse ne dépend que de vous, il s’arrête et vous la pose.",
     "running": "Auto Check · passe {{pass}} sur {{max}}",
     "stop": "Arrêter",
     "before": "Avant",
-    "hint_one": "Un lecteur neuf le lit. {{count}} point réglé jusqu’ici. Modifier l’Intent l’arrête.",
-    "hint_other": "Un lecteur neuf le lit. {{count}} points réglés jusqu’ici. Modifier l’Intent l’arrête.",
     "passes_one": "Auto Check · {{count}} passe",
     "passes_other": "Auto Check · {{count}} passes",
     "end": {
@@ -160,6 +244,10 @@
       "verified": "Vérifié sur le contenu actuel",
       "judgement": "À vous de juger",
       "retired": "Retiré par {{amendment}}"
+    },
+    "since": {
+      "added": "Ajouté par l’agent après votre accord",
+      "changed": "Reformulé par l’agent après votre accord"
     }
   },
   "amend": {
@@ -241,6 +329,11 @@
     "by": {
       "agent": "l’agent",
       "person": "vous"
+    },
+    "answer": {
+      "person": "Votre réponse",
+      "recommended": "La réponse recommandée",
+      "delegated": "Laissé à l’agent"
     }
   },
   "rules": {
@@ -403,14 +496,14 @@
   },
   "build": {
     "prompt": "Enregistrée. Construisez-la avec l’agent, ou laissez l’agent la construire seul.",
-    "live": "La construire en direct",
-    "alone": "Lancer sur un rail…"
+    "live": "Construire maintenant",
+    "alone": "La laisser se construire seule…"
   },
   "launch": {
     "moreRules": "Plus de règles",
     "forProject": "Utiliser aussi ces règles pour les prochaines Specs de ce projet",
     "title": {
-      "launch": "Lancer sur un rail",
+      "launch": "La laisser se construire seule, sur un rail",
       "relaunch": "Relancer avec plus de marge",
       "rules": "Les règles de cette Spec"
     },
@@ -489,8 +582,6 @@
     "limitSpent": "Une limite de dépenses est atteinte",
     "specrailsFailed": "Specrails lui-même a échoué. Rien de ce que vous avez fait n’en est la cause.",
     "unreachable": "Impossible de lire la Spec",
-    "readerMarks_one": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarque. Utilisez sa suggestion, indiquez qu’elle convient, ou modifiez l’Intent.",
-    "readerMarks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent.",
     "openLimit": "Modifier le plafond",
     "limitSpentDetail": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez {{when}}.",
     "limitSpentDetailNoReset": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez sa réinitialisation.",
@@ -505,6 +596,8 @@
     "noRepository_one": "{{specs}} ne dit pas dans quels dépôts elle se construit. Choisissez-les dans la Spec.",
     "noRepository_other": "{{specs}} ne disent pas dans quels dépôts elles se construisent. Choisissez-les dans chaque Spec.",
     "noGitRepository": "Ce projet n’a aucun dépôt Git dans lequel construire.",
+    "noCommits": "Le dépôt de ce projet n’a encore aucun commit. Faites le premier, puis relancez la construction.",
+    "closedBeforeStart": "Specrails s’est fermé avant qu’elle ne démarre.",
     "cloudOffline": "Pas de connexion avec le cloud, et ce projet en a besoin pour commencer. Réessayez quand elle sera revenue.",
     "cloudNotReady": "Le cloud n’est pas encore à jour sur cet ordinateur. Réessayez dans un moment.",
     "cloudSlowDown": "Trop de demandes ont été faites à Specrails Cloud en peu de temps. Réessayez dans un instant.",
@@ -537,10 +630,9 @@
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
-    "nextIntent": "Intent suivant : #{{id}} {{title}}",
     "autoCheck": {
       "start": "Auto Check des {{count}}",
-      "explain": "Parcourt tous les Intents du plan, l'un après l'autre, et enregistre chacun : critères acceptés, questions laissées à l'agent, suggestions du lecteur appliquées. Il ne lance pas le plan.",
+      "explain": "Parcourt tous les Intents du plan, l’un après l’autre : il prend les réponses recommandées, règle ce que le lecteur signale et enregistre chacun. Il s’arrête là où la réponse ne dépend que de vous, et il ne lance pas le plan.",
       "running": "Auto Check · Spec {{position}} sur {{total}}",
       "pass": "passe {{pass}} sur {{max}}",
       "needsYou": "A besoin de vous",
@@ -599,8 +691,6 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "unsaved_one": "{{count}} non enregistrée",
-      "unsaved_other": "{{count}} non enregistrées",
       "ready": "Prête à lancer"
     },
     "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",

@@ -11,7 +11,7 @@ Choisissez **Nouvelle mission**, ou **Nouvelle spec** sur le Tableau : les deux 
 
 ## Donner à l'agent un brief utile
 
-Décrivez le résultat, pas la solution. Par exemple : « Les utilisateurs qui oublient leur mot de passe ne peuvent plus se reconnecter. Mets-toi d'accord avec moi sur ce qui compte comme terminé avant de construire quoi que ce soit. » Mentionnez les limites, le comportement existant et la façon dont vous jugerez le résultat.
+Décrivez le résultat, pas la solution. Par exemple : « Les utilisateurs qui oublient leur mot de passe ne peuvent plus se reconnecter. Je veux qu'ils s'en sortent seuls, sans avoir à nous écrire. » Mentionnez les limites, le comportement existant et la façon dont vous jugerez le résultat.
 
 Dans la zone de message :
 
@@ -21,9 +21,9 @@ Dans la zone de message :
 
 ## De la conversation à la Spec
 
-Pendant que vous définissez ce qu'il faut construire, l'agent ne fait que lire : il peut regarder votre code mais pas le modifier. Quand il en sait assez, il écrit une carte **Intent**. Vous la corrigez, acceptez ses critères et l'enregistrez comme Spec. Voir [de l'Intent à la Spec](2-from-intent-to-spec.md).
+Pendant que vous définissez ce qu'il faut construire, l'agent ne fait que lire : il peut regarder votre code mais pas le modifier. Quand il en sait assez, il vous montre un **Intent** sur une carte : ce qui sera vrai quand ce sera terminé, ce qu'il vous revient de décider et ce qu'il fera si vous ne dites rien. Vous changez ce que vous voulez et vous dites oui une seule fois. Voir [de l'Intent à la Spec](2-from-intent-to-spec.md).
 
-Une fois enregistrée, la Spec est construite dans cette même conversation, avec vous (**La construire en direct**), ou par l'agent seul (**Lancer sur un rail…**). Voir [en direct ou seul](../building/1-live-or-alone.md).
+Votre oui l'enregistre comme Spec et lance sa construction. **Construire maintenant** le fait dans cette même conversation, avec vous ; **Le laisser se construire seul** le laisse sur un rail, et vous continuez ici avec autre chose. Voir [en direct ou seul](../building/1-live-or-alone.md).
 
 ## Pendant que l'agent travaille
 

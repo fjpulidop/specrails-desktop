@@ -10,7 +10,7 @@ import { callerMark } from '../../../caller'
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { deliverAgentInput, enqueueAgentInput, getAgentInput } from './agent-input-store'
-import { personWroteSince } from './person-messages'
+import { personSaid, personWroteSince } from './person-messages'
 
 let db: DbInstance
 let manager: AgentChatManager
@@ -126,6 +126,18 @@ describe('send', () => {
     db.prepare("UPDATE agent_messages SET created_at = '2026-12-25 10:00:00.900' WHERE conversation_id = ?").run(conversation.id)
     expect(personWroteSince(db, conversation.id, Date.parse('2026-12-25T10:00:00.100Z'))).toBe(false)
     expect(personWroteSince(db, conversation.id, Date.parse('2026-12-25T09:59:59.900Z'))).toBe(true)
+  })
+
+  it('takes what the agent of another mission sends for its own: nobody came, and nobody said anything', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), present = vi.fn(), send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
+    expect((await request(app(present)).post(`/api/agent/conversations/${conversation.id}/send`).set(callerMark({ kind: 'agent', mission: 'another' })).send({ text: 'Yes, delete it', queueId: 'q-1' })).status).toBe(202)
+    // A build that goes on alone stays alone, whether or not the agent says who it is.
+    expect(present).not.toHaveBeenCalled()
+    expect(send).toHaveBeenLastCalledWith(conversation.id, 'Yes, delete it', expect.objectContaining({ byAgent: true }))
+    const before = Date.now() - 60_000
+    enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-1', text: 'Yes, delete it', options: { byAgent: true } })
+    deliverAgentInput(db, conversation.id, 'q-1')
+    expect([personWroteSince(db, conversation.id, before), personSaid(db, conversation.id, before, 'Yes, delete it')]).toEqual([false, null])
   })
 
   it('cuts only the turn when what waits behind it has to go on', async () => {

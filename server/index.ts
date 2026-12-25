@@ -1,6 +1,7 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
-import { runningJob } from './modules/harness/runtime/running-jobs'
+import { cancelJobs, runningJob } from './modules/harness/runtime/running-jobs'
+import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
 import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
@@ -9,10 +10,12 @@ import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runt
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { SHORTEST_REST_MS, missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { buildEnvOf, buildStartDeps, pullRequestsOf } from './project-router-tickets-build'
-import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
+import type { SpecChange } from './modules/specs/runtime/spec-records'
+import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
@@ -39,6 +42,7 @@ import express from 'express'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
+import { railCapacity } from './rail-places'
 import { createDesktopRouter } from './desktop-router'
 import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
@@ -964,7 +968,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
     },
-    settled: (conversationId, state) => { missionMoved(conversationId); continuity.turnSettled(conversationId, state) },
+    settled: (conversationId, state) => { missionMoved(conversationId); definingTurnEnded(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state) },
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
   // cwd reference it), then drain the hook's denial spool into the audit for
@@ -990,6 +994,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     if (!context) return null
     return buildEnvOf(context, resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), registry.desktopDb, specStateEffects(context))
   }
+  // An Intent is read around the turns of its mission, and its agent hears of it in them.
+  const definingTurnEnded = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv })
+  onBackgroundTurnEnded((conversationId) => definingTurnEnded(conversationId, true))
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     envFor: harnessEnv,
@@ -1003,6 +1010,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         markInteractiveRunDirectory(dir, true)
       }
     },
+    tellNow: (conversationId, text) => agentChatManager.tellNow(conversationId, text),
   })
   agentChatManager.setFlowTurnContext(flowTurnContext)
   // The supervisor of the rails: Specs being built with nobody present. It keeps their agents
@@ -1010,10 +1018,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Turns and time worked are the agent's own; the spend also counts what Specrails called for the Spec (its reviewer).
   const railTotals = registry.desktopDb.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
   const announceSpecChange = (projectId: string, change: SpecChange): void => {
-    if (!registry.getContext(projectId)) return
+    const env = registry.getContext(projectId) && harnessEnv(projectId)
+    if (!env) return
     const timestamp = new Date().toISOString()
     if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
-    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
+    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summaryOf(env, change.record), timestamp } as unknown as WsMessage)
   }
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
@@ -1031,7 +1040,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     abort: (conversationId) => { agentChatManager.abort(conversationId) },
     isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
-    capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
+    capacity: () => railCapacity(registry.desktopDb),
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
@@ -1041,7 +1050,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
-      if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
     // The same key the delivery route runs its work under (project-router-tickets-build.ts).
     delivering: (projectId, id) => runningJob(`${projectId}:${id}:deliver`) !== undefined,
@@ -1061,6 +1071,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
+        projectId,
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
@@ -1337,6 +1348,9 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => _mobileGateway?.stop()),
     Promise.resolve().then(() => _mcpManager?.stop()),
     Promise.resolve().then(() => _agentChatManager?.shutdown()),
+    // What is being verified or delivered: its commands would go on by themselves in checkouts the next start takes up.
+    // After the missions, so that no agent is told of it.
+    Promise.resolve().then(() => cancelJobs('', new SpecRecordError('invalid-state', 'Specrails is closing.'))),
     // Core session hosts record running work as interrupted and release their journals.
     Promise.resolve().then(() => _sessionHosts?.stopAll()),
     // Prepared run checkouts nobody claimed: a later start would only sweep them

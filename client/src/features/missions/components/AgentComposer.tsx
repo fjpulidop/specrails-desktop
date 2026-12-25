@@ -81,6 +81,7 @@ import { useMissionResourceHistory } from '../../background/hooks/useMissionReso
 import { BackgroundProcessesPanel } from '../../background/components/BackgroundProcessesPanel'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
+import { closeRunStripPanel } from './run-strip-keys'
 import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
 import { MissionOrders } from '../../cloud-profiles/components/MissionOrders'
 import { useWrittenHere } from '../../cloud-profiles/hooks/useWrittenThere'
@@ -938,6 +939,12 @@ export function AgentComposer({
       e.preventDefault()
       e.stopPropagation()
       setCommandPanel(null)
+      return
+    }
+    // A card open over the conversation goes first.
+    if (e.key === 'Escape' && closeRunStripPanel(e.currentTarget)) {
+      e.preventDefault()
+      e.stopPropagation()
       return
     }
     // Esc interrupts the running turn (Undo for a moment; Esc again stops it at once).

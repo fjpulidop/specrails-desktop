@@ -690,6 +690,8 @@ interface AgentQueuedMessage {
   position: number
   /** The other computer, or the phone, the person sent it from. */
   byOrder?: string
+  /** An assistant outside the app wrote it. */
+  surface?: 'mcp'
   timestamp: string
 }
 
@@ -745,6 +747,8 @@ interface AgentQueueEditedMessage {
   conversationId: string
   queueId: string
   text: string
+  /** `mcp`: an assistant outside the app worded it. Null: it did not. Absent: as it was. */
+  surface?: 'mcp' | null
   deliveryMode?: 'queue' | 'steer'
   contextRefs?: AgentContextRefMessage[]
   timestamp: string

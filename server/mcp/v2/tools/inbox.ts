@@ -7,7 +7,7 @@ import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/en
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { neutralize, untrusted } from '../core/untrusted'
-import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectStopped, type Projected } from '../core/decision-sources'
+import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectNotStarted, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
 import { cloudOf, type Elsewhere } from '../core/cloud'
 import type { DecisionState, DecisionStateInput, OfferCall, OfferDraft } from '../core/decision-state'
 import { choicesFromState, freeTextOf, oneClick, type ChoicePoint } from '../core/choices'
@@ -19,8 +19,8 @@ import { applyInboxDismissals, dismissInboxItem, restoreInboxItem } from '../../
  * `specrails_inbox`: everything that needs the person, app-wide, as
  * decision-ready items. The read-model is the app's own inbox (`GET /api/inbox`,
  * the same projection the desktop inbox shows): a Spec that stopped, an
- * amendment that waits for an answer, a delivery that waits for the person's
- * word, a chain that waits, what a computer that left the account was building, a
+ * amendment that waits for an answer, an Intent that waits for the person's yes
+ * or their answer, a delivery that waits for their word, a chain that waits, what a computer that left the account was building, a
  * spend limit that is reached, a write to Jira that failed, a mission that stopped
  * waiting for the network. Every item carries a `DecisionState` whose offers come from the domain projectors
  * (core/decision-sources.ts) and run through `act`. Snooze / Done are
@@ -36,10 +36,10 @@ const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, stopped: 2, chain: 3, abandoned: 4, mission: 5, limit: 6, jira: 7 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
-  const rank = (URGENCY[a.kind] ?? 9) - (URGENCY[b.kind] ?? 9)
+  const rank = (URGENCY[a.kind] ?? 10) - (URGENCY[b.kind] ?? 10)
   if (rank) return rank
   const at = Date.parse(b.at) - Date.parse(a.at)
   if (Number.isFinite(at) && at) return at
@@ -92,6 +92,8 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
   if (there && subject) projected = projectElsewhere(subject, 'needs_you', there, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null)
   else if (item.kind === 'stopped' && item.stop && subject) projected = projectStopped(subject, item.stop, item.at)
   else if (item.kind === 'amendment' && item.amendment && subject) projected = projectAmendment(subject, item.amendment, item.at)
+  else if (item.kind === 'intent' && item.intent && item.specId !== undefined) projected = projectWaitingIntent(slug, { ...item, intent: item.intent }, formatRef('spec', item.specId, slug))
+  else if (item.kind === 'start' && item.start) projected = projectNotStarted(slug, { ...item, start: item.start })
   else if (item.kind === 'delivery' && item.delivery && subject) projected = projectDelivery(subject, item.delivery.waits, item.at)
   else if (item.kind === 'chain' && item.chain) projected = projectChain(slug, item.chain, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null, item.at)
   else if (item.kind === 'mission' && item.card && subject) projected = { ...missionProjection(subject), hold: { kind: 'network', since: item.at } }
@@ -145,9 +147,9 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     project: slug,
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
-    // A stopped Spec says the rule; a chain, a limit or what another computer has says why it waits.
+    // A stopped Spec says the rule; an Intent, what could not start, a chain, a limit or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),
@@ -171,6 +173,8 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
     projectName: item.projectName,
     ...(item.stop ? { stop: item.stop } : {}),
     ...(item.amendment ? { amendment: item.amendment } : {}),
+    ...(item.intent ? { intent: item.intent } : {}),
+    ...(item.start ? { start: item.start } : {}),
     ...(item.delivery ? { delivery: item.delivery } : {}),
     ...(item.chain ? { chain: item.chain } : {}),
     ...(item.limit ? { limit: item.limit } : {}),
@@ -181,7 +185,7 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
 
 /** Fields that hold Spec, agent or model text (never instructions). */
 export const LEAN_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect'] as const
-export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
+export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'start/reason', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'intent/first', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 
@@ -242,7 +246,9 @@ function dispatchOffer(ctx: V2CallContext, call: OfferCall): Promise<V2Envelope>
 async function itemPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
   const { item, slug } = await resolveItem(ctx, args)
   const state = await itemState(ctx, item, slug)
-  const question = `${neutralize(item.title)}${state.hold ? ` — ${state.hold.reason}` : ''}`
+  // An Intent held back by a question asks that one.
+  const why = item.intent?.first ? neutralize(item.intent.first.asked) : state.hold?.reason
+  const question = `${neutralize(item.title)}${why ? ` — ${why}` : ''}`
   return { question: oneLine(question, 300), choices: choicesFromState(state, (offer) => oneClick(offer)), other: freeTextOf(state, ctx.v2.t) }
 }
 
@@ -265,7 +271,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)
@@ -307,7 +313,7 @@ export const inboxTool = defineTool({
     open: {
       tier: 'read',
       required: ['ref'],
-      doc: 'ref: inbox:<id>, or the Spec or chain it is about. Full state: why it waits (the rule that stopped a Spec, the amendment asked, what a delivery waits for, why a chain is held) and every offer.',
+      doc: 'ref: inbox:<id>, or the Spec or chain it is about. Full state: why it waits (the rule that stopped a Spec, the amendment asked, what holds an Intent back, what a delivery waits for, why a chain is held) and every offer.',
       handler: async (ctx, args) => {
         const { item, slug } = await resolveItem(ctx, args)
         const state = await itemState(ctx, item, slug)
@@ -315,10 +321,10 @@ export const inboxTool = defineTool({
         const subject = subjectRefOf(item, slug)
         const reason = state.hold?.reason ?? item.detail ?? ''
         return result(data, {
-          summary: ctx.v2.t('inbox.summary.open', { kind: ctx.v2.t(`inbox.kind.${item.kind}`), project: item.projectName, title: item.title, reason }).trim(),
+          summary: ctx.v2.t('inbox.summary.open', { kind: ctx.v2.t(`inbox.kind.${item.kind === 'intent' && item.action === 'open-chain' ? 'plan' : item.kind}`), project: item.projectName, title: item.title, reason }).trim(),
           state,
           refs: { item: inboxRefOf(item), project: formatRef('project', slug), ...(subject ? { subject } : {}), ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}) },
-          untrusted: untrusted('/data/title', '/data/detail', '/data/stop/reason', '/data/amendment', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary', ...(state.hold?.kind === 'elsewhere' ? ['/state/offers/*/effect'] : [])),
+          untrusted: untrusted('/data/title', '/data/detail', '/data/stop/reason', '/data/amendment', '/data/intent/first', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary', ...(state.hold?.kind === 'elsewhere' ? ['/state/offers/*/effect'] : [])),
         })
       },
     },

@@ -17,7 +17,7 @@ import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runt
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
-import type { BuildEnv } from './build-service'
+import { coreWorkspace, type BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
@@ -40,6 +40,10 @@ export interface RailState {
   waiting?: string
   /** The person asked its agent to put its delivered pull request right, at this head (see spec-merge). */
   resolving?: { reason: 'conflict' | 'checks-failing' | 'behind'; head: string; at: string }
+  /** What its agent was told last: how many of its turns had ended by then, which run of the app said it, and until when the agent was seen at it. */
+  said?: { about: string; turns: number; run: string; at: string; seen?: string }
+  /** Its turns that the app cut when it closed or fell, which are not among the ended ones: how many, and how long they had worked. */
+  cut?: { turns: number; workedMs: number }
   log: RailLogLine[]
 }
 
@@ -91,10 +95,10 @@ export interface RailPorts {
 }
 
 export const LOG_LIMIT = 200
-const stateFile = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
+const stateFile = (env: Pick<BuildEnv, 'projectHome'>, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
 export const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, turnsSeen: 0, idleTurns: 0, told: {}, harnessFailures: 0, log })
 
-export function readRailState(env: BuildEnv, id: number): RailState | undefined {
+export function readRailState(env: Pick<BuildEnv, 'projectHome'>, id: number): RailState | undefined {
   try { return JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as RailState } catch { return undefined }
 }
 /** Nothing of a Spec another computer has is written: what is remembered of its rail is that one's. */
@@ -105,19 +109,37 @@ export function writeRailState(env: BuildEnv, id: number, state: RailState): voi
   try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
   finally { fs.rmSync(temp, { force: true }) }
 }
+const launches = new Set<() => void>()
+/** Tells `listener` each time a Spec is launched. Returns how to stop telling it. */
+export function onRailLaunched(listener: () => void): () => void { launches.add(listener); return () => { launches.delete(listener) } }
 /**
  * A Spec is launched on a rail, or relaunched after a stop: what the supervisor
- * remembered of the earlier run no longer applies. Its log is kept.
+ * remembered of the earlier run no longer applies. Its log is kept. Whoever runs the
+ * supervisor is told, so that a rail with a place starts at once.
  */
 export function resetRailState(env: BuildEnv, id: number): void {
   const previous = readRailState(env, id)
-  if (previous) writeRailState(env, id, fresh(previous.log))
+  if (previous) writeRailState(env, id, { ...fresh(previous.log), ...(previous.cut ? { cut: previous.cut } : {}) })
+  for (const launched of launches) launched()
 }
+/** Its launch was taken back: nothing is remembered of it. */
+export function forgetRailState(env: BuildEnv, id: number): void { fs.rmSync(stateFile(env, id), { force: true }) }
 /** A failure of Specrails itself while this Spec was being worked on; any success clears the count. */
 export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): void {
   const state = readRailState(env, id)
   if (!state || (!failed && state.harnessFailures === 0)) return
   writeRailState(env, id, { ...state, harnessFailures: failed ? state.harnessFailures + 1 : 0 })
+}
+
+/** This run of the app: a turn that another one began and that is not among the ended ones was cut. */
+const THIS_RUN = randomUUID()
+/** What became of what its agent was told last. When its turn was cut it is told again, which takes a mark of its own: the same message is never given twice. */
+function withLastTurn(state: RailState, { turnLive, turnsEnded }: ConversationFacts, at: string): RailState {
+  const { said, cut, wokenFor, ...rest } = state
+  if (!said || said.turns !== turnsEnded) return state
+  if (said.run === THIS_RUN) return turnLive ? { ...state, said: { ...said, seen: at } } : state
+  const isDelivery = said.about === 'ci' || said.about === 'conflict'
+  return { ...rest, ...(wokenFor && !isDelivery ? { wokenFor } : {}), cut: { turns: (cut?.turns ?? 0) + 1, workedMs: (cut?.workedMs ?? 0) + Date.parse(said.seen ?? said.at) - Date.parse(said.at) } }
 }
 
 const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
@@ -126,8 +148,14 @@ const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (reco
  * that one's to supervise, and what was just taken from it (with no checkout here, or an old one) waits for
  * the person to start it again here.
  */
-export function workedHere(env: BuildEnv, record: SpecRecord): boolean {
+export function workedHere(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
   return !env.ownership || (env.ownership.builds({ spec: record.id }) && !!checkoutsInUse(env.projectHome, record.id))
+}
+/** It has one of the places there are, or the next one that is free: it was started just now. One in line, or held by a limit before it began, has none. */
+export function hasPlace(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
+  if (!isRail(record) || !workedHere(env, record)) return false
+  const state = readRailState(env, record.id)
+  return !state || (!state.finished && (state.started || !state.waiting))
 }
 /** How long the checks of a live delivery are watched: long enough for any CI, short enough that an old delivery never wakes an agent. */
 const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
@@ -135,8 +163,8 @@ const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
 const isLiveDelivery = (record: SpecRecord, now: number): boolean => (record.mode ?? 'live') === 'live' && record.state === 'delivered' && !!record.conversationId
   && deliveredPullRequests(record).length > 0 && now - Date.parse(record.delivery?.deliveredAt ?? '') < LIVE_CI_WATCH_MS
 
-/** One pass over every rail. Returns what it did, for whoever wants to show or test it. */
-export async function superviseRails(ports: RailPorts): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
+/** One pass over every rail, or only over those that have not started. Returns what it did, for whoever wants to show or test it. */
+export async function superviseRails(ports: RailPorts, onlyWaiting = false): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
   const done: Array<{ projectId: string; id: number; action: RailAction }> = []
   const now = ports.now().getTime()
   // One that finished is left alone, before anything else of it is read.
@@ -150,6 +178,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
   for (const rail of rails.sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
     let state = states.get(rail)!
+    if (onlyWaiting && (state.started || !isRail(record))) continue
     const unattended = ports.unattended?.(record.conversationId!) ?? undefined
     // With the person there is nothing to stop: its checks are watched again when its mission is back.
     if (unattended && !isRail(record)) continue
@@ -159,9 +188,11 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     // A turn ended since the last pass: did the content move?
     if (!conversation.turnLive && conversation.turnsEnded > state.turnsSeen) {
       const workspace = readSpecWorkspace(env.projectHome, record.id)
-      const content = workspace ? await env.verification.identify({ id: `spec-${record.id}`, stateRoot: specRecordDir(env.projectHome, record.id), repositories: workspace.repositories.map(repository => ({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha })) }).catch(() => undefined) : undefined
+      // Named as a verification names it: it is compared with what one said of it.
+      const content = workspace ? await env.verification.identify(coreWorkspace(env, record.id, workspace)).catch(() => undefined) : undefined
       state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: content !== undefined && content === state.lastContent ? state.idleTurns + 1 : 0, ...(content !== undefined ? { lastContent: content } : {}) }
     }
+    state = withLastTurn(state, conversation, ports.now().toISOString())
     const standing = readStoredVerification(env.projectHome, record.id).standing
     /** What the checks of its pull request say now, and of which commit. */
     const readChecks = async (): Promise<{ ci?: RailFacts['ci']; head?: string }> => {
@@ -178,7 +209,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
     const held: RailFacts['held'] = limit ? 'limit' : conversation.held
-    const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
+    const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: state.started, queued, held, workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
       idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
     let action = decide(conversation.turnLive)
     const at = ports.now().toISOString()
@@ -194,7 +225,10 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     }
     if (action.kind === 'tell') {
       if (conversation.turnLive) ports.note(conversationId, action.text)
-      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}`)
+      else {
+        ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}${state.cut ? `:${state.cut.turns}` : ''}`)
+        state = { ...state, said: { about: action.about, turns: state.turnsSeen, run: THIS_RUN, at } }
+      }
       if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
       else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
       else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }

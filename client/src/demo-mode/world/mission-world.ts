@@ -27,8 +27,8 @@ const away = new Map<string, number>()
 /** What waits behind the turn under way. `dropped`: the person stopped the mission before its moment came. `now`: they want it told at the agent's next step; `told`: it has been. */
 interface Waiting { key: string; text?: string; at?: string; dropped?: true; now?: true; told?: true }
 const waiting = new Map<string, Waiting[]>()
-/** Cuts the turn under way. `unheard`: nothing more of it comes. */
-const cuts = new Map<string, (unheard: boolean) => void>()
+/** Cuts the turn under way. `key`: of the one that Specrails gave. `unheard`: nothing more of it comes. */
+const cuts = new Map<string, { key: string; cut: (unheard: boolean) => void }>()
 /** Missions in the trash, and since when. */
 const trash = new Map<string, string>()
 let sequence = 0
@@ -237,6 +237,16 @@ export const missionWorld = {
       },
     })
   },
+  /** Takes a turn of Specrails back: it does not begin, or it ends where it is, with what was said so far. */
+  takeBack(conversationId: string, key: string): void {
+    for (const item of waiting.get(conversationId) ?? []) if (item.key === key) item.dropped = true
+    const turn = cuts.get(conversationId)
+    if (turn?.key === key) turn.cut(false)
+  },
+  /** Specrails puts away one that only a build had opened, on every screen. It keeps its history. */
+  putAway(id: string): void {
+    if (missionWorld.update(id, { archivedAt: new Date().toISOString() })) changed(id)
+  },
   /** What its agent was doing when the scene opened, `since` some time before. */
   goOn: (conversationId: string, since: number, play: (stage: TurnStage) => Promise<void>): Promise<void> => enqueue(conversationId, play, { since }),
   /** The person stops it: what the agent has said stays, and what waited behind goes too unless they keep it. `unheard`: it goes on in another computer, of which nothing more is known here. */
@@ -249,7 +259,7 @@ export const missionWorld = {
       })
       if (rows.length) tell(conversationId, { type: 'agent_queue_cleared', messages: rows })
     }
-    cuts.get(conversationId)?.(unheard)
+    cuts.get(conversationId)?.cut(unheard)
   },
   /** It changes hands (`null`: it is this computer's now): what was being done in it stops there, or goes on `unheard`. */
   move(conversationId: string, computer: string | null, unheard = false): void {
@@ -296,7 +306,7 @@ function enqueue(conversationId: string, play: (stage: TurnStage) => Promise<voi
     waiting.set(conversationId, (waiting.get(conversationId) ?? []).filter(other => other !== item))
     if (item.dropped) return
     begins?.()
-    try { await playTurn(conversationId, mine, play, since) } catch (error) { if (!(error instanceof SceneOver)) throw error }
+    try { await playTurn(conversationId, mine, play, item.key, since) } catch (error) { if (!(error instanceof SceneOver)) throw error }
   })
   const settled = run.finally(() => { if (turns.get(conversationId) === settled) turns.delete(conversationId) })
   turns.set(conversationId, settled)
@@ -309,14 +319,14 @@ const WORD_MS = 38, TOOL_MS = 900, AFTER_TOOL_MS = 180
 /** On another computer only what is over is seen: what is done there takes this many times longer, for the steps of a build to be read. */
 const FROM_AFAR = 4
 
-async function playTurn(conversationId: string, mine: number, play: (stage: TurnStage) => Promise<void>, since = performance.now()): Promise<void> {
+async function playTurn(conversationId: string, mine: number, play: (stage: TurnStage) => Promise<void>, key: string, since = performance.now()): Promise<void> {
   let isCut = false, isUnheard = false, wake = (): void => undefined
   const pause: Pause = async ms => {
     await new Promise<void>(resolve => { wake = resolve; window.setTimeout(resolve, ms * pace) })
     if (mine !== generation) throw new SceneOver()
     if (isCut) throw new TurnCut()
   }
-  const cut = (unheard: boolean): void => { isCut = true; isUnheard ||= unheard; wake() }
+  const cut = { key, cut: (unheard: boolean): void => { isCut = true; isUnheard ||= unheard; wake() } }
   cuts.set(conversationId, cut)
   const isElsewhere = !!conversations.get(conversationId)?.elsewhere
   const keep = (row: Parameters<typeof append>[1]): AgentMessage => { const kept = append(conversationId, row); if (isElsewhere) changed(conversationId); return kept }

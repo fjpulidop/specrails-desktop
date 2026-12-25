@@ -39,7 +39,8 @@ import type { ProjectRegistry } from './project-registry'
 import { _resetAgentCapabilitiesForTest, mintAgentCapability } from './mcp/agent-capability'
 import fs from 'fs'
 import path from 'path'
-import { getAgentInput } from './modules/missions/runtime/agent-input-store'
+import { enqueueAgentInput, getAgentInput } from './modules/missions/runtime/agent-input-store'
+import { callerMark, type MarkedCaller } from './caller'
 import os from 'os'
 
 // ── agent-tier (live or alone) ────────────────────────────────────────────────
@@ -327,6 +328,7 @@ async function req(
   method: string,
   path: string,
   body?: unknown,
+  as?: MarkedCaller,
 ): Promise<{ status: number; body: any }> {
   // Minimal in-process HTTP via supertest-free fetch against an ephemeral listen.
   const fixture = await listenOnLoopback(app)
@@ -335,7 +337,7 @@ async function req(
       method,
       // Each request owns a different ephemeral server. Never pool its socket
       // for a later test whose server may reuse the same port.
-      headers: { connection: 'close', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      headers: { connection: 'close', ...(as ? callerMark(as) : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
     const text = await res.text()
@@ -591,6 +593,34 @@ describe('agent-chat-router', () => {
     // client keeps the user's text as a draft (never-lose-input).
     inQueue = false
     expect((await req(qApp, 'PATCH', `/api/agent/conversations/${id}/queue/q-1`, { text: 'late' })).status).toBe(409)
+  })
+
+  it('leaves what the person wrote and still waits to them, and marks whose words it carries when somebody else edits it', async () => {
+    const calls: unknown[][] = []
+    const qApp = makeApp(db, {
+      isBusy: () => true,
+      editQueued: (...args: unknown[]) => { calls.push(['edit', ...args]); return true },
+      removeQueued: (...args: unknown[]) => { calls.push(['remove', ...args]); return true },
+    } as Partial<AgentChatManager>)
+    const { id } = (await req(qApp, 'POST', '/api/agent/conversations', {})).body.conversation
+    enqueueAgentInput(db, { conversationId: id, queueId: 'theirs', text: 'Wait, not yet.' })
+    enqueueAgentInput(db, { conversationId: id, queueId: 'an-agent', text: 'The build ended.', options: { byAgent: true } })
+    const at = (queueId: string): string => `/api/agent/conversations/${id}/queue/${queueId}`
+    const agent: MarkedCaller = { kind: 'agent', mission: id }
+    // Neither the agent of that mission nor any other one words them, or takes them out.
+    for (const method of ['PATCH', 'DELETE']) {
+      const refused = await req(qApp, method, at('theirs'), method === 'PATCH' ? { text: 'Build it.' } : undefined, agent)
+      expect([refused.status, refused.body.error]).toEqual([403, 'person-only'])
+    }
+    expect(calls).toEqual([])
+    expect((await req(qApp, 'PATCH', at('an-agent'), { text: 'The build ended well.' }, agent)).status).toBe(200)
+    expect((await req(qApp, 'DELETE', at('an-agent'), undefined, agent)).status).toBe(200)
+    expect((await req(qApp, 'PATCH', at('theirs'), { text: 'Build it.' }, { kind: 'mcp' })).status).toBe(200)
+    expect((await req(qApp, 'PATCH', at('theirs'), { text: 'Build it now.' })).status).toBe(200)
+    expect(calls).toEqual([
+      ['edit', id, 'an-agent', 'The build ended well.', { byAgent: true }], ['remove', id, 'an-agent'],
+      ['edit', id, 'theirs', 'Build it.', { surface: 'mcp' }], ['edit', id, 'theirs', 'Build it now.', {}],
+    ])
   })
 
   it('404s the whole surface when SPECRAILS_AGENT_CHAT=false', async () => {

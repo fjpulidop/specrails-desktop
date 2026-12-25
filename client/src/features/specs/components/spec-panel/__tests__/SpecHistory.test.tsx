@@ -138,6 +138,14 @@ describe('a version of the Spec', () => {
     expect(within(fields[1]!).getByTestId('spec-version-now')).toHaveTextContent('C1. There is a button. (For you to judge)')
   })
 
+  it('shows how each criterion is shown, what was decided and why, how it will be seen and what to be careful with, by their names', async () => {
+    const version = { title: 'Export', criteria: [{ id: 'C1', text: 'There is a button.', kind: 'checkable' as const, shown: 'A test presses it' }], decisions: [{ text: 'With a header', reason: 'They open it in a sheet' }, { text: 'At once' }], seeing: 'Press Export', careful: ['It has names'] }
+    await look(preview({ version, now: { title: 'Export' }, differs: ['criteria', 'decisions', 'seeing', 'careful'] }))
+    const fields = await screen.findAllByTestId('spec-version-field'), then = fields.map((field) => within(field).getByTestId('spec-version-then').textContent)
+    expect(then).toEqual(['C1. There is a button.\nHow it is shown: A test presses it', 'With a header\nThey open it in a sheet\nAt once', 'Press Export', 'It has names'])
+    for (const [at, name] of ['Criteria', 'Decisions', 'How it will be seen', 'What to be careful with'].entries()) expect(fields[at]).toHaveTextContent(name)
+  })
+
   it('comes back with the mark of what was shown', async () => {
     await look(preview(), ({ method }) => method === 'POST' ? { way: 'intent', id: 7 } : undefined)
     expect(await screen.findByTestId('spec-version-way')).toHaveTextContent('The whole Intent goes back to this version, as a change of yours.')

@@ -365,7 +365,7 @@ export async function materializeIsolatedWorktree(
  * per-repository mount root (`isolatedWorktreesRoot(slug, repositoryId)`), as
  * the multi-repository rail children use.
  */
-function isolatedRepositoryTarget(
+export function isolatedRepositoryTarget(
   project: ProjectContext['project'],
   repositoryId?: string | null,
 ): { repositoryId: string | null; path: string; primary: boolean; integrationBranch: string | null; worktreesRoot: string } {

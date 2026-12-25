@@ -46,8 +46,8 @@ Sous chaque réponse de l'agent, vous avez **Copier** et **Dériver d'ici**. Une
 
 L'écran de la Spec s'ouvre depuis la pastille du chat, depuis le tableau ou depuis les rails. Il fait ce que fait le panneau Spec sur Desktop :
 
-- **Tant que c'est un Intent** : le corriger, accepter ses critères, répondre à ses questions ou les déléguer, le vérifier avec un lecteur neuf et l'enregistrer comme Spec. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
-- **Enregistrée** : la construire en direct, ou la lancer sur un rail avec sa limite.
+- **Tant que c'est un Intent** : le lire, répondre à ce qui vous revient, changer ce que vous voulez et dire oui une seule fois : **Construire maintenant**, **Le laisser se construire seul** ou **Enregistrer seulement**. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
+- **Enregistrée** : la construire maintenant, ou la laisser se construire seule avec sa limite.
 - **En construction** : chaque critère avec sa preuve, ce qu'il reste avant la livraison, la dernière vérification, la revue, les décisions, les règles et ce qu'a fait le superviseur. Chaque chose qui vous attend est une carte avec sa décision.
 - **Livrée** : si GitHub accepte maintenant sa pull request, dans une ligne fixée en bas de l'écran pendant que la Spec défile, avec **Fusionner** ; quand son agent peut corriger ce qui bloque, **Résoudre les conflits**, **Corriger les vérifications** ou **Mettre à jour**. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
 

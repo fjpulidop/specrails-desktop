@@ -17,8 +17,8 @@ import { F } from '../core/views'
 import { settleInterruptedClones } from '../core/clone-jobs'
 import { projectHomeDir } from '../../../install-config-path'
 import { readSpecRecord } from '../../../modules/specs/runtime/spec-record-store'
-import { summarizeSpec } from '../../../modules/specs/runtime/spec-records'
 import { chainViews } from '../../../modules/harness/runtime/chain-service'
+import { summaryOf as specSummaryOf } from '../../../modules/harness/runtime/intent-shown'
 import { buildEnvOf } from '../../../project-router-tickets-build'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { oneLine } from '../core/envelope'
@@ -90,7 +90,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
   switch (event.refKind) {
     case 'chain': return event.status === 'dissolved' ? 'cancelled' : statusFromChain(event.status, event.hold === 'specrails')
     // A Spec's own state, or its card's status when only the card changed.
-    case 'spec': return event.kind === 'spec.state' ? statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
+    case 'spec': return event.kind === 'spec.state' ? event.hold === 'start' ? 'needs_you' : statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     case 'order': return statusFromOrder(event.status)
     default: return statusFromWord(event.status)
   }
@@ -99,6 +99,8 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
+    if (event.hold === 'start') return t('inbox.hold.not_started', { reason: event.detail ?? '' })
+    if (event.status === 'intent') return event.hold ? t(`wait.reason.intent_${event.hold}`) : undefined
     if (event.attention === 'question') return t('core.hold.amendment')
   }
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
@@ -254,14 +256,14 @@ async function currentState(ctx: V2CallContext, ref: WatchedRef): Promise<Journa
   }
   if ((ref.kind !== 'spec' && ref.kind !== 'chain') || !ref.project) return null
   try {
-    const project = ref.project
+    const project = ref.project, context = ctx.registry.getContext(project.id)
+    const env = context && buildEnvOf(context, resolveProjectTicketsPath({ slug: project.slug, path: project.path }), ctx.desktopDb)
     let message: Record<string, unknown> | null = null
     if (ref.kind === 'spec') {
-      const record = readSpecRecord(projectHomeDir(project.slug), Number(ref.id))
-      if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record) }
+      const record = env && readSpecRecord(projectHomeDir(project.slug), Number(ref.id))
+      if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: specSummaryOf(env, record) }
     } else {
-      const context = ctx.registry.getContext(project.id)
-      const chain = context && chainViews(buildEnvOf(context, resolveProjectTicketsPath({ slug: project.slug, path: project.path }), ctx.desktopDb)).find((candidate) => candidate.id === ref.id)
+      const chain = env && chainViews(env).find((candidate) => candidate.id === ref.id)
       if (chain) message = { type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain }
     }
     const draft = message ? specJournalDrafts(message)[0] : undefined

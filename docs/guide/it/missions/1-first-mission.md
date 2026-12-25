@@ -11,7 +11,7 @@ Scegli **Nuova missione**, oppure **Nuova spec** sul Board: entrambe aprono una 
 
 ## Dare all’agente indicazioni utili
 
-Descrivi il risultato, non la soluzione. Per esempio: “Gli utenti che dimenticano la password non riescono a rientrare. Concorda con me cosa conta come fatto prima di costruire qualsiasi cosa.” Indica i limiti, il comportamento esistente e come giudicherai il risultato.
+Descrivi il risultato, non la soluzione. Per esempio: “Gli utenti che dimenticano la password non riescono a rientrare. Voglio che ci riescano da soli, senza doverci scrivere.” Indica i limiti, il comportamento esistente e come giudicherai il risultato.
 
 Nella casella del messaggio:
 
@@ -21,9 +21,9 @@ Nella casella del messaggio:
 
 ## Dalla conversazione alla Spec
 
-Mentre definite cosa costruire, l’agente si limita a leggere: può guardare il tuo codice ma non modificarlo. Quando ne sa abbastanza, scrive una scheda **Intent**. La correggi, accetti i suoi criteri e la salvi come Spec. Vedi [dall’Intent alla Spec](2-from-intent-to-spec.md).
+Mentre definite cosa costruire, l’agente si limita a leggere: può guardare il tuo codice ma non modificarlo. Quando ne sa abbastanza, ti mostra un **Intent** su una scheda: cosa sarà vero quando sarà finito, cosa decidi tu e cosa farà se non dici nulla. Cambi ciò che vuoi e dici di sì una volta sola. Vedi [dall’Intent alla Spec](2-from-intent-to-spec.md).
 
-Una volta salvata, la Spec viene costruita in questa stessa conversazione, con te (**Costruiscila dal vivo**), oppure dall’agente da solo (**Lancia su un rail…**). Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
+Il tuo sì lo salva come Spec e lo fa costruire. **Costruisci ora** lo fa in questa stessa conversazione, con te; **Lascia che si costruisca da solo** lo lascia su un rail, e tu continui qui con altro. Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
 
 ## Mentre l’agente lavora
 

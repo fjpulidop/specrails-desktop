@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/specrails-desktop.svg)](https://www.npmjs.com/package/specrails-desktop)
 [![License: FSL-1.1-MIT](https://img.shields.io/badge/license-FSL--1.1--MIT-blue.svg)](LICENSE)
 
-Specrails Desktop is a local application that turns what you want into reviewed, delivered changes. You talk with an agent in a mission, agree on an **Intent**, and save it as a **Spec**: a short description with acceptance criteria. One agent then builds the Spec, either **live** with you present or **alone on a rail**, where a supervisor keeps it going within the Spec's rules. Specrails verifies the work on your machine, has it reviewed and delivers it as a pull request.
+Specrails Desktop is a local application that turns what you want into reviewed, delivered changes. You say what you want in a mission; an agent looks at your project and presents an **Intent** on one card; you say yes once, and it becomes a **Spec**: a short description with acceptance criteria. One agent then builds the Spec, either **live** with you present or **alone on a rail**, where a supervisor keeps it going within the Spec's rules. Specrails verifies the work on your machine, has it reviewed and delivers it as a pull request.
 
 [specrails-core](https://github.com/fjpulidop/specrails-core) supplies agent sessions, verification on the host, execution slots and the project rules inventory. Desktop adds the interface, the Specs, the supervisor, delivery, history and project management.
 
@@ -47,7 +47,7 @@ specrails-desktop stop
 
 | Step | What happens |
 | --- | --- |
-| Define | In a mission, the agent presents an Intent. A fresh reader marks what cannot be observed, what no criterion covers and what it would have to guess. You save it as a Spec. From then on its criteria change only through recorded amendments. |
+| Define | In a mission, the agent looks at the project and presents an Intent: the criteria and how each one is shown, what only you can answer, and what it decided for you and why. Auto Check, a reader that has not seen the conversation, marks what is vague, what no criterion covers and what it would have to guess, and the agent settles it. You say yes once and it is a Spec. From then on its criteria change only through recorded amendments. |
 | Build | One agent builds the Spec in its own checkout per repository. **Live**: you are present and confirm the delivery. **Alone on a rail**: a supervisor gives the agent its turns, waits on provider usage limits, the network or a spending limit, and stops on no progress, naming the rule that stopped it. |
 | Verify and review | Core runs the project's checks on the host and classifies each one (passed, new failure, already failing, flaky, environment, not run). An independent reviewer reads the Spec and the change. |
 | Deliver | Every criterion has its proof, verification passes and the review approves; then Specrails commits, pushes and opens a draft pull request written from the Spec. A project with no remote delivers to its local branch. |

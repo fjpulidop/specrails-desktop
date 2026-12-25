@@ -108,6 +108,8 @@ export interface AgentPendingMessage {
   deliveryMode?: 'queue' | 'steer'
   /** A steer the person sent with Interrupt (Intent): it cuts the running turn. */
   interrupt?: boolean
+  /** `mcp`: an assistant outside the app worded it. */
+  surface?: 'mcp' | null
   deliveryReceipt?: AgentDeliveryReceipt
   timestamp?: string
 }

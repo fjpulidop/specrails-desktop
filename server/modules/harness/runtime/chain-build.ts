@@ -28,6 +28,7 @@ import { SPECRAILS } from '../../specs/domain/spec-history'
 type Checkout = SpecWorkspace['repositories'][number]
 
 export interface ChainStartDeps extends BuildStartDeps {
+  projectId: string
   /** The commit a checkout stands on. */
   head: (checkoutPath: string) => Promise<string>
   /**
@@ -93,7 +94,7 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: 
   })
   resetRailState(env, listed.id)
   // What the checks say before this Spec changes anything: the ground it starts from.
-  void measureBaselineInBackground(env, listed.id)
+  void measureBaselineInBackground(deps.projectId, env, listed.id)
   return { change: started.change, setAside }
 }
 

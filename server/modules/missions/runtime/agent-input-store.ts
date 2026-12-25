@@ -17,6 +17,9 @@ interface AgentInputOptions {
   byOrder?: string
 }
 
+/** Who worded a message when it was not the person, writing here: then it is never their yes (person-messages.ts). */
+export type WordedBy = Pick<AgentInputOptions, 'surface' | 'byAgent' | 'byOrder'>
+
 type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
 type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
 type AgentInputReceipt = 'sent' | 'received' | 'read'
@@ -135,13 +138,13 @@ const DUPLICATE_INPUT_WINDOW_SECONDS = 10
  * {@link DUPLICATE_INPUT_WINDOW_SECONDS} seconds. The caller returns its
  * queueId instead of admitting a second copy.
  */
-export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: string, input: { text: string; options?: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs' | 'byOrder'> }): AgentInput | undefined {
+export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: string, input: { text: string; options?: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> & WordedBy }): AgentInput | undefined {
   if (typeof input.text !== 'string' || !input.text.trim()) return undefined
   const rows = db.prepare(`SELECT * FROM agent_inputs WHERE conversation_id = ? AND text = ? AND status IN ('pending', 'delivered')
     AND created_at >= datetime('now', ?) ORDER BY rowid DESC LIMIT 5`).all(conversationId, input.text, `-${DUPLICATE_INPUT_WINDOW_SECONDS} seconds`) as RawInput[]
-  // What the person says here is not what they sent from another computer, though it says the same: only here it can be a yes.
-  const resources = (options: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs' | 'byOrder'> | undefined) =>
-    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null })
+  // What the person says here is not what they sent from another computer, nor what an agent or an outside assistant wrote, though it says the same: only theirs, here, can be a yes.
+  const resources = (options: (Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> & WordedBy) | undefined) =>
+    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null, surface: options?.surface ?? null, byAgent: options?.byAgent === true })
   const wanted = resources(input.options)
   const match = rows.find((row) => resources(JSON.parse(row.options_json) as AgentInputOptions) === wanted)
   return match ? mapInput(match) : undefined
@@ -151,13 +154,20 @@ export function listPendingAgentInputs(db: DbInstance, conversationId: string): 
   return (db.prepare("SELECT * FROM agent_inputs WHERE conversation_id = ? AND status = 'pending' ORDER BY created_at, rowid").all(conversationId) as RawInput[]).map(mapInput)
 }
 
-/** Editing changes the pending intent, never its original HTTP dedup fingerprint. */
-export function editPendingAgentInput(db: DbInstance, conversationId: string, queueId: string, text: string): AgentInput | undefined {
+/** Editing changes the pending intent, never its original HTTP dedup fingerprint. What it says from then on was worded by whoever edits it: nobody named, the person here. */
+export function editPendingAgentInput(db: DbInstance, conversationId: string, queueId: string, text: string, by: WordedBy = {}): AgentInput | undefined {
   if (typeof text !== 'string') throw new Error('A message must contain text.')
   return db.transaction(() => {
-    const update = db.prepare("UPDATE agent_inputs SET text = ? WHERE conversation_id = ? AND queue_id = ? AND status = 'pending'").run(text, conversationId, queueId)
-    return update.changes ? getAgentInput(db, conversationId, queueId) : undefined
+    const row = readRaw(db, conversationId, queueId)
+    if (!row || row.status !== 'pending') return undefined
+    db.prepare("UPDATE agent_inputs SET text = ?, options_json = ? WHERE id = ? AND status = 'pending'").run(text, canonicalJson(wordedAgain(JSON.parse(row.options_json) as AgentInputOptions, by)), row.id)
+    return getAgentInput(db, conversationId, queueId)
   })()
+}
+/** The options of a message whose words are somebody else's from now on. */
+export function wordedAgain<Options extends WordedBy>(options: Options, by: WordedBy): Options {
+  const { surface: _surface, byAgent: _byAgent, byOrder: _byOrder, ...rest } = options
+  return { ...rest, ...by } as Options
 }
 
 /** Promote pending input without rewriting its original HTTP identity. The

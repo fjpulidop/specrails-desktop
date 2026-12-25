@@ -90,6 +90,8 @@ import {
   getAgentInput,
   setAgentInputReceipt,
   findRecentDuplicateAgentInput,
+  wordedAgain,
+  type WordedBy,
 } from './agent-input-store'
 import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteering } from './agent-steering'
 import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
@@ -115,6 +117,7 @@ export type { AgentContextReference } from './agent-context-resolver'
 
 // The automatic-turn ref and the scheduled continue's text live with the rule of which messages the person wrote.
 import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from './person-messages'
+import { turnNews } from './turn-news'
 export { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT }
 
 /**
@@ -286,7 +289,7 @@ export class AgentChatManager {
     now: () => this._now(),
     settings: (conversationId) => readMissionPlanReminder(this._db, conversationId).settings,
     turnRunning: (conversationId) => this._isTurnLive(conversationId) || this._isAgentTurnLive(conversationId),
-    steer: (conversationId, text) => this._steerPlanNote(conversationId, text),
+    steer: (conversationId, text) => this._steerNote(conversationId, text),
   })
 
   constructor(broadcast: (msg: WsMessage) => void, db: DbInstance, port: number, registry?: AgentContextRegistry | null) {
@@ -827,6 +830,7 @@ export class AgentChatManager {
       attachmentIds: item.options.attachmentIds ?? [],
       deliveryMode: item.options.deliveryMode ?? 'queue',
       ...(item.options.interrupt ? { interrupt: true } : {}),
+      ...(item.options.surface ? { surface: item.options.surface } : {}),
       timestamp: item.timestamp,
     }))
   }
@@ -1045,6 +1049,7 @@ export class AgentChatManager {
         attachmentIds: options.attachmentIds ?? [],
         deliveryMode: options.deliveryMode ?? 'queue',
         ...(options.byOrder ? { byOrder: options.byOrder } : {}),
+        ...(options.surface ? { surface: options.surface } : {}),
         ...(options.interrupt ? { interrupt: true } : {}),
         position: pending.length,
         timestamp: new Date().toISOString(),
@@ -1065,11 +1070,12 @@ export class AgentChatManager {
    * references within 10 s, not yet removed), or null. A retry with an already
    * known queue id is not a repeat: admission handles it idempotently.
    */
-  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs' | 'byOrder'> = {}): string | null {
+  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs'> & WordedBy = {}): string | null {
     if (this._disposed) return null
     if (options.queueId && getAgentInput(this._db, conversationId, options.queueId)) return null
     try {
-      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds: options.attachmentIds ?? [], contextRefs: options.contextRefs ?? [], ...(options.byOrder ? { byOrder: options.byOrder } : {}) } })?.queueId ?? null
+      const { attachmentIds = [], contextRefs = [], surface, byAgent, byOrder } = options
+      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds, contextRefs, surface, byAgent, byOrder } })?.queueId ?? null
     } catch { return null }
   }
 
@@ -1575,12 +1581,9 @@ export class AgentChatManager {
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
+      // Only the facts of its build and the slot classes (the rules live in the persona).
       ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       : ''
-    // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
-    // Plan v2 rules (as in the tool description): independent steps may run at once, each marked as it starts and ends.
-    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
@@ -1590,11 +1593,11 @@ export class AgentChatManager {
     const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
       ? ' | Public GitHub repos: on'
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
-    // The intent card follows the app's language; spec content stays English.
-    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
+    // The app's language, for when the person's message does not say which one to write in.
+    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'), !isAutomaticTurn(options))
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
-    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
+    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
     // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
     // what holds for the whole session to what changes every turn: this header (changes only
     // with the configuration; the pin rule is the operator core's, never repeated here), the
@@ -1607,19 +1610,20 @@ export class AgentChatManager {
       desktopDb: this._db,
       registry: this._registry,
       fallbackProjectId: conversation.pinned_project_id,
+      conversationId,
     })
     // The turn's own input needs no agent acknowledgement: the server marks it
     // read once the provider produces output for it (see `turnInputRead`), so
     // the prefix carries no receipt instruction (one model request less per turn).
-    // Back to Intent: the review the Intent agent must address rides this user turn once.
-    const flowBriefing = flowTurn?.briefing ?? ''
-    // The plan still open from earlier turns: the agent resumes it as the person sees it.
-    const openPlan = missionPlanNote(conversationId)
+    // The Spec it builds, once; told another way to the agent that defined it and goes on in that same session.
+    const flowBriefing = (goesOn: boolean): string => (goesOn ? flowTurn?.goesOn : flowTurn?.briefing) ?? ''
+    // The plan still open from earlier turns: the agent resumes it as the person sees it. And what happened meanwhile out of its sight.
+    const openPlan = [missionPlanNote(conversationId), turnNews(conversationId)].filter(Boolean).join('\n\n')
     // Intent: the mission's cost, the session's context and live sub-agents (rounded; the only volatile line).
     const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
     let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
-    const promptFor = (snapshot: string): string => [contextPrefix, snapshot, flowBriefing, openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
+    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)
@@ -1631,10 +1635,11 @@ export class AgentChatManager {
     const basePrompt = (flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt) + (slotTurn ? `\n\n${slotTurn.persona}` : '')
     const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = basePrompt
-    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null): string => {
+    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null, goesOn = false): string => {
       // An Intent session receives the conversation history once (its own Core
-      // session journals the rest); a mission turn includes it when fresh.
-      const withHistory = flowTurn ? !this._briefedFlowSessions.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : !useResume
+      // session journals the rest); a mission turn includes it when fresh. One that
+      // goes on in the mission's own provider session has it all.
+      const withHistory = flowTurn ? !goesOn && !this._briefedFlowSessions.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : !useResume
       // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
       // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
       // A renewal in place (Core `freshSeed`) counts as fresh until its catch-up is consumed; once Core
@@ -1643,7 +1648,7 @@ export class AgentChatManager {
       const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
       const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
       snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
-      const prompt = promptFor(decided.text)
+      const prompt = promptFor(decided.text, goesOn)
       // The header heads the turn proper (after "## Current turn"), once.
       const before = (withHistory && historyBlock) || catchUpBlock
       const freshPrompt = [lateBlock, before || (lateBlock && '## Current turn'), prompt].filter(Boolean).join('\n\n')
@@ -1786,7 +1791,7 @@ export class AgentChatManager {
 
         const buildOpts = {
           // A new mission session generation is seeded with the conversation history.
-          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null),
+          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null, coreContext?.goesOn),
           systemPrompt: coreContext && fileBasedMission
             ? (preferences ? operatorPrompt : '')
             : (coreContext && flowTurn) || adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
@@ -2247,7 +2252,8 @@ export class AgentChatManager {
         flowTurn &&
         !r.spawnFailed && !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
-        isClosedFlowSessionError(r.error, r.errorCode)
+        // Nor in one that was to go on in the mission's own provider session and never began: that provider may not have it any more.
+        (isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && !!r.error && !r.turnId))
       ) {
         const renewed = await this._renewFlowTurn(conversation, flowTurn, 'flow_session_closed')
         if (renewed) {
@@ -2352,7 +2358,7 @@ export class AgentChatManager {
       // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
       if (flowTurn) this._freshCatchUp.delete(missionSessionKey(conversationId, flowTurn.coreSessionId))
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {
-        void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId).catch((error: unknown) =>
+        void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId, flowTurn.told).catch((error: unknown) =>
           console.warn(`[agent-chat] Intent return briefing not cleared (${conversationId}): ${error instanceof Error ? error.message : String(error)}`))
       }
       // A settled turn: its provider session now holds this turn's snapshot (or still holds the one it
@@ -2692,20 +2698,23 @@ export class AgentChatManager {
    * `shift()`s an item synchronously before spawning its turn, so a false here
    * means "already dispatched (or cleared)" and the router maps it to 409.
    * Success broadcasts `agent_queue_edited` so every open window updates its chip.
+   * `by`: who words it now, when it is not the person here.
    */
-  editQueued(conversationId: string, queueId: string, text: string): boolean {
+  editQueued(conversationId: string, queueId: string, text: string, by: WordedBy = {}): boolean {
     if (this._disposed) return false
     const pending = this._queue.get(conversationId)
     const item = pending?.find((q) => q.queueId === queueId)
     if (!item || item.claimed || item.nativeSubmitted) return false
-    if (!editPendingAgentInput(this._db, conversationId, queueId, text)) return false
+    if (!editPendingAgentInput(this._db, conversationId, queueId, text, by)) return false
     item.text = text
+    item.options = wordedAgain(item.options, by)
     this._turnSnapshotVersion += 1
     this._broadcast({
       type: 'agent_queue_edited',
       conversationId,
       queueId,
       text,
+      surface: by.surface ?? null,
       contextRefs: item.options.contextRefs ?? [],
       timestamp: new Date().toISOString(),
     })
@@ -3036,15 +3045,18 @@ export class AgentChatManager {
     return null
   }
 
-  /** The stale-plan reminder, steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
-  private async _steerPlanNote(conversationId: string, text: string): Promise<boolean> {
+  /** What the agent has to know while it works: it reads it at its next step. False when it is not at work, or it could not be told. */
+  async tellNow(conversationId: string, text: string): Promise<boolean> { return this.isBusy(conversationId) && this._steerNote(conversationId, text) }
+
+  /** A note of Specrails (the stale-plan reminder, what changed meanwhile), steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
+  private async _steerNote(conversationId: string, text: string): Promise<boolean> {
     const conversation = getAgentConversation(this._db, conversationId)
     if (this._disposed || !this._coreSessions || !conversation || conversation.archivedAt || conversation.elsewhere) return false
     try {
-      await this._coreSessions.sendDetached(conversation, { inputId: `in_plan_note_${randomUUID()}`, text })
+      await this._coreSessions.sendDetached(conversation, { inputId: `in_note_${randomUUID()}`, text })
       return true
     } catch (error) {
-      console.warn(`[agent-chat] could not steer the plan reminder (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+      console.warn(`[agent-chat] could not steer a note (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
       return false
     }
   }

@@ -6,6 +6,7 @@ Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** 
 
 | Eintrag | Was auf dich wartet |
 | --- | --- |
+| **Ein Intent wartet auf dein Wort**, **Eine Frage wartet auf dich** | Ein Intent oder ein ganzer Plan ist gelesen und wartet auf dein Ja oder auf eine Antwort, die nur du geben kannst |
 | **Spec gestoppt** | Eine allein gebaute Spec hat gestoppt und sagt, welche Regel sie gestoppt hat. Nimm sie live wieder auf, starte sie mit mehr Spielraum erneut oder verwirf sie |
 | **Änderung eines Kriteriums angefragt** | Der Agent bittet darum, ein Kriterium hinzuzufügen, zu ändern oder zurückzuziehen. Nimm es an oder lehne es ab |
 | **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jeden Check bestanden und wartet auf deine Freigabe zum Liefern |

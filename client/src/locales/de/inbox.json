@@ -6,7 +6,7 @@
   "loading": "Projekte werden geprüft …",
   "empty": {
     "title": "Nichts offen",
-    "description": "Hier erscheinen aus allen Projekten Specs, die stoppen oder auf dein Wort warten, wartende Ketten und erreichte Limits."
+    "description": "Hier erscheinen aus allen Projekten Intents und Specs, die auf dein Wort warten, Specs, die stoppen, wartende Ketten und erreichte Limits."
   },
   "error": {
     "title": "Die Liste „Offen“ konnte nicht geladen werden",
@@ -18,6 +18,11 @@
     "capReached": "Arbeit pausiert",
     "stopped": "Spec gestoppt",
     "amendment": "Änderung eines Kriteriums angefragt",
+    "intentWord": "Ein Intent wartet auf dein Wort",
+    "planWord": "Ein Plan wartet auf dein Wort",
+    "start": "Konnte nicht starten",
+    "intentAsks_one": "Eine Frage wartet auf dich",
+    "intentAsks_other": "{{count}} Fragen warten auf dich",
     "deliveryWord": "Bereit: wartet auf dein Wort",
     "deliveryFindings": "Review-Befunde blockieren noch",
     "chainStopped": "Kette wartet auf einen gestoppten Spec",
@@ -29,6 +34,8 @@
     "retry": "Wiederholen",
     "raiseCap": "Limit erhöhen",
     "openMission": "Mission öffnen",
+    "openIntent": "Intent öffnen",
+    "openPlan": "Plan öffnen",
     "openSpec": "Spec öffnen",
     "openChain": "Kette öffnen"
   },

@@ -5,7 +5,6 @@
 import fs from 'fs'
 import type { DbInstance } from './db'
 import { getProjectSettings } from './db'
-import { getDesktopSetting } from './desktop-db'
 import { fetchOrigin, resolveIntegrationBranch } from './integration-branch'
 import { createInternalApi } from './internal-api'
 import { getProjectRepositories } from './project-repositories'
@@ -14,6 +13,7 @@ import type { ProjectRegistry } from './project-registry'
 import { getDetectionSnapshot } from './provider-detection'
 import { isProviderUsable } from './provider-selection'
 import { getAdapter, hasAdapter } from './providers'
+import { railPlaces } from './rail-places'
 import { defaultGitRunner } from './worktree-manager'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import type { OrderHost } from './modules/cloud-profiles/runtime/orders'
@@ -36,8 +36,6 @@ export interface OrderHostDeps {
   git?: typeof defaultGitRunner
   detection?: typeof getDetectionSnapshot
 }
-/** The usual, when nobody has said how many Specs are built alone at once. */
-const PLACES = 2
 
 export function createOrderHost({ registry, db, port, version, envOf, git = defaultGitRunner, detection = getDetectionSnapshot }: OrderHostDeps): OrderHost {
   function need(projectId: string): { context: NonNullable<ReturnType<ProjectRegistry['getContext']>>; env: BuildEnv } {
@@ -91,9 +89,8 @@ export function createOrderHost({ registry, db, port, version, envOf, git = defa
       })
     },
     places() {
-      const total = Number(getDesktopSetting(db, 'harness_rail_capacity'))
-      const taken = registry.listContexts().flatMap(({ project }) => { const env = envOf(project.id); return env ? listSpecRecords(env.projectHome).filter(({ id, mode, state }) => mode === 'alone' && state === 'building' && buildsHere(env, { spec: id })) : [] }).length
-      return { total: Number.isInteger(total) && total > 0 ? total : PLACES, taken }
+      const { running, most } = railPlaces(db, registry.listContexts().flatMap(({ project }) => envOf(project.id) ?? []))
+      return { total: most, taken: running }
     },
     isRail(projectId, mission) { const { env } = need(projectId); return listSpecRecords(env.projectHome).some(({ id, state, mode, conversationId }) => conversationId === mission && mode === 'alone' && state === 'building' && buildsHere(env, { spec: id })) },
     hasMessage: (mission, order) => !!getAgentConversation(db, mission) && hasAgentInput(db, mission, order),

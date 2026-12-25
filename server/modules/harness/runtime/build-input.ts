@@ -1,0 +1,47 @@
+/** What the routes of a build take in and give back, between their JSON and the build itself. */
+import type { AmendmentChange, ProofKind } from '../../specs/domain/spec-record'
+import type { DeliveryAnswer } from '../domain/delivery-answer'
+import { verificationForAgent } from '../domain/verification'
+import type { AmendmentInput, DecisionInput, ProofInput, ProofRefusal } from './build-service'
+import type { DeliverOutcome } from './deliver-service'
+
+type Row = Record<string, unknown>
+const rowOf = (value: unknown): Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}
+const text = (value: unknown): string => typeof value === 'string' ? value : ''
+/** `list`: several at once; without it, one alone in the body itself. */
+const rowsOf = (body: unknown, list: string): Row[] => { const row = rowOf(body), several = row[list]; return Array.isArray(several) ? several.map(rowOf) : [row] }
+
+const KINDS: readonly ProofKind[] = ['test', 'evidence', 'note']
+/** `{ proofs: [{ criterionId, kind: test | evidence | note, command?, artifact?, note? }] }`, or one. Null when one of them is of no kind there is. */
+export function proofInputs(body: unknown): ProofInput[] | null {
+  const read = rowsOf(body, 'proofs').map((given): ProofInput | null => {
+    const kind = KINDS.find(item => item === given.kind), command = given.command && typeof given.command === 'object' ? given.command as ProofInput['command'] : undefined
+    return kind ? { criterionId: text(given.criterionId), kind, ...(command ? { command } : {}), ...(typeof given.artifact === 'string' ? { artifact: given.artifact } : {}), ...(typeof given.note === 'string' ? { note: given.note } : {}) } : null
+  })
+  return read.includes(null) ? null : read as ProofInput[]
+}
+/** `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. */
+export const decisionInputs = (body: unknown): DecisionInput[] => rowsOf(body, 'decisions').map(given => ({ text: text(given.text), reason: text(given.reason), ...(Array.isArray(given.criteria) ? { criteria: given.criteria.map(String) } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}) }))
+
+const CHANGES: readonly AmendmentChange[] = ['added', 'changed', 'retired']
+/** `{ amendments: [{ change: added | changed | retired, criterionId?, text?, kind?, shown?, reason? }], reason? }`, or one. One without a reason has the shared one. Null when one of them does not say what it does. */
+export function amendmentInputs(body: unknown): AmendmentInput[] | null {
+  const shared = text(rowOf(body).reason)
+  const read = rowsOf(body, 'amendments').map((given): AmendmentInput | null => {
+    const change = CHANGES.find(item => item === given.change), said = (key: 'criterionId' | 'text' | 'shown'): object => typeof given[key] === 'string' ? { [key]: given[key] } : {}
+    return change ? { change, ...said('criterionId'), ...said('text'), ...(given.kind === 'judgement' || given.kind === 'checkable' ? { kind: given.kind } : {}), ...said('shown'), reason: text(given.reason) || shared } : null
+  })
+  return !read.length || read.includes(null) ? null : read as AmendmentInput[]
+}
+
+/** The proofs that were not registered, each with why and what its run said. */
+export const refusedProofs = (refused: readonly ProofRefusal[]): Array<{ criterionId: string; error: string; detail: string; details?: string[] }> =>
+  refused.map(({ criterionId, error }) => ({ criterionId, error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }))
+
+/** How a delivery ended. `planLeft`: the steps of the agent's plan that it never said it was at. */
+export function deliveryAnswer(outcome: DeliverOutcome, planLeft: readonly string[] = []): DeliveryAnswer {
+  const { remarks, apart } = outcome, left = { ...(remarks?.length ? { remarks } : {}), ...(apart?.length ? { apart } : {}) }
+  if (outcome.delivered) return { delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges, ...left, ...(planLeft.length ? { planLeft: [...planLeft] } : {}) }
+  const { step, reason, refs, refusals, verification, findings, stillOpen, forPerson } = outcome
+  return { delivered: false, step, reason, ...(refs ? { refs } : {}), ...(refusals?.length ? { refused: refusedProofs(refusals) } : {}), ...(verification ? { verification: verificationForAgent(verification) } : {}), ...(findings ? { findings } : {}), ...(stillOpen ? { stillOpen } : {}), ...left, ...(forPerson ? { forPerson: true } : {}) }
+}

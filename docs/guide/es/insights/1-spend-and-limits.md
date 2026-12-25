@@ -4,7 +4,7 @@ Analíticas te muestra a dónde va tu gasto en IA y te deja ponerle límites.
 
 ## Lee la página Analíticas
 
-La página **Analíticas** de un proyecto cuenta cada llamada de IA de ese proyecto: la construcción de Specs (el agente, el lector nuevo y el revisor), las misiones asociadas al proyecto y las explicaciones de código. Las misiones sin proyecto asociado solo se cuentan en la vista de todos los proyectos.
+La página **Analíticas** de un proyecto cuenta cada llamada de IA de ese proyecto: la construcción de Specs (el agente, Auto Check y el revisor), las misiones asociadas al proyecto y las explicaciones de código. Las misiones sin proyecto asociado solo se cuentan en la vista de todos los proyectos.
 
 De arriba abajo encuentras:
 

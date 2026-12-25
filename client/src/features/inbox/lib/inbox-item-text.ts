@@ -7,6 +7,7 @@
 import type { TFunction } from 'i18next'
 import { formatUsd } from '../../../lib/format-usd'
 import { reasonWords } from '../../cloud-profiles/lib/cloud-words'
+import { notStartedWords } from '../../specs/lib/refusal-words'
 import type { InboxItem } from './inbox-model'
 
 export interface InboxItemText {
@@ -23,6 +24,7 @@ type Translate = TFunction | ((key: string, options?: Record<string, unknown>) =
 function kindLabelOf(item: InboxItem, t: Translate): string {
   switch (item.kind) {
     case 'delivery': return String(t(item.delivery?.waits === 'findings' ? 'inbox:kinds.deliveryFindings' : 'inbox:kinds.deliveryWord'))
+    case 'intent': return String(item.intent?.asks ? t('inbox:kinds.intentAsks', { count: item.intent.asks }) : t(item.action === 'open-chain' ? 'inbox:kinds.planWord' : 'inbox:kinds.intentWord'))
     case 'chain': return String(t(item.chain?.standing === 'held' ? 'inbox:kinds.chainHeld' : 'inbox:kinds.chainStopped'))
     case 'limit': return String(t('inbox:kinds.capReached'))
     case 'mission': return String(t('inbox:missionCard.networkWait'))
@@ -41,6 +43,7 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
     }
   }
   if (item.kind === 'abandoned' && item.computer) return { title: item.title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
+  if (item.start) return { title: item.title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
   return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }

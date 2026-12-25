@@ -135,7 +135,6 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
   return next
 }
 
-/** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
 /** Its first Spec still to be built, in the chain's order. */
 const firstToBuild = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state !== 'discarded' && !memberFinished(member))
 
@@ -167,6 +166,7 @@ export function adoptChain(chain: SpecChain, members: readonly ChainMember[], no
   return { ...chain, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
 }
 
+/** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
 export function launchChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
   if (chain.state === 'running') return chain
   if (chain.state === 'done') refuse('invalid-state', 'This chain is finished')
@@ -193,6 +193,13 @@ export function holdForClosedPullRequest(chain: SpecChain, now: string): SpecCha
   if (chain.state === 'draft' || (chain.state === 'held' && chain.heldReason === CHAIN_PR_CLOSED)) return chain
   const { doneAt: _doneAt, ...rest } = chain
   return { ...rest, state: 'held', heldReason: CHAIN_PR_CLOSED, updatedAt: now }
+}
+
+/** What launching it did, undone while no work on it has begun: it is being put together again. */
+export function reopenChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
+  if (chain.state === 'draft' || members.some(started)) return chain
+  const { launchedAt: _launchedAt, heldReason: _heldReason, doneAt: _doneAt, ...rest } = chain
+  return { ...rest, state: 'draft', updatedAt: now }
 }
 
 export function finishChain(chain: SpecChain, now: string): SpecChain {

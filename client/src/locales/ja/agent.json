@@ -1143,7 +1143,8 @@
   "automaticTurn": {
     "generic": "自動ターン",
     "network": "自動ターン · 切断後に再開",
-    "rail": "自動ターン · レールのスーパーバイザー"
+    "rail": "自動ターン · レールのスーパーバイザー",
+    "intent": "自動ターン · Intent の更新"
   },
   "terminalTabs": {
     "mission": "ミッション",

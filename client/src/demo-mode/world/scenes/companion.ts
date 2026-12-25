@@ -1,15 +1,14 @@
 /**
  * Scene "Companion": the board of the Rails scene with a paired phone beside it. A mission begun on
- * the computer waits for an answer; from the phone the person gives it, saves the Intent, launches,
+ * the computer waits for an answer; from the phone the person gives it, agrees to the Intent, launches,
  * and merges, and each side follows the other because both are screens of the same app.
  */
-import { applyReaderPass, newIntent, proposeIntent, setRepositories } from '../../../../../server/modules/specs/domain/spec-record'
 import { missionWorld, newMission } from '../mission-world'
-import { DEMO_PROJECT, DEMO_REPOSITORY } from '../project'
+import { DEMO_PROJECT } from '../project'
 import type { Scene, SceneTurn } from '../scene'
-import { demoHash } from '../spec-world'
 import { spentOn } from '../spending-world'
 import { companionSceneText } from './companion-text'
+import { orderAgain } from './mcp'
 import { mcpSceneText } from './mcp-text'
 import { railsScene, script } from './rails'
 import { railsSceneText } from './rails-text'
@@ -24,10 +23,8 @@ export function companionScene(language: string, now = Date.now()): Scene {
     if (conversation.id !== MISSION || missionWorld.get(MISSION)?.title === again.title) return stage.say(text.anything)
     await stage.tool({ tool: 'Read', input: 'src/cart/cart.ts' })
     await stage.tool({ tool: 'Grep', input: 'priceAt', output: 'src/orders/order-line.ts\nsrc/cart/cart.ts' })
-    const at = new Date().toISOString(), { title, problem, outcome, criteria } = again
-    const intent = proposeIntent(setRepositories(newIntent(AGAIN, at, { conversationId: MISSION }), [DEMO_REPOSITORY.id], at), { title, problem, outcome, criteria: criteria.map(criterion => ({ text: criterion })), constraints: [text.decided.replace('{answer}', answer.trim())] }, 'agent', at)
-    define(applyReaderPass(intent, [], demoHash, at))
-    missionWorld.name(MISSION, title)
+    await define(orderAgain(again, MISSION, { question: text.price, answer: answer.trim() }))
+    missionWorld.name(MISSION, again.title)
     await stage.say(text.understood)
   }
 

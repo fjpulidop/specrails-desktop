@@ -7,7 +7,7 @@ import { createAgentAuditRecorder, createAgentAuditService } from '../../audit'
 import { createSqliteAgentActionStore } from '../../audit/adapters/sqlite'
 import { writeClaudeConnectorDenyFile } from '../../missions/runtime/mission-connectors-discovery'
 import { parsePolicyDenial } from '../domain/denial'
-import { hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
+import { hasAnyPolicyHook, limitShell, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
 import { parseDenialReport } from '../domain/report'
 import { ensurePolicyHookScript, installPolicyHookIn, refreshPolicyHookIn, updateClaudeLocalSettings } from '../adapters/install'
 import { drainDenialSpool, DENIAL_SPOOL_GRACE_MS, DENIAL_SPOOL_MAX_AGE_MS } from '../adapters/spool'
@@ -35,6 +35,17 @@ describe('settings merge', () => {
     expect(stripPolicyHook(merged)).toEqual(user)
     expect(hasAnyPolicyHook(merged)).toBe(true)
     expect(stripPolicyHook(mergePolicyHook({}, COMMAND))).toEqual({})
+  })
+
+  it('limits how long a command holds the turn, unless the settings already say', () => {
+    const limited = limitShell({ env: { LANG: 'C' } })
+    expect(limited).toEqual({ env: { LANG: 'C', BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' } })
+    expect(stripPolicyHook(limited)).toEqual({ env: { LANG: 'C' } })
+    expect(stripPolicyHook(limitShell(mergePolicyHook({}, COMMAND)))).toEqual({})
+    for (const theirs of [{ env: { BASH_DEFAULT_TIMEOUT_MS: '300000' } }, { env: { BASH_MAX_TIMEOUT_MS: '1200000' } }]) {
+      expect(limitShell(theirs)).toEqual(theirs)
+      expect(stripPolicyHook(theirs)).toEqual(theirs)
+    }
   })
 
   it('quotes paths for the shell', () => {
@@ -108,6 +119,20 @@ describe('the hook a checkout already carries, after an update', () => {
     const before = fs.statSync(settingsFile(checkout())).mtimeMs
     expect(refreshPolicyHookIn(checkout(), tmp)).toBe(true)
     expect(fs.statSync(settingsFile(checkout())).mtimeMs).toBe(before)
+  })
+
+  it('gives the shell its limit there, and leaves it to a project or a person that say theirs', () => {
+    for (const name of ['BASH_DEFAULT_TIMEOUT_MS', 'BASH_MAX_TIMEOUT_MS']) vi.stubEnv(name, undefined)
+    write(mergePolicyHook({}, OLD))
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' })
+    fs.writeFileSync(path.join(checkout(), '.claude', 'settings.json'), JSON.stringify({ env: { BASH_DEFAULT_TIMEOUT_MS: '600000' } }))
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toBeUndefined()
+    fs.rmSync(path.join(checkout(), '.claude', 'settings.json'))
+    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', '90000')
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toBeUndefined()
   })
 
   it('leaves a checkout alone when the hook is not ours to keep there', () => {

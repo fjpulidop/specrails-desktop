@@ -10,7 +10,10 @@ import { SpecRecordError, startBuilding, type SpecMode, type SpecRecord } from '
 import { buildOfConversation, buildsHere, changeSpec, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { measureBaseline, type BuildEnv } from './build-service'
 import { briefAgain, passBuildSession, type LeftBuildSession } from './build-turns'
-import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+import { endOfJob, specJobs, startOrJoin } from './running-jobs'
+import { writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+import { workspaceToGoOn } from './taken-back'
+import { isUntouched } from '../../specs/domain/intent-card'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 type Checkout = SpecWorkspace['repositories'][number]
@@ -25,6 +28,8 @@ export interface BuildStartDeps {
   release?: (checkout: MadeCheckout) => Promise<void>
   /** Mounts a checkout again on the branch it had, after it was taken off the disk. */
   remount?: (input: { repositoryId: string; primary: boolean; branch: string }) => Promise<PreparedCheckout>
+  /** Whether a checkout is still on the disk: anybody may delete a folder. Without it, it is. */
+  isThere?: (folder: string) => boolean
   /**
    * Brings the branch another computer delivered to, into `checkout` when there is one, and answers the
    * commit its work starts from. Nothing when neither the remote nor this computer has what was delivered.
@@ -40,23 +45,29 @@ const turnOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, item: Buildable): stri
 /** Something is starting it right now: whoever starts things by itself leaves it for its next look, without waiting. */
 export function takingTurn(env: Pick<SpecRecordsEnv, 'projectHome'>, item: Buildable): boolean { return turns.has(turnOf(env, item)) }
 
-/**
- * Runs `work` once it is this computer's turn on `item`. When it fails the turn is given back, so no
- * other computer waits for a build that never started. `kept`: this computer had the turn already;
- * without it, another one may have built the Spec since this one last did. Never called again from inside.
- */
-export async function withTurn<T>(env: SpecRecordsEnv, item: Buildable, work: (turn: { kept: boolean }) => T | Promise<T>): Promise<T> {
-  const key = turnOf(env, item), stillIt = refuseRenumbered(env, item), before = turns.get(key)
-  const taking = (async () => {
-    await before?.catch(() => undefined)
-    const kept = buildsHere(env, item), turn = await env.ownership?.claim(item)
-    try {
-      stillIt()
-      return await work({ kept })
-    } catch (error) { turn?.abandon(); throw error }
-  })()
+/** Runs `work` once nothing else is starting `item` on this computer. Never called again from inside. */
+export async function inTurn<T>(env: Pick<SpecRecordsEnv, 'projectHome'>, item: Buildable, work: () => Promise<T>): Promise<T> {
+  const key = turnOf(env, item), before = turns.get(key)
+  const taking = (async () => { await before?.catch(() => undefined); return work() })()
   turns.set(key, taking)
   try { return await taking } finally { if (turns.get(key) === taking) turns.delete(key) }
+}
+
+/**
+ * Runs `work` once it is this computer's turn on `item`. When it fails the turn is given back, so no
+ * other computer waits for a build that never started; `giveBack` does the same for a work that ends with
+ * nothing under way. `kept`: this computer had the turn already; without it, another one may have built the
+ * Spec since this one last did. Never called again from inside.
+ */
+export function withTurn<T>(env: SpecRecordsEnv, item: Buildable, work: (turn: { kept: boolean; giveBack: () => void }) => T | Promise<T>): Promise<T> {
+  const stillIt = refuseRenumbered(env, item)
+  return inTurn(env, item, async () => {
+    const kept = buildsHere(env, item), turn = await env.ownership?.claim(item), giveBack = (): void => turn?.abandon()
+    try {
+      stillIt()
+      return await work({ kept, giveBack })
+    } catch (error) { giveBack(); throw error }
+  })
 }
 
 /** The branch a delivery is on in a repository. */
@@ -78,16 +89,20 @@ async function catchUp(record: SpecRecord, checkout: Checkout, primary: boolean,
   return !brought || branch === checkout.branch ? checkout : { ...checkout, branch, baseSha: brought.baseSha }
 }
 
+/** Its checkouts were not taken off the disk by Specrails, and one of them is not there. */
+const isMissing = ({ released, repositories }: SpecWorkspace, { isThere }: Pick<BuildStartDeps, 'isThere'>): boolean => !released && !!isThere && repositories.some(checkout => !isThere(checkout.path))
+
 /**
- * A Spec whose checkouts were taken off the disk once it was over (see checkout-release) is
- * built again where its work was: each checkout is mounted on the branch it had. What it
- * started from stays what it started from, so its diff, its review and its comparisons still
+ * A Spec whose checkouts were taken off the disk once it was over (see checkout-release), or by anybody
+ * who deleted the folder, is built again where its work was: each checkout is mounted on the branch it had.
+ * What it started from stays what it started from, so its diff, its review and its comparisons still
  * read only what the Spec changed. One that another computer built meanwhile goes on from what
  * that one delivered. Answers the workspace as it is now, written back.
  */
-export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: Pick<BuildStartDeps, 'repositories' | 'remount' | 'release' | 'bringDelivered'>): Promise<SpecWorkspace> {
-  if (!workspace.released && !workspace.left) return workspace
-  if (workspace.released && !deps.remount) throw new SpecRecordError('invalid-state', 'The checkout of this Spec was taken off the disk, and it cannot be mounted again here.')
+export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: Pick<BuildStartDeps, 'repositories' | 'remount' | 'release' | 'bringDelivered' | 'isThere'>): Promise<SpecWorkspace> {
+  const missing = isMissing(workspace, deps), isOff = (checkout: Checkout): boolean => !!workspace.released || (missing && !deps.isThere!(checkout.path))
+  if (!workspace.released && !workspace.left && !missing) return workspace
+  if ((workspace.released || missing) && !deps.remount) throw new SpecRecordError('invalid-state', 'The checkout of this Spec was taken off the disk, and it cannot be mounted again here.')
   const { record } = loadSpec(env, id)
   const primaryOf = new Map(deps.repositories().map(repository => [repository.id, repository.isPrimary]))
   const mounted: MadeCheckout[] = []
@@ -97,7 +112,7 @@ export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorks
       const primary = primaryOf.get(repository.id)
       if (primary === undefined) throw new SpecRecordError('invalid-state', `The Spec was built in a repository this project no longer has: ${repository.name}.`)
       let checkout = repository
-      if (workspace.released) {
+      if (isOff(repository)) {
         const prepared = await deps.remount!({ repositoryId: repository.id, primary, branch: repository.branch })
         mounted.push({ ...prepared, repositoryId: repository.id, primary })
         checkout = { ...repository, path: prepared.worktreePath, ...(prepared.excludes?.length ? { excludes: prepared.excludes } : {}) }
@@ -183,14 +198,15 @@ export interface BuildStartOptions {
  * session of its own and the one before is closed. `from`: the Spec as it was just before.
  */
 export async function startBuild(author: ChangeAuthor, env: BuildEnv, id: number, mode: SpecMode, deps: BuildStartDeps, conversation?: string | ((record: SpecRecord) => string | undefined), options: BuildStartOptions = {}): Promise<{ from: SpecRecord; change: SpecChange; workspace: SpecWorkspace; created: boolean }> {
-  const startable = (): SpecRecord => { const record = buildableSpec(env, id); options.refuse?.(record); return record }
+  const startable = (): SpecRecord => { const record = buildableSpec(env, id); options.refuse?.(record); return record }, askedAt = env.now?.() ?? new Date().toISOString()
   // What needs no other computer is refused before the turn is asked for.
   startable()
   return withTurn(env, { spec: id }, async ({ kept }) => {
     // Read again: what came with the turn may have changed it.
     const record = startable()
-    const existing = readSpecWorkspace(env.projectHome, id)
-    const mounted = existing && await mountAgain(env, id, kept ? existing : { ...existing, left: true }, deps)
+    const existing = workspaceToGoOn(env.projectHome, record)
+    // Neither the folder nor its branch are there, and nothing had been done: it starts as if it never had.
+    const mounted = existing && await mountAgain(env, id, kept ? existing : { ...existing, left: true }, deps).catch(error => { if (!isMissing(existing, deps) || !isUntouched(record)) throw error; return undefined })
     const cut = mounted ? undefined : await (options.cut?.(record) ?? cutCheckouts(record, deps))
     // Nothing is waited for from here on: either the Spec is built in these checkouts, or nothing says it is.
     let from: SpecRecord, conversationId: string | undefined
@@ -199,7 +215,7 @@ export async function startBuild(author: ChangeAuthor, env: BuildEnv, id: number
       from = startable()
       conversationId = typeof conversation === 'function' ? conversation(from) : conversation
     } catch (error) { await cut?.undo(); throw error }
-    const workspace = mounted ?? { createdAt: env.now?.() ?? new Date().toISOString(), repositories: cut!.repositories }
+    const workspace = mounted ?? { createdAt: askedAt, repositories: cut!.repositories }
     if (cut) writeSpecWorkspace(env.projectHome, id, workspace)
     const change = changeSpec(author, env, id, (current, at) => startBuilding(current, mode, at, conversationId))
     const left = passBuildSession(env, id, change.record.conversationId, from.conversationId, !!cut)
@@ -209,9 +225,14 @@ export async function startBuild(author: ChangeAuthor, env: BuildEnv, id: number
   })
 }
 
-/** Measures the baseline of a fresh checkout without making anybody wait for it. A failure costs only the comparison. */
-export function measureBaselineInBackground(env: BuildEnv, id: number, onError: (error: unknown) => void = () => {}): Promise<void> {
-  return measureBaseline(env, id).catch(onError)
+/**
+ * Measures the baseline of a fresh checkout without making anybody wait for it: one more work of the Spec, which
+ * is cut with the others when its build is. A failure costs only the comparison.
+ */
+export async function measureBaselineInBackground(projectId: string, env: BuildEnv, id: number, onError: (error: unknown) => void = () => {}): Promise<void> {
+  const key = `${specJobs(projectId, id)}baseline`
+  void startOrJoin(key, ({ progress, signal }) => measureBaseline(env, id, { onProgress: progress, signal }), 0).catch(() => undefined)
+  try { await endOfJob(key) } catch (error) { onError(error) }
 }
 
 /**

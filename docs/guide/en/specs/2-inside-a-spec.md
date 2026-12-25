@@ -4,9 +4,9 @@ A saved Spec keeps what was agreed and, as it is built, everything that happened
 
 ## What it holds
 
-- **What was agreed**: title, problem, outcome, criteria, constraints, what is out of scope and, with several repositories, where it is built. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
+- **What was agreed**: title, outcome, criteria and how each one is shown, your answers, what was decided while defining it, problem, constraints, what is out of scope and, with several repositories, where it is built. If you said yes in the conversation, your words too. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
 - **Decisions**: what the agent settled that the Spec did not say, each with its reason (`D1`, `D2`…).
-- **Amendments**: a criterion added, changed or retired, with its reason. Live, the agent asks and you accept or reject. Alone, it applies the amendment and records it.
+- **Amendments**: a criterion added, changed or retired, with its reason. What you ask for goes in at once, with your words. What the agent proposes live waits for you to accept or reject it; alone, it applies the amendment and records it.
 - **Proofs**: how each criterion is shown, a test or some evidence, or a note for you to judge.
 - **Verifications and reviews**: the last run of the project's checks and every review finding.
 - **The rules** it is built under, and what it has worked and spent.

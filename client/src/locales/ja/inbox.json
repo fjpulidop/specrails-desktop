@@ -6,7 +6,7 @@
   "loading": "プロジェクトを確認しています…",
   "empty": {
     "title": "未対応の項目はありません",
-    "description": "すべてのプロジェクトで、停止した Spec や承認待ちの Spec、待機中のチェーン、上限に達した項目がここに表示されます。"
+    "description": "すべてのプロジェクトで、承認待ちの Intent や Spec、停止した Spec、待機中のチェーン、上限に達した項目がここに表示されます。"
   },
   "error": {
     "title": "対応待ちを読み込めませんでした",
@@ -18,6 +18,11 @@
     "capReached": "作業を一時停止中",
     "stopped": "Spec が停止",
     "amendment": "基準の変更が求められています",
+    "intentWord": "Intent があなたの承認を待っています",
+    "planWord": "プランがあなたの承認を待っています",
+    "start": "開始できませんでした",
+    "intentAsks_one": "1 件の質問があなたの回答を待っています",
+    "intentAsks_other": "{{count}} 件の質問があなたの回答を待っています",
     "deliveryWord": "準備完了：あなたの承認待ち",
     "deliveryFindings": "レビューの指摘がまだ妨げています",
     "chainStopped": "停止した Spec を待つチェーン",
@@ -29,6 +34,8 @@
     "retry": "再試行",
     "raiseCap": "上限を引き上げる",
     "openMission": "ミッションを開く",
+    "openIntent": "Intent を開く",
+    "openPlan": "プランを開く",
     "openSpec": "Spec を開く",
     "openChain": "チェーンを開く"
   },

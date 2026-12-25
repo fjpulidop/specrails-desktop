@@ -104,13 +104,13 @@ export async function releaseFinishedCheckouts(projectHome: string, ports: Check
   return released
 }
 
-/** Runs the release a little after the project opens and then every few hours, until stopped. */
-export function startCheckoutRelease(projectHome: string, ports: CheckoutReleasePorts, intervalMs: number = 6 * 60 * 60 * 1000): { stop(): void } {
+/** Runs the release a little after the project opens and then every few hours, until stopped. `also`: what else goes then. */
+export function startCheckoutRelease(projectHome: string, ports: CheckoutReleasePorts, also: () => Promise<void> = async () => undefined, intervalMs: number = 6 * 60 * 60 * 1000): { stop(): void } {
   let running = false
   const run = (): void => {
     if (running) return
     running = true
-    void releaseFinishedCheckouts(projectHome, ports).finally(() => { running = false })
+    void releaseFinishedCheckouts(projectHome, ports).then(also).catch(error => ports.log?.(error instanceof Error ? error.message : String(error))).finally(() => { running = false })
   }
   const first = setTimeout(run, 30_000)
   const timer = setInterval(run, intervalMs)

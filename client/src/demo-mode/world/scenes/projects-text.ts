@@ -15,7 +15,8 @@ export interface ProjectsSceneText {
   why: { orders: string; web: string; map: string }
   /** Once the project is there. */
   ready: string
-  intent: { title: string; problem: string; outcome: string; criteria: string[]; outOfScope: string[] }
+  /** `shown`: how each criterion is, in the same order. */
+  intent: { title: string; problem: string; outcome: string; criteria: string[]; shown: string[]; outOfScope: string[] }
   steps: { data: string; page: string; link: string; check: string }
   says: { data: string; page: string; link: string }
   review: string
@@ -37,10 +38,10 @@ const en: ProjectsSceneText = {
   project: 'Delivery map',
   reason: 'Following a delivery needs the position of the order, the page the customer opens and a map to draw it on.',
   why: { orders: 'Knows the status and the position of each order.', web: 'The page where customers look at their orders.', map: 'The map: nothing like it exists yet.' },
-  ready: 'The project is ready and this mission now works in it. I have looked at the three repositories, and this is the Intent as I understand it: which repositories change, and how we will know it is done.',
+  ready: 'The project is ready, and this mission now works in it. `orders-api` already stores where each order is, so most of the work is showing it.\n\nThe Intent is ready too: there is nothing in it you have to decide.',
   intent: {
     title: 'Follow a delivery on a map', problem: 'Customers call support to ask where their order is.', outcome: 'From their order, a customer sees on a map where the delivery is and when it arrives.',
-    criteria: ['An order on its way has a "Follow delivery" link.', 'The map shows the last known position and the expected time.', 'The position on the map is never more than a minute old.'], outOfScope: ['Messages to the driver.'],
+    criteria: ['An order on its way has a "Follow delivery" link.', 'The map shows the last known position and the expected time.', 'The position on the map is never more than a minute old.'], shown: ['A test opens an order on its way and finds the link.', 'A test gives the map a position and looks at what it draws.', 'A test moves the clock one minute on and looks at when the position is from.'], outOfScope: ['Messages to the driver.'],
   },
   steps: { data: 'Give the position of an order', page: 'Draw it on the map', link: 'Add the link to the order', check: 'Run the tests of the three repositories' },
   says: {
@@ -65,10 +66,10 @@ const es: ProjectsSceneText = {
   project: 'Mapa de entregas',
   reason: 'Seguir una entrega necesita la posición del pedido, la página que abre el cliente y un mapa donde dibujarla.',
   why: { orders: 'Sabe el estado y la posición de cada pedido.', web: 'La página donde los clientes miran sus pedidos.', map: 'El mapa: todavía no hay nada parecido.' },
-  ready: 'El proyecto está listo y esta misión ya trabaja en él. He mirado los tres repositorios, y este es el Intent tal como lo entiendo: qué repositorios cambian y cómo sabremos que está hecho.',
+  ready: 'El proyecto está listo y esta misión ya trabaja en él. `orders-api` ya guarda dónde está cada pedido, así que casi todo el trabajo es enseñarlo.\n\nEl Intent también está listo: no tienes que decidir nada.',
   intent: {
     title: 'Seguir una entrega en un mapa', problem: 'Los clientes llaman a soporte para preguntar dónde está su pedido.', outcome: 'Desde su pedido, un cliente ve en un mapa dónde está la entrega y cuándo llega.',
-    criteria: ['Un pedido en camino tiene un enlace «Seguir la entrega».', 'El mapa muestra la última posición conocida y la hora prevista.', 'La posición del mapa nunca tiene más de un minuto.'], outOfScope: ['Mensajes al repartidor.'],
+    criteria: ['Un pedido en camino tiene un enlace «Seguir la entrega».', 'El mapa muestra la última posición conocida y la hora prevista.', 'La posición del mapa nunca tiene más de un minuto.'], shown: ['Una prueba abre un pedido en camino y encuentra el enlace.', 'Una prueba le da al mapa una posición y mira lo que dibuja.', 'Una prueba adelanta el reloj un minuto y mira de cuándo es la posición.'], outOfScope: ['Mensajes al repartidor.'],
   },
   steps: { data: 'Dar la posición de un pedido', page: 'Dibujarla en el mapa', link: 'Añadir el enlace al pedido', check: 'Pasar las pruebas de los tres repositorios' },
   says: {

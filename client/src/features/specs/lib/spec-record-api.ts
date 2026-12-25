@@ -5,9 +5,8 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
-/** The server refused a change (409/404), or Specrails itself failed (502). */
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
 
@@ -17,9 +16,26 @@ export function spentLimitOf(body: Record<string, unknown>): SpentLimit | undefi
   return { scope: body.scope === 'app' ? 'app' : 'project', period, limitUsd: body.budgetUsd, spentUsd: body.spentUsd, resetsAt: typeof body.resetsAt === 'string' ? body.resetsAt : null }
 }
 
+/**
+ * What the person has to decide before what they agreed to can start (`to-decide`): commands written elsewhere and not
+ * accepted here, no rail free (`place`), a spending limit that is used up, or the repositories it is built in.
+ */
+export interface AgreeNeeds { commands?: true; place?: { running: number; most: number }; limit?: true; repositories?: true }
+
+function needsOf(raw: unknown): AgreeNeeds | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const given = raw as Record<string, unknown>, place = given.place as { running?: unknown; most?: unknown } | undefined
+  const some = (value: unknown): boolean => Array.isArray(value) ? value.length > 0 : Boolean(value)
+  return {
+    ...(some(given.commands) ? { commands: true } : {}), ...(some(given.limit) ? { limit: true } : {}), ...(some(given.repositories) ? { repositories: true } : {}),
+    ...(place && typeof place.running === 'number' && typeof place.most === 'number' ? { place: { running: place.running, most: place.most } } : {}),
+  }
+}
+
+/** The server refused a change (409/404), or Specrails itself failed (502). */
 export class SpecRefusal extends Error {
   /** `action`: what the person can do about it, when the server says (a spent limit: raise it or wait). */
-  constructor(readonly code: string, readonly detail: string, readonly details: string[], readonly status: number, readonly action = '', readonly limit?: SpentLimit) { super(detail || code); this.name = 'SpecRefusal' }
+  constructor(readonly code: string, readonly detail: string, readonly details: string[], readonly status: number, readonly action = '', readonly limit?: SpentLimit, readonly needs?: AgreeNeeds) { super(detail || code); this.name = 'SpecRefusal' }
   /** A failure of Specrails itself, never something the person did wrong. */
   get specrailsFailed(): boolean { return this.code === 'specrails_failure' || this.status >= 500 }
 }
@@ -29,14 +45,14 @@ async function call<T>(projectId: string, path: string, method: 'GET' | 'POST' |
     return await requestJson<T>(`${getApiBase(projectId)}${path}`, method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
   } catch (error) {
     if (error instanceof ApiResponseError && error.fromHttpStatus) {
-      const data = (error.body ?? {}) as { error?: unknown; detail?: unknown; details?: unknown; action?: unknown }
-      throw new SpecRefusal(typeof data.error === 'string' ? data.error : 'httpError', typeof data.detail === 'string' ? data.detail : '', Array.isArray(data.details) ? data.details.map(String) : [], error.status, typeof data.action === 'string' ? data.action : '', spentLimitOf(data as Record<string, unknown>))
+      const data = (error.body ?? {}) as { error?: unknown; detail?: unknown; details?: unknown; action?: unknown; needs?: unknown }
+      throw new SpecRefusal(typeof data.error === 'string' ? data.error : 'httpError', typeof data.detail === 'string' ? data.detail : '', Array.isArray(data.details) ? data.details.map(String) : [], error.status, typeof data.action === 'string' ? data.action : '', spentLimitOf(data as Record<string, unknown>), needsOf(data.needs))
     }
     throw error
   }
 }
 
-interface SpecView { record: SpecRecord; persisted: boolean; summary: SpecSummary; rules: SpecRules; project: SpecRules; changed: string[] }
+export interface SpecView { record: SpecRecord; persisted: boolean; summary: SpecSummary; rules: SpecRules; project: SpecRules; changed: string[] }
 export interface IntentPatch {
   title?: string
   problem?: string
@@ -47,6 +63,23 @@ export interface IntentPatch {
   outOfScope?: string[]
   openQuestions?: SpecQuestion[]
 }
+/**
+ * One part of an Intent, and only that one. A question and its options are named by their position, from 0; `asked`: the
+ * question as it is on the screen. `answers`: the reader's marks that writing it settles.
+ */
+export type IntentItem =
+  | ({ question: number; asked: string } & ({ option: number } | { answer: string } | { delegated: true } | { open: true }))
+  | ({ decision: string } & ({ turn: true } | { instead: string } | { back: true }))
+  | { criterion: string; text?: string; kind?: CriterionKind; shown?: string; answers?: string[] }
+  | { criterion: string; remove: true }
+  | { text: string; answers?: string[] }
+  | { small: boolean }
+/** `seen`: the version of the Intent the person had in front (`IntentView.version`). `decided`: they were shown what had to be decided before it starts. */
+export interface AgreeInput { then: AgreedNext; seen: string; decided?: true; engine?: { provider: string; model?: string; effort?: string } }
+/** `notStarted`: it is saved, and its building could not start. */
+export interface AgreeAnswer { record: SpecRecord; summary: SpecSummary; started?: { mode: SpecMode; conversationId: string }; queued?: true; notStarted?: { mode: SpecMode } & NotStartedWhy }
+/** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
+export interface TakenBack { keptIn?: string[] }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
@@ -90,15 +123,26 @@ export const specApi = {
 
   // While it is an Intent.
   editIntent: (projectId: string, id: number, patch: IntentPatch) => call<SpecView>(projectId, `${ticket(id)}/record/intent`, 'PUT', patch),
-  accept: (projectId: string, id: number, ids?: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/accept`, 'POST', ids ? { ids } : {}),
   dismissMark: (projectId: string, id: number, markId: string) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/dismiss`, 'POST'),
-  /** A question of the reader: the person's answer, or left to the agent. */
-  answerMark: (projectId: string, id: number, markId: string, answer: { answer: string } | { delegated: true }) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/answer`, 'POST', answer),
+  /** Has it read now, by the reader that was not there: the first time, or again after a failure. */
   check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
   /** Has every reading settled for the person, up to the save. It answers at once and goes on in the server. */
   autoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check`, 'POST'),
   stopAutoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check/stop`, 'POST'),
-  save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
+  /** One part of the Intent; the rest stays as it is written. */
+  changeItem: (projectId: string, id: number, item: IntentItem) => call<SpecView>(projectId, `${ticket(id)}/record/intent/item`, 'PUT', item),
+  /** Leaves something of the Intent to the agent that defines it: it settles it in its conversation. */
+  askAgent: (projectId: string, id: number, about: { mark: string } | { text: string }) => call<{ asked: true }>(projectId, `${ticket(id)}/record/ask-agent`, 'POST', about),
+  /** The person's one gesture: accepts and saves the Intent, and starts building it when they ask for it. */
+  agree: (projectId: string, id: number, input: AgreeInput) => call<AgreeAnswer>(projectId, `${ticket(id)}/record/agree`, 'POST', input),
+  /** Takes back what agreeing did, while nothing is built: an Intent again. A yes that Specrails holds only stops waiting. */
+  undoAgree: (projectId: string, id: number) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST'),
+  /** The page the agent drew to agree on how it looks. */
+  sketch: (projectId: string, id: number) => call<{ html: string; note?: string; hash: string }>(projectId, `${ticket(id)}/record/sketch`),
+  /** The same gesture for a whole plan. */
+  agreeChain: (projectId: string, chainId: string, input: { then: 'alone' | 'save'; seen: string; decided?: true }) => call<{ chain: SpecChain; notStarted?: NotStartedWhy }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
+  /** Takes back what agreeing to the plan did, or only its launch when it was launched apart, while nothing of it is built. */
+  undoPlan: (projectId: string, chainId: string) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST'),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
   repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),
 

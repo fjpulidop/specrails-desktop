@@ -182,7 +182,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         if (msg.queueId && consumedQueueIdsRef.current.has(msg.queueId)) return
         patchLive(convId, (p) => {
           const receipt = latestReceipt(msg.deliveryReceipt ?? msg.delivery_receipt, inputReceiptsRef.current.get(`${convId}:q:${msg.queueId}`))
-          const item = { queueId: msg.queueId ?? `srv-${nextQueueSeq()}`, text: msg.text ?? '', contextRefs: msg.contextRefs, attachmentIds: msg.attachmentIds, deliveryMode: msg.deliveryMode, ...(receipt ? { deliveryReceipt: receipt } : {}), timestamp: msg.timestamp }
+          const item = { queueId: msg.queueId ?? `srv-${nextQueueSeq()}`, text: msg.text ?? '', contextRefs: msg.contextRefs, attachmentIds: msg.attachmentIds, deliveryMode: msg.deliveryMode, ...(msg.surface ? { surface: msg.surface } : {}), ...(receipt ? { deliveryReceipt: receipt } : {}), timestamp: msg.timestamp }
           if (msg.queueId && p.queued.some((q) => q.queueId === msg.queueId)) {
             return { ...p, queued: p.queued.map((q) => q.queueId === msg.queueId ? { ...q, ...item, deliveryReceipt: latestReceipt(q.deliveryReceipt, item.deliveryReceipt), deliveryMode: q.deliveryMode === 'steer' ? 'steer' : item.deliveryMode ?? q.deliveryMode, attachmentIds: item.attachmentIds ?? q.attachmentIds, contextRefs: item.contextRefs ?? q.contextRefs } : q) }
           }
@@ -254,7 +254,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
           ...p,
           queued: p.queued.map((q) => (
             msg.queueId && q.queueId === msg.queueId
-              ? { ...q, text: msg.text ?? q.text, contextRefs: msg.contextRefs ?? q.contextRefs, deliveryMode: msg.deliveryMode ?? q.deliveryMode }
+              ? { ...q, text: msg.text ?? q.text, contextRefs: msg.contextRefs ?? q.contextRefs, deliveryMode: msg.deliveryMode ?? q.deliveryMode, surface: msg.surface === undefined ? q.surface : msg.surface }
               : q
           )),
         }))

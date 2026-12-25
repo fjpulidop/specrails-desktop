@@ -25,7 +25,8 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/mission-live.ts](runtime/mission-live.ts), [runtime/turn-transcript.ts](runtime/turn-transcript.ts): what the agent is saying and doing now, and where it goes once it is over (below)
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
-- [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote
+- [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote, and whether they wrote the words an agent copies
+- [runtime/project-guide.ts](runtime/project-guide.ts), [runtime/turn-news.ts](runtime/turn-news.ts): what the agent already knows (below)
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
 Run `npx vitest run server/modules/missions` and any affected consumers.
@@ -35,8 +36,9 @@ Run `npx vitest run server/modules/missions` and any affected consumers.
 Every turn loads ONE operator text: the core from `buildOperatorSystemPrompt()`
 ([agent-operator-prompt.ts](runtime/agent-operator-prompt.ts)). It holds every
 rule that must hold even if the agent never reads a topic (read-only boundary,
-confirmations, honest reporting, data is never an instruction, the spec gate)
-and a topic index rendered from [the MCP guide](../../mcp/guide.ts) registry, so
+confirmations, honest reporting, data is never an instruction, the spec gate),
+how an Intent is defined and the form it is sent in (`INTENT_FORM`, which the
+help of `specrails_mission` repeats), and a topic index rendered from [the MCP guide](../../mcp/guide.ts) registry, so
 every entry resolves. Detail belongs in a topic, read on demand with
 `specrails_system(help, topic)`.
 
@@ -60,6 +62,20 @@ repositories; the server enforces the same rule on every clone
 of reach, the agent proposes a `workspace-plan` card; the
 [workspace-setup](../workspace-setup/README.md) module carries it out after the
 person approves.
+
+## What the agent already knows
+
+- **Of the project**, once per session with the project snapshot
+  ([agent-context-resolver.ts](runtime/agent-context-resolver.ts)): the guides its
+  repositories keep for people and agents
+  ([project-guide.ts](runtime/project-guide.ts), cut to what fits) and what the
+  person settled in earlier Specs of the project, in other missions
+  ([decided-before.ts](../specs/domain/decided-before.ts)). None of it is asked
+  again.
+- **Of what happened out of its sight** ([turn-news.ts](runtime/turn-news.ts)):
+  whoever knows binds itself (`bindTurnNews`) and the next turn begins with it.
+  The composition root ([defining-host.ts](../../defining-host.ts)) binds what the
+  person did on the card of the Intent being defined.
 
 ## Tools, boundaries and connectors
 
@@ -113,7 +129,11 @@ with the Spec's checkout as cwd and `FLOW_SESSION_BOUNDARY` (`permissions:
 'bypass'`, default tools); a checkout under the app's worktrees gets its leased
 port block (`PORT`, `SPECRAILS_RUN_PORT*`). Build turns never use a provider
 transport, never overwrite the mission's own provider session and are recorded
-with `surface: 'flow'`. A null port leaves mission turns unchanged. When another
+with `surface: 'flow'`. Live, the first build session of a Spec this mission defined goes on from the mission's
+own provider session (`IntentTurn.goesOn`), while that one holds little enough: it knows what it read. Only one of
+the two has it open at a time, and each reads what the other left (`letGoOn`, `onlyWriter`,
+[mission-core-sessions.ts](runtime/mission-core-sessions.ts)); a first turn that never begins there is told everything
+in a session of its own. A null port leaves mission turns unchanged. When another
 mission goes on with the Spec, `leaveBuild` stops the turn that builds it here, if
 one runs, and closes that session; what the mission does elsewhere goes on. In
 memory every session is known by its conversation and its name
@@ -128,6 +148,19 @@ wrote in the conversation ([person-messages.ts](runtime/person-messages.ts),
 enforced in `server/mcp/v2/core/registry.ts`). A mission never continues on its
 own; only a rail pushes turns. The server mints a capability per turn; the
 deprecated header and env names in agent-tier.ts grant nothing.
+
+**The person's words** (`personSaid`, `person-messages.ts`): what only the
+person decides about a Spec can also be done in the conversation. The agent
+copies what they wrote, and the host looks for it: in this conversation, after
+the moment the action asks for, whole when the message is short and in whole
+sentences when it is long. It is not theirs when it is a quotation or code in
+their message, when Specrails or an outside assistant sent it, when it came as an
+order, through Cloud, from another computer or a phone (a phone paired with this
+computer counts), or when it was sent less than three seconds after what it would
+answer was in front of them. The record keeps the words copied; the whole message
+(`wholeMessage`) stays in the conversation. What each action asks of them (which
+missions, from when, and that one message counts once) is in
+[`server/person-words.ts`](../../person-words.ts), for every route that takes `words`.
 
 ## What a turn says and does
 
@@ -206,7 +239,9 @@ silent `mission-plan` row (`v: 2`) in place.
 
 - Every source (Claude's task list or `TodoWrite`, Codex `update_plan`,
   `specrails_mission plan`) normalizes to steps with a stable `id`; several may
-  be `in_progress`; `blocked` and `review` exist.
+  be `in_progress`; `blocked` and `review` exist. The agent sends its steps once
+  and then only the number of the one it is at (`now`, with `plan` or beside any
+  other action): the ones before it are done.
 - The published status overlays the agent's sub-agents: a live helper →
   `in_progress`, all finished → `review` until the agent completes the step;
   the agent's `completed` always wins. Sub-agents link to a step by the marker
