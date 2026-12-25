@@ -4,7 +4,7 @@
  * When it is read, and what becomes of what the reader marks, is `intent-reading.ts`. This is one presentation and one
  * reading: the first in full, afterwards only on what changed.
  */
-import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { CARD_LIMITS, defineIntent, untouchedQuestions, type DefineInput, type HostKnows } from '../../specs/domain/intent-card'
 import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
@@ -12,9 +12,11 @@ import { listSpecChains, readSpecRecord } from '../../specs/runtime/spec-record-
 import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
 import { fitIntent, settledBeyond, type Place } from '../domain/intent-input'
+import { closeSketch } from '../domain/intent-sketch'
 import { withTheirHand, type IntentFacts } from '../domain/intent-news'
 import type { PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
+import { keepSketchPage } from './intent-sketch'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 export { HarnessFailure } from './harness-failure'
@@ -62,6 +64,8 @@ export function roomForQuestions(env: SpecRecordsEnv, id: number | undefined, st
   return Math.max(0, CARD_LIMITS.asked - asked.length)
 }
 
+/** An Intent as it is sent: with a page that shows it, when seeing it says more than words. */
+export interface PresentedInput extends DefineInput { sketch?: unknown }
 /** What only the host can tell about what an agent sends. */
 export interface PresentFacts extends HostKnows {
   /** Where a path is in the project. Without it, a path is taken as it is written. */
@@ -92,23 +96,30 @@ function withRepositories({ repositories, repositoryIds, ...input }: DefineInput
  * Presents or corrects the Intent of a conversation. The first call opens its card on the board. An agent's wording
  * waits for the person; the person's own is accepted as written (`by`). `author`: who the history says did it.
  */
-export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, given: DefineInput, by: SpecActor, facts: PresentFacts = {}): Presented {
+export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, { sketch: drawn, ...given }: PresentedInput, by: SpecActor, facts: PresentFacts = {}): Presented {
   const { place = (path, repositoryId) => ({ path, ...(repositoryId ? { repositoryId } : {}) }), told, beside, ...knows } = facts
+  const { sketch, wrong } = closeSketch(drawn)
+  if (wrong && by === 'person') refuse('invalid-sketch', wrong)
   const existing = target.id !== undefined ? loadSpec(env, target.id).record : target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
   const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place) : { input: given, left: [], waits: false }
   const asks = roomForQuestions(env, existing?.id, beside)
   const named = withRepositories(fitted, env.repositories?.() ?? [], by, left)
   const input = told && existing ? withTheirHand(told, existing, named) : named
   // A card that already existed becomes the Intent of the conversation that takes it up.
-  const define = (record: SpecRecord, at: string): SpecRecord => { const defined = defineIntent(record, input, by, at, { ...knows, asks }); return target.conversationId && !defined.conversationId ? { ...defined, conversationId: target.conversationId } : defined }
+  const define = (record: SpecRecord, at: string): SpecRecord => {
+    const defined = defineIntent(record, input, by, at, { ...knows, asks, ...(sketch === undefined ? {} : { sketch: sketch && { hash: specHash(sketch.html), at, ...(sketch.note ? { note: sketch.note } : {}) } }) })
+    return target.conversationId && !defined.conversationId ? { ...defined, conversationId: target.conversationId } : defined
+  }
   let id = existing?.id
   if (id === undefined) {
     // Refused before it has a card.
     define(newIntent(0, ''), '')
     id = createIntentCard(author, env, { ...(input.title ? { title: input.title } : {}), ...(target.conversationId ? { conversationId: target.conversationId } : {}), ...(input.repositoryIds ? { repositoryIds: input.repositoryIds } : {}) }).record.id
   }
-  const change = changeSpec(author, env, id, define)
-  if (by === 'agent') left.push(...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
+  const { projectHome } = env, card = id
+  // Its page goes with the change that says it is there, and not with one that is refused.
+  const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined })
+  if (by === 'agent') left.push(...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
   return { ...standingOf(env, change.record, { change }), created: !existing, left, waits }
 }
 

@@ -28,6 +28,9 @@ describe('the fresh reader', () => {
     expect(text).toContain('Answered by the person:\n- Which name does the file get? customers.csv')
     expect(text).toContain('has not answered yet:\n- Who can export? (whether the shop staff see the button)\n  - Only the owner (recommended). Then: "Staff do not see Export."\n  - Everybody.')
     expect(text).toContain('Left to whoever builds it:\n- Comma or semicolon?')
+    const seen = intentText({ ...record, sketch: { hash: 'h', at: NOW, note: 'The button beside the search' }, pictures: [{ id: 'p1', name: 'list.png' }] })
+    expect(seen).toContain('There is a sketch of how it will look, which the person has in front and whoever builds it will have: The button beside the search')
+    expect(seen).toContain('The person sent pictures while it was defined.')
     expect(text).toContain('to be careful with:\n- The file carries the addresses of people.')
     // What there is none of is not said.
     expect(text).not.toContain('Out of scope')

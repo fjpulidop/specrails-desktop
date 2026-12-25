@@ -160,13 +160,18 @@ agent settles the marks before the person has to look at any of it.
   Intents, it found no more there and took twice as long.
 - [runtime/intent-service.ts](runtime/intent-service.ts): one reading. A failure of
   Specrails itself (`HarnessFailure`) is retried once and never looks like a refusal.
+- [domain/intent-sketch.ts](domain/intent-sketch.ts): the page an agent draws when seeing it
+  says more than words. It is kept as `sketch.html` beside the record
+  ([runtime/intent-sketch.ts](runtime/intent-sketch.ts)) with a policy first in its head
+  that lets it run and load nothing, wherever it is opened. A page that needs more is not
+  kept, and its agent is told what it has and in which line.
 - [runtime/intent-shown.ts](runtime/intent-shown.ts): how an Intent stands, with what is
   under way in memory. After a restart nobody is at it, and it says so.
 - [runtime/harness-hosts.ts](runtime/harness-hosts.ts) `setDefiningHost`: whether the mission's agent is
   at work, and how to tell it something, bound by [`server/defining-host.ts`](../../defining-host.ts).
 
 Routes: [`project-router-tickets-define.ts`](../../project-router-tickets-define.ts)
-(`/spec-intents`, `/tickets/:id/record/check`, `save`, `auto-check`). The agent's action is
+(`/spec-intents`, `/tickets/:id/record/check`, `save`, `auto-check`, `sketch`). The agent's action is
 [`mission-intent.ts`](../../mcp/v2/tools/mission-intent.ts), and what it is told of defining is in
 [`agent-operator-prompt.ts`](../missions/runtime/agent-operator-prompt.ts).
 

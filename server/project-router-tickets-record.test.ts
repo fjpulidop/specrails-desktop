@@ -240,6 +240,16 @@ describe('the Spec of a card', () => {
     expect(runPureModel).toHaveBeenCalledTimes(2)
   })
 
+  it('shows the sketch of an Intent as text, for a closed frame', async () => {
+    const sent = await request(app).post(`${api}/spec-intents`).send({ ...INTENT, by: 'person', sketch: { html: '<h1>Customers</h1>', note: 'The list' } }), id = sent.body.record.id as number
+    const shown = await request(app).get(`${api}/tickets/${id}/record/sketch`)
+    expect(shown.type).toBe('application/json')
+    expect(shown.body).toEqual({ html: expect.stringContaining('<h1>Customers</h1>'), note: 'The list', hash: sent.body.record.sketch.hash })
+    expect((await request(app).post(`${api}/spec-intents`).send({ spec: id, by: 'person', sketch: { html: '<form>' } }))).toMatchObject({ status: 409, body: { error: 'invalid-sketch' } })
+    const without = (await request(app).post(`${api}/spec-intents`).send({ ...INTENT, conversationId: 'conv-other', by: 'person' })).body.record.id as number
+    expect((await request(app).get(`${api}/tickets/${without}/record/sketch`))).toMatchObject({ status: 404, body: { error: 'no-sketch' } })
+    expect((await request(app).get(`${api}/tickets/999/record/sketch`)).status).toBe(404)
+  })
   it('has read what a person wrote when they ask for it, and says what it cost', async () => {
     const id = (await request(app).post(`${api}/spec-intents`).send({ ...INTENT, by: 'person' })).body.record.id as number
     expect(runPureModel).not.toHaveBeenCalled()

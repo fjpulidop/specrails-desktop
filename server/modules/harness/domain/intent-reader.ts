@@ -62,6 +62,8 @@ export function intentText(record: SpecRecord): string {
     `Title: ${record.title}`, `Problem: ${record.problem}`, `Outcome: ${record.outcome}`,
     'Criteria:\n' + activeCriteria(record).map(criterion => `- ${criterion.id}${criterion.kind === 'judgement' ? ' (for the person to judge)' : ''}: ${criterion.text}${criterion.shown ? `\n  Shown by: ${criterion.shown}` : ''}`).join('\n'),
     ...(record.seeing ? [`How the person will see it: ${record.seeing}`] : []),
+    ...(record.sketch ? [`There is a sketch of how it will look, which the person has in front and whoever builds it will have${record.sketch.note ? `: ${record.sketch.note}` : '.'}`] : []),
+    ...(record.pictures?.length ? ['The person sent pictures while it was defined. Whoever builds it will have them.'] : []),
     ...part('Constraints', record.constraints), ...part('Out of scope', record.outOfScope),
     ...part('Decided', [...decidedLines(record), ...answeredLines(record, true)]), ...part('Answered by the person', answeredLines(record)),
     ...part('Asked, and the person has not answered yet', open.map(item => [`${item.question}${item.changes ? ` (${item.changes})` : ''}`, ...(item.options ?? []).map(option => `  - ${option.text}${option.recommended ? ' (recommended)' : ''}.${writes(option.criteria)}`)].join('\n'))),
