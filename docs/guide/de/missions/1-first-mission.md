@@ -11,7 +11,7 @@ Wähle **Neue Mission** oder auf dem Board **Neue Spec**: Beides öffnet ein Ges
 
 ## Dem Agenten einen brauchbaren Auftrag geben
 
-Beschreibe das Ergebnis, nicht die Lösung. Zum Beispiel: „Wer sein Passwort vergisst, kommt nicht mehr hinein. Klär mit mir, was als fertig gilt, bevor du etwas baust.“ Nenne Grenzen, bestehendes Verhalten und woran du das Ergebnis messen wirst.
+Beschreibe das Ergebnis, nicht die Lösung. Zum Beispiel: „Wer sein Passwort vergisst, kommt nicht mehr hinein. Ich will, dass man das allein lösen kann, ohne uns zu schreiben.“ Nenne Grenzen, bestehendes Verhalten und woran du das Ergebnis messen wirst.
 
 Im Nachrichtenfeld:
 
@@ -21,9 +21,9 @@ Im Nachrichtenfeld:
 
 ## Vom Gespräch zur Spec
 
-Solange ihr festlegt, was gebaut werden soll, liest der Agent nur: Er kann deinen Code ansehen, aber nicht ändern. Weiß er genug, schreibt er eine **Intent**-Karte. Du korrigierst sie, nimmst ihre Kriterien an und speicherst sie als Spec. Siehe [vom Intent zur Spec](2-from-intent-to-spec.md).
+Solange ihr festlegt, was gebaut werden soll, liest der Agent nur: Er kann deinen Code ansehen, aber nicht ändern. Weiß er genug, zeigt er dir einen **Intent** auf einer Karte: was stimmt, wenn es fertig ist, was du entscheidest und was er macht, wenn du nichts sagst. Du änderst, was du willst, und sagst einmal Ja. Siehe [vom Intent zur Spec](2-from-intent-to-spec.md).
 
-Ist die Spec gespeichert, wird sie in genau diesem Gespräch gebaut, mit dir (**Live bauen**), oder vom Agenten allein (**Auf einem Rail starten…**). Siehe [live oder allein](../building/1-live-or-alone.md).
+Dein Ja speichert ihn als Spec und lässt ihn bauen. **Jetzt bauen** macht es in genau diesem Gespräch, mit dir; **Allein bauen lassen** legt ihn auf ein Rail, und du machst hier mit etwas anderem weiter. Siehe [live oder allein](../building/1-live-or-alone.md).
 
 ## Während der Agent arbeitet
 

@@ -5,7 +5,7 @@ Du kommst von Claude Code oder Codex? Specrails behält deine Arbeitsweise bei, 
 | Specrails | In deiner CLI | Was Specrails ergänzt |
 | --- | --- | --- |
 | Mission | Dein Chat | Pro Projekt gespeichert, mit ihrem Verlauf und den Specs, die sie festgelegt hat |
-| Intent | Was du dem Agenten sagst, bevor er anfängt | Aufgeschrieben als Problem, Ergebnis und Akzeptanzkriterien und geprüft, bevor er gespeichert wird |
+| Intent | Was du dem Agenten sagst, bevor er anfängt | Auf einer Karte aufgeschrieben, mit dem, was stimmt, wenn es fertig ist, und vor dem Bauen mit frischem Blick gelesen |
 | Spec | Der Prompt, den du einfügen würdest | Gespeichert, mit Kriterien, die vor der Lieferung jeweils einen Nachweis brauchen |
 | Rail | Eine Session, die du laufen lässt | Der Agent baut eine Spec allein, innerhalb ihrer Regeln, bis sie geliefert ist |
 | Kette | Mehrere Sessions nacheinander | Specs, in Reihenfolge auf einem Branch gebaut, die in einem Pull Request enden |
@@ -17,7 +17,7 @@ Eine Mission ist dein Chat: ein Gespräch mit einem Agenten, an ein Projekt gebu
 
 ## Intent {#intent}
 
-Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: das Problem, das Ergebnis und die Akzeptanzkriterien, dazu Rahmenbedingungen und was nicht zum Umfang gehört. Der Agent schreibt ihn aus eurem Gespräch; du nimmst jedes Kriterium an und beantwortest seine offenen Fragen. Ein unvoreingenommener Leser prüft, ob ihn jemand bauen kann, der das Gespräch nie gesehen hat. Gespeichert wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: was stimmt, wenn es fertig ist, wie sich jedes davon zeigt und was für dich entschieden wurde. Der Agent schreibt ihn, nachdem er sich dein Projekt angesehen hat; du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja. Auto Check liest ihn vorher, damit ihn auch jemand bauen könnte, der das Gespräch nie gesehen hat. Mit deinem Ja wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

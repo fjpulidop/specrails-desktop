@@ -4,7 +4,7 @@ Analytics zeigt, wohin deine KI-Ausgaben gehen, und lässt dich Limits dafür se
 
 ## Die Analytics-Seite lesen
 
-Die Seite **Analytics** eines Projekts zählt jeden KI-Aufruf in diesem Projekt: das Bauen von Specs (der Agent, der neue Leser und der Reviewer), die an das Projekt gebundenen Missionen und Code-Erklärungen. Missionen ohne gebundenes Projekt werden nur in der Ansicht aller Projekte gezählt.
+Die Seite **Analytics** eines Projekts zählt jeden KI-Aufruf in diesem Projekt: das Bauen von Specs (der Agent, Auto Check und der Reviewer), die an das Projekt gebundenen Missionen und Code-Erklärungen. Missionen ohne gebundenes Projekt werden nur in der Ansicht aller Projekte gezählt.
 
 Von oben nach unten findest du:
 

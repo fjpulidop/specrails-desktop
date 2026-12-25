@@ -44,8 +44,8 @@ Bajo cada respuesta del agente tienes **Copiar** y **Bifurcar desde aquí**. Una
 
 La pantalla de la Spec se abre desde la píldora del chat, desde el tablero o desde los rails. Hace lo mismo que el panel de la Spec en Desktop:
 
-- **Mientras es un Intent**: corrígelo, acepta sus criterios, responde o delega sus preguntas, compruébalo con un lector nuevo y guárdalo como Spec. El texto que contiene una ruta de tu ordenador no se puede editar en el móvil: cámbialo en Desktop.
-- **Guardada**: constrúyela en vivo, o lánzala en un rail con su límite.
+- **Mientras es un Intent**: léelo, responde lo que te toca decidir, cambia lo que quieras y di que sí una sola vez: **Construir ahora**, **Que se construya solo** o **Solo guardar**. El texto que contiene una ruta de tu ordenador no se puede editar en el móvil: cámbialo en Desktop.
+- **Guardada**: constrúyela ahora, o deja que se construya sola con su límite.
 - **En construcción**: cada criterio con su prueba, lo que falta antes de la entrega, la última verificación, la revisión, las decisiones, las reglas y lo que hizo el supervisor. Cada cosa que te espera es una tarjeta con su decisión.
 - **Entregada**: al pie de la pantalla, siempre a la vista mientras recorres la Spec, si GitHub deja entrar ya su pull request, con **Fusionar**; cuando su agente puede arreglarlo, **Resolver conflictos**, **Arreglar comprobaciones** o **Poner al día**. Consulta [fusionar](../building/3-verification-review-and-delivery.md#merging).
 

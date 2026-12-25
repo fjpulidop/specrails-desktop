@@ -11,7 +11,7 @@ Elige **Nueva misión**, o **Nueva spec** en el Tablero: las dos abren una conve
 
 ## Dale al agente un encargo útil
 
-Describe el resultado, no la solución. Por ejemplo: «Los usuarios que olvidan su contraseña no pueden volver a entrar. Acuerda conmigo qué cuenta como terminado antes de construir nada». Menciona los límites, el comportamiento existente y cómo vas a juzgar el resultado.
+Describe el resultado, no la solución. Por ejemplo: «Los usuarios que olvidan su contraseña no pueden volver a entrar. Quiero que lo resuelvan ellos solos, sin tener que escribirnos». Menciona los límites, el comportamiento existente y cómo vas a juzgar el resultado.
 
 En el cuadro de mensaje:
 
@@ -21,9 +21,9 @@ En el cuadro de mensaje:
 
 ## De la conversación a la Spec
 
-Mientras defines qué construir, el agente solo lee: puede mirar tu código pero no cambiarlo. Cuando sabe lo suficiente, escribe una tarjeta de **Intent**. Tú la corriges, aceptas sus criterios y la guardas como Spec. Consulta [del Intent a la Spec](2-from-intent-to-spec.md).
+Mientras defines qué construir, el agente solo lee: puede mirar tu código pero no cambiarlo. Cuando sabe lo suficiente, te enseña un **Intent** en una tarjeta: qué será cierto cuando esté terminado, qué te toca decidir y qué hará si no dices nada. Cambias lo que quieras y dices que sí una sola vez. Consulta [del Intent a la Spec](2-from-intent-to-spec.md).
 
-Una vez guardada, la Spec se construye en esta misma conversación, contigo (**Construirla en vivo**), o el agente la construye solo (**Lanzar en un rail…**). Consulta [en vivo o solo](../building/1-live-or-alone.md).
+Tu sí lo guarda como Spec y lo pone a construir. **Construir ahora** lo hace en esta misma conversación, contigo; **Que se construya solo** lo deja en un rail, y tú sigues aquí con otra cosa. Consulta [en vivo o solo](../building/1-live-or-alone.md).
 
 ## Mientras el agente trabaja
 

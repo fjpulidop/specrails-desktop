@@ -38,7 +38,7 @@ Ein Projekt besitzt einen Satz Specs. Eine Spec kann mehrere Repositorys nennen,
 
 ### Eine Spec festlegen und bauen
 
-Das Gespräch einer Mission legt einen Intent fest; du speicherst ihn mit seinen Akzeptanzkriterien als Spec. Ein Agent baut sie dann, live in diesem Gespräch oder allein auf einem Rail mit seinen Regeln, und die Lieferung durchläuft eine Prüfung jedes Kriteriums und ein unabhängiges Review. Ein Assistent liest eine Spec mit `specrails_specs` (`record`) und wartet mit `specrails_wait` auf sie; eine Spec zu ändern bleibt deine Sache.
+Das Gespräch einer Mission legt einen Intent fest; mit deinem Ja wird er zu einer Spec. Ein Agent baut sie dann, live in diesem Gespräch oder allein auf einem Rail mit seinen Regeln, und die Lieferung durchläuft eine Prüfung jedes Kriteriums und ein unabhängiges Review. Ein Assistent liest eine Spec mit `specrails_specs` (`record`) und wartet mit `specrails_wait` auf sie; das Ja und jede Änderung der Spec bleiben deine Sache.
 
 ### Das Ergebnis lesen
 

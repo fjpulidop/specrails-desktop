@@ -17,7 +17,7 @@ Les mêmes règles s'appliquent en direct, sauf qu'en direct il n'y a aucune lim
 
 ## Les modifier pour une Spec
 
-Chaque règle peut être modifiée pour une Spec : dans la boîte de dialogue **Lancer sur un rail**, avec **Relancer avec plus de marge…**, ou avec **Modifier ses règles**. Quelques exemples :
+Chaque règle peut être modifiée pour une Spec : avant qu'elle parte sur un rail (**Limites…** sur l'Intent, **La laisser se construire seule…** sur une Spec enregistrée), avec **Relancer avec plus de marge…**, ou avec **Modifier ses règles**. Quelques exemples :
 
 - **Limite** : plus, moins, ou aucune.
 - **La machine** : **Autorisé pour cette Spec uniquement**, une ligne par installation ou accès dont elle a besoin. Autorisez quelque chose de précis plutôt que d'assouplir toute la règle : c'est votre ordinateur et personne ne regarde.

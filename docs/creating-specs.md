@@ -6,10 +6,20 @@ A **Spec** is a piece of work with acceptance criteria: what has to be true when
 
 Every Spec starts in a mission (a conversation with the agent). **New spec** on the board (also `⌘↵`, or **New spec** in ⌘K) opens a mission in the current project.
 
-1. **Define the Intent.** You talk it through with the agent, which reads the project but changes nothing. When the idea is clear, the agent presents an **Intent**: title, problem, outcome, criteria, constraints, what is out of scope and the open questions. Its card appears on the board with the state **Intent**.
-2. **Settle it.** In the Spec panel you edit any field, accept the criteria the agent worded, and answer each open question or leave it to the agent (it then decides and records why). Each criterion says who can tell it is met: it **can be checked**, or it is **for you to judge**.
-3. **A fresh reader reads it.** Before saving, a separate model that has not seen the conversation reads the Intent and marks what cannot be observed, what no criterion covers and what it would have to guess. You take a suggestion, add it as a criterion, or dismiss the mark. After the first read it only reads what changed. **Auto Check** does all of this for you, pass after pass, until the Spec is saved.
-4. **Save as Spec.** Saving is yours. From then on the criteria (`C1`, `C2`…) change only through amendments (`A1`…), which you see and accept or reject. Decisions (`D1`…), proofs and review findings (`R1`…) are added to the Spec as the work goes on. Identifiers are never reused.
+1. **Say what you want.** The agent looks at the project, which it can read but not change.
+2. **Read one card.** The agent presents an **Intent**. The card shows, in this order:
+   - what is yours to decide: three questions at most, each with its answers and the recommended one;
+   - what will be true when it is done: the criteria (`C1`, `C2`…), each with how it will be shown. The ones only you can tell are **for you to judge**;
+   - what the agent will do if you say nothing, why, and the other way of doing it;
+   - how you will see it working, and what to be careful with.
+
+   The problem, what is left out, what has to be respected and what was found in the project are folded at the end of the card. You can change anything on it, or tell the agent. The Intent is on the board too, with the state **Intent**.
+3. **Auto Check reads it.** A second reader, which has not seen the conversation, marks what is vague, what no criterion covers and what it would have to guess. The agent settles it; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed.
+4. **Say yes once.** **Build it now** builds it in this conversation, **Leave it to build alone** sends it to a rail and **Just save it** leaves it for another day. Your yes accepts the criteria, takes the recommended answer of the questions you did not touch and saves the Spec. You can give it before the reading ends: it goes ahead when the Intent has been read, or stops if something came up that only you can answer. Saying it in the conversation (“go ahead”) counts too, and the Spec keeps your words. **Undo** takes it back while nothing is built.
+
+From then on the criteria change only through amendments (`A1`…). What you ask for goes in at once, with your words; what the agent proposes, you accept or reject. Decisions (`D1`…), proofs and review findings (`R1`…) are added to the Spec as the work goes on. Identifiers are never reused.
+
+A **small change** has a shorter card, is read once and is built with less ceremony, with the same guarantees. For something bigger, the agent presents a **plan**: several Intents in order, on one card, with one yes for all of them.
 
 A card that existed before criteria is read as an Intent to complete; nothing is written to it until somebody changes it.
 
@@ -17,8 +27,8 @@ A card that existed before criteria is read as an Intent to complete; nothing is
 
 A saved Spec is built in one of two ways:
 
-- **Build it live (With you).** The agent works in the conversation while you are there. It asks before it amends a criterion, fixes something outside the Spec or delivers.
-- **Launch on a rail (On a rail).** The agent builds it alone. A supervisor keeps it going within the Spec's rules: a time and spend limit, what it may do on the machine, never weakening tests to pass, stopping when it needs something only a person has, stopping when it makes no progress, and stopping when Specrails itself keeps failing. You set the rules in the launch dialog; **Also use these rules for the next Specs of this project** saves them as the project's rules.
+- **Build it now (With you).** The agent works in the conversation while you are there. It asks before it amends a criterion, fixes something outside the Spec or delivers.
+- **Leave it to build alone (On a rail).** The agent builds it by itself. A supervisor keeps it going within the Spec's rules: a time and spend limit, what it may do on the machine, never weakening tests to pass, stopping when it needs something only a person has, stopping when it makes no progress, and stopping when Specrails itself keeps failing. An Intent goes with the project's rules, or with the ones you set under **Limits…**; a saved Spec asks for them in the launch dialog. **Also use these rules for the next Specs of this project** saves them as the project's rules.
 
 Either way, delivery waits until every criterion has a proof, the checks pass on the host (run by Specrails Core), and an independent review approves. Then Specrails commits, pushes and opens a draft pull request whose description it writes from the Spec. A repository with no remote gets a commit on the Spec's branch instead.
 
@@ -26,7 +36,7 @@ A stopped Spec can be taken up live, relaunched with more margin, or discarded. 
 
 ## Chains
 
-A **chain** is several saved Specs in order. Launched together, they are built alone one after another: the next starts when the one before is delivered and its checks pass. They share one branch and end in one pull request. Use **Add to a chain…** on a Spec, or let a mission plan one. A chain can be held, reordered, renamed or dissolved (its Specs stay as they are).
+A **chain** is several saved Specs in order. Launched together, they are built alone one after another: the next starts when the one before is delivered and its checks pass. They share one branch and end in one pull request. Use **Add to a chain…** on a Spec, or let a mission plan one: **Build the plan** accepts its Specs and launches the chain. A chain can be held, reordered, renamed or dissolved (its Specs stay as they are).
 
 ## The board
 

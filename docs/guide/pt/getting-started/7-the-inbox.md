@@ -6,11 +6,12 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 
 | Item | O que espera por si |
 | --- | --- |
-| **Spec parado** | Uma Spec construída sozinha parou e diz que regra a parou. Retome-a em direto, relance-a com mais margem ou descarte-a |
+| **Um Intent aguarda a sua palavra**, **Uma pergunta espera por si** | Um Intent, ou um plano inteiro, foi lido e espera pelo seu sim, ou por uma resposta que só você pode dar |
+| **Spec parada** | Uma Spec construída sozinha parou e diz que regra a parou. Retome-a em direto, relance-a com mais margem ou descarte-a |
 | **Pedida alteração de um critério** | O agente pede para acrescentar, alterar ou retirar um critério. Aceite ou rejeite |
-| **Pronto: aguarda a tua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
+| **Pronta: aguarda a sua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
 | **Achados da revisão ainda o bloqueiam** | As revisões esgotaram-se com constatações que bloqueiam. Entregue com as constatações à vista, ou continue a trabalhar |
-| **Cadeia à espera de um Spec parado**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar até agir |
+| **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar até agir |
 | Um limite de gastos atingido | Os rails aguardam até o limite ser reposto ou o aumentar. Veja [os limites de gastos](../insights/1-spend-and-limits.md#daily-budget) |
 | **Falha na sincronização com o Jira** | A mudança de uma Spec não chegou ao respetivo ticket do Jira. Veja [Jira](../integrations/3-jira-integration.md) |
 | **Aguarda a sua resposta** | Uma missão pergunta-lhe algo, ou espera que a ligação volte |

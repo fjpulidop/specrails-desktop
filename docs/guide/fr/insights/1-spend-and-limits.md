@@ -4,7 +4,7 @@ Analytics montre où va votre dépense d'IA et vous permet de la limiter.
 
 ## Lire la page Analytics
 
-La page **Analytics** d'un projet compte chaque appel d'IA de ce projet : la construction des Specs (l'agent, le lecteur neuf et le relecteur), les missions rattachées au projet et les explications de code. Les missions sans projet rattaché ne sont comptées que dans la vue de tous les projets.
+La page **Analytics** d'un projet compte chaque appel d'IA de ce projet : la construction des Specs (l'agent, Auto Check et le relecteur), les missions rattachées au projet et les explications de code. Les missions sans projet rattaché ne sont comptées que dans la vue de tous les projets.
 
 De haut en bas, vous trouvez :
 

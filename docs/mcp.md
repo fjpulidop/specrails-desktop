@@ -21,9 +21,9 @@ at any time in Settings — an explicit off stays off across upgrades.
 
 ## How work flows
 
-A conversation (a mission) defines an **Intent**. The person saves it as a
-**Spec**: acceptance criteria, each checkable or for the person to judge. One
-agent builds the Spec, either **live** in that conversation or **alone on a
+A conversation (a mission) defines an **Intent**. With the person's yes it
+becomes a **Spec**: acceptance criteria, each checkable or for the person to
+judge. One agent builds the Spec, either **live** in that conversation or **alone on a
 rail** with its rules (the machine it may use, keep the bar, a time and spend
 limit, what only a person has, no progress, Specrails failure). The agent
 records a proof per criterion, Specrails runs the verification on the host,
@@ -54,12 +54,16 @@ Code loads the four everyday ones up front (`overview`, `inbox`, `wait`,
 
 **A Spec through `specrails_specs(record)`.** Without `options.op` it reads the
 Spec (criteria, decisions, amendments, proofs, review findings, rules, state).
-With `options.op` it changes it: `edit`, `item`, `accept`, `dismiss`, `check`
-(a fresh reader), `save`, `decide`, `amend`, `answer` (an amendment the agent
-asked for), `rule`, `discard`, `restore`, `close`; builds and delivers it:
-`state`, `start` (`mode` live or alone), `verify`, `deliver`, `review`,
-`take_back`; and reads or changes the project's Specs: `summaries`, `rails`,
-`chains`, `chain`, `launch_chain`, `hold_chain`, `dissolve_chain`. `history`
+With `options.op` it takes the person's yes to an Intent (`agree`, with what
+follows: `live`, `alone` or `save`), takes it back (`undo`) and reads its
+sketch (`sketch`); changes it: `edit`, `item`, `accept`, `dismiss`, `check`
+(have it read), `auto_check`, `ask_agent` (leave something to the agent of its
+mission), `save`, `decide`, `amend`, `answer` (an amendment the agent asked
+for), `rule`, `discard`, `restore`, `close`; builds and delivers it: `state`,
+`start` (`mode` live or alone), `verify`, `deliver`, `review`, `take_back`; and
+reads or changes the project's Specs: `summaries`, `rails`, `chains`, `chain`,
+`agree_chain`, `undo_chain`, `launch_chain`, `hold_chain`, `dissolve_chain`.
+An assistant asks the person before it agrees for them. `history`
 says what changed in it, by whom, and what it said each time; `bring_back`,
 `forget_version` and `clear_history` are always confirmed. Changing a Spec is
 the person's: the agent of a mission can read through `record`, and every

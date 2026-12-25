@@ -6,11 +6,12 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 
 | Elemento | Qué espera de ti |
 | --- | --- |
-| **Spec detenido** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
+| **Un Intent espera tu palabra**, **Una pregunta te espera** | Un Intent, o un plan entero, está leído y espera tu sí, o una respuesta que solo tú puedes dar |
+| **Spec detenida** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
 | **Piden cambiar un criterio** | El agente pide añadir, cambiar o retirar un criterio. Acéptalo o recházalo |
 | **Listo: espera tu palabra** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |
 | **Hallazgos de la revisión aún lo bloquean** | Las revisiones se agotaron con hallazgos que bloquean. Entrega con los hallazgos a la vista, o sigue trabajando |
-| **Cadena a la espera de un Spec detenido**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
+| **Cadena a la espera de una Spec detenida**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
 | Un límite de gasto alcanzado | Los rails esperan hasta que el límite se renueve o lo subas. Consulta [límites de gasto](../insights/1-spend-and-limits.md#daily-budget) |
 | **Falló la sincronización con Jira** | El movimiento de una Spec no pudo llegar a su incidencia de Jira. Consulta [Jira](../integrations/3-jira-integration.md) |
 | **Espera tu respuesta** | Una misión te pregunta algo, o espera a que vuelva su conexión |

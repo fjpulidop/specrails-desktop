@@ -4,7 +4,7 @@ Una catena è un insieme di Spec salvate, in ordine, lanciate insieme. Vengono c
 
 ## Creare una catena
 
-- **Da un piano.** In una missione, l’agente può presentare più Intent in ordine. Una volta salvati tutti, il piano è pronto da lanciare come catena.
+- **Da un piano.** In una missione, l’agente può presentare più Intent in ordine. **Costruisci il piano** li accetta tutti e lancia la catena; **Salva e basta** la lascia pronta da lanciare.
 - **A mano.** Su una Spec salvata, scegli **Aggiungi a una catena…**, poi scegli una **Catena** o una **Nuova catena** con il suo nome.
 
 Le catene compaiono sopra i [rail](1-live-or-alone.md#rails-list), ognuna come scheda: le sue Spec in ordine, quante sono finite e a che punto è (**Pronta al lancio**, **Al lavoro**, **In attesa dei suoi controlli**, **Una Spec si è fermata**, **In pausa** o **Finita**). Ogni Spec mostra il suo posto, per esempio **2/3**, e quella in attesa dice **Aspetta #12**. Una Spec su un rail mostra nella sua riga ciò che mostra l’elenco dei rail (a che punto è il suo rail, l’ultima riga del supervisore, tempo e spesa), e non viene elencata di nuovo sotto.

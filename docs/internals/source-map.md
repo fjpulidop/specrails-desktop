@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1648 source/build files. Nearby tests are linked where names
+Includes 1676 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -183,6 +183,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
 - [history-world.ts](../../client/src/demo-mode/world/history-world.ts)
 - [inbox-world.ts](../../client/src/demo-mode/world/inbox-world.ts)
+- [intent-world.ts](../../client/src/demo-mode/world/intent-world.ts)
 - [jira-world.ts](../../client/src/demo-mode/world/jira-world.ts)
 - [live.ts](../../client/src/demo-mode/world/live.ts)
 - [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
@@ -514,7 +515,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [AgentActivityChip.tsx](../../client/src/features/missions/components/AgentActivityChip.tsx)
 - [AgentActivityLogModal.tsx](../../client/src/features/missions/components/AgentActivityLogModal.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentActivityLogModal.test.tsx)
-- [AgentAutomaticTurn.tsx](../../client/src/features/missions/components/AgentAutomaticTurn.tsx)
+- [AgentAutomaticTurn.tsx](../../client/src/features/missions/components/AgentAutomaticTurn.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentAutomaticTurn.test.tsx)
 - [AgentBrowserCapture.tsx](../../client/src/features/missions/components/AgentBrowserCapture.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentBrowserCapture.test.tsx)
 - [AgentBrowserCaptureHost.tsx](../../client/src/features/missions/components/AgentBrowserCaptureHost.tsx)
 - [AgentBubble.tsx](../../client/src/features/missions/components/AgentBubble.tsx)
@@ -885,6 +886,27 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [TicketPostitCard.tsx](../../client/src/features/specs/components/TicketPostitCard.tsx) · [test](../../client/src/features/specs/components/__tests__/TicketPostitCard.test.tsx)
 - [TicketStatusIndicator.tsx](../../client/src/features/specs/components/TicketStatusIndicator.tsx) · [test](../../client/src/features/specs/components/__tests__/TicketStatusIndicator.test.tsx)
 
+## client/src/features/specs/components/intent-card
+
+- [CardCriteria.tsx](../../client/src/features/specs/components/intent-card/CardCriteria.tsx)
+- [CardDecisions.tsx](../../client/src/features/specs/components/intent-card/CardDecisions.tsx)
+- [CardFolds.tsx](../../client/src/features/specs/components/intent-card/CardFolds.tsx)
+- [CardGesture.tsx](../../client/src/features/specs/components/intent-card/CardGesture.tsx)
+- [CardQuestions.tsx](../../client/src/features/specs/components/intent-card/CardQuestions.tsx)
+- [CardSeeing.tsx](../../client/src/features/specs/components/intent-card/CardSeeing.tsx)
+- [CardSketch.tsx](../../client/src/features/specs/components/intent-card/CardSketch.tsx)
+- [CardState.tsx](../../client/src/features/specs/components/intent-card/CardState.tsx)
+- [EditableText.tsx](../../client/src/features/specs/components/intent-card/EditableText.tsx)
+- [IntentCard.tsx](../../client/src/features/specs/components/intent-card/IntentCard.tsx) · [test](../../client/src/features/specs/components/intent-card/__tests__/IntentCard.test.tsx)
+- [KeptAgreements.tsx](../../client/src/features/specs/components/intent-card/KeptAgreements.tsx)
+- [Unplaced.tsx](../../client/src/features/specs/components/intent-card/Unplaced.tsx)
+- [card-parts.tsx](../../client/src/features/specs/components/intent-card/card-parts.tsx)
+- [missing.ts](../../client/src/features/specs/components/intent-card/missing.ts)
+- [use-fresh-parts.ts](../../client/src/features/specs/components/intent-card/use-fresh-parts.ts)
+- [use-go-to.ts](../../client/src/features/specs/components/intent-card/use-go-to.ts)
+- [use-intent-acts.ts](../../client/src/features/specs/components/intent-card/use-intent-acts.ts)
+- [use-question-places.ts](../../client/src/features/specs/components/intent-card/use-question-places.ts)
+
 ## client/src/features/specs/components/spec-chain
 
 - [AddToChainDialog.tsx](../../client/src/features/specs/components/spec-chain/AddToChainDialog.tsx)
@@ -892,7 +914,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ChainChip.tsx](../../client/src/features/specs/components/spec-chain/ChainChip.tsx)
 - [ChainLaunchDialog.tsx](../../client/src/features/specs/components/spec-chain/ChainLaunchDialog.tsx)
 - [ChainOrders.tsx](../../client/src/features/specs/components/spec-chain/ChainOrders.tsx)
+- [PlanAutoCheck.tsx](../../client/src/features/specs/components/spec-chain/PlanAutoCheck.tsx)
+- [PlanCard.tsx](../../client/src/features/specs/components/spec-chain/PlanCard.tsx)
 - [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/PlanPanel.test.tsx)
+- [PlanStep.tsx](../../client/src/features/specs/components/spec-chain/PlanStep.tsx)
+- [chain-changes.tsx](../../client/src/features/specs/components/spec-chain/chain-changes.tsx)
 
 ## client/src/features/specs/components/spec-merge
 
@@ -900,9 +926,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/specs/components/spec-panel
 
+- [Agreed.tsx](../../client/src/features/specs/components/spec-panel/Agreed.tsx)
 - [AutoCheckReport.tsx](../../client/src/features/specs/components/spec-panel/AutoCheckReport.tsx)
 - [CommandsElsewhere.tsx](../../client/src/features/specs/components/spec-panel/CommandsElsewhere.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/CommandsElsewhere.test.tsx)
-- [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
 - [SpecHistory.tsx](../../client/src/features/specs/components/spec-panel/SpecHistory.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecHistory.test.tsx)
@@ -928,20 +954,25 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/specs/hooks
 
+- [useAgreement.ts](../../client/src/features/specs/hooks/useAgreement.ts)
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
 - [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
 - [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
+- [useStandingsOf.ts](../../client/src/features/specs/hooks/useStandingsOf.ts)
 - [useTickets.ts](../../client/src/features/specs/hooks/useTickets.ts) · [test](../../client/src/features/specs/hooks/__tests__/useTickets.test.ts)
 - [useWorkedMs.ts](../../client/src/features/specs/hooks/useWorkedMs.ts)
 
 ## client/src/features/specs/lib
 
+- [agreement-store.ts](../../client/src/features/specs/lib/agreement-store.ts) · [test](../../client/src/features/specs/lib/__tests__/agreement-store.test.ts)
 - [board-selection.ts](../../client/src/features/specs/lib/board-selection.ts) · [test](../../client/src/features/specs/lib/__tests__/board-selection.test.ts)
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
+- [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
+- [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)
 - [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
 - [spec-history.ts](../../client/src/features/specs/lib/spec-history.ts)

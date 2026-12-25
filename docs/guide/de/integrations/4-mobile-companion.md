@@ -44,8 +44,8 @@ Unter jeder Antwort des Agenten stehen **Kopieren** und **Ab hier abzweigen**. E
 
 Der Spec-Bildschirm öffnet sich über die Pille im Chat, vom Board oder von den Rails aus. Er kann, was das Spec-Panel in Desktop kann:
 
-- **Solange sie ein Intent ist**: ihn korrigieren, seine Kriterien annehmen, seine Fragen beantworten oder dem Agenten überlassen, ihn mit einem neuen Leser prüfen und als Spec speichern. Text, der einen Pfad deines Computers enthält, lässt sich auf dem Smartphone nicht bearbeiten: Ändere ihn in Desktop.
-- **Gespeichert**: sie live bauen oder mit ihrem Limit auf einem Rail starten.
+- **Solange sie ein Intent ist**: ihn lesen, beantworten, was bei dir liegt, ändern, was du willst, und einmal Ja sagen: **Jetzt bauen**, **Allein bauen lassen** oder **Nur speichern**. Text, der einen Pfad deines Computers enthält, lässt sich auf dem Smartphone nicht bearbeiten: Ändere ihn in Desktop.
+- **Gespeichert**: sie jetzt bauen oder mit ihrem Limit allein bauen lassen.
 - **Wird gebaut**: jedes Kriterium mit seinem Nachweis, was vor der Lieferung noch fehlt, die letzte Verifizierung, das Review, Entscheidungen, Regeln und was die Aufsicht getan hat. Alles, was auf dich wartet, ist eine Karte mit ihrer Entscheidung.
 - **Geliefert**: ob GitHub ihren Pull Request jetzt hineinlässt, unten am Bildschirm fixiert, während die Spec darüber scrollt, mit **Mergen**; wenn ihr Agent es in Ordnung bringen kann, **Konflikte lösen**, **Prüfungen beheben** oder **Aktualisieren**. Siehe [Mergen](../building/3-verification-review-and-delivery.md#merging).
 

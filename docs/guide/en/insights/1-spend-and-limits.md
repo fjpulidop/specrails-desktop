@@ -4,7 +4,7 @@ Analytics shows where your AI spend goes and lets you set limits on it.
 
 ## Read the Analytics page
 
-A project's **Analytics** page counts every AI call in that project: building Specs (the agent, the fresh reader and the reviewer), the missions pinned to the project, and code explanations. Missions with no project pinned are counted only in the all-projects view.
+A project's **Analytics** page counts every AI call in that project: building Specs (the agent, Auto Check and the reviewer), the missions pinned to the project, and code explanations. Missions with no project pinned are counted only in the all-projects view.
 
 From top to bottom you find:
 

@@ -17,7 +17,7 @@ Live gelten dieselben Regeln, nur dass es live kein Limit für Zeit oder Ausgabe
 
 ## Sie für eine Spec ändern
 
-Jede Regel lässt sich für eine Spec ändern: im Dialog **Auf einem Rail starten**, mit **Mit mehr Spielraum erneut starten…** oder mit **Regeln ändern**. Einige Beispiele:
+Jede Regel lässt sich für eine Spec ändern: bevor sie auf ein Rail geht (**Limits…** beim Intent, **Allein bauen lassen…** bei einer gespeicherten Spec), mit **Mit mehr Spielraum erneut starten…** oder mit **Regeln ändern**. Einige Beispiele:
 
 - **Limit**: mehr, weniger oder keines.
 - **Der Rechner**: **Nur für diese Spec erlaubt**, eine Zeile pro Installation oder Zugriff, die sie braucht. Erlaube lieber etwas Bestimmtes, als die ganze Regel zu lockern: Es ist dein Computer, und niemand schaut zu.
