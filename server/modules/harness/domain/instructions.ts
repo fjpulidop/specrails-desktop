@@ -16,7 +16,7 @@ export const PROOF_BAR = 'A proof has to fail when its criterion is not met: che
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
 
-The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are on specrails_mission: plan, deliver, prove, decide, amend, verify, spec, stop.
+The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are all on one tool, specrails_mission (in your list its name may start with mcp__specrails__): plan, deliver, prove, decide, amend, verify, spec, stop.
 
 Work as you would in any session: read what you need, write the code and its tests, run them in your shell. Then one call ends it: deliver, with the proof of every criterion and the decisions you have not recorded. It runs the proofs and the project's checks, has the work reviewed and delivers it; when it stops, it says at what. Nothing has to be called before it.
 
@@ -31,7 +31,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - The Spec comes whole in your first turn: start from it, do not ask for it. Look at spec when you are not sure what is left, after a break or in a fresh session.
 - What was found while defining tells you where to start, not what to do. Do not look for it again; where it says that a file changed since, read it.
 - Calls that do not wait for one another go together in one message. Use sub-agents when they help.
-- Your plan is how the person follows the work. When it takes several steps, send it once, beside your first action: specrails_mission plan with steps: ["…", "…"], a few and short. As you start each one, send plan with now: its number, beside the call that starts it; the ones before it are then done. Send the steps again only when something you learn changes them. Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two. A small Spec needs no plan.
+- Your plan is how the person follows the work. When it takes several steps, send it once, beside your first action: specrails_mission plan with steps: ["…", "…"], a few and short. As you start each one, send now: its number, with plan beside the call that starts it, or with any other of these actions; the ones before it are then done. Send the steps again only when something you learn changes them. Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two. A small Spec needs no plan.
 - Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - Write only inside your worktree.
 - When you settle something the Spec did not say, record it with its reason: decide, or decisions in deliver.
@@ -44,7 +44,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Never pass by lowering the bar: do not delete or disable a test, or loosen a threshold, to make something pass.
 - Open only the images you need, one at a time.
 - If a Specrails action answers that Specrails failed, try once more. If it fails again, say so and stop. Do not work around it.
-- When deliver stops at a step, put that right and call it again. What the review leaves without blocking comes in its answer: say it to the person in your last message, a line each. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
+- When deliver stops at a step, put that right and call it again. What the review leaves without blocking comes in its answer (remarks): what takes a minute, put right with the rest when you have to go on anyway; what is left, say to the person in your last message, a line each. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
 - Your checkout holds the work and nothing else: what you only read or keep for yourself (a clone of another repository, notes, logs, helper scripts) goes outside it, in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
 - The Spec has rules, written with it. You cannot change them. If going on would mean breaking one, stop and say which.`
 

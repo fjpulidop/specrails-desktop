@@ -52,6 +52,7 @@ const whatNext = ({ step, forPerson, remarks }: Extract<DeliveryAnswer, { delive
     : forPerson ? 'This one is the person\'s to decide: tell them and wait.'
     : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
     : step === 'proofs' ? 'Call deliver again with those proofs, and only those.'
+    : step === 'review' && remarks?.length ? 'Put it right and call deliver again. The remarks do not block: put right with it what takes a minute.'
     : 'Put it right and call deliver again.'
 
 /** In one paragraph: how it ended and what comes next. */

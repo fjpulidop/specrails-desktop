@@ -16,7 +16,7 @@ describe('what the agent building a Spec is told', () => {
 
   it('shows its plan where the person follows it, without writing it more than once', () => {
     expect(BUILD_INSTRUCTIONS).toContain('send it once, beside your first action: specrails_mission plan with steps')
-    expect(BUILD_INSTRUCTIONS).toContain('send plan with now')
+    expect(BUILD_INSTRUCTIONS).toContain('send now: its number')
     // The agent's own task list is shown as well: either is the plan.
     expect(BUILD_INSTRUCTIONS).toContain('Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two.')
     // Agents follow the message that starts them: live or alone it asks for the plan, and says that the Spec is there already.

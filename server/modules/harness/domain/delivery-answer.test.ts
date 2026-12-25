@@ -19,6 +19,8 @@ describe('what the agent is told of a delivery', () => {
     const next = (step: string, forPerson = false): string => deliverySummary({ delivered: false, step, reason: 'Why it stopped.', ...(forPerson ? { forPerson } : {}) })
     expect(next('proofs')).toMatch(/^Not delivered\. Stopped at proofs: Why it stopped\. Call deliver again with those proofs, and only those\.$/)
     expect(next('verification')).toContain('Put it right and call deliver again.')
+    expect(next('review')).toMatch(/Put it right and call deliver again\.$/)
+    expect(deliverySummary({ delivered: false, step: 'review', reason: 'One blocks.', findings: [{ id: 'R1', text: 'x' }], remarks: [{ id: 'R2', text: 'A typo' }] })).toContain('put right with it what takes a minute')
     expect(next('confirmation', true)).toContain('ask whether to deliver')
     expect(next('confirmation', true)).toContain('words: what they wrote, copied')
     expect(next('review', true)).toContain('A yes written here does not deliver it')

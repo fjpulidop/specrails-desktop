@@ -17,7 +17,7 @@ export function missionTools(): McpToolSpec[] {
       description: 'First-party mission only. plan(steps) once, then plan(now): your plan and where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
       fields: {
         steps: 'plan: its steps, once',
-        now: 'plan: the step you are at',
+        now: 'the step of your plan you are at: with plan, or beside any other action',
         description: 'subagent_start: task name shown to the user',
         instructions: 'subagent_start: the self-contained task',
         agentType: 'subagent_start: kind of work',
@@ -45,7 +45,7 @@ export function missionTools(): McpToolSpec[] {
         content: z.string().min(1).max(400),
         status: z.enum(['pending', 'in_progress', 'completed', 'blocked']).optional(),
       })])).max(40).optional().describe('plan: every step, in order'),
-      now: z.number().int().min(1).max(41).optional().describe('plan: the step you are at; the ones before it are done, and one past the last says that all are'),
+      now: z.number().int().min(1).max(41).optional().describe('the step of your plan you are at, with plan or beside any other action; the ones before it are done, and one past the last says that all are'),
       description: z.string().min(1).max(200).optional().describe('subagent_start: a short name for the task, shown to the user'),
       instructions: z.string().min(1).max(64 * 1024).optional().describe('subagent_start: the complete, self-contained task for the sub-agent'),
       agentType: z.string().min(1).max(100).optional().describe('subagent_start: optional label for the kind of work (e.g. "review")'),
@@ -57,6 +57,7 @@ export function missionTools(): McpToolSpec[] {
       ...SPEC_FIELDS,
     },
     handler: (ctx, args) => {
+      if (args.action !== 'plan' && typeof args.now === 'number') movePlan(ctx, args.now)
       // Delegation actions are async; the acknowledge actions stay synchronous (callers rely on sync throws).
       if (typeof args.action === 'string' && args.action.startsWith('subagent_')) return delegationAction(ctx, args)
       if ((SPEC_ACTIONS as readonly string[]).includes(String(args.action))) return specAction(ctx, args)
@@ -114,6 +115,13 @@ function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown
   // A session renewal pending at this step boundary: the agent writes its handoff and ends the turn instead.
   const renewal = getAgentChatManager()?.sessionRenewal?.()?.pendingNote(ctx.originConversationId) ?? null
   return { data: { ok: true, step: at || null, of, ...(renewal ? { renewalPending: true as const } : {}) }, summary: `Shown${at ? `: step ${at} of ${of}` : ''}.${renewal ? ` ${renewal}` : ''}` }
+}
+
+/** Where the agent is in its plan, said beside another action: that one is what counts, so a step there is not is passed over. */
+function movePlan(ctx: McpToolContext, now: number): void {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId) return
+  const plan = planOfAction({ now }, ownMissionPlan(ctx.originConversationId))
+  if (plan) publishMissionPlan(ctx.originConversationId, plan, 'agent')
 }
 
 // ── What a sub-agent answer says at a glance ────────────────────────────────

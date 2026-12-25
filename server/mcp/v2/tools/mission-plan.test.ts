@@ -58,6 +58,19 @@ describe('specrails_mission plan (in-app agents)', () => {
     await expect(spec.handler(ctx(), { action: 'plan', now: 1 })).rejects.toThrow(/needs its steps first/)
   })
 
+  it('takes where the agent is beside any other action, and that action is what counts', async () => {
+    const beside = async (now: number) => { published.length = 0; return spec.handler(ctx({ acknowledgeAgentInputsRead: () => ({ read: true }) } as never), { action: 'acknowledge_inputs', inputIds: ['q1'], now }) as unknown }
+    open.plan = { title: null, steps: [{ content: 'Read', status: 'in_progress' }, { content: 'Fix', status: 'pending' }] }
+    expect(await beside(2)).toEqual({ read: true })
+    expect(published).toMatchObject([{ conversationId: 'conv-1', plan: { steps: [{ status: 'completed' }, { status: 'in_progress' }] } }])
+    // A step there is not, or a mission with no plan: nothing is shown and nothing fails.
+    expect(await beside(9)).toEqual({ read: true })
+    expect(published).toEqual([])
+    open.plan = null
+    expect(await beside(1)).toEqual({ read: true })
+    expect(published).toEqual([])
+  })
+
   it('while a session renewal is pending, the plan reply tells the agent to write its handoff and end the turn', async () => {
     open.plan = null
     renewal.note = 'Specrails continues this Intent in a fresh session at this step boundary (context 72%): update .specrails/intent-handoff.md now (plan state, decisions, files touched, open questions, next step) and end your turn; do not start the next step.'

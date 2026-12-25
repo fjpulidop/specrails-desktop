@@ -62,7 +62,7 @@ export interface SharedDelivery {
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome =
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
-  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** Everything passes: what the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true }
+  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true }
 
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
 
@@ -136,18 +136,21 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     // The review, on exactly the content that was just verified.
     const last = record.reviews[record.reviews.length - 1]
     const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
+    /** Something blocks. What the review left beside it goes too: whoever puts the first right has the second at hand. */
+    const blocked = (reason: string, forPerson = false): DeliverOutcome => refused('review', reason, { findings: blocking(), remarks: remarksOf(loadSpec(env, id).record), ...(forPerson ? { forPerson: true as const } : {}) })
+    const USED_UP = 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.'
     /** The person lets out what blocks now. */
     const isLetOut = (): boolean => options.acceptFindings ? blocking().every(({ id: finding }) => options.acceptFindings!.includes(finding)) : options.acceptOpenFindings === true
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
     if (last && last.candidateHash === verification.candidateHash && !moved) {
-      if (blocking().length && !isLetOut()) return refused('review', 'The review of this same content left findings that block. Nothing changed since.', { findings: blocking() })
+      if (blocking().length && !isLetOut()) return blocked('The review of this same content left findings that block. Nothing changed since.')
       withOpenFindings = blocking().length > 0
     } else if (nextReview(record) === 'exhausted' && !moved) {
       // One full review and two checks were made. What is still open is not argued further.
       if (blocking().length) {
-        if (isPersons && !isLetOut()) return refused('review', 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.', { findings: blocking(), forPerson: true })
+        if (isPersons && !isLetOut()) return blocked(USED_UP, true)
         withOpenFindings = true
       } else unreviewedChanges = true
     } else {
@@ -155,7 +158,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
       const reviewed = await beside?.settle(verification) ?? await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
       if (!reviewed.round.approved) {
         const left = nextReview(reviewed.change.record)
-        if (left !== 'exhausted' || (isPersons && !isLetOut())) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })
+        if (left !== 'exhausted' || (isPersons && !isLetOut())) return left === 'exhausted' ? blocked(USED_UP, true) : blocked('The reviewer left findings that block.')
         withOpenFindings = true
       }
     }

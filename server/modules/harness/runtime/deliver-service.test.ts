@@ -359,6 +359,14 @@ describe('delivering a Spec', () => {
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
   })
 
+  it('hands over what the review left without blocking beside what blocks: it is put right in the same go', async () => {
+    const id = building(), typo = { blocking: false, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
+    reviews = [{ findings: [blocking, typo] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }], remarks: [{ id: 'R2', text: 'A typo.' }] })
+    // Asked again with nothing changed: the same two.
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
+  })
+
   it('hands over what the review left without blocking: with the question, and with the delivery', async () => {
     const id = building('live'), typo = { blocking: false, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
     reviews = [{ findings: [typo] }]
