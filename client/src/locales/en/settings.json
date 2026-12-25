@@ -661,7 +661,7 @@
       "empty": "Write the instructions, or choose Use app-wide.",
       "count": "{{count}} / {{max}} characters"
     },
-    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the Spec gate.",
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions or confirmations, and code still changes only through a Spec.",
     "storage": "Stored outside the repositories, in",
     "updated": "updated {{when}}",
     "save": "Save",

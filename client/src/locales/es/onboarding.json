@@ -107,13 +107,13 @@
       "implementPhase": "Construyendo el cambio",
       "implementDone": "Cambio escrito · 4 archivos modificados",
       "testPhase": "Demostrando cada criterio de aceptación",
-      "testDone": "3 de 3 criterios demostrados · {{tests}} pruebas pasan",
+      "testDone": "3 de 3 criterios demostrados · {{tests}} tests pasan",
       "reviewPhase": "Revisión independiente del cambio",
       "shipped": "Entregada · el cambio espera en su propia rama"
     },
     "delivery": {
       "title": "La entrega (grabada)",
-      "summary": "{{tests}} pruebas pasan · todos los criterios de aceptación demostrados. El cambio está listo para tu decisión.",
+      "summary": "{{tests}} tests pasan · todos los criterios de aceptación demostrados. El cambio está listo para tu decisión.",
       "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se fusiona sin ti."
     },
     "replay": "Repetir",

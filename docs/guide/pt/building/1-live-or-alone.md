@@ -10,7 +10,7 @@ Escolha **Construir agora**, no Intent ou numa Spec guardada. Fica na conversa (
 - corrigir algo fora da Spec,
 - abrir o pull request: quando tudo passa, **Tudo passa. Entregar?** espera pelo seu **Entregar**.
 
-Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho entra na Spec com as suas palavras, e é comprovado como o resto. Por omissão não há limite de tempo nem de gastos: você está a acompanhar.
+Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho entra na Spec com as suas palavras, e é comprovado como o resto. Por omissão não há limite de tempo nem de gasto: você está a acompanhar.
 
 ## Sozinha, num rail
 
