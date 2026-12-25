@@ -178,19 +178,19 @@ describe('what was asked between the computers', () => {
   it('says who, what, when and how it ended, in both directions, and takes back what waits', async () => {
     const { orders } = section(askableView({ orders: { ready: true, from: [], sent: [orderView(), orderView({ id: 'o2', direction: 'in', kind: 'mission.send', item: 'mission/m1', state: 'refused', code: 'not_accepted' })] } }))
     const [out, come] = await screen.findAllByTestId('orders-history-row')
-    expect(out).toHaveTextContent('Stop Spec #7 «Export»')
+    expect(out).toHaveTextContent('Stop Spec #7 “Export”')
     expect(out).toHaveTextContent('To Office · Shop · ')
     expect(come).toHaveTextContent('From Office')
     expect(come).toHaveTextContent('That is turned on there')
     expect(within(come!).queryByRole('button')).toBeNull()
-    fireEvent.click(within(out!).getByRole('button', { name: 'Cancel: Stop Spec #7 «Export»' }))
+    fireEvent.click(within(out!).getByRole('button', { name: 'Cancel: Stop Spec #7 “Export”' }))
     await waitFor(() => expect(screen.getAllByTestId('orders-history-row')[0]).toHaveTextContent('Cancelled'))
     expect(orders.cancelled).toEqual(['o1'])
   })
   it('says each Spec that would come with the one that was asked for', async () => {
     const chain = { id: 'K1', name: 'Shop' }, comes = [{ spec: 7, title: 'Export', chain }, { spec: 8, title: 'Import', chain }]
     section(askableView({ orders: { ready: true, from: [], sent: [orderView({ kind: 'spec.start', state: 'refused', code: 'more_comes', comes })] } }))
-    expect(await screen.findByTestId('orders-history-row')).toHaveTextContent('It comes with its whole chain (Chain K1 «Shop»): Spec #7 «Export», Spec #8 «Import». Launch the chain instead.')
+    expect(await screen.findByTestId('orders-history-row')).toHaveTextContent('It comes with its whole chain (Chain K1 “Shop”): Spec #7 “Export”, Spec #8 “Import”. Launch the chain instead.')
   })
   it('is empty at first, and older ones come by pages without repeating any', async () => {
     const { orders } = section(askableView())
@@ -206,10 +206,10 @@ describe('what was asked between the computers', () => {
   })
   it('what another computer had done here is told among what changed, with who asked', () => {
     section(askableView({ recent: [{ code: 'order', at: new Date().toISOString(), projectId: 'p1', computer: 'Office', kind: 'spec.stop', about: 'spec/7', title: 'Export' }] }))
-    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Office: Stop Spec #7 «Export».')
+    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Office: Stop Spec #7 “Export”.')
   })
   it('names a phone as it is called, which already says what it is', () => {
     section(askableView({ recent: [{ code: 'order', at: new Date().toISOString(), projectId: 'p1', phone: true, computer: 'Android phone', kind: 'spec.stop', about: 'spec/7', title: 'Export' }] }))
-    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Android phone: Stop Spec #7 «Export».')
+    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Android phone: Stop Spec #7 “Export”.')
   })
 })

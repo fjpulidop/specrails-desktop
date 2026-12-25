@@ -11,11 +11,11 @@ import { askableView, OFFICE, orderView } from './cloud-fixtures'
 const t = i18n.getFixedT('en', 'cloudProfiles') as TFunction<'cloudProfiles'>
 /** Every kind of `ORDER_KINDS` and every word of `ORDER_REFUSALS`, in the server's `domain/orders.ts`. */
 const KINDS: Record<OrderKind, [item: string, words: string]> = {
-  check: ['chain/K1', 'See what is missing to build Chain K1 «Export»'],
-  'spec.start': ['spec/7', 'Build Spec #7 «Export»'], 'spec.stop': ['spec/7', 'Stop Spec #7 «Export»'], 'spec.answer': ['spec/7', 'Answer a proposed change to Spec #7 «Export»'],
-  'spec.deliver': ['spec/7', 'Deliver Spec #7 «Export»'], 'spec.discard': ['spec/7', 'Discard Spec #7 «Export»'],
-  'chain.launch': ['chain/K1', 'Launch the chain K1 «Export»'], 'chain.hold': ['chain/K1', 'Hold the chain K1 «Export»'],
-  'mission.send': ['mission/m1', 'Write in the mission «Export»'], 'mission.card': ['mission/m1', 'Answer a question in the mission «Export»'], 'mission.stop': ['mission/m1', 'Interrupt the agent of the mission «Export»'],
+  check: ['chain/K1', 'See what is missing to build Chain K1 “Export”'],
+  'spec.start': ['spec/7', 'Build Spec #7 “Export”'], 'spec.stop': ['spec/7', 'Stop Spec #7 “Export”'], 'spec.answer': ['spec/7', 'Answer a proposed change to Spec #7 “Export”'],
+  'spec.deliver': ['spec/7', 'Deliver Spec #7 “Export”'], 'spec.discard': ['spec/7', 'Discard Spec #7 “Export”'],
+  'chain.launch': ['chain/K1', 'Launch the chain K1 “Export”'], 'chain.hold': ['chain/K1', 'Hold the chain K1 “Export”'],
+  'mission.send': ['mission/m1', 'Write in the mission “Export”'], 'mission.card': ['mission/m1', 'Answer a question in the mission “Export”'], 'mission.stop': ['mission/m1', 'Interrupt the agent of the mission “Export”'],
 }
 const REFUSALS = ['not_opened', 'bad_order', 'clock', 'expired', 'out_of_order', 'not_accepted', 'too_many', 'project_closed', 'not_there', 'elsewhere', 'interrupted', 'changed', 'not_to_start', 'more_comes', 'commands', 'agent', 'repository', 'fetch', 'base_branch', 'limit', 'findings', 'only_there', 'built_alone']
 afterEach(() => setLanguage('en'))
@@ -42,7 +42,7 @@ describe('what is asked of another computer, in the person’s words', () => {
     expect(orderWhyWords(t, { state: 'waiting' })).toBe('')
     expect(orderWhyWords(t, { state: 'refused', code: 'commands', detail: 'npm run migrate' })).toBe('It would run commands that nobody has accepted on the computer that received it. Accept them there. (npm run migrate)')
     const chain = { id: 'K1', name: 'Shop' }
-    expect(orderWhyWords(t, { state: 'refused', code: 'more_comes', comes: [{ spec: 7, title: 'Export', chain }, { spec: 8, title: '', chain }] })).toBe('It comes with its whole chain (Chain K1 «Shop»): Spec #7 «Export», Spec #8. Launch the chain instead.')
+    expect(orderWhyWords(t, { state: 'refused', code: 'more_comes', comes: [{ spec: 7, title: 'Export', chain }, { spec: 8, title: '', chain }] })).toBe('It comes with its whole chain (Chain K1 “Shop”): Spec #7 “Export”, Spec #8. Launch the chain instead.')
     // Whoever refused it did not say which.
     expect(orderWhyWords(t, { state: 'refused', code: 'more_comes' })).toBe('It comes with its whole chain. Launch the chain instead.')
     expect(orderWhyWords(t, { state: 'refused', code: 'word-of-a-newer-version', detail: 'It says why.' })).toBe('It was refused there. (It says why.)')
