@@ -37,5 +37,6 @@ describe('what the agent is told of a delivery', () => {
     expect(lines[0]).toMatch(/^The delivery you asked for has ended\. Not delivered\. Stopped at review/)
     expect(lines.slice(1)).toEqual(['- C1 did not pass.', '- R1: It fails with no clients [src/export.ts:12]', '- R2: A shorter name'])
     expect(deliveryEnded({ delivered: true, remarks: [{ id: 'R2', text: 'A shorter name', file: 'a.ts' }] })).toContain('- R2: A shorter name [a.ts]')
+    expect(deliveryEnded({ delivered: false, step: 'review', reason: 'One finding blocks.', findings: [{ id: 'R1', text: 'It fails with no clients' }], stillOpen: 'With one client it still fails.' })).toMatch(/- R1: It fails with no clients\n- What is still open, in the reviewer's words: With one client it still fails\.$/)
   })
 })

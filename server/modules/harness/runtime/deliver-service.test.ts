@@ -21,7 +21,7 @@ import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/
 import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv, content: string, failing: boolean
-let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'>>
+let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'> & { summary?: string }>
 const NOW = '2026-12-18T10:00:00.000Z'
 const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
 const isOurs = async (): Promise<boolean> => true
@@ -59,7 +59,7 @@ beforeEach(() => {
   reviewMock.mockImplementation(async (reviewEnv: BuildEnv, id: number) => {
     const script = reviews.shift() ?? { findings: [] }
     const { record } = loadSpec(reviewEnv, id)
-    const change = changeSpec(PERSON, reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
+    const change = changeSpec(PERSON, reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: script.summary ?? 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
     return { change, round: change.value!, dropped: 0 }
   })
 })
@@ -405,6 +405,15 @@ describe('delivering a Spec', () => {
     content = 'h2'
     reviews = [{ findings: [], closed: ['R1'] }]
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
+  })
+
+  it('says why what it was already asked for is still open once it was put right, in the reviewer\'s words', async () => {
+    const id = building()
+    reviews = [{ findings: [blocking] }, { findings: [], summary: 'The test clicks the button now, and never looks at the file.' }]
+    // The first time the finding says it all.
+    expect(await deliver(PERSON, env, id, deps())).not.toHaveProperty('stillOpen')
+    content = 'h2'
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }], stillOpen: 'The test clicks the button now, and never looks at the file.' })
   })
 
   it('hands over what the review left without blocking beside what blocks: it is put right in the same go', async () => {

@@ -63,6 +63,7 @@ describe('the reviewer', () => {
     expect(reviewSystemPrompt('check')).toContain('You may open a new finding only about a file that changed since the last review')
     // It converges: what was asked for is settled when it is done, and nothing more is asked in its place.
     expect(reviewSystemPrompt('check')).toContain('it is when what it says is wrong no longer is, even if you would now ask for more')
+    expect(reviewSystemPrompt('check')).toContain('the summary says what it still lacks')
     expect(reviewSystemPrompt('full')).toContain('This is the full review.')
     expect(reviewSystemPrompt('full')).toContain('an amendment is never a blocking finding')
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain('in the language the specification is written in')
@@ -71,8 +72,13 @@ describe('the reviewer', () => {
   it('is told which proof does not do: one that leaves out what its criterion names, not a case that it does not name', () => {
     for (const kind of ['full', 'check'] as const) {
       expect(reviewSystemPrompt(kind)).toContain('something the criterion names could be missing, or do nothing, and it would still pass, however right the code reads today: that blocks')
-      expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart, a stand-in in the tests more forgiving than the real thing) does not: say in a note which one')
+      expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart) does not: say in a note which one')
+      // Any test can be got past by adding something to the work on purpose, and asking for that has no end.
+      expect(reviewSystemPrompt(kind)).toContain('never something that would have to be added to it to get past the tests')
+      // Nor a value nobody would write: the work was changed to take a code with letters that no shop uses.
+      expect(reviewSystemPrompt(kind)).toMatch(/A case you had to construct \(.*a value nobody would write.*does not block, whether it is about a criterion or about anything else/)
     }
+    expect(reviewSystemPrompt('check')).toContain('So does what a test already let through then: if you see it only now, it is a note.')
   })
 
   it('has its answer read as findings, and an amendment never blocks', () => {

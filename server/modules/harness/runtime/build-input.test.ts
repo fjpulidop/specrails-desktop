@@ -35,5 +35,6 @@ describe('what they give back', () => {
     const stopped = deliveryAnswer({ delivered: false, step: 'proofs', reason: 'C1 has no proof.', refs: ['C1'], refusals: [{ criterionId: 'C1', error: new SpecRecordError('proof-failed', 'C1 did not pass.') }], forPerson: true } as unknown as DeliverOutcome)
     expect(stopped).toEqual({ delivered: false, step: 'proofs', reason: 'C1 has no proof.', refs: ['C1'], refused: [{ criterionId: 'C1', error: 'proof-failed', detail: 'C1 did not pass.' }], forPerson: true })
     expect(deliveryAnswer({ delivered: false, step: 'review', reason: 'r', refusals: [] } as unknown as DeliverOutcome)).toEqual({ delivered: false, step: 'review', reason: 'r' })
+    expect(deliveryAnswer({ delivered: false, step: 'review', reason: 'r', stillOpen: 'It still fails with one client.' })).toEqual({ delivered: false, step: 'review', reason: 'r', stillOpen: 'It still fails with one client.' })
   })
 })
