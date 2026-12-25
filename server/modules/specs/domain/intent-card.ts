@@ -42,8 +42,11 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
   /** What goes: the ids of criteria and decisions, the text of questions. The rest stays, as with `keep`. */
   drop?: string[]
 }
-/** What only the host knows. `said`: the person's own message that asked for this change; nothing was in front of them to change the first time. */
-export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; sketch?: SpecRecord['sketch'] }
+/**
+ * What only the host knows. `said`: the person's own message that asked for this change; nothing was in front of them to
+ * change the first time. `asks`: how many questions may wait for them in it, when a plan shares them between its steps.
+ */
+export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; sketch?: SpecRecord['sketch']; asks?: number }
 
 const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
 const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
@@ -76,8 +79,6 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   if (asked && theirs) {
     // What they settled stands as they left it, whatever was sent about it.
     next = { ...next, openQuestions: next.openQuestions.map(item => record.openQuestions.find(known => known.question === item.question && known.settledBy === 'person') ?? item) }
-    const waiting = untouchedQuestions(next).length
-    if (waiting > CARD_LIMITS.asked) refuse('too-many', `${waiting} questions would wait for the person, and ${CARD_LIMITS.asked} is the most. Decide what has a sensible answer (decisions, with otherwise), and find out what the project can tell.`)
   }
   // What a choice writes is written with it, unless the call brings the whole list of criteria as it should stand.
   const writes = input.criteria === undefined || Boolean(keep)
@@ -111,6 +112,7 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     next = settleMark(next, item.id, { answer: item.answer, where: item.where }, now)
   }
   next = withOwnNumbers(next)
+  if (asked && theirs) next = settleBeyond(next, knows.asks ?? CARD_LIMITS.asked)
   if (first) return touch(next, now, { wordedAt: now })
   if (by !== 'agent' || wording(next) === wording(record)) return touch(next, now, {})
   const passed = said ? (record.passed ?? 0) + piecesChanged(record, next) : Infinity
@@ -400,6 +402,18 @@ function settleQuestion(record: SpecRecord, position: number, given: QuestionAns
   return { ...next, openQuestions: next.openQuestions.map((item, index) => index === position ? settled : item) }
 }
 
+/**
+ * An agent asks more than may wait for the person at once. The first ones are what changes the work most: of the others
+ * the recommended answer is taken, in sight and theirs to change, and one without it is left to whoever builds it.
+ */
+function settleBeyond(record: SpecRecord, most: number): SpecRecord {
+  return untouchedQuestions(record).slice(Math.max(0, most)).reduce((next, { question }) => {
+    const position = next.openQuestions.findIndex(item => item.question === question), option = recommendedOf(next.openQuestions[position]!)
+    if (option >= 0) return settleQuestion(next, position, { option }, 'recommended')
+    return { ...next, openQuestions: next.openQuestions.map((item, index) => index === position ? { ...item, delegated: true } : item) }
+  }, record)
+}
+
 export type DecisionTurn = { turn: true } | { instead: string } | { back: true }
 /**
  * The person turns a decision over: the other way it offered, or one they write. From then on it is theirs and
@@ -457,24 +471,28 @@ export function beginReading(record: SpecRecord, round: number, now: string): Sp
   const unlooked = !lookedAtProject(record) && (record.reading?.state === 'not-looked' || record.reading?.unlooked)
   return touch(record, now, { reading: { state: 'reading', round, startedAt: record.reading && round > 1 ? record.reading.startedAt : now, ...(unlooked ? { unlooked: true } : {}) } })
 }
-/** The reading stands still: the agent has its marks, it failed, or it was not made because nobody opened the project. */
-export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked', now: string, detail?: string): SpecRecord {
+/**
+ * The reading stands still: the agent has its marks, it failed, it was not made because nobody opened the project, or
+ * nobody is at it any more (`done`) and what they had not read is still to be read.
+ */
+export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked' | 'done', now: string, detail?: string): SpecRecord {
   requireIntent(record)
   const { round, startedAt, unlooked } = readingOf(record, now)
-  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(detail ? { detail: clean(detail, SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
+  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
 }
 const readingOf = (record: SpecRecord, now: string): Pick<IntentReading, 'round' | 'startedAt' | 'unlooked'> => record.reading ?? { round: 1, startedAt: now }
 /**
  * The reading is over and nobody is settling its marks any more. What only the person can answer becomes a question of
  * the Intent; what the project or whoever builds it can, is left to them; the rest stays marked for whoever wants to look.
- * What was reworded since the last look counts as read, and `after` says which.
+ * What was reworded since the last look counts as read, and `after` says which. `most`: how many questions may wait for
+ * the person in it, when a plan shares them between its steps.
  */
-export function closeReading(record: SpecRecord, hash: Hash, now: string): SpecRecord {
+export function closeReading(record: SpecRecord, hash: Hash, now: string, most: number = CARD_LIMITS.asked): SpecRecord {
   requireIntent(record)
   const after = record.readerSeen ? readerScope(record, hash).criteria : []
   const { round, startedAt, unlooked } = readingOf(record, now)
   const closed = { reading: { state: 'done' as const, round, startedAt, endedAt: now, ...(unlooked ? { unlooked } : {}), ...(after.length ? { after: { criteria: after } } : {}) } }
-  const next = placeQuestions(record, now)
+  const next = placeQuestions(record, now, most)
   // A question for the person is something they have not seen: a yes given before it does not cover it.
   const asks = untouchedQuestions(next).length > untouchedQuestions(record).length
   return touch(next, now, { ...closed, ...(record.readerSeen ? { readerSeen: seenByReader(next, hash, now) } : {}), ...(asks ? inFrontAgain(now) : {}) })
@@ -483,17 +501,23 @@ export function closeReading(record: SpecRecord, hash: Hash, now: string): SpecR
  * The questions the reader left without an answer, each to whoever can answer it: whoever builds it, unless only the
  * person can. Never more of those in front of them than a card may ask.
  */
-function placeQuestions(record: SpecRecord, now: string): SpecRecord {
+function placeQuestions(record: SpecRecord, now: string, most: number = CARD_LIMITS.asked): SpecRecord {
   const waiting = openMarks(record).filter(mark => mark.about === 'question')
-  const room = Math.max(0, SPEC_LIMITS.questions - record.openQuestions.length)
-  const theirs = waiting.slice(0, room).filter(mark => mark.who === 'person').slice(0, Math.max(0, CARD_LIMITS.asked - untouchedQuestions(record).length))
-  const placed = new Map(waiting.slice(0, room).map(mark => [mark.id, theirs.includes(mark) ? 'person' as const : 'builder' as const]))
-  if (!placed.size) return record
+  const theirs = waiting.filter(mark => mark.who === 'person').slice(0, Math.max(0, most - untouchedQuestions(record).length))
+  return waiting.reduce((next, mark) => theirs.includes(mark) ? place(next, mark, {}) : leaveToBuilder(next, mark.id, now), record)
+}
+/** What a mark asks becomes a question of the Intent, while there is room for one more. */
+function place(record: SpecRecord, mark: ReaderMark, as: { delegated?: true }, settled?: ReaderMark['settled']): SpecRecord {
+  if (record.openQuestions.length >= SPEC_LIMITS.questions) return record
   return {
-    ...record,
-    openQuestions: [...record.openQuestions, ...waiting.filter(mark => placed.has(mark.id)).map(mark => ({ question: mark.text, ...(placed.get(mark.id) === 'builder' ? { delegated: true } : {}) }))],
-    marks: record.marks.map(mark => !placed.has(mark.id) ? mark : { ...mark, state: 'resolved' as const, ...(placed.get(mark.id) === 'builder' ? { settled: { by: 'builder' as const, text: '', at: now } } : {}) }),
+    ...record, openQuestions: [...record.openQuestions, { question: mark.text, ...as }],
+    marks: record.marks.map(each => each.id === mark.id ? { ...each, state: 'resolved' as const, ...(settled ? { settled } : {}) } : each),
   }
+}
+/** What a mark says is left to whoever builds it, in sight, as a question that is theirs to settle. */
+export function leaveToBuilder(record: SpecRecord, markId: string, now: string): SpecRecord {
+  const mark = openMarks(record).find(each => each.id === markId)
+  return mark ? place(record, mark, { delegated: true }, { by: 'builder', text: '', at: now }) : record
 }
 
 /**
@@ -532,7 +556,7 @@ export function reopenIntent(record: SpecRecord, now: string): SpecRecord {
     return { ...open, state: 'open' as const }
   }) }
   next.openQuestions.forEach((question, position) => { if (question.settledBy === 'recommended') next = settleQuestion(next, position, { open: true }, 'recommended') })
-  return touch(next, now, inFrontAgain(now))
+  return touch(settleBeyond(next, CARD_LIMITS.asked), now, inFrontAgain(now))
 }
 
 /** Everything the Intent says to the person, in one text: two that say the same give the same. */
@@ -550,6 +574,8 @@ export function isSmall(record: SpecRecord): boolean {
   const criteria = activeCriteria(record).filter(item => !chosen.has(item.id)), questions = record.openQuestions.filter(item => !record.marks.some(mark => mark.about === 'question' && mark.text === item.question))
   return record.small?.on === true && criteria.length <= CARD_LIMITS.smallCriteria && questions.length <= CARD_LIMITS.smallQuestions && (record.repositoryIds?.length ?? 0) <= 1 && !record.completes
 }
+/** How many looks the reader may take at it: one more at what the first one made change, unless it is small and nothing in it is delicate. */
+export const looksFor = (record: SpecRecord): number => isSmall(record) && !carefulOf(record).length ? 1 : 2
 /** What it may collide with as it stands: said of the whole, or of what was chosen or would be taken by agreeing. */
 export function carefulOf(record: SpecRecord): string[] {
   const chosen = record.openQuestions.map(item => item.delegated ? undefined : item.options?.find(option => item.answer ? option.text === item.answer : option.recommended))
@@ -584,14 +610,16 @@ export interface IntentView {
   /** What `version` says of its words alone (`wordsOf`). */
   words: string
 }
+/** What code can tell is missing of an Intent, leaving out what agreeing itself does. */
+export const lacking = (record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] => mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
+/** The questions that hold a yes back: nobody recommends an answer, and the person has not given one. */
+export const unanswered = (record: SpecRecord): SpecQuestion[] => untouchedQuestions(record).filter(item => recommendedOf(item) < 0)
 /** How an Intent stands, for every screen. `repositories`: the project's, when they have to be named. */
 export function intentView(record: SpecRecord, hash: Hash, repositories?: readonly BuildableRepository[]): IntentView {
-  const untouched = untouchedQuestions(record), scope = readerScope(record, hash)
-  // What only code can tell is missing, leaving out what agreeing itself does.
-  const lacks = mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
+  const untouched = untouchedQuestions(record), scope = readerScope(record, hash), lacks = lacking(record, repositories)
   const reading = record.reading?.state, checking = reading === 'reading' || reading === 'settling' || record.autoCheck?.state === 'running'
   const stage: IntentStage = lacks.length ? 'incomplete' : checking ? 'checking' : reading === 'failed' ? 'failed'
-    : untouched.some(item => recommendedOf(item) < 0) ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
+    : unanswered(record).length ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
   return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash), words: wordsOf(record, hash) }
 }
 /** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */

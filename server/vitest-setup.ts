@@ -3,6 +3,7 @@ import os from 'os'
 import path from 'path'
 import type { Server } from 'node:http'
 import request from 'supertest'
+import { vi } from 'vitest'
 
 // Supertest starts fixtures on the default (usually IPv6) wildcard socket but
 // builds an IPv4 URL. On hosts with separate port namespaces that URL can reach
@@ -58,3 +59,12 @@ for (const key of Object.keys(process.env)) {
  * host's real home). Tests that need a specific home override it per-test.
  */
 process.env.SPECRAILS_REGISTRY_HOME = mkdtempSync(path.join(os.tmpdir(), 'specrails-desktop-test-home-'))
+
+/**
+ * No test starts the developer's own assistant. An Intent that an agent presents is read in that same call, so any
+ * suite that posts one would. A test where it is read says what the reader answers, by mocking this itself.
+ */
+vi.mock('./modules/harness/runtime/pure-model', async original => ({
+  ...await original<typeof import('./modules/harness/runtime/pure-model')>(),
+  runPureModel: () => Promise.reject(new Error('A test has to say what the model answers: mock runPureModel.')),
+}))

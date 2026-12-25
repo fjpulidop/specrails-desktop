@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, lookedAtProject, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, leaveToBuilder, lookedAtProject, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, readerScope, recordDecision, startBuilding, type ReaderFinding, type Said, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -101,12 +101,26 @@ describe('presenting an Intent', () => {
     expect(code(() => defined({ careful: ['1', '2', '3', '4'] }))).toBe('too-many')
   })
 
-  it('refuses more questions than the person should meet, and what cannot be read', () => {
-    const ask = (count: number): DefineInput => ({ openQuestions: Array.from({ length: count }, (_, index) => ({ question: `Question ${index + 1}?` })) })
-    expect(untouchedQuestions(defined(ask(CARD_LIMITS.asked)))).toHaveLength(3)
-    expect(code(() => defined(ask(CARD_LIMITS.asked + 1)))).toBe('too-many')
-    // One already answered in the conversation, or left to the agent, does not wait for anybody.
-    expect(code(() => defined({ openQuestions: [...ask(3).openQuestions!, { question: 'And the encoding?', delegated: true }] }))).toBe('no error')
+  it('never has more questions wait than a card may ask: the rest go with their recommended answer, or to whoever builds it', () => {
+    const plain = [1, 2, 3].map(number => ({ question: `Question ${number}?` }))
+    const limit = { question: 'How many rows?', options: [{ text: 'All', recommended: true, criteria: [{ text: 'A file of 200 customers has 200 rows.' }] }, { text: 'The first 100', criteria: [{ text: 'A file of 200 customers has 100 rows.' }] }] }
+    const record = defined({ openQuestions: [...plain, limit, { question: 'Which folder?' }, { question: 'And the encoding?', delegated: true }] })
+    expect(untouchedQuestions(record).map(item => item.question)).toEqual(plain.map(item => item.question))
+    expect(record.openQuestions.slice(3)).toMatchObject([{ question: 'How many rows?', answer: 'All', settledBy: 'recommended' }, { question: 'Which folder?', delegated: true }, { question: 'And the encoding?', delegated: true }])
+    const says = (of: SpecRecord): string => texts(of).join(' ')
+    expect(says(record)).toContain('A file of 200 customers has 200 rows.')
+    // Changing it takes back what it wrote, as with any other.
+    const other = answerQuestion(record, 3, { option: 1 }, T1)
+    expect(says(other)).toContain('A file of 200 customers has 100 rows.')
+    expect(says(other)).not.toContain('A file of 200 customers has 200 rows.')
+    // The steps of a plan share them, and undoing a yes does not have more of them wait than there were.
+    expect(untouchedQuestions(defineIntent(newIntent(7, T0), { ...input, openQuestions: plain }, 'agent', T0, { asks: 1 }))).toHaveLength(1)
+    const options = [{ text: 'Yes', recommended: true }, { text: 'No' }]
+    const agreed = agree(read(defined({ openQuestions: [{ question: 'Comma?', options }, limit, { question: 'Bold?', options }, { question: 'Sorted?', options }] })), { then: 'save', via: 'card' }, T1)
+    expect(untouchedQuestions(reopenIntent(agreed, T2))).toHaveLength(3)
+  })
+
+  it('refuses what cannot be read', () => {
     expect(code(() => defined({ decisions: [{ text: 'No reason.', reason: '' }] }))).toBe('reason-required')
     expect(code(() => defined({ decisions: [{ id: 'D9', text: 'x', reason: 'y' }] }))).toBe('unknown-decision')
     expect(code(() => defined({ decisions: Array.from({ length: CARD_LIMITS.decisions + 1 }, (_, index) => ({ text: `Decision ${index}`, reason: 'r' })) }))).toBe('too-many')
@@ -295,6 +309,14 @@ describe('what has to be read again', () => {
     // A question with no options that is left to the agent brings nothing new either.
     const plain = read(defined({ openQuestions: [{ question: 'Which encoding?' }] }))
     expect(unread(answerQuestion(plain, 0, { delegated: true }, T1))).toBe(false)
+  })
+  it('is not what the reader itself asked, until somebody answers it', () => {
+    const { openQuestions: _asked, ...bare } = input
+    const asked = read(defineIntent(newIntent(7, T0), { ...bare, openQuestions: [{ question: 'Which encoding?' }] }, 'agent', T0), [{ about: 'question', text: 'Who can export?', who: 'builder' }])
+    const left = leaveToBuilder(answerQuestion(asked, 0, { delegated: true }, T1), 'M1', T1)
+    expect(left.openQuestions).toEqual([{ question: 'Which encoding?', delegated: true, settledBy: 'person' }, { question: 'Who can export?', delegated: true }])
+    expect(unread(left)).toBe(false)
+    expect(unread(answerQuestion(left, 1, { answer: 'Only the owner.' }, T2))).toBe(true)
   })
   it('is what they wrote themselves, and what the agent changed', () => {
     const record = read(defined())

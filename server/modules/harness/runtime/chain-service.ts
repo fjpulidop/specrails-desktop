@@ -9,7 +9,7 @@ import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoChe
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
-import { shownAutoCheck } from './auto-check-service'
+import { shownIntent } from './intent-shown'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
@@ -84,7 +84,7 @@ export interface ChainView extends ChainProgress {
 }
 
 function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
-  const run = record.state === 'intent' || record.state === 'saved' ? shownAutoCheck(env, record).autoCheck : undefined
+  const run = record.state === 'intent' || record.state === 'saved' ? shownIntent(env, record).autoCheck : undefined
   if (!run) return {}
   const settled: Partial<Record<AutoCheckChange['kind'], number>> = {}
   for (const { kind } of run.changes) settled[kind] = (settled[kind] ?? 0) + 1

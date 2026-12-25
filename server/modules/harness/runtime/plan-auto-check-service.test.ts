@@ -35,7 +35,7 @@ afterEach(async () => { try { await stopPlanAutoCheck(env, chainId) } catch { /*
 
 describe('Auto Check of a whole plan', () => {
   it('goes through every Intent in order, saves each one and launches nothing', async () => {
-    read = async (_request, nth) => nth === 1 ? [{ about: 'question', text: 'Which?' }] : []
+    read = async (_request, nth) => nth === 1 ? [{ about: 'question', text: 'Which?', who: 'builder' }] : []
     const { done } = start()
     expect(shown().autoCheck).toMatchObject({ state: 'running', total: 3 })
     await done

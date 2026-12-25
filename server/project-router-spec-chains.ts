@@ -9,7 +9,8 @@ import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
-import { SpecNotFoundError, summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
+import { SpecNotFoundError, type SpecChange } from './modules/specs/runtime/spec-records'
+import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { chainOfConversation, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
 import { startPlanAutoCheck, stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { intentReaderDeps } from './intent-reader-deps'
@@ -47,7 +48,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
       const card: TicketUpdatedMessage = { type: 'ticket_updated', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp }
       broadcast(card)
     }
-    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summaryOf(envOf(req), change.record), timestamp }
     broadcast(message)
   }
   const chainId = (req: Request): string => String(req.params.chainId)

@@ -212,15 +212,15 @@ export interface SpecSummary {
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }
-/** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. */
-export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
+/** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. `repositories`: the project's, that an Intent may have to name. */
+export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[], repositories?: readonly BuildableRepository[]): SpecSummary {
   const criteria = activeCriteria(record)
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
-    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), intent: intentView(record, specHash), ...autoCheckSummary(record) } : {}) }
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }
 }
 
 /** The rules in force for a Spec, and which of them the person changed for it. */

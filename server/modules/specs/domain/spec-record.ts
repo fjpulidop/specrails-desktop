@@ -127,8 +127,8 @@ export interface SpecFound {
   commands?: string[]
   /** What was looked at and ruled out. */
   discarded?: string[]
-  /** The commit each repository was at, so that whoever builds it knows what changed since. */
-  commits?: Array<{ repositoryId: string; sha: string }>
+  /** The commit each repository was at, so that whoever builds it knows what changed since. `uncommitted`: the places seen with changes that no commit has. */
+  commits?: Array<{ repositoryId: string; sha: string; uncommitted?: string[] }>
 }
 
 /**
@@ -599,9 +599,11 @@ export function readerScope(record: SpecRecord, hash: (text: string) => string):
   const seen = record.readerSeen
   if (!seen) return { full: true, body: true, criteria: activeCriteria(record).map(criterion => criterion.id) }
   const chosen = chosenCriteria(record)
-  // Leaving to the agent a question that was read open gives nothing new to read.
-  const asAsked = { ...record, openQuestions: record.openQuestions.map(({ delegated: _delegated, ...item }) => item) }
-  return { full: false, body: ![record, asAsked].some(each => hash(bodyText(each)) === seen.body), criteria: activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.read && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
+  // Nothing new to read: a question that was read open and is left to the agent, or one the reader itself asked and nobody has answered.
+  const asked = record.openQuestions, open = asked.map(({ delegated: _delegated, ...item }) => item)
+  const itsOwn = (item: SpecQuestion): boolean => !item.answer && !item.options && record.marks.some(mark => mark.about === 'question' && mark.text === item.question)
+  const asRead = [asked, open].flatMap(questions => [questions, questions.filter(item => !itsOwn(item))])
+  return { full: false, body: !asRead.some(openQuestions => hash(bodyText({ ...record, openQuestions })) === seen.body), criteria: activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.read && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
 }
 const criterionText = (criterion: SpecCriterion): string => [criterion.kind, criterion.text, ...(criterion.shown ? [criterion.shown] : [])].join('\n')
 /**
