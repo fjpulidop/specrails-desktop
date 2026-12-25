@@ -191,7 +191,9 @@ shared with specrails-core, so a `deleted_at` flag inside it would leave deleted
 specs visible to Core and to every direct reader; moving the entry hides it from
 every list, search, API and Core read at once. Restore moves it back under the
 same id (ids are never reused: `next_id` is monotonic) and re-adopts the children
-a deleted epic orphaned when they are still parentless.
+a deleted epic orphaned when they are still parentless. Its record stays in its folder
+meanwhile, and nothing changes it: `changeSpec` refuses a Spec whose card is not on the
+board, and it is no longer the one its mission is about.
 
 - Crash safety: delete writes the trash entry before removing the live spec and
   restore removes the entry after re-inserting, so a crash leaves a spec in both

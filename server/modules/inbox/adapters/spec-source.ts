@@ -34,7 +34,7 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
  *
- * A Spec whose card is in the trash keeps its record, with all that it asked: it asks nothing until it comes back. A chain that waits on it still says so.
+ * A Spec whose card is in the trash keeps its record, with all that it asked: it asks nothing until it comes back, and its chain goes on without it.
  *
  * What another computer of the person builds asks nothing here: it is decided there, unless
  * that computer is not in the account any more. Then it is asked here, and answered by going on with it here:

@@ -369,7 +369,8 @@
       "person": "your own decision",
       "prClosed": "Pull request closed",
       "missionElsewhere": "Its mission is on another computer",
-      "missionArchived": "Its mission is archived"
+      "missionArchived": "Its mission is archived",
+      "cardDeleted": "It was deleted"
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
@@ -435,7 +436,8 @@
       "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
       "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch it again and a new mission builds it.",
-      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it."
+      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it.",
+      "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
     }
   },
   "stopBuild": {

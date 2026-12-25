@@ -327,14 +327,18 @@ describe('what arrives', () => {
     expect(readSpecRecord(a.projectHome, 1)!.conversationId).toBe('mission-1')
   })
 
-  it('goes to the trash and comes back', () => {
+  it('goes to the trash and comes back', async () => {
     const a = computer('ana'); workedIn(a)
     const document = spec(a, 2)
     a.files.write('spec/2', { ...document, trashedAt: LATER } as unknown as Json)
+    await ticks()
     expect(readStore(a.tickets).tickets[2]).toBeUndefined()
     expect(listTrashedTickets(a.tickets).find(entry => entry.ticket.id === 2)?.deleted_at).toBe(LATER)
     expect(spec(a, 2)).toEqual({ ...document, trashedAt: LATER })
     a.files.write('spec/2', document as unknown as Json)
+    // Its chain is told each time: it counts only those on the board.
+    await ticks()
+    expect(a.said.filter(({ type }) => type === 'spec_chain_updated').map(({ chain }) => (chain as { members: Array<{ id: number }> }).members.map(({ id }) => id))).toEqual([[1], [1, 2]])
     // In the file too: what is old there is deleted for good, whether or not the board has it.
     expect(Object.keys(readTrash(trashPathFor(a.tickets)).items)).toEqual(['4'])
     expect(spec(a, 2)).toEqual(document)

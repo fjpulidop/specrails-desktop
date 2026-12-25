@@ -9,7 +9,7 @@ import { CARD_LIMITS, defineIntent, untouchedQuestions, type DefineInput, type H
 import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { listSpecChains, readSpecRecord } from '../../specs/runtime/spec-record-store'
-import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { changeSpec, createIntentCard, intentOfConversation, loadSpec, onBoard, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
 import { fitIntent, settledBeyond, type Place } from '../domain/intent-input'
 import { closeSketch } from '../domain/intent-sketch'
@@ -61,7 +61,8 @@ const planOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, id: number) => chainOf
 export const missionOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, record: SpecRecord): string | undefined => record.conversationId ?? planOf(env, record.id)?.conversationId
 /** How many questions may wait for the person in it. The steps of a plan share them: they are all in front at once. `steps`: when it is not in the plan yet. */
 export function roomForQuestions(env: SpecRecordsEnv, id: number | undefined, steps: readonly number[] = (id === undefined ? undefined : planOf(env, id)?.specs) ?? []): number {
-  const asked = steps.filter(step => step !== id).flatMap(step => { const record = readSpecRecord(env.projectHome, step); return record?.state === 'intent' ? untouchedQuestions(record) : [] })
+  const here = onBoard(env)
+  const asked = steps.filter(step => step !== id).flatMap(step => { const record = readSpecRecord(env.projectHome, step); return record?.state === 'intent' && here(record) ? untouchedQuestions(record) : [] })
   return Math.max(0, CARD_LIMITS.asked - asked.length)
 }
 

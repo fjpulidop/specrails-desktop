@@ -39,6 +39,7 @@
     "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
     "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived",
+    "hold.stopped_why.cardDeleted": "specPanel:stop.why.cardDeleted",
     "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown"
   },
   "specs": {

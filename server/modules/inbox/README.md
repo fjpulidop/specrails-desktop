@@ -45,8 +45,7 @@ every item is projected from state other capabilities already persist, one proje
   with a `network-wait` card. Archived and deleted missions never count.
 
 A Spec that was deleted asks nothing: its record stays on disk with all that it asked, so only a Spec whose card is on the
-board is an item, and taking it out of the trash brings its items back. A chain that waits on one still is: others are
-behind it.
+board is an item, and taking it out of the trash brings its items back. Its chain does not wait on it meanwhile.
 
 What another computer builds, a Spec or a chain, is decided there and is no item here, unless that computer is not in
 the account any more (`ownership.abandoned`): nobody answers there, so it is an item here, answered by going on with it on

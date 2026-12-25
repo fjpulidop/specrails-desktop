@@ -38,4 +38,4 @@ Pour agir sur plusieurs Specs à la fois, sélectionnez-les avec `x`, Ctrl/Cmd-c
 
 Supprimer une Spec ou changer ses étiquettes se fait tout de suite, sans confirmation. Un message **Annuler** apparaît pendant quelques secondes, et **Cmd/Ctrl+Z** fait la même chose.
 
-Une Spec ou une mission supprimée reste dans **Paramètres du projet ▸ Supprimés récemment** pendant 30 jours. Vous pouvez l'y restaurer ou la supprimer définitivement. Supprimer une Spec en construction arrête sa construction. Supprimer n'est pas abandonner : une Spec abandonnée reste sur le Tableau, avec son travail.
+Une Spec ou une mission supprimée reste dans **Paramètres du projet ▸ Supprimés récemment** pendant 30 jours. Vous pouvez l'y restaurer ou la supprimer définitivement. Supprimer une Spec en construction arrête sa construction. Sa chaîne continue sans elle, et elle y retrouve sa place si vous la restaurez. Supprimer n'est pas abandonner : une Spec abandonnée reste sur le Tableau, avec son travail.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -155,6 +155,47 @@ describe('a chain of Specs', () => {
     expect(code(() => changeChain(chain, { specs: [1, 2, 3, 5] }, find, taken, T1))).toBe('not-saved')
     // A plan that was never launched may put anything anywhere.
     expect(changeChain(make(members.slice(2)), { specs: [5, 3] }, find, taken, T1).specs).toEqual([5, 3])
+  })
+
+  it('orders what is left to build also when one that was never built stands before what has begun', () => {
+    const members = [member(1, 'closed'), member(2, 'discarded'), member(3, 'building', { mode: 'alone' }), member(4, 'saved'), member(5, 'saved')]
+    const { find, taken } = world(members), before = members.map(({ id }) => member(id, 'saved')), chain = launchChain(make(before), before, T0)
+    expect(changeChain(chain, { specs: [1, 2, 3, 5, 4] }, find, taken, T1).specs).toEqual([1, 2, 3, 5, 4])
+    expect(changeChain(chain, { specs: [1, 3, 2, 4, 5] }, find, taken, T1).specs).toEqual([1, 3, 2, 4, 5])
+    expect(code(() => changeChain(chain, { specs: [1, 2, 4, 3, 5] }, find, taken, T1))).toBe('already-started')
+  })
+
+  it('keeps the place of a Spec whose card was deleted for when it comes back, and takes none that is not on the board', () => {
+    const members = [member(1, 'saved'), member(2, 'saved', { gone: true }), member(3, 'saved', { gone: true }), member(4, 'saved'), member(5, 'saved'), member(6, 'saved', { gone: true })]
+    const { find, taken } = world(members), chain = make(members.map(({ id }) => member(id, 'saved')), [1, 2, 3, 4, 5])
+    // Whoever orders them sends only those that are shown.
+    expect(changeChain(chain, { specs: [5, 4, 1] }, find, taken, T1).specs).toEqual([5, 4, 1, 2, 3])
+    // The one they follow is taken out: they follow whatever was before it.
+    expect(changeChain(chain, { specs: [4, 5] }, find, taken, T1).specs).toEqual([2, 3, 4, 5])
+    expect(code(() => changeChain(chain, { specs: [1, 4, 5, 6] }, find, taken, T1))).toBe('unknown-spec')
+  })
+
+  it('builds one at a time, though one that was not there comes back before the one being built', () => {
+    const running = { id: 'K1', name: 'Shop', state: 'running' as const }, building = member(2, 'building', { mode: 'alone' }), back = member(1, 'saved'), behind = member(3, 'saved')
+    expect(chainStep(running, [back, building, behind])).toEqual({ kind: 'wait', id: 2, why: 'building' })
+    expect(chainProgress(running, [back, building, behind])).toEqual({ standing: 'working', total: 3, done: 0, current: 2 })
+    expect([back, behind].map(({ id }) => chainPlace(running, [back, building, behind], id)?.waitsFor)).toEqual([2, 2])
+    expect(personStartRefusal({ ...running, state: 'held' }, [back, building, behind], 1)).toContain('comes after #2')
+    // It is its turn once that one has finished, before the ones behind.
+    const finished = member(2, 'delivered', { mode: 'alone', railFinished: true })
+    expect(chainStep(running, [back, finished, behind])).toEqual({ kind: 'start', id: 1 })
+    expect(chainPlace(running, [back, finished, behind], 3)?.waitsFor).toBe(1)
+  })
+
+  it('that had finished is held when one that was not built comes back, and done again once that one is', () => {
+    const done = finishChain(launchChain(make([member(1, 'saved')]), [member(1, 'saved')], T0), T0), members = [member(1, 'closed'), member(2, 'saved')]
+    const held = holdAgain(done, T1)
+    expect(held).toMatchObject({ state: 'held', updatedAt: T1 })
+    expect([held.doneAt, held.heldReason]).toEqual([undefined, undefined])
+    expect(chainProgress(held, members)).toEqual({ standing: 'held', total: 2, done: 1, current: 2 })
+    expect(chainStep(launchChain(held, members, T1), members)).toEqual({ kind: 'start', id: 2 })
+    // Also when they built it by itself, without launching the chain again: nothing is left to hold.
+    expect(chainProgress(held, [member(1, 'closed'), member(2, 'delivered', { mode: 'live' })])).toEqual({ standing: 'done', total: 2, done: 2 })
   })
 
   it('is held and launched again, and a hold of Specrails says why', () => {

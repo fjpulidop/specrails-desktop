@@ -21,10 +21,11 @@ describe('buildDecisionState', () => {
     expect(state.hold?.reason).toBe('Parada: sin avances')
   })
 
-  it('says in the language of the person why nobody goes on with a Spec whose mission is on another computer or archived, and what to do', () => {
+  it('says in the language of the person why nobody goes on with a Spec whose mission is on another computer or archived, or that was deleted, and what to do', () => {
     const hold = (rule: string, lang: 'en' | 'es'): unknown => buildDecisionState(projectStopped('spec:shop/1', { rule, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ''), env(lang)).hold
     expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lánzala de nuevo/) })
     expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
+    expect(hold('cardDeleted', 'es')).toMatchObject({ kind: 'stopped', code: 'cardDeleted', reason: expect.stringMatching(/^Se eliminó mientras se construía.*lánzala de nuevo/) })
   })
 
   it('decides needsConfirm for costly offers from their cost hint and the threshold', () => {

@@ -116,9 +116,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
   const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
-    const first = inChain.chain.members.find((member) => member.state !== 'discarded' && !member.finished)
-    if (inChain.chain.state === 'running') return { kind: 'startsItself' as const, name: inChain.chain.name }
-    return first && first.id !== record.id ? { kind: 'waitsForFirst' as const, name: inChain.chain.name, id: first.id } : inChain.chain.state === 'draft' ? { kind: 'startsChain' as const, name: inChain.chain.name } : null
+    const { name, state, current } = inChain.chain
+    if (state === 'running') return { kind: 'startsItself' as const, name }
+    return current && current !== record.id ? { kind: 'waitsForFirst' as const, name, id: current } : state === 'draft' ? { kind: 'startsChain' as const, name } : null
   })() : null
   const branches = [...new Set((standing.workspace?.repositories ?? []).map((repository) => repository.branch))]
   // Opening another conversation is offered only where the panel is not already in it.

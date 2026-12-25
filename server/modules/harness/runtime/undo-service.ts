@@ -14,7 +14,7 @@ import { changeSpec, loadSpec, saveChain, type SpecChange } from '../../specs/ru
 import { oneAct } from './agree-service'
 import type { BuildEnv } from './build-service'
 import { undoBuildSession, type LeftBuildSession } from './build-turns'
-import { chainOf, chainRecords, loadChain } from './chain-service'
+import { chainOf, chainRecords, everyStep, loadChain } from './chain-service'
 import { dropKept, keptAgreement } from './kept-agreements'
 import { forgetRailState } from './rail-supervisor'
 import { cancelJobs, specJobs } from './running-jobs'
@@ -149,7 +149,7 @@ function written(author: ChangeAuthor, env: BuildEnv, { id }: SpecRecord, ports:
   ports.changed(change)
   const chain = chainOf(env, id)
   if (!chain) return { record: change.record }
-  const again = reopenChain(chain, chainRecords(env, chain).map(({ member }) => member), now(env)), waits = again.state === 'running' && change.record.state === 'saved'
+  const again = reopenChain(chain, everyStep(env, chain).map(({ member }) => member), now(env)), waits = again.state === 'running' && change.record.state === 'saved'
   const left = waits ? holdChain(again, now(env)) : again
   if (left !== chain) ports.chainMoved(saveChain(env, left))
   return { record: change.record, ...(waits ? { held: chain.name } : {}) }
@@ -199,7 +199,7 @@ async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, 
     if (chain.state === 'running' && left.state === 'held') ports.chainMoved(saveChain(env, chain))
     throw error
   }
-  const left = loadChain(env, chainId), again = reopenChain(left, chainRecords(env, left).map(({ member }) => member), now(env))
+  const left = loadChain(env, chainId), again = reopenChain(left, everyStep(env, left).map(({ member }) => member), now(env))
   const saved = again === left ? left : saveChain(env, again)
   ports.chainMoved(saved)
   return { chain: saved, records: steps(), keptIn }

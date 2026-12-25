@@ -7,7 +7,7 @@ import { archiveAgentConversation, getAgentConversation } from './modules/agents
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { goOnWithKept, type AgreeHost } from './modules/harness/runtime/agree-service'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { chainView, launchChainByPerson, loadChain } from './modules/harness/runtime/chain-service'
+import { chainNews, launchChainByPerson, loadChain } from './modules/harness/runtime/chain-service'
 import { readNow } from './modules/harness/runtime/intent-reading'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
@@ -34,7 +34,7 @@ export type ActingFor = Pick<BuildStarter, 'context' | 'env' | 'desktopDb' | 'au
 const now = (): string => new Date().toISOString()
 /** Every window looks at that chain again. */
 export function announceChain({ context: { broadcast, project }, env }: Pick<ActingFor, 'context' | 'env'>, chain: SpecChain): void {
-  broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainView(env, chain), timestamp: now() } satisfies SpecChainUpdatedMessage)
+  broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainNews(env, chain), timestamp: now() } satisfies SpecChainUpdatedMessage)
 }
 
 /** What they had said yes to in each project, and was still being read when Specrails closed, goes on. */

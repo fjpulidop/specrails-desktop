@@ -335,7 +335,7 @@ describe('a Spec that is being built, in the panel', () => {
 
 describe('a saved Spec of a chain, in the panel', () => {
   const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
-  const chain = (state: string, members: unknown[]) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
   const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
@@ -438,7 +438,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
     })
 
-    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch it again']] as const)('tells a Spec stopped because nobody can go on in its mission (%s), and what to do about it', async (rule, name, advice) => {
+    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch it again'], ['cardDeleted', 'It was deleted', 'launch it again to go on with it']] as const)('tells a Spec stopped because nobody can go on in its mission, or because it was deleted (%s), and what to do about it', async (rule, name, advice) => {
       await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)

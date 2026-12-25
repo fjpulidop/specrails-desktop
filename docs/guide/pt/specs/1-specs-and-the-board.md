@@ -38,4 +38,4 @@ Para agir sobre várias Specs de uma vez, selecione-as com `x`, Ctrl/Cmd+clique 
 
 Apagar ou mudar a etiqueta de uma Spec acontece de imediato, sem confirmação. Aparece uma mensagem **Desfazer** durante alguns segundos, e **Cmd/Ctrl+Z** faz o mesmo.
 
-Uma Spec ou missão apagada fica em **Definições do projeto ▸ Eliminados recentemente** durante 30 dias. Aí pode restaurá-la ou apagá-la de vez. Se apagar uma Spec que está em construção, a construção para. Apagar não é descartar: uma Spec descartada continua no Quadro, com o seu trabalho.
+Uma Spec ou missão apagada fica em **Definições do projeto ▸ Eliminados recentemente** durante 30 dias. Aí pode restaurá-la ou apagá-la de vez. Se apagar uma Spec que está em construção, a construção para. A sua cadeia continua sem ela e volta a tê-la no seu lugar se a restaurar. Apagar não é descartar: uma Spec descartada continua no Quadro, com o seu trabalho.

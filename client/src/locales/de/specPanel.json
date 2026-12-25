@@ -369,7 +369,8 @@
       "person": "deine eigene Entscheidung",
       "prClosed": "Pull Request geschlossen",
       "missionElsewhere": "Ihre Mission ist auf einem anderen Computer",
-      "missionArchived": "Ihre Mission ist archiviert"
+      "missionArchived": "Ihre Mission ist archiviert",
+      "cardDeleted": "Sie wurde gelöscht"
     },
     "hint": {
       "budget": "Wie lange der Agent höchstens an dieser Spec arbeiten und wie viel er höchstens ausgeben darf. Wartezeit wegen eines Nutzungslimits oder des Netzes zählt nicht.",
@@ -435,7 +436,8 @@
       "specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht.",
       "prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie.",
       "missionElsewhere": "Ein anderer Computer führt ihre Mission weiter, hier hat also niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Führe zuerst die Mission hier weiter, oder starte sie erneut, dann baut sie eine neue Mission.",
-      "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Stelle die Mission wieder her und starte sie erneut, oder starte sie einfach erneut, dann baut sie eine neue Mission."
+      "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Stelle die Mission wieder her und starte sie erneut, oder starte sie einfach erneut, dann baut sie eine neue Mission.",
+      "cardDeleted": "Sie wurde gelöscht, während an ihr gebaut wurde. Ihre Arbeit ist, wo sie war: Starte sie erneut, um weiterzumachen, oder verwirf sie."
     }
   },
   "stopBuild": {

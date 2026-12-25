@@ -90,15 +90,15 @@ export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord;
   return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
 }
 
-/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. */
+/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. One whose card they deleted holds nobody, here and below. */
 export function intentOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
 const latest = (records: SpecRecord[], by: 'updatedAt' | 'createdAt' = 'updatedAt'): SpecRecord | undefined => [...records].sort((a, b) => b[by].localeCompare(a[by]))[0]
 /** The Spec a conversation is building, else the last one it built: with two of them, its turns are about the one at work. */
 export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state))
+  const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state)).filter(onBoard(env))
   return latest(own.filter(record => record.state === 'building')) ?? latest(own)
 }
 
@@ -114,7 +114,7 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
-  return latest(listSpecRecords(env.projectHome).filter(record => ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
+  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
 }
 
 /**
@@ -159,11 +159,12 @@ export function watchSpec(env: SpecRecordsEnv, id: number, changed: Watcher): ()
  * Applies `change` to a card's Spec and writes it. The first change of a card from
  * before criteria keeps its original text beside the record. The card follows: its
  * title, its status when the Spec's state moved, and its text. Refused, whoever asks,
- * while another computer builds the Spec. `by`: who changes it, for its history. `onCard`: what
- * changes in the card itself, as part of the same change.
+ * while another computer builds the Spec, and while its card is not on the board. `by`: who changes
+ * it, for its history. `onCard`: what changes in the card itself, as part of the same change.
  */
 export function changeSpec<T>(by: ChangeAuthor, env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }, onCard?: (ticket: Ticket) => void): SpecChange & { value?: T } {
   refuseElsewhere(env.ownership, { spec: id })
+  ticketOf(env, id)
   const at = now(env)
   const { record: before, persisted } = loadSpec(env, id)
   const outcome = change(before, at)

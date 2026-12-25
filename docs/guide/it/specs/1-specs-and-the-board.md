@@ -38,4 +38,4 @@ Per agire su più Spec insieme, selezionale con `x`, Ctrl/Cmd-clic o Maiusc-clic
 
 Eliminare o rietichettare una Spec avviene subito, senza conferma. Un messaggio **Annulla** compare per qualche secondo, e **Cmd/Ctrl+Z** fa lo stesso.
 
-Una Spec o una missione eliminata resta in **Impostazioni progetto ▸ Eliminati di recente** per 30 giorni. Lì puoi ripristinarla o eliminarla definitivamente. Se elimini una Spec in costruzione, la costruzione si ferma. Eliminare non è scartare: una Spec scartata resta sul Board, con il suo lavoro.
+Una Spec o una missione eliminata resta in **Impostazioni progetto ▸ Eliminati di recente** per 30 giorni. Lì puoi ripristinarla o eliminarla definitivamente. Se elimini una Spec in costruzione, la costruzione si ferma. La sua catena va avanti senza di lei, e se la ripristini torna al suo posto. Eliminare non è scartare: una Spec scartata resta sul Board, con il suo lavoro.

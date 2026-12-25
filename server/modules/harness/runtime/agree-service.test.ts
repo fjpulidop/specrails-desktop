@@ -310,6 +310,9 @@ describe('what somebody can be saying yes to in a mission', () => {
     at(one, '2026-12-22T10:07:00.000Z')
     expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ spec: one, title: 'Export the customers' }], undo: { spec: one, title: 'Export the customers' } })
     expect(agreementsOf(env, 'nobody')).toEqual({ yes: [] })
+    // Nobody means one whose card they deleted.
+    mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(one)] })
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { spec: steps[1], title: 'Print' } })
   })
 })
 

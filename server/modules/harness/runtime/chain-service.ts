@@ -9,7 +9,7 @@ import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoChe
 import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
-import { SpecNotFoundError, changeSpec, loadSpec, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
+import { SpecNotFoundError, changeSpec, loadSpec, onBoard, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
 import { shownIntent } from './intent-shown'
 import { keptAgreement } from './kept-agreements'
 import type { BuildEnv } from './build-service'
@@ -25,15 +25,22 @@ const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
 function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
   try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
 }
-function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
-  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
+function memberOf(env: BuildEnv, record: SpecRecord, here: OnBoard): ChainMember {
+  return { id: record.id, title: record.title, state: record.state, ...(here(record) ? {} : { gone: true }), ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
     ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}) }
 }
 
-/** The Specs of a chain that still exist, in its order, with what the chain needs to know of each. */
-export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'specs'>): Array<{ record: SpecRecord; member: ChainMember }> {
-  return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record) }] : [] })
+interface ChainEntry { record: SpecRecord; member: ChainMember }
+type OnBoard = ReturnType<typeof onBoard>
+/** Every Spec of a chain, in its order: also one whose card is in the trash, for what it did is on the branch they share. */
+export function everyStep(env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here: OnBoard = onBoard(env)): ChainEntry[] {
+  return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record, here) }] : [] })
 }
+/** Those whose card is on the board: what a chain has to show, to agree to and to build. One that comes back from the trash is in its place again. */
+export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here?: OnBoard): ChainEntry[] { return everyStep(env, chain, here).filter(({ member }) => !member.gone) }
+
+/** Nothing is left of a chain whose every card was deleted, until one comes back. */
+export const hasSteps = (env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here?: OnBoard): boolean => !chain.specs.length || chainRecords(env, chain, here).length > 0
 
 export function loadChain(env: BuildEnv, id: string): SpecChain {
   const chain = readSpecChain(env.projectHome, id)
@@ -103,11 +110,11 @@ function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberVie
   return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}), settled } }
 }
 
-export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
-  const entries = chainRecords(env, chain)
+export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): ChainView {
+  const every = everyStep(env, chain, here), entries = every.filter(({ member }) => !member.gone)
   const members = entries.map(entry => entry.member)
-  const branch = entries.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
-  const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
+  const branch = every.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
+  const prUrl = every.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
   const intent = chain.state === 'draft' ? planIntent(env, entries.map(entry => entry.record)) : undefined
@@ -134,22 +141,28 @@ export function chainEngineOf(env: BuildEnv, chain: Pick<SpecChain, 'engine' | '
   return chain.engine ?? env.chainEngine?.(chain.conversationId)
 }
 
+/** What every window is told of a chain that changed, or whose cards did. */
+export const chainNews = (env: BuildEnv, chain: SpecChain): ChainView | null => hasSteps(env, chain) ? chainView(env, chain) : null
+
 /** The chains of a project, in the order every client lists them (see `chainListOrder`). */
-export function chainViews(env: BuildEnv): ChainView[] { return listSpecChains(env.projectHome).map(chain => chainView(env, chain)).sort(chainListOrder) }
+export function chainViews(env: BuildEnv): ChainView[] {
+  const here = onBoard(env)
+  return listSpecChains(env.projectHome).filter(chain => hasSteps(env, chain, here)).map(chain => chainView(env, chain, here)).sort(chainListOrder)
+}
 
 /** The chain a Spec is in, if any. */
 export function chainOf(env: BuildEnv, specId: number): SpecChain | undefined { return chainOfSpec(listSpecChains(env.projectHome), specId) }
 
 /** The plan a conversation holds: its newest chain that is not finished, else its newest one. */
 export function chainOfConversation(env: BuildEnv, conversationId: string): SpecChain | undefined {
-  const own = listSpecChains(env.projectHome).filter(chain => chain.conversationId === conversationId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const own = listSpecChains(env.projectHome).filter(chain => chain.conversationId === conversationId && hasSteps(env, chain)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return own.find(chain => chain.state !== 'done') ?? own[0]
 }
 
 function world(env: BuildEnv): { find: (id: number) => ChainMember | undefined; taken: (id: number) => string | undefined } {
-  const chains = listSpecChains(env.projectHome)
+  const chains = listSpecChains(env.projectHome), here = onBoard(env)
   return {
-    find: id => { const record = recordOf(env, id); return record ? memberOf(env, record) : undefined },
+    find: id => { const record = recordOf(env, id); return record ? memberOf(env, record, here) : undefined },
     taken: id => chainOfSpec(chains, id)?.id,
   }
 }

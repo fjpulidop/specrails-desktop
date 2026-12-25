@@ -11,27 +11,29 @@ import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, fields, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
-import { listSpecChains, listSpecRecords, readSpecRecord } from '../../specs/runtime/spec-record-store'
-import { intentOfConversation, loadSpec } from '../../specs/runtime/spec-records'
+import { listSpecChains, listSpecRecords } from '../../specs/runtime/spec-record-store'
+import { intentOfConversation, loadSpec, onBoard } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
-import { chainRecords, createChain, updateChain } from './chain-service'
+import { chainRecords, createChain, hasSteps, updateChain } from './chain-service'
 import { presentIntent, type PresentFacts, type Presented } from './intent-service'
 
-/** The plan a conversation is still putting together: its newest chain that was not launched. */
+/** The plan a conversation is still putting together: its newest chain that was not launched, unless they deleted every card of it. */
 export function draftPlanOf(env: BuildEnv, conversationId: string): SpecChain | undefined {
-  return listSpecChains(env.projectHome).filter(chain => chain.conversationId === conversationId && chain.state === 'draft').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  return listSpecChains(env.projectHome).filter(chain => chain.conversationId === conversationId && chain.state === 'draft').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).find(chain => hasSteps(env, chain))
 }
+/** Its steps, in order. One whose card they deleted is none: the ones after it move up. */
+const stepsOf = (env: BuildEnv, plan: SpecChain | undefined): SpecRecord[] => plan ? chainRecords(env, plan).map(({ record }) => record) : []
 
 /** Whether what a conversation defines has several steps, and some still has to be agreed to. */
 export function isBeingPlanned(env: BuildEnv, conversationId: string): boolean {
-  const steps = draftPlanOf(env, conversationId)?.specs ?? []
-  return steps.length > 1 && steps.some(id => readSpecRecord(env.projectHome, id)?.state === 'intent')
+  const steps = stepsOf(env, draftPlanOf(env, conversationId))
+  return steps.length > 1 && steps.some(({ state }) => state === 'intent')
 }
 
 /** What the conversation defined on its own before any plan: its Intent, or the Spec it saved and nobody started. */
 function ownSpec(env: BuildEnv, conversationId: string): SpecRecord | undefined {
   return intentOfConversation(env, conversationId)
-    ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+    ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
 export interface PlanStanding extends Presented {
@@ -64,11 +66,12 @@ export function presentPlanStep(author: ChangeAuthor, env: BuildEnv, conversatio
     const presented = presentIntent(author, env, {}, input, by, { ...factsOf(undefined), beside: [first.id] })
     return { ...presented, chain: createChain(env, { name: name ?? (first.title || 'Plan'), specs: [first.id, presented.record.id], conversationId }), chainChanged: true }
   }
-  if (step > draft.specs.length + 1) throw new SpecChainError('missing-field', `This plan has ${draft.specs.length} ${draft.specs.length === 1 ? 'step' : 'steps'} so far: present step ${draft.specs.length + 1} before any later one.`)
-  const existing = draft.specs[step - 1]
+  const order = stepsOf(env, draft).map(({ id }) => id)
+  if (step > order.length + 1) throw new SpecChainError('missing-field', `This plan has ${order.length} ${order.length === 1 ? 'step' : 'steps'} so far: present step ${order.length + 1} before any later one.`)
+  const existing = order[step - 1]
   if (existing === undefined || name !== undefined) refuseElsewhere(env.ownership, { chain: draft.id })
-  const presented = existing !== undefined ? presentIntent(author, env, { id: existing }, input, by, factsOf(loadSpec(env, existing).record)) : presentIntent(author, env, {}, input, by, { ...factsOf(undefined), beside: draft.specs })
-  const specs = existing !== undefined ? undefined : [...draft.specs, presented.record.id]
+  const presented = existing !== undefined ? presentIntent(author, env, { id: existing }, input, by, factsOf(loadSpec(env, existing).record)) : presentIntent(author, env, {}, input, by, { ...factsOf(undefined), beside: order })
+  const specs = existing !== undefined ? undefined : [...order, presented.record.id]
   if (specs === undefined && name === undefined) return { ...presented, chain: draft, chainChanged: false }
   return { ...presented, chain: updateChain(env, draft.id, { ...(specs ? { specs } : {}), ...(name !== undefined ? { name } : {}) }), chainChanged: true }
 }
@@ -95,7 +98,7 @@ export function presentSteps(author: ChangeAuthor, env: BuildEnv, conversationId
   for (const [index, entry] of entries.entries()) {
     const { step: said, ...input } = fields(entry) ?? {}
     const draft = draftPlanOf(env, conversationId), title = typeof input.title === 'string' ? input.title.trim() : ''
-    const titles = draft ? chainRecords(env, draft).map(({ record }) => record.title) : [], many = draft ? draft.specs.length : steps.length ? 1 : 0, named = title ? titles.indexOf(title) : -1
+    const titles = stepsOf(env, draft).map(record => record.title), many = draft ? titles.length : steps.length ? 1 : 0, named = title ? titles.indexOf(title) : -1
     if (said === undefined && named < 0 && many > 1 && !(isList && title && input.keep !== true)) {
       refused.push({ reason: `This plan has ${many} steps: say in step which one (${titles.map((each, place) => `${place + 1} "${each}"`).join(', ')}).` })
       continue

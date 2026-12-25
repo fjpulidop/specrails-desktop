@@ -369,7 +369,8 @@
       "person": "a sua própria decisão",
       "prClosed": "Pull request fechada",
       "missionElsewhere": "A sua missão está noutro computador",
-      "missionArchived": "A sua missão está arquivada"
+      "missionArchived": "A sua missão está arquivada",
+      "cardDeleted": "Foi eliminada"
     },
     "hint": {
       "budget": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar nesta Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
@@ -435,7 +436,8 @@
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
       "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
       "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
-      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a.",
+      "cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
     }
   },
   "stopBuild": {

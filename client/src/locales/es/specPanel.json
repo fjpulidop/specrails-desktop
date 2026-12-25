@@ -369,7 +369,8 @@
       "person": "tu propia decisión",
       "prClosed": "Pull request cerrada",
       "missionElsewhere": "Su misión está en otro ordenador",
-      "missionArchived": "Su misión está archivada"
+      "missionArchived": "Su misión está archivada",
+      "cardDeleted": "Se eliminó"
     },
     "hint": {
       "budget": "Lo máximo que el agente puede trabajar y gastar en esta Spec. El tiempo esperando un límite de uso o la red no cuenta.",
@@ -435,7 +436,8 @@
       "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
       "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala.",
       "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lánzala de nuevo y la construye una misión nueva.",
-      "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lánzala de nuevo, o lánzala sin más y la construye una misión nueva."
+      "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lánzala de nuevo, o lánzala sin más y la construye una misión nueva.",
+      "cardDeleted": "Se eliminó mientras se construía. Su trabajo está donde estaba: lánzala de nuevo para seguir con ella, o descártala."
     }
   },
   "stopBuild": {

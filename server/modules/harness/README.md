@@ -84,7 +84,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   runs has ended. What such a rail had delivered stays delivered, and when its checks fail
   it is over (`ended-mission`). Launched again, a new mission builds it, with the provider,
   model and effort of the one it had (else its chain's, else the project's provider, which
-  also takes over when that one cannot be used on this computer). `unreachable`
+  also takes over when that one cannot be used on this computer). Deleting the card of what
+  is being built stops it at once, whoever deletes it (`cardDeleted`). `unreachable`
   ([runtime/rail-ports.ts](runtime/rail-ports.ts)) says of any mission whether somebody can
   be spoken to in it: the same rule decides whether an agent is offered to put a pull
   request right before a merge.
@@ -149,7 +150,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   Spec when the one before it has finished, on the branch the chain shares, ending in
   one pull request. A Spec that stopped holds the ones behind it. Once that pull request
   is merged it takes nothing more: what comes after opens another one, from a branch name
-  the chain has not delivered on, whichever computer did.
+  the chain has not delivered on, whichever computer did. A Spec whose card is in the trash
+  keeps its place in the chain and counts for nothing until it comes back; what it had
+  delivered is still on the branch they share. One that comes back to a chain that had
+  finished holds it: nothing starts until the person launches it again.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
