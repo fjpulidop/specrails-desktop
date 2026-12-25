@@ -16,10 +16,16 @@ export interface SpecDefinition {
   description?: string
   problem?: string
   outcome?: string
-  criteria?: Array<{ id: string; text: string; kind: CriterionKind }>
+  criteria?: Array<{ id: string; text: string; kind: CriterionKind; shown?: string }>
   constraints?: string[]
   outOfScope?: string[]
   openQuestions?: Array<{ question: string; answer?: string; delegated?: boolean }>
+  /** The ones taken while it was defined. Without a reason: the person's word. */
+  decisions?: Array<{ text: string; reason?: string }>
+  /** How the person will see it, what waits for another Spec, and what it may collide with. */
+  seeing?: string
+  completes?: string
+  careful?: string[]
   repositories?: string[]
   priority?: string
   labels?: string[]
@@ -29,7 +35,7 @@ export interface SpecDefinition {
 }
 export type DefinitionField = keyof SpecDefinition
 /** In the order a person reads them. */
-export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
+export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
 
 const ACTORS = ['person', 'agent', 'specrails', 'jira', 'unknown'] as const
 const WAYS = ['app', 'mcp', 'companion', 'order', 'merge', 'outside'] as const
@@ -83,11 +89,13 @@ function told(definition: Record<string, unknown>): SpecDefinition {
 
 /** What a Spec says: its record when it has one, and what only its card has. */
 export function definitionOf(card: object, record?: object): SpecDefinition {
-  const on = card as Card, spec = record as Partial<SpecRecord> | undefined
+  const on = card as Card, spec = record as Partial<SpecRecord> | undefined, decided = Array.isArray(spec?.decisions) ? spec.decisions.filter(({ defining }) => defining) : undefined
   const mine = spec ? {
     title: words(spec.title) ?? '', problem: words(spec.problem), outcome: words(spec.outcome),
-    criteria: Array.isArray(spec.criteria) && spec.criteria.length ? activeCriteria({ criteria: spec.criteria }).map(({ id, text, kind }) => ({ id, text, kind })) : undefined,
-    constraints: lines(spec.constraints), outOfScope: lines(spec.outOfScope), openQuestions: Array.isArray(spec.openQuestions) && spec.openQuestions.length ? spec.openQuestions : undefined,
+    criteria: Array.isArray(spec.criteria) && spec.criteria.length ? activeCriteria({ criteria: spec.criteria }).map(({ id, text, kind, shown }) => ({ id, text, kind, ...(shown ? { shown } : {}) })) : undefined,
+    constraints: lines(spec.constraints), outOfScope: lines(spec.outOfScope),
+    openQuestions: Array.isArray(spec.openQuestions) && spec.openQuestions.length ? spec.openQuestions.map(({ question, answer, delegated }) => ({ question, ...(answer === undefined ? {} : { answer }), ...(delegated === undefined ? {} : { delegated }) })) : undefined,
+    decisions: decided?.length ? decided.map(({ text, reason }) => ({ text, ...(reason ? { reason } : {}) })) : undefined, seeing: words(spec.seeing), completes: words(spec.completes), careful: lines(spec.careful),
   } : { title: words(on.title) ?? '', description: words(on.description) }
   return told({ ...mine, repositories: lines(spec?.repositoryIds) ?? lines(on.repositoryIds), priority: words(on.priority), labels: lines(on.labels), assignee: words(on.assignee), nonGoals: lines(on.nonGoals), intent: on.intent && typeof on.intent === 'object' ? on.intent : undefined })
 }
@@ -101,10 +109,11 @@ export function canonical(value: unknown): string {
 export function changedFields(before: SpecDefinition | null, after: SpecDefinition | null): DefinitionField[] {
   return DEFINITION_FIELDS.filter(field => canonical(before?.[field]) !== canonical(after?.[field]) && (before?.[field] !== undefined || (after?.[field] !== undefined && after[field] !== '')))
 }
-/** The fields in which two versions do not say the same to who reads them. A criterion that came back may have another id. */
+/** The fields in which two versions do not say the same to who reads them. A criterion that came back may have another id, and a decision nobody said why of, a reason. */
 export function differingFields(a: SpecDefinition, b: SpecDefinition): DefinitionField[] {
-  const said = ({ criteria }: SpecDefinition): string => canonical(criteria?.map(({ text, kind }) => [text, kind]))
-  return changedFields(a, b).filter(field => field !== 'criteria' || said(a) !== said(b))
+  const said = ({ criteria }: SpecDefinition): string => canonical(criteria?.map(({ text, kind, shown }) => [text, kind, shown]))
+  const decided = ({ decisions }: SpecDefinition, other: SpecDefinition): string => canonical(decisions?.map(({ text, reason }, at) => [text, other.decisions?.[at]?.reason && reason]))
+  return changedFields(a, b).filter(field => field === 'criteria' ? said(a) !== said(b) : field === 'decisions' ? decided(a, b) !== decided(b, a) : true)
 }
 
 /** What happened to a Spec between two versions of its record, when it is something a person would look for. */
@@ -149,11 +158,16 @@ const READERS: { [F in DefinitionField]-?: (value: unknown) => SpecDefinition[F]
   description: value => isText(value, LONG) ? value : undefined,
   problem: value => isText(value, LONG) ? value : undefined,
   outcome: value => isText(value, LONG) ? value : undefined,
-  criteria: value => Array.isArray(value) && value.length <= MANY && value.every(item => isRecord(item) && isText(item.id, 20) && isText(item.text, LINE))
-    ? value.map(item => ({ id: item.id, text: item.text, kind: item.kind === 'judgement' ? 'judgement' : 'checkable' })) : undefined,
+  criteria: value => Array.isArray(value) && value.length <= MANY && value.every(item => isRecord(item) && isText(item.id, 20) && isText(item.text, LINE) && (item.shown === undefined || isText(item.shown, LINE)))
+    ? value.map(item => ({ id: item.id, text: item.text, kind: item.kind === 'judgement' ? 'judgement' : 'checkable', ...(item.shown ? { shown: item.shown } : {}) })) : undefined,
   constraints: value => isList(value, MANY, LINE) ? value : undefined,
   outOfScope: value => isList(value, MANY, LINE) ? value : undefined,
   openQuestions: QUESTIONS,
+  decisions: value => Array.isArray(value) && value.length <= MANY && value.every(item => isRecord(item) && isText(item.text, LINE) && (item.reason === undefined || isText(item.reason, LINE)))
+    ? value.map(item => ({ text: item.text, ...(item.reason ? { reason: item.reason } : {}) })) : undefined,
+  seeing: value => isText(value, LINE) ? value : undefined,
+  completes: value => isText(value, LINE) ? value : undefined,
+  careful: value => isList(value, MANY, LINE) ? value : undefined,
   repositories: value => isList(value, MANY, 200) ? value : undefined,
   priority: value => isText(value, 40) ? value : undefined,
   labels: value => isList(value, MANY, 1000) ? value : undefined,
@@ -201,7 +215,7 @@ export function readComputerName(value: unknown): string {
 
 // ── Bringing one back ──────────────────────────────────────────────────────────────────────
 
-export interface CriterionStep { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind }
+export interface CriterionStep { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string }
 /**
  * The amendments that leave the criteria of a saved Spec as a version had them. One that was retired since comes back
  * with another id: ids are never used again. What is missing is added before anything is retired, so that the Spec is
@@ -215,9 +229,13 @@ export function criteriaSteps(now: NonNullable<SpecDefinition['criteria']>, vers
     const twin = spare.findIndex(criterion => criterion.text === wanted.text && criterion.kind === wanted.kind)
     if (twin >= 0) spare.splice(twin, 1); else missing.push(wanted)
   }
-  const steps: CriterionStep[] = version.flatMap(({ id, text, kind }) => { const mine = now.find(criterion => criterion.id === id); return !mine || (mine.text === text && mine.kind === kind) ? [] : [{ change: 'changed', criterionId: id, text, kind }] })
+  const how = ({ shown }: (typeof version)[number]): Pick<CriterionStep, 'shown'> => shown ? { shown } : {}
+  const steps: CriterionStep[] = version.flatMap(wanted => {
+    const { id, text, kind, shown } = wanted, mine = now.find(criterion => criterion.id === id)
+    return !mine || (mine.text === text && mine.kind === kind && (!shown || mine.shown === shown)) ? [] : [{ change: 'changed', criterionId: id, text, kind, ...how(wanted) }]
+  })
   for (let active = now.length; missing.length || spare.length;) {
-    if (missing.length && (active < most || !spare.length)) { const { text, kind } = missing.shift()!; steps.push({ change: 'added', text, kind }); active++ }
+    if (missing.length && (active < most || !spare.length)) { const wanted = missing.shift()!; steps.push({ change: 'added', text: wanted.text, kind: wanted.kind, ...how(wanted) }); active++ }
     else { steps.push({ change: 'retired', criterionId: spare.shift()!.id }); active-- }
   }
   return steps

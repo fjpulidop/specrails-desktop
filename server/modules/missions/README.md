@@ -24,7 +24,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/mission-elsewhere-gate.ts](runtime/mission-elsewhere-gate.ts): what is refused in a mission that another computer has
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
-- [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote
+- [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote, and whether they wrote the words an agent copies
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
 Run `npx vitest run server/modules/missions` and any affected consumers.
@@ -127,6 +127,16 @@ wrote in the conversation ([person-messages.ts](runtime/person-messages.ts),
 enforced in `server/mcp/v2/core/registry.ts`). A mission never continues on its
 own; only a rail pushes turns. The server mints a capability per turn; the
 deprecated header and env names in agent-tier.ts grant nothing.
+
+**The person's words** (`personSaid`, `person-messages.ts`): what only the
+person decides about a Spec can also be done in the conversation. The agent
+copies what they wrote, and the host looks for it: in this conversation, after
+the moment the action asks for, whole when the message is short and in whole
+sentences when it is long. It is not theirs when it is a quotation or code in
+their message, when Specrails or an outside assistant sent it, when it came from
+another computer or a phone, or when it was sent less than three seconds after
+what it would answer was in front of them. The record keeps the words copied;
+the whole message (`wholeMessage`) stays in the conversation.
 
 ## Input delivery
 

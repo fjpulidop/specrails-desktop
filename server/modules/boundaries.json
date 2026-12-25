@@ -1039,7 +1039,6 @@
         "node:crypto"
       ],
       "runtime/code-explorer-router.ts": [
-        "../../../build-dirs",
         "../../../db",
         "../../../feature-flags",
         "../../../project-registry",
@@ -1047,16 +1046,36 @@
         "../../../project-repository-provenance",
         "../../../providers",
         "../../../types",
-        "../../../util/git-invocation",
         "./code-activity",
+        "./code-files",
+        "./code-search",
         "./file-provenance",
         "./file-story",
         "./file-story-manager",
         "./file-summary-manager",
-        "child_process",
         "express",
         "fs",
         "node:crypto",
+        "path"
+      ],
+      "runtime/code-files.ts": [
+        "../../../build-dirs",
+        "../../../project-repositories",
+        "../../../util/git-invocation",
+        "./file-provenance",
+        "child_process",
+        "fs",
+        "path"
+      ],
+      "runtime/code-search.ts": [
+        "../../../build-dirs",
+        "../../../project-repositories",
+        "../../../util/git-invocation",
+        "./code-files",
+        "./file-provenance",
+        "child_process",
+        "crypto",
+        "fs",
         "path"
       ],
       "runtime/file-provenance.ts": [
@@ -1107,7 +1126,8 @@
         "../../../feature-flags",
         "../../../project-repositories",
         "./code-explorer-router",
-        "node:crypto",
+        "./code-files",
+        "./code-search",
         "node:fs",
         "node:path"
       ]
@@ -1522,6 +1542,7 @@
       ],
       "runtime/bring-back-service.ts": [
         "../../specs/domain/intent",
+        "../../specs/domain/intent-card",
         "../../specs/domain/non-goals",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -2216,7 +2237,8 @@
         "node:string_decoder"
       ],
       "runtime/person-messages.ts": [
-        "../../../db"
+        "../../../db",
+        "../../specs/domain/spec-record"
       ],
       "runtime/session-renewal.ts": [
         "../../../db",
@@ -2518,6 +2540,7 @@
         "./spec-record"
       ],
       "domain/spec-markdown.ts": [
+        "./intent-card",
         "./spec-record"
       ],
       "domain/spec-ownership.ts": [

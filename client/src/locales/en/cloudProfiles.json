@@ -643,7 +643,11 @@
     "mode": "How it is built",
     "autoCheck": "Auto Check",
     "heldReason": "Why it waits",
-    "retiredBy": "In force or retired"
+    "retiredBy": "In force or retired",
+    "shown": "How it is shown",
+    "seeing": "How it will be seen",
+    "completes": "What is completed later",
+    "careful": "What to be careful with"
   },
   "errors": {
     "unreachable": "Specrails is not answering. Try again.",

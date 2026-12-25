@@ -643,7 +643,11 @@
     "mode": "実装のしかた",
     "autoCheck": "Auto Check",
     "heldReason": "待っている理由",
-    "retiredBy": "有効か取り下げ済みか"
+    "retiredBy": "有効か取り下げ済みか",
+    "shown": "確かめ方",
+    "seeing": "どう見えるか",
+    "completes": "あとで補う内容",
+    "careful": "気をつけること"
   },
   "errors": {
     "unreachable": "Specrails が応答しません。もう一度お試しください。",

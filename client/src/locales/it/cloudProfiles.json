@@ -643,7 +643,11 @@
     "mode": "Come viene costruita",
     "autoCheck": "Auto Check",
     "heldReason": "Perché aspetta",
-    "retiredBy": "Attivo o ritirato"
+    "retiredBy": "Attivo o ritirato",
+    "shown": "Come si verifica",
+    "seeing": "Come si vedrà",
+    "completes": "Cosa si completa dopo",
+    "careful": "A cosa fare attenzione"
   },
   "errors": {
     "unreachable": "Specrails non risponde. Riprova.",

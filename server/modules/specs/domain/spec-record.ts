@@ -262,6 +262,8 @@ export interface SpecRecord {
   careful?: string[]
   /** The last time someone other than the person changed what the Intent says: a yes in words has to come after it. */
   wordedAt?: string
+  /** How many of its pieces the agent changed on the person's words since then. */
+  passed?: number
   /** The person's one gesture: it accepted and saved the Intent, and said what follows. */
   agreed?: { at: string; via: AgreedVia; then: AgreedNext; said?: Said }
   /** Agreed and saved, and its building could not start. */
@@ -599,16 +601,20 @@ export function readerScope(record: SpecRecord, hash: (text: string) => string):
   const chosen = chosenCriteria(record)
   // Leaving to the agent a question that was read open gives nothing new to read.
   const asAsked = { ...record, openQuestions: record.openQuestions.map(({ delegated: _delegated, ...item }) => item) }
-  return { full: false, body: ![record, asAsked].some(each => hash(bodyText(each)) === seen.body), criteria: activeCriteria(record).filter(criterion => !chosen.has(criterion.id) && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
+  return { full: false, body: ![record, asAsked].some(each => hash(bodyText(each)) === seen.body), criteria: activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.read && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
 }
 const criterionText = (criterion: SpecCriterion): string => [criterion.kind, criterion.text, ...(criterion.shown ? [criterion.shown] : [])].join('\n')
 /**
- * The criteria that say what a choice of the person wrote, `added` when it put them there. The reader read them with the
- * option or the decision that carried them: choosing between things already read leaves nothing new to read.
+ * The criteria that say what a choice of the person wrote, `added` when it put them there. `read`: as the option or the
+ * decision that carried them says it, which the reader read: choosing between things already read leaves nothing new to read.
  */
-function chosenCriteria(record: SpecRecord): Map<string, { added: boolean }> {
-  const wrote = [...record.openQuestions.flatMap(item => item.wrote ?? []), ...record.decisions.flatMap(item => item.turned?.wrote ?? [])]
-  return new Map(wrote.filter(item => criterionOf(record, item.id)?.text === item.text).map(item => [item.id, { added: !item.before }]))
+function chosenCriteria(record: SpecRecord): Map<string, { added: boolean; read: boolean }> {
+  const choices = [
+    ...record.openQuestions.map(item => ({ wrote: item.wrote ?? [], offered: (item.options ?? []).flatMap(option => option.criteria ?? []) })),
+    ...record.decisions.map(item => ({ wrote: item.turned?.wrote ?? [], offered: item.otherwise?.criteria ?? [] })),
+  ]
+  return new Map(choices.flatMap(({ wrote, offered }) => wrote.filter(item => criterionOf(record, item.id)?.text === item.text)
+    .map(item => [item.id, { added: !item.before, read: offered.some(each => each.text === item.text) }] as const)))
 }
 /**
  * Everything but the wording of the criteria. Which criteria exist is part of it: adding or

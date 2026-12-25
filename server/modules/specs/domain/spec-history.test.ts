@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canonical, changedFields, criteriaSteps, definitionOf, keptEntries, readComputerName, readDefinition, readHistoryEntry, readTime, whatHappened, type SpecDefinition } from './spec-history'
+import { canonical, changedFields, criteriaSteps, definitionOf, differingFields, keptEntries, readComputerName, readDefinition, readHistoryEntry, readTime, whatHappened, type SpecDefinition } from './spec-history'
+import { agree, changeIntentPart, closeReading, defineIntent, reopenIntent } from './intent-card'
 import { MOST_CRITERIA, activeCriteria, amend, decideAmendment, newIntent, proposeIntent, setRule, type SpecRecord } from './spec-record'
 
 const AT = '2026-12-20T10:00:00.000Z', ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -10,6 +11,22 @@ describe('what a Spec says', () => {
   it('is its record and what only the card has, never how its work goes', () => {
     expect(definitionOf({ title: 'Card', description: 'Body', status: 'todo', priority: 'high', labels: ['a'], assignee: ' ', repositoryIds: ['web'], metadata: { secret: 1 }, jira_key: 'A-1' }, record))
       .toEqual({ title: 'T', problem: 'P', criteria: [criterion('C1', 'One.')], repositories: ['api'], priority: 'high', labels: ['a'] })
+  })
+  it('is also how each criterion is shown, what was decided, how it will be seen and what to be careful with, never what was offered nor how it was read', () => {
+    const defined = defineIntent(record, {
+      keep: true, criteria: [{ id: 'C1', text: 'One.', shown: 'A test' }], openQuestions: [{ question: 'Q', options: [{ text: 'A', recommended: true, criteria: [{ text: 'Two.' }] }, { text: 'B' }], changes: 'x' }], decisions: [{ text: 'Keep it', reason: 'why', otherwise: 'Drop it' }, { text: 'It is a file', reason: 'It travels' }],
+      seeing: 'Open it', completes: 'The rest later', careful: ['Money'], found: { places: [{ path: 'a.ts', why: 'x' }] }, small: true,
+    }, 'agent', AT)
+    const said = { title: 'T', problem: 'P', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], openQuestions: [{ question: 'Q' }], decisions: [{ text: 'Keep it', reason: 'why' }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Open it', completes: 'The rest later', careful: ['Money'], repositories: ['api'] }
+    expect(definitionOf({ title: 'Card' }, defined)).toEqual(said)
+    expect(definitionOf({ title: 'Card' }, closeReading(defined, text => text, AT))).toEqual(said)
+    expect(readDefinition(JSON.parse(JSON.stringify(said)))).toEqual(said)
+    const turned = changeIntentPart(changeIntentPart(defined, { decision: 'D1', turn: true }, AT), { question: 0, option: 0 }, AT)
+    expect(definitionOf({}, turned)).toMatchObject({ openQuestions: [{ question: 'Q', answer: 'A' }], decisions: [{ text: 'Drop it' }, { text: 'It is a file' }], criteria: [{ id: 'C1' }, { id: 'C2', text: 'Two.' }] })
+  })
+  it('one that says nothing of that is the same it was before there could be any', () => {
+    const old = { ...record, openQuestions: [{ question: 'Q', answer: 'A' }, { question: 'R', delegated: true as const }], decisions: [{ id: 'D1', text: 'Taken while building', reason: 'r', at: AT, by: 'agent' as const }] }
+    expect(canonical(definitionOf({}, old))).toBe('{"criteria":[{"id":"C1","kind":"checkable","text":"One."}],"openQuestions":[{"answer":"A","question":"Q"},{"delegated":true,"question":"R"}],"problem":"P","repositories":["api"],"title":"T"}')
   })
   it('is the text of the card while it has no record', () => {
     expect(definitionOf({ title: 'Card', description: 'Body', labels: [], repositoryIds: ['web'] })).toEqual({ title: 'Card', description: 'Body', repositories: ['web'] })
@@ -36,6 +53,17 @@ describe('what happened to it', () => {
     expect(whatHappened(asked, decideAmendment(asked, 'A1', true, AT))).toEqual({ op: 'amended', ref: 'A1' })
     expect(whatHappened(asked, decideAmendment(asked, 'A1', false, AT))).toBeNull()
   })
+  it('says that it was saved when the person agrees to it, and that it is open again when they undo that', () => {
+    const intent = closeReading({ ...proposeIntent(newIntent(1, AT), { title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'One.' }] }, 'agent', AT), readerSeen: { body: '', criteria: {}, fullAt: AT } }, text => text, AT), agreed = agree(intent, { then: 'live', via: 'app' }, AT)
+    expect(whatHappened(intent, agreed)).toEqual({ op: 'saved' })
+    expect(whatHappened(agreed, reopenIntent(agreed, AT))).toEqual({ op: 'reopened' })
+  })
+  it('differs in what who reads it would see: not in the number of a criterion, nor in a reason only one of them has', () => {
+    const one: SpecDefinition = { title: 'T', criteria: [criterion('C1', 'One.')], decisions: [{ text: 'A', reason: 'why' }] }
+    expect(differingFields(one, { title: 'T', criteria: [criterion('C7', 'One.')], decisions: [{ text: 'A' }] })).toEqual([])
+    expect(differingFields(one, { title: 'T', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], decisions: [{ text: 'A', reason: 'another' }], seeing: 'x' })).toEqual(['criteria', 'decisions', 'seeing'])
+    expect(differingFields(one, { title: 'T', criteria: one.criteria! })).toEqual(['decisions'])
+  })
 })
 
 describe('what is kept of too many', () => {
@@ -58,6 +86,7 @@ describe('what arrives from another computer', () => {
   it.each([
     ['no entry', null], ['a list', []], ['another id', { ...entry, id: '../x' }], ['no time', { ...entry, at: 'yesterday' }], ['a time that is not text', { ...entry, at: 1 }], ['fields that are not text', { ...entry, changed: [1] }], ['too many fields', { ...entry, changed: Array(501).fill('a') }],
     ['content without a title', { ...entry, content: {} }], ['a title that is not text', { ...entry, content: { title: { html: 1 } } }], ['criteria of another shape', { ...entry, content: { title: 'T', criteria: [{ id: 'C1' }] } }],
+    ['how it is shown that is not text', { ...entry, content: { title: 'T', criteria: [{ id: 'C1', text: 'One.', shown: {} }] } }], ['decisions of another shape', { ...entry, content: { title: 'T', decisions: [{ reason: 'r' }] } }], ['a reason that is not text', { ...entry, content: { title: 'T', decisions: [{ text: 'A', reason: [] }] } }], ['cares that are not lines', { ...entry, content: { title: 'T', careful: [{}] } }],
     ['too long a text', { ...entry, content: { title: 'T', problem: 'x'.repeat(1_000_001) } }], ['too many labels', { ...entry, content: { title: 'T', labels: Array(501).fill('a') } }], ['an old intent of another shape', { ...entry, content: { title: 'T', intent: { problem: 'P' } } }],
   ])('is not believed with %s', (_what, value) => { expect(readHistoryEntry(value)).toBeNull() })
   it('names a computer in one short line, whatever it calls itself', () => {
@@ -84,6 +113,10 @@ describe('going back to other criteria', () => {
     expect(criteriaSteps([criterion('C1', 'One.'), criterion('C3', 'Three.')], [criterion('C1', 'One!'), criterion('C2', 'Two.')], 40)).toEqual([{ change: 'changed', criterionId: 'C1', text: 'One!', kind: 'checkable' }, { change: 'added', text: 'Two.', kind: 'checkable' }, { change: 'retired', criterionId: 'C3' }])
     expect(criteriaSteps([criterion('C1', 'One.'), criterion('C3', 'Two.')], [criterion('C1', 'One.'), criterion('C2', 'Two.')], 40)).toEqual([])
     expect(criteriaSteps([criterion('C1', 'One.')], [criterion('C1', 'One.', 'judgement')], 40)).toEqual([{ change: 'changed', criterionId: 'C1', text: 'One.', kind: 'judgement' }])
+    // How it was shown comes back with it; one that said nothing of it takes nothing away.
+    const shown = { ...criterion('C1', 'One.'), shown: 'A test' }
+    expect(criteriaSteps([criterion('C1', 'One.')], [shown, { ...criterion('C2', 'Two.'), shown: 'By hand' }], 40)).toEqual([{ change: 'changed', criterionId: 'C1', text: 'One.', kind: 'checkable', shown: 'A test' }, { change: 'added', text: 'Two.', kind: 'checkable', shown: 'By hand' }])
+    expect(criteriaSteps([shown], [criterion('C1', 'One.')], 40)).toEqual([])
   })
   it('never leaves it without criteria, nor with more than it can have', () => {
     const many = Array.from({ length: MOST_CRITERIA }, (_, n) => `New ${n}`), other = Array.from({ length: MOST_CRITERIA }, (_, n) => criterion(`C${n + 100}`, `Old ${n}`))

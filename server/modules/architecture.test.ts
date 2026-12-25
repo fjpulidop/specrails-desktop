@@ -119,7 +119,7 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/spec-history.ts': ['./intent', './spec-record'],
   // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
   'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
-  'specs/domain/spec-markdown.ts': ['./spec-record'],
+  'specs/domain/spec-markdown.ts': ['./intent-card', './spec-record'],
   'specs/domain/auto-check.ts': ['./spec-record'],
   // The Intent as the person agrees to it stands on the record, which knows nothing of it.
   'specs/domain/intent-card.ts': ['./spec-record'],

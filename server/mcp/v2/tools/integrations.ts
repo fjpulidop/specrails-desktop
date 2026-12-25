@@ -187,6 +187,26 @@ function requireRepository(ctx: V2CallContext, scope: CodeScope): void {
   }
 }
 
+/** Why a search did not look at everything, by the kind of reason; the rest are files that could not be read. */
+const CUT_BY: ReadonlyArray<[RegExp, string]> = [[/time-limit|cancelled/, 'time'], [/(entry|file|byte|output|repository)-limit/, 'size'], [/repository-unavailable/, 'repository']]
+const LIKE_A_REGEX = /\.[*+]|\\[bBdDsSwW.()[\]{}]|^\^|\$$|\[[^\]]*\]|\(\?/
+
+/** What a search found, in a line that says first when it did not look at everything, and why. */
+function searchSummary(ctx: V2CallContext, query: string, out: Row, count: number): string {
+  const say = (key: string, params: Record<string, string | number> = {}) => ctx.v2.t(`integrations.${key}`, params)
+  const parts = asArray(out.anyOf).map(String), shown = neutralize(parts.length ? parts.join(', ') : query)
+  const reasons = asArray(out.truncationReasons).map(String).filter((reason) => reason !== 'match-limit')
+  const total = typeof out.total === 'number' ? out.total : undefined
+  const first = parts.length ? [say('summary.code_search_any', { query: neutralize(query) })] : []
+  if (reasons.length || (out.truncated === true && total === undefined)) {
+    const why = reasons.length ? CUT_BY.find(([pattern]) => reasons.some((reason) => pattern.test(reason)))?.[1] ?? 'files' : 'size'
+    return [say('summary.code_search_cut', { why: say(`search.${why}`), count, query: shown }), ...first].join(' ')
+  }
+  if (total !== undefined && total > count) return [...first, say('summary.code_search_more', { count, total, files: Number(out.files ?? 0), query: shown })].join(' ')
+  if (!count) return [say('summary.code_search_none', { query: shown }), ...(LIKE_A_REGEX.test(query) ? [say('summary.code_search_literal')] : [])].join(' ')
+  return [...first, say('summary.code_search', { count, query: shown })].join(' ')
+}
+
 const qs = (entries: Record<string, unknown>): string => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(entries)) if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
@@ -675,7 +695,7 @@ export const integrationsTool = defineTool({
     },
     code_search: {
       tier: 'read', required: ['query'],
-      doc: 'Literal source search (not regex). path narrows to a folder; options.caseSensitive. Searches every repository when repository is omitted.',
+      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const query = String(args.query)
@@ -684,10 +704,11 @@ export const integrationsTool = defineTool({
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'search', ...params })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/search${qs(params)}`))
-        const items = asArray(out.matches ?? out.results ?? out.items)
-        return result({ items, truncated: out.truncated === true, ...pick(out, ['scanned', 'budget']) }, {
-          summary: ctx.v2.t('integrations.summary.code_search', { count: items.length, query: neutralize(query) }),
-          untrusted: untrusted('/data/items/*/text', '/data/items/*/line', '/data/items/*/preview'),
+        const found = asArray(out.matches ?? out.results ?? out.items).map(asRecord)
+        const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, ['repositoryId', 'repositoryName', 'path', 'lineNumber', 'snippet']))
+        return result({ items, truncated: out.truncated === true, ...pick(out, ['total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
+          summary: searchSummary(ctx, query, out, items.length),
+          untrusted: untrusted('/data/items/*/snippet'),
         })
       },
     },

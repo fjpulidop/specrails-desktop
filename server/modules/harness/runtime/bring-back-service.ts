@@ -12,9 +12,10 @@
 import { createHash } from 'crypto'
 import { canonical, changedFields, criteriaSteps, definitionOf, differingFields, type ChangeAuthor, type CriterionStep, type DefinitionField, type SpecDefinition } from '../../specs/domain/spec-history'
 import { validateSpecIntent } from '../../specs/domain/intent'
+import { defineIntent, turnDecision, type DefineInput } from '../../specs/domain/intent-card'
 import { validateNonGoals } from '../../specs/domain/non-goals'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
-import { MOST_CRITERIA, SpecRecordError, activeCriteria, amend, intentFromLegacy, newIntent, proposeIntent, type IntentInput, type SpecRecord } from '../../specs/domain/spec-record'
+import { MOST_CRITERIA, SpecRecordError, activeCriteria, amend, intentFromLegacy, newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { HistoryLine, SpecHistory } from '../../specs/runtime/spec-history'
 import { SpecNotFoundError, changeSpec, createIntentCard, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { normalizeSpecTitle, specDescriptionError } from '../../specs/runtime/spec-title'
@@ -50,13 +51,27 @@ const isOfCard = (said: SpecDefinition): boolean => said.description !== undefin
 
 interface Step { way: BringBackWay; now: { definition: SpecDefinition; createdAt: string }; line: HistoryLine; version: SpecDefinition; expect: string; onCard: (ticket: Ticket) => void; onRecord: (record: SpecRecord, at: string) => SpecRecord; refused?: SpecRecordError }
 
+const backTo = (line: HistoryLine): string => `Back to the version of ${line.at.slice(0, 16).replace('T', ' ')} UTC.`
+/** The decisions it had then: one that is still there, whichever of its two ways it goes now, is that one, and what was decided since is not there any more. */
+function decidedThen(record: SpecRecord, decisions: NonNullable<SpecDefinition['decisions']>, at: string): SpecRecord {
+  let next = record
+  for (const { text } of decisions) {
+    const here = next.decisions.filter(item => item.defining)
+    if (here.some(item => item.text === text)) continue
+    const turned = here.find(item => item.turned?.text === text), other = here.find(item => !item.turned && item.otherwise?.text === text)
+    if (turned) next = turnDecision(next, turned.id, { back: true }, at)
+    else if (other) next = turnDecision(next, other.id, { turn: true }, at)
+  }
+  return { ...next, decisions: next.decisions.filter(item => !item.defining || decisions.some(({ text }) => text === item.text)) }
+}
 /** The whole Intent of a version. `known`: the criteria that are still there keep their ids. */
-function intentOf(env: SpecRecordsEnv, version: SpecDefinition, known: SpecRecord | undefined, at: string): IntentInput {
+function intentOf(env: SpecRecordsEnv, version: SpecDefinition, known: SpecRecord | undefined, at: string, why: string): DefineInput {
   const said = isOfCard(version) ? definitionOf({}, intentFromLegacy(0, at, { ...version, repositoryIds: version.repositories })) : version
   const ids = new Set(isOfCard(version) ? [] : known?.criteria.map(({ id }) => id)), here = env.repositories?.()
   return {
     title: said.title, problem: said.problem ?? '', outcome: said.outcome ?? '', constraints: said.constraints ?? [], outOfScope: said.outOfScope ?? [], openQuestions: said.openQuestions ?? [],
-    criteria: (said.criteria ?? []).map(({ id, text, kind }) => ({ ...(ids.has(id) ? { id } : {}), text, kind })),
+    criteria: (said.criteria ?? []).map(({ id, text, kind, shown }) => ({ ...(ids.has(id) ? { id } : {}), text, kind, shown: shown ?? null })),
+    decisions: (said.decisions ?? []).map(({ text, reason }) => ({ text, reason: reason ?? why })), seeing: said.seeing ?? '', completes: said.completes ?? '', careful: said.careful ?? [],
     // One that the project does not have any more cannot be named again.
     repositoryIds: (said.repositories ?? []).filter(id => !here || here.some(repository => repository.id === id)),
   }
@@ -94,9 +109,12 @@ function stepOf(env: SpecRecordsEnv, history: SpecHistory, id: number, change: s
     if (record.state === 'building') step.refused = new SpecRecordError('being-built', 'It is being built: who builds it was told what it asks for when it began, and would not hear of this. Stop the build first.')
     else if (!version.criteria?.length) step.refused = new SpecRecordError('nothing-to-bring-back', 'It had no criteria then, and only the criteria of a saved Spec can go back. Make a new Intent out of that version.')
     else step.onRecord = (current, at) => criteriaSteps(activeCriteria(current), version.criteria!, MOST_CRITERIA)
-      .reduce((now: SpecRecord, one: CriterionStep) => amend(now, { ...one, reason: `Back to the version of ${line.at.slice(0, 16).replace('T', ' ')} UTC.`, by: 'person' }, current.mode ?? 'live', at).record, current)
+      .reduce((now: SpecRecord, one: CriterionStep) => amend(now, { ...one, reason: backTo(line), by: 'person' }, current.mode ?? 'live', at).record, current)
   } else {
-    step.onRecord = (current, at) => proposeIntent(current, intentOf(env, version, way === 'intent' ? current : undefined, at), 'person', at)
+    step.onRecord = (current, at) => {
+      const then = decidedThen(current, version.decisions ?? [], at)
+      return defineIntent(then, intentOf(env, version, way === 'intent' ? then : undefined, at, backTo(line)), 'person', at)
+    }
     step.onCard = ticket => { cardFields(version)(ticket); delete ticket.repositoryIds }
   }
   return step

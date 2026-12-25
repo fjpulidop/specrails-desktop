@@ -87,6 +87,8 @@ export interface SpecDocument {
   rail?: JsonObject
   /** Texts kept beside the record that another computer needs (`delivery.md`, `legacy-description.md`). */
   texts?: { [file: string]: string }
+  /** The page that shows how it would look, of the `sketch` in its record. Apart from the texts: an older Specrails deletes one it does not know, and leaves this alone. */
+  sketch?: { html: string }
   /** The mission that defines or builds it. It may not be in the cloud, or be deleted. */
   mission?: string
   /** How its build goes, by the computer that says it: each one tells only its own part, and all of them together are the Spec's. */

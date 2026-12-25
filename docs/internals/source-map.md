@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1613 source/build files. Nearby tests are linked where names
+Includes 1615 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1703,6 +1703,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [code-activity.ts](../../server/modules/code/runtime/code-activity.ts) · [test](../../server/modules/code/runtime/code-activity.test.ts)
 - [code-explorer-router.ts](../../server/modules/code/runtime/code-explorer-router.ts) · [test](../../server/modules/code/runtime/code-explorer-router.test.ts)
+- [code-files.ts](../../server/modules/code/runtime/code-files.ts)
+- [code-search.ts](../../server/modules/code/runtime/code-search.ts) · [test](../../server/modules/code/runtime/code-search.test.ts)
 - [file-provenance.ts](../../server/modules/code/runtime/file-provenance.ts) · [test](../../server/modules/code/runtime/file-provenance.test.ts)
 - [file-story-manager.ts](../../server/modules/code/runtime/file-story-manager.ts) · [test](../../server/modules/code/runtime/file-story-manager.test.ts)
 - [file-story.ts](../../server/modules/code/runtime/file-story.ts) · [test](../../server/modules/code/runtime/file-story.test.ts)
@@ -1917,7 +1919,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
 - [mission-usage-push.ts](../../server/modules/missions/runtime/mission-usage-push.ts) · [test](../../server/modules/missions/runtime/mission-usage-push.test.ts)
 - [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
-- [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts)
+- [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts) · [test](../../server/modules/missions/runtime/person-messages.test.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
 - [turn-text.ts](../../server/modules/missions/runtime/turn-text.ts) · [test](../../server/modules/missions/runtime/turn-text.test.ts)
 
@@ -2013,7 +2015,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-history.ts](../../server/modules/specs/domain/spec-history.ts) · [test](../../server/modules/specs/domain/spec-history.test.ts)
-- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
+- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts) · [test](../../server/modules/specs/domain/spec-markdown.test.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
 - [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts) · [test](../../server/modules/specs/domain/spec-progress.test.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)

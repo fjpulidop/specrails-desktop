@@ -26,7 +26,7 @@ The Activity list and construction stories read changes recorded by earlier vers
 
 ## Limits
 
-Reads are scoped to project, repository and file; an abandoned read is cancelled and a late answer never replaces a newer selection. Tree and search limits are shown rather than passed off as complete. Tree pages share a snapshot kept for two minutes; an expired page asks for a refresh. Activity pages 50 records at a time (at most 100 per request) within a 2,000-row, 2-second scan, and the list keeps at most 1,000. Excluded paths, Git ignore rules and repository boundaries are respected; an unavailable repository gives an incomplete result, which never proves that nothing matches.
+Reads are scoped to project, repository and file; an abandoned read is cancelled and a late answer never replaces a newer selection. A search in a Git repository looks at every file Git does not ignore and says how many lines there are in all; a folder without Git is searched within a limit. Tree and search limits are shown rather than passed off as complete. Tree pages share a snapshot kept for two minutes; an expired page asks for a refresh. Activity pages 50 records at a time (at most 100 per request) within a 2,000-row, 2-second scan, and the list keeps at most 1,000. Excluded paths, Git ignore rules and repository boundaries are respected; an unavailable repository gives an incomplete result, which never proves that nothing matches.
 
 ## API
 
