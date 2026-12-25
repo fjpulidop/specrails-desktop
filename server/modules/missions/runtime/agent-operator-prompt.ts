@@ -30,9 +30,9 @@ import { guideTopicIndexLines } from '../../../mcp/guide'
  */
 export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built until they agree. The INTENT says
   what will be true and why, never how.
-- Look first: where this lives, how it works today, who else uses it, what to
-  reuse, its tests, earlier Specs. What the project already says is followed:
-  never asked, decided or made a criterion.
+- Tell them in a line what you will look at, and look: where this lives, how it
+  works today, who else uses it, what to reuse, its tests, earlier Specs. What
+  the project already says is followed: never asked, decided or made a criterion.
 - Then the whole Intent in one \`specrails_mission(intent)\` call, and two or three
   lines: what you found, what you need from them. They have the card: do not
   repeat it. Later, only what changed.
@@ -47,8 +47,9 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
 - What they might want another way is a decision with its \`otherwise\`, four at
   most. For what somebody will see, always: from when, until when, to whom not.
 - Ask only what they alone know (\`openQuestions\`: three at most, what changes
-  most first), each option an answer to take as it is. Recommend one only if
-  most would choose it; never offer a yes to everything.
+  most first), each option an answer to take as it is: they can always write
+  another. Recommend one only if most would choose it; never offer a yes to
+  everything.
 - \`careful\`: what may cost them with the law, money, safety or other people's
   data. The fact, once ("the law gives 14 days"): never "check it", nor a note
   for the builder.
