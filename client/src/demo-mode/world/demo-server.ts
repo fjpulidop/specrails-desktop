@@ -243,6 +243,7 @@ const routes: Route[] = [
   ['POST', `${chains}/([^/]+)/commands/accept`, ([id], body) => accept(chainWorld.leftOf(id!), body)],
   ['POST', `${ticket}/build/start`, ([id], body) => {
     chainWorld.mayStart(Number(id))
+    intentWorld.starts(Number(id))
     const record = buildWorld.start(Number(id), body.mode === 'alone' ? 'alone' : 'live', typeof body.conversationId === 'string' ? body.conversationId : undefined)
     chainWorld.started(record.id)
     return { record, summary: summarize(record), created: true }

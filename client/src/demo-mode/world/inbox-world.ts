@@ -1,11 +1,13 @@
 /** What waits for the person across the demo's projects, read from its Specs and chains as the server's inbox reads them. */
+import { intentView, unanswered } from '../../../../server/modules/specs/domain/intent-card'
 import { pendingAmendments, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import type { InboxItem, InboxSnapshot } from '../../features/inbox/lib/inbox-model'
 import { buildWorld } from './build-world'
 import { chainWorld } from './chain-world'
 import { chainItem, computers, specItem } from './computers'
+import { missionWorld } from './mission-world'
 import { projectWorld } from './project-world'
-import { specWorld } from './spec-world'
+import { demoHash, keptYes, specWorld } from './spec-world'
 
 type Project = { projectId: string; projectName: string }
 
@@ -23,6 +25,11 @@ function ofSpec(record: SpecRecord, project: Project): InboxItem[] {
     items.push({ ...base, id: `${project.projectId}:delivery:${record.id}`, kind: 'delivery', detail: null, at: record.updatedAt, version: `delivery:word:${buildWorld.facts(record).candidateHash}`, delivery: { waits: 'word' } })
   }
   const holder = computers.of(specItem(record.id))
+  // An Intent waits for their yes, or for an answer: not while it is read or its agent is at it, nor once they said yes and it only waits to be read.
+  if (!holder && record.state === 'intent' && record.reading && !keptYes.has(record.id) && !missionWorld.busy(record.conversationId ?? '')) {
+    const { stage, version } = intentView(record, demoHash), asks = unanswered(record)
+    if (stage === 'ready' || stage === 'asks' || stage === 'unread') items.push({ ...base, id: `${project.projectId}:intent:${record.id}`, kind: 'intent', detail: asks[0]?.question ?? null, at: record.updatedAt, version: `intent:${version}`, intent: { asks: asks.length } })
+  }
   if (!holder) return items
   // What another computer has asks there, unless nobody is there any more to answer.
   if (!computers.hasLeft(holder)) return []
