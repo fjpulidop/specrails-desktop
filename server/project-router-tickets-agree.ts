@@ -18,7 +18,7 @@ import { SPEC_LIMITS, clean, openMarks, refuse, type AgreedNext, type AgreedVia,
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, specRules, type SpecChange } from './modules/specs/runtime/spec-records'
 import { agreeHostOf, undoPortsOf, type ActingFor } from './person-acts-host'
-import { aboutAgreeing, aboutUndoing, missionsOf, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
+import { aboutAgreeing, aboutUndoing, missionsOf, noteAskedOnCard, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
@@ -138,6 +138,8 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
       const asked = askedOf(record, bodyOf(req))
       const ports = { readerOf: (read: SpecRecord) => intentReaderDeps(registry.desktopDb, context.project, read), onStep: (change: SpecChange) => announceSpec(context, env, change) }
       if (!askAgent(env, id, ports, asked)) refuse('invalid-state', 'The mission it was defined in takes no messages here, so there is no agent to send it to.')
+      const { text } = bodyOf(req)
+      if (typeof text === 'string') noteAskedOnCard(env, id, text)
       res.json({ asked: true })
     } catch (error) { specFailure(res, error, 'send to its agent something of') }
   })

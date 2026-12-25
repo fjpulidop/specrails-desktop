@@ -190,6 +190,11 @@ undoing or changing anything. A way of saying it that is missing goes in its lin
 of [person-yes-words.ts](domain/person-yes-words.ts), with a message of its own
 in the tests.
 
+What has no name in those words (to throw a Spec away, to close it, to erase
+something for good) goes through `readOrder`: a yes, or an order that the agent
+reads whole once more, and never a question nor a "no". It counts only in the
+last thing they wrote.
+
 ## What a turn says and does
 
 A turn is an ordered list of pieces: something the agent **said**, or a group of calls, its **work**. The rule that cuts it

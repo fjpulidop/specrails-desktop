@@ -240,3 +240,16 @@ export function onlyAsks(message: string): boolean {
   const clauses = clausesOf(message), wantsToKnow = (clause: Clause): boolean => clause.asked && has(clause, 'asks') && !has(clause, 'could')
   return clauses.some(wantsToKnow) && clauses.every(clause => wantsToKnow(clause) || (clause.asked ? !has(clause, 'could', 'no', 'stop', 'change') : clause.bits.every(isKnown) && !has(clause, 'stop', 'change', ...ANY_ORDER)))
 }
+
+/**
+ * What a message says when it is to ask for something these words have no name for: to throw a Spec away, to close it, or
+ * what they were asked in the conversation. A question does not ask for it, nor does one with a "no" or a "not yet" in it.
+ */
+export function readOrder(message: string): 'yes' | 'look' | 'question' | 'wait' {
+  const clauses = clausesOf(message)
+  if (onlyAsks(message) || (clauses.length && clauses.every(clause => clause.asked && !isTag(clause)))) return 'question'
+  if (clauses.some(clause => has(clause, 'no', 'stop', 'wait', 'first', 'later', 'when'))) return 'wait'
+  // "Yes, erase it": it opens with the yes, and what comes after it takes nothing back.
+  const isAgreed = message.trim().length <= SHORT_UP_TO && !!clauses[0] && clauses[0].bits.every(isKnown) && has(clauses[0], 'yes') && !clauses.some(clause => (clause.asked && !isTag(clause)) || has(clause, 'but', 'told'))
+  return isAgreed || readAs(message, 'build') === 'yes' ? 'yes' : 'look'
+}

@@ -355,9 +355,9 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | Method | Path | What |
 |---|---|---|
 | GET | `/tickets` | Cards, with filters (`status`, `label`, `q`, `priority`, `ids`, …) |
-| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409 |
+| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409. The agent of a mission closes, discards and deletes only with `words`, all the person has just written, and what a card shows of its Spec it changes with `specrails_mission` (409 `person-only`) |
 | POST | `/tickets` | Create a card |
-| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason |
+| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason. `trash`, `merge` and a `status` that closes or discards take `words` from an agent as one card does. Cards with criteria of their own are not merged (409 `has-criteria`) |
 | GET | `/tickets/trash` | Cards in the trash |
 | POST | `/tickets/:id/restore` | Restore from trash |
 | DELETE | `/tickets/trash/:id` | Delete for good |

@@ -347,8 +347,10 @@ function routePatch(patch: Row): Row {
   return out
 }
 
-async function bulk(ctx: V2CallContext, row: ProjectRow, body: Row): Promise<Row> {
-  return asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/bulk`, body))
+/** What the person wrote, when it is the agent of their mission who brings it. */
+const inTheirWords = (args: Row): Row => { const { words } = optionsOf(args); return words === undefined ? {} : { words } }
+async function bulk(ctx: V2CallContext, row: ProjectRow, body: Row, args: Row = {}): Promise<Row> {
+  return asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/bulk`, { ...body, ...inTheirWords(args) }))
 }
 
 async function updateSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
@@ -362,7 +364,7 @@ async function updateSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (!Object.keys(body).length && !Object.keys(bulkPatch).length) throw new V2ToolError('invalid_input', 'patch changes nothing.')
   const before = await readTicket(ctx, row, id)
   let ticket = before
-  if (Object.keys(body).length) ticket = asRecord(asRecord(await apiCall(ctx, 'PATCH', `${base(row)}/tickets/${id}`, body)).ticket)
+  if (Object.keys(body).length) ticket = asRecord(asRecord(await apiCall(ctx, 'PATCH', `${base(row)}/tickets/${id}`, { ...body, ...inTheirWords(args) })).ticket)
   if (Object.keys(bulkPatch).length) {
     const out = await bulk(ctx, row, { op: 'update', ids: [id], patch: bulkPatch })
     const changed = asArray(out.tickets).map(asRecord)[0]
@@ -424,7 +426,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
     case 'items': {
       // An undo of an earlier bulk edit: a patch per spec, keyed by ref.
       const list = (items as unknown[]).map(asRecord).map((item) => ({ id: specIdOf(ctx.v2.target({ ...args, ref: item.ref }, 'spec').id), patch: asRecord(item.patch) }))
-      const out = await bulk(ctx, row, { op: 'update', items: list })
+      const out = await bulk(ctx, row, { op: 'update', items: list }, args)
       return result({ changed: refList(out), skipped: skipped(out) }, { summary: say('specs.summary.bulk.update', out) })
     }
     case 'update': {
@@ -434,7 +436,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
         bulkPatch[key] = value
       }
       if (!Object.keys(bulkPatch).length) throw new V2ToolError('invalid_input', 'patch changes nothing.')
-      const out = await bulk(ctx, row, { op: 'update', ids, patch: bulkPatch })
+      const out = await bulk(ctx, row, { op: 'update', ids, patch: bulkPatch }, args)
       const previous = asRecord(out.previous)
       const undoItems = Object.entries(previous).map(([id, prev]) => ({ ref: specRef(row, Number(id)), patch: prev }))
       return result({
@@ -443,7 +445,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
       }, { summary: say('specs.summary.bulk.update', out) })
     }
     case 'trash': {
-      const out = await bulk(ctx, row, { op: 'trash', ids })
+      const out = await bulk(ctx, row, { op: 'trash', ids }, args)
       const changed = refList(out)
       return result({ changed, skipped: skipped(out), ...(changed.length ? { undo: { tool: 'specrails_specs', args: { action: 'bulk_update', refs: changed, patch: { restore: true } } } } : {}) },
         { summary: say('specs.summary.bulk.trash', out) })
@@ -454,7 +456,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
     }
     case 'merge': {
       const targetId = specIdOf(ctx.v2.target({ ...args, ref: patch.mergeInto }, 'spec').id)
-      const out = await bulk(ctx, row, { op: 'merge', targetId, ids })
+      const out = await bulk(ctx, row, { op: 'merge', targetId, ids }, args)
       const target = asRecord(out.target)
       return result({ target: listItem(row, target, true), merged: ids.map((id) => specRef(row, id)), skipped: skipped(out),
         undo: { tool: 'specrails_specs', args: { action: 'bulk_update', refs: ids.map((id) => specRef(row, id)), patch: { restore: true } } } },
@@ -633,10 +635,10 @@ export const specsTool = defineTool({
       handler: bulkUpdate,
     },
     delete: {
-      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). A build under way stops first.',
+      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). A build under way stops first. The agent of a mission: only when the person asks for it, with options.words (all they just wrote).',
       handler: async (ctx, args) => {
         const { row, id, ref } = specTarget(ctx, args)
-        await apiCall(ctx, 'DELETE', `${base(row)}/tickets/${id}`)
+        await apiCall(ctx, 'DELETE', `${base(row)}/tickets/${id}`, inTheirWords(args))
         return result({ ref, trashed: true, undo: { tool: 'specrails_specs', args: { action: 'restore', ref } } }, writeSummary(ctx, 'specs.summary.deleted', { ref }, { refs: { spec: ref } }))
       },
     },

@@ -56,7 +56,7 @@ export interface PresentedByAgent {
 }
 
 const GOES_ON_HERE = 'It goes on in this mission from now on, and its card with it. A yes they gave before does not cover it: they look at it here.'
-const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them: the change is yours, and their yes is still theirs to give.'
+const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them, or they only ask: the change is yours, and their yes is still theirs to give.'
 const MORE_THAN_THEY_SAID = 'You changed more than they said: a yes they gave with those words does not cover it. They look at it and say yes, here or on the card.'
 
 /** Of each Intent, the last words of the person that its agent follows, and how they had it when they wrote them. The latest ones: it is asked for within a turn. */

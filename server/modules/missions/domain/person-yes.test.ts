@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { onlyAsks, readAs, type Reading, type YesTo } from './person-yes'
+import { onlyAsks, readAs, readOrder, type Reading, type YesTo } from './person-yes'
 
 /** What people answer to "shall I save it and have it built?" and to "shall I deliver it?", in the languages of the app and a few more. */
 const YES: Record<'agree' | 'deliver', string[]> = {
@@ -109,5 +109,17 @@ describe('a question in what the person writes', () => {
 
   it('may be a way of asking for something', () => {
     for (const message of ['¿Y si lo ponemos en azul?', '¿Puedes ponerlo en azul?', '¿Por qué no lo ponemos en azul?', 'Can you make it blue?', 'what if we use blue?', '¿No sería mejor azul?', 'Quita la hora. ¿Qué más hay?', '能不能改成蓝色？', 'もっと大きくできますか？', 'Kannst du es blau machen?', 'Puoi farlo blu?', 'Ponlo en azul', 'Deshazlo', '']) expect(onlyAsks(message), message).toBe(false)
+  })
+})
+
+describe('what they wrote when it is to have something else done', () => {
+  it('asks for it with a yes, whatever comes after it, and takes a no or a question for what they are', () => {
+    const read = (messages: string[]): string[] => messages.map(message => readOrder(message))
+    const all = (messages: string[], reading: string): void => { expect(messages.filter((_, index) => read(messages)[index] !== reading), reading).toEqual([]) }
+    all(['Yes', 'Yes, erase it.', 'sí, bórrala', 'vale, tírala', 'oui, supprime-la', 'ja, lösch sie', 'sim, apaga', 'sì, eliminala', '好的，删掉吧', 'はい、削除して', 'go ahead', 'Adelante'], 'yes')
+    // Whoever brought them reads them once more.
+    all(['borra la Spec 3', 'Bórrala', 'delete spec 3 please', 'tira esa a la papelera', 'supprime la 3', 'lösch die 3', 'apaga a 3', 'elimina la numero 3', '删除3号', '3を削除して', 'yes, but change the title'], 'look')
+    all(['¿La borramos?', 'should we delete it?', '¿Qué pasa si la borro?', 'can it be undone?', 'On la supprime ?', 'Kann man das rückgängig machen?', '可以恢复吗？', '元に戻せますか？', 'Yes, and what about the other one?'], 'question')
+    all(['no', "don't delete it", 'no la borres', 'not yet', 'espera, esa no', 'ne la supprime pas', 'lösch sie nicht', 'não apague', 'non eliminarla', '不要删除', '削除しないで', 'yes, but not today', 'cancela eso'], 'wait')
   })
 })

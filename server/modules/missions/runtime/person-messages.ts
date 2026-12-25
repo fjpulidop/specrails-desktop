@@ -146,6 +146,13 @@ export function personSaid(db: DbInstance, conversationId: string, sinceMs: numb
   } catch { /* what cannot be read was not said */ }
   return null
 }
+/** The last thing they wrote themselves in this conversation after `sinceMs`, whole. */
+export function lastTheyWrote(db: DbInstance, conversationId: string, sinceMs = 0): Said | null {
+  try {
+    const row = personMessages(db, conversationId, sinceMs).find((message) => !fromOutside(message) && !wordedByTheApp(message))
+    return row ? { text: row.content, at: isoOf(row.created_at), messageId: row.id } : null
+  } catch { return null }
+}
 /** Those words are in the mission, and an assistant outside the app is who wrote them: whoever refuses them can say what to do instead. */
 export function outsiderSaid(db: DbInstance, conversationId: string, sinceMs: number, quote: string): boolean {
   try { return personMessages(db, conversationId, sinceMs).some((row) => fromOutside(row) && quotedFrom(row.content, quote) !== null) } catch { return false }

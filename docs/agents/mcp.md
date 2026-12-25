@@ -182,7 +182,7 @@ Specs: list, get, search, create, edit, bulk edit, trash, attachments; record: a
 | `create` | write | — | A card from text (title, body; options.labels, priority, repositoryIds). It reads as an Intent until its fields are complete: shape it with record (op edit, item), have Auto Check read it (op check), then save it (op save). An Intent is usually defined in a mission instead. |
 | `update` | write | — | Requires `ref`, `patch`. patch: title, body, status, priority, labels, addLabels, removeLabels, assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata. Returns an undo call. The Spec's own Intent and criteria change through record. |
 | `bulk_update` | write | per call | Requires `refs`, `patch`. One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call. |
-| `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). A build under way stops first. |
+| `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). A build under way stops first. The agent of a mission: only when the person asks for it, with options.words (all they just wrote). |
 | `restore` | write | — | Requires `ref`. |
 | `trash` | read | — | Recently deleted specs (newest first, paged) and their purge dates. |
 | `purge` | destructive | irreversible | Deletes trashed specs permanently (attachments too). Always confirmed. |
