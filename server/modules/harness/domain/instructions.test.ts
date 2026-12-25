@@ -33,7 +33,7 @@ describe('what the agent building a Spec is told', () => {
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain(PROOF_BAR)
     // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.
     expect(BUILD_INSTRUCTIONS).toContain('When the tests have nothing that drives what the person uses')
-    expect(BUILD_INSTRUCTIONS).toContain('with what the project and this computer already have (never a new dependency for it)')
+    expect(BUILD_INSTRUCTIONS).toContain('with what the project already runs on: never a new dependency for it, nor a program the project does not ask for')
   })
 
   it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
