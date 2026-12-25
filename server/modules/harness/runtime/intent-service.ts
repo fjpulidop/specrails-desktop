@@ -4,7 +4,7 @@
  * When it is read, and what becomes of what the reader marks, is `intent-reading.ts`. This is one presentation and one
  * reading: the first in full, afterwards only on what changed.
  */
-import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, repositoriesToName, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { CARD_LIMITS, defineIntent, untouchedQuestions, type DefineInput, type HostKnows } from '../../specs/domain/intent-card'
 import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
@@ -89,7 +89,8 @@ function withRepositories({ repositories, repositoryIds, ...input }: DefineInput
   const named = repositories ?? repositoryIds
   if (named === undefined || named === null) return input
   const ids = (Array.isArray(named) ? named : [named]).flatMap(name => { try { return resolveRepositories([name], own) } catch (error) { left.push(error instanceof Error ? error.message : String(error)); return [] } })
-  return ids.length ? { ...input, repositoryIds: [...new Set(ids)] } : input
+  // The only one there is changes nothing, and a yes that waits would have to be given again.
+  return ids.length && repositoriesToName(own) ? { ...input, repositoryIds: [...new Set(ids)] } : input
 }
 
 /**

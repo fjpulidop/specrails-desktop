@@ -57,6 +57,14 @@ describe('defining a Spec', () => {
     expect(() => presentIntent(PERSON, env, { id: first.record.id }, { repositories: ['specrails-companion'] }, 'person')).toThrow(wrong)
   })
 
+  it('has nothing to name in a project with one repository, and still says when a name is not there', () => {
+    env = { ...env, repositories: () => [{ id: 'repo-shop', name: 'shop' }] }
+    const first = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
+    const named = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['shop'] }, 'agent')
+    expect(named.record).toEqual({ ...first.record, updatedAt: expect.any(String) })
+    expect(presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['store'] }, 'agent').left).toEqual(['This project has no repository "store" to build in: shop.'])
+  })
+
   it('keeps the page that shows it beside its record, until it is drawn again or taken out', () => {
     const page = (id: number) => sketchOf(env.projectHome, loadSpec(env, id).record)
     const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, sketch: { html: '<button>Export</button>', note: 'Beside the search' } }, 'agent')
