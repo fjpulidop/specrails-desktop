@@ -299,16 +299,22 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
   useLayoutEffect(() => {
     if (!panelOpen) return
     const strip = stripRef.current
-    const bounds = strip?.parentElement
-    if (!strip || !bounds) return
+    if (!strip) return
+    // What is around it may be no taller than the strip itself: the room is that of the first one that starts above it.
+    const top = strip.getBoundingClientRect().top
+    let bounds = strip.parentElement
+    while (bounds?.parentElement && bounds.getBoundingClientRect().top >= top) bounds = bounds.parentElement
+    if (!bounds) return
+    const around = bounds
     const measure = (): void => {
-      const space = strip.getBoundingClientRect().top - bounds.getBoundingClientRect().top - 12
+      const space = strip.getBoundingClientRect().top - around.getBoundingClientRect().top - 12
       setMaxHeight(space > 120 ? space : 420)
     }
     measure()
     window.addEventListener('resize', measure)
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    observer?.observe(bounds)
+    // The strip also moves with its neighbours, inside something that stays as tall: a composer that grows takes the room of the conversation.
+    for (const part of [around, ...around.children]) observer?.observe(part)
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
