@@ -1098,6 +1098,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useDesktopUpdateNotifier.tsx](../../client/src/hooks/useDesktopUpdateNotifier.tsx) · [test](../../client/src/hooks/__tests__/useDesktopUpdateNotifier.test.tsx)
 - [useDesktopUpdateRemote.ts](../../client/src/hooks/useDesktopUpdateRemote.ts) · [test](../../client/src/hooks/__tests__/useDesktopUpdateRemote.test.ts)
 - [useElementWidth.ts](../../client/src/hooks/useElementWidth.ts)
+- [useHostTexts.tsx](../../client/src/hooks/useHostTexts.tsx) · [test](../../client/src/hooks/__tests__/useHostTexts.test.tsx)
 - [useKeyboardShortcuts.ts](../../client/src/hooks/useKeyboardShortcuts.ts)
 - [useMountOnOpen.ts](../../client/src/hooks/useMountOnOpen.ts)
 - [useMovableResizableModal.tsx](../../client/src/hooks/useMovableResizableModal.tsx) · [test](../../client/src/hooks/__tests__/useMovableResizableModal.test.tsx)
@@ -1111,7 +1112,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useSharedWebSocket.tsx](../../client/src/hooks/useSharedWebSocket.tsx) · [test](../../client/src/hooks/__tests__/useSharedWebSocket.test.tsx)
 - [useStartupQueue.ts](../../client/src/hooks/useStartupQueue.ts)
 - [useSuppressNativeContextMenu.ts](../../client/src/hooks/useSuppressNativeContextMenu.ts) · [test](../../client/src/hooks/__tests__/useSuppressNativeContextMenu.test.ts)
-- [useTrayLabels.tsx](../../client/src/hooks/useTrayLabels.tsx) · [test](../../client/src/hooks/__tests__/useTrayLabels.test.tsx)
 - [useUndo.tsx](../../client/src/hooks/useUndo.tsx) · [test](../../client/src/hooks/__tests__/useUndo.test.tsx)
 
 ## client/src/lib

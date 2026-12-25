@@ -6,7 +6,7 @@ O Specrails executa no seu computador um pequeno servidor que mantém os seus pr
 
 - **O Specrails reinicia-o por si.** O servidor volta no mesmo endereço e as janelas abertas voltam a ligar-se sozinhas; a barra de estado mostra **A religar…** durante alguns segundos.
 - **Um aviso explica o que aconteceu**: quando o servidor parou e porquê (um código de saída ou um sinal). Um turno de missão em curso nesse momento pode ter sido interrompido: verifique-o e volte a enviar se for preciso. As Specs em construção sozinhas retomam por si.
-- **No máximo três reinícios por minuto.** Se o servidor continuar a parar, o Specrails deixa de o reiniciar para não esconder um problema e mostra uma caixa de diálogo, em inglês. Escolha **Try again** para o iniciar agora, ou feche e volte a abrir o Specrails. Os seus projetos guardados continuam no disco.
+- **No máximo três reinícios por minuto.** Se o servidor continuar a parar, o Specrails deixa de o reiniciar para não esconder um problema e mostra uma caixa de diálogo. Escolha **Tentar novamente** para o iniciar agora, ou saia do Specrails e volte a abri-lo. Os seus projetos guardados continuam no disco.
 - **O arranque seguinte também o explica.** Se o Specrails foi fechado enquanto o servidor estava parado, o aviso aparece da próxima vez que o abrir.
 
 Escolha **Dispensar** no aviso depois de o ler; não voltará a aparecer para essas paragens.

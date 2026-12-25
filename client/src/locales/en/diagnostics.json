@@ -29,6 +29,11 @@
     "report": "Report a problem",
     "dismiss": "Dismiss"
   },
+  "stoppedDialog": {
+    "title": "The local server stopped",
+    "message": "The local server stopped unexpectedly ({{exit}}), and Specrails has stopped restarting it so that it does not hide a problem. Your saved projects stay on disk.\n\nChoose “{{retry}}” to start it now, or quit and reopen Specrails. Once it is running, {{report}} collects what happened.\n\nLogs: {{logs}}",
+    "failed": "The local server could not start: {{error}}. Quit and reopen Specrails, and install it again if that does not help. Your saved projects stay on disk.\n\nLogs: {{logs}}"
+  },
   "restarting": "The local server stopped. Restarting it…",
   "responsiveness": {
     "title": "Responsiveness",
