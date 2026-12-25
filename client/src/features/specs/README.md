@@ -25,6 +25,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
 - [hooks/useSpecChains.ts](hooks/useSpecChains.ts)
 - [hooks/useSpecNotifications.ts](hooks/useSpecNotifications.ts)
+- [hooks/useSpecRails.ts](hooks/useSpecRails.ts)
 - [hooks/useSpecSummaries.ts](hooks/useSpecSummaries.ts)
 - [hooks/useTickets.ts](hooks/useTickets.ts)
 - [lib/bulk-actions.ts](lib/bulk-actions.ts)
@@ -136,9 +137,13 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 - Shared stores, one read per Spec or project for every surface, kept current by `spec_record_updated` /
   `spec_chain_updated` frames: [`spec-standing-store.ts`](lib/spec-standing-store.ts)
   ([`useSpecStanding`](hooks/useSpecStanding.ts)), [`spec-summaries-store.ts`](lib/spec-summaries-store.ts)
-  ([`useSpecSummaries`](hooks/useSpecSummaries.ts)) and [`spec-chains-store.ts`](lib/spec-chains-store.ts)
-  ([`useSpecChains`](hooks/useSpecChains.ts)). Keep React out of the stores. The chains of a project where another
+  ([`useSpecSummaries`](hooks/useSpecSummaries.ts)), [`spec-chains-store.ts`](lib/spec-chains-store.ts)
+  ([`useSpecChains`](hooks/useSpecChains.ts)) and [`spec-rails-store.ts`](lib/spec-rails-store.ts)
+  ([`useSpecRails`](hooks/useSpecRails.ts)). Keep React out of the stores. The chains of a project where another
   computer builds are read again too when what the cloud says of it changes: whether they work depends on it being seen.
+  What moves without a frame (time, spend, the last line of a supervisor) is read again on a slow clock, by whoever shows it
+  ([`useKeptCurrent`](hooks/useKeptCurrent.ts)).
+- [`SpecStateBadge`](components/SpecStateBadge.tsx), the lamp of a card, says of a Spec built alone what Rails says of it.
 - [`useSpecNotifications`](hooks/useSpecNotifications.ts): tells the person when a rail delivered, a Spec
   stopped or an amendment waits for them (the wording is pure and tested alone).
 - [`lib/spec-intent.ts`](lib/spec-intent.ts) is a byte-identical copy of `server/modules/specs/domain/intent.ts`

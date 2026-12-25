@@ -35,10 +35,8 @@ then one row per Spec on a rail with its standing, criteria proven, time worked 
 spend and the supervisor's last line (or the rule that stopped it). A banner says when a spending
 limit is used up and the rails wait for it.
 
-- **Data.** [`useSpecRails`](hooks/useSpecRails.ts) reads `GET /spec-rails` through `specApi.rails`
-  (`rails`, `capacity`, `limitSpent`), again on every `spec_record_updated` frame of the project and every
-  `RAILS_REFRESH_MS` while a rail still moves (time and spend change without a frame). Rows are
-  `RailRow` from `specs/lib/spec-record.ts`; words come from `specs/components/spec-panel/spec-words.ts`.
+- **Data.** [`useSpecRails`](../specs/hooks/useSpecRails.ts), of [specs](../specs/README.md#data), which the cards of the
+  board read too. Rows are `RailRow` from `specs/lib/spec-record.ts`; words come from `specs/components/spec-panel/spec-words.ts`.
 - **A row opens the Spec's conversation** (`requestOpenMission`): writing there is how the person steps
   in. A Spec without a conversation opens through `onOpenSpec`.
 - Rows never launch, stop or change rules: a Spec goes on a rail from its panel's launch dialog

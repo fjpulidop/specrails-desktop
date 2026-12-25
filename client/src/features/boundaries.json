@@ -303,6 +303,7 @@
       "context/TicketDetailModalContext.tsx",
       "hooks/useSpecChains.ts",
       "hooks/useSpecNotifications.ts",
+      "hooks/useSpecRails.ts",
       "hooks/useSpecSummaries.ts",
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",

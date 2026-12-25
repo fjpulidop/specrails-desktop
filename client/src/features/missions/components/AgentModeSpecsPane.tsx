@@ -20,9 +20,10 @@ import { cardBoardStatus, cardSpecState, SpecStateBadge } from '../../specs/comp
 import { ChainChip } from '../../specs/components/spec-chain/ChainChip'
 import { SpecElsewhereMark } from '../../specs/components/SpecElsewhereMark'
 import { useTicketDetailModal } from '../../specs/context/TicketDetailModalContext'
+import { useSpecRails } from '../../specs/hooks/useSpecRails'
 import { useSpecSummaries } from '../../specs/hooks/useSpecSummaries'
 import { useTickets } from '../../specs/hooks/useTickets'
-import { specRunState, summaryNeedsPerson, type SpecState, type SpecSummary } from '../../specs/lib/spec-record'
+import { specRunState, summaryNeedsPerson, type RailStanding, type SpecState, type SpecSummary } from '../../specs/lib/spec-record'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { ConceptHint } from '../../../components/ConceptHint'
 
@@ -50,15 +51,15 @@ export function groupSpecs(tickets: readonly LocalTicket[], summaries: ReadonlyM
 const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 'building', 'stopped', 'delivered'])
 
 /**
- * The tone a row is outlined in, when its Spec is being built or waits for the person;
+ * The tone a row is outlined in, when its Spec is being built (alone: as its rail stands) or waits for the person;
  * null for one at rest (its badge already says where it stands). One that another computer builds (`there`) waits for
  * the person there, and is being built for as long as that computer is seen (`useLastSeen`). Once that one is not in the
  * account any more (`left`) it waits here, also when it is only half built: nobody goes on with it.
  */
-export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
-  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state) : null
+export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null, standing?: RailStanding): RunState | null {
+  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state, standing) : null
   if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
-  return state !== 'building' ? null : there ? 'blocked' : specRunState(state)
+  return state !== 'building' ? null : there ? 'blocked' : specRunState(state, standing)
 }
 
 function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentConversationId, onOpenMission, onPrefetchMission }: {
@@ -71,7 +72,8 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
   const dragged = useRef(false)
   const state = cardSpecState(ticket.status, summary)
   const there = useCloud((cloud) => builtElsewhere(cloud, projectId, { spec: ticket.id })), seen = useLastSeen(there), hasLeft = useHasLeft()
-  const tone = specRowTone(state, summary, there && { seen, left: hasLeft(there.computer.id) })
+  const rail = useSpecRails(state === 'building' && summary?.mode === 'alone' ? projectId : null).rails.find(({ id }) => id === ticket.id)
+  const tone = specRowTone(state, summary, there && { seen, left: hasLeft(there.computer.id) }, rail?.standing)
   // Its conversation, when that is another one than the one being looked at.
   const elsewhere = summary?.conversationId && summary.conversationId !== currentConversationId && HAS_WORK.has(state) ? summary.conversationId : null
   return (

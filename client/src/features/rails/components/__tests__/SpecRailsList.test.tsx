@@ -7,6 +7,7 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specChainsStore } from '../../../specs/lib/spec-chains-store'
+import { specRailsStore } from '../../../specs/lib/spec-rails-store'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
 import { SpecRailsList } from '../SpecRailsList'
@@ -20,7 +21,7 @@ const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.p
 
 beforeEach(() => {
   rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
-  specChainsStore.reset(); cloudStore.reset()
+  specChainsStore.reset(); specRailsStore.reset(); cloudStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })

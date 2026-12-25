@@ -19,8 +19,8 @@ import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
 import { StandingPill } from '../../specs/components/spec-panel/StandingPill'
 import { useSpecChains } from '../../specs/hooks/useSpecChains'
+import { useSpecRails } from '../../specs/hooks/useSpecRails'
 import type { RailRow } from '../../specs/lib/spec-record'
-import { useSpecRails } from '../hooks/useSpecRails'
 
 interface SpecRailsListProps {
   projectId: string
@@ -78,7 +78,7 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
   )
   if (chainList && !rails.length) return <div className={cn('flex min-h-0 flex-col overflow-y-auto', className)} data-testid="spec-rails-list">{chainList}</div>
   if (loading && !rails.length) return <div className={cn('flex h-24 items-center justify-center', className)}><RailTrack running className="w-16" aria-label={t('loading')} /></div>
-  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={refresh} className={cn('m-3', className)} testId="spec-rails-error" />
+  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={() => refresh()} className={cn('m-3', className)} testId="spec-rails-error" />
   if (!rails.length) {
     return <EmptyState className={cn('m-3', className)} data-testid="spec-rails-empty" icon={<TrainTrack className="h-5 w-5" />} title={t('rails.empty.title')} description={t('rails.empty.description')} />
   }

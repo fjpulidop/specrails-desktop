@@ -24,11 +24,13 @@ vi.mock('../../context/AgentWorkspaceContext', () => ({
 }))
 const live = vi.hoisted(() => ({
   summaries: new Map<number, unknown>(),
+  rails: [] as Array<{ id: number; standing: string }>,
   activeId: 'mission-1' as string | null,
   openMission: vi.fn(),
 }))
 // What each Spec's record says: the pane reads the state from here, not from the card.
 vi.mock('../../../specs/hooks/useSpecSummaries', () => ({ useSpecSummaries: () => live.summaries }))
+vi.mock('../../../specs/hooks/useSpecRails', () => ({ useSpecRails: () => ({ rails: live.rails }) }))
 vi.mock('../../context/AgentChatContext', () => ({
   useAgentChat: () => ({ active: live.activeId ? { id: live.activeId } : null, prefetchConversation: vi.fn() }),
 }))
@@ -102,17 +104,19 @@ describe('AgentModeSpecsPane', () => {
     state.isLoading = false
     state.newTicketIds = new Set()
     live.summaries = new Map()
+    live.rails = []
     live.activeId = 'mission-1'
   })
 
   it('[spec:mission-specs-pane/specs-pane-shows-where-each-spec-stands] outlines a Spec being built and opens the mission building it', () => {
     state.tickets = [spec(15, 'in_progress', 'Hide sidebar buttons'), spec(4, 'todo', 'Idle spec')]
+    live.rails = [{ id: 15, standing: 'working' }]
     live.summaries = held(record(15, 'building', { mode: 'alone', conversationId: 'mission-other' }), record(4, 'saved'))
     const view = render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
     const row = screen.getByRole('button', { name: /Hide sidebar buttons/ }).parentElement as HTMLElement
     expect(row).toHaveAttribute('data-spec-state', 'building')
     expect(row).toHaveAttribute('data-spec-lit', 'working')
-    expect(within(row).getByText('On a rail')).toBeInTheDocument()
+    expect(within(row).getByText('Working alone')).toBeInTheDocument()
     fireEvent.click(within(row).getByRole('button', { name: 'Open the mission of Spec #15' }))
     expect(live.openMission).toHaveBeenCalledWith('mission-other')
 
@@ -142,6 +146,16 @@ describe('AgentModeSpecsPane', () => {
     expect(stopped).toHaveAttribute('data-spec-lit', 'blocked')
     expect(within(stopped).getByText('Stopped: Limit')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Asks for a change/ }).parentElement).toHaveAttribute('data-spec-lit', 'needs-input')
+  })
+
+  it('[spec:mission-specs-pane/specs-pane-shows-where-each-spec-stands] outlines one that is built alone as its rail stands', () => {
+    state.tickets = [spec(15, 'in_progress', 'Waits for its plan')]
+    live.rails = [{ id: 15, standing: 'paused-quota' }]
+    live.summaries = held(record(15, 'building', { mode: 'alone' }))
+    render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
+    const row = screen.getByRole('button', { name: /Waits for its plan/ }).parentElement as HTMLElement
+    expect(row).toHaveAttribute('data-spec-lit', 'paused')
+    expect(within(row).getByText('Paused: usage limit')).toBeInTheDocument()
   })
 
   it('outlines only what is being built or waits for the person', () => {
