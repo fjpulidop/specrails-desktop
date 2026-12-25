@@ -36,7 +36,7 @@ beforeEach(() => {
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.includes('/conversations/')) return current?.record.conversationId === 'conv-1' ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(404, { error: 'spec_not_found' })
+    if (url.includes('/conversations/')) return current?.record.conversationId === 'conv-1' ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(200, null)
     if (url.endsWith('/build/state')) return json(200, current)
     if (url.endsWith('/spec-records')) return json(200, { records: current ? [current.summary] : [] })
     if (url.endsWith('/spec-chains')) return json(200, { chains })

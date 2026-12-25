@@ -268,7 +268,7 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
     expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
     // A mission that has no Spec is an answer, not a failure; anything else still fails.
-    api.mockRejectedValueOnce(new V2ToolError('not_found', 'spec_not_found'))
+    api.mockResolvedValueOnce({})
     expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])
     api.mockRejectedValueOnce(new V2ToolError('provider_unavailable', 'down'))
     await expect(action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } })).rejects.toMatchObject({ code: 'provider_unavailable' })

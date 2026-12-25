@@ -403,7 +403,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
-| GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
+| GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds; `null` when it has none |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-chains` | Chains of Specs |

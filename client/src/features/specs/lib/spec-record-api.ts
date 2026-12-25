@@ -94,12 +94,7 @@ const commandsOf = (target: CommandTarget): string => 'chain' in target ? `/spec
 
 export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
-  async ofConversation(projectId: string, conversationId: string): Promise<{ id: number; state: SpecState; summary: SpecSummary } | null> {
-    try { return await call(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`) } catch (error) {
-      if (error instanceof SpecRefusal && error.status === 404) return null
-      throw error
-    }
-  },
+  ofConversation: (projectId: string, conversationId: string) => call<{ id: number; state: SpecState; summary: SpecSummary } | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */

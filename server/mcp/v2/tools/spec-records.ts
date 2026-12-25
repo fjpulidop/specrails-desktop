@@ -137,11 +137,8 @@ export function specRecordActions(target: Target) {
     const conversation = optionsOf(args).conversation
     let rows: Row[]
     if (typeof conversation === 'string' && conversation) {
-      try { rows = [asRecord((await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/spec`)).summary)] } catch (error) {
-        // A mission with no Spec is an answer, not a failure.
-        if (!(error instanceof V2ToolError) || error.code !== 'not_found') throw error
-        rows = []
-      }
+      const { summary } = await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/spec`)
+      rows = summary ? [asRecord(summary)] : []
     } else {
       const body = await api(ctx, 'GET', `${base(row)}/spec-records`)
       rows = Array.isArray(body.records) ? body.records as Row[] : []

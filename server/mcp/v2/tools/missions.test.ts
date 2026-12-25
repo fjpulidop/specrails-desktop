@@ -162,9 +162,7 @@ function fakeWorkspaceSetup(): WorkspaceSetup {
 function stubProjectRoutes(): Router {
   const router = Router()
   router.get('/:projectId/conversations/:conversationId/spec', (req, res) => {
-    const spec = missionSpecs.get(req.params.conversationId)
-    if (!spec) { res.status(404).json({ error: 'This conversation has no Spec.' }); return }
-    res.json(spec)
+    res.json(missionSpecs.get(req.params.conversationId) ?? null)
   })
   router.get('/:projectId/missions/:chatId/resources', (_req, res) => { res.json({ supported: true, totals: { cpu: 1, rss: 10 }, entries: [{}], worktree: { path: '/tmp/wt' } }) })
   router.get('/:projectId/background-processes', (_req, res) => { res.json({ processes: [{ pid: 42, command: 'npm run dev', status: 'running', appUrls: ['http://localhost:5173'] }] }) })
