@@ -16,7 +16,7 @@ export interface Checkout { id: string; name: string; path?: string }
 export const HOW_TO_BUILD = {
   decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional; several at once: input: { decisions: [{ text, reason }] })",
   prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: ['one test', 'another'] } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
-  deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what is not registered yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
+  deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what you have not sent yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
 } as const
 
 /** How long one of these calls waits for its work: a tool call of an agent's own session takes this long and more. */

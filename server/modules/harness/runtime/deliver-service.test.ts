@@ -326,6 +326,27 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C1'])
   })
 
+  it('runs again what it was given and did not pass: only what changes has to be said again', async () => {
+    const id = building('alone', false), d = deps()
+    failing = true
+    expect(await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }] })).toMatchObject({ delivered: false, step: 'verification', refs: ['C1'] })
+    failing = false; content = 'h2'
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: true })
+    expect(loadSpec(env, id).record.proofs.find(proof => proof.criterionId === 'C1')).toMatchObject({ note: 'exports the list', passedOn: 'h2' })
+  })
+
+  it('runs the last way it was given, and asks for it again once the criterion reads otherwise', async () => {
+    const id = building('alone', false), d = deps(), given = (args: string[]) => ({ proofs: [{ criterionId: 'C1', kind: 'test' as const, command: { ...command, args } }, { criterionId: 'C2', kind: 'note' as const, note: 'Open the list.' }] })
+    failing = true
+    await deliver(PERSON, env, id, d, given(['test']))
+    await deliver(PERSON, env, id, d, given(['run', 'e2e']))
+    await deliver(PERSON, env, id, d)
+    expect(vi.mocked(env.verification.verify).mock.calls.map(([request]) => request.proofs![0]!.args)).toEqual([['test'], ['run', 'e2e'], ['run', 'e2e']])
+    failing = false
+    changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'] })
+  })
+
   it('has the review read while everything runs, and takes it when it counts', async () => {
     const id = building(), drop = vi.fn(), order: string[] = []
     vi.mocked(env.verification.verify).mockImplementation(async () => { order.push('verified'); return { result: verification(), state: {} } })

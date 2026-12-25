@@ -152,6 +152,17 @@ export function withProofs(record: SpecRecord, proofs: readonly ProofInput[]): {
   return { candidate, given, own: running(given), refused }
 }
 const running = (proofs: readonly ProofInput[]): string[] => proofs.filter(proof => proof.command).map(proof => proof.criterionId)
+/**
+ * What a call gives to show a criterion is kept until it is registered: whoever builds puts right what fails and asks
+ * again, and says again only what changes. It stands for the criterion as it reads then: when that one changes, it was
+ * given for something else. Answers with all there is to run: what was left, and what comes now.
+ */
+export function keepGiven(env: BuildEnv, id: number, record: SpecRecord, proofs: readonly ProofInput[]): ProofInput[] {
+  const reads = new Map(activeCriteria(record).map(criterion => [criterion.id, criterion.text]))
+  const left = (readStoredVerification(env.projectHome, id).given ?? []).filter(({ proof, of }) => reads.get(proof.criterionId) === of && !proofs.some(item => item.criterionId === proof.criterionId))
+  if (proofs.length) storeVerification(env.projectHome, id, { given: [...left, ...proofs.map(proof => ({ proof, of: reads.get(proof.criterionId) ?? '' }))] })
+  return [...left.map(item => item.proof), ...proofs]
+}
 
 /** What a run says against the proof of a criterion. Nothing: it passed. */
 function refusalOf(criterionId: string, result: VerificationResult): SpecRecordError | undefined {
@@ -173,7 +184,10 @@ function settleProofs(env: BuildEnv, id: number, candidate: SpecRecord, given: r
   if (own.size) env.commands.accept(proofCommands(candidate).filter(command => own.has(command.key!)).map(commandHash))
   const passed = result?.checks.filter(check => check.kind === 'proof' && check.class === 'passed').map(check => check.key) ?? []
   if (!kept.length && !passed.length) return { refused }
-  return { refused, change: changeSpec(AGENT, env, id, (current, at) => { const next = kept.reduce((record, proof) => registerProof(record, proof, at), current); return result && passed.length ? markProofsPassed(next, passed, result.candidateHash, at) : next }) }
+  const change = changeSpec(AGENT, env, id, (current, at) => { const next = kept.reduce((record, proof) => registerProof(record, proof, at), current); return result && passed.length ? markProofsPassed(next, passed, result.candidateHash, at) : next })
+  const waiting = readStoredVerification(env.projectHome, id).given
+  if (waiting?.length && kept.length) storeVerification(env.projectHome, id, { given: waiting.filter(({ proof }) => !kept.some(item => item.criterionId === proof.criterionId)) })
+  return { refused, change }
 }
 
 /**
@@ -183,7 +197,8 @@ function settleProofs(env: BuildEnv, id: number, candidate: SpecRecord, given: r
  */
 export async function prove(env: BuildEnv, id: number, proofs: readonly ProofInput[], options: RunOptions = {}): Promise<{ change?: SpecChange; result?: VerificationResult; refused: ProofRefusal[] }> {
   refuseElsewhere(env.ownership, { spec: id })
-  const { candidate, given, own, refused } = withProofs(loadSpec(env, id).record, proofs)
+  const { record } = loadSpec(env, id), { candidate, given, own, refused } = withProofs(record, proofs)
+  keepGiven(env, id, record, given)
   const result = own.length ? await runVerification(env, id, candidate, requireWorkspace(env, id), own, options, own) : undefined
   const settled = settleProofs(env, id, candidate, given, result)
   return { ...(settled.change ? { change: settled.change } : {}), ...(result ? { result } : {}), refused: [...refused, ...settled.refused] }

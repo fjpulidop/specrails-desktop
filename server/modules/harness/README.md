@@ -16,7 +16,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (proofs are run first, a command once however many criteria it
   shows; one that does not pass is not registered) and `verify`, which can register in its own run
-  the proofs it is given. A verification leaves out the proofs whose command came from
+  the proofs it is given. What it is given and does not pass is kept (`keepGiven`) and runs with the
+  next delivery, unless its criterion reads otherwise by then. A verification leaves out the proofs whose command came from
   elsewhere and is [not accepted here](../accepted-commands/README.md): their criteria are not proved.
 - [runtime/build-input.ts](runtime/build-input.ts): what the routes of a build take in and give back,
   between their JSON and the build.
@@ -221,7 +222,8 @@ in turns of the agent. What keeps it so:
   provider, a Spec left alone) starts in a session of its own, with everything handed over; so does, at once and
   without the person seeing it, a turn that never began because the provider no longer has that conversation.
 - **One call ends it.** `deliver` takes the proofs and the decisions. Each command runs once, inside
-  the verification; the proofs that pass stay registered even when the delivery stops.
+  the verification; the proofs that pass stay registered even when the delivery stops, and the ones that
+  do not are kept: called again, it is sent only what changes.
 - **The review reads while the machine verifies**, on the same content. Not when something says that
   it would not count: a check that failed on the base, or on the last run.
 - **Its plan is a list and a number.** `plan` once with its steps, and then only `now`, beside any other

@@ -20,7 +20,7 @@ import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { VerificationResult } from '../domain/verification'
-import { proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
+import { keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { baseMovedSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
@@ -108,13 +108,13 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     return refused('confirmation', options.words ? 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.' : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.', { forPerson: true })
   }
 
-  const pending = pendingAmendments(record).map(item => item.id)
+  const proofs = keepGiven(env, id, record, options.proofs ?? []), pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { refs: pending })
 
-  const { candidate, own, refused: unfit } = withProofs(record, options.proofs ?? [])
+  const { candidate, own, refused: unfit } = withProofs(record, proofs)
   if (unfit.length || unprovenCriteria(candidate).length) {
     // Only what is missing is asked for: the proofs that came run now, and the ones that pass stay.
-    const proven = options.proofs?.length ? await prove(env, id, options.proofs, options) : undefined
+    const proven = proofs.length ? await prove(env, id, proofs, options) : undefined
     const refusals = proven?.refused ?? [], refs = [...new Set([...unprovenCriteria(proven?.change?.record ?? record), ...refusals.map(item => item.criterionId)])]
     return refused('proofs', `${names(refs, 'has', 'have')} no proof yet. Say how each is shown to be met.`, { refs, ...(refusals.length ? { refusals } : {}) })
   }
@@ -126,7 +126,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   options.onProgress?.(beside ? 'Verifying the content as it is, while an independent reviewer reads it.' : 'Verifying the content as it is.')
   let verification: VerificationResult, withOpenFindings = false, unreviewedChanges = false
   try {
-    verification = (await verify(env, id, undefined, { ...options, ...(options.proofs?.length ? { proofs: options.proofs } : {}) })).result
+    verification = (await verify(env, id, undefined, { ...options, proofs })).result
     record = loadSpec(env, id).record
     if (!verification.deliverable) {
       const refs = unprovenCriteria(record)
