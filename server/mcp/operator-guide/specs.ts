@@ -133,35 +133,40 @@ export const TOPIC_DELIVERING = `# Proofs, verification and delivery
 
 While you build, what is left lives in Specrails, not in your memory:
 \`specrails_mission(spec)\` shows the Spec and exactly what stands between it
-and a delivery.
+and a delivery. What each action takes goes inside \`input\`.
 
-- **decide** \`{text, reason}\` the moment you settle something the Spec did not
-  say (\`outsideSpec: true\` for a repair outside what it asked, done because it
+- **deliver** \`{proofs, decisions}\` ends the work in one call, with what is not
+  registered yet; nothing has to be called before it. Specrails writes the
+  decisions, runs the project's checks and every proof once on the content as
+  it is, has an independent reviewer read that same content against the Spec
+  (its original text, amendments, decisions, the diff, the verification and
+  each proof), and then commits, pushes and opens a draft pull request whose
+  description it writes from the Spec. It stops at the first step that fails
+  and says exactly what: put it right and call it again. Live, it stops before
+  publishing: once they say yes, \`{confirmed: true, words}\`, with what they
+  wrote, copied. The Spec is done when deliver says so. You never commit to
+  deliver, push or open a pull request yourself.
+- **A proof** is \`{command, shows: {C1: "the name of the test that shows it"}}\`
+  (one command can show several criteria; where the project has tests, they are
+  tests you add to them), \`{criterion, artifact}\`, a file that shows it, or, for
+  a judgement criterion, \`{criterion, note}\` on where to look. One that does
+  not pass is not registered. The link between criterion and proof lives in the
+  Spec, never in test names.
+- **prove** \`{proofs}\` registers the same before the end, when you want it.
+- **decide** \`{text, reason}\` when you settle something the Spec did not say
+  (\`outsideSpec: true\` for a repair outside what it asked, done because it
   stood in the way).
 - **amend** \`{change: added | changed | retired, criterion, text, reason}\`:
   live it waits for the person's answer; alone it applies at once.
-- **prove** a criterion: a test command that runs it (where the project has
-  tests, a test you add to them), a command or file whose output shows it, or,
-  for a judgement criterion, a note on where to look. Specrails runs the
-  command first and refuses a proof that does not pass. The link between
-  criterion and proof lives in the Spec, never in test names.
-- **verify** runs the project's checks and the proofs on the content as it is,
-  on the host. Each failure comes classified: new (yours), preexisting (it
-  already failed at the start), flaky, or environment (something missing on
-  the machine: yours to fix). Content that already passed is not verified
-  again. \`input.only\` narrows it. Run single tests in your own shell; verify
-  is for before delivering.
-- **deliver** is the gate. In order: every criterion has its proof; full
-  verification with no new failure; an independent review against the Spec
-  (its original text, amendments, decisions, the diff, the verification and
-  each proof); then Specrails commits, pushes and opens a draft pull request
-  whose description it writes from the Spec. It stops at the first step that
-  fails and says exactly what: put it right and call deliver again. Live, it
-  stops before publishing and waits for the person's yes. The Spec is done
-  when deliver says so. You never commit to deliver, push or open a pull
-  request yourself.
+- **verify** runs the checks and the proofs without delivering. Each failure
+  comes classified: new (yours), preexisting (it already failed at the start),
+  flaky, or environment (something missing on the machine: yours to fix).
+  Content that already passed is not verified again. \`input.only\` narrows it.
+  Run single tests in your own shell.
 - **The review** gives findings (\`R1\`…), each blocking or not. One full review,
   then at most two that only check what changed. Findings are kept in the Spec.
+  Those that do not block come in the answer of deliver (\`remarks\`): what takes
+  a minute is put right, what is left is said to the person in a line each.
   When the reviews run out with blocking findings, alone the draft goes out
   with them visible; live the person decides.
 - **stop** \`{reason}\` (alone) when you need something only a person has.
