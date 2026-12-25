@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_LIMITS, answerQuestion, defineIntent, type DefineInput } from '../../specs/domain/intent-card'
 import { SPEC_LIMITS, applyReaderPass, newIntent, openMarks, type SpecRecord } from '../../specs/domain/spec-record'
+import { INTENT_FORM } from '../../missions/runtime/agent-operator-prompt'
 import { fitIntent, placesIn, settledBeyond, type FittedIntent, type Place } from './intent-input'
 
 const NOW = '2026-12-22T10:00:00.000Z'
@@ -22,6 +23,13 @@ const texts = (record: SpecRecord): string[] => record.criteria.map(item => item
 describe('what an agent sends of an Intent', () => {
   it('goes through as it is when nothing is wrong with it', () => {
     expect(fit({})).toEqual({ input: whole, left: [], waits: false })
+  })
+
+  it('is the form the agent is taught: the example it is given is taken whole', () => {
+    const example = new Function(`return ${INTENT_FORM.split('\n\n').find(part => part.startsWith('{'))}`)() as DefineInput
+    const sent = fitIntent(undefined, example, written => ({ path: written }))
+    expect(sent).toEqual({ input: example, left: [], waits: false })
+    expect(defineIntent(newIntent(1, NOW), sent.input, 'agent', NOW)).toMatchObject({ small: { on: true }, criteria: [{ id: 'C1' }, { id: 'C2' }], decisions: [{ id: 'D1', otherwise: { text: expect.any(String) } }], found: { places: [{ symbol: 'toCsv' }] }, seeing: expect.any(String) })
   })
 
   it('is understood in the other shapes a model writes a list or a text in', () => {

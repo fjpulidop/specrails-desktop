@@ -52,8 +52,8 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 `buildServer({ inApp: true })`. Settings ▸ MCP's on/off switch gates external clients only.
 
 - **Catalog.** The 11 tools and the first-party `specrails_mission` (`v2/tools/mission.ts`: `plan`,
-  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`:
-  `intent`, `spec`, `decide`, `amend`, `prove`, `verify`, `deliver`, `stop`), all with `alwaysLoad` except
+  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`
+  and `mission-intent.ts`: `intent`, `spec`, `decide`, `amend`, `prove`, `verify`, `deliver`, `stop`), all with `alwaysLoad` except
   `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The instructions are
   `V2_IN_APP_INSTRUCTIONS`: refs, waiting, offers, untrusted fields and help, without menus; the turn's mode (live or
   alone) governs the agent, and a live destructive action needs the person's yes in the conversation.
@@ -61,6 +61,9 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
   `specrails_system(help, topic)` to a first-party agent (`sessionTopics` in `v2/tools/system.ts`; an id it lacks falls
   back to a guide topic) and the shorter guide (`v2/guide.ts`) to external clients. The mission operator core
   (`agent-operator-prompt.ts`) wins where they disagree.
+- **Its own tool.** Clients cut long descriptions, so `specrails_mission` is listed with a short one (`brief`) and
+  `specrails_system(help, options.describe:"specrails_mission")` gives the whole, from what this session was
+  registered with (`ctx.v2.own`). How an Intent is written is in the operator core, which every client loads.
 - **Actions that differ for in-app agents:**
   - `specrails_system(background, op:"start", options:{command, confirmed:true, repositoryId?, cwd?})` is in-app only;
     while the conversation builds its own Spec it runs in that Spec's checkout and `start`/`kill` are allowed below
@@ -188,6 +191,7 @@ Rules:
 | `state(input)` | `DecisionState` with this call's language, the catalog's policies and the spend threshold |
 | `confirmAboveUsd` | "Ask before spending" threshold |
 | `catalog` | the catalog this call was registered with (`system(help)` reads it; no import of `v2/index.ts`) |
+| `own` | the tools of a mission's agent besides the catalog, whole; empty outside the app |
 | `dispatch(call)` | runs another catalog call (an offer's `call`) through its registered callback, with this call's capability; returns the target's v2 envelope. `inbox(act)` uses it |
 | `progress(progress, total?, message?)` | `notifications/progress` for the request's `_meta.progressToken`; a no-op without one (`wait(until)` reports elapsed ms) |
 

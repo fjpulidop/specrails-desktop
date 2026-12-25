@@ -1475,6 +1475,7 @@
   "harness": {
     "publicEntries": [
       "domain/instructions.ts",
+      "domain/intent-answer.ts",
       "domain/intent-reader.ts",
       "domain/verification.ts",
       "runtime/auto-check-service.ts",
@@ -1960,6 +1961,7 @@
       "runtime/agent-cwd-manager.ts",
       "runtime/agent-fence-promotion.ts",
       "runtime/agent-input-store.ts",
+      "runtime/agent-operator-prompt.ts",
       "runtime/agent-steering.ts",
       "runtime/agent-tier.ts",
       "runtime/flow-turn-context.ts",

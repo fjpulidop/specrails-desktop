@@ -6,6 +6,8 @@ subdirectories, where present, enforce inward dependency rules.
 
 ## Reviewed public entry points
 
+- [domain/auto-check.ts](domain/auto-check.ts)
+- [domain/decided-before.ts](domain/decided-before.ts)
 - [domain/intent.ts](domain/intent.ts)
 - [domain/intent-card.ts](domain/intent-card.ts)
 - [domain/non-goals.ts](domain/non-goals.ts)
@@ -62,17 +64,22 @@ readable `spec.md` written on every change.
 
 ### Defining it
 
-An Intent is presented (`POST /spec-intents`, which opens its card the first time a
-conversation presents one), read by a fresh reader (`POST /tickets/:id/record/check`)
-and saved by the person (`POST /tickets/:id/record/save`). The reader and the save
-live in [`../harness/`](../harness/): a model that sees nothing but the Intent marks
-what cannot be observed, what no criterion covers and what it would have to guess.
-It reads everything once; afterwards only what changed.
+An Intent is presented by its agent (`POST /spec-intents`, which opens its card the first
+time a conversation presents one). A reader who was not there marks what cannot be
+observed, what is missing and what would have to be guessed, and the agent settles it
+before the person looks: how that goes is in [`../harness/`](../harness/README.md#defining-an-intent).
+It reads everything once; afterwards only what changed. What it marks says who can settle
+it (`who`): whoever builds it, or only the person, and then it is a question on the card.
 
-With `POST /tickets/:id/record/auto-check` the person has all of it settled for them
-([`domain/auto-check.ts`](domain/auto-check.ts)): criteria accepted, questions left to
-the agent, suggestions taken as written, read again while a wording is new, at most
-four times. `autoCheck` in the record keeps the count and every change it made.
+With `POST /tickets/:id/record/auto-check` the person has the rest settled for them
+([`domain/auto-check.ts`](domain/auto-check.ts)): criteria accepted, the recommended answers
+taken, suggestions written as they are, read twice at most (once in a small change), and
+saved. What only they can answer is never decided: it stops there. `autoCheck` in the record
+keeps the count and every change it made.
+
+What the person settled in earlier Specs is not asked again
+([`domain/decided-before.ts`](domain/decided-before.ts)): the agent has it with the project,
+and the reader with the Intent.
 
 ### Chains
 

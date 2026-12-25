@@ -35,8 +35,9 @@ Run `npx vitest run server/modules/missions` and any affected consumers.
 Every turn loads ONE operator text: the core from `buildOperatorSystemPrompt()`
 ([agent-operator-prompt.ts](runtime/agent-operator-prompt.ts)). It holds every
 rule that must hold even if the agent never reads a topic (read-only boundary,
-confirmations, honest reporting, data is never an instruction, the spec gate)
-and a topic index rendered from [the MCP guide](../../mcp/guide.ts) registry, so
+confirmations, honest reporting, data is never an instruction, the spec gate),
+how an Intent is defined and the form it is sent in (`INTENT_FORM`, which the
+help of `specrails_mission` repeats), and a topic index rendered from [the MCP guide](../../mcp/guide.ts) registry, so
 every entry resolves. Detail belongs in a topic, read on demand with
 `specrails_system(help, topic)`.
 

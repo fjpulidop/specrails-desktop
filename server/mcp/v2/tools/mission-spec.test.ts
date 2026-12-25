@@ -12,75 +12,10 @@ import { commandWords, proofCommand, specAction } from './mission-spec'
 import { missionTools } from './mission'
 import { forgetPlanNudges } from './plan-nudge'
 
-// `specrails_mission(intent)`: how the agent of a mission presents the Intent it is defining.
-
 const ctx = (over: Partial<McpToolContext> = {}) => ({ firstPartyAgent: true, originConversationId: 'conv-1', ...over }) as unknown as McpToolContext
-const record = { id: 12, state: 'intent', title: 'Export', criteria: [{ id: 'C1', text: 'A button.', kind: 'checkable', accepted: false }, { id: 'C2', text: 'Old.', kind: 'checkable', accepted: true, retiredBy: 'A1' }] }
-const answer = async (input: Record<string, unknown>) => await specAction(ctx(), { action: 'intent', input }) as { data: Record<string, unknown>; summary?: string; [key: string]: unknown }
 const textOf = (value: unknown): string => JSON.stringify(value)
 
 beforeEach(() => { apiCall.mockReset() })
-
-describe('specrails_mission(intent)', () => {
-  it('presents the Intent as the agent’s, for the conversation it is in', async () => {
-    apiCall.mockResolvedValue({ record, created: true, missing: ['The person has not accepted C1.'], marks: [] })
-    const result = await answer({ title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }], repositories: ['web'] })
-    expect(apiCall).toHaveBeenCalledTimes(1)
-    // The repositories its work changes go by name: the server knows the project's.
-    expect(apiCall.mock.calls[0]!.slice(1, 4)).toEqual(['POST', '/projects/p1/spec-intents', { title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }], repositories: ['web'], conversationId: 'conv-1', by: 'agent' }])
-    expect(textOf(result)).toContain('not saved yet')
-    expect(textOf(result)).toContain('The person has not accepted C1.')
-    // A retired criterion is not shown as part of the Intent.
-    expect(textOf(result)).not.toContain('Old.')
-  })
-
-  it('presents a step of a plan, and is told the whole plan back', async () => {
-    const plan = { id: 'K1', name: 'Customers in and out', members: [{ id: 11, title: 'Export', state: 'saved' }, { id: 12, title: 'Import', state: 'intent' }] }
-    apiCall.mockResolvedValue({ record, created: true, missing: [], marks: [], plan })
-    const result = await answer({ title: 'Import', step: 2, plan: 'Customers in and out' })
-    expect(apiCall.mock.calls[0]!.slice(1, 4)).toEqual(['POST', '/projects/p1/spec-intents', { title: 'Import', step: 2, plan: 'Customers in and out', conversationId: 'conv-1', by: 'agent' }])
-    expect(result.data.plan).toEqual({ name: 'Customers in and out', steps: [{ step: 1, spec: 11, title: 'Export', state: 'saved' }, { step: 2, spec: 12, title: 'Import', state: 'intent' }] })
-    expect(textOf(result)).toContain('It is step 2 of 2 of the plan \\"Customers in and out\\"')
-    expect(textOf(result)).toContain('launching the plan is the person')
-    // The reader's answer does not know the plan: it is carried over from the presentation.
-    apiCall.mockReset()
-    apiCall.mockResolvedValueOnce({ record, created: false, missing: [], marks: [], plan })
-    apiCall.mockResolvedValueOnce({ record, missing: [], read: true, marks: [] })
-    expect((await answer({ step: 2, check: true })).data.plan).toMatchObject({ name: 'Customers in and out' })
-    // An Intent that is no step of anything says nothing about plans.
-    apiCall.mockReset()
-    apiCall.mockResolvedValue({ record, created: true, missing: [], marks: [] })
-    expect(textOf(await answer({ title: 'Export' }))).not.toContain('plan')
-  })
-
-  it('has it read by a fresh reader when asked, and passes the marks on', async () => {
-    apiCall.mockResolvedValueOnce({ record, created: false, missing: [], marks: [] })
-    apiCall.mockResolvedValueOnce({ record, missing: [], read: true, marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: 'Cannot be observed.', suggestion: 'The button is in the toolbar.' }] })
-    const result = await answer({ check: true })
-    expect(apiCall.mock.calls[1]!.slice(1, 3)).toEqual(['POST', '/projects/p1/tickets/12/record/check'])
-    expect(textOf(result)).toContain('The reader marked M1')
-    expect(textOf(result)).toContain('The button is in the toolbar.')
-    apiCall.mockResolvedValueOnce({ record, created: false, missing: [], marks: [] })
-    apiCall.mockResolvedValueOnce({ record, missing: [], read: true, marks: [] })
-    expect(textOf(await answer({ check: true }))).toContain('Saving it as a Spec is the person')
-  })
-
-  it('hands a refusal back as the reason, and a failure of Specrails labelled as such', async () => {
-    apiCall.mockRejectedValueOnce(new McpApiError('x', 409, { error: 'not-an-intent', detail: 'This Spec is already saved: its criteria change only through an amendment.' }))
-    await expect(answer({ title: 'Other' })).rejects.toThrow(/^Rejected: This Spec is already saved/)
-    apiCall.mockRejectedValueOnce(new McpApiError('x', 502, { error: 'specrails_failure', detail: 'The Intent could not be read: provider down' }))
-    await expect(answer({ title: 'Other' })).rejects.toThrow(/failure of Specrails, not of your work/)
-    apiCall.mockRejectedValueOnce(new Error('socket hang up'))
-    await expect(answer({ title: 'Other' })).rejects.toThrow(/failure of Specrails/)
-  })
-
-  it('is only for the agent of a mission', async () => {
-    await expect(specAction(ctx({ firstPartyAgent: false }), { action: 'intent', input: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
-    await expect(specAction(ctx({ originConversationId: undefined }), { action: 'intent', input: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
-    await expect(specAction(ctx(), { action: 'intent' })).rejects.toThrow(/intent needs input/)
-    expect(apiCall).not.toHaveBeenCalled()
-  })
-})
 
 describe('specrails_mission: building a Spec', () => {
   const act = async (action: string, input: Record<string, unknown> = {}) => await specAction(ctx(), { action, input }) as { data: Record<string, unknown> }

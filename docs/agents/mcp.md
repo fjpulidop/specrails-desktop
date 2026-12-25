@@ -363,7 +363,7 @@ Read with `specrails_system(help, topic:"<id>")` or the resource `specrails://gu
 | `state-and-offers` | status, hold, offers, recommended and how to act on them |
 | `waiting-and-events` | following Specs, chains and missions without polling |
 | `permissions-and-confirmations` | tiers, confirmation classes, confirmTokens, what only the person does |
-| `defining-specs` | defining work as an Intent, its checks, saving it as a Spec |
+| `defining-specs` | defining work as an Intent, answering it, agreeing to it |
 | `building-and-delivering` | starting a build, the rules, proofs, verification, the deliver gate, a stopped Spec |
 | `chains` | several Specs built in order on one branch and one pull request |
 | `missions` | agent conversations: talking, cards, queues, attachments |

@@ -14,7 +14,7 @@ export function missionTools(): McpToolSpec[] {
       SPEC_DESCRIPTION +
       'When the mission says Specrails launches its sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them. These actions are refused in missions whose agent launches its own sub-agents.',
     brief: {
-      description: 'First-party mission only. plan(title, steps): your plan, every step each time. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it), spec (what is left), decide, amend, prove, verify, deliver, stop.',
+      description: 'First-party mission only. plan(title, steps): your plan, every step each time. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), decide, amend, prove, verify, deliver, stop.',
       fields: {
         steps: 'plan: every step with status',
         description: 'subagent_start: task name shown to the user',

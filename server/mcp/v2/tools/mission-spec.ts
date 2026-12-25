@@ -4,6 +4,7 @@ import { McpApiError, apiCall, requireProject, type McpToolContext } from '../..
 import { refusedCommand } from '../../../modules/agent-policy'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import { inLine } from '../core/cloud'
+import { INTENT_DESCRIPTION, intentAction } from './mission-intent'
 import { withPlanNudge } from './plan-nudge'
 
 /**
@@ -32,7 +33,7 @@ export const SPEC_FIELDS = {
   input: z.record(z.string(), z.unknown()).optional().describe('intent, decide, amend, prove, verify, stop: what the action needs'),
 }
 
-export const SPEC_DESCRIPTION = 'Defining a Spec: intent (input: {title, problem, outcome, criteria [{id?, text, kind: checkable | judgement, answers?}], constraints, outOfScope, openQuestions [{question, answer?, delegated?}], repositories, check}) presents the Intent to the person, or corrects it: send only what changes, and criteria always as the whole list (an id keeps that criterion); input.spec takes up an existing spec (its id) as this mission\'s Intent. In a project with several repositories, input.repositories names the ones the work changes (the answer lists them). Work too big for one Spec is a plan of steps built in order: input.step (1, 2…) says which step this Intent is, input.plan names the plan. It says what and why, never how. A criterion is something one can look at and answer yes or no; kind judgement is one only the person can judge. Your wording of a criterion waits for the person to accept it. The answer lists what is still missing; with check true a fresh reader, who sees nothing but the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess. A criterion you add or reword for a mark names it in answers (answers: [\'M4\']): the mark is settled, and your wording waits for the person like any other; a mark you leave is the person\'s to dismiss. Saving the Intent as a Spec is the person\'s act, not yours. '
+export const SPEC_DESCRIPTION = INTENT_DESCRIPTION
   + 'Building a Spec: spec shows the Spec and exactly what stands between it and a delivery; look at it whenever you are not sure what is left. decide (input: {text, reason, criteria?, outsideSpec?}) records a decision the moment you take it; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way. amend (input: {change: added | changed | retired, criterion?, text?, kind?, reason}) changes a criterion: with the person present it waits for their answer, alone it applies at once. prove (input: {criterion, kind: test | evidence | note, command?: {repositoryId, command, args, cwd?}, note?, artifact?}) says how a criterion is shown to be met: Specrails runs the command first and refuses a proof that does not pass; a criterion for the person to judge takes a note saying where to look. verify (input: {only?: [criterion or check key]}) has Specrails run the project\'s checks and the proofs on the content as it is; every failure comes classified as new (yours), preexisting (it already failed), flaky or environment. Content that already passed is not verified again. Run single tests in your own shell; verify is for before delivering. A long verification answers running: call verify again to get its result. '
   + 'deliver asks for the delivery: Specrails checks, in order, that every criterion has its proof, that the content passes verification, and that an independent reviewer who reads the work against the Spec approves it; then it commits, pushes and opens the pull request itself. It stops at the first thing that is missing and tells you exactly what: put it right and call deliver again. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. stop (input: {reason, rule?}) is for when you work alone and need something only a person has: it ends the work without a delivery and says why. rule: machine or keepTheBar when going on would break that rule, else personOnly. '
 
@@ -65,36 +66,6 @@ async function ask(ctx: McpToolContext, method: 'POST' | 'PUT', path: string, bo
     const details = Array.isArray(data.details) ? ' ' + data.details.filter((item): item is string => typeof item === 'string').join(' ') : ''
     throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', elsewhere ? `Rejected: ${inLine(detail, 300)}${elsewhere}` : `Rejected: ${detail}${details}`)
   }
-}
-
-interface Standing {
-  record: { id: number; state: string; title: string; criteria: Array<{ id: string; text: string; kind: string; accepted: boolean; retiredBy?: string }> }
-  missing?: string[]
-  marks?: Array<{ id: string; about: string; criterionId?: string; text: string; suggestion?: string }>
-  read?: boolean
-  /** The plan this Intent is a step of, when the conversation split the work. */
-  plan?: { id: string; name: string; members: Array<{ id: number; title: string; state: string }> }
-}
-
-function intentAnswer(standing: Standing, created: boolean, checked: boolean) {
-  const { record } = standing
-  const missing = standing.missing ?? [], marks = standing.marks ?? []
-  const data = {
-    spec: record.id, state: record.state,
-    criteria: record.criteria.filter(item => !item.retiredBy).map(item => ({ id: item.id, text: item.text, kind: item.kind, accepted: item.accepted })),
-    missing, marks: marks.map(mark => ({ id: mark.id, about: mark.about, ...(mark.criterionId ? { criterion: mark.criterionId } : {}), text: mark.text, ...(mark.suggestion ? { suggestion: mark.suggestion } : {}) })),
-  }
-  const plan = standing.plan
-  const steps = plan?.members.map((member, index) => ({ step: index + 1, spec: member.id, title: member.title, state: member.state })) ?? []
-  const step = steps.find(item => item.spec === record.id)?.step
-  if (plan) Object.assign(data, { plan: { name: plan.name, steps } })
-  const parts = [created ? `The Intent is in front of the person as Spec ${record.id}, not saved yet.` : `The Intent (Spec ${record.id}) was corrected.`]
-  if (plan && step) parts.push(`It is step ${step} of ${steps.length} of the plan "${plan.name}". The steps are built in this order, each when the one before it is delivered; launching the plan is the person's act.`)
-  if (missing.length) parts.push(`Still missing: ${missing.join(' ')}`)
-  if (marks.length) parts.push(`The reader marked ${marks.map(mark => mark.id).join(', ')}: help the person resolve each one (a criterion you add or reword for a mark names it in answers), or the person can dismiss it.`)
-  else if (checked && standing.read) parts.push('The reader left no mark.')
-  if (!missing.length && !marks.length) parts.push('Nothing is missing. Saving it as a Spec is the person\'s act.')
-  return toolResponse(data, { summary: parts.join(' ') })
 }
 
 function field(args: Record<string, unknown>): Record<string, unknown> {
@@ -213,7 +184,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
   const { projectId, conversationId } = scope(ctx)
   const base = `/projects/${encodeURIComponent(projectId)}`
   const input = field(args)
-  if (args.action === 'intent') return intentAction(ctx, base, conversationId, args)
+  if (args.action === 'intent') return intentAction(ctx, base, conversationId, input, ask)
   const id = await ownSpec(ctx, base, conversationId)
   const build = `${base}/tickets/${id}/build`
   switch (args.action) {
@@ -304,18 +275,4 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
     }
   }
   throw new Error(`Unknown action: ${String(args.action)}`)
-}
-
-async function intentAction(ctx: McpToolContext, base: string, conversationId: string, args: Record<string, unknown>): Promise<unknown> {
-  const given = args.input && typeof args.input === 'object' && !Array.isArray(args.input) ? args.input as Record<string, unknown> : undefined
-  if (!given) throw new McpToolError('invalid_input', 'intent needs input: { title, problem, outcome, criteria, constraints, outOfScope, openQuestions, repositories, check, step, plan }.')
-  const input: Record<string, unknown> = {}
-  for (const key of ['title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'repositories'] as const) if (given[key] !== undefined) input[key] = given[key]
-  // `step` makes this Intent one step of the conversation's plan; `plan` names the plan.
-  const planned = { ...(given.step !== undefined ? { step: given.step } : {}), ...(given.plan !== undefined ? { plan: given.plan } : {}) }
-  const presented = await ask(ctx, 'POST', `${base}/spec-intents`, { ...input, ...(Number.isSafeInteger(given.spec) ? { spec: given.spec } : {}), ...planned, conversationId, by: 'agent' }) as unknown as Standing & { created?: boolean }
-  if (given.check !== true) return intentAnswer(presented, presented.created === true, false)
-  // The reader is a model call: it gets the time one needs.
-  const checked = await ask(ctx, 'POST', `${base}/tickets/${presented.record.id}/record/check`, {}, { timeoutMs: 300_000 }) as unknown as Standing
-  return intentAnswer({ ...checked, ...(presented.plan ? { plan: presented.plan } : {}) }, presented.created === true, true)
 }
