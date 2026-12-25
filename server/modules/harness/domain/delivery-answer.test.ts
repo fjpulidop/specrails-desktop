@@ -27,6 +27,9 @@ describe('what the agent is told of a delivery', () => {
     expect(deliverySummary({ delivered: false, step: 'review', reason: 'One blocks.', findings: [{ id: 'R1', text: 'x' }], remarks: [{ id: 'R2', text: 'A typo' }] })).toContain('put right with it what takes a minute')
     expect(next('confirmation', true)).toContain('ask whether to deliver')
     expect(next('confirmation', true)).toContain('words: what they wrote, copied')
+    // Why their words are not a yes already says what to do: it is not told to ask as if it had not.
+    const notAYes = deliverySummary({ delivered: false, step: 'confirmation', forPerson: true, why: 'not-a-yes', reason: 'They ask something. Answer it.' })
+    expect(notAYes).toBe('Not delivered. Stopped at confirmation: They ask something. Answer it. Nothing was run again, and they can also deliver it themselves.')
     expect(next('review', true)).toContain('A yes written here does not deliver it')
     expect(next('amendments', true)).toContain('the person\'s to decide')
     expect(next('amendments')).toContain('go on with what does not depend on it')

@@ -348,12 +348,16 @@ describe('building a Spec', () => {
       deliverMock.mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'r', forPerson: true })
       await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ personSaidYes: true, words: 'yes, deliver it' })
       expect(deliverMock.mock.calls[0]![4]).toMatchObject({ personSaidYes: true, words: 'yes, deliver it' })
-      const { theyWrote } = deliverMock.mock.calls[0]![3] as { theyWrote(words: string, askedAt: string): boolean }
+      const { whyNotTheirs } = deliverMock.mock.calls[0]![3] as { whyNotTheirs(words: string, askedAt: string): string | null }
       const { created_at } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Yes, deliver it' }), at = Date.parse(`${created_at.replace(' ', 'T')}Z`)
       const asked = (msBefore: number): string => new Date(at - msBefore).toISOString()
-      expect([theyWrote('yes, deliver it', asked(60_000)), theyWrote('go ahead', asked(60_000)), theyWrote('', asked(60_000))]).toEqual([true, false, false])
+      const NOT_WRITTEN = expect.stringContaining('not something they wrote since they were asked')
+      expect([whyNotTheirs('yes, deliver it', asked(60_000)), whyNotTheirs('go ahead', asked(60_000)), whyNotTheirs('', asked(60_000))]).toEqual([null, NOT_WRITTEN, NOT_WRITTEN])
       // Written before they were asked, or before they could read it.
-      expect([theyWrote('yes, deliver it', asked(-60_000)), theyWrote('yes, deliver it', asked(1_000))]).toEqual([false, false])
+      expect([whyNotTheirs('yes, deliver it', asked(-60_000)), whyNotTheirs('yes, deliver it', asked(1_000))]).toEqual([NOT_WRITTEN, NOT_WRITTEN])
+      // Theirs, and no yes.
+      addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Which files did you touch?' })
+      expect(whyNotTheirs('Which files did you touch?', asked(60_000))).toBe('They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.')
     })
 
     it('waits less than the agent does: past that, the agent would take the call for lost', async () => {

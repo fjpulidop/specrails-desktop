@@ -2192,6 +2192,7 @@
   },
   "missions": {
     "publicEntries": [
+      "domain/person-yes.ts",
       "runtime/agent-chat-manager.ts",
       "runtime/agent-chat-registry.ts",
       "runtime/agent-chat-router.ts",
@@ -2219,6 +2220,10 @@
       "runtime/turn-transcript.ts"
     ],
     "dependencies": {
+      "domain/person-yes-words.ts": [],
+      "domain/person-yes.ts": [
+        "./person-yes-words"
+      ],
       "runtime/agent-chat-manager.ts": [
         "../../../agent-mcp-config",
         "../../../attachment-manager",
@@ -2539,7 +2544,8 @@
       ],
       "runtime/person-messages.ts": [
         "../../../db",
-        "../../specs/domain/spec-record"
+        "../../specs/domain/spec-record",
+        "../domain/person-yes"
       ],
       "runtime/process-turn.ts": [
         "../../../providers/types",

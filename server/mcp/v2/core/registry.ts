@@ -8,7 +8,7 @@ import { TIER_VALUE_KEY, tierRefusalMessage, type McpTier } from '../../mcp-tier
 import { verifyAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { acknowledgeAgentInputsRead, acknowledgeAgentSteering, onAgentSteering, runWithAgentSteering } from '../../../modules/missions/runtime/agent-steering'
-import { personWroteSince } from '../../../modules/missions/runtime/person-messages'
+import { whyNotAskedFor } from '../../../person-words'
 import { actionEnum } from '../../tools/actions'
 import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from '../../tools/types'
 import { shortHash } from './canonical'
@@ -284,7 +284,7 @@ function emitActivity(ctx: McpToolContext, tool: string, action: string, tier: M
 /**
  * A destructive action of a live in-app turn (design: live or alone). The agent asks the person in its
  * reply and ends the turn; the resend runs only with a token bound to this exact call in this conversation
- * and a message the person wrote after the token was issued (person-messages.ts).
+ * and a yes the person wrote after the token was issued (person-words.ts).
  */
 export const PERSON_YES_REQUIRED =
   'This is a destructive action on Specrails: it runs only after the person agrees. Ask the person in your reply, in plain words, ' +
@@ -530,9 +530,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           }
           const issuedAt = ledger.issuedAt(args.confirm)
           // The token stays valid (unconsumed): the same resend works once the person answered.
-          if (issuedAt === null || !conversationId || !personWroteSince(ctx.desktopDb, conversationId, issuedAt)) {
-            return reply(failure(new V2ToolError('confirmation_required', PERSON_YES_MISSING, { preview, reason: 'person_not_answered' }), label, `${label}: ${preview.effect}`))
-          }
+          const no = issuedAt === null || !conversationId ? { why: '', silent: true } : whyNotAskedFor(ctx.desktopDb, conversationId, 'do it', issuedAt)
+          if (no) return reply(failure(new V2ToolError('confirmation_required', no.silent ? PERSON_YES_MISSING : no.why, { preview, reason: no.silent ? 'person_not_answered' : 'not_a_yes' }), label, `${label}: ${preview.effect}`))
           ledger.consume(args.confirm as string)
           callCtx.personConfirmed = true
         }
