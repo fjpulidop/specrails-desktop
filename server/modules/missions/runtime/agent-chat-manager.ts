@@ -116,7 +116,7 @@ import { forgetMissionPlanReminder, readMissionPlanReminder, writeMissionPlanRem
 export type { AgentContextReference } from './agent-context-resolver'
 
 // The automatic-turn ref and the scheduled continue's text live with the rule of which messages the person wrote.
-import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from './person-messages'
+import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, isAppAuthored } from './person-messages'
 import { turnNews } from './turn-news'
 export { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT }
 
@@ -2447,7 +2447,7 @@ export class AgentChatManager {
   }
 
   /**
-   * Auto-title a conversation from its first TWO user prompts (deterministic —
+   * Auto-title a conversation from the first TWO messages of the person (deterministic —
    * no AI spend). Turn 1 sets the title when none exists; turn 2 refines it,
    * but ONLY while the current title is still turn 1's auto title (a manual
    * rename is recomputable-detectable and never clobbered). Broadcasts
@@ -2456,7 +2456,7 @@ export class AgentChatManager {
   private _autoTitle(conversationId: string, currentTitle: string | null): void {
     if (this._disposed) return
     try {
-      const userMsgs = listAgentMessages(this._db, conversationId).filter((m) => m.role === 'user')
+      const userMsgs = listAgentMessages(this._db, conversationId).filter((m) => m.role === 'user' && !isAppAuthored(m.content, m.context_refs))
       if (userMsgs.length === 0 || userMsgs.length > 2) return
       const autoFromFirst = generateAutoTitle([{ role: 'user', content: userMsgs[0].content }])
       const stillAuto = currentTitle === null || (userMsgs.length === 2 && currentTitle === autoFromFirst)
