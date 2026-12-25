@@ -1,5 +1,5 @@
 import { liveTurnsOf, sendableText } from '../modules/missions/runtime/mission-live'
-import { workCard } from '../modules/missions/runtime/mobile-view'
+import { planInNews, workCard } from '../modules/missions/runtime/mobile-view'
 import { parseTurnWork } from '../modules/missions/runtime/turn-transcript'
 import type { WsMessage } from '../types'
 import { redact } from './mobile-redact'
@@ -13,7 +13,7 @@ import { redact } from './mobile-redact'
  */
 
 /** News are gathered for this long (a frame for each word floods the link). */
-const GATHER_MS = 120
+const GATHER_MS = 200
 /** Of the text in one frame. */
 const PART_MAX = 16_000
 /** A text longer than this is not followed while it is written: the phone reads it when it is whole. */
@@ -83,10 +83,16 @@ export class MissionFrames<Follower extends MissionFollower> {
         return
       }
     }
-    const { type, timestamp, code } = msg as { type: string; timestamp?: string; code?: string }
+    const { type, timestamp, code, messageId, receipt } = msg as { type: string; timestamp?: string; code?: string; messageId?: string; receipt?: string }
     if (ENDS.has(type) && !liveTurnsOf(conversationId).length) this.missions.delete(conversationId)
-    // Hints that something changed, never what: the snapshot says it.
-    this.send(followers, projectId, conversationId, type, { timestamp, ...(type === 'agent_session_notice' && code === 'provider.retrying' ? { code } : {}) })
+    // Hints that something changed, never what: the snapshot says it. Two come many times in a turn, and a read for each would
+    // weigh more than all that the agent says: how far its plan is, and that it has got or read a message of the person.
+    this.send(followers, projectId, conversationId, type, {
+      timestamp,
+      ...(type === 'agent_session_notice' && code === 'provider.retrying' ? { code } : {}),
+      ...(type === 'agent_input_receipt' && messageId ? { messageId, receipt } : {}),
+      ...(type === 'agent_system_row' ? planInNews(msg) : {}),
+    })
   }
 
   private textGrew(mission: FollowedMission, { conversationId, messageId, offset }: Heard<'agent_stream'>): void {

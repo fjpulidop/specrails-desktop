@@ -152,6 +152,12 @@ function planOf(messages: readonly unknown[], stale: boolean): Record<string, un
   return null
 }
 
+/** The plan in the news of a row, as a read says it; nothing for any other row. One that has just moved is not stale. */
+export function planInNews(row: object): { plan?: Record<string, unknown> } {
+  const plan = planOf([{ role: 'system', content: JSON.stringify(row) }], false)
+  return plan ? { plan } : {}
+}
+
 /** The mission's wait for its provider's network (mission-network-wait.ts), as the phone's card shows it; null when it does not wait. */
 function networkWaitOf(supervisor: Record<string, unknown>): Record<string, unknown> | null {
   const wait = record(supervisor.networkWait)

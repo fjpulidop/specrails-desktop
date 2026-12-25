@@ -52,11 +52,11 @@ describe('what a phone hears of what the agent says and does', () => {
   it('gathers the words into few frames, each saying where it goes, and closes the message without repeating it', () => {
     const { frames } = phone()
     for (const word of ['Three ', 'tests ', 'fail ', 'here.\n\n']) { say(word); vi.advanceTimersByTime(30) }
-    vi.advanceTimersByTime(120)
+    vi.advanceTimersByTime(200)
     const [{ id, created_at }] = (turn.end(true), listAgentMessages(db, mission))
     expect(frames).toEqual([
       { type: 'mission.updated', projectId: 'p1', conversationId: mission, event: 'agent_stream', messageId: id, offset: 0, delta: 'Three tests fail here.\n\n', turnId: 't1', origin: 'user', startedAt: '2026-12-25T10:00:00.000Z' },
-      { type: 'mission.updated', projectId: 'p1', conversationId: mission, event: 'agent_message', timestamp: '2026-12-25T10:00:00.240Z', complete: true, message: { id, role: 'assistant', created_at, turn_origin: 'user', core_turn_id: 't1', length: 22 } },
+      { type: 'mission.updated', projectId: 'p1', conversationId: mission, event: 'agent_message', timestamp: '2026-12-25T10:00:00.320Z', complete: true, message: { id, role: 'assistant', created_at, turn_origin: 'user', core_turn_id: 't1', length: 22 } },
     ])
   })
 
@@ -82,7 +82,7 @@ describe('what a phone hears of what the agent says and does', () => {
   it('a path never leaves, also when it comes in parts', () => {
     const { frames } = phone()
     const [, user, folder] = os.homedir().split('/')
-    for (const part of ['It is in /', `${user}/${folder}`.slice(0, 5), `${user}/${folder}`.slice(5), '/shop/no', 'tes.md, and in /Vol', 'umes/Work/plan.md too.']) { say(part); vi.advanceTimersByTime(130) }
+    for (const part of ['It is in /', `${user}/${folder}`.slice(0, 5), `${user}/${folder}`.slice(5), '/shop/no', 'tes.md, and in /Vol', 'umes/Work/plan.md too.']) { say(part); vi.advanceTimersByTime(210) }
     turn.end(true)
     expect([...read(frames).values()]).toEqual(['It is in ~/shop/notes.md, and in [path] too.'])
     expect(frames.some(({ event }) => event === 'agent_text_changed')).toBe(false)
@@ -95,7 +95,7 @@ describe('what a phone hears of what the agent says and does', () => {
     vi.advanceTimersByTime(300)
     expect([...read(frames).values()]).toEqual(['All of it works'])
     turn.messageTaken(); frames.length = 0
-    say('三つの試験が'); vi.advanceTimersByTime(130)
+    say('三つの試験が'); vi.advanceTimersByTime(210)
     expect([...read(frames).values()]).toEqual(['三つの試験が'])
   })
 
@@ -112,9 +112,9 @@ describe('what a phone hears of what the agent says and does', () => {
   })
 
   it('whoever comes in the middle gets what follows, and of what was said already only how long it is', () => {
-    say('One thing. '); vi.advanceTimersByTime(130)
+    say('One thing. '); vi.advanceTimersByTime(210)
     const { frames, of } = phone()
-    say('Another. '); vi.advanceTimersByTime(130)
+    say('Another. '); vi.advanceTimersByTime(210)
     expect(frames).toMatchObject([{ event: 'agent_stream', offset: 11, delta: 'Another. ' }])
     expect(frames[0]).not.toHaveProperty('turnId')
     turn.messageTaken(); say('Whole.'); frames.length = 0
@@ -125,7 +125,7 @@ describe('what a phone hears of what the agent says and does', () => {
   })
 
   it('a text that nobody followed closes with its length, without its words', () => {
-    say('Nobody was looking.'); vi.advanceTimersByTime(130)
+    say('Nobody was looking.'); vi.advanceTimersByTime(210)
     const { frames } = phone()
     turn.end(true)
     expect(frames).toMatchObject([{ event: 'agent_message', complete: true, message: { length: 19 } }])
@@ -133,7 +133,7 @@ describe('what a phone hears of what the agent says and does', () => {
 
   it('two phones hear the same, and one that looks at another mission hears nothing of this one', () => {
     const one = phone(), two = phone(null), elsewhere = phone(['another'])
-    say('Hello. '); vi.advanceTimersByTime(130); call('Read', { file_path: 'a.ts' }, 'a'); over('a'); turn.end(true)
+    say('Hello. '); vi.advanceTimersByTime(210); call('Read', { file_path: 'a.ts' }, 'a'); over('a'); turn.end(true)
     bridge.dispatch({ type: 'agent_done', conversationId: mission, fullText: 'Hello.', timestamp: 't' } as unknown as WsMessage)
     expect(two.frames).toEqual(one.frames)
     expect(one.frames.length).toBeGreaterThan(3)
@@ -142,19 +142,19 @@ describe('what a phone hears of what the agent says and does', () => {
 
   it('a phone that goes to another mission and comes back goes on from where the text is', () => {
     const { frames, watch } = phone()
-    say('One. '); vi.advanceTimersByTime(130)
-    watch(['another']); say('Two. '); vi.advanceTimersByTime(130)
-    watch([mission]); say('Three. '); vi.advanceTimersByTime(130)
+    say('One. '); vi.advanceTimersByTime(210)
+    watch(['another']); say('Two. '); vi.advanceTimersByTime(210)
+    watch([mission]); say('Three. '); vi.advanceTimersByTime(210)
     expect(frames.map(({ offset, delta }) => [offset, delta])).toEqual([[0, 'One. '], [10, 'Three. ']])
   })
 
   it('sends a long text in parts, and stops following one that is very long until it is whole', () => {
     const { frames, of } = phone()
     const text = `${'word '.repeat(8_000)}\n`
-    say(text); vi.advanceTimersByTime(130)
+    say(text); vi.advanceTimersByTime(210)
     expect(of('agent_stream').map(({ delta }) => String(delta).length)).toEqual([16_000, 16_000, 8_001])
     expect([...read(frames).values()]).toEqual([text])
-    say('word '.repeat(12_000)); vi.advanceTimersByTime(130); say('And more.'); vi.advanceTimersByTime(1_200)
+    say('word '.repeat(12_000)); vi.advanceTimersByTime(210); say('And more.'); vi.advanceTimersByTime(1_200)
     expect([...read(frames).values()][0]).toHaveLength(80_000)
     turn.end(true)
     expect(frames.at(-1)).toMatchObject({ event: 'agent_message', complete: false })
@@ -187,14 +187,14 @@ describe('what a phone hears of what the agent says and does', () => {
       for (const change of changes) transcribe(port, { conversationId: mission, turnId: 'b1', origin: 'subagent', coreSessionId: mission }, change)
     }
     say('For you. '); sayOnItsOwn('The review is done. ')
-    vi.advanceTimersByTime(130)
+    vi.advanceTimersByTime(210)
     expect(of('agent_stream')).toMatchObject([{ turnId: 't1', origin: 'user', delta: 'For you. ' }, { turnId: 'b1', origin: 'subagent', delta: 'The review is done. ' }])
     call('Read', { file_path: 'a.ts' }, 'a')
     expect(of('agent_tool')).toMatchObject([{ turnId: 't1', origin: 'user' }])
     // The end of one leaves the other as it was.
     turn.end(true); liveTurnEnded(mission, 'person')
     bridge.dispatch({ type: 'agent_done', conversationId: mission, timestamp: 't' } as unknown as WsMessage)
-    sayOnItsOwn('All good. '); vi.advanceTimersByTime(130)
+    sayOnItsOwn('All good. '); vi.advanceTimersByTime(210)
     expect(of('agent_stream').at(-1)).toMatchObject({ offset: 20, delta: 'All good. ' })
   })
 
@@ -204,6 +204,24 @@ describe('what a phone hears of what the agent says and does', () => {
     allowed = new Set(['p1'])
     vi.advanceTimersByTime(200); turn.end(true)
     expect(frames).toEqual([])
+  })
+
+  it('how far the plan is comes with its news, and of any other row only that there is one', () => {
+    const { frames } = phone(), row = (content: object): void => bridge.dispatch({ type: 'agent_system_row', conversationId: mission, messageId: 'r', ...content, timestamp: 't' } as unknown as WsMessage)
+    row({ kind: 'mission-plan', v: 2, title: 'Checkout', source: 'todo', at: '2026-12-25T10:00:00.000Z', steps: [{ id: 's1', content: 'Read /Users/anna/shop/rules.md', status: 'completed' }, { id: 's2', content: 'Write it', status: 'in_progress' }] })
+    row({ kind: 'policy-denied', reason: 'why' })
+    expect(frames.map(({ plan }) => plan)).toEqual([
+      { title: 'Checkout', at: '2026-12-25T10:00:00.000Z', steps: [{ id: 's1', content: expect.not.stringContaining('/Users'), status: 'completed' }, { id: 's2', content: 'Write it', status: 'in_progress' }] },
+      undefined,
+    ])
+    expect(JSON.stringify(frames)).not.toContain('why')
+  })
+
+  it('that the agent has read a message says which one', () => {
+    const { frames } = phone()
+    for (const messageId of ['m1', undefined]) bridge.dispatch({ type: 'agent_input_receipt', conversationId: mission, queueId: 'q', messageId, receipt: 'read', timestamp: 't' } as unknown as WsMessage)
+    expect(frames).toMatchObject([{ event: 'agent_input_receipt', messageId: 'm1', receipt: 'read' }, { event: 'agent_input_receipt' }])
+    expect(frames[1]).not.toHaveProperty('receipt')
   })
 
   it('says which notice it is only when the provider lost its connection', () => {
