@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "Ninguna spec coincide con las etiquetas activas",
     "emptyNoActiveSpecs": "No hay specs activas",
     "emptyHint": "Haz clic en «Nueva spec» para empezar",
-    "dropToMarkDone": "Suelta para marcar como hecha",
-    "emptyNoDoneLabelMatch": "Ninguna spec hecha coincide con las etiquetas activas",
-    "emptyNoCompleted": "Aún no hay specs completadas",
+    "dropToMarkDone": "Suelta para cerrarla",
+    "emptyNoDoneLabelMatch": "Ninguna spec cerrada coincide con las etiquetas activas",
+    "emptyNoCompleted": "Aún no hay specs cerradas",
     "emptyNoStatusMatch": "Ninguna spec coincide con el estado seleccionado",
-    "doneHeading": "Hechas · {{count}}",
+    "doneHeading": "Cerradas · {{count}}",
     "clearFilters": "Limpiar filtros",
     "emptyNoSearchMatch": "Ninguna spec coincide con «{{query}}»"
-  },
-  "status": {
-    "todo": "Por hacer",
-    "inProgress": "En curso",
-    "onReview": "En revisión",
-    "onReviewHint": "Implementada — una PR en borrador espera tu decisión de revisión",
-    "done": "Hecho",
-    "cancelled": "Cancelado"
   },
   "priority": {
     "critical": "crítica",
@@ -44,7 +36,7 @@
   },
   "statusFilter": {
     "ariaLabel": "Filtrar por estado",
-    "all": "Todos",
+    "all": "Todas",
     "active": "Activas",
     "more": "Más",
     "moreSelected": "Estado: {{status}}. Elegir otro estado"

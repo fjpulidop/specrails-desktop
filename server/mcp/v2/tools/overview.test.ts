@@ -195,13 +195,13 @@ describe('specrails_overview(project)', () => {
       chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'The checks of #4 failed.' }],
     })
     expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
-    expect(envelope.summary).toBe('Shop API: 4 specs (todo 3, in progress 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
+    expect(envelope.summary).toBe('Shop API: 4 specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
   })
 
   it('words the spec columns of the summary in the call\'s language', async () => {
     const { envelope } = await overview({ action: 'project', project: 'shop', lang: 'es' })
-    expect(envelope.summary).toMatch(/\(por hacer 3, en curso 1\)/)
-    expect(envelope.summary).not.toMatch(/todo|in progress/)
+    expect(envelope.summary).toMatch(/\(guardada 3, en construcción 1\)/)
+    expect(envelope.summary).not.toMatch(/saved|being built/)
   })
 
   it('detail adds the newest specs per column and each chain\'s Specs', async () => {

@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "アクティブなラベルに一致する Spec はありません",
     "emptyNoActiveSpecs": "アクティブな Spec はありません",
     "emptyHint": "「新規 Spec」をクリックして開始",
-    "dropToMarkDone": "ドロップして完了にする",
-    "emptyNoDoneLabelMatch": "アクティブなラベルに一致する完了 Spec はありません",
-    "emptyNoCompleted": "完了した Spec はまだありません",
+    "dropToMarkDone": "ドロップしてクローズ",
+    "emptyNoDoneLabelMatch": "アクティブなラベルに一致するクローズ済み Spec はありません",
+    "emptyNoCompleted": "クローズした Spec はまだありません",
     "emptyNoStatusMatch": "選択したステータスに一致する Spec はありません",
-    "doneHeading": "完了 · {{count}}",
+    "doneHeading": "クローズ済み · {{count}}",
     "clearFilters": "フィルターをクリア",
     "emptyNoSearchMatch": "「{{query}}」に一致する Spec はありません"
-  },
-  "status": {
-    "todo": "未着手",
-    "inProgress": "進行中",
-    "onReview": "レビュー中",
-    "onReviewHint": "実装済み — ドラフト PR があなたのレビュー判断を待っています",
-    "done": "完了",
-    "cancelled": "キャンセル"
   },
   "priority": {
     "critical": "クリティカル",

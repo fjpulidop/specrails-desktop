@@ -229,7 +229,7 @@ describe('SpecsBoard', () => {
     )
     expect(screen.queryByText('No specs yet')).not.toBeInTheDocument()
     expect(screen.queryByText(/Click "New spec" to get started/i)).not.toBeInTheDocument()
-    expect(screen.getByText('Done · 1')).toBeInTheDocument()
+    expect(screen.getByText('Closed · 1')).toBeInTheDocument()
   })
 
   it('deletes at once from jiggle mode: no confirm (Undo is the safety net)', () => {

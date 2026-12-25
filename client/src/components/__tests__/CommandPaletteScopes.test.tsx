@@ -160,7 +160,7 @@ describe('CommandPalette — scoped search', () => {
     const row = await screen.findByTestId('palette-spec-12')
     expect(calls('/search/specs')[0]).toContain('q=throttle')
     expect(row).toHaveTextContent('#12')
-    expect(row).toHaveTextContent('In progress')
+    expect(row).toHaveTextContent('Being built')
     const mark = within(screen.getByTestId('palette-spec-snippet-12')).getByText('throttle')
     expect(mark.tagName).toBe('MARK')
     expect(row).toHaveTextContent('Description')

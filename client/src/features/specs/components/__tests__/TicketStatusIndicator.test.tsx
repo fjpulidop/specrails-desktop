@@ -4,29 +4,9 @@ import { render, screen } from '../../../../test-utils'
 import { TicketStatusDot } from '../TicketStatusIndicator'
 
 describe('TicketStatusDot', () => {
-  it('renders with aria-label "Todo" for todo status', () => {
-    render(<TicketStatusDot status="todo" />)
-    expect(screen.getByLabelText('Todo')).toBeDefined()
-  })
-
-  it('renders with aria-label "In progress" for in_progress status', () => {
-    render(<TicketStatusDot status="in_progress" />)
-    expect(screen.getByLabelText('In progress')).toBeDefined()
-  })
-
-  it('renders with aria-label "Done" for done status', () => {
-    render(<TicketStatusDot status="done" />)
-    expect(screen.getByLabelText('Done')).toBeDefined()
-  })
-
-  it('renders with aria-label "Cancelled" for cancelled status', () => {
-    render(<TicketStatusDot status="cancelled" />)
-    expect(screen.getByLabelText('Cancelled')).toBeDefined()
-  })
-
-  it('renders with aria-label "On review" for on_review status', () => {
-    render(<TicketStatusDot status="on_review" />)
-    expect(screen.getByLabelText('On review')).toBeDefined()
+  it.each([['draft', 'Intent'], ['todo', 'Saved'], ['in_progress', 'Being built'], ['on_review', 'Delivered'], ['done', 'Closed'], ['cancelled', 'Discarded']] as const)('says a card that is %s aloud as its Spec: %s', (status, words) => {
+    render(<TicketStatusDot status={status} />)
+    expect(screen.getByLabelText(words)).toBeInTheDocument()
   })
 })
 

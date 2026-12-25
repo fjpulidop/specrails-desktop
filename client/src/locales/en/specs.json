@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "No specs match the active labels",
     "emptyNoActiveSpecs": "No active specs",
     "emptyHint": "Click \"New spec\" to get started",
-    "dropToMarkDone": "Drop to mark as done",
-    "emptyNoDoneLabelMatch": "No done specs match the active labels",
-    "emptyNoCompleted": "No completed specs yet",
+    "dropToMarkDone": "Drop to close it",
+    "emptyNoDoneLabelMatch": "No closed specs match the active labels",
+    "emptyNoCompleted": "No closed specs yet",
     "emptyNoStatusMatch": "No specs match the selected status",
-    "doneHeading": "Done · {{count}}",
+    "doneHeading": "Closed · {{count}}",
     "clearFilters": "Clear filters",
     "emptyNoSearchMatch": "No specs match \"{{query}}\""
-  },
-  "status": {
-    "todo": "Todo",
-    "inProgress": "In progress",
-    "onReview": "On review",
-    "onReviewHint": "Implemented — a draft PR is awaiting your review decision",
-    "done": "Done",
-    "cancelled": "Cancelled"
   },
   "priority": {
     "critical": "critical",

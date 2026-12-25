@@ -28,10 +28,6 @@
     "saving": "Salvataggio…",
     "error": "Errore"
   },
-  "status": {
-    "draft": "Bozza",
-    "onReview": "In revisione"
-  },
   "runState": {
     "queued": "In attesa di partire",
     "working": "In corso",

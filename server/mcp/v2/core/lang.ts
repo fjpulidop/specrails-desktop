@@ -140,7 +140,7 @@ export function translator(lang: Lang): Translate {
   return (key, params) => t(lang, key, params)
 }
 
-/** Languages whose status words read lowercased inside a sentence ("todo 3, in progress 1"). */
+/** Languages whose status words read lowercased inside a sentence ("saved 3, being built 1"). */
 const LOWERCASE_WORDS: ReadonlySet<Lang> = new Set(['en', 'es', 'fr', 'pt', 'it'])
 
 /** A spec status (`on_review`) as the app words it in `lang`, for counts inside a summary; unknown → the raw word. */
