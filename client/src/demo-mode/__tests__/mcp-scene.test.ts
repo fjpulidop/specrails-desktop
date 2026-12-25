@@ -63,6 +63,15 @@ describe('the MCP scene', () => {
     expect(last()).toMatchObject({ text: expect.stringContaining('#136') })
   })
 
+  it('offers to merge what it built once its checks have passed, not before', async () => {
+    demoServer.open(sceneFor('mcp', 'es'), { pace: 0.01 })
+    await agentSession.prompt(ask.idea)
+    await agentSession.prompt(ask.build)
+    expect(agentSession.state.suggestions[0]).toMatchObject({ id: 'mergeAgain' })
+    expect(await specApi.mergeState(project, 55)).toMatchObject({ state: 'ready' })
+    expect(of('result').at(-1)!.text).toBe('spec:my-saas-app/55 está Entregada.')
+  })
+
   it('says what waits for the person, and answers anything else honestly', async () => {
     await agentSession.prompt(ask.waiting)
     expect(of('result').map(({ text }) => text)).toEqual(['1 cosa requiere a la persona: “Probar pagos con tarjeta” en my-saas-app.', 'Fusión de spec:my-saas-app/47: ready.'])
