@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1630 source/build files. Nearby tests are linked where names
+Includes 1631 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1936,6 +1936,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts)
 - [process-turn.ts](../../server/modules/missions/runtime/process-turn.ts) · [test](../../server/modules/missions/runtime/process-turn.test.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
+- [turn-rows.ts](../../server/modules/missions/runtime/turn-rows.ts) · [test](../../server/modules/missions/runtime/turn-rows.test.ts)
 - [turn-transcript.ts](../../server/modules/missions/runtime/turn-transcript.ts) · [test](../../server/modules/missions/runtime/turn-transcript.test.ts)
 - [turn-work-calls.ts](../../server/modules/missions/runtime/turn-work-calls.ts) · [test](../../server/modules/missions/runtime/turn-work-calls.test.ts)
 
