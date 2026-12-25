@@ -11,6 +11,7 @@ import { PROVIDER_MODELS } from '../../features/providers/lib/provider-models'
 import type { LocalTicket } from '../../types'
 import { carefulOf, unanswered } from '../../../../server/modules/specs/domain/intent-card'
 import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, saveSpec, setRepositories, setRule, SpecRecordError, type AgreedNext, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { workspaceReadyNote } from '../../../../server/modules/workspace-setup/application'
 import { agentSession } from './agent-session'
 import { appRoutes, appWorld } from './app-world'
 import { codeRoutes } from './code-world'
@@ -342,7 +343,11 @@ const routes: Route[] = [
   ['POST', `${mission}/messages/([^/]+)/workspace-plan/apply`, async ([id, message], body) => {
     const proposalIndex = Number(body.proposalIndex ?? 0), applied = await projectWorld.apply(planMessage(id!, message!), proposalIndex, body, thinking)
     missionWorld.decide(id!, message!, { kind: 'workspace-plan', proposalIndex, status: 'accepted', config: { ...applied } })
-    return { applied }
+    // The mission goes on in the project that was set up: Specrails tells its agent, in a turn of its own.
+    missionWorld.update(id!, { pinned_project_id: applied.projectId })
+    const queueId = `workspace:${message}:${proposalIndex}`, queued = missionWorld.busy(id!), note = workspaceReadyNote(applied)
+    void missionWorld.automatic(id!, queueId, note, stage => answerPerson(id!, note, stage))
+    return { applied, turn: { queueId, queued } }
   }],
   ['PATCH', `${mission}/messages/([^/]+)/intent`, ([id, message], body) => ({ message: missionWorld.decide(id!, message!, body as unknown as Parameters<typeof missionWorld.decide>[2]) ?? missing('message_not_found') })],
 
