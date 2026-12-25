@@ -5,11 +5,11 @@
 // Three answers: 200 done; 409/404 refused, with the reason; 502 a failure of
 // Specrails itself, which is never to be worked around.
 
-import { GIT, NOT_NOW } from './delivery-failure'
-import { syncWorktreeEnvFiles } from './worktree-env-files'
 import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
+import { GIT, NOT_NOW } from './delivery-failure'
+import { syncWorktreeEnvFiles } from './worktree-env-files'
 import { SpecRecordError, type SpecMode } from './modules/specs/domain/spec-record'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { SpecNotFoundError, buildOfConversation, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
@@ -20,7 +20,7 @@ import { deliveryAnswered, tellHowItEnds } from './modules/harness/runtime/unhea
 import { deliveryEnded, type DeliveryAnswer } from './modules/harness/domain/delivery-answer'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { specStateEffects } from './spec-state-effects'
-import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { HarnessFailure, type Needs } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, endHeard, endOfJob, isDelivering, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByPerson } from './modules/harness/runtime/stop-build'
@@ -35,13 +35,12 @@ import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harn
 import { getHarnessConversationFacts, getHarnessSessionHost, getHarnessGaps } from './modules/harness/runtime/harness-hosts'
 import { checkoutsInUse, readStoredVerification, workExclusions } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, railStandingThere, railWait, specUsage, waitsFor } from './modules/harness/runtime/rail-view'
-import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
 import { aboutAmending, missionsOf, theirWords } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
-import { noteDelivery, noteHarnessOutcome, railLog, resetRailState, tryAgain } from './modules/harness/runtime/rail-supervisor'
+import { noteDelivery, noteHarnessOutcome, railLog, readRailState, resetRailState, tryAgain } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner, removeWorktree, worktreePath } from './worktree-manager'
 import { readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
@@ -334,6 +333,8 @@ function deliverDeps(starter: BuildStarter, id: number): DeliverDeps {
     ...(agent ? { agent } : {}),
   }
 }
+/** What was not there when a delivery needed it: the same can go out later. A refusal that begins with `cloud-` says nothing against the Spec, only that whose turn it is cannot be asked now. */
+const neededBy = (error: unknown): Needs | undefined => error instanceof HarnessFailure ? error.needs : error instanceof SpecRecordError && error.code.startsWith('cloud-') ? { of: GIT, why: 'network', said: error.message } : undefined
 /** The gate, as a work that goes on whoever waits for it: how it ends is noted for the supervisor, and told to whoever shows the Spec. */
 const delivery = (starter: BuildStarter, id: number, options: Omit<DeliverOptions, 'onProgress' | 'signal'> = {}) => async (job: { progress: (line: string) => void; signal: AbortSignal }): Promise<DeliveryAnswer> => {
   const { context: { project, broadcast }, env, author, announce } = starter
@@ -350,9 +351,7 @@ const delivery = (starter: BuildStarter, id: number, options: Omit<DeliverOption
     try { const { record } = loadSpec(env, id), message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: id, summary: summaryOf(env, record), timestamp: new Date().toISOString() }; broadcast(message) } catch { /* the answer below is what matters */ }
     return deliveryAnswer(ended)
   } catch (error) {
-    // The refusals that begin with `cloud-` say nothing against the Spec, only that whose turn it is cannot be asked now.
-    if (error instanceof SpecRecordError) note(error.code.startsWith('cloud-') ? { of: GIT, why: 'network', said: error.message } : 'refused')
-    else if (!(error instanceof SpecNotFoundError)) note((error instanceof HarnessFailure && error.needs) || 'failed')
+    if (!(error instanceof SpecNotFoundError)) note(neededBy(error) ?? (error instanceof SpecRecordError ? 'refused' : 'failed'))
     throw error
   }
 }
@@ -409,7 +408,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const { id: projectId } = ctx(req).project, env = envOf(req), manager = getAgentChatManager()
     const isGoingOn = (): boolean => { try { return ['building', 'delivered'].includes(loadSpec(env, id).record.state) } catch { return false } }
     // Whoever stopped the build has nothing to tell its agent.
-    const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} ${error instanceof HarnessFailure && error.needs ? NOT_NOW.live : 'Call deliver again once; if it ends the same way, tell the person.'}`).then(text => isGoingOn() ? text : undefined)
+    const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} ${neededBy(error) ? NOT_NOW.live : 'Call deliver again once; if it ends the same way, tell the person.'}`).then(text => isGoingOn() ? text : undefined)
     tellHowItEnds(deliveryKey(ctx(req).project.id, id), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(deliveryKey(ctx(req).project.id, id)); void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
   }
 
@@ -465,12 +464,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const env = envOf(req), read = await specState(env, id)
       const shown = shownIntent(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summaryOf(env, shown) }
       const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = readStoredVerification(env.projectHome, id).last
-      const rail = readRailState(env, id), wait = onRail(state.record) && told?.there === undefined ? railWait(rail, usage) : undefined
+      const rail = readRailState(env, id), isThere = told?.there !== undefined
+      const standing = !onRail(state.record) ? undefined : isThere ? railStandingThere(state.record, rail, told!) : railStanding(state.record, rail, usage, delivering(req, id), !!limitSpent(req))
+      const wait = !isThere && standing?.startsWith('paused-') ? railWait(rail, usage) : undefined
       res.json({ ...state, supervisor: railLog(env, id, getHarnessGaps()), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
-        ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, rail, told) : railStanding(state.record, rail, usage, delivering(req, id), !!limitSpent(req)) } : {}), ...(wait ? { wait } : {}),
+        ...(standing ? { standing } : {}), ...(wait ? { wait } : {}),
         // The person wrote to a rail: when nobody says anything for a while, it goes on by itself.
         ...(state.record.mode === 'live' && state.record.state === 'building' && rail?.leftAt ? { goesBack: true } : {}),
-        delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
+        delivering: isThere ? !!told!.there?.delivering : delivering(req, id),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
         // Whether the person can still take back their last gesture on it, and what follows as soon as it is read when their yes waits for that.
@@ -578,8 +579,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       else deliveryAnswered(key)
       res.json(answer.value)
     } catch (error) {
-      // What it needs is not there now: it is no failure of Specrails, and its agent is not told to stop.
-      if (error instanceof HarnessFailure && error.needs) { res.status(409).json({ error: 'not-now', detail: error.message, details: [notNow(envOf(req), id)] }); return }
+      // What it needs is not there now: it is no failure of Specrails, and its agent is not told to stop. The person reads why of the cloud by its own code.
+      if (neededBy(error) && (error instanceof HarnessFailure || callerOf(req).kind === 'agent')) { res.status(409).json({ error: 'not-now', detail: (error as Error).message, details: [notNow(envOf(req), id)] }); return }
       fail(res, error, 'deliver')
     }
   })
