@@ -40,6 +40,8 @@ type ConfirmSpec = ConfirmClass | null | ((args: Record<string, unknown>) => Con
 export interface PreviewInput {
   /** Localized sentence; default: "<label> will run." plus the class sentence. */
   effect?: string
+  /** `effect` says all that the yes means: no sentence of its class after it. */
+  whole?: true
   refs?: string[]
   /** The entity's `DecisionState.version` (or a hash of what the action depends on). */
   version: string
@@ -471,7 +473,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           forPerson = input.forPerson
           nothingToAsk = input.nothingToAsk === true
           const sentences = [input.effect ?? t('core.confirm.effect.default', { label })]
-          if (confirmClass) sentences.push(t(`core.confirm.class.${confirmClass}`))
+          if (confirmClass && !input.whole) sentences.push(t(`core.confirm.class.${confirmClass}`))
           if (input.cost) {
             sentences.push(input.cost.forecastUsd ? t(input.cost.basis === 'similar' ? 'core.confirm.cost_similar' : 'core.confirm.cost', { low: input.cost.forecastUsd[0].toFixed(2), high: input.cost.forecastUsd[1].toFixed(2) }) : t('core.confirm.cost_unknown'))
             if (input.cost.runs > 1) sentences.push(t('core.confirm.runs', { count: input.cost.runs }))

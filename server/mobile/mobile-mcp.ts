@@ -266,6 +266,13 @@ function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, un
   return data.content
 }
 
+/** The page of a sketch, as it was drawn: it runs nothing and loads nothing, and the phone shows it in a closed frame. */
+function sketchOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
+  if (envelope.ok !== true || !envelope.data || typeof envelope.data !== 'object') return null
+  const { op } = (body.options && typeof body.options === 'object' ? body.options : {}) as Record<string, unknown>, { html } = envelope.data as Record<string, unknown>
+  return op === 'sketch' && typeof html === 'string' ? html : null
+}
+
 export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
   const router = Router()
   router.post('/mcp/:tool', async (req: Request, res: Response) => {
@@ -318,9 +325,11 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
       const envelope = envelopeOf(await call(device.id, tool, args))
       if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
       const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
+      const sketch = tool === 'specrails_specs' && action === 'record' ? sketchOf(envelope, body) : null
       const out = forPhone(envelope)
       // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
       if (source !== null) (out.data as Record<string, unknown>).content = source
+      if (sketch !== null) (out.data as Record<string, unknown>).html = sketch
       res.json(out)
     } catch {
       res.status(502).json({ error: 'mcp_call_failed' })

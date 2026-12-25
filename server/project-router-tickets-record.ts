@@ -6,8 +6,8 @@
 import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
-import { acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
-import { changeIntentPart } from './modules/specs/domain/intent-card'
+import { acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { changeIntentPart, defineIntent } from './modules/specs/domain/intent-card'
 import { changeSpec, loadSpec, specRules, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -74,11 +74,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (document === undefined) { res.status(404).json({ error: 'spec_has_no_record' }); return }
     res.type('text/markdown').send(document)
   })
-  // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?, by? }
-  // `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
+  // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?,
+  // decisions?, found?, seeing?, completes?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
+  // it. `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
-    const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
-    change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
+    const { by, ...input } = (req.body ?? {}) as Parameters<typeof defineIntent>[1] & { by?: unknown }
+    change(req, res, 'edit', (record, at) => defineIntent(record, input, actor(by), at))
   })
   // PUT /:projectId/tickets/:id/record/intent/item: one part of an Intent, the rest untouched (for a caller that only holds a
   // rendering of the rest, like a phone). A question { question, asked?, option | answer | delegated | open }, a decision
@@ -115,13 +116,13 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown }
     change(req, res, 'record a decision in', (record, at) => recordDecision(record, { text: text(body.text), reason: text(body.reason), by: 'person', ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}) }, at).record)
   })
-  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, reason }: the person amends; it applies at once.
+  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, shown?, reason }: the person amends; it applies at once.
   router.post('/:projectId/tickets/:id/record/amendments', (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; reason?: unknown }
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown }
     const kind = body.kind === 'judgement' ? 'judgement' : body.kind === 'checkable' ? 'checkable' : undefined
     if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     const wanted = body.change
-    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
+    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
   })
   // POST /:projectId/tickets/:id/record/amendments/:amendmentId/decide { accept }: answer an amendment an agent asked for.
   router.post('/:projectId/tickets/:id/record/amendments/:amendmentId/decide', (req: Request, res: Response) => {

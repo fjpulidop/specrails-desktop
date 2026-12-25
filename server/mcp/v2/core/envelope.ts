@@ -48,6 +48,10 @@ interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   reason?: string
   /** `budget_exceeded`: the spend limit that refused it. */
   budget?: BudgetRefusal
+  /** The reasons a route gave, one each (also in `message`). */
+  details?: string[]
+  /** What the person has to decide first, as the route says it. */
+  needs?: unknown
 }
 
 /** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
@@ -106,7 +110,7 @@ interface PageBase {
   path?: string
 }
 
-interface V2Result<D = unknown> extends ResultMeta {
+export interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase

@@ -6,7 +6,7 @@
  * being read is kept here and goes on by itself when the reading ends, unless it says something else by then than what
  * they had in front, or something of it is theirs to answer. What is kept is lost when Specrails closes.
  */
-import { agree, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView } from '../../specs/domain/intent-card'
+import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
@@ -148,11 +148,60 @@ function refuseStart(env: BuildEnv, item: Buildable, { records, chain }: Covered
   const mission = records[0].conversationId, other = then === 'live' && mission ? buildOfConversation(env, mission) : undefined
   if (other?.state === 'building' && other.id !== id) refuse('being-built', `This mission is building #${other.id}: deliver it first, or let this one build alone.`, [String(other.id)])
 }
-function refuseUndecided(item: Buildable, ask: AgreeAsk, host: AgreeHost): void {
-  if (ask.decided || ask.then === 'save') return
-  const alone = ask.then === 'alone', commands = host.commands(item), limit = alone ? host.limit() : null, place = alone && !ask.said ? host.place() : undefined
+type Deciding = Pick<AgreeHost, 'commands' | 'limit' | 'place'>
+function undecided(item: Buildable, { then, said }: Pick<AgreeAsk, 'then' | 'said'>, host: Deciding): AgreeNeeds | null {
+  if (then === 'save') return null
+  const alone = then === 'alone', commands = host.commands(item), limit = alone ? host.limit() : null, place = alone && !said ? host.place() : undefined
   const needs: AgreeNeeds = { ...(commands.length ? { commands } : {}), ...(limit ? { limit } : {}), ...(place && place.running >= place.most ? { place } : {}) }
-  if (Object.keys(needs).length) throw new ToDecideError(needs)
+  return Object.keys(needs).length ? needs : null
+}
+function refuseUndecided(item: Buildable, ask: AgreeAsk, host: Deciding): void {
+  const needs = ask.decided ? null : undecided(item, ask, host)
+  if (needs) throw new ToDecideError(needs)
+}
+/** What keeps a yes from being given now, whatever has to be decided for its building. */
+function refuseNow(env: BuildEnv, item: Buildable, ask: Pick<AgreeAsk, 'then' | 'said' | 'seen'>, covered: Covered): void {
+  refuseElsewhere(env.ownership, item)
+  for (const { id } of covered.intents) { refuseElsewhere(env.ownership, { spec: id }); refuseDuringAutoCheck(env, id) }
+  if (covered.chain && planAutoCheckOf(env, covered.chain.id)?.state === 'running') refuse('auto-checking', 'Auto Check is reading this plan. Wait for it to end, or stop it first.')
+  if (!ask.said && ask.seen && ask.seen !== covered.view!.version) throw changedSince()
+  refuseUnready(covered, env.repositories?.(), !!ask.said)
+  if (ask.then !== 'save') refuseStart(env, item, covered, ask.then)
+}
+
+// ── Before they say it ──────────────────────────────────────────────────────────────────────
+
+/** What a yes would be to, and what would go with it. */
+export interface AgreeForeseen {
+  /** The one a yes has to name, in `seen`. */
+  version: string
+  /** The Intents as the yes leaves them. `recommended`: the criterion comes with a recommended answer. */
+  specs: Array<{ id: number; title: string; outcome: string; criteria: Array<{ id?: string; text: string; shown?: string; recommended?: true }> }>
+  took: AgreeOutcome['took']
+  careful: string[]
+  setAside: string[]
+  /** What has to be decided first. */
+  needs?: AgreeNeeds
+  /** Not all of it has been read: that comes first, and it goes on by itself if nothing is left for them. */
+  unread?: true
+}
+/** For whoever asks the person: nothing is written, and what could not be agreed to is refused as it would be then. */
+export function foreseeAgreement(env: BuildEnv, item: Buildable, ask: Pick<AgreeAsk, 'then' | 'seen'>, host: Deciding): AgreeForeseen {
+  const covered = coveredBy(env, item), { intents, view } = covered
+  if (!view) refuse('not-an-intent', 'It was already agreed to and saved.')
+  refuseNow(env, item, ask, covered)
+  const needs = undecided(item, ask, host)
+  return {
+    version: view.version, ...goesWith(intents),
+    specs: intents.map(record => ({ id: record.id, title: record.title, outcome: record.outcome, criteria: asAgreed(record).criteria.map(({ id, text, shown }) => ({
+      ...(id ? { id } : {}), text, ...(shown ? { shown } : {}), ...(record.criteria.some(own => own.text === text) ? {} : { recommended: true as const }),
+    })) })),
+    ...(needs ? { needs } : {}), ...(intents.some(record => waitsFor(record, { ...ask, via: 'app' })) ? { unread: true as const } : {}),
+  }
+}
+function goesWith(intents: readonly SpecRecord[]): Pick<AgreeOutcome, 'took' | 'careful' | 'setAside'> {
+  const goes = intents.map(record => ({ id: record.id, ...goesWithYes(record) }))
+  return { took: goes.flatMap(({ id, took }) => took.map(answer => ({ spec: id, ...answer }))), careful: [...new Set(goes.flatMap(({ careful }) => careful))], setAside: goes.flatMap(({ setAside }) => setAside) }
 }
 
 // ── Agreeing ────────────────────────────────────────────────────────────────────────────────
@@ -168,15 +217,8 @@ async function settle(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask:
   const stillIt = refuseRenumbered(env, item)
   let covered = coveredBy(env, item)
   if (!covered.view) return nothingLeft(env, item, ask, host, covered)
-  refuseElsewhere(env.ownership, item)
-  for (const { id } of covered.intents) { refuseElsewhere(env.ownership, { spec: id }); refuseDuringAutoCheck(env, id) }
-  if (covered.chain && planAutoCheckOf(env, covered.chain.id)?.state === 'running') refuse('auto-checking', 'Auto Check is reading this plan. Wait for it to end, or stop it first.')
-  if (!ask.said) {
-    if (!ask.seen) refuse('missing-field', 'seen is the version of the Intent they have in front.')
-    if (ask.seen !== covered.view.version) throw changedSince()
-  }
-  refuseUnready(covered, env.repositories?.(), !!ask.said)
-  if (ask.then !== 'save') refuseStart(env, item, covered, ask.then)
+  if (!ask.said && !ask.seen) refuse('missing-field', 'seen is the version of the Intent they have in front.')
+  refuseNow(env, item, ask, covered)
   refuseUndecided(item, ask, host)
   const waits = covered.intents.flatMap(record => { const why = waitsFor(record, ask); return why ? [{ id: record.id, why }] : [] }), isBeingRead = waits.some(({ why }) => why === 'reading'), front = frontOf(covered, isBeingRead)
   if (ask.later && waits.length && (ask.said || isBeingRead)) return keep(author, env, item, ask, host, covered, front)
@@ -207,7 +249,7 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
     return agree(read, { then: ask.then, via: ask.via, ...(ask.said ? { said: ask.said } : {}) }, at, env.repositories?.())
   }
   covered.intents.forEach(yes)
-  const goes = covered.intents.map(record => ({ id: record.id, ...goesWithYes(record) }))
+  const goes = goesWith(covered.intents)
   const changes = covered.intents.map(({ id }) => changeSpec(author, { ...env, now: () => at }, id, record => {
     const shown = shownIntent(env, record)
     if (shown.state !== 'intent' || viewOf(env, shown).version !== seen.get(id)) throw changedSince()
@@ -215,10 +257,7 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
   }, card => { const { conversationId } = covered.intents.find(record => record.id === id)!; if (conversationId) card.origin_conversation_id = conversationId }))
   agreedTo.set(agreementKey(env, item), { at, ...(ask.seen ? { seen: ask.seen } : {}) })
   for (const change of changes) host.changed(change)
-  const outcome: AgreeOutcome = {
-    records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}),
-    took: goes.flatMap(({ id, took }) => took.map(answer => ({ spec: id, ...answer }))), careful: [...new Set(goes.flatMap(({ careful }) => careful))], setAside: goes.flatMap(({ setAside }) => setAside),
-  }
+  const outcome: AgreeOutcome = { records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}), ...goes }
   return ask.then === 'save' ? outcome : { ...outcome, ...await begin(env, item, ask, host, outcome.records) }
 }
 
@@ -268,8 +307,7 @@ function keep(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: AgreeAs
   keepAgreement(env, item, kept)
   setImmediate(look)
   host.moved(item)
-  const goes = covered.intents.map(record => ({ id: record.id, ...goesWithYes(record) }))
-  return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, took: goes.flatMap(({ id, took }) => took.map(answer => ({ spec: id, ...answer }))), careful: [...new Set(goes.flatMap(({ careful }) => careful))], setAside: [] }
+  return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, ...goesWith(covered.intents), setAside: [] }
 }
 
 /** Looks whether what a yes waited for has ended: it goes on, waits some more, or no longer holds. */
