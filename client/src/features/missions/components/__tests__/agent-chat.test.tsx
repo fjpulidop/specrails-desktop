@@ -831,6 +831,42 @@ describe('AgentChatProvider', () => {
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([cancelled])
   })
 
+  it('takes away with Stop what waited, for good, and leaves what is written after it', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => {
+      wsHandler!({ type: 'agent_live', conversationId: 'c1', live: true })
+      wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'before', text: 'Before' })
+    })
+    let read!: (snapshot: agentApi.AgentConversationSnapshot) => void, stop!: (value: { aborted: boolean }) => void
+    vi.mocked(agentApi.getAgentConversation).mockImplementationOnce(() => new Promise((resolve) => { read = resolve }))
+    vi.mocked(agentApi.abortAgentTurn).mockImplementationOnce(() => new Promise((resolve) => { stop = resolve }))
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    await act(async () => { fireEvent.click(screen.getByText('abort')) })
+    const taken = { id: 'taken', conversation_id: 'c1', role: 'user', content: 'Before', queue_id: 'before', created_at: '', delivery_status: 'cancelled' }
+    await act(async () => { wsHandler!({ type: 'agent_queue_cleared', conversationId: 'c1', messages: [taken] }) })
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: true })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { stop({ aborted: true }) })
+    expect(screen.getByTestId('queued-texts')).toHaveTextContent(/^hi$/)
+    // Asked for before Stop, and answered after it.
+    await act(async () => { read({ conversation: api.conv, messages: [], pendingMessages: [{ queueId: 'before', text: 'Before' }] }) })
+    expect(screen.getByTestId('queued-texts')).toHaveTextContent(/^hi$/)
+  })
+
+  it('keeps on the screen a message that begins a turn while Stop is answered', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    let stop!: (value: { aborted: boolean }) => void, respond!: (value: { queued: boolean }) => void
+    vi.mocked(agentApi.abortAgentTurn).mockImplementationOnce(() => new Promise((resolve) => { stop = resolve }))
+    vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise((resolve) => { respond = resolve }))
+    await act(async () => { fireEvent.click(screen.getByText('abort')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { stop({ aborted: false }) })
+    await act(async () => { respond({ queued: false }) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.content)).toEqual(['hi'])
+  })
+
   it('has again after a reload what waits, with its references and attachments, and what is being said', async () => {
     const pending = [{ queueId: 'persisted-pending', text: 'Consider #12', attachmentIds: ['saved-attachment'], contextRefs: [{ kind: 'spec', id: '12', token: '#12' }], deliveryMode: 'steer' as const }]
     vi.mocked(agentApi.listAgentConversations).mockResolvedValue([api.conv])
@@ -885,6 +921,46 @@ describe('AgentChatProvider', () => {
     await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.content)).toEqual(['Original approach', 'Change approach'])
     await waitFor(() => expect(screen.getByTestId('stream')).toHaveTextContent('New approach'))
+  })
+
+  it('shows a message once on the way back to its mission, when its turn began meanwhile', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    const queueId = vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]!.queueId
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await act(async () => { wsHandler!({ type: 'agent_input_started', conversationId: 'c1', queueId, messageId: 'saved', text: 'hi' }) })
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(new Promise(() => {}))
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.id)).toEqual(['saved'])
+  })
+
+  it('shows nothing of a message that could not be sent, on the way back to its mission', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    let fail!: (error: Error) => void
+    vi.mocked(agentApi.sendAgentMessage).mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await act(async () => { fail(new Error('offline')) })
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
+  })
+
+  it('shows nothing in the open mission of a message whose turn begins in another one', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    let answer!: (sent: { queued: boolean }) => void
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: false }).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
+    expect(screen.getByTestId('queued-texts').textContent).toBe('extra')
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await act(async () => { answer({ queued: false }) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
   })
 
   it('[spec:mission-process-history/history-remains-discoverable-in-the-mission] opens empty process history without sending or replacing a saved mission draft', async () => {
