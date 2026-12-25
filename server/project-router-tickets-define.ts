@@ -11,6 +11,7 @@ import { presentByAgent, type DefiningPorts, type PresentedFrom } from './module
 import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { readNow, saveIntent, type ReadingPorts } from './modules/harness/runtime/intent-reading'
 import { presentIntent, standingOf, type IntentStanding, type Presented } from './modules/harness/runtime/intent-service'
+import { sketchOf } from './modules/harness/runtime/intent-sketch'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
 import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
 import type { DefineInput } from './modules/specs/domain/intent-card'
@@ -89,6 +90,17 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
       if (chain && presented.chainChanged) onPlan(chain)
       res.status(presented.created ? 201 : 200).json({ ...standing(req, presented), created: presented.created, ...(chain ? { plan: chainView(env, chain) } : {}) })
     } catch (error) { fail(res, error, 'present') }
+  })
+  // GET /:projectId/tickets/:id/record/sketch: the page that shows how it will look. As text, for whoever asks to put it in a
+  // closed frame: it is never served as a page of this address.
+  router.get('/:projectId/tickets/:id/record/sketch', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), sketch = sketchOf(env.projectHome, loadSpec(env, id).record)
+      if (!sketch) { res.status(404).json({ error: 'no-sketch', detail: 'This Spec has no sketch here.' }); return }
+      res.json(sketch)
+    } catch (error) { fail(res, error, 'show the sketch of') }
   })
   // POST /:projectId/tickets/:id/record/check: have what nobody read yet read now, and close its reading.
   router.post('/:projectId/tickets/:id/record/check', async (req: Request, res: Response) => {

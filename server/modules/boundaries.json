@@ -1501,6 +1501,7 @@
       "runtime/intent-reading.ts",
       "runtime/intent-service.ts",
       "runtime/intent-shown.ts",
+      "runtime/intent-sketch.ts",
       "runtime/kept-agreements.ts",
       "runtime/launch-commands.ts",
       "runtime/ownership-handover.ts",
@@ -1538,6 +1539,10 @@
         "../../specs/domain/spec-record"
       ],
       "domain/intent-reader.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-record"
+      ],
+      "domain/intent-sketch.ts": [
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
       ],
@@ -1792,12 +1797,21 @@
         "../domain/intent-input",
         "../domain/intent-news",
         "../domain/intent-reader",
+        "../domain/intent-sketch",
         "./harness-failure",
+        "./intent-sketch",
         "./pure-model"
       ],
       "runtime/intent-shown.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records"
+      ],
+      "runtime/intent-sketch.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../domain/intent-sketch",
+        "fs",
+        "path"
       ],
       "runtime/kept-agreements.ts": [
         "../../specs/domain/spec-ownership",

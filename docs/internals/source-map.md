@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1645 source/build files. Nearby tests are linked where names
+Includes 1647 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1844,6 +1844,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-input.ts](../../server/modules/harness/domain/intent-input.ts) · [test](../../server/modules/harness/domain/intent-input.test.ts)
 - [intent-news.ts](../../server/modules/harness/domain/intent-news.ts) · [test](../../server/modules/harness/domain/intent-news.test.ts)
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
+- [intent-sketch.ts](../../server/modules/harness/domain/intent-sketch.ts) · [test](../../server/modules/harness/domain/intent-sketch.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
 - [verification.ts](../../server/modules/harness/domain/verification.ts)
@@ -1875,6 +1876,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-reading.ts](../../server/modules/harness/runtime/intent-reading.ts) · [test](../../server/modules/harness/runtime/intent-reading.test.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [intent-shown.ts](../../server/modules/harness/runtime/intent-shown.ts)
+- [intent-sketch.ts](../../server/modules/harness/runtime/intent-sketch.ts)
 - [kept-agreements.ts](../../server/modules/harness/runtime/kept-agreements.ts)
 - [launch-commands.ts](../../server/modules/harness/runtime/launch-commands.ts)
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)

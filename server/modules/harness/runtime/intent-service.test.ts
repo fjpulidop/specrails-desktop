@@ -7,6 +7,7 @@ import { proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, type ReaderDeps } from './intent-service'
 import { createChain } from './chain-service'
+import { sketchOf } from './intent-sketch'
 import type { BuildEnv } from './build-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -54,6 +55,27 @@ describe('defining a Spec', () => {
     const again = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['specrails-companion'], outcome: 'The list goes out as CSV.' }, 'agent')
     expect(again).toMatchObject({ left: [wrong], record: { repositoryIds: ['repo-web', 'repo-desktop'], outcome: 'The list goes out as CSV.' } })
     expect(() => presentIntent(PERSON, env, { id: first.record.id }, { repositories: ['specrails-companion'] }, 'person')).toThrow(wrong)
+  })
+
+  it('keeps the page that shows it beside its record, until it is drawn again or taken out', () => {
+    const page = (id: number) => sketchOf(env.projectHome, loadSpec(env, id).record)
+    const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, sketch: { html: '<button>Export</button>', note: 'Beside the search' } }, 'agent')
+    expect(record.sketch).toEqual({ hash: expect.any(String), at: expect.any(String), note: 'Beside the search' })
+    expect(page(record.id)).toEqual({ html: expect.stringContaining('<button>Export</button>'), note: 'Beside the search', hash: record.sketch!.hash })
+    // One that cannot be kept costs only itself, and the one there was stays.
+    const wrong = presentIntent(PERSON, env, { id: record.id }, { seeing: 'Open the list.', sketch: '<script>go()</script>' }, 'agent')
+    expect(wrong).toMatchObject({ left: [expect.stringMatching(/^The sketch was not kept: it has a script .* Send it again with keep: true\.$/)], record: { seeing: 'Open the list.', sketch: record.sketch } })
+    expect(() => presentIntent(PERSON, env, { id: record.id }, { sketch: '<script>go()</script>' }, 'person')).toThrow(expect.objectContaining({ code: 'invalid-sketch' }))
+    const again = presentIntent(PERSON, env, { id: record.id }, { sketch: '<a href="#">Export</a>' }, 'agent').record
+    expect(again.sketch!.hash).not.toBe(record.sketch!.hash)
+    expect(page(record.id)!.html).toContain('<a href="#">Export</a>')
+    // Nor does a change that is refused leave its page behind.
+    changeSpec(PERSON, env, record.id, current => ({ ...current, state: 'saved' }))
+    expect(() => presentIntent(PERSON, env, { id: record.id }, { sketch: '<p>Late</p>' }, 'agent')).toThrow(expect.objectContaining({ code: 'not-an-intent' }))
+    expect(page(record.id)!.html).not.toContain('Late')
+    changeSpec(PERSON, env, record.id, current => ({ ...current, state: 'intent' }))
+    expect(presentIntent(PERSON, env, { id: record.id }, { sketch: null }, 'agent').record).not.toHaveProperty('sketch')
+    expect(page(record.id)).toBeUndefined()
   })
 
   it('takes from an agent all that is right, and says what was left out and whether it is waited for', () => {

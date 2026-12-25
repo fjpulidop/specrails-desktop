@@ -135,6 +135,7 @@ const coreDependencies: Record<string, string[]> = {
   'harness/domain/intent-answer.ts': ['../../specs/domain/spec-record'],
   'harness/domain/intent-input.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-news.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/intent-sketch.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-reader.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './instructions', './verification'],
   'harness/domain/supervisor.ts': ['../../specs/domain/spec-record', './instructions'],

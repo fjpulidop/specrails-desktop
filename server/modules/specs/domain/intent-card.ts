@@ -46,7 +46,7 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
  * What only the host knows. `said`: the person's own message that asked for this change; nothing was in front of them to
  * change the first time. `asks`: how many questions may wait for them in it, when a plan shares them between its steps.
  */
-export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; sketch?: SpecRecord['sketch']; asks?: number }
+export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; /** Null takes it out. */ sketch?: SpecRecord['sketch'] | null; asks?: number }
 
 const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
 const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
@@ -105,7 +105,7 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     next = lines.length ? { ...others, careful: lines } : others
   }
   if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
-  if (knows.sketch) next = { ...next, sketch: knows.sketch }
+  if (knows.sketch !== undefined) { const { sketch: _sketch, ...others } = next; next = knows.sketch ? { ...others, sketch: knows.sketch } : others }
   for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
     const item = fields(entry)
     if (!item || typeof item.id !== 'string') refuse('missing-field', MARK_FORM)
