@@ -35,6 +35,17 @@ describe('a Spec, read by an assistant', () => {
     expect(data.record).toEqual({ id: 7, state: 'intent', title: intent.title, problem: intent.problem, outcome: intent.outcome, criteria, decisions: intent.decisions, marks: [intent.marks[1]], found: { today: 'It shows the total.' } })
   })
 
+  it('says what a choice changes, and not what it took out to put it back; and what the folder of the person lacks', async () => {
+    const base = [{ repositoryId: 'main', ref: 'origin/main', behind: 14 }], options = [{ text: 'It does.', recommended: true }, { text: 'It does not.', drop: ['C5'], outcome: 'The cart says it without gift cards.' }]
+    const took = { criteria: [{ place: 4, was: criteria[4] }], outcome: { was: intent.outcome, is: options[1]!.outcome } }, turned = { text: 'From the first product.', reason: 'So they know soon.', at: AT }
+    const record = { ...intent, openQuestions: [{ question: 'Do gift cards count?', options, answer: 'It does not.', settledBy: 'person', took }], decisions: [{ ...intent.decisions[0], turned: { ...turned, took } }], found: { ...intent.found, base }, cameFrom: ['m-0'] }
+    desktop.on('GET', '/projects/p1/tickets/7/record', { record, persisted: true, summary: { id: 7, state: 'intent', criteria: { total: 4 }, missing: [], intent: { stage: 'ready', version: 'v3' } }, rules: {}, changed: [] })
+    const { data } = await read()
+    expect(data.record).toMatchObject({ openQuestions: [{ question: 'Do gift cards count?', options, answer: 'It does not.', settledBy: 'person' }], found: { today: 'It shows the total.', base } })
+    expect(data.record.decisions[0].turned).toEqual(turned)
+    expect([data.record.openQuestions[0].took, data.record.cameFrom]).toEqual([undefined, undefined])
+  })
+
   it('has every criterion and decision of the largest one there is, which has no pages to go on with', async () => {
     const eight = Array.from({ length: 8 }, (_, n) => ({ ...criteria[n % 5], id: `C${n + 1}` })), four = Array.from({ length: 4 }, (_, n) => ({ ...intent.decisions[0], id: `D${n + 1}`, otherwise: { text: 'Only from the third product, when there is something to add to it.' } }))
     const asked = Array.from({ length: 3 }, (_, n) => ({ id: `Q${n + 1}`, question: 'Does a gift card count for the free delivery?', options: [{ text: 'It does, like any other product of the shop.', recommended: true, criteria: ['With a gift card of 50 euros the delivery is free.'] }, { text: 'It does not: it is sent by mail.' }] }))

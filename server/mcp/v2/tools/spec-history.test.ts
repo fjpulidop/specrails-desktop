@@ -7,6 +7,9 @@ import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
+import { CATALOGS } from '../i18n/catalog'
+import { DEFINITION_FIELDS } from '../../../modules/specs/domain/spec-history'
+import { FIELDS } from './spec-history'
 import { buildOnTower, CID, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
@@ -166,6 +169,10 @@ describe('taking something out of it', () => {
   })
 })
 
+it('names every part that a Spec says, as its history does', () => {
+  expect([...FIELDS].sort()).toEqual([...DEFINITION_FIELDS].sort())
+  for (const lang of Object.keys(CATALOGS)) for (const field of DEFINITION_FIELDS) expect(CATALOGS[lang as keyof typeof CATALOGS].specs![`field.${field}`], `${lang} ${field}`).toBeTruthy()
+})
 it('a Spec that another computer has is read, and nobody is asked to change it', async () => {
   cloud.view = signedInView({ builds: [buildOnTower({ spec: 7 })] })
   expect((await record({ op: 'history' })).envelope.ok).toBe(true)

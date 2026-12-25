@@ -14,7 +14,7 @@ export const HOW_TO_AGREE = {
   agree: "specrails_mission({ action: 'agree', input: { words: 'all they wrote, copied', then: 'live' } }) (then: live builds it here with them, alone leaves it to be built by itself, save only saves it; spec: its id, when there are several)",
   undo: "specrails_mission({ action: 'undo', input: { words: 'all they wrote, copied' } }) (spec: its id, when it is not the last thing they agreed to)",
 } as const
-export const AGREE_DESCRIPTION = 'agree (input: {words, then: live | alone | save, spec?}) passes on that the person said yes to the Intent, or to the whole plan, with all they wrote, copied: it is saved as it is and, with live or alone, its building starts. undo (input: {words, spec?}) takes that back while nothing was built, when they say so. '
+export const AGREE_DESCRIPTION = 'agree (input: {words, then: live | alone | save, spec?}) passes on that the person said yes to the Intent, or to the whole plan, with all they wrote, copied: it is saved as it is and, with live or alone, its building starts (of a plan, live starts the first Spec here and the others follow by themselves). undo (input: {words, spec?}) takes that back while nothing was built, when they say so. '
 
 /** What is left to be read of it is read inside the call, and a checkout is cut for each repository. */
 const WAITS = { timeoutMs: 300_000 }
@@ -46,18 +46,17 @@ export async function agreeAction(ctx: McpToolContext, base: string, conversatio
       ...(held ? [`The plan "${held}" waits: nothing of it starts until they launch it again. Tell them.`] : []),
     ].join('\n') })
   }
-  // A plan is built one Spec after another, with nobody there: that is what saying yes to it can start.
-  const body = await ask(ctx, 'POST', `${base}/${pathOf(about)}/agree`, { words, then: 'chain' in about && then === 'live' ? 'alone' : then, ...(spec === undefined ? {} : { named: true }) }, WAITS)
+  const body = await ask(ctx, 'POST', `${base}/${pathOf(about)}/agree`, { words, then, ...(spec === undefined ? {} : { named: true }) }, WAITS)
   return toolResponse(about, { summary: agreedAnswer(about, body as unknown as Agreed, words) })
 }
 
-type Agreed = Pick<AgreeOutcome, 'started' | 'queued' | 'notStarted' | 'kept' | 'took' | 'careful' | 'setAside'> & { message?: string }
+type Agreed = Pick<AgreeOutcome, 'started' | 'queued' | 'notStarted' | 'kept' | 'asks' | 'took' | 'careful' | 'setAside'> & { message?: string }
 /** What came of their yes, what went with it, and what is next. They may not have the card in front: the agent tells them. */
-function agreedAnswer(item: Item, { started, queued, notStarted, kept, took, careful, setAside, message }: Agreed, words: string): string {
+function agreedAnswer(item: Item, { started, queued, notStarted, kept, asks, took, careful, setAside, message }: Agreed, words: string): string {
   const what = named(item), it = what[0]!.toUpperCase() + what.slice(1)
   const stands = kept ? `${it} is still being read: it is agreed as soon as that ends, unless something is theirs to answer.`
     : notStarted ? `${it} is saved, but its building could not start: ${notStarted.reason} Tell them.`
-      : started?.mode === 'live' ? `${it} is agreed to, and its building starts here in a turn of its own.`
+      : started?.mode === 'live' ? `${it} is agreed to, and ${'chain' in item ? 'the building of its first Spec' : 'its building'} starts here in a turn of its own.${'chain' in item ? ' The others follow by themselves, in order, once it is delivered.' : ''}`
         : started ? `${it} is agreed to, and builds by itself${queued ? ' as soon as there is room for it' : ''}: not here, and not by you.`
           : `${it} is saved. Nothing builds it until they say so.`
   const went = [
@@ -66,6 +65,7 @@ function agreedAnswer(item: Item, { started, queued, notStarted, kept, took, car
   ]
   return [
     stands,
+    ...(asks?.length ? [`Before their turn, these still need an answer of theirs: ${asks.map(({ spec, question }) => `Spec ${spec}, "${question}"`).join('; ')}. Tell them.`] : []),
     ...(message && message.trim() !== words ? [`All they wrote: "${message.trim()}"`] : []),
     ...(kept || notStarted ? [] : ['If they asked for something in it that the Intent does not say, amend it now, with the same words.']),
     ...(went.length ? [`Their yes took this with it: tell them, in a line each. ${went.join('. ')}.`] : []),

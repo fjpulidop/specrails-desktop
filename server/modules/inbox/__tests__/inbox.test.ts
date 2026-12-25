@@ -279,6 +279,18 @@ describe('inbox projection: Intents', () => {
     expect(items.map(item => item.conversationId)).toEqual(['conv-2'])
   })
 
+  it('a plan asks once what several of its steps do, says how the first one stands, and under way each asks in its turn', () => {
+    const [a, b, c] = [intent('conv-a'), intent('conv-b', [{ question: 'Who may import?' }]), intent('conv-c', [{ question: 'who may import? ' }])]
+    plan([a, b, c])
+    expect(specItems()).toMatchObject([{ action: 'open-chain', intent: { stage: 'asks', asks: 1, starts: 'ready' } }])
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Customers', specs: [a, b, c], state: 'running', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const first = (state: object) => changeSpec(PERSON, env, a, record => ({ ...record, ...state }))
+    first({ state: 'building', mode: 'live' })
+    expect(specItems()).toEqual([])
+    first({ state: 'delivered', delivery: { commits: [], deliveredAt: iso(0) } })
+    expect(specItems()).toMatchObject([{ kind: 'intent', specId: b, action: 'open-spec', detail: 'Who may import?', intent: { asks: 1 } }])
+  })
+
   it('a plan that is still to be agreed to is one, and asks what any of its steps asks', () => {
     const [a, b, alone] = [intent('conv-a'), intent('conv-b', [{ question: 'Who may export?' }]), intent('conv-c')]
     plan([a, b])

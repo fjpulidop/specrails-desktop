@@ -71,7 +71,7 @@ function intentOf(env: SpecRecordsEnv, version: SpecDefinition, known: SpecRecor
   return {
     title: said.title, problem: said.problem ?? '', outcome: said.outcome ?? '', constraints: said.constraints ?? [], outOfScope: said.outOfScope ?? [], openQuestions: said.openQuestions ?? [],
     criteria: (said.criteria ?? []).map(({ id, text, kind, shown }) => ({ ...(ids.has(id) ? { id } : {}), text, kind, shown: shown ?? null })),
-    decisions: (said.decisions ?? []).map(({ text, reason }) => ({ text, reason: reason ?? why })), seeing: said.seeing ?? '', completes: said.completes ?? '', careful: said.careful ?? [],
+    decisions: (said.decisions ?? []).map(({ text, reason }) => ({ text, reason: reason ?? why })), seeing: said.seeing ?? '', completes: said.completes ?? '', later: said.later ?? [], careful: said.careful ?? [],
     // One that the project does not have any more cannot be named again.
     repositoryIds: (said.repositories ?? []).filter(id => !here || here.some(repository => repository.id === id)),
   }

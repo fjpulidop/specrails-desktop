@@ -43,6 +43,11 @@ describe('the fresh reader', () => {
     expect(text).toContain('- Q1.1 By mail. Then: C1 says "The list arrives by mail." C2, C3 go. The outcome says "The list is sent as CSV." How they will see it says "Open the mail."\n  - Q1.2 As a file.')
   })
 
+  it('knows what comes after it, and that none of it is missing here', () => {
+    expect(intentText({ ...record, later: ['Importing them, once they can be exported.'] })).toContain('Comes after it, and is not built now. Never mark that it is missing:\n- Importing them, once they can be exported.')
+    expect(intentText(record)).not.toContain('Comes after it')
+  })
+
   it('has the ways that were not taken of what is answered, turned or left too: the person can still take them', () => {
     const options = [{ text: 'By mail', criteria: [{ text: 'It arrives by mail.' }] }, { text: 'As a file' }]
     const given: SpecRecord = { ...record, openQuestions: [{ question: 'How do they get it?', answer: 'As a file', options, settledBy: 'person' }, { question: 'From where?', options, delegated: true }], decisions: [{ ...record.decisions[0]!, text: 'It exports everybody.', turned: { text: 'It exports what the filter shows.', reason: 'It is what they have in front.' } }] }

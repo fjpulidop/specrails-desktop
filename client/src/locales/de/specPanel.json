@@ -653,6 +653,7 @@
       "plan": "Plan",
       "ready": "Gespeichert",
       "working": "In Arbeit",
+      "asks": "Braucht deine Antwort",
       "checks": "Wartet auf ihre Prüfungen",
       "stopped": "Eine Spec hat angehalten",
       "held": "Angehalten",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails hat sie angehalten: {{reason}}",
     "heldHint": "Nichts Neues beginnt, bis sie wieder gestartet wird. Eine Spec, die schon läuft, macht weiter.",
     "stoppedAt": "#{{id}} hat angehalten. Die Specs dahinter warten, bis sie weitergeht.",
+    "asksAt": "#{{id}} ist an der Reihe und braucht vor dem Bauen noch etwas von dir. Öffne sie: Von dort geht die Kette weiter.",
     "planHint_one": "{{count}} Intent ist noch nicht gespeichert.",
     "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
     "autoCheck": {

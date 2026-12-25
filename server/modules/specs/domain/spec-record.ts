@@ -289,6 +289,8 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** What comes after it, a line each with what it waits for: agreeing to this one agrees to none of it. */
+  later?: string[]
   /** A small change, to be read and built lightly: whether it is one, and who said so last. */
   small?: { on: boolean; by: SpecActor }
   /** What it may collide with: the law, money, safety, other people's data. Said once, before the person agrees. */

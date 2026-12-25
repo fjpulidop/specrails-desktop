@@ -211,7 +211,7 @@ function meanings(document: Value): Map<string, Json> {
 }
 const sameMeaning = (a: Value, b: Value): boolean => Array.isArray(a) && Array.isArray(b) ? a.some(words => b.includes(words)) : sameContent(a, b)
 
-const REFERENCES = new Set(['id', 'criterionId', 'retiredBy', 'answeredBy', 'criteria', 'ref'])
+const REFERENCES = new Set(['id', 'criterionId', 'retiredBy', 'answeredBy', 'criteria', 'ref', 'drop', 'marks'])
 type Rename = (id: string) => string
 /** The content with other ids, wherever it names them. A finding may name several, or a constraint by its text. */
 function follow(content: Value, rename: Rename, key = ''): Value {
@@ -249,7 +249,7 @@ export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck',
 /** What an Intent defines, and saving fixes. An Intent has no other decisions than the ones taken while defining it. */
 const SPEC_TEXT = [
   'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'keptQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
-  'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'passed', 'reading',
+  'found', 'seeing', 'sketch', 'pictures', 'completes', 'later', 'small', 'careful', 'wordedAt', 'passed', 'reading',
 ] as const
 /** The part of it that the card's description shows. */
 const CARD_TEXT = ['problem', 'outcome', 'criteria', 'constraints', 'outOfScope'] as const

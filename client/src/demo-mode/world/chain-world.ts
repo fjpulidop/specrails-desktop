@@ -5,10 +5,10 @@
  * kept in memory, shown as the server shows it, and moved on whenever one of its Specs changes.
  */
 import {
-  adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, memberFinished, newChain, personStartRefusal,
+  adoptChain, atWork, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, memberFinished, newChain, personStartRefusal,
   SpecChainError, type ChainInput, type ChainMember, type SpecChain,
 } from '../../../../server/modules/specs/domain/spec-chain'
-import { intentView, planView } from '../../../../server/modules/specs/domain/intent-card'
+import { planView } from '../../../../server/modules/specs/domain/intent-card'
 import { discardSpec, setRule, SpecRecordError, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, DemoRefusal, takenReason } from './build-world'
 import { chainItem, computers, specItem } from './computers'
@@ -56,10 +56,10 @@ function view(chain: SpecChain) {
   const begun = records.some(record => record.state !== 'intent' && record.state !== 'saved')
   const prUrl = records.map(record => record.delivery?.prUrl).filter(Boolean).pop()
   // A plan: how all it still has to agree to stands together.
-  const intents = chain.state === 'draft' ? records.filter(record => record.state === 'intent').map(record => intentView(record, demoHash)) : []
+  const intents = chain.state === 'draft' ? records.filter(record => record.state === 'intent') : [], next = atWork(members), starts = records.find(({ id }) => id === next?.id)
   return {
     ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' }, ...(walks.has(chain.id) ? { autoCheck: walks.get(chain.id)! } : {}),
-    ...(intents.length ? { intent: planView(intents, demoHash) } : {}), kept: keptYes.get(chain.id) ?? null,
+    ...(intents.length ? { intent: planView(intents, demoHash, starts && { starts }) } : {}), kept: keptYes.get(chain.id) ?? null,
     members: records.map((record, index) => {
       const { criteria } = summarize(record), standing = buildWorld.standing(record), waitsFor = chainPlace(chain, members, record.id)?.waitsFor
       return {

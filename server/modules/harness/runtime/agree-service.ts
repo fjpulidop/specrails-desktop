@@ -9,7 +9,7 @@
  */
 import { isAppClosing } from '../../../process-admission'
 import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
-import type { SpecChain } from '../../specs/domain/spec-chain'
+import { atWork, type SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type KeptYes, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
@@ -18,7 +18,7 @@ import { CLOSED, aboutToStart } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
-import { intentUnread, whyUnread } from './intent-service'
+import { intentUnread, missionOf, whyUnread } from './intent-service'
 import { shownIntent } from './intent-shown'
 import { agreementKey, dropKept, endKept, isKept, keepAgreement, keptAgreement, noteAgreement, notedAgreements, type KeptAgreement } from './kept-agreements'
 import type { CommandToAccept } from './launch-commands'
@@ -85,6 +85,8 @@ export interface AgreeOutcome {
   notStarted?: { mode: SpecMode } & NotStartedWhy
   /** Not agreed yet: it is as soon as it is read. */
   kept?: KeptYes
+  /** Of a plan that they build here: what its later steps ask them before their turn. Those are still an Intent. */
+  asks?: Array<{ spec: number; question: string }>
   /** What went with their yes. */
   took: Array<{ spec: number; question: string; answer: string }>
   careful: string[]
@@ -105,13 +107,15 @@ export async function oneAct<T>(env: BuildEnv, item: Buildable, act: () => Promi
 
 // ── What it is given to ─────────────────────────────────────────────────────────────────────
 
-interface Covered { chain?: SpecChain; records: SpecRecord[]; /** Still to be agreed to. */ intents: SpecRecord[]; /** Of those, as one card. */ view?: IntentView }
-function coveredBy(env: BuildEnv, item: Buildable): Covered {
-  const chain = 'chain' in item ? loadChain(env, item.chain) : undefined
-  const records = chain ? chainRecords(env, chain).map(({ record }) => record) : [loadSpec(env, (item as { spec: number }).spec).record]
-  const intents = records.filter(record => record.state === 'intent').map(record => shownIntent(env, record))
-  const view = chain ? planIntent(env, records) : intents[0] && viewOf(env, intents[0])
-  return { ...(chain ? { chain } : {}), records, intents, ...(view ? { view } : {}) }
+interface Covered { chain?: SpecChain; records: SpecRecord[]; /** Still to be agreed to. */ intents: SpecRecord[]; /** All that is an Intent of it, as one card. */ view?: IntentView; /** The Spec that its building starts with. */ first?: SpecRecord; /** Steps that wait for their turn as Intents. */ later: SpecRecord[] }
+/** `then`: built here with them, a plan starts with its first step, and a later one that still needs them for something stays as it is until its turn. */
+function coveredBy(env: BuildEnv, item: Buildable, then?: AgreedNext): Covered {
+  const chain = 'chain' in item ? loadChain(env, item.chain) : undefined, entries = chain ? chainRecords(env, chain) : []
+  const records = chain ? entries.map(({ record }) => record) : [loadSpec(env, (item as { spec: number }).spec).record], next = chain && atWork(entries.map(({ member }) => member))
+  const first = chain ? records.find(({ id }) => id === next?.id) : records[0], all = records.filter(record => record.state === 'intent').map(record => shownIntent(env, record))
+  const isLater = (record: SpecRecord): boolean => !!chain && then === 'live' && record.id !== first?.id && (unanswered(record).length > 0 || lacking(record, env.repositories?.()).length > 0)
+  const view = chain ? planIntent(env, entries) : all[0] && viewOf(env, all[0])
+  return { ...(chain ? { chain } : {}), records, intents: all.filter(record => !isLater(record)), later: all.filter(isLater), ...(view ? { view } : {}), ...(first ? { first } : {}) }
 }
 const viewOf = (env: BuildEnv, record: SpecRecord): IntentView => intentView(record, specHash, env.repositories?.())
 /** Between an Intent and a yes: the reader, or its agent, is still at it (`reading`), or nobody has read all of it (`unread`). */
@@ -143,15 +147,13 @@ function refuseUnready({ intents, chain }: Covered, repositories: ReturnType<Non
   if (questions.length) refuse('not-sufficient', 'Something is theirs to answer first.', questions)
 }
 /** What starting it would run into, whatever they decide. */
-function refuseStart(env: BuildEnv, item: Buildable, { records, chain }: Covered, then: SpecMode): void {
+function refuseStart(env: BuildEnv, { chain, first }: Covered, then: SpecMode): void {
   if (env.repositories && !env.repositories().length) refuse('no-repository', 'This project has no Git repository, so nothing can be built in it. It can only be saved.')
-  if (chain) {
-    if (then === 'live') refuse('missing-field', 'A plan is built alone, one Spec after another, or only saved.')
-    return
-  }
-  const id = (item as { spec: number }).spec, inChain = chainStartRefusal(env, id)
+  if (chain && then === 'alone') return
+  if (!first) refuse('invalid-state', 'Nothing of this plan is left to build.')
+  const { id } = first, inChain = chainStartRefusal(env, id)
   if (inChain) refuse('in-chain', inChain)
-  const mission = records[0].conversationId, other = then === 'live' && mission ? buildOfConversation(env, mission) : undefined
+  const mission = missionOf(env, first), other = then === 'live' && mission ? buildOfConversation(env, mission) : undefined
   if (other?.state === 'building' && other.id !== id) refuse('being-built', `This mission is building #${other.id}: deliver it first, or let this one build alone.`, [String(other.id)])
 }
 type Deciding = Pick<AgreeHost, 'commands' | 'limit' | 'place'>
@@ -172,7 +174,7 @@ function refuseNow(env: BuildEnv, item: Buildable, ask: Pick<AgreeAsk, 'then' | 
   if (covered.chain && planAutoCheckOf(env, covered.chain.id)?.state === 'running') refuse('auto-checking', 'Auto Check is reading this plan. Wait for it to end, or stop it first.')
   if (!ask.said && ask.seen && ask.seen !== covered.view!.version) throw changedSince()
   refuseUnready(covered, env.repositories?.(), !!ask.said)
-  if (ask.then !== 'save') refuseStart(env, item, covered, ask.then)
+  if (ask.then !== 'save') refuseStart(env, covered, ask.then)
 }
 
 // ── Before they say it ──────────────────────────────────────────────────────────────────────
@@ -190,6 +192,8 @@ export interface AgreeForeseen {
   took: AgreeOutcome['took']
   careful: string[]
   setAside: string[]
+  /** Of a plan built with them: what its later steps ask them before their turn. */
+  asks?: AgreeOutcome['asks']
   /** What has to be decided first. */
   needs?: AgreeNeeds
   /** Not all of it has been read: that comes first, and it goes on by itself if nothing is left for them. */
@@ -197,18 +201,19 @@ export interface AgreeForeseen {
 }
 /** For whoever asks the person: nothing is written, and what could not be agreed to is refused as it would be then. */
 export function foreseeAgreement(env: BuildEnv, item: Buildable, ask: Pick<AgreeAsk, 'then' | 'seen'>, host: Deciding): AgreeForeseen {
-  const covered = coveredBy(env, item), { intents, view } = covered
+  const covered = coveredBy(env, item, ask.then), { intents, view } = covered
   if (!view) refuse('not-an-intent', 'It was already agreed to and saved.')
   refuseNow(env, item, ask, covered)
-  const needs = undecided(item, ask, host)
+  const needs = undecided(item, ask, host), asks = askedLater(covered)
   return {
-    version: view.version, ...goesWith(intents),
+    version: view.version, ...goesWith(intents), ...(asks.length ? { asks } : {}),
     specs: intents.map(record => ({ id: record.id, title: record.title, outcome: record.outcome, criteria: asAgreed(record).criteria.map(({ id, text, shown }) => ({
       ...(id ? { id } : {}), text, ...(shown ? { shown } : {}), ...(record.criteria.some(own => own.text === text) ? {} : { recommended: true as const }),
     })), decisions: record.decisions.filter(({ defining }) => defining).map(({ id, text, turned }) => ({ id, text, ...(turned ? { turned: true as const } : {}) })) })),
     ...(needs ? { needs } : {}), ...(intents.some(record => waitsFor(record, { ...ask, via: 'app' })) ? { unread: true as const } : {}),
   }
 }
+const askedLater = ({ later }: Covered): NonNullable<AgreeOutcome['asks']> => later.flatMap(record => unanswered(record).map(({ question }) => ({ spec: record.id, question })))
 function goesWith(intents: readonly SpecRecord[]): Pick<AgreeOutcome, 'took' | 'careful' | 'setAside'> {
   const goes = intents.map(record => ({ id: record.id, ...goesWithYes(record) }))
   return { took: goes.flatMap(({ id, took }) => took.map(answer => ({ spec: id, ...answer }))), careful: [...new Set(goes.flatMap(({ careful }) => careful))], setAside: goes.flatMap(({ setAside }) => setAside) }
@@ -226,8 +231,8 @@ export function agreeByPerson(author: ChangeAuthor, env: BuildEnv, item: Buildab
 
 async function settle(author: ChangeAuthor, env: BuildEnv, item: Buildable, asked: Parameters<typeof agreeByPerson>[3], host: AgreeHost): Promise<AgreeOutcome> {
   const stillIt = refuseRenumbered(env, item)
-  let covered = coveredBy(env, item)
-  const ask = typeof asked === 'function' ? asked(covered.records) : asked
+  const ask = typeof asked === 'function' ? asked(coveredBy(env, item).records) : asked
+  let covered = coveredBy(env, item, ask.then)
   if (ask.press && wasPressed(env.projectHome, ask.press)) return asItStands(env, item, covered)
   if (!covered.view) return nothingLeft(env, item, ask, host, covered)
   if (!ask.said && !ask.seen) refuse('missing-field', 'seen is the version of the Intent they have in front.')
@@ -238,7 +243,7 @@ async function settle(author: ChangeAuthor, env: BuildEnv, item: Buildable, aske
   if (waits.length) {
     await readAll(waits.map(({ id }) => id), host)
     stillIt()
-    covered = coveredBy(env, item)
+    covered = coveredBy(env, item, ask.then)
     if (!covered.view) return nothingLeft(env, item, ask, host, covered)
     refuseUnready(covered, env.repositories?.(), !!ask.said)
     const stray = strayed(covered, front, ask, true) ?? (covered.intents.some(intentUnread) ? changedSince() : null)
@@ -264,7 +269,7 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
   covered.intents.forEach(yes)
   // Another computer may have taken one of the steps while the others were read.
   for (const { id } of covered.intents) refuseElsewhere(env.ownership, { spec: id })
-  const goes = goesWith(covered.intents)
+  const goes = goesWith(covered.intents), asks = askedLater(covered)
   const written = (): AgreeOutcome => {
     const changes = covered.intents.map(({ id }) => changeSpec(author, { ...env, now: () => at }, id, record => {
       const shown = shownIntent(env, record)
@@ -274,24 +279,25 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
     agreedTo.set(agreementKey(env, item), { at, ...(ask.seen ? { seen: ask.seen } : {}) })
     notePress(env.projectHome, ask.press)
     for (const change of changes) host.changed(change)
-    return { records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}), ...goes }
+    return { records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}), ...goes, ...(asks.length ? { asks } : {}) }
   }
   if (ask.then === 'save') return written()
-  return aboutToStart(env.projectHome, item, ask.then, async () => { const outcome = written(); return { ...outcome, ...await begin(env, item, ask, host, outcome.records) } })
+  return aboutToStart(env.projectHome, item, ask.then, async () => { const outcome = written(); return { ...outcome, ...await begin(env, item, covered, ask, host, outcome.records) } })
 }
 
 /** Starts what is saved. It stays saved when it cannot start, and says why. */
-async function begin(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, records: readonly SpecRecord[]): Promise<Partial<AgreeOutcome>> {
+async function begin(env: BuildEnv, item: Buildable, { first, chain: plan }: Pick<Covered, 'first' | 'chain'>, ask: AgreeAsk, host: AgreeHost, records: readonly SpecRecord[]): Promise<Partial<AgreeOutcome>> {
   const mode = ask.then as SpecMode, place = mode === 'alone' ? host.place() : undefined, waits = !!place && (place.running >= place.most || !!host.limit())
   try {
-    const { record, chain } = await host.start(item, mode, ask.engine)
-    return { started: { mode, ...(record?.conversationId ? { conversationId: record.conversationId } : {}) }, ...(record ? { records: [record] } : {}), ...(chain ? { chain } : {}), ...(waits ? { queued: true as const } : {}) }
+    // With them there, a plan starts with its first Spec; the others follow it.
+    const { record, chain = plan && loadChain(env, plan.id) } = await host.start(plan && first && mode === 'live' ? { spec: first.id } : item, mode, ask.engine)
+    return { started: { mode, ...(record?.conversationId ? { conversationId: record.conversationId } : {}) }, ...(record ? { records: plan ? records.map(each => each.id === record.id ? record : each) : [record] } : {}), ...(chain ? { chain } : {}), ...(waits ? { queued: true as const } : {}) }
   } catch (error) {
-    const why = isAppClosing() ? CLOSED : whyOf(error), first = records.find(({ state }) => state === 'saved')
-    if (first) {
-      try { host.changed(changeSpec(SPECRAILS, env, first.id, (record, at) => noteNotStarted(record, mode, why, at))) } catch (failed) { console.error(`[harness] why spec ${first.id} did not start could not be written:`, failed) }
+    const why = isAppClosing() ? CLOSED : whyOf(error), left = records.find(({ state }) => state === 'saved')
+    if (left) {
+      try { host.changed(changeSpec(SPECRAILS, env, left.id, (record, at) => noteNotStarted(record, mode, why, at))) } catch (failed) { console.error(`[harness] why spec ${left.id} did not start could not be written:`, failed) }
     }
-    return { notStarted: { mode, ...why }, records: records.map(record => record.id === first?.id ? loadSpec(env, record.id).record : record) }
+    return { notStarted: { mode, ...why }, records: records.map(record => record.id === left?.id ? loadSpec(env, record.id).record : record) }
   }
 }
 
@@ -303,16 +309,17 @@ function whyOf(error: unknown): NotStartedWhy {
 
 const NOTHING_MORE = { took: [], careful: [], setAside: [] }
 /** Nothing of it is an Intent any more: the same call again, a yes that came after it was saved, or something else. */
-async function nothingLeft(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, { records, chain }: Covered): Promise<AgreeOutcome> {
+async function nothingLeft(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, covered: Covered): Promise<AgreeOutcome> {
+  const { records, chain } = covered
   const agreed = records.find(record => record.agreed)?.agreed, last = agreedTo.get(agreementKey(env, item))
   const waits = chain ? chain.state === 'draft' : records[0].state === 'saved'
   const again = !!agreed && (ask.said ? agreed.said?.messageId === ask.said.messageId : !!ask.seen && last?.seen === ask.seen && last.at === agreed.at)
   // In words, starting what is saved has no other gesture; and of two presses at once, the one that only saves it may come first.
   if (ask.then !== 'save' && waits && (ask.said || (again && agreed.then === 'save'))) {
-    refuseStart(env, item, { records, intents: [], ...(chain ? { chain } : {}) }, ask.then)
+    refuseStart(env, covered, ask.then)
     refuseUndecided(item, ask, host)
     notePress(env.projectHome, ask.press)
-    return { records, ...(chain ? { chain } : {}), ...NOTHING_MORE, ...await aboutToStart(env.projectHome, item, ask.then, () => begin(env, item, ask, host, records)) }
+    return { records, ...(chain ? { chain } : {}), ...NOTHING_MORE, ...await aboutToStart(env.projectHome, item, ask.then, () => begin(env, item, covered, ask, host, records)) }
   }
   if (!again) refuse('not-an-intent', 'It was already agreed to and saved.')
   return asItStands(env, item, { records, ...(chain ? { chain } : {}) })
@@ -320,8 +327,8 @@ async function nothingLeft(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: 
 
 /** The same call once more: what became of it. */
 function asItStands(env: BuildEnv, item: Buildable, { records, chain }: Pick<Covered, 'records' | 'chain'>): AgreeOutcome {
-  const kept = keptAgreement(env, item), own = chain ? undefined : records[0], notStarted = own?.notStarted
-  const started = chain ? chain.state !== 'draft' ? { mode: 'alone' as const } : undefined : own!.state === 'building' ? { mode: own!.mode ?? 'live', ...(own!.conversationId ? { conversationId: own!.conversationId } : {}) } : undefined
+  const kept = keptAgreement(env, item), own = chain ? records.find(({ state, mode }) => state === 'building' && mode === 'live') : records[0], notStarted = chain ? undefined : own?.notStarted
+  const started = own?.state === 'building' ? { mode: own.mode ?? 'live', ...(own.conversationId ? { conversationId: own.conversationId } : {}) } : chain && chain.state !== 'draft' ? { mode: 'alone' as const } : undefined
   return { records, ...(chain ? { chain } : {}), ...NOTHING_MORE, ...(kept ? { kept } : {}), ...(started ? { started } : {}), ...(notStarted ? { notStarted } : {}) }
 }
 
@@ -364,7 +371,7 @@ export function goOnWithKept(env: BuildEnv, hostFor: (author: ChangeAuthor) => A
     // They have said it again since.
     if (keptAgreement(env, item)) continue
     try {
-      hold(env, item, { at, author, ask, host: hostFor(author), front: { words: front.words, marks: new Set(front.marks), worded: new Map(front.worded.map(([id, worded]) => [id, worded ?? undefined])) } }, coveredBy(env, item))
+      hold(env, item, { at, author, ask, host: hostFor(author), front: { words: front.words, marks: new Set(front.marks), worded: new Map(front.worded.map(([id, worded]) => [id, worded ?? undefined])) } }, coveredBy(env, item, ask.then))
     } catch (error) {
       noteAgreement(env.projectHome, item, null)
       console.warn('[harness] a yes that was waiting when Specrails closed is about something that is not there:', error instanceof Error ? error.message : error)
@@ -380,7 +387,7 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
   let goesOn = false
   try {
     for (;;) {
-      const covered = coveredBy(env, item)
+      const covered = coveredBy(env, item, kept.ask.then)
       if (!covered.view || !covered.intents.every(onBoard(env))) { dropKept(env, item); return }
       refuseUnready(covered, env.repositories?.(), !!kept.ask.said)
       const waits = covered.intents.map(record => ({ id: record.id, why: waitsFor(record, kept.ask) })), unread = waits.filter(({ why }) => why === 'unread')

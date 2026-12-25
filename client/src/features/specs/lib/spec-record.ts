@@ -39,6 +39,8 @@ export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: strin
 export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unread' | 'ready'
 /** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
+/** A plan as one card. `first`: the Spec it starts with, for whoever builds it with them. */
+export interface PlanView extends IntentView { first?: { id: number; stage: IntentStage; asks: number } }
 interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
 interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
 export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
@@ -82,6 +84,8 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** What comes after it, a line each: nothing of it is agreed to with this one. */
+  later?: string[]
   /** Whether it goes the light way of a small change, and who said so last. `IntentView.small` says if it does. */
   small?: { on: boolean; by: SpecActor }
   /** What it may collide with: the law, money, safety, other people's data. */
@@ -278,10 +282,11 @@ export function railRunState(standing: RailStanding): RunState {
 
 /**
  * Where a chain stands. `plan`: not launched and something is still an Intent. `ready`: not
- * launched, every Spec saved. `working`: a Spec is being built or about to be. `checks`: the
- * last delivery waits for its checks. `stopped`: a Spec stopped and waits for the person.
+ * launched, every Spec saved. `working`: a Spec is being built or about to be. `asks`: it is
+ * the turn of an Intent that they have not agreed to. `checks`: the last delivery waits for its
+ * checks. `stopped`: a Spec stopped and waits for the person.
  */
-type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+type ChainStanding = 'plan' | 'ready' | 'working' | 'asks' | 'checks' | 'stopped' | 'held' | 'done'
 export interface ChainMember {
   id: number
   title: string
@@ -335,7 +340,7 @@ export interface SpecChain {
   prUrl?: string
   autoCheck?: PlanAutoCheck
   /** A plan that still has an Intent: how all of them stand together. Its `version` is what agreeing to the plan sends back. */
-  intent?: IntentView
+  intent?: PlanView
   /** A yes to the whole plan that waits for it to be read, like the one of a Spec. */
   kept?: KeptYes | null
   members: ChainMember[]
@@ -344,14 +349,15 @@ export function chainRunState(standing: ChainStanding): RunState {
   switch (standing) {
     case 'plan': case 'ready': return 'queued'
     case 'working': case 'checks': return 'working'
+    case 'asks': return 'needs-input'
     case 'stopped': return 'blocked'
     case 'held': return 'paused'
     case 'done': return 'done'
   }
 }
-/** Something on the chain waits for the person: a Spec stopped, or Specrails held it and says why. */
+/** Something on the chain waits for the person: it is the turn of one they have not agreed to, a Spec stopped, or Specrails held it and says why. */
 export function chainNeedsPerson(chain: Pick<SpecChain, 'standing' | 'heldReason'>): boolean {
-  return chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)
+  return chain.standing === 'asks' || chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)
 }
 /** The chain a Spec is in, with its place in it (from 1). */
 export function chainOfSpec(chains: readonly SpecChain[], specId: number): { chain: SpecChain; position: number; member: ChainMember } | undefined {

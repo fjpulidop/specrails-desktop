@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { missionElsewhere, type MissionElsewhere } from './mission-home'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversation-context-usage'
+import { searchIndexLeft } from './search-index'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
   foldSearchText, ftsPhrase, parseMarkedSnippet, windowMarked, type SearchSnippet,
@@ -579,17 +580,18 @@ function contentHitsFts(db: DbInstance, query: string, limit: number): ContentHi
     .all(MARK_START, MARK_END, ftsPhrase(query), limit) as ContentHitRow[]
 }
 
-function contentHitsSubstring(db: DbInstance, query: string, limit: number): ContentHitRow[] {
+/** `upto`: only in the messages up to that number. */
+function contentHitsSubstring(db: DbInstance, query: string, limit: number, upto = Number.MAX_SAFE_INTEGER): ContentHitRow[] {
   const escaped = query.replace(/[\\%_]/g, (c) => `\\${c}`)
   const rows = db
     .prepare(
       `SELECT conversation_id, id AS message_id, content
        FROM agent_messages
-       WHERE role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\'
+       WHERE rowid <= ? AND role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\'
        ORDER BY created_at DESC, rowid DESC
        LIMIT ?`,
     )
-    .all(`%${escaped}%`, FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
+    .all(upto, `%${escaped}%`, FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
   const seen = new Set<string>()
   const hits: ContentHitRow[] = []
   const needle = query.toLowerCase()
@@ -625,10 +627,12 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
   const folded = foldSearchText(query)
   const titleHits = conversations.filter((c) => c.title && foldSearchText(c.title).includes(folded))
 
-  const contentRows = [...query].length >= TRIGRAM_MIN_CHARS
-    ? contentHitsFts(db, query, cap + titleHits.length)
-    : contentHitsSubstring(db, query, cap + titleHits.length)
-  const contentById = new Map(contentRows.map((r) => [r.conversation_id, r]))
+  const most = cap + titleHits.length, left = searchIndexLeft(db)
+  const contentRows = [...query].length < TRIGRAM_MIN_CHARS ? contentHitsSubstring(db, query, most)
+    // What an earlier version left and is not in the index yet is read one by one: nothing is missing meanwhile.
+    : [...contentHitsFts(db, query, most), ...(left === null ? [] : contentHitsSubstring(db, query, most, left))]
+  const contentById = new Map<string, ContentHitRow>()
+  for (const row of contentRows) if (!contentById.has(row.conversation_id)) contentById.set(row.conversation_id, row)
 
   const results: MissionSearchHit[] = []
   for (const conversation of titleHits) {
@@ -642,7 +646,7 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
     if (results.length >= cap) return results
   }
   const titleIds = new Set(titleHits.map((c) => c.id))
-  for (const row of contentRows) {
+  for (const row of contentById.values()) {
     if (titleIds.has(row.conversation_id)) continue
     const conversation = byId.get(row.conversation_id)
     if (!conversation) continue

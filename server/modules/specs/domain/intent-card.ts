@@ -16,7 +16,7 @@ import {
 export const CARD_LIMITS = {
   /** Questions that may wait for the person in what an agent presents. */
   asked: 3,
-  decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: SPEC_LIMITS.seeing, completes: 600,
+  decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: SPEC_LIMITS.seeing, completes: 600, later: 8, laterLine: 300,
   answer: 600, pictures: 12, sketchNote: 300, sketchBytes: 65_536, careful: 3,
   /** A small change stays one while it has no more than this. */
   smallCriteria: 4, smallQuestions: 2,
@@ -32,6 +32,7 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
   found?: Omit<SpecFound, 'at' | 'commits'>
   seeing?: string
   completes?: string
+  later?: string[]
   /** Reader's marks that what is known already answers, and where. */
   marks?: Array<{ id: string; answer: string; where: string }>
   /** A small change, or not after all. */
@@ -59,7 +60,7 @@ function requireIntent(record: SpecRecord): void { if (record.state !== 'intent'
 /** Neither answered nor left to the agent. */
 export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter(item => !item.answer && !item.delegated)
 /** What waits in several Intents, as the steps of a plan: what more than one asks in the same words is one question. */
-export const askedOnce = (records: ReadonlyArray<Pick<SpecRecord, 'openQuestions'>>): SpecQuestion[] => records.flatMap(untouchedQuestions).filter((item, at, all) => all.findIndex(each => isSameQuestion(each.question, item.question)) === at)
+export const askedOnce = <T extends Pick<SpecRecord, 'openQuestions'>>(records: readonly T[], of: (record: T) => SpecQuestion[] = untouchedQuestions): SpecQuestion[] => records.flatMap(record => of(record)).filter((item, at, all) => all.findIndex(each => isSameQuestion(each.question, item.question)) === at)
 const recommendedOf = (question: SpecQuestion): number => question.options?.findIndex(option => option.recommended) ?? -1
 const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ? value : value === undefined || value === null ? [] : typeof value === 'object' || typeof value === 'string' ? [value] : refuse('missing-field', form)
 
@@ -70,7 +71,7 @@ const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ?
  */
 export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecActor, now: string, knows: HostKnows = {}): SpecRecord {
   requireIntent(record)
-  const { openQuestions, decisions, found, seeing, completes, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
+  const { openQuestions, decisions, found, seeing, completes, later, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
   const asked = openQuestions === undefined ? undefined : list(openQuestions, 'The open questions must be a list.')
   const first = by === 'agent' && !record.wordedAt, said = first ? undefined : knows.said ?? undefined
   const theirs = by === 'agent' && !said, gone = namedIn(drop), isWhole = !keep
@@ -113,10 +114,8 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   }
   if (completes !== undefined) next = withText(next, 'completes', clean(completes ?? '', CARD_LIMITS.completes, 'What it completes later'))
   if (small !== undefined && (!theirs || record.small?.by !== 'person')) next = { ...next, small: { on: small === true, by: theirs ? 'agent' : 'person' } }
-  if (careful !== undefined) {
-    const { careful: _careful, ...others } = next, lines = cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful)
-    next = lines.length ? { ...others, careful: lines } : others
-  }
+  if (careful !== undefined) next = withLines(next, 'careful', cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful))
+  if (later !== undefined) next = withLines(next, 'later', cleanList(later ?? undefined, 'What comes later', CARD_LIMITS.later).map(line => clean(line, CARD_LIMITS.laterLine, 'What comes later')))
   if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
   if (knows.sketch !== undefined) { const { sketch: _sketch, ...others } = next; next = knows.sketch ? { ...others, sketch: knows.sketch } : others }
   for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
@@ -293,6 +292,10 @@ function withoutAnswer({ answer: _answer, delegated: _delegated, ...asked }: Spe
 function withText(record: SpecRecord, key: 'seeing' | 'completes', text: string): SpecRecord {
   const { [key]: _before, ...rest } = record
   return text ? { ...rest, [key]: text } : rest
+}
+function withLines(record: SpecRecord, key: 'careful' | 'later', lines: string[]): SpecRecord {
+  const { [key]: _before, ...rest } = record
+  return lines.length ? { ...rest, [key]: lines } : rest
 }
 
 function resolveMarks(record: SpecRecord, answers: unknown, resolve: (mark: ReaderMark) => ReaderMark): SpecRecord {
@@ -773,7 +776,7 @@ export function undoGesture(record: SpecRecord, now: string): SpecRecord {
 function wording(record: SpecRecord): string {
   return JSON.stringify([record.title, record.problem, record.outcome, activeCriteria(record).map(item => [item.id, item.text, item.kind, item.shown ?? '']), record.constraints, record.outOfScope, record.repositoryIds ?? [],
     record.openQuestions.map(item => [item.question, item.options ?? [], item.changes ?? '', item.answer ?? '', item.delegated ?? false]), record.decisions.filter(item => item.defining).map(item => [item.id, item.text, item.reason, item.otherwise ?? null]),
-    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record)])
+    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record), ...(record.later ? [record.later] : [])])
 }
 /**
  * A small change, while it stays within what one is: it is read once and built lightly. It is measured by what was
@@ -820,6 +823,8 @@ export interface IntentView {
   /** What `version` says of its words alone (`wordsOf`). */
   words: string
 }
+/** A plan as one card. `first`: the step it starts with, for whoever builds it with them: what the others ask can wait for their turn. */
+export interface PlanView extends IntentView { first?: { id: number; stage: IntentStage; asks: number } }
 /** What code can tell is missing of an Intent, leaving out what agreeing itself does. */
 export const lacking = (record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] => mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
 /** The questions that hold a yes back: nobody recommends an answer, and the person has not given one. */
@@ -832,8 +837,8 @@ export function intentView(record: SpecRecord, hash: Hash, repositories?: readon
     : unanswered(record).length ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
   return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash), words: wordsOf(record, hash) }
 }
-/** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */
-export function planView(steps: readonly IntentView[], hash: Hash): IntentView {
-  const stage = INTENT_STAGES.find(each => steps.some(step => step.stage === each)) ?? 'ready'
-  return { stage, asks: steps.reduce((sum, step) => sum + step.asks, 0), small: false, looked: steps.every(step => step.looked), version: hash(steps.map(step => step.version).join(',')).slice(0, 16), words: hash(steps.map(step => step.words).join(',')).slice(0, 16) }
+/** The Intents of a plan as one card: the stage of the step that is furthest behind, what all of them ask, and one version for them. `starts`: the step it starts with, which may be saved already. */
+export function planView(records: readonly SpecRecord[], hash: Hash, { starts = records[0], repositories }: { starts?: SpecRecord; repositories?: readonly BuildableRepository[] } = {}): PlanView {
+  const steps = records.map(record => intentView(record, hash, repositories)), stage = INTENT_STAGES.find(each => steps.some(step => step.stage === each)) ?? 'ready', own = steps[records.findIndex(({ id }) => id === starts?.id)]
+  return { stage, asks: askedOnce(records).length, ...(starts ? { first: { id: starts.id, stage: own?.stage ?? 'ready', asks: own?.asks ?? 0 } } : {}), small: false, looked: steps.every(step => step.looked), version: hash(steps.map(step => step.version).join(',')).slice(0, 16), words: hash(steps.map(step => step.words).join(',')).slice(0, 16) }
 }

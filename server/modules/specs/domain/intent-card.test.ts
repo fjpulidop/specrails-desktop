@@ -101,6 +101,20 @@ describe('presenting an Intent', () => {
     expect(code(() => defined({ careful: ['1', '2', '3', '4'] }))).toBe('too-many')
   })
 
+  it('says what comes after it, which is seen with the rest and is nothing to read again nor to look at before a yes', () => {
+    const LATER = ['Importing them, once they can be exported.', 'Sending the file by mail.'], before = read(defined())
+    const record = defineIntent(before, { keep: true, later: LATER }, 'agent', T2)
+    expect(record.later).toEqual(LATER)
+    expect(cardVersion(record, hash)).not.toBe(cardVersion(before, hash))
+    expect(unread(record)).toBe(false)
+    expect(toSee(record)).toEqual(toSee(before))
+    // A correction that says nothing of it leaves it, and another list takes its place.
+    expect(defineIntent(record, { keep: true, seeing: 'Open the list.' }, 'agent', T2).later).toEqual(LATER)
+    expect(defineIntent(record, { keep: true, later: [LATER[1]!] }, 'agent', T2).later).toEqual([LATER[1]])
+    expect(defineIntent(record, { later: [] }, 'agent', T2)).not.toHaveProperty('later')
+    expect(code(() => defined({ later: Array.from({ length: CARD_LIMITS.later + 1 }, (_, index) => `Step ${index}`) }))).toBe('too-many')
+  })
+
   it('never has more questions wait than a card may ask: the rest go with their recommended answer, or to whoever builds it', () => {
     const plain = [1, 2, 3].map(number => ({ question: `Question ${number}?` }))
     const limit = { question: 'How many rows?', options: [{ text: 'All', recommended: true, criteria: [{ text: 'A file of 200 customers has 200 rows.' }] }, { text: 'The first 100', criteria: [{ text: 'A file of 200 customers has 100 rows.' }] }] }
@@ -823,9 +837,10 @@ describe('how the card stands', () => {
     expect(words(answerQuestion(record, 0, { delegated: true }, T1))).not.toBe(words(record))
   })
 
-  it('stands as its step furthest behind when it is a plan', () => {
-    const ready = intentView(read(defined()), hash), asks = intentView(read(defined({ openQuestions: [{ question: 'Who?' }, { question: 'When?' }] })), hash)
-    expect(planView([ready, asks], hash)).toMatchObject({ stage: 'asks', asks: 3, small: false, looked: true })
+  it('stands as its step furthest behind when it is a plan, says how the first one stands, and counts a question once', () => {
+    const ready = { ...read(defined()), id: 1 }, asks = { ...read(defined({ openQuestions: [{ question: 'Who?' }, { question: 'When?' }, { question: `${SEPARATOR.toLowerCase()} ` }] })), id: 2 }
+    expect(planView([ready, asks], hash)).toMatchObject({ stage: 'asks', asks: 3, small: false, looked: true, first: { id: 1, stage: 'ready', asks: 1 } })
+    expect(planView([asks], hash, { starts: { ...ready, state: 'saved' } }).first).toEqual({ id: 1, stage: 'ready', asks: 0 })
     expect(planView([ready], hash).version).not.toBe(planView([ready, asks], hash).version)
     // A yes to a plan is not a yes to the same steps in another order, also when it waited for the reading.
     const inOrder = planView([ready, asks], hash), swapped = planView([asks, ready], hash)

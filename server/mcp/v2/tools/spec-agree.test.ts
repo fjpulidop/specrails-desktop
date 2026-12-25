@@ -189,12 +189,20 @@ describe('a whole plan', () => {
     desktop.on('POST', `${PLAN}/undo`, { chain: chain('intent') })
     expect(await record({ op: 'undo_chain', chain: 'K1' })).toMatchObject({ ok: true, summary: 'chain:shop-api/K1 is back to how it was before it was agreed to.' })
     expect(writes()).toEqual([{ path: `${PLAN}/agree`, body: { then: 'alone', seen: 'p1' } }, { path: `${PLAN}/undo`, body: {} }])
-    expect((await record({ op: 'agree_chain', chain: 'K1', then: 'live' })).error.code).toBe('invalid_input')
+  })
+
+  it('built with them, says that it starts with its first one and what a later one asks before its turn', async () => {
+    const asks = [{ spec: 8, question: 'Who may import?' }], members = [{ id: 7, state: 'building' }, { id: 8, state: 'intent' }]
+    desktop.on('GET', new RegExp(`^${PLAN}/agree\\?`), foreseen({ version: 'p1', asks }))
+    desktop.on('POST', `${PLAN}/agree`, { chain: { ...chain('intent'), state: 'running', standing: 'working', members, intent: undefined }, started: { mode: 'live', conversationId: 'm1' }, asks, took: [], careful: [], setAside: [] })
+    const { preview, done } = await agreed({ op: 'agree_chain', chain: 'K1', then: 'live' })
+    expect(preview.effect).toMatch(/^You agree to chain:shop-api\/K1 as it stands here: its first Spec is built now with you there[\s\S]*Before its turn comes, #8 still needs your answer: Who may import\?/)
+    expect(done).toMatchObject({ ok: true, data: { asks }, summary: 'chain:shop-api/K1 is agreed to. Its first Spec is being built now in its conversation, and the others follow by themselves, in order. Before its turn comes, #8 still needs your answer: Who may import?' })
   })
 
   it('offers its yes where the plans are listed', async () => {
-    desktop.on('GET', '/projects/p1/spec-chains', { chains: [chain('intent'), { ...chain('intent'), id: 'K2', intent: { stage: 'asks', version: 'p2' } }, { id: 'K3', name: 'Old', standing: 'done', total: 1, done: 1, members: [{ id: 3, state: 'closed' }] }] })
+    desktop.on('GET', '/projects/p1/spec-chains', { chains: [chain('intent'), { ...chain('intent'), id: 'K2', intent: { stage: 'asks', version: 'p2', first: { id: 7, stage: 'asks', asks: 1 } } }, { ...chain('intent'), id: 'K4', intent: { stage: 'asks', version: 'p4', first: { id: 7, stage: 'ready', asks: 0 } } }, { id: 'K3', name: 'Old', standing: 'done', total: 1, done: 1, members: [{ id: 3, state: 'closed' }] }] })
     const { data } = await record({ op: 'chains' }, { project: 'shop-api', ref: undefined })
-    expect(data.chains.map((item: { state?: { offers?: Array<{ id: string }>; recommended?: string } }) => [item.state?.offers?.map(({ id }) => id), item.state?.recommended])).toEqual([[['agree.alone', 'agree.save', 'auto_check'], 'agree.alone'], [['auto_check'], undefined], [undefined, undefined]])
+    expect(data.chains.map((item: { state?: { offers?: Array<{ id: string }>; recommended?: string } }) => [item.state?.offers?.map(({ id }) => id), item.state?.recommended])).toEqual([[['agree.live', 'agree.alone', 'agree.save', 'auto_check'], 'agree.live'], [['auto_check'], undefined], [['agree.live', 'auto_check'], 'agree.live'], [undefined, undefined]])
   })
 })

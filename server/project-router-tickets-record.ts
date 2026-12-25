@@ -81,7 +81,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     res.type('text/markdown').send(document)
   })
   // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?,
-  // decisions?, found?, seeing?, completes?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
+  // decisions?, found?, seeing?, completes?, later?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
   // it. `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof defineIntent>[1] & { by?: unknown }

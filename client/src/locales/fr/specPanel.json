@@ -653,6 +653,7 @@
       "plan": "Plan",
       "ready": "Enregistrée",
       "working": "En cours",
+      "asks": "Attend votre réponse",
       "checks": "En attente de ses vérifications",
       "stopped": "Une Spec s’est arrêtée",
       "held": "En pause",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails l’a mise en pause : {{reason}}",
     "heldHint": "Rien de nouveau ne démarre tant qu’elle n’est pas relancée. Une Spec déjà en cours continue.",
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
+    "asksAt": "C’est le tour de #{{id}}, et il lui faut quelque chose de vous avant d’être construite. Ouvrez-la : la chaîne reprend de là.",
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
     "autoCheck": {

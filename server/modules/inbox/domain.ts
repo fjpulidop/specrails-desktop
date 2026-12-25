@@ -86,6 +86,8 @@ export interface InboxIntent {
   asks: number
   /** The first of them, in the Spec of the item: its place among the questions of that Intent, what it asks and the options it gives. */
   first?: { question: number; asked: string; options?: string[] }
+  /** Of a plan that asks something: how the Spec it starts with stands. When that one asks nothing, building it with them can begin. */
+  starts?: string
 }
 
 /** A chain of Specs that waits for the person. */

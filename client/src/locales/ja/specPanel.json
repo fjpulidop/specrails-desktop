@@ -653,6 +653,7 @@
       "plan": "プラン",
       "ready": "保存済み",
       "working": "作業中",
+      "asks": "あなたの回答が必要",
       "checks": "チェックの完了待ち",
       "stopped": "Spec が停止しました",
       "held": "一時停止中",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails が一時停止しました：{{reason}}",
     "heldHint": "再開するまで新しい Spec は始まりません。作業中の Spec はそのまま続きます。",
     "stoppedAt": "#{{id}} が停止しました。後ろの Spec は再開されるまで待ちます。",
+    "asksAt": "#{{id}} の番です。実装の前に、あなたの確認が必要です。開いて答えると、そこからチェーンが続きます。",
     "planHint_one": "保存されていない Intent が {{count}} 件あります。",
     "planHint_other": "保存されていない Intent が {{count}} 件あります。",
     "autoCheck": {

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1755 source/build files. Nearby tests are linked where names
+Includes 1757 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1160,6 +1160,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [shell-quote.ts](../../client/src/lib/shell-quote.ts) · [test](../../client/src/lib/shell-quote.test.ts)
 - [shell-tool-events.ts](../../client/src/lib/shell-tool-events.ts)
 - [sidebar-layout.ts](../../client/src/lib/sidebar-layout.ts) · [test](../../client/src/lib/__tests__/sidebar-layout.test.ts)
+- [splash.ts](../../client/src/lib/splash.ts) · [test](../../client/src/lib/__tests__/splash.test.ts)
 - [startup-queue.ts](../../client/src/lib/startup-queue.ts) · [test](../../client/src/lib/__tests__/startup-queue.test.ts)
 - [surface-shell-requests.ts](../../client/src/lib/surface-shell-requests.ts) · [test](../../client/src/lib/surface-shell-requests.test.ts)
 - [surface-toasts.ts](../../client/src/lib/surface-toasts.ts)
@@ -1701,6 +1702,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
 - [mission-home.ts](../../server/modules/agents/runtime/mission-home.ts) · [test](../../server/modules/agents/runtime/mission-home.test.ts)
+- [search-index.ts](../../server/modules/agents/runtime/search-index.ts)
 
 ## server/modules/audit
 

@@ -99,6 +99,7 @@ export function intentText(record: SpecRecord): string {
     ...part('Decided', [...record.decisions.filter(item => item.defining).map(item => `${item.id}. ${withWays(decidedText(item), ways, item.id)}`), ...taken]), ...part('Answered by the person', answered),
     ...part('Asked, and the person has not answered yet', asked), ...part('Left to whoever builds it', left),
     ...part('Already said to the person, to be careful with', carefulOf(record)),
+    ...part('Comes after it, and is not built now. Never mark that it is missing', record.later ?? []),
     ...(record.completes ? [`Still to come: ${record.completes} It is written when the step it waits for is done: do not mark that it is missing.`] : []),
   ].join('\n\n')
 }

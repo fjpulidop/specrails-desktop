@@ -161,7 +161,9 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
     else delete input.found
   }
   for (const key of ['seeing', 'completes'] as const) if (input[key] !== undefined && input[key] !== null) input[key] = cut(textOf(input[key]), CARD_LIMITS[key])
-  if (input.careful !== undefined && input.careful !== null) input.careful = listOf(input.careful).map(textOf).filter(Boolean).slice(0, CARD_LIMITS.careful).map(line => cut(line, SPEC_LIMITS.careful))
+  for (const [key, most, long] of [['careful', CARD_LIMITS.careful, SPEC_LIMITS.careful], ['later', CARD_LIMITS.later, CARD_LIMITS.laterLine]] as const) {
+    if (input[key] !== undefined && input[key] !== null) input[key] = listOf(input[key]).map(textOf).filter(Boolean).slice(0, most).map(line => cut(line, long))
+  }
   if (input.marks !== undefined || settled.length) {
     input.marks = [...settled, ...listOf(input.marks).flatMap(entry => {
       const item = fields(entry), id = textOf(item?.id)

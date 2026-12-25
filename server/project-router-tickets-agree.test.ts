@@ -620,10 +620,40 @@ describe('a whole plan', () => {
     expect(await post('/spec-chains/K1/agree', { then: 'alone', seen: await seen() })).toMatchObject({ status: 409, body: { error: 'not-sufficient', details: [`#${steps[1]}: Who may import?`] } })
     expect(states(steps)).toEqual(['intent', 'intent'])
     await request(app).put(`${api}/tickets/${steps[1]}/record/intent/item`).send({ question: 0, delegated: true }).expect(200)
-    expect((await post('/spec-chains/K1/agree', { then: 'live', seen: await seen() })).body.error).toBe('missing-field')
     const { status, body } = await post('/spec-chains/K1/agree', { then: 'alone', seen: await seen() })
     expect([status, body.started, body.chain.state]).toEqual([200, { mode: 'alone' }, 'running'])
     for (const id of steps) expect(recordOf(id)).toMatchObject({ agreed: { then: 'alone', via: 'app' } })
+  })
+
+  it('is built with them from its first Spec, and a later one that asks them something waits for its turn', async () => {
+    const question = 'Who may import?', { steps: [first, second], seen } = await plan({ openQuestions: [{ question }] }), chain = async () => (await request(app).get(`${api}/spec-chains/K1`)).body.chain
+    expect((await chain()).intent).toMatchObject({ stage: 'asks', asks: 1, first: { id: first, stage: 'ready', asks: 0 } })
+    const { status, body } = await post('/spec-chains/K1/agree', { then: 'live', seen: await seen() })
+    expect([status, body.started, body.asks, body.chain.state, body.chain.standing]).toEqual([200, { mode: 'live', conversationId: mission }, [{ spec: second, question }], 'running', 'working'])
+    expect([recordOf(first!), recordOf(second!)]).toMatchObject([{ state: 'building', mode: 'live', conversationId: mission, agreed: { then: 'live' } }, { state: 'intent' }])
+    expect(turns).toEqual([{ conversationId: mission, text: LIVE_START_TEXT, key: expect.stringContaining(`:${first}:`) }])
+    // It is delivered, and it is the turn of the one that they have not agreed to.
+    rewrite(first!, record => ({ ...record, state: 'delivered', delivery: { commits: [], deliveredAt: new Date().toISOString() } }))
+    expect(await chain()).toMatchObject({ standing: 'asks', current: second })
+    await request(app).put(`${api}/tickets/${second}/record/intent/item`).send({ question: 0, answer: 'The owner' }).expect(200)
+    await post(`/tickets/${second}/record/check`)
+    expect((await agree(second!, 'save')).body.record.state).toBe('saved')
+    expect(await chain()).toMatchObject({ standing: 'working', current: second })
+  })
+
+  it('is taken back whole when its first Spec was started with them and nothing is done', async () => {
+    const { steps, seen } = await plan()
+    expect((await post('/spec-chains/K1/agree', { then: 'live', seen: await seen() })).body).toMatchObject({ started: { mode: 'live' }, chain: { state: 'running' } })
+    expect(states(steps)).toEqual(['building', 'saved'])
+    expect((await post('/spec-chains/K1/undo')).body.chain).toMatchObject({ state: 'draft', members: [{ state: 'intent' }, { state: 'intent' }] })
+    expect([recordOf(steps[0]!).conversationId, !!getAgentConversation(desktopDb, mission)?.archivedAt]).toEqual([mission, false])
+  })
+
+  it('waits when its mission is building something else', async () => {
+    const other = await intent({ title: 'Something else' })
+    await agree(other, 'live')
+    const { seen } = await plan()
+    expect(await post('/spec-chains/K1/agree', { then: 'live', seen: await seen() })).toMatchObject({ status: 409, body: { error: 'being-built', details: [String(other)] } })
   })
 
   it('is asked once what several of its steps ask: an answer on one card is in all of them, and so is taking it back', async () => {
@@ -989,9 +1019,9 @@ describe('a yes in the words of the person', () => {
       await request(app).post(`${api}/spec-intents`).send({ conversationId: mission, spec: other, by: 'agent', ...EXPORT, title: 'Print them' }).expect(200)
       await expect(call('agree', { words: 'adelante', then: 'alone' })).rejects.toThrow(`nobody agreed yet to Spec ${other}, "Print them"; the plan "Customers in and out"`)
       rewrite(other, record => ({ ...record, state: 'discarded' }))
-      // A plan is only built alone: here is where they said it, and that is all `live` can mean.
-      expect((await call('agree', { words: 'adelante', then: 'live' }))).toMatchObject({ data: { chain: 'K1' }, summary: expect.stringContaining('The plan "Customers in and out" is agreed to, and builds by itself') })
-      expect(steps.map(id => recordOf(id).state)).toEqual(['saved', 'saved'])
+      // Its first Spec is built here, where they said it.
+      expect((await call('agree', { words: 'adelante', then: 'live' }))).toMatchObject({ data: { chain: 'K1' }, summary: expect.stringContaining('The plan "Customers in and out" is agreed to, and the building of its first Spec starts here') })
+      expect(steps.map(id => recordOf(id).state)).toEqual(['building', 'saved'])
       past(...steps)
       writeSpecChain(projectHomeDir('proj'), { ...readSpecChain(projectHomeDir('proj'), 'K1')!, launchedAt: recordOf(steps[0]!).agreed!.at })
       write('no, para')

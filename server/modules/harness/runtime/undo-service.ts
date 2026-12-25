@@ -185,7 +185,7 @@ interface UndonePlan { chain: SpecChain; records: SpecRecord[]; keptIn: string[]
 async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, ports: UndoPorts, mission: string | undefined): Promise<UndonePlan> {
   const chainId = chain.id, steps = (): SpecRecord[] => chainRecords(env, chain).map(({ record }) => record), keptIn: string[] = []
   const agreed = steps().filter(record => record.state !== 'intent' && record.state !== 'discarded' && !(record.state === 'saved' && !record.agreed))
-  const launchedApart = chain.state !== 'draft' && agreed.every(record => record.agreed?.then !== 'alone')
+  const launchedApart = chain.state !== 'draft' && agreed.every(record => (record.agreed?.then ?? 'save') === 'save')
   const worked: string[] = []
   for (const record of agreed) if (!await isUndoable(env, record, ports)) worked.push(`#${record.id}`)
   if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done can be taken back on its own.`, worked)
