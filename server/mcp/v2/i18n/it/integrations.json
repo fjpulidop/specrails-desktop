@@ -77,6 +77,6 @@
   "summary.mobile_tests_started": "Test dell'app in esecuzione; leggili con mobile_tests_status.",
   "summary.mobile_tests_status": "Test {{state}}: {{failed}} falliti su {{total}}",
   "summary.git_checkout": "{{project}}: passato a {{branch}}.",
-  "summary.git_initial_commit": "{{project}}: creato il commit iniziale {{sha}}.",
+  "summary.git_initial_commit": "{{project}}: creato il primo commit, {{sha}}, senza alcun file. Quello che c’è nella cartella resta fuori da Git, e una costruzione non ce l’ha.",
   "error.webhook_events": "Gli eventi di un webhook sono alcuni tra: {{events}} (non {{unknown}})."
 }
