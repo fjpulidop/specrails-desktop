@@ -5,11 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { phoneProblemOf, problemOf, sceneNames, serve } from './smoke-web-demo.mjs'
 
-test('it opens the scenes the demo registers', () => {
-  const names = sceneNames(fs.readFileSync(new URL('../client/src/demo-mode/world/scenes/index.ts', import.meta.url), 'utf8'))
-  assert.ok(names.length >= 10 && new Set(names).size === names.length)
-  for (const name of ['intent', 'rails', 'companion']) assert.ok(names.includes(name), name)
-  assert.throws(() => sceneNames('export {}'), /No scene/)
+test('it opens the scenes that the build names, and a build that names none is a problem', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-demo-')), list = path.join(dir, 'scenes.json')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  assert.throws(() => sceneNames(dir), /scenes\.json/)
+  for (const wrong of ['[]', '{"intent":true}', '["intent",7]']) { fs.writeFileSync(list, wrong); assert.throws(() => sceneNames(dir), /not a list of scenes/, wrong) }
+  fs.writeFileSync(list, '["intent","cloud"]')
+  assert.deepEqual(sceneNames(dir), ['intent', 'cloud'])
 })
 test('a page without the app or without its project is a problem', () => {
   assert.match(problemOf('<div id="root"></div>'), /window/)

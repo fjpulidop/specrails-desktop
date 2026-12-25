@@ -30,11 +30,15 @@ What a scene has spent on a Spec SHALL be the amount its own panel shows, betwee
 - **THEN** both say the same amount
 
 ### Requirement: A page asks for a scene, a language and a theme
-The demo SHALL open the scene named by `?scene=`, in the language of `?lang=` and the theme of `?theme=`, and SHALL open its first scene when the page names none that it knows. Every scene SHALL tell the same story in every language of the app.
+The demo SHALL open the scene named by `?scene=`, in the language of `?lang=` and the theme of `?theme=`, and SHALL open its first scene when the page names none that it knows. Every scene SHALL tell the same story in every language of the app. The build SHALL leave the names of its scenes in `scenes.json`, at its root, taken from the list the app opens them from, so that a page offers only the ones that version has.
 
 #### Scenario: A scene in another language
 - **WHEN** a page opens `demo.html?scene=rails&lang=ja`
 - **THEN** the app and everything its people and agents wrote are in Japanese
+
+#### Scenario: A scene that is newer than the release
+- **WHEN** a page shows the demo of a release from before a scene was made
+- **THEN** its `scenes.json` does not name that scene, and the page does not offer it
 
 ### Requirement: Demos do not touch each other or the visitor's browser
 Each demo SHALL keep what the app stores in its own memory, and SHALL send nothing outside the page.

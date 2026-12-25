@@ -32,10 +32,10 @@ addEventListener('message', ({ data }) => {
 })
 </script>`
 
-/** The names the scenes are registered with, read from the file that registers them. */
-export function sceneNames(source) {
-  const names = [...source.matchAll(/\['([a-z][a-z-]*)', \w+Scene\]/g)].map(match => match[1])
-  if (!names.length) throw new Error('No scene found in scenes/index.ts')
+/** The names of its scenes, as the build leaves them for the pages that show it. */
+export function sceneNames(dir) {
+  const names = JSON.parse(fs.readFileSync(path.join(dir, 'scenes.json'), 'utf8'))
+  if (!Array.isArray(names) || !names.length || names.some(name => typeof name !== 'string' || !name)) throw new Error('scenes.json is not a list of scenes')
   return names
 }
 
@@ -81,7 +81,7 @@ async function main() {
   if (!fs.existsSync(path.join(dir, 'demo.html'))) throw new Error(`No demo in ${dir}: npm run build:demo --prefix client`)
   const chrome = [process.env.CHROME, '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(file => file && fs.existsSync(file))
   if (!chrome) throw new Error('Chrome not found; set CHROME to its path')
-  const scenes = sceneNames(fs.readFileSync(path.join(root, 'client/src/demo-mode/world/scenes/index.ts'), 'utf8'))
+  const scenes = sceneNames(dir)
   const missing = [], problems = []
   const left = [...scenes.map(name => ({ name, page: `${BASE}demo.html?scene=${name}&lang=en`, wrong: problemOf })), { name: 'the phone', page: PHONE, wrong: phoneProblemOf }]
   const server = serve(dir, missing)

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1624 source/build files. Nearby tests are linked where names
+Includes 1625 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -217,6 +217,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [cards-text.ts](../../client/src/demo-mode/world/scenes/cards-text.ts)
 - [companion-text.ts](../../client/src/demo-mode/world/scenes/companion-text.ts)
 - [companion.ts](../../client/src/demo-mode/world/scenes/companion.ts)
+- [ids.ts](../../client/src/demo-mode/world/scenes/ids.ts)
 - [index.ts](../../client/src/demo-mode/world/scenes/index.ts)
 - [intent-text.ts](../../client/src/demo-mode/world/scenes/intent-text.ts)
 - [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)

@@ -9,10 +9,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
+import { sceneList } from './vite.scene-list'
 import { DEMO_PAGE, serverInThePage } from './vite.server-in-page'
 
 export default defineConfig({
-  plugins: [serverInThePage(DEMO_PAGE), tailwindcss(), react()],
+  plugins: [serverInThePage(DEMO_PAGE), tailwindcss(), react(), sceneList()],
   define: {
     // Empty WS URL — WebSocket is mocked in demo-entry.tsx
     __WS_URL__: JSON.stringify(''),
