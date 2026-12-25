@@ -2109,6 +2109,7 @@
         "../../harness/runtime/delivery-waiting",
         "../../harness/runtime/intent-shown",
         "../../harness/runtime/rail-view",
+        "../../harness/runtime/running-jobs",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",

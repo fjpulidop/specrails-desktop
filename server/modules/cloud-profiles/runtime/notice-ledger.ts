@@ -53,13 +53,13 @@ export const NOTICES_SCHEMA = `
 `
 
 /** A document that is not as it was when it was looked at. `mark`: the last thing that this computer wrote in what it comes from. `before`: that mark, then; null: it was never looked at. */
-export interface Changed { name: string; recordId: string; rev: number; changedAt: number; mark: number; before: number | null; isGone: boolean }
+export interface Changed { name: string; recordId: string; rev: number; changedAt: number; mark: number; before: number | null }
 export interface NoticePhone {
   id: string
   /** The person lets this computer tell it things. */
   sends: boolean
-  /** It left a box that opened, the last time that it was seen. */
-  isOn: boolean
+  /** Since when it lets itself be told: it left a box that opened, and the last time that it was seen there was one. Null: it does not. */
+  onSince: number | null
   /** The highest number of a box that was taken from it. */
   n: number
   /** The last test that it asked for. */
@@ -74,7 +74,7 @@ export interface Waiting { phone: string; profile: string; name: string; fact: s
 
 interface PhoneRow { phone_id: string; sends: number; is_on: number; n: number; tested: string | null; last_n: number | null; last_day: string | null; last_how: string | null; last_at: string | null; last_test: string | null; last_was_test: number }
 const asPhone = (row: PhoneRow): NoticePhone => ({
-  id: row.phone_id, sends: row.sends === 1, isOn: row.is_on === 1, n: row.n, tested: row.tested,
+  id: row.phone_id, sends: row.sends === 1, onSince: row.is_on || null, n: row.n, tested: row.tested,
   last: row.last_how === null ? null : { n: row.last_n!, told: row.last_day!, how: row.last_how as NoticeEnd, at: row.last_at!, test: row.last_test, wasTest: row.last_was_test === 1 },
 })
 interface WaitingRow { phone_id: string; profile_id: string; name: string; fact: string; kind: string; until: number; tries: number; next_at: number }
@@ -83,7 +83,7 @@ const ONE = 'phone_id = ? AND profile_id = ? AND name = ? AND fact = ?'
 
 export type NoticeLedger = ReturnType<typeof createNoticeLedger>
 export function createNoticeLedger(db: DbInstance) {
-  const phone = (id: string): NoticePhone => { const row = db.prepare('SELECT * FROM cloud_notice_phones WHERE phone_id = ?').get(id) as PhoneRow | undefined; return row ? asPhone(row) : { id, sends: true, isOn: false, n: 0, tested: null, last: null } }
+  const phone = (id: string): NoticePhone => { const row = db.prepare('SELECT * FROM cloud_notice_phones WHERE phone_id = ?').get(id) as PhoneRow | undefined; return row ? asPhone(row) : { id, sends: true, onSince: null, n: 0, tested: null, last: null } }
   const change = (id: string, column: 'sends' | 'is_on' | 'n' | 'tested', value: number | string): void => { db.prepare(`INSERT INTO cloud_notice_phones (phone_id, ${column}) VALUES (?, ?) ON CONFLICT (phone_id) DO UPDATE SET ${column} = excluded.${column}`).run(id, value) }
   return {
     /** Everything inside enters whole or not at all. */
@@ -91,34 +91,34 @@ export function createNoticeLedger(db: DbInstance) {
 
     /**
      * The Specs, chains and missions of a profile that the cloud has as this computer knows them, and are not as when they were looked at.
+     * One that was deleted says nothing: if it comes back, what it had already told is still known.
      * `ours`: who this computer is, and was. Nothing of what they say is read. With each round it is asked of all of them, and SQLite only
      * gets to what is after the content of a row by going through it: `owed` and `writes` are read of the ones that changed.
      */
     changed: (profileId: string, ours: readonly string[]): Changed[] => (db.prepare(`
       WITH other AS MATERIALIZED (
-        SELECT d.rowid AS id, l.mark AS was, octet_length(d.content) = 4 AS gone
+        SELECT d.rowid AS id, l.mark AS was
         FROM cloud_documents d LEFT JOIN cloud_notice_looks l ON l.profile_id = d.profile_id AND l.name = d.name
         WHERE d.profile_id = ? AND d.rev > 0 AND (d.name LIKE 'project/%/spec/%' OR d.name LIKE 'project/%/chain/%' OR d.name LIKE 'mission/%')
-          AND CASE WHEN octet_length(d.content) = 4 THEN l.mark IS NOT NULL ELSE l.mark IS NULL OR l.rev <> d.rev OR l.changed_at <> d.changed_at END
+          AND octet_length(d.content) <> 4 AND (l.mark IS NULL OR l.rev <> d.rev OR l.changed_at <> d.changed_at)
       )
-      SELECT d.name, d.record_id, d.rev, d.changed_at, other.was, other.gone, COALESCE((SELECT MAX(value) FROM json_each(d.writes) WHERE key IN (SELECT value FROM json_each(?))), 0) AS mark
+      SELECT d.name, d.record_id, d.rev, d.changed_at, other.was, COALESCE((SELECT MAX(value) FROM json_each(d.writes) WHERE key IN (SELECT value FROM json_each(?))), 0) AS mark
       FROM other CROSS JOIN cloud_documents d ON d.rowid = other.id WHERE d.owed = 0
-      ORDER BY d.name LIKE 'mission/%', d.name`).all(profileId, JSON.stringify(ours)) as Array<{ name: string; record_id: string; rev: number; changed_at: number; mark: number; was: number | null; gone: number }>)
-      .map(row => ({ name: row.name, recordId: row.record_id, rev: row.rev, changedAt: row.changed_at, mark: row.mark, before: row.was, isGone: row.gone === 1 })),
+      ORDER BY d.name LIKE 'mission/%', d.name`).all(profileId, JSON.stringify(ours)) as Array<{ name: string; record_id: string; rev: number; changed_at: number; mark: number; was: number | null }>)
+      .map(row => ({ name: row.name, recordId: row.record_id, rev: row.rev, changedAt: row.changed_at, mark: row.mark, before: row.was })),
     facts: (profileId: string, name: string): Set<string> => new Set((db.prepare('SELECT fact FROM cloud_notice_facts WHERE profile_id = ? AND name = ?').all(profileId, name) as Array<{ fact: string }>).map(({ fact }) => fact)),
     look(profileId: string, { name, mark, rev, changedAt }: Changed): void {
       db.prepare('INSERT INTO cloud_notice_looks (profile_id, name, mark, rev, changed_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (profile_id, name) DO UPDATE SET mark = excluded.mark, rev = excluded.rev, changed_at = excluded.changed_at').run(profileId, name, mark, rev, changedAt)
     },
     note(profileId: string, name: string, fact: string, now: number): void { db.prepare('INSERT OR IGNORE INTO cloud_notice_facts (profile_id, name, fact, at) VALUES (?, ?, ?, ?)').run(profileId, name, fact, now) },
-    /** It was deleted: if it comes back, it is seen for the first time. */
-    forget(profileId: string, name: string): void { db.prepare('DELETE FROM cloud_notice_looks WHERE profile_id = ? AND name = ?').run(profileId, name) },
     /** How the last turn of the agent of a mission ended here. What its sub-agents cost is noted there too, and is no turn. */
     lastTurn: (mission: string): string | undefined => (db.prepare("SELECT status FROM agent_invocations WHERE conversation_id = ? AND surface IN ('agent-chat', 'flow') AND id NOT LIKE 'core-subagent:%' ORDER BY rowid DESC LIMIT 1").get(mission) as { status: string } | undefined)?.status,
 
     phone,
     phones: (): NoticePhone[] => (db.prepare('SELECT * FROM cloud_notice_phones ORDER BY phone_id').all() as PhoneRow[]).map(asPhone),
     setSends: (id: string, sends: boolean): void => change(id, 'sends', Number(sends)),
-    setOn: (id: string, isOn: boolean): void => change(id, 'is_on', Number(isOn)),
+    /** `is_on` keeps since when. */
+    setOn: (id: string, since: number | null): void => change(id, 'is_on', since ?? 0),
     setNumber: (id: string, n: number): void => change(id, 'n', n),
     setTested: (id: string, test: string): void => change(id, 'tested', test),
     /** Only of a phone that is known: after another person signs in, an answer that was on its way says nothing of anybody. */

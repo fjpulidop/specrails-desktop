@@ -34,6 +34,8 @@ function noteEnd(job: RunningJob<unknown>): void {
 /** What the keys of the work on a Spec, or on a chain as a whole, start with. */
 export const specJobs = (projectId: string, id: number): string => `${projectId}:${id}:`
 export const chainJobs = (projectId: string, chainId: string): string => `${projectId}:chain:${chainId}:`
+/** A Spec is going out right now: its verification, its review or its commit is running. */
+export const isDelivering = (projectId: string, id: number): boolean => jobs.has(`${specJobs(projectId, id)}deliver`)
 /** Cuts the work whose key starts with `prefix`: whoever waits for it gets `reason`. */
 export function cancelJobs(prefix: string, reason: Error): void {
   for (const job of jobs.values()) if (job.key.startsWith(prefix)) job.controller.abort(reason)

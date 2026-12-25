@@ -16,7 +16,7 @@ import { isAppAuthored } from '../../missions/runtime/person-messages'
 import { documentName, parseDocumentName, type ComputerView, type Json, type MissionDocument, type NoticeEnd, type PhoneNotices, type SpecDocument } from '../domain/contract'
 import { openNotices, openPass } from '../domain/encryption'
 import { isNoticeAddress, noticeAddress, noticePage, readNoticeBox, type NoticeBox } from '../domain/notice-box'
-import { addressOf, dueFrom, factsIn, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
+import { addressOf, beganAt, dueFrom, factsIn, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
 import { noticeWords, type NoticeAbout, type NoticeKind } from '../domain/notice-texts'
 import { wrongIn } from '../domain/shapes'
 import type { DeviceKeys, SendPush } from '../ports'
@@ -121,6 +121,8 @@ export function createNotices(deps: NoticesDeps) {
   /** The last list that was looked at, and whether what it brought is already here. */
   let seen: readonly Listed[] | null = null, isRead = false
   let isOffered = false, isStopped = false, timer: NodeJS.Timeout | undefined
+  /** Since when each project is open here. The ones that are open the first time that it is looked at were so before Specrails started: null until then. */
+  let openSince: ReadonlyMap<string, number> | null = null
   /** The last thing that could be said: that it cannot be read now is no news. */
   let said: Record<string, PhoneNotices> = {}
 
@@ -133,7 +135,7 @@ export function createNotices(deps: NoticesDeps) {
   function dropPhone(id: string): void {
     boxes.delete(id); rests.delete(id); refused.delete(id)
     asides = asides.filter(({ phone }) => phone !== id)
-    if (ledger.phone(id).isOn) ledger.setOn(id, false)
+    if (ledger.phone(id).onSince) ledger.setOn(id, null)
     ledger.empty(id)
   }
 
@@ -150,7 +152,7 @@ export function createNotices(deps: NoticesDeps) {
     for (const { id, notices } of approved) {
       const key = phoneOf(id)
       // Left out, the server says nothing of them: what there is stands.
-      if (!key || notices === null) { if (boxes.has(id) || ledger.phone(id).isOn) dropPhone(id) } else if (notices) await take(id, key, notices)
+      if (!key || notices === null) { if (boxes.has(id) || ledger.phone(id).onSince) dropPhone(id) } else if (notices) await take(id, key, notices)
     }
     if (seen === listed) isRead = true
   }
@@ -165,7 +167,8 @@ export function createNotices(deps: NoticesDeps) {
         ledger.transaction(() => {
           // What the subscription of before did not take is tried with this one.
           if (opened.n > ledger.phone(id).n) { ledger.tryNow(id, now()); rests.delete(id); refused.delete(id) }
-          ledger.setNumber(id, opened.n); ledger.setOn(id, true)
+          ledger.setNumber(id, opened.n)
+          if (!ledger.phone(id).onSince) ledger.setOn(id, now())
         })
         boxes.set(id, { given: body, key, pass: null, ...opened })
         askedOnPhone(id, opened.box)
@@ -220,7 +223,8 @@ export function createNotices(deps: NoticesDeps) {
   function isQuiet(name: string): boolean { const projectId = store.project(parseDocumentName(name)!.cloudProjectId)?.projectId; return !projectId || deps.isMuted(projectId) }
   /** Everything this computer has written since the last time, in every profile. The first time it is all there is: whoever uses the app meanwhile does not wait for the end. */
   async function look(): Promise<void> {
-    const ours = deps.ours(), phones = ledger.phones().filter(({ id, sends, isOn }) => sends && isOn && phoneOf(id)), told = new Set<string>()
+    const ours = deps.ours(), phones = ledger.phones().filter(({ id, sends, onSince }) => sends && onSince && phoneOf(id)), told = new Set<string>(), before = openSince
+    openSince = new Map(store.projects().flatMap(({ id, projectId }) => projectId ? [[id, before ? before.get(id) ?? now() : 0]] : []))
     // The Specs first: the mission of one that has something to say does not say too that its agent answered.
     for (const { id } of store.profiles()) for (let changed = ledger.changed(id, ours); changed.length; changed = changed.slice(AT_ONCE)) {
       ledger.transaction(() => { for (const one of changed.slice(0, AT_ONCE)) quietly(`looking for something to tell in ${one.name}`, () => lookAt(id, one, ours, phones, told), undefined) })
@@ -231,18 +235,20 @@ export function createNotices(deps: NoticesDeps) {
   }
   function lookAt(profile: string, changed: Changed, ours: readonly string[], phones: readonly NoticePhone[], told: Set<string>): void {
     const { name, recordId, before, mark } = changed, place = parseDocumentName(name)
-    if (changed.isGone) return ledger.forget(profile, name)
     if (!place) return
     const content = contentOf(profile, name), known = ledger.facts(profile, name), found = factsIn(name, content, readingOf(profile, place.cloudProjectId)).filter(({ fact }) => isNew(fact, known))
     const holder = place.kind === 'mission' ? (content as unknown as MissionDocument | null)?.home : store.claim(profile, recordId)?.deviceId
-    // Seen for the first time, or written by another computer: that one tells it, or nobody does.
-    const isMine = before !== null && mark > before && (!holder || ours.includes(holder))
+    // Written by another computer: that one tells it, or nobody does.
+    const isMine = mark > (before ?? 0) && (!holder || ours.includes(holder))
     const tells = isMine && found.length && !isQuiet(name) ? found.find(fact => lastsUntil(fact, now()) > now()) : undefined
+    // Seen for the first time, it is news for the phones that were on when it began, if its project was already open here. What there was before is only noted.
+    const isNews = ({ onSince }: NoticePhone): boolean => before !== null || beganAt(content) >= Math.max(onSince!, openSince!.get(place.cloudProjectId) ?? Infinity)
+    const hearers = tells ? phones.filter(phone => (!tells.to || tells.to === phone.id) && isNews(phone)) : []
     ledger.transaction(() => {
       ledger.look(profile, changed)
       for (const { fact } of found) ledger.note(profile, name, fact, now())
-      if (!tells || (tells.kind === 'answers' && told.has(place.key!))) return
-      for (const { id } of phones) if (!tells.to || tells.to === id) ledger.queue({ phone: id, profile, name, fact: tells.fact, kind: tells.kind, until: lastsUntil(tells, now()), nextAt: dueFrom(tells, now()) })
+      if (!tells || !hearers.length || (tells.kind === 'answers' && told.has(place.key!))) return
+      for (const { id } of hearers) ledger.queue({ phone: id, profile, name, fact: tells.fact, kind: tells.kind, until: lastsUntil(tells, now()), nextAt: dueFrom(tells, now()) })
       const mission = place.kind === 'spec' ? (content as unknown as SpecDocument).mission : undefined
       if (mission) told.add(mission)
     })
@@ -413,8 +419,8 @@ export function createNotices(deps: NoticesDeps) {
     view: (id: string): ComputerView['notices'] => quietly('showing how the notices go', () => {
       isOffered ||= session.offers('notices')
       if (!isOffered || !phoneOf(id)) return undefined
-      const { isOn, sends, last } = ledger.phone(id)
-      return { on: isOn, sends, ...(last && { last: { at: last.at, how: last.how, test: last.wasTest } }) }
+      const { onSince, sends, last } = ledger.phone(id)
+      return { on: onSince !== null, sends, ...(last && { last: { at: last.at, how: last.how, test: last.wasTest } }) }
     }, undefined),
     /** The person lets this computer tell that phone things, or not. What waited is forgotten. */
     send(id: string, on: boolean): void {
@@ -435,7 +441,7 @@ export function createNotices(deps: NoticesDeps) {
     /** The person removed another computer from here: until their phones open the app, it still could write to them. It has the key of the tags too: with one that it could make, it would put another notice in the place of this one. */
     removed(): void {
       quietly('telling that a computer was removed', () => {
-        for (const { id, sends, isOn } of ledger.phones()) if (sends && isOn && phoneOf(id)) asides.push({ phone: id, kind: 'removed', thing: `removed/${randomUUID()}`, left: 3, nextAt: now() })
+        for (const { id, sends, onSince } of ledger.phones()) if (sends && onSince && phoneOf(id)) asides.push({ phone: id, kind: 'removed', thing: `removed/${randomUUID()}`, left: 3, nextAt: now() })
         pump()
       }, undefined)
     },

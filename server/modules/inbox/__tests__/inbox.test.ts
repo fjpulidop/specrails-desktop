@@ -11,6 +11,7 @@ import { changeSpec, specHash } from '../../specs/runtime/spec-records'
 import { writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
+import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -141,6 +142,16 @@ describe('inbox projection: Specs', () => {
     expect(specItems()).toEqual([expect.objectContaining({ id: inboxItemId('p1', 'delivery', String(id)), kind: 'delivery', action: 'open-spec', specId: id, delivery: { waits: 'word' }, version: 'delivery:word:hash-1' })])
     conversations['conv-1'] = { turnLive: true }
     expect(specItems()).toEqual([])
+  })
+
+  it('asks for no word while the delivery is going out, and asks again when it ended without doing so', async () => {
+    const id = spec('conv-1', 'live')
+    readyToDeliver(id)
+    let end!: () => void
+    const goingOut = new Promise<void>(resolve => { end = resolve }), delivery = startOrJoin(`${specJobs('p1', id)}deliver`, () => goingOut)
+    expect(specItems()).toEqual([])
+    end(); await delivery
+    expect(specItems()).toEqual([expect.objectContaining({ kind: 'delivery', specId: id })])
   })
 
   it('a Spec built alone delivers on its own: its delivery asks nobody', () => {

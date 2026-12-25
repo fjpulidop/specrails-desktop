@@ -444,8 +444,9 @@ the cloud never sees it: it only carries what each phone leaves.
   ([what is not defended against](../../../docs/internals/cloud-profiles-security.md#what-it-does-not-defend-against)). So the phones are told when one is removed here, in a notice with a
   `tag` at random: every computer has the key that makes the others (`topicKey`), and could put one of its own in their place.
 - **What.** After each round, in every profile, what this computer wrote is compared with the last time that it was looked at. Of what is new only what is in the list of
-  `notice-rule.ts` is told, once, by the computer that has it. The first look at a document tells nothing. It is all noted before anything leaves: closed in the
-  middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
+  `notice-rule.ts` is told, once, by the computer that has it. What there was already is only noted: looked at for the first time, a document tells something to the phones
+  that were on when it began (`is_on` keeps since when), if its project was open here by then. One that is deleted and comes back tells only what is new. It is all noted before anything
+  leaves: closed in the middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
   or when it failed, is not its answer, and what Specrails writes in the place of the person (`isAppAuthored`) is not a message of theirs. A chain is told when some Spec of it was
   built alone. What is in the trash tells nothing.
 - **How a delivered Spec ended** is in the last line of the log of its rail. With its checks passing, or none, it is ready, also when its limit ran out. That it ended without passing them is

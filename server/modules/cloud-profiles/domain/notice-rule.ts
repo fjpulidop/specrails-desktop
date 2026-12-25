@@ -55,6 +55,8 @@ function endOf({ record, rail }: SpecDocument): Line & { run: string } | null {
 }
 /** The app keeps the moment of a message without saying that it is UTC. */
 export const timeOf = (at: string): number => Date.parse(/Z$/.test(at) ? at : `${at.replace(' ', 'T')}Z`)
+/** When a mission, a chain or a Spec began, by the clock of the computer it began in. */
+export const beganAt = (content: Json): number => { const { createdAt, record } = (content ?? {}) as { createdAt?: string; record?: { createdAt: string } }; return timeOf(createdAt ?? record?.createdAt ?? '') }
 
 function ofSpec(number: number, document: SpecDocument, { here, isChained }: NoticeReading): Fact[] {
   const record = document.record as unknown as SpecRecord | undefined
