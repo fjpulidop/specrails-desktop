@@ -97,6 +97,25 @@ function periodSpend(list: readonly InvocationRow[], from: Date, resets: Date) {
   }
 }
 
+type Usage = Pick<InvocationRow, 'tokens_in' | 'tokens_out' | 'tokens_cache_read' | 'tokens_cache_create'>
+type Engine = { provider: string; model: string }
+
+/** What an agent reads and writes for an amount of work. Codex counts what it reads again inside its input, and not what it keeps. */
+const tokensFor = (work: number, { provider }: Engine): Usage => {
+  const fresh = Math.round(work * 20_000), kept = Math.round(work * 134_000), again = Math.round(work * 1_520_000), out = Math.round(work * 31_000)
+  return provider === 'codex' ? { tokens_in: fresh + kept + again, tokens_out: out, tokens_cache_read: again, tokens_cache_create: 0 } : { tokens_in: fresh, tokens_out: out, tokens_cache_read: again, tokens_cache_create: kept }
+}
+
+/** What it cost comes from its tokens with the app's own rate card: priced on another model, it is compared with itself. */
+const costOf = (usage: Usage, { provider, model }: Engine): number =>
+  estimateCostUsd(provider, model, { tokens_in: usage.tokens_in ?? 0, tokens_out: usage.tokens_out ?? 0, tokens_cache_read: usage.tokens_cache_read ?? 0, tokens_cache_create: usage.tokens_cache_create ?? 0 }) ?? 0
+
+/** The tokens an amount of money pays for with that engine. */
+export const tokensWorth = (usd: number, engine: Engine): Usage => {
+  const unit = costOf(tokensFor(1, engine), engine)
+  return tokensFor(unit > 0 ? usd / unit : 0, engine)
+}
+
 export const spendingWorld = {
   reset(seed: SpendingSeed | undefined, now = Date.now()): void {
     rows = []
@@ -106,16 +125,6 @@ export const spendingWorld = {
     if (!seed) return
     const random = generator(41)
     let count = 0
-    type Usage = Pick<InvocationRow, 'tokens_in' | 'tokens_out' | 'tokens_cache_read' | 'tokens_cache_create'>
-    type Engine = { provider: string; model: string }
-    /** What an agent reads and writes for an amount of work. Codex counts what it reads again inside its input, and not what it keeps. */
-    const tokensFor = (work: number, { provider }: Engine): Usage => {
-      const fresh = Math.round(work * 20_000), kept = Math.round(work * 134_000), again = Math.round(work * 1_520_000), out = Math.round(work * 31_000)
-      return provider === 'codex' ? { tokens_in: fresh + kept + again, tokens_out: out, tokens_cache_read: again, tokens_cache_create: 0 } : { tokens_in: fresh, tokens_out: out, tokens_cache_read: again, tokens_cache_create: kept }
-    }
-    // What it cost comes from its tokens with the app's own rate card: priced on another model, it is compared with itself.
-    const costOf = (usage: Usage, { provider, model }: Engine): number =>
-      estimateCostUsd(provider, model, { tokens_in: usage.tokens_in ?? 0, tokens_out: usage.tokens_out ?? 0, tokens_cache_read: usage.tokens_cache_read ?? 0, tokens_cache_create: usage.tokens_cache_create ?? 0 }) ?? 0
     const pick = (): Engine => random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-6' } : { provider: 'claude', model: 'claude-sonnet-5-6' }
     const add = (project: string, surface: Surface, at: number, usage: Usage, turns: number, ref: Partial<InvocationRow>, engine: Engine): void => {
       const minutes = Math.max(1, Math.round(turns * (0.4 + random() * 0.5)))
@@ -148,12 +157,12 @@ export const spendingWorld = {
     // A build is a few turns of one agent, from its start to its end: together they are what its Spec says it used.
     for (const { id: project, specs } of seed.projects) for (const { id, title, conversationId, from, to, usd = 1.2 + random() * 2.4 } of specs) {
       const engine = pick(), shares = Array.from({ length: 3 + Math.floor(random() * 3) }, () => 0.5 + random()), whole = shares.reduce((total, share) => total + share)
-      const begun = Date.parse(from), step = (Date.parse(to) - begun) / shares.length, unit = costOf(tokensFor(1, engine), engine)
+      const begun = Date.parse(from), step = (Date.parse(to) - begun) / shares.length
       let left = round(usd)
       shares.forEach((share, index) => {
         const cost = index === shares.length - 1 ? left : round(usd * share / whole)
         left = round(left - cost)
-        add(project, 'intent', begun + index * step, tokensFor(cost / unit, engine), Math.max(4, Math.round(step / 60_000 * 1.4)), { total_cost_usd: cost, ticket_id: id, ticket_title: title, conversation_id: conversationId, ledger: 'agent' }, engine)
+        add(project, 'intent', begun + index * step, tokensWorth(cost, engine), Math.max(4, Math.round(step / 60_000 * 1.4)), { total_cost_usd: cost, ticket_id: id, ticket_title: title, conversation_id: conversationId, ledger: 'agent' }, engine)
       })
     }
     rows.sort((a, b) => b.started_at.localeCompare(a.started_at))

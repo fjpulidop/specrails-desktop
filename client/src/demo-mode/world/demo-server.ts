@@ -29,7 +29,7 @@ import { serverCodeRoutes } from './server-code'
 import { settingsRoutes, settingsWorld } from './settings-world'
 import { cardOf } from './spec-seeds'
 import { spendingFile } from './spending-export'
-import { spendingWorld, spentOn, type SpendingSeed } from './spending-world'
+import { spendingWorld, spentOn, tokensWorth, type SpendingSeed } from './spending-world'
 import { terminalRoutes, terminalWorld } from './terminal-world'
 import { ticketList } from './ticket-list'
 import { intentActions, recordView, specWorld, standingView, summarize } from './spec-world'
@@ -63,19 +63,19 @@ function usageOf(conversationId: string) {
   const rows = missionWorld.messages(conversationId), first = rows.findIndex(({ role }) => role === 'user')
   const spoken = first < 0 ? 0 : rows.slice(first).filter(({ role }) => role === 'assistant').length
   const record = specWorld.ofConversation(conversationId), build = record ? buildWorld.facts(record).usage : undefined
-  const steps = spoken * 3 + missionWorld.work(conversationId)
-  const outputTokens = steps * 640, cacheReadTokens = steps * 21_000, inputTokens = steps * 1_050, cacheWriteTokens = steps * 3_000
-  const tokens = { inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens }, processedTokens = inputTokens + cacheWriteTokens + outputTokens
-  const costUsd = Math.round((spoken * 0.09 + (build?.spentUsd ?? 0)) * 100) / 100
-  const usedTokens = 18_000 + steps * 4_600, windowTokens = 200_000
+  const costUsd = Math.round((spoken * 0.09 + missionWorld.work(conversationId) * 0.03 + (build?.spentUsd ?? 0)) * 100) / 100
+  const { tokens_in, tokens_out, tokens_cache_read, tokens_cache_create } = tokensWorth(costUsd, { provider, model })
+  const tokens = { inputTokens: provider === 'codex' ? tokens_in! - tokens_cache_read! : tokens_in!, cacheReadTokens: tokens_cache_read!, cacheWriteTokens: tokens_cache_create!, outputTokens: tokens_out! }
+  const processedTokens = tokens.inputTokens + tokens.cacheWriteTokens + tokens.outputTokens
+  const windowTokens = 200_000, usedTokens = Math.min(windowTokens * 0.7, 18_000 + Math.round(costUsd * 38_000))
   const context = { usedTokens, windowTokens, percent: Math.round(usedTokens / windowTokens * 100), level: 'normal', model }
   return {
     conversationId, flowId: null, measuredAt: new Date().toISOString(),
-    totals: { tokens, processedTokens, allTokens: processedTokens + cacheReadTokens, costUsd, costEstimated: false, unpricedTurns: 0 },
-    mainContext: spoken ? context : null, mainContextAgent: 'main',
-    agents: spoken ? [{ id: 'main', role: 'main', coreSessionId: null, parentId: null, flowId: null, description: null, agentType: null, planStep: null, provider, model, state: missionWorld.busy(conversationId) ? 'running' : 'idle',
+    totals: { tokens, processedTokens, allTokens: processedTokens + tokens.cacheReadTokens, costUsd, costEstimated: false, unpricedTurns: 0 },
+    mainContext: costUsd ? context : null, mainContextAgent: 'main',
+    agents: costUsd ? [{ id: 'main', role: 'main', coreSessionId: null, parentId: null, flowId: null, description: null, agentType: null, planStep: null, provider, model, state: missionWorld.busy(conversationId) ? 'running' : 'idle',
       tokens, processedTokens, itemized: 'full', costUsd, costEstimated: false, context, toolUses: null, durationMs: null, startedAt: null }] : [],
-    counts: { subagents: 0, running: 0, listed: spoken ? 1 : 0 }, coverage: { tokens: 'complete', notes: [] }, billing: [{ provider, billing: 'plan', plan: null }], headline: 'tokens',
+    counts: { subagents: 0, running: 0, listed: costUsd ? 1 : 0 }, coverage: { tokens: 'complete', notes: [] }, billing: [{ provider, billing: 'plan', plan: null }], headline: 'tokens',
   }
 }
 

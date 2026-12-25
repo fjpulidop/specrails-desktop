@@ -6,12 +6,15 @@ import { isAgentRuntimeSettingsResponse, isRuntimeProvidersResponse, isVerificat
 import { specApi } from '../../features/specs/lib/spec-record-api'
 import { requestJson } from '../../lib/api-response'
 import i18n from '../../lib/i18n'
+import { estimateCostUsd } from '../../../../server/modules/accounting/runtime/pricing'
 import { installDemoFetchInterceptor } from '../demo-api'
 import { demoServer } from '../world/demo-server'
 import { missionWorld } from '../world/mission-world'
 import { nothingRuns, notInTheDemo } from '../world/not-in-the-demo'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from '../world/project'
-import { sceneFor } from '../world/scenes'
+import { projectWorld } from '../world/project-world'
+import { sceneFor, sceneIds } from '../world/scenes'
+import { specWorld } from '../world/spec-world'
 import { terminalWorld } from '../world/terminal-world'
 
 const original = window.fetch
@@ -55,6 +58,25 @@ describe('the rest of the app, beside what a scene tells', () => {
     expect(notInTheDemo()).toContain('demo')
     expect(notInTheDemo()).not.toBe('This part does not work in the demo.')
     silent.mockRestore()
+  })
+
+  it('tells how much each mission has used, and it is what its cost pays for', async () => {
+    type Used = { totals: { costUsd: number; processedTokens: number; tokens: Record<'inputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'outputTokens', number> }; agents: { provider: string; model: string }[] }
+    const built = []
+    for (const scene of sceneIds()) {
+      demoServer.open(sceneFor(scene, 'en'), { pace: 0 })
+      for (const { id, conversationId } of specWorld.all()) {
+        const usage = specWorld.persisted(id) && conversationId ? (await specApi.standing(projectWorld.homeOf(id), id)).usage : undefined
+        if (!usage?.spentUsd) continue
+        const { totals: { costUsd, tokens }, agents } = await get<Used>(`/api/agent/conversations/${conversationId}/usage`)
+        // The build of its Spec is in it, whether it was talked over or built alone.
+        expect(costUsd).toBeGreaterThanOrEqual(Math.round(usage.spentUsd * 100) / 100)
+        const [{ provider, model }] = agents as [{ provider: string; model: string }]
+        expect(estimateCostUsd(provider, model, { tokens_in: tokens.inputTokens, tokens_out: tokens.outputTokens, tokens_cache_read: tokens.cacheReadTokens, tokens_cache_create: tokens.cacheWriteTokens })).toBeCloseTo(costUsd, 1)
+        built.push(id)
+      }
+    }
+    expect(built.length).toBeGreaterThan(4)
   })
 
   it('keeps what the person sets in the app until the scene is played again', async () => {
