@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails ha trattenuto la catena: {{reason}}",
   "hold.chain.stopped": "La Spec #{{spec}} della catena si è fermata; quelle dopo attendono.",
   "hold.chain.person": "Hai trattenuto la catena; nessun’altra Spec parte.",
-  "hold.limit": "È stato raggiunto un limite di spesa; le Spec costruite da sole e le catene attendono.",
+  "hold.limit": "In attesa che un limite di spesa venga ripristinato o aumentato.",
   "hold.input": "Il tuo messaggio attende il turno in corso.",
   "offer.spec.open": "Apri la Spec",
   "offer.spec.build_alone": "Costruiscila da sola",

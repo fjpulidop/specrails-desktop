@@ -53,8 +53,9 @@ you only read.
   free for the next Intent. A supervisor keeps it moving and enforces the rules
   (topic \`rail-launch-cards\`).
 - **Switching**: when the person writes in the conversation of a Spec built
-  alone, it becomes live and the supervisor stops pushing; "continue alone"
-  hands it back.
+  alone, it becomes live and the supervisor stops pushing. It goes back to its
+  rail by itself half an hour after the last word there; "continue alone" hands
+  it back at once, and "work with it live" keeps it with them.
 - **What they ask for of it in the mission that defined it** goes into the Spec
   from there, first: \`amend\`, with its \`spec\` and all they wrote in \`words\`.
   The answer says who takes it up. A message to its builder alone leaves the
@@ -86,20 +87,36 @@ changes them, for that Spec):
 | No progress: the same failure again and again | warn at the third, stop at the sixth | the supervisor |
 | Specrails failure | one retry, then a clean stop | the supervisor |
 
-Time waiting for a provider's quota or the network does not count.
+Only the time its agent works counts, not what it waits or the computer sleeps.
+The limit rules what a Spec does by itself: a turn the person asked for goes on
+until it ends, and is counted.
 
 **The supervisor** (code, not a model) queues rails beyond the free places,
 tells the agent "go on" when a turn ends without a delivery or a stop, answers
-"nobody is here: decide and record it" to a question, pauses and resumes on a
-provider limit or no network, renews a full session, resumes after a restart,
-wakes the agent when the pull request's checks fail or the base branch
-conflicts, and closes the rail once the checks pass. It writes one line per
-thing it did.
+"nobody is here: decide and record it" to a question, waits out what passes,
+renews a full session, resumes after a restart, wakes the agent when the pull
+request's checks fail or the base branch conflicts, and closes the rail once
+the checks pass. It writes one line per thing it did.
+
+**What passes stops no Spec**: a usage limit, no network, the provider's service
+down, an engine that does not start, an expired sign-in. The rail gives its
+place up, one Spec tries for all that wait for the same (after a minute, then
+less and less often, at least every half hour), and all go on as soon as it is
+answered. A finished Spec that cannot go out yet is delivered later by Specrails,
+with no turn of its agent.
+
+**What only the person can put right** (signing in to an engine or to Git, an
+engine that has failed for half an hour) is asked once for all of them:
+\`specrails_inbox(list)\`, kind \`engine\`, with what to type in a terminal.
+Then they press **Retry**, there or on any of those Specs, or an answer in any
+mission of theirs does the same. That button is theirs: you tell them.
 
 **Reading them**: \`specrails_specs(record, options:{op:"rails"})\` lists the
-Specs built alone, one row each: standing (queued, working, paused-quota,
-paused-network, delivering, watching-ci, delivered, stopped), the rule that
-stopped it, time worked, spend, its limits and the supervisor's last line.
+Specs built alone, one row each: standing (queued, working, delivering,
+watching-ci, delivered, stopped, or paused-quota, paused-network,
+paused-provider, paused-signin, paused-engine, paused-limit), \`hold\` while it is
+at rest (for what, since when, when it tries again), the rule that stopped it,
+time worked, spend, its limits and the supervisor's last line.
 A stopped one: topic \`failure-diagnosis-and-recovery\`.
 `
 
@@ -121,6 +138,7 @@ built one after another, alone, on ONE branch that ends in ONE pull request
   checks pass (or it has none). It does not wait for a merge.
 - **A stop** holds the ones behind it; none is ever skipped. When the person
   takes the stopped one up and it is delivered, the chain goes on by itself.
+  While its Spec waits for something that passes, so does the chain.
 - **Rules**: each Spec has its own; launching the chain can set the same ones
   on every Spec not started. There is no separate chain limit.
 - **Who builds**: each Spec gets a fresh agent that receives only that Spec,
@@ -178,8 +196,10 @@ and a delivery. What each action takes goes inside \`input\`.
   with them visible; live the person decides.
 - **stop** \`{reason}\` (alone) when you need something only a person has.
 
-Every answer is done, rejected (something you can fix, named exactly) or a
-failure of Specrails: retry once, then say so and stop. Never work around it.
+Every answer is done, rejected (something you can fix, named exactly), not now
+(what a delivery needs is missing for the moment, such as the network or a
+sign-in to Git: do what it says, nothing is lost) or a failure of Specrails:
+retry once, then say so and stop. Never work around it.
 `
 
 export const TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY = `# When a Spec stops or something fails
@@ -187,6 +207,10 @@ export const TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY = `# When a Spec stops or some
 Diagnose before you propose anything; separate what you observed from what you
 suppose.
 
+- **A Spec on a rail that waits** (\`paused-…\`) has not failed: its \`hold\` says
+  for what and when it tries again, and it goes on by itself. Only for
+  \`paused-signin\`, or an engine that keeps failing, does the person have to do
+  something: \`specrails_inbox(list)\` says what.
 - **A Spec stopped on a rail**: \`specrails_specs(record, ref)\` gives the rule
   that stopped it and why; \`specrails_specs(record, ref, options:{op:"state"})\`
   its checkout, the last verification and what stands before a delivery. The
@@ -212,5 +236,5 @@ suppose.
   mission's state say so; it resumes on its own.
 
 What waits for the person (a stopped Spec, an amendment, a delivery waiting for
-their word, a held chain) is in \`specrails_inbox(list)\`.
+their word, a held chain, a sign-in) is in \`specrails_inbox(list)\`.
 `

@@ -58,6 +58,10 @@ describe('a chain at night', () => {
     await app.goesBy({ minutes: 5 })
     app.network = 'down'
     await app.goesBy({ minutes: 20 })
-    expect(chainViews(app.projects.get('shop')!.env)[0]!.members.find(({ id }) => id === first)?.standing).toBe(app.standing(first!))
+    const { standing, wait } = app.row(first!), members = chainViews(app.projects.get('shop')!.env)[0]!.members
+    expect(members.find(({ id }) => id === first)).toMatchObject({ standing, wait })
+    expect([standing, wait]).toEqual(['paused-network', { since: expect.any(String), next: expect.any(String), said: expect.any(String) }])
+    // The one behind it waits for its turn, and for nothing else.
+    expect(members.filter(({ wait }) => wait)).toHaveLength(1)
   })
 })

@@ -11,7 +11,9 @@ import type { JournalDraft } from '../../../modules/events-journal'
  *   Stopped, delivered, closed and discarded are settled: nothing more happens
  *   without the person. An Intent that was read waits for them too: for an
  *   answer (`question`, held by `asks`), for their yes (`approval`, by `ready`),
- *   or because it could not be read (`failed`).
+ *   or because it could not be read (`failed`). And so does one of the rails that
+ *   wait for an engine, or for git, for all of them (`blocked`, held by `signin`
+ *   or `engine`): what it tries again meanwhile writes nothing new.
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */

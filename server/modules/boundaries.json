@@ -1707,6 +1707,7 @@
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
         "./build-service",
+        "./harness-hosts",
         "./intent-shown",
         "./kept-agreements",
         "./plan-auto-check-runs",

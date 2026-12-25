@@ -15,6 +15,9 @@ export function asRecord(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}
 }
 
+/** A list of plain objects, or `[]` for anything else. */
+export const rowsOf = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecord) : []
+
 /** Text cut to `max` characters with an ellipsis. Non-strings give null. */
 export function clip(text: string, max: number): string
 export function clip(text: string | null | undefined, max: number): string | null

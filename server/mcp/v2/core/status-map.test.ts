@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANONICAL_STATUSES, appState, statusFromChain, statusFromSpec, statusFromSpecState, statusFromWord } from './status-map'
+import { CANONICAL_STATUSES, appState, statusFromChain, statusFromRail, statusFromSpec, statusFromSpecState, statusFromWord } from './status-map'
 import { t } from './lang'
 
 describe('status vocabulary', () => {
@@ -18,14 +18,18 @@ describe('status vocabulary', () => {
     expect(statusFromSpecState('saved')).toBe('queued')
     expect(statusFromSpecState('building')).toBe('running')
     expect(statusFromSpecState('building', 'queued')).toBe('queued')
-    expect(statusFromSpecState('building', 'paused-quota')).toBe('blocked')
-    expect(statusFromSpecState('building', 'paused-network')).toBe('blocked')
-    expect(statusFromSpecState('building', 'paused-limit')).toBe('blocked')
+    // At rest it goes on by itself once what it waits for is back; nobody but the person signs in.
+    for (const reason of ['quota', 'network', 'provider', 'engine', 'limit']) expect(statusFromSpecState('building', `paused-${reason}`), reason).toBe('blocked')
+    expect(statusFromSpecState('building', 'paused-signin')).toBe('needs_you')
     expect(statusFromSpecState('stopped')).toBe('needs_you')
     expect(statusFromSpecState('delivered')).toBe('delivered')
     expect(statusFromSpecState('delivered', 'watching-ci')).toBe('waiting')
     expect(statusFromSpecState('closed')).toBe('integrated')
     expect(statusFromSpecState('discarded')).toBe('discarded')
+  })
+
+  it('maps a rail by its standing alone, as the Spec that is on it', () => {
+    expect(['stopped', 'working', 'delivering', 'queued', 'paused-quota', 'paused-signin', 'watching-ci', 'delivered'].map(statusFromRail)).toEqual(['needs_you', 'running', 'running', 'queued', 'blocked', 'needs_you', 'waiting', 'delivered'])
   })
 
   it('maps chains and cards', () => {

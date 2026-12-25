@@ -1,22 +1,17 @@
 /**
- * The agent session host the harness runs its own agents through (the reviewer).
- * The instance is created at server start; this is the reference path to it, so
- * the harness never imports the server's entry point. Null in tests and until the
- * server has started.
+ * What the harness reads of the app it runs in, which sets it as it starts: the harness never imports the server's entry
+ * point. In tests, and until then, there is none of it.
  */
+import type { Gap } from '../../power/awake'
 import type { AgentSessionHost } from './agent-run'
+import type { ConversationFactsReader } from './rail-view'
 
+/** The agent session host the harness runs its own agents through (the reviewer). */
 let host: AgentSessionHost | null = null
 export function setHarnessSessionHost(value: AgentSessionHost | null): void { host = value }
 export function getHarnessSessionHost(): AgentSessionHost | null { return host }
 
-/**
- * What a conversation has worked and spent, as the rail supervisor reads it. Routes
- * that show a Spec's usage read it from here. Null in tests and until the server
- * has started: the usage is then simply not shown.
- */
-import type { ConversationFactsReader } from './rail-view'
-import type { Gap } from '../../power/awake'
+/** What a conversation has worked and spent, as the rail supervisor reads it. Without it, whoever shows a Spec does not say what it used. */
 let conversationFacts: ConversationFactsReader | null = null
 export function setHarnessConversationFacts(value: ConversationFactsReader | null): void { conversationFacts = value }
 export function getHarnessConversationFacts(): ConversationFactsReader | null { return conversationFacts }
@@ -28,7 +23,7 @@ export const getHarnessGaps = (): readonly Gap[] => gaps()
 
 /**
  * The missions where Intents are defined, as reading one needs them: whether their agent is at work, and telling it
- * something in a turn of its own. Null in tests and until the server has started: nobody is told anything then.
+ * something in a turn of its own. Without it nobody is told anything.
  */
 export interface DefiningHost {
   busy: (conversationId: string) => boolean

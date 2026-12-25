@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails held the chain: {{reason}}",
   "hold.chain.stopped": "Spec #{{spec}} of the chain stopped; the ones behind it wait.",
   "hold.chain.person": "You held the chain; no further Spec starts.",
-  "hold.limit": "A spend limit is reached; Specs built alone and chains wait.",
+  "hold.limit": "Waiting for a spending limit to reset or be raised.",
   "hold.input": "Your message waits for the running turn.",
   "offer.spec.open": "Open the Spec",
   "offer.spec.build_alone": "Build it alone",

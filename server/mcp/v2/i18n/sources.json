@@ -46,6 +46,7 @@
     "hold.provider": "specPanel:log.waiting-provider",
     "hold.signin": "specPanel:log.waiting-signin",
     "hold.engine": "specPanel:log.waiting-engine",
+    "hold.limit": "specPanel:log.waiting-limit",
     "offer.retry": "inbox:actions.retry"
   },
   "specs": {

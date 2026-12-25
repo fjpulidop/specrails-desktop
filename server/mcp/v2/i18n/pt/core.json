@@ -101,7 +101,7 @@
   "hold.chain.held": "O Specrails reteve a cadeia: {{reason}}",
   "hold.chain.stopped": "A Spec #{{spec}} da cadeia parou; as seguintes aguardam.",
   "hold.chain.person": "Você reteve a cadeia; nenhuma outra Spec começa.",
-  "hold.limit": "Um limite de gasto foi atingido; Specs construídas sozinhas e cadeias aguardam.",
+  "hold.limit": "A aguardar que um limite de gastos seja reposto ou aumentado.",
   "hold.input": "Sua mensagem aguarda o turno em andamento.",
   "offer.spec.open": "Abrir a Spec",
   "offer.spec.build_alone": "Construí-la sozinha",

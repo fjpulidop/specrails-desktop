@@ -13,9 +13,10 @@ import { SpecNotFoundError, changeSpec, loadSpec, saveChain, specHash, type Spec
 import { shownIntent } from './intent-shown'
 import { keptAgreement } from './kept-agreements'
 import type { BuildEnv } from './build-service'
+import { getHarnessConversationFacts } from './harness-hosts'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
-import { criteriaProven, onRail, railStanding, railStandingThere, type RailStanding } from './rail-view'
+import { criteriaProven, onRail, railStanding, railStandingThere, railWait, specUsage, type RailStanding, type SpecWait } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -59,6 +60,8 @@ interface ChainMemberView {
    * request's checks are still watched is not done, and the chain does not go on until it is.
    */
   standing?: RailStanding
+  /** While its rail waits for something that passes. */
+  wait?: SpecWait
   /** How its last Auto Check went, until it is built: the readings it made and how many things it settled of each kind. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason']; settled: Partial<Record<AutoCheckChange['kind'], number>> }
 }
@@ -118,13 +121,14 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
     ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), kept: keptAgreement(env, { chain: chain.id }),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
+      const wait = told?.there === undefined && (rail?.deliver || rail?.waiting) ? railWait(rail, specUsage(record, getHarnessConversationFacts())) : undefined
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: criteriaProven(env, record, told),
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
         // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
-        ...(onRail(record) ? { standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, undefined, false) } : {}), ...memberAutoCheck(env, record),
+        ...(onRail(record) ? { standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, undefined, false) } : {}), ...(wait ? { wait } : {}), ...memberAutoCheck(env, record),
       }
     }),
   }
