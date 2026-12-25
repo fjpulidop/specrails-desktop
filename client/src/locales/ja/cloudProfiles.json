@@ -641,7 +641,7 @@
     "delivery": "納品",
     "stop": "停止した理由",
     "mode": "実装のしかた",
-    "autoCheck": "Auto Check",
+    "autoCheck": "自動チェック",
     "heldReason": "待っている理由",
     "retiredBy": "有効か取り下げ済みか",
     "shown": "確かめ方",
