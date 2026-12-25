@@ -11,7 +11,7 @@
  */
 import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specRules, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
-import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
+import { asStandardCheck, standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
 import type { ProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import type { CoreVerification } from './core-verification'
@@ -77,7 +77,7 @@ export const verifiedCommands = (env: BuildEnv, record: SpecRecord, own: readonl
 function request(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecWorkspace, only?: string[], own: readonly string[] = []): VerificationRequest {
   const stored = readStoredVerification(env.projectHome, id)
   const { checks, setup } = env.projectChecks()
-  return { workspace: coreWorkspace(env, id, workspace), checks, ...(setup.length ? { setup } : {}), proofs: proofCommands(record).filter(command => own.includes(command.key!) || env.commands.isAccepted(command)), ...(only?.length ? { only } : {}),
+  return { workspace: coreWorkspace(env, id, workspace), checks: checks.map(asStandardCheck), ...(setup.length ? { setup } : {}), proofs: proofCommands(record).filter(command => own.includes(command.key!) || env.commands.isAccepted(command)).map(asStandardCheck), ...(only?.length ? { only } : {}),
     ...(stored.baseline !== undefined ? { baseline: stored.baseline } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}), flakeHistory: readFlakeHistory(env.projectHome) }
 }
 
@@ -226,7 +226,7 @@ export async function measureBaseline(env: BuildEnv, id: number, options: RunOpt
   const { checks, setup } = env.projectChecks()
   const stored = readStoredVerification(env.projectHome, id)
   const target = coreWorkspace(env, id, workspace)
-  const outcome = await env.verification.baseline({ workspace: target, checks, ...(setup.length ? { setup } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}) }, options)
+  const outcome = await env.verification.baseline({ workspace: target, checks: checks.map(asStandardCheck), ...(setup.length ? { setup } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}) }, options)
   // A baseline describes the unchanged code. If the content moved while it was measured
   // (the agent already started to write), it describes nothing and is not kept: failures
   // are then taken for the change's, which is the safe reading.

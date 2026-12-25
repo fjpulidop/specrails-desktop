@@ -338,10 +338,10 @@ describe('delivering a Spec', () => {
   it('runs the last way it was given, and asks for it again once the criterion reads otherwise', async () => {
     const id = building('alone', false), d = deps(), given = (args: string[]) => ({ proofs: [{ criterionId: 'C1', kind: 'test' as const, command: { ...command, args } }, { criterionId: 'C2', kind: 'note' as const, note: 'Open the list.' }] })
     failing = true
-    await deliver(PERSON, env, id, d, given(['test']))
+    await deliver(PERSON, env, id, d, given(['run', 'unit']))
     await deliver(PERSON, env, id, d, given(['run', 'e2e']))
     await deliver(PERSON, env, id, d)
-    expect(vi.mocked(env.verification.verify).mock.calls.map(([request]) => request.proofs![0]!.args)).toEqual([['test'], ['run', 'e2e'], ['run', 'e2e']])
+    expect(vi.mocked(env.verification.verify).mock.calls.map(([request]) => request.proofs![0]!.args)).toEqual([['run', 'unit'], ['run', 'e2e'], ['run', 'e2e']])
     failing = false
     changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
     expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'] })

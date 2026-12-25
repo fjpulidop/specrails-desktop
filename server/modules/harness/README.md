@@ -266,7 +266,11 @@ in turns of the agent. What keeps it so:
 - **A call waits for its work** up to four minutes ([running-jobs.ts](runtime/running-jobs.ts)), less for a
   Codex whose own settings cut before ([codex-tool-limit.ts](../../mcp/connect/codex-tool-limit.ts)). A command
   in the agent's shell may hold its turn for a minute; past it, it goes to the background
-  ([agent policy](../agent-policy/README.md)).
+  ([agent policy](../agent-policy/README.md)). One of a verification that says nothing is stopped as hung after ten
+  times what the longest one known took, a minute and a half at least (`silenceLimit` in
+  [verification.ts](domain/verification.ts)).
+- **The same tests run once.** A proof that is the whole test script of a repository is written to Core as its
+  standard check is (`asStandardCheck`), so the two are one run, whichever way each was written.
 
 Measure before changing any of this: the same Spec built by the product and by an agent with nothing
 but its text, step by step, and what the hidden checks say of both. A step that is saved and lets
