@@ -96,9 +96,7 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
           ...(usageSeen ? { usage: {
             input_tokens: usage.inputTokens,
             cached_input_tokens: usage.cachedInputTokens,
-            // The existing adapter adds reasoning_output_tokens to output.
-            // App-server outputTokens already includes them: avoid double billing.
-            output_tokens: Math.max(0, usage.outputTokens - usage.reasoningOutputTokens),
+            output_tokens: usage.outputTokens,
             reasoning_output_tokens: usage.reasoningOutputTokens,
           } } : {}),
           status,

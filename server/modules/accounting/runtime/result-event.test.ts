@@ -174,7 +174,7 @@ describe('finaliseInvocationResult (new adapter-aware API)', () => {
     expect(result.total_cost_usd).toBeUndefined()
   })
 
-  it('passes the events through the adapter extractor (claude reasoning fold check N/A)', () => {
+  it('codex: bills reasoning tokens once, inside output_tokens', () => {
     const adapter = getAdapter('codex')
     const events: AdapterEvent[] = [
       { kind: 'session-started', sessionId: 'T' },
@@ -185,15 +185,16 @@ describe('finaliseInvocationResult (new adapter-aware API)', () => {
           usage: {
             input_tokens: 100,
             output_tokens: 10,
-            reasoning_output_tokens: 5, // codex folds reasoning into tokens_out
+            reasoning_output_tokens: 5, // 5 of those 10
             cached_input_tokens: 20,
           },
         },
       },
     ]
     const { result } = finaliseInvocationResult(adapter, events, { fallbackModel: 'gpt-5.4-mini' })
-    // adapter.extractResult folds reasoning into tokens_out
-    expect(result.tokens_out).toBe(15)
+    expect(result.tokens_out).toBe(10)
+    // 80 fresh at 0.25, 20 cached at 0.025 and 10 out at 2.00 per 1M
+    expect(result.total_cost_usd).toBeCloseTo((80 * 0.25 + 20 * 0.025 + 10 * 2) / 1e6, 12)
   })
 
   it('honours the estimator hook for testing', () => {

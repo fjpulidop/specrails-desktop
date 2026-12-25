@@ -24,7 +24,7 @@ interface PriceEntry {
   /** USD per 1 000 000 input tokens. */
   inputPer1M: number
   /** USD per 1 000 000 output tokens. Reasoning tokens are billed at this rate
-   *  per OpenAI's pricing model and are folded into `tokens_out` upstream. */
+   *  per OpenAI's pricing model, which counts them inside `output_tokens`. */
   outputPer1M: number
   /** USD per 1 000 000 cache-read tokens. */
   cacheReadPer1M: number
