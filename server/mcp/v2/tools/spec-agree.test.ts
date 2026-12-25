@@ -12,7 +12,8 @@ import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 const CARD = '/projects/p1/tickets/7', PLAN = '/projects/p1/spec-chains/K1'
 const foreseen = (over: Record<string, unknown> = {}) => ({
-  version: 'v1', specs: [{ id: 7, title: 'Export the customers', outcome: 'A file with every customer is downloaded.', criteria: [{ id: 'C1', text: 'There is an Export button.', shown: 'On the page of customers' }, { id: 'C2', text: 'Commas separate the columns.', recommended: true }] }],
+  version: 'v1', specs: [{ id: 7, title: 'Export the customers', outcome: 'A file with every customer is downloaded.', criteria: [{ id: 'C1', text: 'There is an Export button.', shown: 'On the page of customers' }, { id: 'C2', text: 'Commas separate the columns.', recommended: true }],
+    decisions: [{ id: 'D1', text: 'It takes every customer.' }, { id: 'D2', text: 'It is a spreadsheet.', turned: true }] }],
   took: [{ spec: 7, question: 'What separates the columns?', answer: 'Commas' }], careful: ['A comma inside a name'], setAside: ['For whom is the button?'], ...over,
 })
 const spec = (state: string, over: Record<string, unknown> = {}) => ({ record: { id: 7, state }, persisted: true, summary: { id: 7, state, criteria: { total: 2 }, ...(state === 'intent' ? { missing: [], intent: { stage: 'ready', version: 'v1' } } : {}) }, rules: {}, changed: [], kept: null, ...over })
@@ -47,6 +48,7 @@ describe('the yes of the person to an Intent', () => {
     expect(preview.effect.split('\n')).toEqual([
       expect.stringContaining('spec:shop-api/7'), '“Export the customers”: A file with every customer is downloaded.',
       '- There is an Export button. (On the page of customers)', '- Commas separate the columns. [from the recommended answer]',
+      '- It takes every customer. [decided by the agent]', '- It is a spreadsheet.',
       expect.stringContaining('What separates the columns? → Commas'), 'Careful: A comma inside a name', expect.stringContaining('For whom is the button?'), 'You can take it back while nothing has been built.',
     ])
     expect(writes()).toEqual([{ path: `${CARD}/record/agree`, body: { then: 'alone', seen: 'v1' } }])

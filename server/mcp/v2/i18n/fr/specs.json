@@ -118,6 +118,7 @@
   "confirm.agree.alone": "Vous acceptez {{target}} tel qu’il est ici : il est enregistré, et un agent le construit seul, selon ses règles (travail IA).",
   "confirm.agree.save": "Vous acceptez {{target}} tel qu’il est ici, et il est enregistré. Rien n’est encore construit.",
   "agree.from_recommended": "d’après la réponse recommandée",
+  "agree.decided": "décidé par l’agent",
   "agree.took": "Les réponses recommandées que vous avez laissées telles quelles en font partie : {{answers}}.",
   "agree.careful": "Attention : {{text}}",
   "agree.set_aside": "Ce que le lecteur signale encore est laissé de côté : {{marks}}.",

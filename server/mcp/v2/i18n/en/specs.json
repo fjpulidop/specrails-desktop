@@ -118,6 +118,7 @@
   "confirm.agree.alone": "You agree to {{target}} as it stands here: it is saved, and an agent builds it by itself within its rules (AI work).",
   "confirm.agree.save": "You agree to {{target}} as it stands here, and it is saved. Nothing is built yet.",
   "agree.from_recommended": "from the recommended answer",
+  "agree.decided": "decided by the agent",
   "agree.took": "The recommended answers you left as they were go with it: {{answers}}.",
   "agree.careful": "Careful: {{text}}",
   "agree.set_aside": "What the reader still marks is set aside: {{marks}}.",

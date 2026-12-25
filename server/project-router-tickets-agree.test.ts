@@ -227,6 +227,12 @@ describe('what a yes would take with it, before they give it', () => {
 
   it('is all that they are asked with, and nothing changes', async () => {
     const id = await intent({ criteria: [{ text: 'There is an Export button above the list.', shown: 'On the page of customers' }, EXPORT.criteria[1]], openQuestions: [QUESTION] })
+    changeSpec(AGENT, envNow(), id, (record, at) => defineIntent(record, { decisions: [
+      { text: 'It takes every customer.', reason: 'Nothing says otherwise.' }, { text: 'It is a CSV file.', reason: 'Every spreadsheet opens it.', otherwise: { text: 'It is a spreadsheet.' } },
+    ] }, 'agent', at))
+    // The second one turned over by them, and read since.
+    await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ decision: 'D2', turn: true }).expect(200)
+    await request(app).post(`${api}/tickets/${id}/record/check`).send({}).expect(200)
     rewrite(id, record => ({ ...record, marks: [marked('For whom?')] })); const before = recordOf(id)
     const { body } = await foresee(`/tickets/${id}/record`, { then: 'live' })
     expect(body).toEqual({
@@ -234,7 +240,7 @@ describe('what a yes would take with it, before they give it', () => {
       specs: [{ id, title: EXPORT.title, outcome: EXPORT.outcome, criteria: [
         { id: 'C1', text: 'There is an Export button above the list.', shown: 'On the page of customers' }, { id: 'C2', text: 'The file has one line per customer.' },
         { id: 'C3', text: 'The columns are separated by commas.', recommended: true },
-      ] }],
+      ], decisions: [{ id: 'D1', text: 'It takes every customer.' }, { id: 'D2', text: 'It is a spreadsheet.', turned: true }] }],
       took: [{ spec: id, question: 'What separates the columns?', answer: 'Commas' }], careful: ['A comma inside a name'], setAside: ['For whom?'],
     })
     expect(recordOf(id)).toEqual(before)

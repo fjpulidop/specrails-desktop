@@ -118,6 +118,7 @@
   "confirm.agree.alone": "Aceptas {{target}} tal como está aquí: se guarda y un agente lo construye por su cuenta, dentro de sus reglas (trabajo de IA).",
   "confirm.agree.save": "Aceptas {{target}} tal como está aquí, y se guarda. Aún no se construye nada.",
   "agree.from_recommended": "por la respuesta recomendada",
+  "agree.decided": "lo ha decidido el agente",
   "agree.took": "Van con él las respuestas recomendadas que has dejado como estaban: {{answers}}.",
   "agree.careful": "Ojo: {{text}}",
   "agree.set_aside": "Se deja a un lado lo que el lector todavía marca: {{marks}}.",

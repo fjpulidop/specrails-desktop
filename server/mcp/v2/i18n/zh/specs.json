@@ -118,6 +118,7 @@
   "confirm.agree.alone": "你按这里的现状接受 {{target}}：它会被保存，并由代理按其规则独自构建（AI 工作）。",
   "confirm.agree.save": "你按这里的现状接受 {{target}}，它会被保存。暂不构建。",
   "agree.from_recommended": "来自推荐的回答",
+  "agree.decided": "由代理决定",
   "agree.took": "你未改动的推荐回答会一并采用：{{answers}}。",
   "agree.careful": "注意：{{text}}",
   "agree.set_aside": "读者仍有标记的内容会搁置：{{marks}}。",
