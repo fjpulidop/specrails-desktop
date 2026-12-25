@@ -75,6 +75,7 @@
   "error.order_answer": "options.card et options.answer disent laquelle la personne choisit : la position de l’option, ou dismiss.",
   "error.not_compared": "Comparez d’abord les lettres des deux, dans Paramètres > Profils.",
   "error.not_yet": "Le cloud ne transmet pas encore de demandes entre ordinateurs.",
+  "error.earlier_version": "Cet ordinateur n’a pas dit s’il accepte des demandes : rien ne lui a donc été demandé. Il a peut-être une version plus ancienne de Specrails ; mettez-la à jour là-bas.",
   "error.notices_off": "Ce téléphone n’accepte pas de notifications de cet ordinateur pour l’instant, ou elles sont désactivées ici, dans Paramètres > Profils. Sur le téléphone, elles s’activent dans Companion : Paramètres > Cloud > Notifications.",
   "error.no_phone": "Il n’y a aucun téléphone dans le compte. Un téléphone y entre en se connectant à Companion avec le même compte, et la personne le laisse entrer sur cet ordinateur.",
   "error.no_notices": "Ce cloud ne transmet pas encore de notifications aux téléphones, ou cet ordinateur ne l’a pas joint depuis son démarrage.",

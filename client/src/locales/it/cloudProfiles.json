@@ -687,6 +687,7 @@
     "only_key_there": "È l’unico che può aprire uno dei tuoi profili, quindi non è stato rimosso. Apri Specrails lì perché dia le sue chiavi a questo computer, oppure elimina quel profilo, e riprova.",
     "not_compared": "Prima confronta le lettere di entrambi, in Impostazioni > Profili.",
     "not_yet": "Il cloud non trasmette ancora richieste tra computer.",
+    "earlier_version": "Quel computer non ha detto se accetta richieste, quindi non gli è stato chiesto nulla. Potrebbe avere una versione precedente di Specrails: aggiornala lì.",
     "notices_off": "Quel telefono ora non accetta notifiche da questo computer, oppure sono disattivate qui, in Impostazioni > Profili. Sul telefono si attivano in Companion: Impostazioni > Cloud > Notifiche.",
     "nothing_asked": "È cambiata da quando l’hai guardata. Guardala di nuovo e chiedila un’altra volta se la vuoi ancora.",
     "too_many_orders": "Ci sono già troppe cose in attesa di quel computer. Annullane una o aspetta che torni."

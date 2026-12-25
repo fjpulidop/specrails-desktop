@@ -638,6 +638,7 @@
     "cloudNotReady": "A nuvem ainda não está em dia neste computador. Tente daqui a um momento.",
     "cloudSlowDown": "Pediram-se demasiadas coisas ao Specrails Cloud em pouco tempo. Tente de novo daqui a pouco.",
     "builtElsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
+    "deliveredElsewhere": "Foi entregue a partir de {{computer}}. Integre-a ou altere-a lá, ou abra-a para continuar aqui.",
     "renumbered": "É agora a Spec #{{number}}: outro computador já tinha usado esse número.",
     "earlierWorkElsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
     "foreignPullRequest": "O seu pull request não é de nenhum repositório deste projeto, por isso não foi tocado.",

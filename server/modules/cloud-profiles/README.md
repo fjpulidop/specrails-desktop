@@ -403,6 +403,7 @@ another one, or a phone, until its person says so on it.**
   leaves, or comes back with another key, is not accepted any more: removing it takes that away before anything else, whatever becomes of the
   rest, and what it was asked for and did not answer is `unknown`. What was sent before the yes is not done,
   and one that waits its turn is looked at again when it comes: taking the yes back, or the computer out, stops it too.
+  A computer that says nothing of itself has a Specrails from before orders and would never answer: it is asked for nothing (`earlier_version`).
 - **An order never says how**: a word of a closed list, what it is about, and a hash of what the person had in front (`seen…`).
   The computer that gets it knows which of its own routes that is, and goes through it as if it were the window, with one difference: the
   caller is an order (`callerOf`), so whatever is only for the person in front of the screen is refused.
