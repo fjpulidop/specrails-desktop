@@ -26,6 +26,8 @@ export default defineConfig({
         // Use demo.html which points to demo-entry.tsx instead of main.tsx
         main: resolve(__dirname, 'demo.html'),
       },
+      // The documentation is read one language at a time, when somebody opens it: a file for each one.
+      output: { codeSplitting: { groups: [{ test: /\/docs\/guide\//, name: (id: string) => `guide-${id.split('/docs/guide/')[1]!.split('/')[0]}` }] } },
     },
   },
 })

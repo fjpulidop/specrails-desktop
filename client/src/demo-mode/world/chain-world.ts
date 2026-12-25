@@ -15,10 +15,11 @@ import { projectWorld } from './project-world'
 import { demoHash, specWorld, summarize } from './spec-world'
 
 const chains = new Map<string, SpecChain>()
+/** The number of the last chain: that of one that is gone is not used again. */
+let count = 0
 /** Auto Check of whole plans, as the server runs it (`plan-auto-check-service.ts`). */
 interface PlanWalk { state: 'running' | 'done' | 'stopped'; startedAt: string; total: number; done: number; current?: number; left: number[] }
 const walks = new Map<string, PlanWalk>()
-let pullRequest = 'https://github.com/example/my-saas-app/pull/140'
 let pace = 1
 let watching: (() => void) | undefined
 let looking = false
@@ -34,6 +35,9 @@ const membersOf = (chain: SpecChain): ChainMember[] => recordsOf(chain).map(memb
 const find = (id: number): ChainMember | undefined => { const record = specWorld.get(id); return record && member(record) }
 const taken = (id: number): string | undefined => chainOfSpec([...chains.values()], id)?.id
 const branchOf = (chain: SpecChain): string => `feat/${chain.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `chain-${chain.id}`}`
+
+/** Every Spec of a chain goes out in one pull request: its own, in the repository of the first. */
+const pullRequestOf = (chain: SpecChain): string => `https://github.com/example/${projectWorld.repositoriesOf(recordsOf(chain)[0]!)[0]!.name}/pull/${139 + Number(chain.id.slice(1))}`
 
 const intentsOf = (chain: SpecChain): number[] => recordsOf(chain).filter(record => record.state === 'intent').map(record => record.id)
 function autoCheckOf(record: SpecRecord) {
@@ -90,19 +94,19 @@ function look(): void {
 }
 
 export const chainWorld = {
-  reset(seed: readonly SpecChain[], options: { pace?: number; pullRequest?: string } = {}): void {
+  reset(seed: readonly SpecChain[], options: { pace?: number } = {}): void {
     watching?.()
     chains.clear()
     walks.clear()
     for (const chain of seed) chains.set(chain.id, chain)
+    count = seed.length
     pace = options.pace ?? 1
-    if (options.pullRequest) pullRequest = options.pullRequest
     watching = specWorld.onChange(record => { if (taken(record.id)) look() })
   },
   /** The branch and pull request a Spec shares with its chain. */
   shared(id: number): { chain: string; branch: string; prUrl: string } | undefined {
     const chain = chainOfSpec([...chains.values()], id)
-    return chain && { chain: chain.id, branch: branchOf(chain), prUrl: pullRequest }
+    return chain && { chain: chain.id, branch: branchOf(chain), prUrl: pullRequestOf(chain) }
   },
   views: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).map(view).sort(chainListOrder),
   view: (id: string) => view(load(id)),
@@ -110,7 +114,7 @@ export const chainWorld = {
     const chain = [...chains.values()].find(item => item.conversationId === conversationId)
     return chain ? view(chain) : null
   },
-  create: (input: ChainInput) => view(write(newChain(`K${chains.size + 1}`, input, find, taken, now()))),
+  create: (input: ChainInput) => view(write(newChain(`K${count += 1}`, input, find, taken, now()))),
   change: (id: string, input: ChainInput) => view(write(changeChain(load(id), input, find, taken, now()))),
   launch(id: string, given: { rules?: Record<string, unknown>; engine?: unknown }) {
     const chain = given.engine === undefined ? load(id) : changeChain(load(id), { engine: given.engine }, find, taken, now())

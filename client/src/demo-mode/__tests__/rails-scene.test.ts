@@ -32,6 +32,12 @@ describe('the Rails scene', () => {
     expect((await specApi.rails(project)).rails).toMatchObject([{ id: 48, standing: 'stopped', stop: { rule: 'personOnly' }, last: { code: 'stopped' } }, { id: 47, standing: 'delivered' }])
   })
 
+  it('says of what was delivered what its checks were', async () => {
+    const { record, verification } = await specApi.standing(project, 47)
+    expect(verification).toMatchObject({ status: 'passed', at: record.delivery!.deliveredAt })
+    expect(verification!.checks!.length).toBeGreaterThan(record.criteria.length)
+  })
+
   it('builds the chain in order, on one branch, to one pull request that the person merges', async () => {
     const { id } = await chain()
     expect(await specApi.launchChain(project, id, { budget: { minutes: 60, spendUsd: 3 } })).toMatchObject({ state: 'running', standing: 'working', current: 51 })
@@ -66,6 +72,17 @@ describe('the Rails scene', () => {
     const { rails, capacity } = await specApi.rails(project)
     expect(capacity).toBe(2)
     expect(rails.map(rail => [rail.id, rail.standing])).toEqual(expect.arrayContaining([[51, 'working'], [54, 'working'], [48, 'queued']]))
+  })
+
+  it('never gives a chain the number or the pull request of another', async () => {
+    demoServer.open(sceneFor('launch', 'es'), { pace: 0 })
+    const undone = await specApi.createChain(project, { name: 'Una', specs: [51, 52] }), other = await specApi.createChain(project, { name: 'Otra', specs: [53, 54] })
+    await specApi.dissolveChain(project, undone.id)
+    const again = await specApi.createChain(project, { name: 'Una más', specs: [51, 52] })
+    expect(new Set([undone.id, other.id, again.id]).size).toBe(3)
+    for (const { id } of [other, again]) await specApi.launchChain(project, id)
+    await until(async () => (await specApi.chains(project)).every(({ state }) => state === 'done'))
+    expect(new Set((await specApi.chains(project)).map(({ prUrl }) => prUrl)).size).toBe(2)
   })
 
   it('merges by itself a Spec that is in no chain', async () => {

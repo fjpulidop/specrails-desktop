@@ -12,6 +12,7 @@ import { projectWorld } from '../project-world'
 import type { BuildScript, Scene, SceneTurn } from '../scene'
 import { cardOf, savedSpec } from '../spec-seeds'
 import { demoHash, specWorld } from '../spec-world'
+import { cardIntent, type Card } from './cards-text'
 import { projectsSceneText, type ProjectsSceneText } from './projects-text'
 
 export const WORKSPACE_MISSION = 'demo-mission-workspace'
@@ -54,10 +55,12 @@ export function projectsScene(language: string, now = Date.now()): Scene {
   const text = projectsSceneText(language)
   const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString()
   const row = (id: string, role: AgentMessage['role'], content: string, minutes: number): AgentMessage => ({ id, conversation_id: WORKSPACE_MISSION, role, content, ...(role === 'user' ? { delivery_status: 'delivered' as const } : {}), created_at: ago(minutes) })
-  const saved = (id: number, title: string, minutes: number): SpecRecord => savedSpec(id, { title, problem: title, outcome: title, criteria: [{ text: title }] }, ago(minutes))
-  const app = text.cards.app.map((title, index) => saved(41 + index, title, 60 * (index + 2))), docs = text.cards.docs.map((title, index) => saved(11 + index, title, 60 * (index + 3)))
+  const saved = (first: number, about: Card[], titles: string[], minutes: number): SpecRecord[] => titles.map((title, index) => savedSpec(first + index, cardIntent(language, about[index]!, title), ago(minutes + 60 * index)))
+  const app = saved(41, ['export', 'dates', 'invoice'], text.cards.app, 120), docs = saved(11, ['firstSteps', 'search'], text.cards.docs, 180)
   const cards = [...app, ...docs]
 
+  /** The missions where the agent has proposed a workspace. */
+  const proposed = new Set([WORKSPACE_MISSION])
   /** The project exists and the mission is in it: the agent looks at it and writes the Intent. */
   async function intentFor({ conversation, stage, define }: SceneTurn): Promise<void> {
     await stage.tool({ tool: 'Read', input: 'orders-api/src/orders/position.ts' })
@@ -84,8 +87,12 @@ export function projectsScene(language: string, now = Date.now()): Scene {
     reader: () => [],
     builds: { [SPEC]: buildScript(text) },
     async reply(turn) {
-      if (turn.conversation.id === WORKSPACE_MISSION && turn.conversation.pinned_project_id && !specWorld.get(SPEC)) await intentFor(turn)
-      else await turn.stage.say(text.anything)
+      const { id, pinned_project_id: project } = turn.conversation
+      if (!specWorld.get(SPEC) && proposed.has(id) && project) return intentFor(turn)
+      // A mission that the person opens with "Add project" gets a workspace to approve too.
+      if (project || proposed.has(id)) return turn.stage.say(text.anything)
+      proposed.add(id)
+      await turn.stage.say(`${text.example}\n\n${text.reply}\n\n${plan(text)}`)
     },
   }
 }

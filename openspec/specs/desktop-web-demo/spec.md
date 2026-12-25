@@ -11,6 +11,24 @@ The demo build (`npm run build:demo --prefix client`) SHALL mount the applicatio
 - **WHEN** a visitor tries to save an Intent that is not settled
 - **THEN** the demo refuses it with the same code and words as the real server
 
+### Requirement: Whatever a visitor presses does something
+Every screen the app can open in the demo SHALL have its answer, and what the visitor changes SHALL be told alike by every screen that shows it, the phone's included. What the demo does not do SHALL be refused with a sentence in the language of the page, and SHALL leave the app as it was.
+
+#### Scenario: Something that only a computer can do
+- **WHEN** a visitor asks for what needs a real computer, such as creating the sample project
+- **THEN** the app says that this is a demo and that this part is not in it, and goes on working
+
+#### Scenario: A Spec that no scene tells how to build
+- **WHEN** a visitor builds a Spec of their own, or any card of a board
+- **THEN** its agent meets its criteria one by one, and delivers it in the repository of its project
+
+### Requirement: Analytics count what the Specs say
+What a scene has spent on a Spec SHALL be the amount its own panel shows, between its start and its delivery. A Spec that was never built SHALL have cost nothing.
+
+#### Scenario: A delivered Spec
+- **WHEN** a visitor reads what a delivered Spec used, and then looks for it in Analytics
+- **THEN** both say the same amount
+
 ### Requirement: A page asks for a scene, a language and a theme
 The demo SHALL open the scene named by `?scene=`, in the language of `?lang=` and the theme of `?theme=`, and SHALL open its first scene when the page names none that it knows. Every scene SHALL tell the same story in every language of the app.
 
@@ -25,9 +43,16 @@ Each demo SHALL keep what the app stores in its own memory, and SHALL send nothi
 - **WHEN** a page frames two demos with different scenes
 - **THEN** each one opens on its own first screen, whichever loads first
 
+### Requirement: A page may open a scene on one of its missions
+The demo SHALL open on the mission named by `?mission=` when the scene has it, and on the scene's own first screen when it has not.
+
+#### Scenario: The computer beside a phone
+- **WHEN** a page opens `demo.html?scene=companion&mission=demo-mission-55`
+- **THEN** the app shows that mission, waiting for its answer
+
 ### Requirement: Every release carries the demo
-Each Desktop release SHALL attach the demo build and its checksum, after every scene has been opened in a browser.
+Each Desktop release SHALL attach the demo build and its checksum, after every scene has been opened in a browser and a phone beside it has been answered.
 
 #### Scenario: A scene that does not open
-- **WHEN** a scene of the build does not draw the app
+- **WHEN** a scene of the build does not draw the app, or the phone is not told the projects
 - **THEN** the release does not publish

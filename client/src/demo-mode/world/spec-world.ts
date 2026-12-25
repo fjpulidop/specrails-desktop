@@ -9,7 +9,7 @@
  */
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
-  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges,
+  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges, validateRule,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
@@ -25,22 +25,30 @@ export const demoHash = (text: string): string => {
 const records = new Map<number, SpecRecord>()
 /** Cards that came from elsewhere, read as an Intent: they are Specs only once somebody touches them. */
 const cards = new Map<number, SpecRecord>()
+/** Specs whose card is in "Recently deleted": their record is kept, and no list shows them. */
+const deleted = new Set<number>()
 let projectRules: SpecRules | undefined
+/** What the person changed of them. */
+let changedRules: Partial<SpecRules> = {}
 const listeners = new Set<(record: SpecRecord) => void>()
 
 export const specWorld = {
   reset(seed: SpecRecord[], rules: SpecRules): void {
     records.clear()
     cards.clear()
+    deleted.clear()
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
+    changedRules = {}
   },
   /** A Spec that did not exist: the agent has just written it down. */
   add(record: SpecRecord): SpecRecord { records.set(record.id, record); for (const listener of listeners) listener(record); return record },
   addCard(record: SpecRecord): void { cards.set(record.id, record) },
   get: (id: number): SpecRecord | undefined => records.get(id) ?? cards.get(id),
   persisted: (id: number): boolean => records.has(id),
-  all: (): SpecRecord[] => [...records.values()],
+  all: (): SpecRecord[] => [...records.values()].filter(({ id }) => !deleted.has(id)),
+  delete(id: number): void { deleted.add(id) },
+  undelete(id: number): void { deleted.delete(id) },
   ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),
   onChange(listener: (record: SpecRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) },
   /** Applies a change with the domain's own rules; a refusal is thrown as the server would answer it. */
@@ -55,7 +63,16 @@ export const specWorld = {
   /** Something around the Spec moved (a check, a merge): the screens read it again. */
   touch(id: number): void { const record = records.get(id); if (record) for (const listener of listeners) listener(record) },
   start: (id: number, mode: 'live' | 'alone', conversationId?: string): SpecRecord => specWorld.change(id, (record, now) => startBuilding(record, mode, now, conversationId)),
-  rules: (): SpecRules => projectRules!,
+  rules: (): SpecRules => effectiveRules(projectRules!, changedRules),
+  /** What GET …/spec-rules answers, after changing one of them (no value: back to the built-in one). */
+  projectRules(rule?: string, value?: unknown) {
+    if (rule !== undefined) {
+      if (value !== undefined) validateRule(rule, value)
+      const { [rule as keyof SpecRules]: _before, ...others } = changedRules
+      changedRules = value === undefined ? others : { ...others, [rule]: value }
+    }
+    return { rules: specWorld.rules(), changed: Object.keys(changedRules), defaults: projectRules! }
+  },
 }
 
 /** What GET …/record and every change of a record answer. */
@@ -86,7 +103,7 @@ export function unread(record: SpecRecord): boolean {
 export function standingView(record: SpecRecord, facts: BuildFacts = {}, standing?: string) {
   const { candidateHash, verification } = facts
   return {
-    record, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules),
+    record, summary: summarize(record), rules: effectiveRules(specWorld.rules(), record.rules),
     ...(candidateHash ? { candidateHash } : {}),
     ...(verification ? { verification, lastVerification: verification } : {}),
     ...(facts.usage ? { usage: facts.usage } : {}),

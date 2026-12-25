@@ -85,6 +85,16 @@ describe('the Intent scene', () => {
     await until(async () => (await specApi.standing(project, id)).record.state === 'delivered')
   })
 
+  it('still delivers when the person said which criteria are theirs to judge', async () => {
+    const { record } = await specApi.standing(project, id)
+    await specApi.editIntent(project, id, { criteria: record.criteria.map(({ id: key, text, kind }) => ({ id: key, text, kind: kind === 'judgement' ? 'checkable' as const : 'judgement' as const })) })
+    await save()
+    await specApi.start(project, id, 'alone', conversation)
+    await until(async () => (await specApi.standing(project, id)).record.state === 'delivered')
+    const { proofs } = (await specApi.standing(project, id)).record
+    expect(Object.fromEntries(proofs.map(({ criterionId, kind }) => [criterionId, kind]))).toEqual({ C1: 'note', C2: 'note', C3: 'test' })
+  })
+
   it('keeps what the visitor changes, and brings a version back', async () => {
     const { record } = await specApi.standing(project, id), title = record.title
     await specApi.editIntent(project, id, { title: 'Otra cosa' })

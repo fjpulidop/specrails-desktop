@@ -44,6 +44,8 @@ export function serverInThePage(page: PageServer): Plugin {
   return {
     name: 'server-in-the-page',
     enforce: 'pre',
+    // The user's guide, which its code reads, is beside it: out of the client's folder.
+    config: () => ({ server: { fs: { allow: [at('..')] } } }),
     resolveId(source, importer) {
       const from = importer?.split('?')[0]
       if (!from || ![server, shared, folder].some(place => from.startsWith(`${place}/`))) return null

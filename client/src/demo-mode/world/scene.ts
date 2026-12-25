@@ -88,3 +88,7 @@ export interface Scene {
   /** What the scripted agent answers to whatever the visitor writes. */
   reply: string | ((turn: SceneTurn) => Promise<void>)
 }
+
+/** The scene, opened on one of its missions instead of its own first screen. */
+export const openedOn = (scene: Scene, mission: string | null): Scene =>
+  scene.missions.some(({ conversation }) => conversation.id === mission) ? { ...scene, mode: 'agent', opens: mission! } : scene

@@ -26,8 +26,6 @@ export interface RailsSceneText {
   invoice: SpecText & { review: string }
   /** Closed before. */
   done: string[]
-  doneOutcome: string
-  doneCriterion: string
   check: string
   readyLive: string
   readyAlone: string
@@ -74,7 +72,6 @@ const en: RailsSceneText = {
     review: 'The totals match the order in every case tested. No finding blocks.',
   },
   done: ['Search orders by customer', 'Keep the session open for a week', 'Show prices in the customer\'s currency'],
-  doneOutcome: 'It works as described and is already in the main branch.', doneCriterion: 'It works as described.',
   check: 'Run the tests and look at the result',
   readyLive: 'It is ready: every criterion has its proof, the checks pass and the review found nothing that blocks. When you agree, deliver it.',
   readyAlone: 'Every criterion has its proof, the checks pass and the review found nothing that blocks. I deliver it now.',
@@ -121,7 +118,6 @@ const es: RailsSceneText = {
     review: 'Los totales coinciden con el pedido en todos los casos probados. Ningún hallazgo bloquea.',
   },
   done: ['Buscar pedidos por cliente', 'Mantener la sesión abierta una semana', 'Mostrar los precios en la moneda del cliente'],
-  doneOutcome: 'Funciona como se describió y ya está en la rama principal.', doneCriterion: 'Funciona como se describió.',
   check: 'Pasar las pruebas y mirar el resultado',
   readyLive: 'Está listo: cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Cuando estés de acuerdo, entrégalo.',
   readyAlone: 'Cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Lo entrego ahora.',

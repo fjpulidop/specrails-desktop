@@ -6,16 +6,34 @@
 import type { ByModelEntry, ByProviderEntry, DailyEntry, InvocationRow, InvocationsResponse, SpendCategory, SpendingResponse, Surface } from '../../features/analytics/types/spending'
 import { SPEND_CATEGORIES, categoryForSurface } from '../../features/analytics/types/spending'
 import type { DesktopAnalyticsResponse } from '../../types'
+import { estimateCostUsd } from '../../../../server/modules/accounting/runtime/pricing'
+import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import type { PastBuild } from './scene'
 
 const DAY = 86_400_000
+/** A Spec that has cost something: who built it, between when and when, and what it used when its own panel says so. */
+export interface SpentOnSpec { id: number; title: string; conversationId: string; from: string; to: string; usd?: number }
 /** What the ledger is about: the Specs and missions of each project, by name. */
 export interface SpendingSeed {
-  projects: Array<{ id: string; name: string; /** Share of the work, 0 to 1. */ weight: number; specs: Array<{ id: number; title: string }>; missions: string[] }>
+  projects: Array<{ id: string; name: string; /** Share of the work, 0 to 1. */ weight: number; specs: SpentOnSpec[]; missions: string[] }>
 }
+/** Those of a scene that have been built, or are being: one that is only saved has cost nothing yet. */
+export const spentOn = (records: readonly SpecRecord[], past: Record<number, PastBuild> = {}): SpentOnSpec[] =>
+  records.filter(({ mode }) => mode !== undefined).map(({ id, title, conversationId = `demo-mission-${id}`, savedAt, createdAt, updatedAt, delivery }) => {
+    const known = past[id], to = delivery?.deliveredAt ?? updatedAt
+    return { id, title, conversationId, to, ...(known ? { from: new Date(Date.parse(to) - known.minutes * 60_000).toISOString(), usd: known.spentUsd } : { from: savedAt ?? createdAt }) }
+  })
 
 let rows: InvocationRow[] = []
 let names = new Map<string, string>()
-let config = { day: null as number | null, week: 40 as number | null, month: 140 as number | null }
+interface Limits { day: number | null; week: number | null; month: number | null }
+/** A project that has limits from the start, and what the person changed in each one. */
+const LIMITS: Limits = { day: null, week: 40, month: 140 }, NONE: Limits = { day: null, week: null, month: null }
+const limitsOf = new Map<string, Limits>()
+/** Those of the whole app, over every project. */
+let everywhere = NONE
+/** The names that the routes give to the limits of a project, and to those of the whole app. */
+const keysOf = (projectId: string | null) => projectId ? { day: 'dailyBudgetUsd', week: 'weeklyBudgetUsd', month: 'monthlyBudgetUsd' } : { day: 'desktopDailyBudgetUsd', week: 'desktopWeeklyBudgetUsd', month: 'desktopMonthlyBudgetUsd' }
 
 /** The same numbers on every visit: a small generator with a fixed seed. */
 function generator(seed: number): () => number {
@@ -34,6 +52,8 @@ function groups<Key extends string>(list: readonly InvocationRow[], key: (row: I
   return found
 }
 const byCost = <Row extends { costUsd: number }>(list: Row[]): Row[] => list.sort((a, b) => b.costUsd - a.costUsd)
+/** The midnight a day begins with, some days before or after: counted in days of the calendar, as one with a clock change does not have 24 hours. */
+const midnightOf = (at: number | Date, days = 0): Date => { const date = new Date(at); return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days) }
 /** The person's own calendar day. */
 const dayOf = (at: string | number): string => { const date = new Date(at); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 
@@ -41,9 +61,8 @@ function range(query: URLSearchParams, fallback: string): { from: number; to: nu
   const period = query.get('period') ?? fallback, to = Date.now()
   if (period === 'custom' && query.get('from') && query.get('to')) return { from: Date.parse(`${query.get('from')}T00:00:00`), to: Date.parse(`${query.get('to')}T23:59:59`) }
   if (period === 'all') return { from: rows.reduce((first, row) => Math.min(first, Date.parse(row.started_at)), to), to }
-  const days = period === '7d' ? 7 : period === '90d' ? 90 : 30, start = new Date(to)
-  start.setHours(0, 0, 0, 0)
-  return { from: start.getTime() - (days - 1) * DAY, to }
+  const days = period === '7d' ? 7 : period === '90d' ? 90 : 30
+  return { from: midnightOf(to, 1 - days).getTime(), to }
 }
 const within = (list: readonly InvocationRow[], { from, to }: { from: number; to: number }): InvocationRow[] => list.filter(row => { const at = Date.parse(row.started_at); return at >= from && at <= to })
 
@@ -66,7 +85,7 @@ const categoriesOf = (list: readonly InvocationRow[]) => byCost(SPEND_CATEGORIES
 }))
 function daysOf(list: readonly InvocationRow[], { from, to }: { from: number; to: number }): Array<{ date: string; own: InvocationRow[] }> {
   const days = groups(list, row => dayOf(row.started_at)), found: Array<{ date: string; own: InvocationRow[] }> = []
-  for (let at = from; at <= to; at += DAY) found.push({ date: dayOf(at), own: days.get(dayOf(at)) ?? [] })
+  for (let at = from; at <= to; at = midnightOf(at, 1).getTime()) found.push({ date: dayOf(at), own: days.get(dayOf(at)) ?? [] })
   return found
 }
 
@@ -82,43 +101,60 @@ export const spendingWorld = {
   reset(seed: SpendingSeed | undefined, now = Date.now()): void {
     rows = []
     names = new Map(seed?.projects.map(project => [project.id, project.name]))
-    config = { day: null, week: 40, month: 140 }
+    limitsOf.clear()
+    everywhere = NONE
     if (!seed) return
     const random = generator(41)
     let count = 0
-    const add = (project: string, surface: Surface, at: number, cost: number, turns: number, ref: Partial<InvocationRow>, engine: { provider: string; model: string }): void => {
+    type Usage = Pick<InvocationRow, 'tokens_in' | 'tokens_out' | 'tokens_cache_read' | 'tokens_cache_create'>
+    type Engine = { provider: string; model: string }
+    /** What an agent reads and writes for an amount of work. Codex counts what it reads again inside its input, and not what it keeps. */
+    const tokensFor = (work: number, { provider }: Engine): Usage => {
+      const fresh = Math.round(work * 20_000), kept = Math.round(work * 134_000), again = Math.round(work * 1_520_000), out = Math.round(work * 31_000)
+      return provider === 'codex' ? { tokens_in: fresh + kept + again, tokens_out: out, tokens_cache_read: again, tokens_cache_create: 0 } : { tokens_in: fresh, tokens_out: out, tokens_cache_read: again, tokens_cache_create: kept }
+    }
+    // What it cost comes from its tokens with the app's own rate card: priced on another model, it is compared with itself.
+    const costOf = (usage: Usage, { provider, model }: Engine): number =>
+      estimateCostUsd(provider, model, { tokens_in: usage.tokens_in ?? 0, tokens_out: usage.tokens_out ?? 0, tokens_cache_read: usage.tokens_cache_read ?? 0, tokens_cache_create: usage.tokens_cache_create ?? 0 }) ?? 0
+    const pick = (): Engine => random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-6' } : { provider: 'claude', model: 'claude-sonnet-5-6' }
+    const add = (project: string, surface: Surface, at: number, usage: Usage, turns: number, ref: Partial<InvocationRow>, engine: Engine): void => {
       const minutes = Math.max(1, Math.round(turns * (0.4 + random() * 0.5)))
       rows.push({
         id: `demo-turn-${++count}`, project_id: project, surface, surface_ref_id: null, ticket_id: null, conversation_id: null, ticket_title: null,
         status: random() < 0.03 ? 'failed' : 'success', started_at: new Date(at).toISOString(), finished_at: new Date(at + minutes * 60_000).toISOString(), created_at: new Date(at).toISOString(),
-        duration_ms: minutes * 60_000, duration_api_ms: minutes * 48_000, session_id: null,
-        tokens_in: Math.round(cost * 9_000), tokens_out: Math.round(cost * 14_000), tokens_cache_read: Math.round(cost * 690_000), tokens_cache_create: Math.round(cost * 61_000),
-        total_cost_usd: round(cost), total_cost_usd_estimated: engine.provider === 'codex' ? 1 : 0, num_turns: turns, ...engine, ...ref,
+        duration_ms: minutes * 60_000, duration_api_ms: minutes * 48_000, session_id: null, ...usage,
+        total_cost_usd: round(costOf(usage, engine)), total_cost_usd_estimated: engine.provider === 'codex' ? 1 : 0, num_turns: turns, ...engine, ...ref,
       })
     }
     for (let back = 89; back >= 0; back--) {
-      const midnight = new Date(now - back * DAY)
-      midnight.setHours(0, 0, 0, 0)
+      const midnight = midnightOf(now, -back)
       const weekend = midnight.getDay() === 0 || midnight.getDay() === 6
       for (const project of seed.projects) {
-        // Work grows over the months, and rests on weekends.
+        // Talk grows over the months, and rests on weekends.
         const pace = project.weight * (weekend ? 0.25 : 1) * (0.55 + 0.5 * (89 - back) / 89)
-        for (let turn = 0; turn < 7; turn++) {
+        for (let turn = 0; turn < 4; turn++) {
           if (random() > pace) continue
           const at = midnight.getTime() + (8 + random() * 11) * 3_600_000
           if (at > now) continue
-          const kind = random(), engine = random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-6' } : { provider: 'claude', model: 'claude-sonnet-5-6' }
-          if (kind < 0.42) {
-            if (!project.specs.length) continue
-            const spec = project.specs[Math.floor(random() * project.specs.length)]!
-            add(project.id, 'intent', at, 0.35 + random() * 1.5, 14 + Math.round(random() * 40), { ticket_id: spec.id, ticket_title: spec.title, conversation_id: `demo-turns-${spec.id}`, ledger: 'agent' }, engine)
-          } else if (kind < 0.86) {
+          const engine = pick()
+          if (random() < 0.76) {
             if (!project.missions.length) continue
             const index = Math.floor(random() * project.missions.length)
-            add(project.id, 'mission', at, 0.08 + random() * 0.5, 3 + Math.round(random() * 12), { ticket_title: project.missions[index]!, conversation_id: `demo-talk-${project.id}-${index}`, ledger: 'agent' }, engine)
-          } else add(project.id, 'file-summary', at, 0.01 + random() * 0.05, 1, {}, { provider: 'claude', model: 'claude-haiku-5-5' })
+            add(project.id, 'mission', at, tokensFor(0.08 + random() * 0.5, engine), 3 + Math.round(random() * 12), { ticket_title: project.missions[index]!, conversation_id: `demo-talk-${project.id}-${index}`, ledger: 'agent' }, engine)
+          } else add(project.id, 'file-summary', at, { tokens_in: 60_000 + Math.round(random() * 35_000), tokens_out: 3_000, tokens_cache_read: 0, tokens_cache_create: 0 }, 1, {}, { provider: 'claude', model: 'claude-haiku-5-5' })
         }
       }
+    }
+    // A build is a few turns of one agent, from its start to its end: together they are what its Spec says it used.
+    for (const { id: project, specs } of seed.projects) for (const { id, title, conversationId, from, to, usd = 1.2 + random() * 2.4 } of specs) {
+      const engine = pick(), shares = Array.from({ length: 3 + Math.floor(random() * 3) }, () => 0.5 + random()), whole = shares.reduce((total, share) => total + share)
+      const begun = Date.parse(from), step = (Date.parse(to) - begun) / shares.length, unit = costOf(tokensFor(1, engine), engine)
+      let left = round(usd)
+      shares.forEach((share, index) => {
+        const cost = index === shares.length - 1 ? left : round(usd * share / whole)
+        left = round(left - cost)
+        add(project, 'intent', begun + index * step, tokensFor(cost / unit, engine), Math.max(4, Math.round(step / 60_000 * 1.4)), { total_cost_usd: cost, ticket_id: id, ticket_title: title, conversation_id: conversationId, ledger: 'agent' }, engine)
+      })
     }
     rows.sort((a, b) => b.started_at.localeCompare(a.started_at))
   },
@@ -175,21 +211,37 @@ export const spendingWorld = {
   /** GET …/budget/caps: what is spent against the limits, of a project or of the whole app. */
   limits(projectId: string | null) {
     const list = projectId ? rows.filter(row => row.project_id === projectId) : rows, now = new Date()
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()), week = new Date(day.getTime() - ((day.getDay() + 6) % 7) * DAY), month = new Date(now.getFullYear(), now.getMonth(), 1)
-    const next = { day: new Date(day.getTime() + DAY), week: new Date(week.getTime() + 7 * DAY), month: new Date(now.getFullYear(), now.getMonth() + 1, 1) }
+    const day = midnightOf(now), week = midnightOf(day, -((day.getDay() + 6) % 7)), month = new Date(now.getFullYear(), now.getMonth(), 1)
+    const next = { day: midnightOf(day, 1), week: midnightOf(week, 7), month: new Date(now.getFullYear(), now.getMonth() + 1, 1) }
     const spend = { day: periodSpend(list, day, next.day), week: periodSpend(list, week, next.week), month: periodSpend(list, month, next.month) }
     const average = sum(within(list, { from: now.getTime() - 14 * DAY, to: now.getTime() })) / 14, remaining = Math.round((next.month.getTime() - day.getTime()) / DAY) - 1
-    const none = { day: null, week: null, month: null }
+    const caps = (scope: 'project' | 'desktop', limits: Limits, against: typeof spend) => (['day', 'week', 'month'] as const).flatMap(period => {
+      const budgetUsd = limits[period], spentUsd = against[period].usd
+      return budgetUsd ? [{ scope, period, budgetUsd, spentUsd, exhausted: spentUsd >= budgetUsd, resetsAt: next[period].toISOString() }] : []
+    })
+    const together = projectId ? { day: periodSpend(rows, day, next.day), week: periodSpend(rows, week, next.week), month: periodSpend(rows, month, next.month) } : spend
+    const own = projectId ? limitsOf.get(projectId) ?? LIMITS : NONE
     return {
       generatedAt: now.toISOString(), spend,
       projection: { estimate: true, trailingDays: 14, avgDailyUsd: round(average), monthToDateUsd: spend.month.usd, remainingDays: remaining, projectedUsd: round(spend.month.usd + average * remaining) },
-      config: projectId ? config : none, ...(projectId ? { appConfig: none } : {}),
-      caps: projectId ? (['day', 'week', 'month'] as const).flatMap(period => config[period] ? [{ scope: 'project', period, budgetUsd: config[period], spentUsd: spend[period].usd, exhausted: spend[period].usd >= config[period]!, resetsAt: next[period].toISOString() }] : []) : [],
+      config: projectId ? own : everywhere, ...(projectId ? { appConfig: everywhere } : {}), caps: [...caps('project', own, spend), ...caps('desktop', everywhere, together)],
     }
   },
-  /** The person sets a limit of the project; null takes it away. */
-  setLimits(body: Record<string, unknown>): void {
-    const given = (key: string, now: number | null): number | null => key in body ? (typeof body[key] === 'number' ? body[key] as number : null) : now
-    config = { day: given('dailyBudgetUsd', config.day), week: given('weeklyBudgetUsd', config.week), month: given('monthlyBudgetUsd', config.month) }
+  /** GET …/budget: what went today, of a project or of the whole app, and its limits by the names each route gives them. */
+  today(projectId: string | null) {
+    const { config, spend } = spendingWorld.limits(projectId), { day, week, month } = keysOf(projectId)
+    const runs = within(projectId ? rows.filter(row => row.project_id === projectId) : rows, { from: Date.parse(spend.day.startsAt), to: Date.now() }).length
+    return {
+      [day]: config.day, [week]: config.week, [month]: config.month,
+      costToday: spend.day.usd, pricedRuns: runs, unpricedRuns: 0, budgetUtilizationPct: config.day ? spend.day.usd / config.day * 100 : null,
+    }
   },
+  /** The person sets a limit, of a project or of the whole app; null takes it away. */
+  setLimits(projectId: string | null, body: Record<string, unknown>): void {
+    const { config } = spendingWorld.limits(projectId), keys = keysOf(projectId)
+    const given = (period: keyof Limits): number | null => { const value = body[keys[period]]; return value === undefined ? config[period] : typeof value === 'number' ? value : null }
+    const next: Limits = { day: given('day'), week: given('week'), month: given('month') }
+    if (projectId) limitsOf.set(projectId, next); else everywhere = next
+  },
+  rows: (): readonly InvocationRow[] => rows,
 }
