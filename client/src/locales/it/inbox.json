@@ -106,5 +106,10 @@
     "signIn": "Esegui {{command}} in un terminale di questo computer, poi clicca su «Riprova». Tutte le Spec in attesa riprenderanno.",
     "signInTo": "Accedi a {{engine}} su questo computer, poi clicca su «Riprova». Tutte le Spec in attesa riprenderanno.",
     "lastTry": "Ultimo tentativo: {{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} Spec aspetta che sia risolto",
+  "waitsForThis_other": "{{count}} Spec aspettano che sia risolto",
+  "scheduleHeld": "È rimasta a metà e ti aspetta",
+  "behind_one": "{{count}} dietro di lei nella catena aspetta",
+  "behind_other": "{{count}} dietro di lei nella catena aspettano"
 }

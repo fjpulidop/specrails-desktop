@@ -14,9 +14,9 @@
   },
   "budget": {
     "title": "Límites de gasto",
-    "description": "Fija un límite de gasto diario para este proyecto. Los rails esperan mientras esté agotado.",
+    "description": "Fija un límite de gasto diario para este proyecto. Los raíles esperan mientras esté agotado.",
     "dailyLabel": "Límite diario",
-    "dailyHelper": "El gasto se cuenta cada día desde la medianoche. Los rails esperan mientras el límite esté agotado.",
+    "dailyHelper": "El gasto se cuenta cada día desde la medianoche. Los raíles esperan mientras el límite esté agotado.",
     "invalidNumber": "Introduce un número positivo o déjalo en blanco para desactivar",
     "dailyCurrent": "Ahora mismo: {{amount}} al día",
     "dailyNone": "Sin límite diario"
@@ -46,7 +46,7 @@
     "noProjects": "Aún no hay proyectos registrados",
     "budgetAlertsHeading": "Límites de gasto",
     "dailyBudgetLabel": "Límite diario de toda la app",
-    "dailyBudgetHelper": "Un límite de gasto diario para todos los proyectos. Los rails esperan mientras esté agotado.",
+    "dailyBudgetHelper": "Un límite de gasto diario para todos los proyectos. Los raíles esperan mientras esté agotado.",
     "projectRemoved": "Proyecto eliminado",
     "projectRemoveFailed": "No se pudo eliminar el proyecto",
     "onboardingHeading": "Primeros pasos",
@@ -67,7 +67,7 @@
     },
     "dailyBudgetCurrent": "Ahora mismo: {{amount}} al día",
     "dailyBudgetNone": "Sin límite diario",
-    "railsLabel": "Rails a la vez",
+    "railsLabel": "Raíles a la vez",
     "railsHelper": "Cuántas Specs trabajan solas al mismo tiempo. Las demás esperan plaza.",
     "infoVersion": "Versión"
   },
@@ -298,9 +298,9 @@
   },
   "integrationBranch": {
     "title": "Rama de integración",
-    "description": "La rama desde la que parten los rails paralelos y a la que apuntan sus PRs en borrador. Déjalo vacío para resolver automáticamente a la rama por defecto del repositorio.",
+    "description": "La rama desde la que parten los raíles paralelos y a la que apuntan sus PRs en borrador. Déjalo vacío para resolver automáticamente a la rama por defecto del repositorio.",
     "placeholder": "automático (rama por defecto)",
-    "resolved": "Los rails parten de <mono>{{branch}}</mono>",
+    "resolved": "Los raíles parten de <mono>{{branch}}</mono>",
     "save": "Guardar rama",
     "saved": "Rama de integración guardada",
     "saveFailed": "No se pudo guardar la rama de integración"
@@ -560,11 +560,15 @@
       },
       "budget": {
         "label": "Límites de gasto",
-        "hint": "Un rail espera por un límite de gasto o por el límite de uso del proveedor"
+        "hint": "Un raíl espera por un límite de gasto o por el límite de uso del proveedor"
       },
       "done": {
         "label": "Specs entregadas",
         "hint": "Se entregó una Spec (solo cuando no estás en la app)"
+      },
+      "schedule": {
+        "label": "Raíles programados",
+        "hint": "Media hora antes, solo si falta algo, y un resumen por la mañana"
       }
     },
     "sound": "Reproducir un sonido",
@@ -698,7 +702,7 @@
   },
   "interfaceLevel": {
     "title": "Interfaz",
-    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs y los rails aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
+    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs y los raíles aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
     "auto": "Adaptarse a lo que uso",
     "autoHint": "Los conceptos aparecen cuando son útiles",
     "full": "Mostrar todo",

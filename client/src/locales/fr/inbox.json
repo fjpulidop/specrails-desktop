@@ -106,5 +106,10 @@
     "signIn": "Exécutez {{command}} dans un terminal de cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
     "signInTo": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
     "lastTry": "Dernier essai : {{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} Spec attend que ce soit réglé",
+  "waitsForThis_other": "{{count}} Specs attendent que ce soit réglé",
+  "scheduleHeld": "Elle s’est arrêtée à mi-chemin et vous attend",
+  "behind_one": "{{count}} derrière elle dans sa chaîne attend",
+  "behind_other": "{{count}} derrière elle dans sa chaîne attendent"
 }

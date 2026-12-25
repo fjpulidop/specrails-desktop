@@ -7,6 +7,7 @@ import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
+import type { ListChange } from './modules/schedule'
 export type { ProjectRow }
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -421,6 +422,8 @@ export type WsMessage =
   | CloudMessage
   /** App settings that arrived from another computer of the person (their `desktop_settings` keys); whoever shows them reads them again. */
   | { type: 'desktop.settings_changed'; keys: string[]; timestamp: string }
+  /** Something of what is left for an hour changed: which lists, and how each one is. The window reads all of it again. */
+  | { type: 'desktop.schedule'; lists: readonly ListChange[] }
   | { type: 'project.settings_changed'; projectId: string; keys: string[]; timestamp: string }
   | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage | SpecHistoryChangedMessage
   | SpecChainUpdatedMessage

@@ -60,7 +60,7 @@
   "status": {
     "connected": "Conectado a {{key}}",
     "enabledLabel": "Sincronización activada",
-    "enabledHelp": "Cuando está activa, las specs se sincronizan con Jira y los resultados del rail actualizan los issues vinculados.",
+    "enabledHelp": "Cuando está activa, las specs se sincronizan con Jira y los resultados del raíl actualizan los issues vinculados.",
     "pausedHelp": "La sincronización está pausada. Las specs siguen en el tablero pero ya no actualizan Jira.",
     "syncNow": "Sincronizar ahora",
     "syncing": "Sincronizando…",

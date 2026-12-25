@@ -46,7 +46,7 @@
   "close": "Cerrar",
   "newConversation": "Nueva misión",
   "emptyTitle": "¿Cuál es la misión?",
-  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar specs y lanzar rails.",
+  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar specs y lanzar raíles.",
   "thinking": "Pensando…",
   "turnStatus": {
     "writing": "Escribiendo…",
@@ -209,9 +209,9 @@
     "browserSelectStart": "Seleccionar para añadir a la misión",
     "browserCaptured": "Captura añadida",
     "uploadFailed": "Error al subir",
-    "rails": "Rails",
-    "closeRails": "Cerrar rails",
-    "resizeRails": "Redimensionar panel de rails",
+    "rails": "Raíles",
+    "closeRails": "Cerrar raíles",
+    "resizeRails": "Redimensionar panel de raíles",
     "analytics": "Analítica",
     "closeAnalytics": "Cerrar analítica",
     "resizeAnalytics": "Redimensionar panel de analítica",
@@ -283,7 +283,7 @@
       "mcp": "MCP · {{name}}",
       "mcpTool": "Herramienta MCP",
       "specs": "Specs",
-      "rails": "Rails",
+      "rails": "Raíles",
       "working": "Trabajando"
     }
   },
@@ -1144,7 +1144,7 @@
   "automaticTurn": {
     "generic": "Turno automático",
     "network": "Turno automático · Retoma tras el corte",
-    "rail": "Turno automático · Supervisor del rail",
+    "rail": "Turno automático · Supervisor del raíl",
     "intent": "Turno automático · Novedades del Intent"
   },
   "terminalTabs": {

@@ -106,5 +106,10 @@
     "signIn": "このコンピューターのターミナルで {{command}} を実行し、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
     "signInTo": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
     "lastTry": "前回の試行：{{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} 件の Spec がこの対応を待っています",
+  "waitsForThis_other": "{{count}} 件の Spec がこの対応を待っています",
+  "scheduleHeld": "途中で止まり、あなたを待っています",
+  "behind_one": "チェーンの後続 {{count}} 件が待機中",
+  "behind_other": "チェーンの後続 {{count}} 件が待機中"
 }

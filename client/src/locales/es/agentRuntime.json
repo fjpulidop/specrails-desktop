@@ -68,7 +68,7 @@
     "contextWindowHint": "Iguala el tamaño de contexto del servidor (n_ctx / num_ctx). Se usa para compactar resultados de herramientas antiguos antes de llenar la ventana. Por defecto 32768.",
     "maxOutput": "Presupuesto de salida por turno (tokens)",
     "maxOutputHint": "max_tokens de un turno de herramientas; un turno cortado se reintenta una vez al doble. Cuenta dentro de la ventana de contexto, así que siempre se limita al espacio restante — súbelo si el modelo razona en privado (el thinking consume este presupuesto). Por defecto 8192.",
-    "reasoningEffortRailHint": "Apagado: el selector de esfuerzo de razonamiento no aparece en la cabecera del rail para este motor.",
+    "reasoningEffortRailHint": "Apagado: el selector de esfuerzo de razonamiento no aparece en la cabecera del raíl para este motor.",
     "presetTitle": "Configuración rápida",
     "presetSmallModel": "Recomendado para modelos pequeños",
     "presetSmallModelApplied": "Preajuste para modelos pequeños aplicado",

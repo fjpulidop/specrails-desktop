@@ -124,7 +124,8 @@
       "glossaryMission": "les missions",
       "glossarySpec": "les specs",
       "glossaryRail": "les rails",
-      "interfaceLevel": "ce qui apparaît, et quand"
+      "interfaceLevel": "ce qui apparaît, et quand",
+      "scheduledRails": "les rails programmés"
     }
   },
   "errors": {

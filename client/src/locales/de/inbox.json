@@ -106,5 +106,10 @@
     "signIn": "Führe {{command}} in einem Terminal auf diesem Computer aus und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
     "signInTo": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
     "lastTry": "Letzter Versuch: {{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} Spec wartet darauf",
+  "waitsForThis_other": "{{count}} Specs warten darauf",
+  "scheduleHeld": "Sie blieb auf halbem Weg stehen und wartet auf dich",
+  "behind_one": "{{count}} dahinter in der Kette wartet",
+  "behind_other": "{{count}} dahinter in der Kette warten"
 }

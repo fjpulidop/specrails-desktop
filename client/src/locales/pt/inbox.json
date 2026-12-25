@@ -106,5 +106,10 @@
     "signIn": "Execute {{command}} num terminal deste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
     "signInTo": "Inicie sessão em {{engine}} neste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
     "lastTry": "Última tentativa: {{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} Spec espera por isto",
+  "waitsForThis_other": "{{count}} Specs esperam por isto",
+  "scheduleHeld": "Ficou a meio e espera por si",
+  "behind_one": "{{count}} atrás dela na cadeia espera",
+  "behind_other": "{{count}} atrás dela na cadeia esperam"
 }

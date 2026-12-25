@@ -2842,7 +2842,10 @@
     }
   },
   "schedule": {
-    "publicEntries": [],
+    "publicEntries": [
+      "adapters/schema.ts",
+      "index.ts"
+    ],
     "dependencies": {
       "adapters/http.ts": [
         "../../../caller",

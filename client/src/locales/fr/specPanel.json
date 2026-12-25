@@ -23,7 +23,8 @@
     "watching-ci": "Surveillance des checks",
     "delivered": "Livrée",
     "stopped": "Arrêtée",
-    "nextTry": "Prochain essai à {{time}}"
+    "nextTry": "Prochain essai à {{time}}",
+    "paused-hour": "Vous attend"
   },
   "mode": {
     "live": "Avec vous",
@@ -471,7 +472,8 @@
     "rejoined": "Personne n’a écrit pendant une demi-heure : il a remis la Spec sur son rail.",
     "slept": "Cet ordinateur a été en veille de {{from}} à {{to}}.",
     "closed": "Specrails a été fermé de {{from}} à {{to}}.",
-    "waiting-delivery": "Son travail est terminé, mais la livraison n’a pas abouti : {{said}}"
+    "waiting-delivery": "Son travail est terminé, mais la livraison n’a pas abouti : {{said}}",
+    "waiting-hour": "L’heure limite est passée : elle vous attend."
   },
   "tasks": {
     "heading": "En attente de vous",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "par MCP",
       "companion": "depuis votre téléphone",
-      "order": "demandé depuis un autre ordinateur"
+      "order": "demandé depuis un autre ordinateur",
+      "schedule": "à l’heure programmée"
     },
     "look": "Voir cette version",
     "title": "Version du {{when}}",

@@ -23,7 +23,8 @@
     "watching-ci": "Monitoraggio dei controlli",
     "delivered": "Consegnata",
     "stopped": "Fermata",
-    "nextTry": "Prossimo tentativo: {{time}}"
+    "nextTry": "Prossimo tentativo: {{time}}",
+    "paused-hour": "Ti aspetta"
   },
   "mode": {
     "live": "Con te",
@@ -471,7 +472,8 @@
     "rejoined": "Nessuno ha scritto per mezz’ora: ha rimesso la Spec sul suo rail.",
     "slept": "Questo computer è rimasto in stop dalle {{from}} alle {{to}}.",
     "closed": "Specrails è rimasto chiuso dalle {{from}} alle {{to}}.",
-    "waiting-delivery": "Il lavoro è finito, ma non è stato possibile consegnarlo: {{said}}"
+    "waiting-delivery": "Il lavoro è finito, ma non è stato possibile consegnarlo: {{said}}",
+    "waiting-hour": "L’ora limite è passata: ti aspetta."
   },
   "tasks": {
     "heading": "Tocca a te",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "tramite MCP",
       "companion": "dal tuo telefono",
-      "order": "ordinato da un altro computer"
+      "order": "ordinato da un altro computer",
+      "schedule": "all’ora programmata"
     },
     "look": "Vedi questa versione",
     "title": "Versione del {{when}}",

@@ -23,7 +23,8 @@
     "watching-ci": "チェックを監視中",
     "delivered": "納品済み",
     "stopped": "停止",
-    "nextTry": "次の再試行：{{time}}"
+    "nextTry": "次の再試行：{{time}}",
+    "paused-hour": "あなた待ち"
   },
   "mode": {
     "live": "あなたと一緒",
@@ -471,7 +472,8 @@
     "rejoined": "30 分間書き込みがなかったため、Spec をレールに戻しました。",
     "slept": "このコンピューターは {{from}} から {{to}} までスリープしていました。",
     "closed": "Specrails は {{from}} から {{to}} まで終了していました。",
-    "waiting-delivery": "作業は終わりましたが、納品できませんでした：{{said}}"
+    "waiting-delivery": "作業は終わりましたが、納品できませんでした：{{said}}",
+    "waiting-hour": "期限の時刻を過ぎました。あなたの対応を待っています。"
   },
   "tasks": {
     "heading": "あなたの対応待ち",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "MCP 経由",
       "companion": "スマートフォンから",
-      "order": "別のコンピューターから指示"
+      "order": "別のコンピューターから指示",
+      "schedule": "予約した時刻に"
     },
     "look": "このバージョンを見る",
     "title": "{{when}} のバージョン",
