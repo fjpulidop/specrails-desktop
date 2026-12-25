@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { defineIntent, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
@@ -46,7 +47,7 @@ beforeEach(() => {
     tell: (mission, text, key) => { told.push(`${mission}: ${text} [${key}]`) },
   }
 })
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+afterEach(() => { resetProcessAdmissionForTests(); fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('a yes that cannot be taken yet', () => {
   it('says what the Intent still lacks, and which repositories it changes when there are several', async () => {
@@ -58,6 +59,12 @@ describe('a yes that cannot be taken yet', () => {
     await expect(yes({ spec: id }, { said: undefined, seen: summaryOf(env, now(id)).intent!.version, decided: true })).rejects.toMatchObject({ code: 'to-decide', needs: { repositories } })
     await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringMatching(/repositor/i)] })
     expect(now(id).state).toBe('intent')
+  })
+  it('says that Specrails closed, when that is what cut its start', async () => {
+    const id = await intent()
+    host.start = async () => { beginAppProcessQuiescence(); throw new Error('git was cut') }
+    expect((await yes({ spec: id }, { then: 'alone' })).notStarted).toEqual({ mode: 'alone', code: 'closed-before-start', reason: 'Specrails closed before it started.' })
+    expect(now(id)).toMatchObject({ state: 'saved', notStarted: { code: 'closed-before-start' } })
   })
   it('does not start a second Spec in the mission that builds one, nor a step of a plan before its turn; both can be saved', async () => {
     const first = await intent(), second = await intent({ title: 'Import' }, '')
@@ -167,6 +174,23 @@ describe('a yes that was waiting when Specrails closed', () => {
     expect(keptAgreement(env, { spec: id })).toEqual({ then: 'alone' })
     await vi.waitFor(() => expect(now(id)).toMatchObject({ state: 'building', mode: 'alone' }))
     expect([written(), keptAgreement(env, { spec: id }), told]).toEqual([[], null, []])
+  })
+
+  it('stays written down when it is closing that cuts the reading, which did not fail', async () => {
+    const id = await waits({ said: undefined }), read = vi.spyOn(host, 'read')
+    beginAppProcessQuiescence()
+    marks = async () => { throw new Error('The reader was cut.') }
+    noteUnderWay('reading', env, id, false)
+    rewrite(id, record => ({ ...record }))
+    await vi.waitFor(() => expect(read).toHaveBeenCalled())
+    await expect(read.mock.results[0]!.value).rejects.toThrow('The reader was cut.')
+    await new Promise(resolve => setImmediate(resolve))
+    expect([written().length, now(id).reading!.state, summaryOf(env, now(id)).intent!.stage]).toEqual([1, 'reading', 'unread'])
+    closes(id)
+    resetProcessAdmissionForTests()
+    marks = async () => []
+    goOnWithKept(env, () => host)
+    await vi.waitFor(() => expect(now(id)).toMatchObject({ state: 'building', mode: 'alone' }))
   })
 
   it('does not when it says something else by then, or something of it is theirs to answer', async () => {

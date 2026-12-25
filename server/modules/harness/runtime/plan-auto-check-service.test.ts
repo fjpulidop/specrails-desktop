@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { proposeIntent } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { startAutoCheck, stopAutoCheck } from './auto-check-service'
@@ -78,6 +79,11 @@ describe('Auto Check of a whole plan', () => {
     await start().done
     expect(states()).toEqual(['intent', 'intent', 'intent'])
     expect(shown().autoCheck).toMatchObject({ state: 'failed', left: ids })
+    expect(loadSpec(env, ids[1]!).record.autoCheck).toBeUndefined()
+  })
+  it('begins no other when it was closing that cut the one it was on', async () => {
+    read = async () => { beginAppProcessQuiescence(); throw new Error('cut') }
+    try { await start().done } finally { resetProcessAdmissionForTests() }
     expect(loadSpec(env, ids[1]!).record.autoCheck).toBeUndefined()
   })
   it('follows the plan as it changes, joins an Auto Check that already runs, and ends with a dissolved plan', async () => {

@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { changeIntentPart, intentView, type DefineInput, type IntentStage } from '../../specs/domain/intent-card'
 import { acceptCriteria, dismissMark, openMarks, type SpecRecord } from '../../specs/domain/spec-record'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -172,6 +173,15 @@ describe('an Intent that its agent presents', () => {
     await seconds(2)
     expect((await again).read).toBe(true)
     expect(stage(id)).toBe('ready')
+  })
+  it('is still to be read when it was closing that cut the reader', async () => {
+    answers = [new Error('cut'), new Error('cut')]
+    const presented = present(INTENT)
+    beginAppProcessQuiescence()
+    try {
+      const { id } = await presented
+      expect([now(id).reading, stage(id)]).toEqual([expect.not.objectContaining({ detail: expect.anything() }), 'unread'])
+    } finally { resetProcessAdmissionForTests() }
   })
   it('is read once when it is presented twice at the same time', async () => {
     const { record } = presentIntent(PERSON, env, { conversationId: 'c' }, INTENT, 'agent')

@@ -6,13 +6,14 @@
  * being read is kept here and goes on by itself when the reading ends, unless it says something else by then than what
  * they had in front, or something of it is theirs to answer. If Specrails closes before that, it goes on on opening.
  */
+import { isAppClosing } from '../../../process-admission'
 import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, changeSpec, hasCard, loadSpec, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
-import { aboutToStart } from './about-to-start'
+import { CLOSED, aboutToStart } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
@@ -285,7 +286,7 @@ async function begin(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeH
     const { record, chain } = await host.start(item, mode, ask.engine)
     return { started: { mode, ...(record?.conversationId ? { conversationId: record.conversationId } : {}) }, ...(record ? { records: [record] } : {}), ...(chain ? { chain } : {}), ...(waits ? { queued: true as const } : {}) }
   } catch (error) {
-    const why = whyOf(error), first = records.find(({ state }) => state === 'saved')
+    const why = isAppClosing() ? CLOSED : whyOf(error), first = records.find(({ state }) => state === 'saved')
     if (first) {
       try { host.changed(changeSpec(SPECRAILS, env, first.id, (record, at) => noteNotStarted(record, mode, why, at))) } catch (failed) { console.error(`[harness] why spec ${first.id} did not start could not be written:`, failed) }
     }
@@ -400,8 +401,8 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
       return
     }
   } catch (error) {
-    // Taken back while it was being read.
-    if (!goesOn && !isMine()) return
+    // Taken back while it was being read; or closing cut the reading, and it stays written down for when Specrails opens again.
+    if (!goesOn && (!isMine() || isAppClosing())) return
     endKept(env, item, kept)
     kept.moved()
     try { tellAgent(env, item, kept, (what, records) => `They said yes to ${what}, and it is not agreed: ${whyNotAgreed(records, error)}.`) } catch (failed) { console.error('[harness] the agent could not be told that a yes no longer holds:', failed) }
