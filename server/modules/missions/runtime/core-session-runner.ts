@@ -363,13 +363,15 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
      * phase, input completed, session closed) or a stop went unconfirmed, yet
      * no `turn.completed` settled it. Read the journal once more so a late
      * completion still wins, then settle instead of holding the mission busy
-     * forever. A correction still on its way (Intent interrupt) keeps waiting.
+     * forever. That is of the turn it was said of: a correction (Intent
+     * interrupt) still on its way, or begun while the journal was read, goes on.
      */
     function settleOrphaned(cause: { closed?: string; stopTimedOut?: boolean; healed?: boolean } = {}) {
       if (settled) return
+      const said = turnId
       void catchUp().catch(() => undefined).then(() => {
         if (settled) return
-        if (!cause.closed && !cause.stopTimedOut && !cause.healed && pendingInterrupts.size > 0) return
+        if (!cause.closed && !cause.stopTimedOut && !cause.healed && (pendingInterrupts.size > 0 || turnId !== said)) return
         if (interruptRequested) finish(null)
         else if (cause.closed) finish(1, { error: `The agent session closed before the turn finished (${cause.closed}).` })
         else finish(0)
