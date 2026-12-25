@@ -1222,20 +1222,20 @@ describe('Intent turns in missions', () => {
       expect(hosts.notes!.requests.filter((request) => request.method === 'session.send').map((request) => request.params.sessionId)).toEqual(['flow:spec-1', 'flow:spec-1'])
     })
 
-    it('ends the turn of the mission that built it, keeps what it had said, and closes its session', async () => {
+    it.each([['another mission builds it', undefined, 'other_mission'], ['the person took its start back', 'person', 'stopped']] as const)('ends the turn of the mission that built it, keeps what it had said, and closes its session: %s', async (_why, by, code) => {
       const first = mission()
       builds = { [first.id]: building('flow:spec-1:a') }
       hosts.shop!.holdTurn = true
       void manager.sendMessage(first.id, 'build the basket')
       await waitFor(() => hosts.shop!.journals.get('flow:spec-1:a')?.some(({ event }) => event.type === 'turn.output') ?? false)
       builds = {}
-      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' }, by)
       // Told to stop before it is closed: Core says how the turn ended.
       expect(methods(hosts.shop!, 'flow:spec-1:a').slice(-2)).toEqual(['session.interrupt', 'session.close'])
       expect(manager.isStreaming(first.id)).toBe(false)
       await waitFor(() => !manager.isBusy(first.id))
       expect(said(first.id)).toEqual(['partial'])
-      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code: 'other_mission' })
+      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code })
       expect(broadcasts.filter((message) => message.type === 'agent_error')).toEqual([])
       // The mission goes on in its own session.
       hosts.shop!.holdTurn = false

@@ -21,7 +21,7 @@ import { intentReaderDeps } from './intent-reader-deps'
 import { projectHomeDir } from './install-config-path'
 import { originOf } from './person-words'
 import type { ProjectRegistry } from './project-registry'
-import { buildStartDeps, liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
+import { liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
 import { announceSpec } from './project-router-tickets-shared'
 import { railPlaces } from './rail-places'
 import { checkoutLooks, takenBackPorts } from './spec-checkout-release'
@@ -77,7 +77,7 @@ export function undoPortsOf({ context, env, desktopDb }: Pick<ActingFor, 'contex
       const manager = getAgentChatManager()
       for (const { queueId } of manager?.pendingMessages(conversationId) ?? []) if (queueId.startsWith(liveStartKey(project.id, id))) manager!.removeQueued(conversationId, queueId)
     },
-    leave: async session => { await buildStartDeps(context, 0, project.provider ?? 'claude').leave?.(session) },
+    leave: async ({ conversationId, flowId, coreSessionId }) => getAgentChatManager()?.leaveBuild(conversationId, { projectId: project.id, flowId, coreSessionId: coreSessionId(project.id) }, 'person'),
     idle,
     missionOf: ({ id, conversationId }) => {
       const origin = originOf(env, id)

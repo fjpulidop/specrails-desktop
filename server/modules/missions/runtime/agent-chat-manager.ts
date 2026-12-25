@@ -695,22 +695,22 @@ export class AgentChatManager {
   }
 
   /**
-   * Another mission builds this Spec from now on. The session this one built it in takes no more turns, so that two agents
-   * never work in one checkout; a turn that runs in it is cut as when the person stops it, with what it had said kept. What
-   * the mission does elsewhere (in its own session, in another Spec) goes on. Settles once the session is closed; the
-   * mission may be gone, and the session one this process never used. Never throws.
+   * Another mission builds this Spec from now on, or the person took back the start of its build (`by`). The session this one
+   * built it in takes no more turns, so that two agents never work in one checkout; a turn that runs in it is cut, with what it
+   * had said kept. What the mission does elsewhere (in its own session, in another Spec) goes on. Settles once the session is
+   * closed; the mission may be gone, and the session one this process never used. Never throws.
    */
-  async leaveBuild(conversationId: string, build: { projectId: string; flowId: string; coreSessionId: string }): Promise<void> {
+  async leaveBuild(conversationId: string, build: { projectId: string; flowId: string; coreSessionId: string }, by: 'mission' | 'person' = 'mission'): Promise<void> {
     if (this._disposed || !this._coreSessions) return
     const turn = this._buildTurns.get(conversationId)
     if (turn && turn.flowId === build.flowId && turn.projectId === build.projectId) {
-      this.abort(conversationId, { by: 'mission' })
+      this.abort(conversationId, { by })
       // Core still has to say how it ended. One that does not end is ended by closing its session.
       let timer: ReturnType<typeof setTimeout> | undefined
       await Promise.race([turn.settled, new Promise<void>((resolve) => { timer = setTimeout(resolve, LEAVE_BUILD_WAIT_MS); timer.unref?.() })])
       clearTimeout(timer)
     }
-    await this._coreSessions.closeFlowSession({ id: conversationId, pinned_project_id: build.projectId }, build.coreSessionId, 'built_by_another_mission')
+    await this._coreSessions.closeFlowSession({ id: conversationId, pinned_project_id: build.projectId }, build.coreSessionId, by === 'mission' ? 'built_by_another_mission' : 'build_taken_back')
   }
 
   /** True while the conversation runs in Intent (mid-turn input interrupts). */

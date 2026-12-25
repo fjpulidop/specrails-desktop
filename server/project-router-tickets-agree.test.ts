@@ -84,7 +84,7 @@ beforeEach(() => {
   setAgentChatManager({
     isBusy: (id: string) => busy.has(id), pendingMessages: () => [], removeQueued: () => true, notifyConversationCreated: vi.fn(),
     startAutomaticTurn: async (conversationId: string, text: string, { turnKey }: { turnKey: string }) => { turns.push({ conversationId, text, key: turnKey }); return 'started' },
-    leaveBuild: async (conversationId: string, build: object) => { left.push({ conversationId, ...build }) },
+    leaveBuild: async (conversationId: string, build: object, by?: string) => { left.push({ conversationId, ...build, by }) },
   } as unknown as AgentChatManager)
   app = express()
   app.use(express.json())
@@ -488,6 +488,14 @@ describe('taking a yes back', () => {
     Object.assign(getAgentChatManager()!, { pendingMessages: () => [{ queueId: 'they-wrote-it' }, { queueId: turns[0]!.key }], removeQueued })
     expect((await undo(id)).body.record.state).toBe('intent')
     expect(removeQueued.mock.calls).toEqual([[mission, turns[0]!.key]])
+  })
+
+  it('ends the turn that builds it as one that they stopped', async () => {
+    const id = await intent()
+    await agree(id, 'live')
+    fs.writeFileSync(path.join(projectHomeDir('proj'), 'specs', String(id), 'build-session.json'), JSON.stringify({ generation: 0, conversationId: mission }))
+    expect((await undo(id)).status).toBe(200)
+    expect(left).toEqual([{ conversationId: mission, projectId: 'proj-1', flowId: `spec-${id}`, coreSessionId: `flow:spec-${id}:${mission}:proj-1`, by: 'person' }])
   })
 
   it('goes on with its building when its agent did something until its turn ended', async () => {
