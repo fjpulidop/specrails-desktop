@@ -48,6 +48,6 @@ Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa
 
 **Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gastos, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
 
-Quando um rail entrega ou para, ou pede para emendar um critério, recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
+Quando um rail entrega, se detém ou pede para emendar um critério, você recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
 
 Com o Companion fechado, o seu telemóvel pode avisá-lo [através da nuvem](../cloud/4-phone-and-notices.md#notices).

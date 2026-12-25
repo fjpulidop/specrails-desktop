@@ -36,7 +36,7 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(text(intent({ action: 'open-chain' })).kindLabel).toBe('A plan waits for your word')
     expect(inboxAttentionText(intent({ intent: { asks: 1 } }))).toEqual({ title: 'One question waits for you', body: 'Alpha · Export the customers' })
     await loadLanguage('es')
-    expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu palabra')
+    expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu visto bueno')
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

@@ -18,7 +18,7 @@ En la conversación que la construye, la fila de encima del cuadro de mensaje ab
 
 - Cada criterio y cómo está: **Sin prueba**, **Con prueba**, **Verificado sobre el contenido actual**, **A tu juicio**, o **Retirado** por una enmienda.
 - **Qué falta para entregar**: criterios sin prueba, enmiendas que esperan por ti, hallazgos que bloquean, contenido sin verificar o sin revisar.
-- **Última verificación**, **Review**, **Decisiones y enmiendas**, **Reglas y límite** y **Lo que hizo el supervisor**.
+- **Última verificación**, **Revisión**, **Decisiones y enmiendas**, **Reglas y límite** y **Lo que hizo el supervisor**.
 - **Te toca a ti**, arriba: una fila por cada cosa que tienes que decidir.
 
 ## Qué puedes hacer con ella
@@ -43,11 +43,11 @@ Un día después de cerrar o descartar una Spec, su checkout se quita del disco;
 
 Al final del panel, **Historial** muestra lo que ha cambiado en la Spec, lo más reciente primero: quién lo hizo, desde dónde, en cuál de tus ordenadores y qué. Empieza en el primer cambio hecho con esta versión de Specrails.
 
-**Ver esta versión** enseña lo que decía la Spec entonces junto a lo que dice ahora. **Recuperarla** hace un cambio nuevo, tuyo, y no se pierde nada: un Intent vuelve entero; una Spec guardada, solo en sus criterios, y no mientras se construye. Cómo fue el trabajo (estado, pruebas, reviews, reglas, entrega) no vuelve nunca. **Hacer un Intent nuevo** empieza otro a partir de esa versión; es lo que ofrece una Spec cerrada o descartada.
+**Ver esta versión** enseña lo que decía la Spec entonces junto a lo que dice ahora. **Recuperarla** hace un cambio nuevo, tuyo, y no se pierde nada: un Intent vuelve entero; una Spec guardada, solo en sus criterios, y no mientras se construye. Cómo fue el trabajo (estado, pruebas, revisiones, reglas, entrega) no vuelve nunca. **Hacer un Intent nuevo** empieza otro a partir de esa versión; es lo que ofrece una Spec cerrada o descartada.
 
 Si se pegó algo por error, **Olvidar esta versión** borra lo que decía, y **Borrar el historial** lo borra todo. Una enmienda conserva el texto al que sustituyó, y eso es parte de la Spec, no de su historial.
 
-En un [perfil en la nube](../cloud/2-several-computers.md), no llega a una copia que otro ordenador ya haya descargado y no actualice nunca: si había una contraseña, cámbiala.
+En un [perfil en la nube](../cloud/2-several-computers.md), ese borrado no llega a una copia que otro ordenador ya haya descargado y no actualice nunca: si había una contraseña, cámbiala.
 
 ## Dónde se guarda
 

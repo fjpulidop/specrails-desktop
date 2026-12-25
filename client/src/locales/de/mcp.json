@@ -3,7 +3,7 @@
   "explainer": {
     "what": "Ein MCP-Server (Model Context Protocol) lässt andere KI-Tools wie Claude Desktop, Cursor oder jeden MCP-Client direkt mit Specrails sprechen. Sie können deine Projekte durchsuchen, Specs lesen und, wenn du es erlaubst, Arbeit starten. Alles läuft über eine einzige sichere lokale Verbindung.",
     "how": "Standardmäßig eingeschaltet. Verbinde unten Claude Code oder Codex oder kopiere die Client-Konfiguration in ein anderes KI-Tool. Specrails lauscht nur auf deinem eigenen Rechner; nichts ist aus dem Internet erreichbar.",
-    "grants": "Alle Berechtigungsstufen sind standardmäßig aktiv. Deaktivieren Sie eine Stufe, um einzuschränken, was Clients tun dürfen – eine Fähigkeit nach der anderen."
+    "grants": "Alle Berechtigungsstufen sind standardmäßig aktiv. Deaktiviere eine Stufe, um einzuschränken, was Clients tun dürfen – eine Fähigkeit nach der anderen."
   },
   "enable": {
     "on": "MCP-Server an",
@@ -39,12 +39,12 @@
   },
   "token": {
     "heading": "Zugriffstoken",
-    "description": "Ihr Client authentifiziert sich mit diesem Token. Behandeln Sie es wie ein Passwort.",
+    "description": "Dein Client authentifiziert sich mit diesem Token. Behandle es wie ein Passwort.",
     "hint": "Token endet auf {{hint}}",
     "copyToken": "Token kopieren",
     "tokenCopied": "Token kopiert",
     "regenerate": "Neu generieren",
-    "regenerateConfirm": "Zugriffstoken neu generieren? Jeder Client, der das alte Token verwendet, funktioniert nicht mehr, bis Sie seine Konfiguration aktualisieren.",
+    "regenerateConfirm": "Zugriffstoken neu generieren? Jeder Client, der das alte Token verwendet, funktioniert nicht mehr, bis du seine Konfiguration aktualisierst.",
     "regenerated": "Zugriffstoken neu generiert",
     "regenerateFailed": "Token konnte nicht neu generiert werden",
     "regenerateConfirmTitle": "Zugriffstoken neu generieren?"

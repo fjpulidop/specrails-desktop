@@ -28,7 +28,7 @@ Auch deine App-Einstellungen gehen mit, etwa Theme, Sprache und Ausgabenlimits.
 
 Was nicht mitgeht:
 
-- **Dein Code.** Er lebt in deinem Repository und kommt mit Git von einem Computer zum anderen, wie immer. Was eine Mission daraus zitiert, geht mit ihren Nachrichten mit.
+- **Dein Code.** Er liegt in deinem Repository und kommt mit Git von einem Computer zum anderen, wie immer. Was eine Mission daraus zitiert, geht mit ihren Nachrichten mit.
 - **Deine Schlüssel und Anmeldungen** bei Claude, Codex und den anderen Anbietern und die Werte von Umgebungsvariablen. Nur die Namen der Variablen gehen mit.
 - **Angehängte Dateien.** Von denen einer Mission sehen die anderen Computer die Namen, von denen einer Spec nichts.
 - **Was deine Prüfungen und Nachweise ausgeben.** Die anderen Computer sehen, ob sie bestanden haben.

@@ -25,7 +25,7 @@ Ein nicht verfügbarer Betrag ist kein kostenloser Aufruf. Geschätzte Kosten (b
 
 Öffne die **Analytics** eines Projekts und geh zu **Ausgabenlimits**. Setze **tägliche, wöchentliche und monatliche** Limits für dieses Projekt und für die ganze App. Sie richten sich nach deiner Ortszeit. Lass ein Feld leer für kein Limit. Es gilt das niedrigere der Limits von Projekt und App. **Einstellungen ▸ Erweitert** zeigt auch das tägliche Limit der ganzen App.
 
-Limits zählen auf [jedem Computer getrennt](../cloud/2-several-computers.md#spending), auch bei einem Projekt in einem Cloud-Profil.
+Limits gelten für [jeden Computer einzeln](../cloud/2-several-computers.md#spending), auch bei einem Projekt in einem Cloud-Profil.
 
 Solange ein Limit aufgebraucht ist:
 

@@ -43,7 +43,7 @@ Un giorno dopo che una Spec è stata chiusa o scartata, il suo checkout viene to
 
 Alla fine del pannello, **Cronologia** mostra che cosa è cambiato nella Spec, dal più recente: chi l’ha fatto, da dove, su quale dei tuoi computer e che cosa. Comincia dalla prima modifica fatta con questa versione di Specrails.
 
-**Vedi questa versione** mostra ciò che la Spec diceva allora accanto a ciò che dice adesso. **Riportala** fa una nuova modifica, tua, e non si perde nulla: un Intent torna per intero; una Spec salvata solo nei suoi criteri, e non mentre è in costruzione. Com’è andato il lavoro (stato, prove, revisioni, regole, consegna) non torna mai. **Crea un nuovo Intent** ne comincia un altro da quella versione; è ciò che offre una Spec chiusa o scartata.
+**Vedi questa versione** mostra ciò che la Spec diceva allora accanto a ciò che dice adesso. **Ripristina questa versione** fa una nuova modifica, tua, e non si perde nulla: un Intent torna per intero; una Spec salvata solo nei suoi criteri, e non mentre è in costruzione. Com’è andato il lavoro (stato, prove, revisioni, regole, consegna) non torna mai. **Crea un nuovo Intent** ne comincia un altro da quella versione; è ciò che offre una Spec chiusa o scartata.
 
 Se è stato incollato qualcosa per errore, **Dimentica questa versione** cancella ciò che diceva, e **Cancella la cronologia** cancella tutto. Un emendamento conserva il testo che ha sostituito, e quello fa parte della Spec, non della sua cronologia.
 

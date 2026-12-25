@@ -18,7 +18,7 @@ Una buona regola: inizia in Missione. Vai sul Board per vedere a che punto è og
 
 Scegli **Nuova missione**, seleziona il progetto, il modello di IA e l’effort, e scrivi cosa vuoi. Vedi [la tua prima missione](../missions/1-first-mission.md).
 
-Il **pannello laterale** a destra apre il lavoro senza lasciare la conversazione: **Rails**, **Specs**, **Analytics**, **Browser**, **Terminale** e **File**. All’inizio è nascosto; mostralo con il pulsante all’estremità destra della barra del titolo.
+Il **pannello laterale** a destra apre il lavoro senza lasciare la conversazione: **Rails**, **Spec**, **Analytics**, **Browser**, **Terminale** e **File**. All’inizio è nascosto; mostralo con il pulsante all’estremità destra della barra del titolo.
 
 ## Board
 

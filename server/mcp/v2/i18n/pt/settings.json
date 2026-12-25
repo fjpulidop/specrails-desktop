@@ -1,6 +1,6 @@
 {
   "scope.app": "a aplicação",
-  "summary.index": "{{count}} seções de configurações. Leia uma com get e uma seção; terminal e os limites de gasto (seção budget) valem para todo o app, a menos que você passe project.",
+  "summary.index": "{{count}} secções de definições. Leia uma com get e uma secção; terminal e os limites de gastos (secção budget) valem para toda a app, a menos que passe project.",
   "summary.get": "Definições de {{section}} de {{scope}}: {{count}} valores com a origem de cada um.",
   "summary.set": "{{section}} guardado para {{scope}}: {{keys}}.",
   "summary.checks_wait": "As verificações escritas por {{from}} esperam que a pessoa as aceite neste computador. Até lá são executadas as últimas aceites.",
@@ -9,7 +9,7 @@
   "effect.change": "Altera {{section}} para {{project}}: {{changes}}.",
   "effect.accept_checks": "Aceita neste computador as verificações escritas por {{from}}: {{commands}}. A partir de agora são executadas aqui em vez destas: {{inUse}}.",
   "risk.subagents_on": "Os agentes podem iniciar subagentes, que gastam por conta própria.",
-  "risk.env_files_on": "Os agentes em cada cópia de trabalho podem ler os arquivos .env do projeto.",
+  "risk.env_files_on": "Os agentes em cada cópia de trabalho podem ler os ficheiros .env do projeto.",
   "risk.env_inherit": "Os agentes recebem todo o ambiente do Desktop, incluindo segredos.",
   "risk.mcp_server": "Os agentes das missões vão iniciar este programa de servidor MCP.",
   "risk.threshold_change": "Muda quando os agentes devem perguntar-lhe antes de gastar.",

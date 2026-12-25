@@ -25,4 +25,4 @@ Um die Verbindung zu verwalten, öffne **Plugins**, wähle **Verwalten** auf der
 
 ## Wenn ein Update fehlschlägt
 
-Specrails versucht jedes Update erneut, und eines, das immer wieder fehlschlägt, erscheint in deiner [Liste „Offen“](../getting-started/7-the-inbox.md) als **Jira-Sync fehlgeschlagen**, statt verloren zu gehen. Prüfe, ob Jira diesen Statuswechsel erlaubt, und drücke dann **Wiederholen**. Steht dort **Jira getrennt**, ist dein Token abgelaufen: Drücke **Neu verbinden**.
+Specrails versucht jedes Update erneut, und eines, das immer wieder fehlschlägt, erscheint in deiner [Liste „Offen“](../getting-started/7-the-inbox.md) als **Jira-Sync fehlgeschlagen**, statt verloren zu gehen. Prüfe, ob Jira diesen Statuswechsel erlaubt, und drücke dann **Wiederholen**. Bleiben Updates unter **Ausstehende Jira-Updates** stehen, ist vielleicht dein Token abgelaufen: Drücke **Trennen** und verbinde das Projekt mit einem neuen Token noch einmal.

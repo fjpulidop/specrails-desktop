@@ -1,13 +1,13 @@
 # Chiedere a un altro computer di costruire {#ask-another-computer}
 
-Puoi stare a un computer e far fare il lavoro a un altro dei tuoi: lo chiedi dal portatile, e quello di casa costruisce. Lavora con i suoi agenti, e ciò che spende conta lì.
+Puoi essere davanti a un computer e far fare il lavoro a un altro dei tuoi: lo chiedi dal portatile, e quello di casa costruisce. Lavora con i suoi agenti, e ciò che spende conta lì.
 
-## Attivarlo lì {#accept-orders}
+## Accettare le richieste lì {#accept-orders}
 
-All’inizio, nessun computer accetta richieste da un altro. Lo attivi davanti a quello che farà il lavoro:
+All’inizio, nessun computer accetta richieste da un altro. Si attiva davanti a quello che farà il lavoro:
 
 1. Su quel computer, apri **Impostazioni ▸ Profili** e trova **Richieste dai tuoi computer e telefoni**.
-2. Attiva il computer da cui farai le richieste. Se lì non sono mai state confrontate le lettere dei due, ti chiede di farlo prima.
+2. Attiva l’interruttore del computer da cui farai le richieste. Se lì non sono mai state confrontate le lettere dei due, ti chiede di farlo prima.
 3. Leggi che cosa stai permettendo e scegli **Accetta le sue richieste**.
 
 Vale in un solo senso. Se vuoi che ciascuno possa chiedere all’altro, attivalo su entrambi. Si disattiva nello stesso posto.
@@ -24,7 +24,7 @@ Lì una Spec viene sempre costruita [da sola, su un rail](../building/1-live-or-
 - **Per una catena**: lanciarla o metterla in pausa.
 - **Per una missione**: scrivere al suo agente, rispondere a ciò che chiede o interromperlo.
 
-Lo chiedi dove la vedi: nel pannello della Spec, sulla scheda della catena o nella missione. Se la Spec, la catena o la domanda non è più come l’hai vista, l’altro computer non fa nulla e te lo dice.
+Lo chiedi dal pannello della Spec, dalla scheda della catena o dalla missione. Se la Spec, la catena o la domanda non è più come l’hai vista, l’altro computer non fa nulla e te lo dice.
 
 ## Cosa non puoi chiedere
 
@@ -40,6 +40,6 @@ Deve essere acceso, attivo e con Specrails aperto. Chiudere la finestra non chiu
 
 - **Lascialo attivo.** Attiva lì [Mantieni il computer attivo](../insights/4-background-processes.md). Un portatile con il coperchio chiuso può comunque andare in sospensione.
 - **Costruisce dal repository remoto.** Fai prima il push di ciò che l’altro computer deve avere.
-- **Comandi.** Un lancio lì accetta anche lì i comandi del progetto che avevi già accettato qui. Qualsiasi altro blocca il lancio finché non lo accetti su quel computer.
+- **Comandi.** Quando lanci lì, valgono anche i comandi del progetto che avevi già accettato qui. Qualsiasi altro blocca il lancio finché non lo accetti su quel computer.
 - **I limiti che contano sono i suoi.** Se un limite di spesa di quel computer è esaurito, non lancia nulla.
 - **Anche il tuo telefono può chiedere**, se quel computer accetta le sue richieste. Vedi [il tuo telefono tramite il cloud](4-phone-and-notices.md).

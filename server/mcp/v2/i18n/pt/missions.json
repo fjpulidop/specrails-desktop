@@ -8,7 +8,7 @@
   "error.message_required": "Esta ação precisa de uma mensagem.",
   "error.no_limit": "Esta missão não está parada por um limite de utilização; passe options.at.",
   "error.network_op": "Informe options.op: resume, pause, wait ou cancel.",
-  "error.not_waiting": "Esta missão não está aguardando a rede.",
+  "error.not_waiting": "Esta missão não está à espera da rede.",
   "error.no_messages": "Esta missão ainda não tem mensagens.",
   "error.not_in_project": "{{mission}} não está neste projeto.",
   "error.nothing_to_update": "Nada para atualizar: passe title, provider, model, effort ou uma opção.",
@@ -17,7 +17,7 @@
   "hold.cards": "{{count}} cartão(ões) aguardam a sua decisão.",
   "hold.input_waiting": "Sua mensagem chegou ao agente; ele ainda não começou a tratá-la.",
   "hold.behind_agent_turn": "{{count}} mensagem(ns) aguardam o turno que o agente iniciou por conta própria.",
-  "hold.input_stuck": "A sessão do agente ainda não pegou sua mensagem; o Specrails está verificando.",
+  "hold.input_stuck": "A sessão do agente ainda não recebeu a sua mensagem; o Specrails está a verificar.",
   "hold.limit_scheduled": "Parada pelo limite de utilização do fornecedor; continua sozinha às {{at}}.",
   "hold.network_lost": "Não foi possível acessar {{provider}} e a espera terminou; continue quando a rede voltar.",
   "hold.network_paused": "Não foi possível acessar {{provider}}; a espera está pausada.",
@@ -124,12 +124,12 @@
   "preview.workspace_blocked": "{{name}} está bloqueado: {{reason}}",
   "error.workspace_blocked": "Este plano não pode ser preparado assim: desmarque ou corrija os repositórios bloqueados (options.include, options.destinations).",
   "summary.workspace_ready": "Espaço de trabalho pronto: {{project}}.",
-  "opening.workspace": "Que objetivo queres alcançar? Qual é a tua missão para hoje? Conta-me a ideia: procuro os repositórios que se encaixam nela e crio-te um projeto. E se preferires um projeto completamente novo, pede-mo: crio-o e adiciono-o ao Specrails por ti.",
+  "opening.workspace": "Que objetivo quer alcançar? Qual é a sua missão para hoje? Conte-me a ideia: procuro os repositórios que se encaixam nela e crio-lhe um projeto. E se preferir um projeto completamente novo, peça-mo: crio-o e adiciono-o ao Specrails por si.",
   "choice.workspace_approve": "Clona ou cria os repositórios e prepara o projeto.",
   "summary.created_opening": "{{mission}} criada com o convite do agente (data.ask): mostre-o à pessoa tal como está e envie a resposta com send.",
   "preview.session_renew": "Continua «{{title}}» numa nova sessão do agente a partir de uma passagem de contexto; depois um turno automático retoma o próximo passo.",
   "summary.session_renewed": "{{mission}} continua numa nova sessão a partir da sua passagem de contexto.",
   "summary.session_renewal_pending": "A renovação de {{mission}} está pendente; ocorre quando isto terminar: {{waits}}.",
   "summary.session_renewal_none": "Nada a renovar em {{mission}}.",
-  "summary.files": "{{count}} arquivo(s) correspondem a “{{query}}”."
+  "summary.files": "{{count}} ficheiro(s) correspondem a “{{query}}”."
 }

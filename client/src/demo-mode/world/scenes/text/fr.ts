@@ -95,7 +95,7 @@ export const fr: SceneTexts = {
     anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : lancez la chaîne depuis le tableau, faites construire une Spec seule ou fusionnez la pull request qui est prête.',
   },
   projects: {
-    opening: 'Quel objectif veux-tu atteindre ? Quelle est ta mission du jour ? Raconte-moi l\'idée : je trouve les dépôts qui y correspondent et je te crée un projet. Et si tu préfères un projet entièrement nouveau, demande-le-moi : je le créerai et l\'ajouterai à Specrails pour toi.',
+    opening: 'Quel objectif voulez-vous atteindre ? Quelle est votre mission du jour ? Racontez-moi l\'idée : je trouve les dépôts qui y correspondent et je vous crée un projet. Et si vous préférez un projet entièrement nouveau, demandez-le-moi : je le créerai et l\'ajouterai à Specrails pour vous.',
     title: 'Suivre les livraisons sur une carte',
     ask: 'Nos clients n’arrêtent pas d’appeler pour savoir où est leur commande. J’aimerais qu’ils puissent suivre la livraison sur une carte, depuis la boutique.',
     reply: 'Deux de vos dépôts ont déjà presque tout : `orders-api` sait où se trouve chaque commande, et `shop-web` est ce que voient les clients. La carte, elle, n’existe encore nulle part : je lui donnerais donc son propre dépôt.\n\nVoici l’espace de travail que je propose. Décochez ce que vous ne voulez pas, changez le nom ou les dossiers, puis approuvez-le.',

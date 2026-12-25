@@ -56,7 +56,7 @@ const KINDS: Array<{ kind: string; args: Row; options?: Row; says: string[]; sen
   { kind: 'chain.launch', args: { ref: 'chain:shop-api/K1' }, says: ['Launch the chain K1 «First steps»', 'nobody present'], sent: { item: 'chain/K1' } },
   { kind: 'chain.hold', args: { ref: 'chain:shop-api/K1' }, view: () => askableView({ builds: [buildOnTower({ chain: 'K1' })] }), says: ['Hold the chain K1'], sent: { item: 'chain/K1' } },
   { kind: 'mission.send', args: { ref: `mission:${MISSION}` }, options: { text: ' Go on.\nWith both. ' }, says: ['Write in the mission «Export»', '> Go on.\n> With both.'], sent: { item: `mission/${MISSION}`, seen: 'last-one', text: 'Go on.\nWith both.' } },
-  { kind: 'mission.card', args: { ref: `mission:${MISSION}` }, options: { card: 'm1:options:0', answer: 1 }, says: ['Answer a question of the mission', '> The second one'], sent: { item: `mission/${MISSION}`, seen: HASH('o'), card: 'm1:options:0', answer: 1 } },
+  { kind: 'mission.card', args: { ref: `mission:${MISSION}` }, options: { card: 'm1:options:0', answer: 1 }, says: ['Answer a question in the mission', '> The second one'], sent: { item: `mission/${MISSION}`, seen: HASH('o'), card: 'm1:options:0', answer: 1 } },
   { kind: 'mission.card', args: { ref: `mission:${MISSION}` }, options: { card: 'm1:workspace-plan:0', answer: 'dismiss' }, says: ['> None of these'], sent: { item: `mission/${MISSION}`, seen: HASH('p'), card: 'm1:workspace-plan:0', answer: 'dismiss' } },
   { kind: 'mission.stop', args: { ref: `mission:${MISSION}` }, says: ['Interrupt the agent of the mission «Export»', '10 minutes'], sent: { item: `mission/${MISSION}` } },
 ]

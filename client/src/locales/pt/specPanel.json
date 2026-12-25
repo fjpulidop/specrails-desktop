@@ -427,8 +427,8 @@
       "noProgress": "A mesma falha voltava uma e outra vez e nada avançava.",
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
       "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
-      "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
-      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
+      "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance a Spec de novo e uma nova missão constrói-a.",
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a."
     }
   },
   "stopBuild": {
@@ -436,7 +436,7 @@
     "title": "Deixar de a construir?",
     "body": "O agente é interrompido. O que fez fica, e pode continuar daí mais tarde.",
     "confirm": "Parar",
-    "reason": "Foi parada por si."
+    "reason": "Foi você que a parou."
   },
   "log": {
     "heading": "O que o supervisor fez",
@@ -533,7 +533,7 @@
   "commands": {
     "heading": "Comandos escritos noutro lugar",
     "launchAccepts": "Construí-la aqui executa estes neste computador. Ao lançar, aceita-os.",
-    "ask": "Construí-la aqui executaria estes neste computador. Leia-os antes de os aceitar. Sem eles, são executadas as últimas verificações aceites, e o que eles provam fica por provar.",
+    "ask": "Construí-la aqui executaria estes neste computador. Leia-os antes de os aceitar. Sem eles, são executadas as últimas verificações aceites, e o que estes provariam fica por provar.",
     "review": "Vieram de outro dos seus computadores ou de um telemóvel, e não são executados aqui até os aceitar.",
     "accept": "Aceitá-los",
     "acceptAndBuild": "Aceitar e construir",
@@ -764,12 +764,12 @@
   },
   "repositories": {
     "label": "Repositórios",
-    "hint": "Os que o seu trabalho altera: o agente deteta-os e o senhor corrige-os.",
+    "hint": "Os que o seu trabalho altera: o agente deteta-os e você corrige-os.",
     "none": "Ainda não escolhidos: não pode ser construída até dizer quais."
   },
   "history": {
     "heading": "Histórico",
-    "empty": "Nada mudou desde que o histórico começa.",
+    "empty": "Nada mudou desde que o histórico começou.",
     "failed": "Não foi possível ler o histórico.",
     "unexplained": "O estado atual da Spec não vem de nenhuma destas alterações: foi alterada fora do Specrails, por uma versão anterior ou num computador cujo histórico não chegou aqui.",
     "older_one": "{{count}} alteração mais antiga já não é guardada.",
@@ -824,7 +824,7 @@
       "new": "Com esta versão faz-se um Intent novo, e esta Spec fica como está."
     },
     "stays": "O que não volta: {{fields}}.",
-    "jira": "Também muda a issue do Jira: {{fields}}.",
+    "jira": "Também muda o ticket do Jira: {{fields}}.",
     "bringBack": "Trazê-la de volta",
     "makeNew": "Criar um Intent novo",
     "newInstead": "Criar antes um Intent novo com ela",

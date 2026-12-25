@@ -510,7 +510,7 @@
     "specrailsFailure": "Specrails itself kept failing",
     "otherComputer": "Another computer went on with it",
     "otherMission": "Another mission went on with it",
-    "closed": "Specrails was closed while it was answering",
+    "closed": "Specrails was closed while the agent was answering",
     "notStarted": "{{provider}} could not be started",
     "noAnswer": "It ended without an answer"
   },

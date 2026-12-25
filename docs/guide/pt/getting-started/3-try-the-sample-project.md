@@ -20,7 +20,7 @@ Se ainda não houver nenhum fornecedor instalado e com sessão iniciada, aparece
 
 ## Passar ao seu próprio projeto
 
-O guia termina com **Agora adiciona o teu próprio projeto**. **Remover exemplo** retira o exemplo da lista de projetos; a pasta fica no disco a menos que escolha também apagá-la, o que não se pode desfazer.
+O guia termina com **Agora adicione o seu próprio projeto**. **Remover exemplo** retira o exemplo da lista de projetos; a pasta fica no disco a menos que escolha também apagá-la, o que não se pode desfazer.
 
 ## Rever a visita guiada
 

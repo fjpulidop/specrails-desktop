@@ -190,7 +190,7 @@
     "cancel": "Annuler"
   },
   "pairCode": {
-    "description": "Ouvrez Companion sur votre téléphone, choisissez « Associer avec un code » et saisissez ce code.",
+    "description": "Ouvrez Companion sur votre téléphone, choisissez « Appairer avec un code » et saisissez ce code.",
     "typeIt": "Saisissez ce code dans Companion",
     "codeLabel": "Code d'appairage : {{code}}",
     "expiresIn": "Valable {{time}}",
@@ -658,7 +658,7 @@
       "hint": "Elles remplacent les instructions globales dans ce projet et s'ajoutent aux règles de base de Specrails.",
       "placeholder": "Par exemple : raisonne d'abord à partir du domaine, propose le plus petit changement et écris les tests avant le code.",
       "startFromGlobal": "Partir des globales",
-      "empty": "Écris les instructions ou choisis Utiliser les globales.",
+      "empty": "Écrivez les instructions ou choisissez Utiliser les globales.",
       "count": "{{count}} / {{max}} caractères"
     },
     "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de spec.",

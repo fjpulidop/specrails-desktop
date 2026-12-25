@@ -49,7 +49,7 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'cloud-slow-down', [], '')).toBe('Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
-    expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request is not of any repository of this project, so nothing was done to it.')
+    expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request does not belong to any repository of this project, so nothing was done to it.')
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
   })
 
@@ -70,7 +70,8 @@ describe('the cloud in the person’s words', () => {
     // As `left-alone.test.ts` has them: a Spec, a chain, and one that nobody knows who was building.
     const there = 'St. Mary. MacBook was building it when this project went on only on this computer. Start it to build it here.'
     const reasons = [there, there.replace('Start', 'Launch'), 'It was not being built here when this project went on only on this computer. Launch it to build it here.']
-    expect(reasons.map((reason) => reasonWords(t, reason))).toEqual([there, there, reasons[2]!.replace('Launch', 'Start')])
+    const local = 'when this project became a local project. Start it to build it here.'
+    expect(reasons.map((reason) => reasonWords(t, reason))).toEqual([`St. Mary. MacBook was building it ${local}`, `St. Mary. MacBook was building it ${local}`, `It was not being built here ${local}`])
     await setLanguage('es')
     const es = i18n.getFixedT('es', 'cloudProfiles') as TFunction<'cloudProfiles'>
     await setLanguage('en')
@@ -174,7 +175,7 @@ describe('the cloud in the person’s words', () => {
   it('says how the last notice to a phone went, whether it was a test, and what puts it right', () => {
     const at = new Date().toISOString(), last = (how: NoticeEnd, test = false) => lastNoticeWords(t, { at, how, test })
     expect(last('taken')).toBe('The last one was sent less than a minute ago.')
-    expect(last('taken', true)).toBe('The test was sent less than a minute ago. If it did not show, check whether the phone silences notices.')
+    expect(last('taken', true)).toBe('The test was sent less than a minute ago. If it did not show, check whether the phone is silencing notices.')
     expect(last('unreachable', true)).toContain('for lack of connection')
     expect(last('no_pass')).toContain('Opening Companion on it renews it.')
     // Its app makes another way in by itself.

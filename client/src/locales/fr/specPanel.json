@@ -427,8 +427,8 @@
       "noProgress": "Le même échec revenait sans cesse et rien n’avançait.",
       "specrailsFailure": "Specrails lui-même continuait d’échouer. L’agent ne contourne pas cela.",
       "prClosed": "Sa pull request a été fermée sans être fusionnée : le travail n’est pas entré. Relancez-la pour en ouvrir une nouvelle, ou abandonnez-la.",
-      "missionElsewhere": "Un autre ordinateur continue sa mission : personne ne la construisait ici. Son travail est resté où il était : continuez d’abord la mission ici, ou relancez-la et une nouvelle mission la construira.",
-      "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez-la, ou relancez-la simplement et une nouvelle mission la construira."
+      "missionElsewhere": "Un autre ordinateur continue sa mission : personne ne la construisait ici. Son travail est resté où il était : continuez d’abord la mission ici, ou relancez la Spec et une nouvelle mission la construira.",
+      "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez la Spec, ou relancez simplement la Spec et une nouvelle mission la construira."
     }
   },
   "stopBuild": {
@@ -533,7 +533,7 @@
   "commands": {
     "heading": "Commandes écrites ailleurs",
     "launchAccepts": "La construire ici les exécute sur cet ordinateur. Lancer revient à les accepter.",
-    "ask": "La construire ici les exécuterait sur cet ordinateur. Lisez-les avant de les accepter. Sans elles, ce sont les dernières vérifications acceptées qui s’exécutent, et ce qu’elles prouvent reste sans preuve.",
+    "ask": "La construire ici les exécuterait sur cet ordinateur. Lisez-les avant de les accepter. Sans elles, ce sont les dernières vérifications acceptées qui s’exécutent, et ce que les nouvelles devaient prouver reste sans preuve.",
     "review": "Elles viennent d’un autre de vos ordinateurs ou d’un téléphone, et ne s’exécutent pas ici tant que vous ne les acceptez pas.",
     "accept": "Les accepter",
     "acceptAndBuild": "Accepter et construire",
@@ -825,7 +825,7 @@
     },
     "stays": "Ce qui ne revient pas : {{fields}}.",
     "jira": "Son ticket Jira change aussi : {{fields}}.",
-    "bringBack": "La faire revenir",
+    "bringBack": "Rétablir cette version",
     "makeNew": "Créer un nouvel Intent",
     "newInstead": "Plutôt en faire un nouvel Intent",
     "made": "L’Intent #{{id}} a été créé avec cette version.",
@@ -833,7 +833,7 @@
     "forget": {
       "action": "Oublier cette version",
       "title": "Oublier ce qu’elle disait ?",
-      "body": "Ce que disait cette version est effacé, y compris là où une autre disait la même chose. Le fait qu’il y ait eu une modification reste, et la Spec reste telle quelle. Vos autres ordinateurs l’effacent quand ils se connectent, mais cela n’atteint pas les copies qu’ils ont déjà téléchargées et ne mettent jamais à jour, ni celles que quelqu’un a faites. Si c’était un mot de passe, changez-le. Cette action est irréversible."
+      "body": "Ce que disait cette version est effacé, y compris là où une autre disait la même chose. On voit toujours qu’il y a eu une modification, et la Spec reste telle quelle. Vos autres ordinateurs l’effacent quand ils se connectent, mais cela n’atteint pas les copies qu’ils ont déjà téléchargées et ne mettent jamais à jour, ni celles que quelqu’un a faites. Si c’était un mot de passe, changez-le. Cette action est irréversible."
     },
     "clear": {
       "action": "Effacer l’historique",
@@ -844,7 +844,7 @@
       "unknown-version": "Ce qu’elle disait alors n’est pas conservé sur cet ordinateur.",
       "nothing-to-bring-back": "La Spec dit déjà cela.",
       "no-criteria-then": "Cette version n’avait pas de critères, et seuls les critères d’une Spec enregistrée peuvent revenir. Faites-en un nouvel Intent.",
-      "changed-since": "La Spec a changé depuis que vous avez ouvert ceci. Regardez-la de nouveau avant de faire revenir quoi que ce soit.",
+      "changed-since": "La Spec a changé depuis que vous avez ouvert cette fenêtre. Regardez-la de nouveau avant de rétablir une version.",
       "being-built": "Elle est en construction, et l’agent ne saurait rien de la modification. Arrêtez d’abord la construction.",
       "person-only": "Vous seul pouvez le faire, sur votre ordinateur."
     }

@@ -10,7 +10,7 @@ Scegli il profilo nella barra del titolo. Nella barra laterale, un progetto che 
 - **Usa una cartella**: hai già una copia dello stesso repository.
 - **Usa un progetto**: è già in Specrails su questo computer. Le sue Spec e le sue missioni si uniscono a quelle nel cloud.
 
-**Apri tutto qui…** apre l’intero profilo. Specrails usa ciò che questo computer ha già, clona il resto uno dopo l’altro e lascia a te ciò che non può fare, come un repository che non è su GitHub. Continua anche se chiudi la finestra.
+**Apri tutto qui…** apre l’intero profilo. Specrails usa ciò che questo computer ha già, clona il resto, un progetto dopo l’altro, e lascia a te ciò che non può fare, come un repository che non è su GitHub. Continua anche se chiudi la finestra.
 
 Poi scegli **Che cosa manca su questo computer**, nel menu del profilo, in **Impostazioni ▸ Profili**. Elenca i programmi, gli accessi, le variabili d’ambiente e i repository di cui quei progetti hanno bisogno.
 
@@ -31,7 +31,7 @@ Un solo computer alla volta costruisce una Spec o scrive in una missione. Per pr
 
 ## Decidere tra due modifiche {#conflicts}
 
-Specrails mette insieme ciò che ha cambiato ogni computer. Ti chiede solo quando la stessa cosa è cambiata su due di essi: il menu dice **Richiede la tua attenzione**, e **Impostazioni ▸ Profili** mostra entrambe le versioni. Scegli **Tieni questo** o **Usa l’altro**. Se una delle due si può solo leggere, copia ciò che ti serve e scegli **Chiudi**.
+Specrails mette insieme ciò che ha cambiato ogni computer. Ti chiede di scegliere solo quando la stessa cosa è cambiata su due di essi: il menu dice **Richiede la tua attenzione**, e **Impostazioni ▸ Profili** mostra entrambe le versioni. Scegli **Tieni questo** o **Usa l’altro**. Se una delle due si può solo leggere, copia ciò che ti serve e scegli **Chiudi**.
 
 Se due computer hanno dato lo stesso numero a due Spec, una delle due ne riceve un altro e Specrails te lo dice.
 
@@ -50,6 +50,6 @@ I limiti di spesa contano separatamente su ogni computer. Con un limite giornali
 ## Da sapere
 
 - **Un computer spento conserva ciò che stava facendo**, e prosegue quando torna. Se non tornerà più, [rimuovilo](5-keys-and-account.md#remove): in [Da gestire](../getting-started/7-the-inbox.md), gli altri dicono allora **Non la costruisce più nessuno**, e puoi continuarla tu.
-- **Aggiorna Specrails su tutti.** Un profilo scritto da una versione più recente si può solo leggere su un computer che ne ha una più vecchia.
+- **Aggiorna Specrails su tutti.** Su un computer con una versione più vecchia, un profilo scritto da una più recente è di sola lettura.
 - **I comandi aspettano il tuo sì.** Un controllo o una prova scritti su un altro computer non vengono eseguiti su questo finché non li accetti, in **Impostazioni progetto ▸ Comandi di verifica** o quando lanci la Spec.
 - **Ciò che elimini si elimina su tutti.** Una Spec o una missione che elimini va in **Eliminati di recente** su ogni computer.

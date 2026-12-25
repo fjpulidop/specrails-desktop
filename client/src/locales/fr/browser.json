@@ -87,7 +87,7 @@
     "stacked": "+{{count}} de plus",
     "backToPage": "Retour à la page",
     "show": "Afficher la fenêtre de connexion",
-    "openFailed": "Impossible d’ouvrir la fenêtre de connexion. Réessaie de te connecter."
+    "openFailed": "Impossible d’ouvrir la fenêtre de connexion. Réessayez de vous connecter."
   },
   "native": {
     "devtools": "DevTools",

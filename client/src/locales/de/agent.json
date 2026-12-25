@@ -637,7 +637,7 @@
     "lastActive": "Letzte Aktivität während der Ausführung",
     "history": "Verlauf",
     "peakValue": "Spitze {{value}}",
-    "historyHint": "Ein Punkt alle 3 s, solange die Mission gearbeitet hat. Fahren Sie über eine Linie, um Uhrzeit und Wert zu sehen.",
+    "historyHint": "Ein Punkt alle 3 s, solange die Mission gearbeitet hat. Fahre über eine Linie, um Uhrzeit und Wert zu sehen.",
     "cpuShareHint": "Vom ganzen Mac ({{cores}} Kerne): 100 % heißt alle Kerne ausgelastet."
   },
   "contextUsage": {
@@ -793,8 +793,8 @@
   "appTests": {
     "title": "App-Tests",
     "running": "Die Tests der App laufen…",
-    "passed_one": "App-Tests: {{count}} Test besteht",
-    "passed_other": "App-Tests: alle {{count}} bestehen",
+    "passed_one": "App-Tests: {{count}} Test bestanden",
+    "passed_other": "App-Tests: alle {{count}} bestanden",
     "failed_one": "App-Tests: {{count}} von {{total}} schlägt fehl",
     "failed_other": "App-Tests: {{count}} von {{total}} schlagen fehl",
     "error": "Die Tests der App konnten nicht laufen",
@@ -843,24 +843,24 @@
     },
     "cloning": "Wird geklont… {{percent}} %",
     "blocked": {
-      "destination_exists": "Dieser Ordner existiert bereits und ist kein Klon dieses Repositorys. Wählen Sie einen anderen Ordner.",
+      "destination_exists": "Dieser Ordner existiert bereits und ist kein Klon dieses Repositorys. Wähle einen anderen Ordner.",
       "folder_missing": "Dieser Ordner existiert auf diesem Computer nicht.",
       "invalid_destination": "Das Ziel muss ein absoluter Ordnerpfad sein.",
       "invalid_repository": "Kein GitHub-Repository, das diese Karte klonen kann.",
       "public_repository_blocked": "Öffentliches Repository eines anderen Eigentümers: nur erlaubt mit Einstellungen ▸ KI-Anbieter ▸ Missions-Agent ▸ Öffentliche GitHub-Repositorys.",
-      "repository_access_unknown": "Es ließ sich nicht feststellen, ob dieses Repository öffentlich ist. Melden Sie sich bei der GitHub-CLI an (gh auth login) oder fügen Sie es selbst über Projekt hinzufügen hinzu."
+      "repository_access_unknown": "Es ließ sich nicht feststellen, ob dieses Repository öffentlich ist. Melde dich bei der GitHub-CLI an (gh auth login) oder füge es selbst über Projekt hinzufügen hinzu."
     },
     "errors": {
-      "clone_failed": "{{name}} konnte nicht geklont werden. Prüfen Sie Repository, Netzwerk und Git-Zugangsdaten dieses Computers und versuchen Sie es erneut. Fertige Klone werden wiederverwendet.",
-      "clone_destination_exists": "{{name}}: Der Zielordner existiert bereits. Wählen Sie einen anderen Ordner.",
+      "clone_failed": "{{name}} konnte nicht geklont werden. Prüfe Repository, Netzwerk und Git-Zugangsdaten dieses Computers und versuche es erneut. Fertige Klone werden wiederverwendet.",
+      "clone_destination_exists": "{{name}}: Der Zielordner existiert bereits. Wähle einen anderen Ordner.",
       "project_not_found": "Das Projekt, das dieser Plan erweitert, existiert nicht mehr.",
       "nothing_to_do": "Alle ausgewählten Repositorys sind bereits in diesem Projekt.",
-      "nothing_selected": "Wählen Sie mindestens ein Repository.",
-      "invalid_plan": "Der Plan des Agenten ist ungültig; bitten Sie ihn um einen neuen.",
+      "nothing_selected": "Wähle mindestens ein Repository.",
+      "invalid_plan": "Der Plan des Agenten ist ungültig; bitte ihn um einen neuen.",
       "already_decided": "Über diesen Plan wurde bereits entschieden.",
       "public_repository_blocked": "{{name}} ist ein öffentliches Repository eines anderen Eigentümers.",
       "repository_access_unknown": "Es ließ sich nicht feststellen, ob {{name}} öffentlich ist.",
-      "repository_create_failed": "{{name}} konnte nicht erstellt werden. Prüfen Sie, ob Sie in seinen Ordner schreiben dürfen, und versuchen Sie es erneut."
+      "repository_create_failed": "{{name}} konnte nicht erstellt werden. Prüfe, ob du in seinen Ordner schreiben darfst, und versuche es erneut."
     },
     "applying": "Arbeitsbereich wird eingerichtet…",
     "waitForReply": "Warte auf die Antwort des Agenten…",

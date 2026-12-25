@@ -25,4 +25,4 @@ Para gestionar la conexión, abre **Plugins**, pulsa **Gestionar** en la tarjeta
 
 ## Cuando falla una actualización
 
-Specrails reintenta cada actualización, y una que sigue fallando aparece en [Pendientes](../getting-started/7-the-inbox.md) como **Falló la sincronización con Jira** en lugar de perderse. Comprueba que Jira permite ese cambio de estado y pulsa **Reintentar**. Si dice **Jira desconectado**, tu token caducó: pulsa **Reconectar**.
+Specrails reintenta cada actualización, y una que sigue fallando aparece en [Pendientes](../getting-started/7-the-inbox.md) como **Falló la sincronización con Jira** en lugar de perderse. Comprueba que Jira permite ese cambio de estado y pulsa **Reintentar**. Si las actualizaciones se quedan en **Actualizaciones pendientes de Jira**, puede que tu token haya caducado: pulsa **Desconectar** y vuelve a conectar el proyecto con un token nuevo.

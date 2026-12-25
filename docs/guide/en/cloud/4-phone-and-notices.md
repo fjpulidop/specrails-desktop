@@ -17,7 +17,7 @@ From then on the phone can read every project and every mission of all your prof
 
 You read your projects with their Specs, chains and missions, what waits for you in them and what has been spent, as your computers last left it. If the connection goes while the app is open, you go on seeing the last copy, and when it is from. Opened without a connection, it shows nothing until there is one.
 
-The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn the phone on under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. A launch stops if that computer has not accepted the project's commands yet: accept them there. **What you asked for**, in the app's settings, says how each one went.
+The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn on its switch under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. A launch stops if that computer has not accepted the project's commands yet: accept them there. **What you asked for**, in the app's settings, says how each one went.
 
 For the rest, such as writing or editing a Spec, starting a mission, merging, looking at the code, letting in or removing a computer or deleting the account, use the computer or [pair the phone with it](../integrations/4-mobile-companion.md).
 
@@ -27,7 +27,7 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 
 | Notice | When it comes |
 | --- | --- |
-| **An agent is waiting for you** | It asks you to choose, wants to change a criterion, has work ready for your word, or needs something only you can do |
+| **An agent is waiting for you** | It asks you to choose, wants to change a criterion, has work ready and waits for your go-ahead, or needs something only you can do |
 | **Your agent has answered** | The agent you wrote to from this phone has finished its answer |
 | **A Spec has stopped** | A rule or a failure stopped it. Not when you stop it yourself |
 | **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass, or it has none. A chain tells you once, at the end |
@@ -44,7 +44,7 @@ If the app was open in the background, an iPhone may only bring it to the front,
 On the screen where you turn them on:
 
 - **What they say.** At first they come **Without names**: they do not say which project or Spec it is, because the phone shows them with the screen locked. **With names**, they do.
-- **Who sends them.** Turn off the computers you do not want to hear from.
+- **Who sends them.** Turn off the ones you do not want to hear from.
 - **Send me a test** checks that they arrive.
 
 ## When no notice comes {#no-notices}

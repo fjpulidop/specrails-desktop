@@ -8,7 +8,7 @@ Wähle **Jetzt bauen**, beim Intent oder bei einer gespeicherten Spec. Du bleibs
 
 - ein Kriterium ändert,
 - etwas außerhalb der Spec repariert,
-- den Pull Request öffnet: Wenn alles besteht, wartet **Alles besteht. Liefern?** auf dein **Liefern**.
+- den Pull Request öffnet: Wenn alles bestanden ist, wartet **Alles bestanden. Liefern?** auf dein **Liefern**.
 
 Er fragt bei Zweifeln, die das Ergebnis verändern würden. Was du zwischendurch verlangst, kommt mit deinen Worten in die Spec und wird nachgewiesen wie der Rest. Standardmäßig gibt es kein Limit für Zeit oder Ausgaben: Du schaust ja zu.
 

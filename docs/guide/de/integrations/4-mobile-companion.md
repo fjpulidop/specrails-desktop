@@ -55,7 +55,7 @@ Die Regeln unter **Der Rechner** und **Was nur ein Mensch hat** werden auf dem S
 
 ### Board, Rails und Ketten
 
-Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analytics**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
+Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analysen**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
 
 ### Braucht dich
 
@@ -65,7 +65,7 @@ Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analyt
 
 Das Menü **…** eines Projekts öffnet seine Einstellungen, **Code** (die Dateien des Projekts) und **Papierkorb**. Der **Papierkorb** bewahrt gelöschte Missionen und Specs auf; **Wiederherstellen** holt eine zurück. Endgültig löschen geht nur in Desktop.
 
-**Analytics** zeigt die KI-Ausgaben, ihren Trend und die Tokens, für 7, 30 oder 90 Tage und pro Anbieter.
+**Analysen** zeigt die KI-Ausgaben, ihren Trend und die Tokens, für 7, 30 oder 90 Tage und pro Anbieter.
 
 ### Tablets
 
@@ -73,7 +73,7 @@ Auf einem breiten Bildschirm zeigen Missionen die Liste neben dem Gespräch, und
 
 ### Hell oder dunkel
 
-**Einstellungen ▸ Darstellung ▸ Theme** in der App bietet **System**, **Hell** und **Dunkel**.
+**Einstellungen ▸ Darstellung ▸ Design** in der App bietet **System**, **Hell** und **Dunkel**.
 
 ## Berechtigungen
 

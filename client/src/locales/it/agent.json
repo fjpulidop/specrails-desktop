@@ -53,7 +53,7 @@
     "working": "Sto lavorando…",
     "stillThinking": "Sto ancora pensando…",
     "stillWorking": "Sto ancora lavorando…",
-    "retrying": "Connessione assente. Nuovo tentativo…",
+    "retrying": "Connessione persa. Nuovo tentativo…",
     "stopping": "Arresto in corso…"
   },
   "connecting": "Connessione…",
@@ -500,7 +500,7 @@
     "sendHint": "Ferma il passo attuale e consegna subito il tuo messaggio all’agente"
   },
   "turnErrors": {
-    "providerInactivity": "Il provider non ha risposto troppo a lungo, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
+    "providerInactivity": "Il provider è rimasto troppo a lungo senza rispondere, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
     "toolInactivity": "Uno strumento è rimasto in esecuzione troppo a lungo senza attività del provider, quindi il turno è terminato. Invia di nuovo il messaggio per continuare o chiedi all’agente di dividere il passaggio.",
     "generic": "Il turno dell’agente non è riuscito."
   },
@@ -510,7 +510,7 @@
     "specrailsFailure": "Specrails stesso continuava a fallire",
     "otherComputer": "Ha continuato un altro computer",
     "otherMission": "Ha continuato un’altra missione",
-    "closed": "Specrails è stato chiuso mentre rispondeva",
+    "closed": "Specrails è stato chiuso mentre l’agente rispondeva",
     "notStarted": "Impossibile avviare {{provider}}",
     "noAnswer": "Terminato senza risposta"
   },

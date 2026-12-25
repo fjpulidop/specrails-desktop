@@ -18,7 +18,7 @@ Der Server kann deine Projekte nicht lesen, nicht einmal ihre Namen. Er sieht ab
 
 Jedes Profil hat seine Schlüssel, und nur die Computer und Telefone, die du hereinlässt, haben sie.
 
-Am Vergleich der Buchstaben erkennst du, dass der andere deiner ist und niemand dazwischensteht. Du machst das einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen die neuen Schlüssel, wenn sie sich ändern, und keiner nimmt Aufträge des anderen an. Haben zwei deiner Computer das noch nicht getan, wähle **Buchstaben vergleichen…** in **Einstellungen ▸ Profile**.
+Am Vergleich der Buchstaben erkennst du, dass der andere Computer oder das Telefon dir gehört und niemand dazwischensteht. Du machst das einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen die neuen Schlüssel, wenn sie sich ändern, und keiner nimmt Aufträge des anderen an. Haben zwei deiner Computer das noch nicht getan, wähle **Buchstaben vergleichen…** in **Einstellungen ▸ Profile**.
 
 Die Schlüssel ändern sich von selbst, wenn du einen Computer oder ein Telefon entfernst, nicht, wenn du dich dort nur abmeldest. Du kannst dort auch **Schlüssel jetzt wechseln…** wählen. Dann gilt dein Wiederherstellungscode weiter.
 
@@ -55,5 +55,5 @@ Vorher sagt dir Specrails, was auf diesem Computer fehlt, etwa ein Projekt, das 
 
 - **Erstelle den Wiederherstellungscode, bevor du ihn brauchst.** Verlierst du alle Computer und hast keinen Code, kann niemand deine Profile auf einem neuen öffnen.
 - **Der letzte Computer.** Kann nur dieser deine Profile öffnen und gibt es keinen Code, geht mit dem Abmelden verloren, was in der Cloud ist. Specrails warnt dich vorher.
-- **Ein Computer oder ein Telefon von dir, entsperrt**, zeigt jedem, der davorsitzt oder es in der Hand hat, was es dir zeigt. Davor schützt dich die Verschlüsselung nicht.
+- **Ist ein Computer oder Telefon von dir entsperrt**, zeigt es jedem, der davorsitzt oder es in der Hand hat, was es dir zeigt. Davor schützt dich die Verschlüsselung nicht.
 - **Ein Projekt aus Specrails zu entfernen** betrifft nur den einen Computer, nicht die Cloud: Du kannst es dort wieder öffnen.

@@ -2,7 +2,7 @@
 
 Specrails Companion is the phone and tablet app for your Specrails Desktop. From it you follow and steer missions, define and save Specs, build them live or launch them on a rail, answer what needs you and watch your spend. It is a remote for your own Desktop: the work still runs on your computer.
 
-This page is about pairing it with a computer. You can also [sign in through the cloud](../cloud/4-phone-and-notices.md): there is nothing to pair, it reads your projects with every computer off, and it tells you what needs you with the app closed.
+This page is about pairing it with a computer. You can also [sign in through the cloud](../cloud/4-phone-and-notices.md): there is nothing to pair, it reads your projects with every computer off, and it tells you what needs you even with the app closed.
 
 ## Before you start
 
@@ -85,7 +85,7 @@ In **Settings ▸ Mobile** on Desktop, you can limit a paired device to some pro
 
 ## Away from your Wi-Fi
 
-A paired phone talks to your computer directly, over an encrypted connection. That way, your missions, specs and code never pass through a server of ours.
+A paired phone talks to your computer directly, over an encrypted connection. That way, your missions, Specs and code never pass through a server of ours.
 
 Only pairing with a code and reconnecting use one: the phone and Desktop find each other through a small mailbox at specrails.dev. It carries the connection details (network addresses and device identifiers), which expire after 60 seconds, and nothing about your projects.
 

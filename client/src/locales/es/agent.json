@@ -500,8 +500,8 @@
     "sendHint": "Detiene el paso actual y entrega tu mensaje al agente de inmediato"
   },
   "turnErrors": {
-    "providerInactivity": "El proveedor dejó de responder demasiado tiempo y el turno terminó. Vuelve a enviar tu mensaje para continuar.",
-    "toolInactivity": "Una herramienta estuvo demasiado tiempo sin actividad del proveedor y el turno terminó. Vuelve a enviar tu mensaje para continuar o pide al agente que divida el paso.",
+    "providerInactivity": "El proveedor estuvo demasiado tiempo sin responder y el turno terminó. Vuelve a enviar tu mensaje para continuar.",
+    "toolInactivity": "Una herramienta estuvo en marcha demasiado tiempo sin actividad del proveedor y el turno terminó. Vuelve a enviar tu mensaje para continuar o pide al agente que divida el paso.",
     "generic": "El turno del agente falló."
   },
   "turnEnd": {
@@ -510,7 +510,7 @@
     "specrailsFailure": "El propio Specrails seguía fallando",
     "otherComputer": "Otro ordenador siguió con ello",
     "otherMission": "Otra misión siguió con ello",
-    "closed": "Specrails se cerró mientras respondía",
+    "closed": "Specrails se cerró mientras el agente respondía",
     "notStarted": "No se pudo iniciar {{provider}}",
     "noAnswer": "Terminó sin responder"
   },

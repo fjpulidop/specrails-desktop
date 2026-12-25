@@ -6,19 +6,19 @@ Specrails Cloud tiene una copia cifrata di ciò che c’è nei tuoi profili. Que
 
 | Cosa | Per quanto tempo |
 | --- | --- |
-| I tuoi profili e ciò che contengono, cifrati | Finché non lo togli, o non elimini il profilo o l’account |
+| I tuoi profili e ciò che contengono, cifrati | Finché non li togli, o non elimini il profilo o l’account |
 | Il tuo nome GitHub, e il nome e il tipo di ogni computer e telefono, con l’ultima volta che è stato visto, anche di quelli che hai rimosso | Finché non elimini l’account |
 | Ciò che i tuoi computer e telefoni si chiedono tra loro, cifrato | Otto giorni. Ciò che è più vecchio viene eliminato poco a poco, a ogni nuova richiesta |
 | Ciò che serve ai tuoi computer per inviare notifiche a un telefono, cifrato | Finché non le disattivi, non esci dall’account sul telefono o non lo rimuovi |
 | Le copie giornaliere di tutto questo | Circa cinque settimane |
 
-Il server non può leggere i tuoi progetti, nemmeno i loro nomi. Vede però quanti pezzi ha ogni profilo, quanto sono grandi, quando cambiano e quale computer li cambia. Il resto è nell’[informativa sulla privacy](https://specrails.dev/privacy).
+Il server non può leggere i tuoi progetti, nemmeno i loro nomi. Vede però quanti elementi ha ogni profilo, quanto sono grandi, quando cambiano e quale computer li cambia. Il resto è nell’[informativa sulla privacy](https://specrails.dev/privacy).
 
 ## Chiavi e lettere {#keys}
 
 Ogni profilo ha le sue chiavi, e le hanno solo i computer e i telefoni che fai entrare.
 
-Confrontare le lettere è il modo per sapere che l’altro è tuo, senza nessuno in mezzo. Si fa una volta su ciascuno dei due. Fino ad allora, nessuno dà all’altro le chiavi nuove quando cambiano, e nessuno accetta richieste dall’altro. Se due dei tuoi computer non l’hanno ancora fatto, scegli **Confronta le lettere…** in **Impostazioni ▸ Profili**.
+Confrontare le lettere è il modo per sapere che l’altro è tuo, senza nessuno in mezzo. Si fa una volta su ciascuno dei due. Fino ad allora, nessuno dei due dà all’altro le chiavi nuove quando cambiano, né accetta richieste dall’altro. Se due dei tuoi computer non l’hanno ancora fatto, scegli **Confronta le lettere…** in **Impostazioni ▸ Profili**.
 
 Le chiavi cambiano da sole quando rimuovi un computer o un telefono, non quando esci soltanto dall’account. Nello stesso posto puoi anche scegliere **Cambia le chiavi adesso…**. In quel caso il tuo codice di recupero continua a funzionare.
 
@@ -26,7 +26,7 @@ Le chiavi cambiano da sole quando rimuovi un computer o un telefono, non quando 
 
 Fallo quando ne perdi uno, lo vendi o smetti di usarlo. In **Impostazioni ▸ Profili**, sotto **I tuoi computer** o **I tuoi telefoni**, apri il suo menu e scegli **Rimuovi**.
 
-- Non riceve più modifiche, e nulla di ciò che si scrive da allora in poi vi si apre.
+- Non riceve più modifiche, e nulla di ciò che si scrive da quel momento in poi si apre lì.
 - Ciò che aveva già scaricato resta lì, e anche i suoi progetti.
 - Se avevi un codice di recupero, non funziona più e ne ricevi uno nuovo subito dopo.
 - Un telefono che avevi anche associato a un computer resta associato. Rimuovilo anche in **Impostazioni ▸ Mobile**, su ogni computer a cui lo hai associato.

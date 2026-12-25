@@ -25,4 +25,4 @@ Per gestire la connessione, apri **Plugin**, scegli **Gestisci** sulla scheda Ji
 
 ## Quando un aggiornamento non riesce
 
-Specrails riprova ogni aggiornamento, e quello che continua a fallire compare in [Da gestire](../getting-started/7-the-inbox.md) come **Sincronizzazione Jira non riuscita** invece di andare perso. Controlla che Jira consenta quel cambio di stato, poi premi **Riprova**. Se compare **Jira disconnesso**, il tuo token è scaduto: premi **Riconnetti**.
+Specrails riprova ogni aggiornamento, e quello che continua a fallire compare in [Da gestire](../getting-started/7-the-inbox.md) come **Sincronizzazione Jira non riuscita** invece di andare perso. Controlla che Jira consenta quel cambio di stato, poi premi **Riprova**. Se gli aggiornamenti restano in **Aggiornamenti Jira in sospeso**, forse il tuo token è scaduto: premi **Disconnetti** e connetti di nuovo il progetto con un nuovo token.

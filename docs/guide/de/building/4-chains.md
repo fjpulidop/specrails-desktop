@@ -16,7 +16,7 @@ Auf der Karte kannst du sie **Umbenennen**, eine Spec **Nach oben** oder **Nach 
 **Den Plan bauen…** öffnet ein Blatt mit der Wahl, wer ihre Specs baut, und den Regeln für jede Spec, die noch nicht begonnen hat. **Wer ihre Specs baut** übernimmt zunächst den Agenten der Mission, die die Kette geplant hat (Anbieter, Modell und Aufwand), oder den des Projekts bei einer von Hand gebildeten Kette; ändere ihn wie bei einer Mission. Es gibt kein Limit für die ganze Kette: Jede Spec hat ihr eigenes. Dann:
 
 - Jede Spec wird allein von einem neuen Agenten gebaut, der nur diese Spec bekommt, in ihrem eigenen Gespräch.
-- Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestehen (oder sie keine hat). Sie wartet nicht darauf, dass du mergst.
+- Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestanden sind (oder sie keine hat). Sie wartet nicht darauf, dass du mergst.
 - Alle teilen sich dieselbe Arbeitskopie und denselben Branch, sodass zwischen ihnen nichts neu installiert wird. Was eine Spec nicht committet hat, wird auf einem eigenen Branch beiseitegelegt, bevor die nächste beginnt.
 - Jede Spec geht durch ihr eigenes Tor: ihre Nachweise, eine Verifizierung von allem und ein Review dessen, was sie geändert hat.
 - Ein Computer baut die ganze Kette. Bei einem Projekt in einem Cloud-Profil [wählst du, welcher](../cloud/3-ask-another-computer.md#where).

@@ -405,7 +405,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     it('says a pull request of no repository of the project is not touched from here, and offers nothing to do with it', async () => {
       await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'foreign', pullRequests: [{ ...pr('unknown'), state: 'foreign', base: null }] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')
-      expect(row).toHaveTextContent('#28 is not of this project')
+      expect(row).toHaveTextContent('#28 is not from this project')
       expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Specrails does not read it, merge it or close it.')
       expect(within(row).queryByTestId('spec-merge-action')).not.toBeInTheDocument()
     })
@@ -424,7 +424,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
     })
 
-    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch it again']] as const)('tells a Spec stopped because nobody can go on in its mission (%s), and what to do about it', async (rule, name, advice) => {
+    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again']] as const)('tells a Spec stopped because nobody can go on in its mission (%s), and what to do about it', async (rule, name, advice) => {
       await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)

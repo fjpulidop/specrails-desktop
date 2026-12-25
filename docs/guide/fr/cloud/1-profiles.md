@@ -29,10 +29,10 @@ Vos préférences de l'app y vont aussi, comme le thème, la langue et les limit
 Ce qui n'y va pas :
 
 - **Votre code.** Il vit dans votre dépôt et passe d'un ordinateur à l'autre avec Git, comme toujours. Ce qu'une mission en cite part avec ses messages.
-- **Vos clés et vos connexions** à Claude, Codex et aux autres fournisseurs, ni les valeurs des variables d'environnement. Seuls les noms des variables y vont.
+- **Vos clés et vos connexions** à Claude, Codex et aux autres fournisseurs, et les valeurs des variables d'environnement. Seuls les noms des variables y vont.
 - **Les fichiers joints.** De ceux d'une mission, les autres ordinateurs voient les noms ; de ceux d'une Spec, rien.
 - **Ce qu'affichent vos vérifications et vos preuves.** Les autres ordinateurs voient si elles sont passées.
-- **Les projets de Local**, ni les missions sans projet.
+- **Les projets de Local** et les missions sans projet.
 
 ## Commencer
 

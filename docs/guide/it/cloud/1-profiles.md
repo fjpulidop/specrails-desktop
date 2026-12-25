@@ -16,23 +16,23 @@ Sotto ogni profilo c’è scritto a che punto è: **Aggiornato**, **In aggiornam
 
 Specrails Cloud tiene una copia di ciò che c’è nei tuoi profili. Viene cifrata sul tuo computer prima di uscirne, e possono leggerla solo i computer e i telefoni che fai entrare. Il server no.
 
-Cosa va, per ogni progetto che metti in un profilo:
+Cosa ci va, per ogni progetto che metti in un profilo:
 
 - Il suo nome e l’indirizzo dei suoi repository, perché un altro computer possa aprirlo.
 - Le sue Spec e le sue catene, con la loro cronologia e a che punto è ogni costruzione.
-- Le sue missioni, con tutto ciò che vi è stato detto, il loro tempo e la loro spesa.
+- Le sue missioni, con tutto ciò che è stato detto, il loro tempo e la loro spesa.
 - Le sue impostazioni, regole e istruzioni. Tutto parte così com’è scritto, compresi i comandi di verifica e i messaggi: non metterci segreti.
-- Quanto vi spende ogni computer, sommato per giorno.
+- Quanto ci spende ogni computer, sommato per giorno.
 
-Vanno anche le tue preferenze dell’app, come il tema, la lingua e i limiti di spesa.
+Ci vanno anche le tue preferenze dell’app, come il tema, la lingua e i limiti di spesa.
 
-Cosa non va:
+Cosa non ci va:
 
 - **Il tuo codice.** Vive nel tuo repository e passa da un computer all’altro con Git, come sempre. Ciò che una missione ne cita va con i suoi messaggi.
-- **Le tue chiavi e i tuoi accessi** a Claude, Codex e agli altri provider, né i valori delle variabili d’ambiente. Delle variabili vanno solo i nomi.
+- **Le tue chiavi e i tuoi accessi** a Claude, Codex e agli altri provider, e i valori delle variabili d’ambiente. Delle variabili ci vanno solo i nomi.
 - **I file allegati.** Di quelli di una missione, gli altri computer vedono i nomi; di quelli di una Spec, niente.
-- **Ciò che stampano i tuoi controlli e le tue prove.** Gli altri computer vedono se sono passati.
-- **I progetti in Locale**, né le missioni senza progetto.
+- **Ciò che mostrano a schermo i tuoi controlli e le tue prove.** Gli altri computer vedono se sono passati.
+- **I progetti in Locale** e le missioni senza progetto.
 
 ## Iniziare
 

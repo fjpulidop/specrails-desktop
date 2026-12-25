@@ -23,7 +23,7 @@ describe('buildDecisionState', () => {
 
   it('says in the language of the person why nobody goes on with a Spec whose mission is on another computer or archived, and what to do', () => {
     const hold = (rule: string, lang: 'en' | 'es'): unknown => buildDecisionState(projectStopped('spec:shop/1', { rule, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ''), env(lang)).hold
-    expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lánzala de nuevo/) })
+    expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lanza de nuevo la Spec/) })
     expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
   })
 

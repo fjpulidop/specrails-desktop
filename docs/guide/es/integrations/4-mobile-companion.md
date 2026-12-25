@@ -2,7 +2,7 @@
 
 Specrails Companion es la app para móvil y tableta de tu Specrails Desktop. Desde ella sigues y guías misiones, defines y guardas Specs, las construyes en vivo o las lanzas en un rail, respondes a lo que te necesita y vigilas tu gasto. Es un mando para tu propio Desktop: el trabajo sigue ejecutándose en tu ordenador.
 
-Esta página trata de cómo emparejarla con un ordenador. También puedes [entrar a través de la nube](../cloud/4-phone-and-notices.md): no hay nada que emparejar, lee tus proyectos aunque todos los ordenadores estén apagados y te avisa de lo que te necesita con la app cerrada.
+Esta página trata de cómo emparejarla con un ordenador. También puedes [entrar a través de la nube](../cloud/4-phone-and-notices.md): no hay nada que emparejar, lee tus proyectos aunque todos los ordenadores estén apagados y te avisa cuando algo te necesita, aunque la app esté cerrada.
 
 ## Antes de empezar
 
@@ -16,9 +16,9 @@ El emparejamiento usa dos códigos QR, así que no tienes que teclear nada:
 
 1. En Desktop, pulsa **Companion** en la barra de título (abre **Ajustes ▸ Móvil**). **Activa** el acceso móvil y elige **Emparejar companion web**. Aparece un código QR.
 2. En la app del móvil, elige **Conectar con Desktop** y escanéalo. El móvil muestra entonces su propio código QR.
-3. En Desktop, pulsa **Escanear código del teléfono** y pon el móvil delante de la cámara de tu ordenador. Desktop muestra **✓ Emparejado**.
+3. En Desktop, pulsa **Escanear código del móvil** y pon el móvil delante de la cámara de tu ordenador. Desktop muestra **✓ Emparejado**.
 
-Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Vincular con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
+Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Emparejar con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
 
 Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista, y el título de Inicio cambia entre ellos.
 
@@ -85,13 +85,13 @@ En **Ajustes ▸ Móvil** de Desktop puedes limitar un dispositivo emparejado a 
 
 ## Fuera de tu Wi-Fi
 
-Un móvil vinculado habla directamente con tu ordenador, por una conexión cifrada. Así, tus misiones, Specs y código nunca pasan por un servidor nuestro.
+Un móvil emparejado habla directamente con tu ordenador, por una conexión cifrada. Así, tus misiones, Specs y código nunca pasan por un servidor nuestro.
 
 Solo emparejar con un código y reconectar usan uno: el móvil y Desktop se encuentran a través de un pequeño buzón en specrails.dev. Contiene los datos de la conexión (direcciones de red e identificadores de dispositivo), que caducan a los 60 segundos, y nada sobre tus proyectos.
 
 En la misma Wi-Fi funciona sin más. Fuera de casa, pon los dos dispositivos en la misma red privada, por ejemplo con **Tailscale**: instálalo en el ordenador y en el móvil e inicia sesión con la misma cuenta.
 
-Sin una red privada, el móvil todavía puede leer tus proyectos y pedir cosas a tus ordenadores [a través de la nube](../cloud/4-phone-and-notices.md).
+Aun sin una red privada, el móvil puede leer tus proyectos y pedir cosas a tus ordenadores [a través de la nube](../cloud/4-phone-and-notices.md).
 
 ## Si algo falla
 
@@ -100,9 +100,9 @@ Sin una red privada, el móvil todavía puede leer tus proyectos y pedir cosas a
 - **Una acción dice que está desactivada.** Actívala en **Ajustes ▸ MCP** de Desktop.
 - **Falta un proyecto.** Puede que el dispositivo esté limitado a algunos proyectos en **Ajustes ▸ Móvil** de Desktop.
 
-## Bueno saberlo
+## Conviene saber
 
 - **Avisos con la app abierta.** El móvil te avisa, en cualquier proyecto, cuando un rail entrega, se detiene (con la regla que lo detuvo) o pide enmendar un criterio, y cuando algo te necesita. Con la app cerrada, emparejar el móvil no basta para que llegue ninguno.
-- **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras en el móvil y los activas.
+- **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras con tu cuenta en el móvil y los activas.
 - **Mantén Desktop en marcha.** Un móvil emparejado habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en directo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
 - **En el móvil no se ejecuta nada.** Los repositorios, las sesiones de los proveedores y el trabajo de los agentes se quedan en tu ordenador.

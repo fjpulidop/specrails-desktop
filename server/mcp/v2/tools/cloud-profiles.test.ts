@@ -205,7 +205,7 @@ describe('signing in, and the two computers that recognise each other', () => {
     const { envelope } = await profiles({ op: 'sign_in' })
     expect(envelope.data).toEqual({ url: 'https://cloud.example.test/authorize?state=abc', privacy: 'https://specrails.dev/privacy', wait: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'list', waitMs: 45_000 } } } })
     expect(envelope.summary).toContain('Never open it or sign in for them.')
-    expect(envelope.summary).toContain('The privacy notice is at https://specrails.dev/privacy.')
+    expect(envelope.summary).toContain('The privacy policy is at https://specrails.dev/privacy.')
     const waiting = call(client, envelope.data.wait.tool, envelope.data.wait.args)
     await vi.waitFor(() => expect(desktop.calls.filter((item) => item.path === '/cloud')).toHaveLength(2))
     cloud.announce(h.ctx.eventBus!, waitingView())
@@ -345,7 +345,7 @@ describe('what this computer tells a phone', () => {
   })
 
   it('removing a computer says who ends it on the phone, and that until then it may still hear; not without a phone, nor when it is the phone that goes', async () => {
-    const words = 'Open Companion to finish removing it. Until then it could still write on your phone.'
+    const words = 'Open Companion to finish removing it. Until then it could still send notices to your phone.'
     const effect = async (computer: string) => { form.replies = ['no']; await call(form.client, 'specrails_projects', { action: 'profiles', options: { op: 'remove_computer', computer } }); return form.asked.at(-1)! }
     expect(await effect('Tower')).not.toContain('Open Companion')
     cloud.view = withPocket()
@@ -709,7 +709,7 @@ describe('taking over what another computer builds', () => {
     cloud.view = signedInView({ computers: [signedInView().computers[0]!], left: [BEA], builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
     const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
     expect(effect).toBe('Continues Spec #7 on this computer. Tower, which was building it, is not one of the person\'s computers any more: what it had not delivered will not be here, and it begins from what it delivered or, if it delivered nothing, from the project\'s branch. It cannot be undone. Go ahead?')
-    expect(done).toMatchObject({ ok: true, summary: 'Spec #7 goes on on this computer. Nothing has started here yet: it waits for the person to start it.' })
+    expect(done).toMatchObject({ ok: true, summary: 'Spec #7 continues on this computer. Nothing has started here yet: it waits for the person to start it.' })
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })
 

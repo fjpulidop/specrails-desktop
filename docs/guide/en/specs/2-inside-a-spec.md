@@ -47,7 +47,7 @@ At the end of the panel, **History** lists what changed in the Spec, newest firs
 
 If something was pasted by mistake, **Forget this version** erases what it said, and **Clear the history** erases all of it. An amendment keeps the wording it replaced, and that is part of the Spec, not of its history.
 
-In a [cloud profile](../cloud/2-several-computers.md), a copy that another computer already downloaded and never updates is out of reach: change a password that was there.
+In a [cloud profile](../cloud/2-several-computers.md), a copy that another computer already downloaded and never updates is out of reach: if it held a password, change it.
 
 ## Where it is kept
 

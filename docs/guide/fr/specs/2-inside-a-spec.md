@@ -43,7 +43,7 @@ Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est reti
 
 À la fin du panneau, **Historique** montre ce qui a changé dans la Spec, le plus récent d'abord : qui l'a fait, depuis où, sur lequel de vos ordinateurs, et quoi. Il commence à la première modification faite avec cette version de Specrails.
 
-**Voir cette version** montre ce que la Spec disait alors à côté de ce qu'elle dit maintenant. **La faire revenir** fait une nouvelle modification, la vôtre, et rien n'est perdu : un Intent revient en entier ; une Spec enregistrée, seulement dans ses critères, et pas pendant sa construction. Le déroulement du travail (état, preuves, revues, règles, livraison) ne revient jamais. **Créer un nouvel Intent** en commence un autre à partir de cette version ; c'est ce que propose une Spec fermée ou abandonnée.
+**Voir cette version** montre ce que la Spec disait alors à côté de ce qu'elle dit maintenant. **Rétablir cette version** fait une nouvelle modification, la vôtre, et rien n'est perdu : un Intent revient en entier ; une Spec enregistrée, seulement dans ses critères, et pas pendant sa construction. Le déroulement du travail (état, preuves, revues, règles, livraison) ne revient jamais. **Créer un nouvel Intent** en commence un autre à partir de cette version ; c'est ce que propose une Spec fermée ou abandonnée.
 
 Si quelque chose a été collé par erreur, **Oublier cette version** efface ce qu'elle disait, et **Effacer l'historique** efface tout. Un amendement garde le texte qu'il a remplacé, et cela fait partie de la Spec, pas de son historique.
 

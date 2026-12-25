@@ -129,7 +129,7 @@ describe('a mission whose computer is not seen any more', () => {
     cloud.view = { ...cloud.view, left: [BEA] }
     cloud.comes = [{ spec: 12, title: 'Export' }]
     const { effect } = (await goOn()).error.preview as { effect: string }
-    expect(effect).toMatch(/goes on on this computer\. Tower, which had it, is not one of the person's computers any more: what it had not uploaded will not be here\. Spec #12 .*Export.* comes with it\./)
+    expect(effect).toMatch(/continues on this computer\. Tower, which had it, is not one of the person's computers any more: what it had not uploaded will not be here\. Spec #12 .*Export.* comes with it\./)
     expect(effect).not.toContain('stops')
   })
 })
@@ -184,7 +184,7 @@ describe('going on with it here', () => {
   it('asks first when its agent is working there, and the yes is for that', async () => {
     setMissionHome(h.db, mission, BEA, SINCE)
     const { error } = await goOn()
-    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining('Its agent is working there since 2026-12-21T09:12Z: it is interrupted, and what it had said is kept.') } })
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining('Its agent has been working there since 2026-12-21T09:12Z: it will be interrupted, and what it had said is kept.') } })
     expect(cloud.calls).toEqual([])
     // What it says meanwhile changes nothing of what was asked.
     addAgentMessage(h.db, { conversationId: mission, role: 'assistant', content: 'Done with the cards.' })

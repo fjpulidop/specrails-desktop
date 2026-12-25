@@ -38,8 +38,8 @@ function offenders(lang: string, re: RegExp, allow: (row: { id: string; ns: stri
   return values(lang).filter((r) => !allow(r) && re.test(r.text)).map((r) => `${r.id} => ${r.text.slice(0, 90)}`)
 }
 
-/** Jira issues are genuinely "tickets" in every language: the whole jira namespace and the Jira-key sort mode. */
-const JIRA_TICKET = (r: { id: string; ns: string }) => r.ns === 'jira' || r.id === 'specs:sortControl.modes.jiraKey'
+/** Jira issues are genuinely "tickets" in every language: the whole jira namespace, the Jira-key sort mode and what a Spec's history says of its Jira ticket. */
+const JIRA_TICKET = (r: { id: string; ns: string }) => r.ns === 'jira' || r.id === 'specs:sortControl.modes.jiraKey' || r.id === 'specPanel:history.jira'
 
 describe('glossary: Spanish', () => {
   it('uses Tablero / Trabajos / spec / ejecución, never Dashboard, job, ticket or run', () => {

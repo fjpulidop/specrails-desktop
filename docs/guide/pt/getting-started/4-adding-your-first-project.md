@@ -29,7 +29,7 @@ Adicionar um projeto não altera o seu repositório. O Specrails guarda os seus 
 
 ## Começar um projeto novo
 
-Escolha **Projeto novo**, dê-lhe um **Nome**, escolha **Onde criá-lo** e, se quiser, escreva **O que queres construir?**. **Criar projeto** cria um repositório Git vazio, adiciona-o como projeto e abre nele uma missão com a sua ideia como primeira mensagem. A partir daí define com o agente o que construir. Se o agente planear vários passos, o plano pode tornar-se uma [cadeia](../building/4-chains.md) de Specs.
+Escolha **Projeto novo**, dê-lhe um **Nome**, escolha **Onde criá-lo** e, se quiser, escreva **O que quer construir?**. **Criar projeto** cria um repositório Git vazio, adiciona-o como projeto e abre nele uma missão com a sua ideia como primeira mensagem. A partir daí define com o agente o que construir. Se o agente planear vários passos, o plano pode tornar-se uma [cadeia](../building/4-chains.md) de Specs.
 
 ## Alterá-lo mais tarde
 

@@ -275,7 +275,7 @@ describe('continue here', () => {
     fireEvent.click(screen.getByTestId('continue-here'))
     const dialog = await screen.findByTestId('continue-here-dialog')
     expect(dialog).toHaveTextContent('Office stops writing in it as soon as it finds out.')
-    expect(dialog).toHaveTextContent('it is interrupted')
+    expect(dialog).toHaveTextContent('will be interrupted')
     expect(dialog).toHaveTextContent('starts from the messages, not from its exact memory')
     expect(dialog).toHaveTextContent('Changes that were not pushed to the repository stay on that computer.')
     expect(asked.calls).toEqual([])

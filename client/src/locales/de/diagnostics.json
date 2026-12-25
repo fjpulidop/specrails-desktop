@@ -2,20 +2,20 @@
   "report": {
     "open": "Problem melden…",
     "title": "Problem melden",
-    "description": "Speichert auf diesem Computer ein ZIP mit aktuellen Protokollen und Einstellungen. Es wird nichts hochgeladen: Sie entscheiden, ob Sie es teilen.",
+    "description": "Speichert auf diesem Computer ein ZIP mit aktuellen Protokollen und Einstellungen. Es wird nichts hochgeladen: Du entscheidest, ob du es teilst.",
     "building": "Protokolle werden gesammelt…",
     "buildFailed": "Der Bericht konnte nicht erstellt werden: {{error}}",
     "retry": "Erneut versuchen",
     "fileListLabel": "Dateien im Bericht",
-    "redactionNote": "Tokens, Schlüssel, Passwörter und Zugangsdaten werden durch *** oder [REDACTED] ersetzt, Ihr Benutzerordner erscheint als ~. Prüfen Sie die Dateien, bevor Sie sie teilen.",
+    "redactionNote": "Tokens, Schlüssel, Passwörter und Zugangsdaten werden durch *** oder [REDACTED] ersetzt, dein Benutzerordner erscheint als ~. Prüfe die Dateien, bevor du sie teilst.",
     "save": "ZIP speichern…",
     "saving": "Wird gespeichert…",
     "saved": "Bericht gespeichert",
-    "savedBody": "{{name}} liegt auf Ihrem Computer. Teilen Sie ihn nur mit jemandem, der Ihnen hilft.",
+    "savedBody": "{{name}} liegt auf deinem Computer. Teile die Datei nur mit jemandem, der dir hilft.",
     "saveFailed": "Der Bericht konnte nicht gespeichert werden.",
-    "expired": "Diese Vorschau ist abgelaufen. Erstellen Sie sie neu.",
+    "expired": "Diese Vorschau ist abgelaufen. Erstelle sie neu.",
     "rebuild": "Neu erstellen",
-    "aboutDescription": "Speichert ein ZIP mit bereinigten Protokollen, das Sie mit Helfenden teilen können. Es wird nichts hochgeladen."
+    "aboutDescription": "Speichert ein ZIP mit bereinigten Protokollen, das du mit Helfenden teilen kannst. Es wird nichts hochgeladen."
   },
   "banner": {
     "label": "Wiederherstellung des lokalen Servers",

@@ -177,7 +177,7 @@ describe('where a Spec is built', () => {
     act(() => orders.settle({ state: 'done', check: { ...CHECK, missing: { tools: [{ id: 'node', name: 'Node.js', why: 'too_old' }], variables: ['API_KEY'], repositories: [] }, places: { total: 2, taken: 2 } } }))
     const says = await screen.findByTestId('where-says')
     for (const words of ['Missing there: Node.js (Version too old), API_KEY.', 'It is building all it can at once', 'Claude Code', 'Big']) expect(says).toHaveTextContent(words)
-    expect(dialog).toHaveTextContent('There it is built with nobody present, and it counts in that computer\'s spending.')
+    expect(dialog).toHaveTextContent('There it is built with nobody present, and what it spends counts on that computer.')
     fireEvent.click(screen.getByTestId('agent-runtime-selector'))
     fireEvent.click(await screen.findByRole('button', { name: 'Small' }))
     fireEvent.change(within(dialog).getByTestId('spec-rule-minutes'), { target: { value: '30' } })
@@ -207,7 +207,7 @@ describe('where a Spec is built', () => {
   it('one that does not answer can be launched there all the same, and what nobody waits for is taken back', async () => {
     const view = askableView({}, { lastSeenAt: '2026-12-01T10:00:00Z' }), { orders } = await launching(view)
     fireEvent.click(screen.getByTestId('where-office'))
-    await waitFor(() => expect(screen.getByTestId('where-asking')).toHaveTextContent('Office has not answered. If you launch it, it starts when that computer is back, within the next hour.'))
+    await waitFor(() => expect(screen.getByTestId('where-asking')).toHaveTextContent('Office has not answered. If you launch it, it starts when that computer is back, if that is within the next hour.'))
     await waitFor(() => expect(orders.sent).toHaveLength(1))
     expect(screen.getByTestId('spec-launch-confirm')).toBeEnabled()
     fireEvent.click(screen.getByTestId('where-here'))

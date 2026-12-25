@@ -1033,8 +1033,8 @@
     "earlier_one": "それ以前のツール呼び出し {{count}} 件",
     "earlier_other": "それ以前のツール呼び出し {{count}} 件",
     "summary": {
-      "read_one": "{{count}} 件のファイルを読み取り",
-      "read_other": "{{count}} 件のファイルを読み取り",
+      "read_one": "{{count}} ファイルを読み取り",
+      "read_other": "{{count}} ファイルを読み取り",
       "search_one": "{{count}} 回検索",
       "search_other": "{{count}} 回検索",
       "files_one": "{{count}} ファイルを編集",

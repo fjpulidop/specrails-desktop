@@ -22,7 +22,7 @@ Specrails si aggiunge alla configurazione del client, conserva una copia di back
 
 Ogni decisione ti arriva come un breve menu con l’opzione consigliata per prima. Prima di qualsiasi cosa irreversibile, o di un lavoro a pagamento oltre il tuo limite, l’assistente mostra un’anteprima e chiede; il tuo sì vale solo per quell’azione esatta. Il server MCP vive dentro l’app e ascolta solo sulla tua macchina, quindi Specrails deve essere in esecuzione; chiudere la finestra lo lascia in esecuzione nell’area di notifica.
 
-Con un profilo nel cloud, un assistente può anche vedere che cosa fanno gli altri tuoi computer e chiedere loro del lavoro. Ha bisogno ogni volta del tuo sì per far entrare un computer, per [chiedere qualcosa a un altro](../cloud/3-ask-another-computer.md), per continuare qui ciò che sta costruendo, per togliere un progetto dal cloud e per eliminare un profilo o l’account. Che un computer accetti richieste si attiva solo nella sua finestra.
+Con un profilo nel cloud, un assistente può anche vedere che cosa fanno gli altri tuoi computer e chiedere loro del lavoro. Ha bisogno ogni volta del tuo sì per far entrare un computer, per [chiedere qualcosa a un altro](../cloud/3-ask-another-computer.md), per continuare qui ciò che sta costruendo, per togliere un progetto dal cloud e per eliminare un profilo o l’account. Un computer accetta richieste solo se lo hai permesso nella sua finestra.
 
 ## Usare i tuoi server MCP nelle missioni
 

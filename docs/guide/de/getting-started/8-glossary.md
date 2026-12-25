@@ -30,7 +30,7 @@ Ein Rail ist eine Spec, die allein gebaut wird: derselbe Agent und dasselbe Gesp
 
 ## Kette {#chain}
 
-Eine Kette sind mehrere gespeicherte Specs, die nacheinander auf einem Branch gebaut werden und in einem Pull Request enden. Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestehen. Siehe [Ketten](../building/4-chains.md).
+Eine Kette sind mehrere gespeicherte Specs, die nacheinander auf einem Branch gebaut werden und in einem Pull Request enden. Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestanden sind. Siehe [Ketten](../building/4-chains.md).
 
 ## Board {#board}
 

@@ -124,7 +124,7 @@
   "preview.workspace_blocked": "{{name}} est bloqué : {{reason}}",
   "error.workspace_blocked": "Ce plan ne peut pas être préparé ainsi : décochez ou corrigez les dépôts bloqués (options.include, options.destinations).",
   "summary.workspace_ready": "Espace de travail prêt : {{project}}.",
-  "opening.workspace": "Quel objectif veux-tu atteindre ? Quelle est ta mission du jour ? Raconte-moi l'idée : je trouve les dépôts qui y correspondent et je te crée un projet. Et si tu préfères un projet entièrement nouveau, demande-le-moi : je le créerai et l'ajouterai à Specrails pour toi.",
+  "opening.workspace": "Quel objectif voulez-vous atteindre ? Quelle est votre mission du jour ? Racontez-moi l'idée : je trouve les dépôts qui y correspondent et je vous crée un projet. Et si vous préférez un projet entièrement nouveau, demandez-le-moi : je le créerai et l'ajouterai à Specrails pour vous.",
   "choice.workspace_approve": "Clone ou crée les dépôts et prépare le projet.",
   "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send.",
   "preview.session_renew": "Poursuit « {{title}} » dans une nouvelle session d’agent à partir d’un relais, puis un tour automatique reprend l’étape suivante.",

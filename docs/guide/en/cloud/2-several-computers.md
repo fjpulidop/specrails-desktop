@@ -1,6 +1,6 @@
 # Work from several computers {#several-computers}
 
-The computers you let in have the same projects in a profile. What you do on one shows on the others within seconds, while they have Specrails open, and what you began on one can go on in another.
+The computers you let in have the same projects in a profile. What you do on one shows on the others within seconds, while they have Specrails open, and what you began on one can continue on another.
 
 ## Open the projects on this computer {#open-projects}
 
@@ -50,6 +50,6 @@ Spending limits count on each computer separately. With a daily limit of 10 doll
 ## Good to know
 
 - **A computer that is off keeps what it was doing**, and goes on when it is back. If it will not come back, [remove it](5-keys-and-account.md#remove): the [inbox](../getting-started/7-the-inbox.md) of the others then says **Nobody is building it any more**, and you can continue it.
-- **Update Specrails on all of them.** A profile that a newer version wrote can only be read on a computer with an older one.
+- **Update Specrails on all of them.** On a computer with an older version, a profile written by a newer one is read-only.
 - **Commands wait for your yes.** A check or a proof written on another computer does not run on this one until you accept it, in **Project settings ▸ Verification commands** or when you launch the Spec.
 - **Deleting is for all of them.** A Spec or a mission you delete goes to **Recently deleted** on every computer.

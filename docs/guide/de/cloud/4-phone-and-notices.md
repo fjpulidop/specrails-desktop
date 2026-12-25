@@ -5,11 +5,11 @@ Sind deine Projekte in einem [Cloud-Profil](1-profiles.md), liest Specrails Comp
 ## Anmelden {#sign-in}
 
 1. Öffne auf deinem Telefon [companion.specrails.dev](https://companion.specrails.dev).
-2. **Auf einem iPhone oder iPad füge sie zuerst zum Home-Bildschirm hinzu**: Tippe auf „Teilen“, wähle **Zum Home-Bildschirm** und mach mit dem neuen Symbol weiter. Ein Browser-Tab vergisst nach einer Woche ohne Besuch, was er gespeichert hat, und bekommt keine Benachrichtigungen.
+2. **Auf einem iPhone oder iPad füge die App zuerst zum Home-Bildschirm hinzu**: Tippe auf „Teilen“, wähle **Zum Home-Bildschirm** und mach mit dem neuen Symbol weiter. Ein Browser-Tab vergisst nach einer Woche ohne Besuch, was er gespeichert hat, und bekommt keine Benachrichtigungen.
 3. Wähle **Mit GitHub anmelden**, mit dem Konto, das deine Computer nutzen. Das Telefon zeigt für jeden deiner Computer ein paar Buchstaben.
 4. Öffne auf einem Computer **Einstellungen ▸ Profile**. Wähle unter **Ein Telefon möchte herein** die Schaltfläche **Hereinlassen…**. Dort stehen ebenfalls Buchstaben.
 5. Sind sie gleich, wähle **Sie sind gleich** auf dem Telefon und dann **Sie sind gleich: hereinlassen** auf dem Computer. Sind sie es nicht, mach nicht weiter: Jemand könnte sich dazwischengeschaltet haben.
-6. Lass Specrails auf jenem Computer offen, bis deine Projekte auf dem Telefon erscheinen.
+6. Lass Specrails auf dem Computer offen, bis deine Projekte auf dem Telefon erscheinen.
 
 Von da an kann das Telefon jedes Projekt und jede Mission aller deiner Profile lesen.
 
@@ -30,9 +30,9 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 | **Ein Agent wartet auf dich** | Du sollst etwas auswählen, er möchte ein Kriterium ändern, seine Arbeit wartet auf deine Freigabe, oder er braucht etwas, das nur du tun kannst |
 | **Dein Agent hat dir geantwortet** | Der Agent, dem du von diesem Telefon aus geschrieben hast, ist mit seiner Antwort fertig |
 | **Eine Spec wurde gestoppt** | Eine Regel oder ein Fehler hat sie gestoppt. Nicht, wenn du sie selbst stoppst |
-| **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen bestehen, oder sie hat keine. Eine Kette meldet sich nur einmal, am Ende |
+| **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen sind bestanden, oder sie hat keine. Eine Kette meldet sich nur einmal, am Ende |
 | **Eine Spec endete, ohne ihre Prüfungen zu bestehen** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, und ihre Prüfungen schlagen fehl |
-| **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestehen. Liefen sie noch, sagt dir eine weitere Benachrichtigung, wie sie ausgehen |
+| **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestanden sind. Liefen sie noch, sagt dir eine weitere Benachrichtigung, wie sie ausgehen |
 | **Ein Computer wurde entfernt** | Du hast einen deiner Computer entfernt. Öffne die App: Bis dahin könnte er noch Benachrichtigungen an dieses Telefon senden |
 
 Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht. Nimmt der Computer, der sie hat, Aufträge von diesem Telefon an, kannst du dort entscheiden; wenn nicht, kannst du sie nur lesen. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.
@@ -44,7 +44,7 @@ War die App im Hintergrund offen, holt ein iPhone sie vielleicht nur nach vorn, 
 Auf dem Bildschirm, auf dem du sie einschaltest:
 
 - **Was darin steht.** Am Anfang kommen sie **Ohne Namen**: Sie sagen nicht, um welches Projekt oder welche Spec es geht, weil das Telefon sie auch bei gesperrtem Bildschirm zeigt. **Mit Namen** sagen sie es.
-- **Wer sie sendet.** Schalte die Computer aus, von denen du nichts hören willst.
+- **Wer sie sendet.** Wähle die Computer ab, von denen du nichts hören willst.
 - **Mir einen Test senden** prüft, ob sie ankommen.
 
 ## Wenn keine Benachrichtigung kommt {#no-notices}
@@ -65,4 +65,4 @@ Auf dem Bildschirm, auf dem du sie einschaltest:
 - **Beide Wege gehen zusammen.** Du kannst dieses Telefon auch mit einem Computer koppeln. Die App zeigt immer nur einen davon, zuerst die direkte Verbindung. Willst du die Kopie aus der Cloud sehen, wähle **Aus der Cloud lesen** unter **Einstellungen ▸ Cloud**.
 - **Wenn sich die Schlüssel eines Profils ändern**, zeigt die App nichts davon an, bis einer deiner Computer mit offenem Specrails es neu vorbereitet hat.
 - **Abmelden** in den Einstellungen der App löscht alles aus der Cloud vom Telefon. Deine Projekte bleiben, wo sie waren.
-- **Wenn du das Telefon verlierst, [entferne es](5-keys-and-account.md#remove).** Wer es entsperrt in der Hand hat, kann deine Projekte lesen und den Computern Aufträge geben, die welche von ihm annehmen.
+- **Wenn du das Telefon verlierst, [entferne es](5-keys-and-account.md#remove).** Wer es entsperrt in der Hand hat, kann deine Projekte lesen und den Computern, die Aufträge von ihm annehmen, welche geben.

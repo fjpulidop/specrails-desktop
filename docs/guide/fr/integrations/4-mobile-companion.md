@@ -18,7 +18,7 @@ L'appairage se fait avec deux QR codes, sans rien taper :
 2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop** et scannez-le. Le téléphone affiche alors son propre QR code.
 3. Sur Desktop, appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Desktop affiche **✓ Appairé**.
 
-Si une caméra ne fonctionne pas, appairez avec un code. Sur Desktop, choisissez **Appairer avec un code** : un code de 8 caractères apparaît, valable trois minutes et une seule fois. Sur le téléphone, choisissez **Associer avec un code** et saisissez-le. Les deux écrans affichent alors le même nombre à 4 chiffres : vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
+Si une caméra ne fonctionne pas, appairez avec un code. Sur Desktop, choisissez **Appairer avec un code** : un code de 8 caractères apparaît, valable trois minutes et une seule fois. Sur le téléphone, choisissez **Appairer avec un code** et saisissez-le. Les deux écrans affichent alors le même nombre à 4 chiffres : vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
 
 Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste, et le titre de l'accueil passe de l'un à l'autre.
 
@@ -55,7 +55,7 @@ Les règles de **La machine** et de **Ce que seule une personne possède** s'aff
 
 ### Tableau, rails et chaînes
 
-La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
+La barre du bas d'une mission bascule entre le chat, **Tableau** et **Statistiques**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
 
 ### Votre décision est attendue
 
@@ -65,7 +65,7 @@ La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics*
 
 Le menu **…** d'un projet ouvre ses paramètres, **Code** (les fichiers du projet) et **Corbeille**. **Corbeille** garde les missions et les Specs supprimées ; **Restaurer** en récupère une. La suppression définitive se fait sur Desktop.
 
-**Analytics** montre la dépense d'IA, sa tendance et les tokens, sur 7, 30 ou 90 jours et par fournisseur.
+**Statistiques** montre la dépense d'IA, sa tendance et les tokens, sur 7, 30 ou 90 jours et par fournisseur.
 
 ### Tablettes
 
@@ -73,7 +73,7 @@ Sur un grand écran, les missions affichent la liste à côté de la conversatio
 
 ### Clair ou sombre
 
-**Paramètres ▸ Apparence ▸ Thème** dans l'app propose **Système**, **Clair** et **Sombre**.
+**Paramètres ▸ Apparence ▸ Thème** dans l'app propose **Auto**, **Clair** et **Sombre**.
 
 ## Permissions
 
@@ -85,7 +85,7 @@ Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil app
 
 ## Loin de votre Wi-Fi
 
-Un téléphone associé parle directement à votre ordinateur, par une connexion chiffrée. Ainsi, vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
+Un téléphone appairé parle directement à votre ordinateur, par une connexion chiffrée. Ainsi, vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
 
 Seuls l'appairage avec un code et la reconnexion en utilisent un : le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
 

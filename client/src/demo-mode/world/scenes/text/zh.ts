@@ -42,9 +42,9 @@ export const zh: SceneTexts = {
     later: {
       criterion: { text: '文件名带有日期，例如 customers-2026-03-14.csv。', shown: '用测试查看下载文件的名称。' },
       correctionSays: '我已经把它写进 Spec。导出已经具备所需的一切：只需要改文件名。',
-      correctionReady: '完成了，测试也通过。这比已经交付的内容更新：再交付一次，就会进入同一个 pull request。',
+      correctionReady: '完成了，测试也通过。这比已经交付的内容更新：再交付一次，就会进入同一个拉取请求。',
       conflictSays: '有人在 main 里改了同一个工具栏。我把它合入分支，两边的改动都保留。',
-      conflictReady: '冲突已解决：两个按钮都在工具栏里，测试通过。已再次交付，仍在同一个 pull request。',
+      conflictReady: '冲突已解决：两个按钮都在工具栏里，测试通过。已再次交付，仍在同一个拉取请求中。',
     },
     anything: '这是演示，我的回答都是事先写好的。其他部分都是真的：打开 Intent，换一个答案，改一个决定，然后立即构建，或者让它独自构建。',
     others: ['加快订单页面的搜索', '公开网站的深色主题'],

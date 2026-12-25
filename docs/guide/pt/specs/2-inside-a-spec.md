@@ -43,7 +43,7 @@ Um dia depois de uma Spec ser fechada ou descartada, o seu checkout é retirado 
 
 No fim do painel, **Histórico** mostra o que mudou na Spec, do mais recente para o mais antigo: quem o fez, de onde, em qual dos seus computadores e o quê. Começa na primeira alteração feita com esta versão do Specrails.
 
-**Ver esta versão** mostra o que a Spec dizia então ao lado do que diz agora. **Trazê-la de volta** faz uma alteração nova, sua, e nada se perde: um Intent volta inteiro; uma Spec guardada, só nos seus critérios, e não enquanto está a ser construída. Como correu o trabalho (estado, provas, revisões, regras, entrega) nunca volta. **Criar um Intent novo** começa outro a partir dessa versão; é o que oferece uma Spec fechada ou descartada.
+**Ver esta versão** mostra o que a Spec dizia então ao lado do que diz agora. **Trazê-la de volta** faz uma alteração nova, sua, e nada se perde: um Intent volta inteiro; uma Spec guardada, só nos seus critérios, e não enquanto está a ser construída. O que se passou com o trabalho (estado, provas, revisões, regras, entrega) nunca volta. **Criar um Intent novo** começa outro a partir dessa versão; é o que oferece uma Spec fechada ou descartada.
 
 Se algo foi colado por engano, **Esquecer esta versão** apaga o que dizia, e **Apagar o histórico** apaga tudo. Uma emenda conserva o texto que substituiu, e isso faz parte da Spec, não do seu histórico.
 

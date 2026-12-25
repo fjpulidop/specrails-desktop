@@ -7,7 +7,7 @@ Specrails Cloud keeps an encrypted copy of what is in your profiles. This page s
 | What | For how long |
 | --- | --- |
 | Your profiles and what is in them, encrypted | Until you take it out, or delete the profile or the account |
-| Your GitHub name, and the name and kind of each computer and phone, with when it was last seen, also those you removed | Until you delete the account |
+| Your GitHub name; the name and kind of each computer and phone, and when it was last seen, including those you removed | Until you delete the account |
 | What your computers and phones ask each other, encrypted | Eight days. What is older is deleted little by little, each time one of them asks for something |
 | What your computers need to send notices to a phone, encrypted | Until you turn them off, sign the phone out or remove it |
 | The daily copies of all of it | About five weeks |
@@ -29,7 +29,7 @@ Do it when you lose one, sell it or stop using it. In **Settings ▸ Profiles**,
 - It stops receiving changes, and nothing written from then on opens there.
 - What it had already downloaded stays on it, and so do its projects.
 - If you had a recovery code, it stops working and you get a new one right after.
-- A phone that you had also paired with a computer goes on being paired. Remove it in **Settings ▸ Mobile** too, on each computer you paired it with.
+- A phone that you had also paired with a computer stays paired. Remove it in **Settings ▸ Mobile** too, on each computer you paired it with.
 
 ## Leave, in part or altogether {#leave}
 

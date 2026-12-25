@@ -497,7 +497,7 @@
   "cardPending": "A preparar um cartão…",
   "interrupt": {
     "send": "Interromper agora",
-    "sendHint": "Para o passo atual e entrega sua mensagem ao agente imediatamente"
+    "sendHint": "Para o passo atual e entrega a sua mensagem ao agente imediatamente"
   },
   "turnErrors": {
     "providerInactivity": "O fornecedor deixou de responder durante demasiado tempo, pelo que o turno terminou. Envie a mensagem novamente para continuar.",
@@ -510,7 +510,7 @@
     "specrailsFailure": "O próprio Specrails continuava a falhar",
     "otherComputer": "Outro computador deu continuidade",
     "otherMission": "Outra missão deu continuidade",
-    "closed": "O Specrails foi fechado enquanto respondia",
+    "closed": "O Specrails foi fechado enquanto o agente respondia",
     "notStarted": "Não foi possível iniciar {{provider}}",
     "noAnswer": "Terminou sem resposta"
   },
@@ -915,7 +915,7 @@
   "costDetails": {
     "own": "Turnos do próprio agente",
     "subagents": "Subagentes",
-    "estimatedHint": "≈ Divisão estimada: o provedor cobra o agente e os seus subagentes juntos; a parte de cada subagente é estimada pelos tokens que usou. Juntas somam o custo cobrado.",
+    "estimatedHint": "≈ Divisão estimada: o fornecedor cobra o agente e os seus subagentes juntos; a parte de cada subagente é estimada pelos tokens que usou. Juntas somam o custo cobrado.",
     "notSplit": "Não dividido (turnos anteriores)",
     "estimating": "A estimar a divisão…",
     "partial": "Divisão parcial: alguns turnos anteriores não têm histórico de sessão para dividir.",
@@ -938,9 +938,9 @@
     "subagentShare": "{{usd}} do custo do agente"
   },
   "steerSend": {
-    "placeholder": "Acrescente ao que o agente está fazendo — ele lê no próximo passo",
+    "placeholder": "Acrescente ao que o agente está a fazer: ele lê no próximo passo",
     "send": "Enviar",
-    "sendHint": "O agente lê sua mensagem no próximo passo, sem parar o que está fazendo"
+    "sendHint": "O agente lê a sua mensagem no próximo passo, sem parar o que está a fazer"
   },
   "missionHealth": {
     "healed": {
@@ -950,9 +950,9 @@
       "delivered-queue": "Mensagens em espera entregues"
     },
     "healedWhy": {
-      "released-input": "O agente estava ocupado com trabalho em segundo plano e ainda não tinha recebido sua mensagem, então o Specrails a enviou.",
+      "released-input": "O agente estava ocupado com trabalho em segundo plano e ainda não tinha recebido a sua mensagem, por isso o Specrails enviou-a.",
       "settled-turn": "O agente já tinha terminado, mas a missão ainda o mostrava trabalhando.",
-      "released-stranded": "A sessão do agente reteve sua mensagem sem iniciá-la. Envie de novo se ainda for importante.",
+      "released-stranded": "A sessão do agente reteve a sua mensagem sem a iniciar. Envie-a de novo se ainda for importante.",
       "delivered-queue": "Havia mensagens esperando sem nada em execução, então o Specrails as entregou."
     },
     "continued": "Continuou sozinha ({{attempt}} de {{max}} hoje)",
@@ -966,21 +966,21 @@
     "show": "Ver por quê",
     "hide": "Ocultar",
     "network": {
-      "resumed": "Conexão de volta · continuou",
-      "resumedByPerson": "Continuou após a perda de conexão",
+      "resumed": "Ligação reposta · continuou",
+      "resumedByPerson": "Continuou depois de se perder a ligação",
       "expired": "Parou de esperar a rede após {{minutes}} min",
       "cancelled": "Parou de esperar a rede",
       "stopped": "Parada enquanto esperava a rede",
       "why": {
-        "resumed": "O provedor voltou a responder, então a missão continuou de onde a conexão a cortou, verificando antes o que já estava feito. As mensagens enviadas nesse meio-tempo vieram depois.",
-        "expired": "O provedor continuou inacessível durante toda a espera. Tente de novo pelo cartão quando a rede voltar.",
+        "resumed": "O fornecedor voltou a responder, por isso a missão continuou no ponto em que a ligação a cortou, verificando antes o que já estava feito. As mensagens enviadas entretanto vieram depois.",
+        "expired": "O fornecedor continuou inacessível durante toda a espera. Tente de novo a partir do cartão quando a rede voltar.",
         "cancelled": "A espera foi cancelada; as mensagens retidas foram entregues."
       }
     }
   },
   "networkWait": {
-    "title": "Conexão com {{provider}} perdida",
-    "lostAt": "Conexão com {{provider}} perdida às {{time}}",
+    "title": "Ligação a {{provider}} perdida",
+    "lostAt": "Ligação a {{provider}} perdida às {{time}}",
     "body": {
       "auto": "A missão continua sozinha quando a rede voltar. Próxima verificação: {{time}}.",
       "retryOnce": "Ela tenta de novo uma vez quando a rede voltar. Próxima verificação: {{time}}.",
@@ -1002,8 +1002,8 @@
     "planNudgeHint": "Quando o plano deixa de refletir o trabalho em curso, o Specrails lembra o agente no próximo passo. Em todas as missões.",
     "planStaleMinutes": "O plano fica desatualizado após (minutos)",
     "reset": "Restaurar padrões",
-    "loadFailed": "Não foi possível carregar as configurações da missão",
-    "saveFailed": "Não foi possível salvar as configurações da missão"
+    "loadFailed": "Não foi possível carregar as definições da missão",
+    "saveFailed": "Não foi possível guardar as definições da missão"
   },
   "sessionHandoff": {
     "marker": "Continuou numa nova sessão",
@@ -1080,7 +1080,7 @@
     "model": {
       "description": "Trocar o modelo da missão (sem nome: abre o seletor)",
       "group": "Modelos",
-      "unknown": "Nenhum modelo chamado “{{model}}” para este provedor.",
+      "unknown": "Nenhum modelo chamado “{{model}}” para este fornecedor.",
       "done": "Modelo: {{model}}"
     },
     "effort": {

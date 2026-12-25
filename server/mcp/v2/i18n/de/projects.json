@@ -32,7 +32,7 @@
   "summary.clone_running": "Klont noch nach {{path}}{{progress}}. Verfolge es mit specrails_wait(until, refs:[\"{{ref}}\"]).",
   "summary.clone_failed": "Das Klonen nach {{path}} ist fehlgeschlagen: {{reason}}",
   "error.clone_unknown": "Kein Klonvorgang {{ref}} bekannt: Er wurde auf diesem Rechner nie gestartet oder sein Eintrag ist abgelaufen.",
-  "summary.github_search_own": "{{count}} GitHub-Repositorys Ihres Kontos und Ihrer Organisationen.",
+  "summary.github_search_own": "{{count}} GitHub-Repositorys deines Kontos und deiner Organisationen.",
   "summary.github_search_all": "{{count}} GitHub-Repositorys.",
   "error.no_query": "github_search braucht options.query.",
   "error.github_unavailable": "Die GitHub-CLI ist auf diesem Computer nicht installiert oder nicht angemeldet (gh auth login).",

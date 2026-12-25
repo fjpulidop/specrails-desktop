@@ -25,7 +25,7 @@
     "write": "Escritura",
     "writeHelp": "Crear y editar specs.",
     "aiSpawn": "Lanzar IA",
-    "aiSpawnHelp": "Construir Specs con tus CLI de IA, en directo o en un rail.",
+    "aiSpawnHelp": "Construir Specs con tus CLI de IA, en vivo o en un rail.",
     "destructive": "Destructivo",
     "destructiveHelp": "Eliminar specs y otros datos del proyecto.",
     "updateFailed": "No se pudieron actualizar los permisos"

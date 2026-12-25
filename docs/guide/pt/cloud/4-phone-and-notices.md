@@ -1,11 +1,11 @@
 # O seu telefone através da nuvem {#cloud-phone}
 
-Com os seus projetos num [perfil na nuvem](1-profiles.md), o Specrails Companion lê-os mesmo com todos os computadores desligados, e avisa-o quando um agente precisa de si mesmo com a app fechada. Basta entrar com a sua conta: não há nada para emparelhar, nem é precisa a mesma rede Wi-Fi.
+Com os seus projetos num [perfil na nuvem](1-profiles.md), o Specrails Companion lê-os mesmo com todos os computadores desligados, e, mesmo com a app fechada, avisa-o quando um agente precisa de si. Basta entrar com a sua conta: não há nada para emparelhar, nem precisa de estar na mesma rede Wi-Fi.
 
 ## Entrar {#sign-in}
 
 1. No telefone, abra [companion.specrails.dev](https://companion.specrails.dev).
-2. **Num iPhone ou iPad, adicione-a primeiro ao ecrã principal**: toque em Partilhar, escolha **Adicionar ao ecrã principal** e continue a partir do novo ícone. Um separador do browser esquece o que guarda ao fim de uma semana sem visitas, e não recebe notificações.
+2. **Num iPhone ou iPad, adicione primeiro a app ao ecrã principal**: toque em Partilhar, escolha **Adicionar ao ecrã principal** e continue a partir do novo ícone. Um separador do browser esquece o que guarda ao fim de uma semana sem visitas, e não recebe notificações.
 3. Escolha **Entrar com o GitHub**, com a conta que os seus computadores usam. O telefone mostra umas letras para cada um dos seus computadores.
 4. Num computador, abra **Definições ▸ Perfis**. Em **Um telefone quer entrar**, escolha **Deixar entrar…**. Também mostra umas letras.
 5. Se forem as mesmas, escolha **São as mesmas** no telefone e depois **São as mesmas: deixar entrar** no computador. Se não forem, não continue: alguém pode estar no meio.
@@ -13,11 +13,11 @@ Com os seus projetos num [perfil na nuvem](1-profiles.md), o Specrails Companion
 
 A partir daí, o telefone pode ler todos os projetos e todas as missões de todos os seus perfis.
 
-## O que pode fazer a partir dele
+## O que pode fazer a partir do telefone
 
 Lê os seus projetos com as suas Specs, cadeias e missões, e vê o que espera por si em cada um e o que foi gasto, tal como os seus computadores os deixaram da última vez. Se ficar sem ligação com a app aberta, continua a ver a última cópia e de quando é. Se a abrir sem ligação, não mostra nada até haver uma.
 
-O telefone também pode pedir coisas a um computador, se o permitir nesse computador. Ative **Deixar que peça coisas a este computador** ao deixar entrar o telefone ou, mais tarde, ative o telefone em **Pedidos dos seus computadores e telefones**. Pode pedir [o mesmo que outro computador](3-ask-another-computer.md#what-you-can-ask), e se esse computador estiver desligado, o que pedir espera por ele até uma hora. Um lançamento é interrompido se esse computador ainda não tiver aceitado os comandos do projeto: aceite-os lá. **O que pediu**, nas definições da app, diz como correu cada coisa.
+O telefone também pode pedir coisas a um computador, se o permitir nesse computador. Ative **Deixar que peça coisas a este computador** ao deixar entrar o telefone ou, mais tarde, permita-o em **Pedidos dos seus computadores e telefones**. Pode pedir [o mesmo que outro computador](3-ask-another-computer.md#what-you-can-ask), e se esse computador estiver desligado, o que pedir espera por ele até uma hora. Um lançamento é interrompido se esse computador ainda não tiver aceitado os comandos do projeto: aceite-os lá. **O que pediu**, nas definições da app, diz como correu cada coisa.
 
 Para o resto, como escrever ou editar uma Spec, começar uma missão, integrar, ver o código, deixar entrar ou retirar um computador ou eliminar a conta, use o computador ou [emparelhe o telefone com ele](../integrations/4-mobile-companion.md).
 
@@ -33,7 +33,7 @@ Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar a
 | **Uma Spec está pronta**, **Uma cadeia está pronta** | Foi construída sozinha, está entregue e as suas verificações passam, ou não tem nenhuma. Uma cadeia avisa uma só vez, no fim |
 | **Uma Spec terminou sem passar nas suas verificações** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, e as suas verificações falham |
 | **Uma Spec esgotou o seu limite depois da entrega** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, antes de se saber se as suas verificações passam. Se ainda estavam a decorrer, outra notificação diz-lhe como terminam |
-| **Um computador foi retirado** | Retirou um dos seus computadores. Abra a app: até lá, esse computador ainda poderia enviar notificações a este telefone |
+| **Um computador foi retirado** | Retirou um dos seus computadores. Abra a app: até lá, esse computador ainda pode enviar notificações a este telefone |
 
 Toque numa notificação para ir para a missão, a Spec ou a cadeia de que ela fala. Se o computador que a tem aceitar pedidos deste telefone, pode decidir lá; se não, só a pode ler. Se houver mais de três ao mesmo tempo, chegam como uma só, que abre **Precisa de si**.
 
@@ -44,7 +44,7 @@ Se a app estava aberta em segundo plano, é possível que um iPhone só a traga 
 No ecrã onde as ativa:
 
 - **O que dizem.** No início chegam **Sem nomes**: não dizem de que projeto ou Spec se trata, porque o telefone as mostra com o ecrã bloqueado. **Com nomes**, já dizem.
-- **Quem as envia.** Desative os computadores de que não quer receber nenhuma.
+- **Quem as envia.** Desative o interruptor dos computadores de que não quer receber nenhuma.
 - **Enviar-me um teste** verifica se chegam.
 
 ## Quando não chega nenhuma notificação {#no-notices}

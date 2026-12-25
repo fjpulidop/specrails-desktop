@@ -29,13 +29,13 @@
     "format": "Este perfil lo ha escrito una versión más nueva de Specrails. Aquí puedes leerlo; actualiza Specrails para cambiarlo.",
     "too_large": "Algo de este perfil es demasiado grande para la nube. Se queda en este ordenador.",
     "full": "Este perfil está lleno. Los cambios nuevos se quedan en este ordenador hasta que quites algún proyecto.",
-    "no_key": "Este ordenador aún no puede abrir este perfil. Abre Specrails en otro de tus ordenadores para darle paso.",
+    "no_key": "Este ordenador aún no puede abrir este perfil. Abre Specrails en otro de tus ordenadores para dejarle entrar.",
     "server": "La nube ha respondido algo inesperado. Specrails lo sigue intentando.",
     "local": "Algunos archivos de este ordenador no se han podido leer o escribir. Revisa el disco y la carpeta del proyecto.",
     "number": "Otro ordenador usó uno de los números de aquí para otra cosa, y lo que hay en este ordenador está en marcha. Cuando se termine o se cierre, recibe otro número por sí solo.",
     "waiting_key": "Las claves de este perfil cambiaron en otro ordenador, y este no ha recibido las nuevas porque nunca se compararon las letras de los dos. Aquí no sube ni llega nada hasta que las compares o cambies las claves desde aquí.",
     "waiting_seal": "Hay algo en este perfil que se escribió con claves anteriores y que nunca llegó a este ordenador. Espera a uno de tus ordenadores que lo tenga. Si ya no lo tiene ninguno, sigue sin ello.",
-    "older_cloud": "La nube sabía cambiar las claves de tus perfiles y ahora dice que no sabe. No sube ni llega nada hasta que vuelva a saber, para que ningún ordenador ni teléfono que hayas quitado pueda leer lo que escribes. Lo que hagas se queda en este ordenador.",
+    "older_cloud": "La nube sabía cambiar las claves de tus perfiles y ahora dice que no sabe. No sube ni llega nada hasta que vuelva a saber, para que ningún ordenador ni móvil que hayas quitado pueda leer lo que escribes. Lo que hagas se queda en este ordenador.",
     "named": {
       "too_large": "{{name}} es demasiado grande para la nube. Se queda en este ordenador; todo lo demás sigue como siempre.",
       "full": "Este perfil está lleno y {{name}} no cabe. Se queda en este ordenador hasta que quites algún proyecto del perfil.",
@@ -49,7 +49,7 @@
     "what": "Entra para trabajar en los mismos proyectos desde varios ordenadores: sus Specs, sus cadenas, sus misiones y sus ajustes van contigo.",
     "private": "Tus proyectos y tus preferencias de la app, como el tema, el idioma y los límites, se cifran en este ordenador antes de salir, y solo pueden leerlos los ordenadores y móviles que dejas entrar. La nube sí ve tu nombre de GitHub y cómo se llaman tus ordenadores y móviles. Un proyecto que no pongas en un perfil no va a la nube.",
     "signIn": "Entrar con GitHub",
-    "privacy": "Aviso de privacidad",
+    "privacy": "Política de privacidad",
     "openAgain": "Abrir otra vez el navegador",
     "waitingBrowser": "Termina de entrar en tu navegador",
     "browserBlocked": "No se ha podido abrir el navegador. Comprueba que este ordenador tiene uno predeterminado e inténtalo otra vez.",
@@ -81,12 +81,12 @@
   "deleteAccount": {
     "title": "¿Borrar tu cuenta de Specrails Cloud?",
     "goes": "Se borra tu cuenta de la nube, para todos tus ordenadores y móviles: los perfiles con todo lo que tienen, el código de recuperación y tu nombre de GitHub.",
-    "stays": "Lo que hay en cada ordenador se queda allí: sus proyectos siguen como locales, con todo lo que tienen. Dejan de actualizarse entre sí y tus teléfonos dejan de verlos a través de la nube.",
+    "stays": "Lo que hay en cada ordenador se queda allí: sus proyectos siguen como locales, con todo lo que tienen. Dejan de actualizarse entre sí y tus móviles dejan de verlos a través de la nube.",
     "forever": "No se puede deshacer. Las copias diarias del servidor tardan hasta unas cinco semanas en olvidarlo, y la política de privacidad dice qué queda después.",
     "typeName": "Para confirmar, escribe tu nombre de GitHub: {{name}}",
     "confirm": "Borrar la cuenta",
     "missing": "Si sigues, lo que falta aquí solo estará en los ordenadores que lo tengan:",
-    "missingWhy": "Puede ser un proyecto que no está abierto aquí, uno al que le faltan archivos o los tiene de antes, o un cambio que espera a que elijas.",
+    "missingWhy": "Puede ser un proyecto que no está abierto aquí, uno al que le faltan archivos o no los tiene al día, o un cambio que espera a que elijas.",
     "closedProfile": "Un perfil que no se abre en este ordenador",
     "anyway": "Borrarla de todos modos",
     "done": "La cuenta está borrada. Tus proyectos se quedan en este ordenador."
@@ -107,7 +107,7 @@
   },
   "waiting": {
     "title": "Un ordenador quiere entrar",
-    "body": "Ha entrado con tu cuenta. Si le dejas pasar, podrá leer y cambiar tus perfiles.",
+    "body": "Ha entrado con tu cuenta. Si le dejas entrar, podrá leer y cambiar tus perfiles.",
     "noLetters": "Abre Specrails en ese ordenador para ver las letras.",
     "letIn": "Son las mismas: dejarle entrar",
     "refuse": "No lo reconozco"
@@ -120,7 +120,7 @@
     "body": "En {{computer}}, abre Ajustes > Perfiles y elige comparar letras con este ordenador. Los dos tienen que mostrar las mismas.",
     "bodyPhone": "En {{computer}}, abre Ajustes > Nube en la app y toca este ordenador. Los dos tienen que enseñar las mismas letras.",
     "why": "Se hace una vez en cada uno de los dos. Hasta entonces, ninguno le da al otro las claves nuevas cuando cambian las de un perfil, y ninguno acepta órdenes del otro.",
-    "whyPhone": "Hasta entonces, el teléfono no recibirá las claves nuevas cuando este ordenador cambie las de un perfil, y este ordenador no aceptará órdenes suyas.",
+    "whyPhone": "Hasta entonces, el móvil no recibirá las claves nuevas cuando este ordenador cambie las de un perfil, y este ordenador no aceptará órdenes suyas.",
     "differ": "Si no son las mismas, no sigas: alguien podría estar en medio. Quita {{computer}} de tu cuenta.",
     "later": "Ahora no"
   },
@@ -137,13 +137,13 @@
     "removeCode": "El código de recuperación que guardaste deja de servir. Recibes el nuevo justo después.",
     "removeKeys": "Deja de recibir cambios y las claves de tus perfiles cambian: nada de lo que se escriba desde ahora se abre en él.",
     "staysThere": "Lo que ya se había descargado se queda en él, y sus proyectos también.",
-    "sameKeys": "Las claves de tus perfiles no cambian, porque esta nube todavía no sabe hacerlo: quien tenga una copia de sus claves y llegara a lo que guarda la nube podría seguir leyéndolo.",
+    "sameKeys": "Las claves de tus perfiles no cambian, porque esta nube todavía no sabe hacerlo: quien tuviera una copia de sus claves y llegara a lo que guarda la nube podría seguir leyéndolo.",
     "removeCodeOf": "Si el código de recuperación se creó en él, deja de servir y recibes otro justo después.",
-    "removeFinish": "Abre Companion para terminar de quitarlo. Hasta entonces, todavía podría escribir en tu teléfono."
+    "removeFinish": "Abre Companion para terminar de quitarlo. Hasta entonces, todavía podría enviar avisos a tu móvil."
   },
   "phones": {
-    "card": "Tus teléfonos",
-    "waitingTitle": "Un teléfono quiere entrar",
+    "card": "Tus móviles",
+    "waitingTitle": "Un móvil quiere entrar",
     "waitingBody": "Ha iniciado sesión con tu cuenta.",
     "look": "Dejarle entrar…",
     "title": "¿Dejar entrar a {{phone}}?",
@@ -152,41 +152,41 @@
     "replaces": "Sustituye a",
     "replacesNone": "Ninguno",
     "replacesHint": "El otro se quita en cuanto entre este: cambian las claves y, si tienes código de recuperación, también el código.",
-    "noLetters": "Abre la app en ese teléfono para ver las letras.",
-    "renameTitle": "Cambiar el nombre del teléfono",
+    "noLetters": "Abre la app en ese móvil para ver las letras.",
+    "renameTitle": "Cambiar el nombre del móvil",
     "orders": "Dejar que le pida cosas a este ordenador",
     "ordersLater": "Puedes cambiarlo más tarde, en esta misma página.",
-    "paired": "Conectados directamente a este ordenador",
-    "pairedBody": "Un teléfono también puede entrar con un QR o un código, sin pasar por la nube, y eso sigue aunque lo quites de tu cuenta. Si el teléfono que quitas está en esta lista, márcalo, y también cualquiera que no reconozcas: se corta su conexión.",
-    "pairedElsewhere": "Si lo conectaste a otros ordenadores, quítalo en cada uno, en Ajustes > Móvil.",
-    "pairedNone": "Un teléfono también puede estar conectado directamente a un ordenador, y eso sigue aunque lo quites de tu cuenta. Este ordenador no tiene ninguno. Si lo conectaste a otros, quítalo en cada uno, en Ajustes > Móvil.",
-    "pairedUnknown": "Un teléfono también puede estar conectado directamente a un ordenador, y eso sigue aunque lo quites de tu cuenta. No se ha podido abrir la lista de este ordenador: míralo en Ajustes > Móvil, aquí y en los demás donde lo conectaste.",
-    "stillPaired": "{{phone}} sigue conectado a este ordenador. Quítalo en Ajustes > Móvil.",
-    "one": "Teléfono",
+    "paired": "Emparejados directamente con este ordenador",
+    "pairedBody": "Un móvil también puede entrar con un QR o un código, sin pasar por la nube, y eso sigue aunque lo quites de tu cuenta. Si el móvil que quitas está en esta lista, márcalo, y también cualquiera que no reconozcas: se corta su conexión.",
+    "pairedElsewhere": "Si lo emparejaste con otros ordenadores, quítalo en cada uno, en Ajustes > Móvil.",
+    "pairedNone": "Un móvil también puede estar emparejado directamente con un ordenador, y eso sigue aunque lo quites de tu cuenta. Este ordenador no tiene ninguno. Si lo emparejaste con otros, quítalo en cada uno, en Ajustes > Móvil.",
+    "pairedUnknown": "Un móvil también puede estar emparejado directamente con un ordenador, y eso sigue aunque lo quites de tu cuenta. No se ha podido abrir la lista de este ordenador: míralo en Ajustes > Móvil, aquí y en los demás donde lo emparejaste.",
+    "stillPaired": "{{phone}} sigue emparejado con este ordenador. Quítalo en Ajustes > Móvil.",
+    "one": "Móvil",
     "notices": {
-      "send": "Enviar avisos a este teléfono",
+      "send": "Enviar avisos a este móvil",
       "on": "Con Companion cerrado, este ordenador le avisa cuando un agente te espera, cuando uno contesta a lo que escribiste desde ese móvil, y cuando una Spec se para o una construida sola está lista. Nada de los proyectos que hayas silenciado aquí.",
       "off": "Con Companion cerrado, este ordenador no le avisa de nada.",
-      "phoneOff": "Ese teléfono no admite avisos de este ordenador. Se activan en Companion, en el teléfono: Ajustes > Nube > Avisos.",
+      "phoneOff": "Ese móvil no admite avisos de este ordenador. Se activan en Companion, en el móvil: Ajustes > Nube > Avisos.",
       "test": "Enviar una prueba",
       "last": {
         "taken": "El último se envió {{when}}.",
-        "tested": "La prueba se envió {{when}}. Si no ha salido, mira si el teléfono está silenciando los avisos.",
+        "tested": "La prueba se envió {{when}}. Si no ha salido, mira si el móvil está silenciando los avisos.",
         "unreachable": "El último no se pudo enviar por falta de conexión ({{when}}).",
-        "no_pass": "El último no se pudo enviar ({{when}}): el teléfono no había dejado permiso para ese día. Al abrir Companion en él se renueva.",
-        "not_taken": "El último no se aceptó para ese teléfono ({{when}}). Se arregla al abrir Companion en él."
+        "no_pass": "El último no se pudo enviar ({{when}}): el móvil no había dejado permiso para ese día. Al abrir Companion en él se renueva.",
+        "not_taken": "El último no se aceptó para ese móvil ({{when}}). Se arregla al abrir Companion en él."
       }
     }
   },
   "untrusted": {
-    "title": "Ordenadores y teléfonos que conviene mirar",
-    "other_key": "La nube da para él una clave distinta de la que comprobaste. No debería pasar, y Specrails no le da nada. Quítalo; si es tuyo, entra otra vez desde él y déjale pasar.",
+    "title": "Ordenadores y móviles que conviene mirar",
+    "other_key": "La nube da para él una clave distinta de la que comprobaste. No debería pasar, y Specrails no le da nada. Quítalo; si es tuyo, inicia sesión otra vez en él y déjale entrar.",
     "removed": "Lo quitaste y la nube lo tiene otra vez. Specrails no le da nada y lo está quitando de nuevo. No tienes que hacer nada.",
     "unknown": "Está en tu cuenta y nadie ha comparado sus letras en este ordenador, así que este no le da nada. Si es tuyo, compáralas; si no lo reconoces, quítalo."
   },
   "recovery": {
     "title": "Código de recuperación",
-    "body": "Abre tus perfiles si pierdes todos tus ordenadores. Sin él no los puede recuperar nadie, tampoco nosotros.",
+    "body": "Abre tus perfiles si pierdes todos tus ordenadores. Sin él no los puede recuperar nadie, ni siquiera nosotros.",
     "exists": "Tienes un código de recuperación.",
     "none": "Aún no tienes código de recuperación.",
     "create": "Crear un código",
@@ -198,15 +198,15 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "kept": "Lo he guardado",
-    "renew": "Un ordenador o un teléfono que se quitó sabía algo de este código. Cámbialo por otro."
+    "renew": "Un ordenador o un móvil que se quitó sabía algo de este código. Cámbialo por otro."
   },
   "keys": {
     "card": "Claves de tus perfiles",
-    "cardBody": "Abren lo que hay en la nube. Cambian solas cuando quitas un ordenador o un teléfono, para que nada de lo que se escriba después se abra en él.",
+    "cardBody": "Abren lo que hay en la nube. Cambian solas cuando quitas un ordenador o un móvil, para que nada de lo que se escriba después se abra en él.",
     "kept": "Se quitaron sin cambiar las claves, así que aún podrían abrir lo que se escribe: {{names}}. Cambia las claves ahora para evitarlo.",
     "action": "Cambiar las claves ahora…",
     "title": "¿Cambiar las claves ahora?",
-    "body": "Lo que se escriba desde ahora solo se abre en los ordenadores y teléfonos cuyas letras has comparado en este ordenador. El código de recuperación sigue sirviendo.",
+    "body": "Lo que se escriba desde ahora solo se abre en los ordenadores y móviles cuyas letras has comparado en este ordenador. El código de recuperación sigue sirviendo.",
     "oneTitle": "¿Cambiar las claves de {{profile}}?",
     "oneBody": "Cambian a partir de las que tiene este ordenador. Lo que se escribió con las que nunca recibió espera a un ordenador que lo tenga.",
     "confirm": "Cambiar las claves",
@@ -460,8 +460,8 @@
     "confirmTitle": "¿Seguir con esta misión aquí?",
     "confirmStops": "{{computer}} deja de escribir en ella en cuanto se entere.",
     "left": "{{computer}} ya no es uno de tus ordenadores. Lo que no llegó a subir no estará aquí.",
-    "apart": "Este ordenador no está conectado a la nube, así que el otro no se enterará. Lo que ese no había subido no estará aquí.",
-    "confirmWorking": "Su agente está trabajando allí ahora, y se interrumpe.",
+    "apart": "Este ordenador no está dentro de la cuenta, así que el otro no se enterará. Lo que ese no había subido no estará aquí.",
+    "confirmWorking": "Su agente está trabajando allí ahora, y se interrumpirá.",
     "confirmSpec": "{{spec}} viene con ella, y {{computer}} deja de construirla.",
     "confirmChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
     "confirmChanged": "Lo que viene con ella ha cambiado. Revísalo antes de seguir.",
@@ -471,10 +471,10 @@
     "confirmFiles": "Los cambios que no se han subido al repositorio se quedan en ese ordenador."
   },
   "orders": {
-    "title": "Órdenes de tus ordenadores y teléfonos",
-    "body": "Un ordenador o teléfono que actives aquí puede hacer trabajar a este ordenador: construir y parar Specs, contestar lo que piden, entregarlas, lanzar cadenas y escribir en misiones. Al principio no acepta órdenes de ninguno.",
+    "title": "Órdenes de tus ordenadores y móviles",
+    "body": "Un ordenador o móvil al que se lo permitas aquí puede hacer trabajar a este ordenador: construir y parar Specs, contestar a lo que piden, entregarlas, lanzar cadenas y escribir en misiones. Al principio no acepta órdenes de ninguno.",
     "notYet": "La nube todavía no lleva órdenes entre ordenadores. Hasta entonces, cada ordenador solo hace lo que le pides en él.",
-    "nobody": "No hay ningún otro ordenador ni teléfono en tu cuenta.",
+    "nobody": "No hay ningún otro ordenador ni móvil en tu cuenta.",
     "accept": "Aceptar órdenes de {{computer}}",
     "on": "Este ordenador hace lo que pidas desde allí.",
     "off": "Este ordenador no hace nada de lo que pidas desde allí.",
@@ -501,7 +501,7 @@
       "spec": {
         "start": "Construir {{item}}",
         "stop": "Parar {{item}}",
-        "answer": "Contestar un cambio propuesto de {{item}}",
+        "answer": "Contestar a un cambio propuesto en {{item}}",
         "deliver": "Entregar {{item}}",
         "discard": "Descartar {{item}}"
       },
@@ -549,8 +549,8 @@
       "fetch": "No se pudo poner al día allí su repositorio.",
       "base_branch": "La rama de la que parte no está en el repositorio remoto.",
       "findings": "La revisión encontró otra cosa que lo bloquea.",
-      "only_there": "Eso sale de Specrails, así que solo se contesta en el ordenador que lo tiene.",
-      "built_alone": "Está construyendo una Spec sin nadie delante. Para la Spec en su lugar.",
+      "only_there": "Eso afecta a algo fuera de Specrails, así que solo se contesta en el ordenador que lo tiene.",
+      "built_alone": "Está construyendo una Spec sin nadie delante. Tienes que parar la Spec.",
       "limit": "Se ha agotado un límite de gasto de ese ordenador.",
       "other": "Allí se ha rechazado."
     },
@@ -580,7 +580,7 @@
       "notAccepting": "No acepta órdenes de este ordenador. Se activa allí, en Ajustes > Perfiles.",
       "noProject": "No tiene abierto este proyecto.",
       "asking": "Preguntando a {{computer}} qué tiene…",
-      "noAnswer": "{{computer}} no ha contestado. Si la lanzas, empieza cuando vuelva ese ordenador, dentro de la próxima hora.",
+      "noAnswer": "{{computer}} no ha contestado. Si la lanzas, empieza cuando vuelva ese ordenador, si es en la próxima hora.",
       "gone": "El ordenador que habías elegido ya no está. Elige dónde construirla.",
       "again": "Preguntar otra vez",
       "nothingMissing": "Tiene todo lo que necesita este proyecto.",
@@ -600,7 +600,7 @@
       "confirm": "Lanzar en {{computer}}"
     },
     "comes": "Va con toda su cadena ({{chain}}): {{specs}}. Lanza la cadena en su lugar.",
-    "acceptCommandsPhone": "Al lanzar desde el teléfono solo se ejecutan los comandos del proyecto que ya están aceptados en este ordenador."
+    "acceptCommandsPhone": "Al lanzar desde el móvil solo se ejecutan los comandos del proyecto que ya están aceptados en este ordenador."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -668,7 +668,7 @@
     "recovery_damaged": "El código es correcto, pero lo que la nube guarda para él está dañado y ya no abre nada. Deja entrar a este ordenador desde otro y después crea un código nuevo.",
     "profile_exists": "Ya tienes un perfil con ese nombre.",
     "too_many_profiles": "No puedes tener más perfiles. Borra uno para crear otro.",
-    "too_many_phones": "Esta cuenta ya tiene todos los teléfonos que puede tener. Quita uno que ya no uses e inténtalo de nuevo.",
+    "too_many_phones": "Esta cuenta ya tiene todos los móviles que puede tener. Quita uno que ya no uses e inténtalo de nuevo.",
     "already_shared": "Ese proyecto ya está en un perfil.",
     "other_repository": "Esa carpeta es de otro proyecto. Tiene que ser una copia de este repositorio:",
     "clone_failed": "No se ha podido clonar el repositorio.",
@@ -687,7 +687,7 @@
     "only_key_there": "Es el único que puede abrir uno de tus perfiles, así que no se ha quitado. Abre Specrails en él para que dé sus claves a este ordenador, o elimina ese perfil, e inténtalo de nuevo.",
     "not_compared": "Antes, compara las letras de los dos en Ajustes > Perfiles.",
     "not_yet": "La nube todavía no lleva órdenes entre ordenadores.",
-    "notices_off": "Ese teléfono no admite ahora avisos de este ordenador, o están desactivados aquí, en Ajustes > Perfiles. En el teléfono se activan en Companion: Ajustes > Nube > Avisos.",
+    "notices_off": "Ese móvil no admite ahora avisos de este ordenador, o están desactivados aquí, en Ajustes > Perfiles. En el móvil se activan en Companion: Ajustes > Nube > Avisos.",
     "nothing_asked": "Ha cambiado desde que lo miraste. Míralo otra vez y vuelve a pedirlo si todavía lo quieres.",
     "too_many_orders": "Ya hay demasiadas cosas esperando a ese ordenador. Cancela una o espera a que vuelva."
   }

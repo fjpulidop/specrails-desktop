@@ -45,7 +45,7 @@ describe('the rows of a turn', () => {
     expect(endWords(end('stopped', { status: 'stopped' }), t)).toBe('You stopped it')
     expect(['budget', 'specrails_failure', 'other_computer', 'other_mission'].map((code) => endWords(end(code, { status: 'stopped' }), t)))
       .toEqual(['The time or the spend set for this Spec was used up', 'Specrails itself kept failing', 'Another computer went on with it', 'Another mission went on with it'])
-    expect(endWords(end('closed', { status: 'interrupted' }), t)).toBe('Specrails was closed while it was answering')
+    expect(endWords(end('closed', { status: 'interrupted' }), t)).toBe('Specrails was closed while the agent was answering')
     expect(endWords(end('not_started', { provider: 'codex' }), t)).toBe('Codex could not be started')
     expect(endWords(end('no_answer'), t)).toBe('It ended without an answer')
     expect(endWords(end('provider_inactivity'), t)).toMatch(/^The provider stopped responding/)

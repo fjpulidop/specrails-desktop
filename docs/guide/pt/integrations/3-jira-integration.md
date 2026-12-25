@@ -25,4 +25,4 @@ Para gerir a ligação, abra **Plugins**, escolha **Gerir** no cartão do Jira e
 
 ## Quando uma atualização falha
 
-O Specrails repete cada atualização, e uma que continue a falhar aparece nas suas [Pendências](../getting-started/7-the-inbox.md) como **Falha na sincronização com o Jira** em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar de novo**. Se aparecer **Jira desligado**, o seu token expirou: prima **Voltar a ligar**.
+O Specrails repete cada atualização, e uma que continue a falhar aparece nas suas [Pendências](../getting-started/7-the-inbox.md) como **Falha na sincronização com o Jira** em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar de novo**. Se houver atualizações que não saem de **Atualizações Jira pendentes**, o seu token pode ter expirado: prima **Desligar** e volte a ligar o projeto com um token novo.

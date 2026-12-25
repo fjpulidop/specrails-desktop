@@ -29,7 +29,7 @@ Ajouter un projet ne modifie pas votre dépôt. Specrails garde ses propres fich
 
 ## Démarrer un nouveau projet
 
-Choisissez **Nouveau projet**, donnez-lui un **Nom**, choisissez **Où le créer** et, si vous le souhaitez, remplissez **Que veux-tu construire ?**. **Créer le projet** crée un dépôt Git vide, l'ajoute comme projet et y ouvre une mission avec votre idée comme premier message. De là, vous définissez avec l'agent ce qu'il faut construire. Si l'agent prévoit plusieurs étapes, le plan peut devenir une [chaîne](../building/4-chains.md) de Specs.
+Choisissez **Nouveau projet**, donnez-lui un **Nom**, choisissez **Où le créer** et, si vous le souhaitez, remplissez **Que voulez-vous construire ?**. **Créer le projet** crée un dépôt Git vide, l'ajoute comme projet et y ouvre une mission avec votre idée comme premier message. De là, vous définissez avec l'agent ce qu'il faut construire. Si l'agent prévoit plusieurs étapes, le plan peut devenir une [chaîne](../building/4-chains.md) de Specs.
 
 ## Le modifier plus tard
 

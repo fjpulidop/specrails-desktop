@@ -190,7 +190,7 @@
     "cancel": "Annulla"
   },
   "pairCode": {
-    "description": "Apri Companion sul telefono, scegli «Abbina con un codice» e scrivi questo codice.",
+    "description": "Apri Companion sul telefono, scegli «Associa con un codice» e scrivi questo codice.",
     "typeIt": "Scrivi questo codice in Companion",
     "codeLabel": "Codice di associazione: {{code}}",
     "expiresIn": "Valido per {{time}}",

@@ -20,7 +20,7 @@ O que vai, de cada projeto que põe num perfil:
 
 - O nome e o endereço dos seus repositórios, para que outro computador o possa abrir.
 - As suas Specs e cadeias, com o histórico e o ponto em que está cada construção.
-- As suas missões, com tudo o que nelas se disse, o seu tempo e o seu gasto.
+- As suas missões, com tudo o que nelas se disse, o tempo e o gasto de cada uma.
 - As suas definições, regras e instruções. Tudo vai tal como está escrito, incluindo os comandos de verificação e as mensagens: não ponha aí segredos.
 - O que cada computador gasta nele, somado por dia.
 
@@ -31,7 +31,7 @@ O que não vai:
 - **O seu código.** Vive no seu repositório e passa de um computador para outro com o Git, como sempre. O que uma missão cita dele vai com as mensagens.
 - **As suas chaves e sessões** do Claude, do Codex e dos outros fornecedores, nem os valores das variáveis de ambiente. Das variáveis só vão os nomes.
 - **Os ficheiros anexados.** Dos de uma missão, os outros computadores veem os nomes; dos de uma Spec, nada.
-- **O que imprimem as suas verificações e provas.** Os outros computadores veem se passaram.
+- **O que mostram as suas verificações e provas.** Os outros computadores veem se passaram.
 - **Os projetos de Local**, nem as missões sem projeto.
 
 ## Começar
@@ -52,7 +52,7 @@ O código abre os seus perfis num computador novo se perder todos os outros. Sem
 ## Adicionar outro computador {#second-computer}
 
 1. No computador novo, abra **Definições ▸ Perfis** e entre com a mesma conta do GitHub. Mostra-lhe umas letras.
-2. Num computador que já esteja dentro, abra **Definições ▸ Perfis**. Em **Um computador quer entrar** também há umas letras.
+2. Num computador que já tenha os seus perfis, abra **Definições ▸ Perfis**. Em **Um computador quer entrar** também há umas letras.
 3. Compare-as. Se forem as mesmas, escolha **São as mesmas** no computador novo e depois **São as mesmas: deixar entrar** no outro. Se não forem, não continue: alguém pode estar no meio.
 
 Se já não tem outro computador, escolha **Usar o código de recuperação** no novo e escreva o seu código.

@@ -427,8 +427,8 @@
       "noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
       "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
       "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
-      "missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilanciala e la costruisce una nuova missione.",
-      "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilanciala, oppure rilanciala e basta e la costruisce una nuova missione."
+      "missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilancia la Spec e la costruirà una nuova missione.",
+      "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilancia la Spec, oppure rilancia solo la Spec e la costruirà una nuova missione."
     }
   },
   "stopBuild": {
@@ -490,7 +490,7 @@
     },
     "redeliver": {
       "ready": "C’è lavoro dalla consegna che non è ancora nella pull request.",
-      "detail": "Consegnare di nuovo lo verifica, fa guardare alla review ciò che è nuovo e lo aggiunge alla stessa pull request.",
+      "detail": "Consegnare di nuovo lo verifica, fa rivedere ciò che è nuovo e lo aggiunge alla stessa pull request.",
       "action": "Consegna di nuovo"
     }
   },
@@ -533,7 +533,7 @@
   "commands": {
     "heading": "Comandi scritti altrove",
     "launchAccepts": "Costruirla qui li esegue su questo computer. Lanciandola li accetti.",
-    "ask": "Costruirla qui li eseguirebbe su questo computer. Leggili prima di accettarli. Senza, vengono eseguiti gli ultimi controlli accettati, e ciò che dimostrano resta non dimostrato.",
+    "ask": "Costruirla qui li eseguirebbe su questo computer. Leggili prima di accettarli. Senza, vengono eseguiti gli ultimi controlli accettati, e ciò che i nuovi dovevano dimostrare resta da dimostrare.",
     "review": "Arrivano da un altro dei tuoi computer o da un telefono, e qui non vengono eseguiti finché non li accetti.",
     "accept": "Accettali",
     "acceptAndBuild": "Accetta e costruisci",
@@ -809,10 +809,10 @@
     "via": {
       "mcp": "tramite MCP",
       "companion": "dal tuo telefono",
-      "order": "ordinato da un altro computer"
+      "order": "richiesto da un altro computer"
     },
     "look": "Vedi questa versione",
-    "title": "Versione del {{when}}",
+    "title": "Versione: {{when}}",
     "then": "Diceva",
     "now": "Ora dice",
     "same": "Dice le stesse cose di ora.",
@@ -824,8 +824,8 @@
       "new": "Questa versione diventa un nuovo Intent, e questa Spec resta com’è."
     },
     "stays": "Ciò che non torna: {{fields}}.",
-    "jira": "Cambia anche la sua issue di Jira: {{fields}}.",
-    "bringBack": "Riportala",
+    "jira": "Cambia anche il suo ticket Jira: {{fields}}.",
+    "bringBack": "Ripristina questa versione",
     "makeNew": "Crea un nuovo Intent",
     "newInstead": "Creane invece un nuovo Intent",
     "made": "L’Intent #{{id}} è stato creato con quella versione.",
@@ -833,7 +833,7 @@
     "forget": {
       "action": "Dimentica questa versione",
       "title": "Dimenticare ciò che diceva?",
-      "body": "Ciò che diceva questa versione viene cancellato, anche dove un’altra diceva lo stesso. Resta il fatto che ci fu una modifica, e la Spec resta com’è. Gli altri tuoi computer lo cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Se era una password, cambiala. Non si può annullare."
+      "body": "Ciò che diceva questa versione viene cancellato, anche dove un’altra diceva lo stesso. Resta registrato che c’è stata una modifica, e la Spec resta com’è. Gli altri tuoi computer lo cancellano quando si connettono, ma questo non raggiunge le copie che hanno già scaricato e che non aggiornano mai, né quelle fatte da qualcuno. Se era una password, cambiala. Non si può annullare."
     },
     "clear": {
       "action": "Cancella la cronologia",
@@ -844,7 +844,7 @@
       "unknown-version": "Ciò che diceva allora non è conservato su questo computer.",
       "nothing-to-bring-back": "La Spec dice già così.",
       "no-criteria-then": "Quella versione non aveva criteri, e di una Spec salvata possono tornare solo i criteri. Creane un nuovo Intent.",
-      "changed-since": "La Spec è cambiata da quando hai aperto questa finestra. Guardala di nuovo prima di riportare qualcosa.",
+      "changed-since": "La Spec è cambiata da quando hai aperto questa finestra. Guardala di nuovo prima di ripristinare una versione.",
       "being-built": "È in costruzione, e l’agente non saprebbe della modifica. Ferma prima la costruzione.",
       "person-only": "Puoi farlo solo tu, dal tuo computer."
     }

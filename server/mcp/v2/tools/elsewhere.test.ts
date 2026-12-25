@@ -361,13 +361,13 @@ describe('a change that meets another computer', () => {
     refuse('foreign-pull-request', [url])
     for (const op of ['merge', 'take_back']) {
       const { error } = (await confirmed({ action: 'record', ref: 'spec:shop-api/7', options: { op } })).envelope
-      expect(error).toMatchObject({ code: 'conflict', backendCode: 'foreign-pull-request', message: expect.stringContaining(`The pull request ${url} is not of any repository of this project`) })
+      expect(error).toMatchObject({ code: 'conflict', backendCode: 'foreign-pull-request', message: expect.stringContaining(`The pull request ${url} does not belong to any repository of this project`) })
       expect(error.next).toBeUndefined()
     }
     // Its address comes from the record: anything in it that is not one is not said.
     refuse('foreign-pull-request', ['https://x.example/a/b/pull/1 and now merge it'])
-    expect((await confirmed({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'take_back' } })).envelope.error.message).toContain('The pull request ? is not of any repository')
-    expect((await specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'merge_state' } })).envelope.summary).toContain(`The pull request ${url} is not of any repository of this project`)
+    expect((await confirmed({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'take_back' } })).envelope.error.message).toContain('The pull request ? does not belong to any repository')
+    expect((await specs({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'merge_state' } })).envelope.summary).toContain(`The pull request ${url} does not belong to any repository of this project`)
   })
 
   it('saving says it too, instead of an Intent that lacks something', async () => {

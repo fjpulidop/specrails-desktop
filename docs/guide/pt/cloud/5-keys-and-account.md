@@ -12,13 +12,13 @@ O Specrails Cloud guarda uma cópia cifrada do que está nos seus perfis. Esta p
 | Aquilo de que os seus computadores precisam para enviar notificações a um telefone, cifrado | Até as desativar, terminar a sessão no telefone ou o retirar |
 | As cópias diárias de tudo isto | Cerca de cinco semanas |
 
-O servidor não pode ler os seus projetos, nem sequer os nomes. Vê, isso sim, quantas peças tem cada perfil, o tamanho delas, quando mudam e que computador as muda. O resto está na [política de privacidade](https://specrails.dev/privacy).
+O servidor não pode ler os seus projetos, nem sequer os nomes. Mas vê quantas peças tem cada perfil, o tamanho delas, quando mudam e que computador as muda. O resto está na [política de privacidade](https://specrails.dev/privacy).
 
 ## Chaves e letras {#keys}
 
 Cada perfil tem as suas chaves, e só as têm os computadores e telefones que deixar entrar.
 
-Comparar as letras é a forma de saber que o outro é seu, sem ninguém no meio. Faz-se uma vez em cada um dos dois. Até lá, nenhum dá ao outro as chaves novas quando mudam, e nenhum aceita pedidos do outro. Se dois dos seus computadores ainda não o fizeram, escolha **Comparar letras…** em **Definições ▸ Perfis**.
+Comparar as letras é a forma de saber que o outro computador ou telefone é seu e que não há ninguém no meio. Faz-se uma vez em cada um dos dois. Até lá, nenhum dá ao outro as chaves novas quando mudam, e nenhum aceita pedidos do outro. Se dois dos seus computadores ainda não o fizeram, escolha **Comparar letras…** em **Definições ▸ Perfis**.
 
 As chaves mudam sozinhas quando retira um computador ou um telefone, não quando apenas termina a sessão nele. Também pode escolher aí **Mudar as chaves agora…**. Nesse caso, o seu código de recuperação continua a funcionar.
 
@@ -28,7 +28,7 @@ Faça-o quando perder um, o vender ou deixar de o usar. Em **Definições ▸ Pe
 
 - Deixa de receber alterações, e nada do que se escreva a partir daí se abre nele.
 - O que já tinha transferido fica nele, e os projetos dele também.
-- Se tinha um código de recuperação, deixa de funcionar e recebe um novo logo a seguir.
+- Se tinha um código de recuperação, esse código deixa de funcionar e é-lhe dado um novo logo a seguir.
 - Um telefone que também tinha emparelhado com um computador continua emparelhado. Retire-o também em **Definições ▸ Móvel**, em cada computador com que o emparelhou.
 
 ## Sair, em parte ou por completo {#leave}

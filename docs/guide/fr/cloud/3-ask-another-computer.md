@@ -1,13 +1,13 @@
 # Demander à un autre ordinateur de construire {#ask-another-computer}
 
-Vous pouvez être devant un ordinateur et laisser un autre des vôtres faire le travail : vous demandez depuis le portable, et celui de la maison construit. Il travaille avec ses propres agents, et ce qu'il dépense compte là-bas.
+Vous pouvez être devant un ordinateur et laisser un autre des vôtres faire le travail : vous demandez depuis l'ordinateur portable, et celui de la maison construit. Il travaille avec ses propres agents, et ce qu'il dépense compte là-bas.
 
-## L'activer là-bas {#accept-orders}
+## Accepter les demandes là-bas {#accept-orders}
 
-Au départ, aucun ordinateur n'accepte les demandes d'un autre. Vous l'activez devant celui qui fera le travail :
+Au départ, aucun ordinateur n'accepte les demandes d'un autre. Cela s'active devant celui qui fera le travail :
 
 1. Sur cet ordinateur-là, ouvrez **Paramètres ▸ Profils** et trouvez **Demandes de vos ordinateurs et téléphones**.
-2. Activez l'ordinateur depuis lequel vous allez demander. Si les lettres des deux n'y ont jamais été comparées, il vous demande de le faire d'abord.
+2. Activez l'interrupteur de l'ordinateur depuis lequel vous allez demander. Si les lettres des deux n'y ont jamais été comparées, il vous demande de le faire d'abord.
 3. Lisez ce que vous autorisez et choisissez **Accepter ses demandes**.
 
 Cela ne vaut que dans un sens. Pour que chacun puisse demander à l'autre, activez-le sur les deux. Vous le désactivez au même endroit.
@@ -24,7 +24,7 @@ Là-bas, une Spec est toujours construite [seule, sur un rail](../building/1-liv
 - **Pour une chaîne** : la lancer ou la mettre en pause.
 - **Pour une mission** : écrire à son agent, répondre à ce qu'il demande ou l'interrompre.
 
-Vous demandez là où vous le voyez : dans le panneau de la Spec, sur la carte de la chaîne ou dans la mission. Si la Spec, la chaîne ou la question n'est plus telle que vous l'avez vue, l'autre ordinateur ne fait rien et vous en êtes averti.
+Vous le demandez depuis le panneau de la Spec, la carte de la chaîne ou la mission. Si la Spec, la chaîne ou la question n'est plus telle que vous l'avez vue, l'autre ordinateur ne fait rien et vous en êtes averti.
 
 ## Ce que vous ne pouvez pas demander
 
@@ -38,7 +38,7 @@ Il doit être allumé, éveillé et avec Specrails ouvert. Fermer la fenêtre ne
 
 ## À garder à l'esprit
 
-- **Gardez-le éveillé.** Activez-y [Garder l'ordinateur éveillé](../insights/4-background-processes.md). Un portable fermé peut se mettre en veille malgré tout.
+- **Gardez-le éveillé.** Activez-y [Garder l'ordinateur éveillé](../insights/4-background-processes.md). Un ordinateur portable fermé peut se mettre en veille malgré tout.
 - **Il construit à partir du dépôt distant.** Faites d'abord un push de ce que l'autre ordinateur doit avoir.
 - **Commandes.** Un lancement là-bas y accepte aussi les commandes du projet que vous aviez acceptées ici. Toute autre commande bloque le lancement jusqu'à ce que vous l'acceptiez sur cet ordinateur-là.
 - **Ce sont ses limites qui comptent.** Si une limite de dépense de cet ordinateur-là est épuisée, il ne lance rien.

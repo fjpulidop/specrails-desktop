@@ -22,7 +22,7 @@ Specrails には、同じプロジェクトを扱う 2 つのモードがあり�
 
 ## ボード
 
-ボードには、プロジェクトの[Spec](../specs/1-specs-and-the-board.md)が並び、各カードにはそのSpecの状態が表示されます。その横の[レール](../building/1-live-or-alone.md#rails-list)には、エージェントが単独で実装しているSpecが並び、その上に[チェーン](../building/4-chains.md)が表示されます。**新規Spec** を選ぶと新しいミッションが開きます。どのSpecも会話から生まれます。
+ボードには、プロジェクトの[Spec](../specs/1-specs-and-the-board.md)が並び、各カードにはそのSpecの状態が表示されます。その横の[レール](../building/1-live-or-alone.md#rails-list)には、エージェントが単独で実装しているSpecが並び、その上に[チェーン](../building/4-chains.md)が表示されます。**新規 Spec** を選ぶと新しいミッションが開きます。どのSpecも会話から生まれます。
 
 右サイドバーには、プロジェクトのページが並びます。**ダッシュボード**、**分析**、**コード**、**プロジェクト設定** です。
 

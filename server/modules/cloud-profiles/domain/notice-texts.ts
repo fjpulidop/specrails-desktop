@@ -80,7 +80,7 @@ const TEXTS = {
     'test.title': 'Die Benachrichtigungen funktionieren', 'test.body': 'Das ist der Test, um den du gebeten hast.',
   },
   pt: {
-    'waits.title': 'Um agente está à sua espera', 'waits.body': 'Abra o Companion para ver do que precisa.',
+    'waits.title': 'Um agente está à sua espera', 'waits.body': 'Abra o Companion para ver do que ele precisa.',
     'answers.title': 'O seu agente respondeu-lhe', 'answers.body': 'Abra o Companion para ler a resposta.',
     'stopped.title': 'Uma Spec parou', 'stopped.body': 'Abra o Companion para ver porquê.',
     'ended.title': 'Uma Spec terminou sem passar nas suas verificações', 'ended.body': 'Abra o Companion para a ver.',

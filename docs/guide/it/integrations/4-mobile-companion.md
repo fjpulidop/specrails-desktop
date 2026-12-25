@@ -18,9 +18,9 @@ L’associazione usa due codici QR, quindi non devi digitare nulla:
 2. Nell’app sul telefono, scegli **Connetti a Desktop** e inquadralo. Il telefono mostra poi un codice QR tutto suo.
 3. Su Desktop, premi **Scansiona il codice del telefono** e avvicina il telefono alla fotocamera del computer. Desktop dice **✓ Associato**.
 
-Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Abbina con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
+Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Associa con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
 
-Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Impostazioni ▸ Desktop abbinati** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
+Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Impostazioni ▸ Desktop associati** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
 
 ## Orientarsi
 
@@ -85,7 +85,7 @@ In **Impostazioni ▸ Mobile** su Desktop puoi limitare un dispositivo associato
 
 ## Fuori dal tuo Wi-Fi
 
-Un telefono abbinato parla direttamente con il tuo computer, tramite una connessione cifrata. Così le tue missioni, Spec e codice non passano mai da un nostro server.
+Un telefono associato parla direttamente con il tuo computer, tramite una connessione cifrata. Così le tue missioni, Spec e codice non passano mai da un nostro server.
 
 Solo l’associazione con un codice e la riconnessione ne usano uno: il telefono e Desktop si trovano tramite una piccola casella su specrails.dev. Trasporta i dettagli della connessione (indirizzi di rete e identificatori dei dispositivi), che scadono dopo 60 secondi, e nulla sui tuoi progetti.
 

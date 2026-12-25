@@ -98,7 +98,7 @@
   "version.way.amendments": "只有标准会恢复，每一条都作为你的更改。已完成的工作及其证明保持不变。",
   "version.way.new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。",
   "version.stays": "不会恢复的内容：{{fields}}。",
-  "version.jira": "它的 Jira 议题也会更改：{{fields}}。",
+  "version.jira": "它的 Jira 工单也会更改：{{fields}}。",
   "refused.version.unknown-version": "它当时的内容没有保留在这台电脑上。",
   "refused.version.nothing-to-bring-back": "Spec 的内容已经是这样了。",
   "refused.version.no-criteria-then": "那个版本没有标准，而已保存的 Spec 只能恢复标准。请用它创建新的 Intent。",

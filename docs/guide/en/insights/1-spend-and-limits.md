@@ -25,7 +25,7 @@ An unavailable amount is not a free call. Estimated cost (engines that do not re
 
 Open a project's **Analytics** and go to **Spend limits**. Set **daily, weekly and monthly** limits for this project, and for the whole app. They follow your local time. Leave a box empty for no limit. The lower of the project and app-wide limits applies. **Settings ▸ Advanced** also shows the app-wide daily limit.
 
-Limits count on [each computer separately](../cloud/2-several-computers.md#spending), also for a project in a cloud profile.
+Limits count on [each computer separately](../cloud/2-several-computers.md#spending), even for a project in a cloud profile.
 
 While a limit is used up:
 

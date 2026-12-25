@@ -22,7 +22,7 @@ What goes, for each project you put in a profile:
 - Its Specs and chains, with their history and how each build is going.
 - Its missions, with everything said in them, their time and their spend.
 - Its settings, rules and instructions. Everything goes as it is written, verification commands and messages included: keep no secrets in it.
-- What each computer spends in it, added up by day.
+- What each computer spends on it, added up by day.
 
 Your app preferences go too, such as the theme, the language and the spending limits.
 

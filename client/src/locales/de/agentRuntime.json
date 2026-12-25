@@ -3,7 +3,7 @@
   "loading": "Einstellungen werden geladen…",
   "loadFailed": "Einstellungen konnten nicht geladen werden. Vor Änderungen erneut versuchen.",
   "retry": "Erneut versuchen",
-  "unavailable": "Diese Core-Installation enthält die Agenten-Laufzeit nicht. Aktualisieren Sie Core vor der Aktivierung. Die Einstellungen können Sie bereits vorbereiten.",
+  "unavailable": "Diese Core-Installation enthält die Agenten-Laufzeit nicht. Aktualisiere Core vor der Aktivierung. Die Einstellungen kannst du schon vorbereiten.",
   "save": "Laufzeit-Einstellungen speichern",
   "saving": "Wird gespeichert…",
   "saved": "Einstellungen gespeichert",

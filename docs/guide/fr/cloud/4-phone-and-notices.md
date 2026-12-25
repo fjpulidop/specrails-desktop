@@ -5,7 +5,7 @@ Avec vos projets dans un [profil dans le cloud](1-profiles.md), Specrails Compan
 ## Se connecter {#sign-in}
 
 1. Sur votre téléphone, ouvrez [companion.specrails.dev](https://companion.specrails.dev).
-2. **Sur un iPhone ou un iPad, ajoutez-la d'abord à l'écran d'accueil** : touchez Partager, choisissez **Sur l’écran d’accueil** et continuez depuis la nouvelle icône. Un onglet du navigateur oublie ce qu'il garde après une semaine sans visite, et ne reçoit aucune notification.
+2. **Sur un iPhone ou un iPad, ajoutez d'abord l'app à l'écran d'accueil** : touchez Partager, choisissez **Sur l’écran d’accueil** et continuez depuis la nouvelle icône. Un onglet du navigateur oublie ce qu'il garde après une semaine sans visite, et ne reçoit aucune notification.
 3. Choisissez **Se connecter avec GitHub**, avec le compte qu'utilisent vos ordinateurs. Le téléphone affiche des lettres pour chacun de vos ordinateurs.
 4. Sur un ordinateur, ouvrez **Paramètres ▸ Profils**. Sous **Un téléphone veut entrer**, choisissez **Le laisser entrer…**. Des lettres s'y affichent aussi.
 5. Si ce sont les mêmes, choisissez **Ce sont les mêmes** sur le téléphone, puis **Ce sont les mêmes : le laisser entrer** sur l'ordinateur. Sinon, n'allez pas plus loin : quelqu'un pourrait s'être interposé.
@@ -44,13 +44,13 @@ Si l'app était ouverte en arrière-plan, il se peut qu'un iPhone la ramène seu
 Sur l'écran où vous les activez :
 
 - **Ce qu’elles disent.** Au départ, elles arrivent **Sans noms** : elles ne disent pas de quel projet ni de quelle Spec il s'agit, car le téléphone les affiche même verrouillé. **Avec les noms**, elles le disent.
-- **Qui les envoie.** Désactivez les ordinateurs dont vous ne voulez pas en recevoir.
+- **Qui les envoie.** Désactivez l'interrupteur des ordinateurs dont vous ne voulez recevoir aucune notification.
 - **M’envoyer un test** vérifie qu'elles arrivent.
 
 ## Quand aucune notification n'arrive {#no-notices}
 
 - **Ce sont vos ordinateurs qui les envoient.** Un ordinateur éteint, en veille, avec Specrails fermé ou qui n'arrive pas à joindre Specrails Cloud n'envoie rien.
-- **Vous n'avez pas comparé les lettres avec cet ordinateur.** En laissant entrer le téléphone, vous les comparez avec un seul. Pour qu'un autre envoie des notifications, ou accepte des demandes, choisissez-y **Comparer les lettres…**, dans **Paramètres ▸ Profils**.
+- **Vous n'avez pas comparé les lettres avec cet ordinateur-là.** En laissant entrer le téléphone, vous les comparez avec un seul. Pour qu'un autre envoie des notifications, ou accepte des demandes, choisissez-y **Comparer les lettres…**, dans **Paramètres ▸ Profils**.
 - **Elles sont désactivées là-bas.** Sur cet ordinateur-là, **Envoyer des notifications à ce téléphone** doit être activé, dans **Paramètres ▸ Profils**.
 - **Certains projets n'en envoient aucune** : ceux de **Local**, et ceux que vous avez désactivés dans **Paramètres ▸ Notifications** sur cet ordinateur-là.
 - **Cela date d'avant.** Vous n'êtes pas prévenu de ce qui attendait déjà quand vous les avez activées, de ce qui s'est passé il y a plus de six heures, ni de ce qui attend depuis plus d'un jour.
@@ -65,4 +65,4 @@ Sur l'écran où vous les activez :
 - **Les deux façons vont ensemble.** Vous pouvez aussi appairer ce téléphone avec un ordinateur. L'app en montre une à la fois, d'abord la connexion directe. Pour voir la copie du cloud, choisissez **Lire depuis le cloud** dans **Paramètres ▸ Cloud**.
 - **Quand les clés d'un profil changent**, l'app n'en montre rien tant qu'un de vos ordinateurs, avec Specrails ouvert, ne l'a pas préparé de nouveau.
 - **Se déconnecter**, dans les paramètres de l'app, efface du téléphone tout ce qui vient du cloud. Vos projets restent où ils étaient.
-- **Si vous perdez le téléphone, [retirez-le](5-keys-and-account.md#remove).** Quelqu'un qui l'a en main déverrouillé peut lire vos projets, et demander des choses aux ordinateurs qui acceptent ses demandes.
+- **Si vous perdez le téléphone, [retirez-le](5-keys-and-account.md#remove).** Quelqu'un qui l'a en main, déverrouillé, peut lire vos projets, et demander des choses aux ordinateurs qui acceptent ses demandes.

@@ -1,6 +1,6 @@
 # Von mehreren Computern aus arbeiten {#several-computers}
 
-Die Computer, die du hereinlässt, haben in einem Profil dieselben Projekte. Was du auf einem machst, erscheint auf den anderen nach Sekunden, solange Specrails dort offen ist, und was du auf einem begonnen hast, kann auf einem anderen weitergehen.
+Die Computer, die du hereinlässt, haben in einem Profil dieselben Projekte. Was du auf einem machst, erscheint auf den anderen innerhalb von Sekunden, solange Specrails dort offen ist, und was du auf einem begonnen hast, kann auf einem anderen weitergehen.
 
 ## Die Projekte auf diesem Computer öffnen {#open-projects}
 
@@ -18,7 +18,7 @@ Wähle dann **Was auf diesem Computer fehlt**, im Menü des Profils in **Einstel
 
 - **Eine Spec oder eine Kette** sagt, welcher Computer sie baut, und eine Spec auch, bei welchem Schritt sie ist.
 - **Eine Mission** sagt, welcher Computer sie hat und wie lange ihr Agent schon arbeitet. Du kannst sie hier mitlesen, während sie wächst: Was der Agent sagt, kommt etwa einmal pro Minute an.
-- **Was dort auf dich wartet**, siehst du in der Spec oder der Mission. Du beantwortest es auf jenem Computer oder von diesem aus, wenn jener [seine Aufträge annimmt](3-ask-another-computer.md).
+- **Was dort auf dich wartet**, siehst du in der Spec oder der Mission. Du beantwortest es dort oder von diesem Computer aus, wenn der andere [Aufträge von hier annimmt](3-ask-another-computer.md).
 
 ## Hier weitermachen {#continue-here}
 
@@ -31,7 +31,7 @@ Immer nur ein Computer baut eine Spec oder schreibt in einer Mission. Um auf die
 
 ## Zwischen zwei Änderungen entscheiden {#conflicts}
 
-Specrails führt zusammen, was jeder Computer geändert hat. Es fragt dich nur, wenn auf zweien dasselbe geändert wurde: Das Menü zeigt **Braucht deine Aufmerksamkeit**, und **Einstellungen ▸ Profile** zeigt beide Fassungen. Wähle **Diesen behalten** oder **Den anderen verwenden**. Lässt sich eine nur lesen, kopiere, was du brauchst, und wähle **Schließen**.
+Specrails führt zusammen, was jeder Computer geändert hat. Es fragt dich nur, wenn auf zweien dasselbe geändert wurde: Das Menü zeigt **Braucht deine Aufmerksamkeit**, und **Einstellungen ▸ Profile** zeigt beide Fassungen. Wähle **Diese behalten** oder **Die andere verwenden**. Lässt sich eine nur lesen, kopiere, was du brauchst, und wähle **Schließen**.
 
 Haben zwei Computer zwei Specs dieselbe Nummer gegeben, bekommt eine davon eine neue, und du erfährst es.
 
@@ -45,11 +45,11 @@ Eine Verbindung brauchst du dagegen, um einen Bau zu starten, zu liefern, zu mer
 
 Hat ein anderer Computer etwas ausgegeben, zählt **Analytics** alles zusammen und zeigt unter der Summe, wie viel jeder ausgegeben hat. Wähle oben **Alle Computer** oder **Dieser Computer**. Die anderen teilen mit, was sie pro Tag ausgegeben haben, nicht jeden Aufruf. **Top-Specs** und **Alle Aufrufe** zeigen deshalb nur, was dieser Computer getan hat.
 
-Ausgabenlimits zählen auf jedem Computer getrennt. Bei einem Tageslimit von 10 Dollar können zwei Computer zusammen 20 ausgeben. Eine Spec, mit der du auf einem anderen weitermachst, hat dort wieder ihr ganzes Limit.
+Ausgabenlimits gelten für jeden Computer einzeln. Bei einem Tageslimit von 10 Dollar können zwei Computer zusammen 20 ausgeben. Eine Spec, mit der du auf einem anderen weitermachst, hat dort wieder ihr ganzes Limit.
 
 ## Gut zu wissen
 
 - **Ein Computer, der aus ist, behält, woran er gearbeitet hat**, und macht weiter, wenn er wieder da ist. Kommt er nicht wieder, [entferne ihn](5-keys-and-account.md#remove): Im [Posteingang](../getting-started/7-the-inbox.md) der anderen steht dann **Niemand baut mehr daran**, und du kannst weitermachen.
-- **Aktualisiere Specrails auf allen.** Ein Profil, das eine neuere Version geschrieben hat, lässt sich auf einem Computer mit einer älteren nur lesen.
-- **Befehle warten auf dein Ja.** Eine Prüfung oder ein Nachweis von einem anderen Computer läuft auf diesem erst, wenn du es akzeptierst, in **Projekteinstellungen ▸ Verifikationsbefehle** oder beim Starten der Spec.
+- **Aktualisiere Specrails auf allen.** Auf einem Computer mit einer älteren Version lässt sich ein Profil, das eine neuere geschrieben hat, nur lesen, nicht ändern.
+- **Befehle warten auf dein Ja.** Eine Prüfung oder ein Nachweis von einem anderen Computer läuft auf diesem erst, wenn du den Befehl akzeptierst, in **Projekteinstellungen ▸ Verifikationsbefehle** oder beim Starten der Spec.
 - **Gelöscht wird auf allen.** Eine Spec oder eine Mission, die du löschst, liegt danach auf jedem Computer unter **Zuletzt gelöscht**.

@@ -6,8 +6,8 @@ Puedes estar en un ordenador y que el trabajo lo haga otro de los tuyos: lo pide
 
 Al principio, ningún ordenador acepta órdenes de otro. Lo activas delante del que va a hacer el trabajo:
 
-1. En ese ordenador, abre **Ajustes ▸ Perfiles** y busca **Órdenes de tus ordenadores y teléfonos**.
-2. Activa el ordenador desde el que vas a pedir. Si nunca se han comparado allí las letras de los dos, te pide que lo hagas antes.
+1. En ese ordenador, abre **Ajustes ▸ Perfiles** y busca **Órdenes de tus ordenadores y móviles**.
+2. Activa el interruptor del ordenador desde el que vas a pedir. Si nunca se han comparado allí las letras de los dos, te pide que lo hagas antes.
 3. Lee lo que estás permitiendo y elige **Aceptar sus órdenes**.
 
 Va en un solo sentido. Si quieres que cada uno pueda pedirle cosas al otro, actívalo en los dos. Se desactiva en el mismo sitio.
@@ -32,14 +32,14 @@ Esta lista es todo lo que hay. Ninguna petición puede fusionar, ni cambiar un a
 
 ## Cuando ese ordenador no contesta {#no-answer}
 
-Tiene que estar encendido, despierto y con Specrails abierto. Cerrar su ventana no cierra Specrails: sigue en la bandeja. Si no, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y pone que el ordenador no estaba.
+Tiene que estar encendido, despierto y con Specrails abierto. Cerrar su ventana no cierra Specrails: sigue en la bandeja. Si no, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y Specrails dice que el ordenador no estaba.
 
 **Órdenes enviadas y recibidas**, en **Ajustes ▸ Perfiles**, lista los últimos 90 días en los dos ordenadores: qué se pidió, cuándo y cómo acabó. Lo que decía un mensaje no se guarda ahí.
 
-## Bueno saberlo
+## Conviene saber
 
 - **Déjalo despierto.** Activa allí [Mantener el ordenador despierto](../insights/4-background-processes.md). Un portátil con la tapa cerrada puede entrar en reposo igualmente.
 - **Construye desde el repositorio remoto.** Sube antes, con un push, lo que quieras que tenga el otro ordenador.
-- **Comandos.** Al lanzar allí se aceptan también allí los comandos del proyecto que ya habías aceptado aquí. Cualquier otro detiene el lanzamiento hasta que lo aceptas en ese ordenador.
+- **Comandos.** Al lanzar allí se aceptan también allí los comandos del proyecto que ya habías aceptado aquí. Cualquier otro detiene el lanzamiento hasta que lo aceptes en ese ordenador.
 - **Los límites que cuentan son los suyos.** Si se ha agotado un límite de gasto de ese ordenador, no lanza nada.
-- **Tu teléfono también puede pedir**, si ese ordenador acepta sus órdenes. Consulta [tu teléfono a través de la nube](4-phone-and-notices.md).
+- **Tu móvil también puede pedir**, si ese ordenador acepta sus órdenes. Consulta [tu móvil a través de la nube](4-phone-and-notices.md).

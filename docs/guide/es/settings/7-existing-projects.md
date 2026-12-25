@@ -9,7 +9,7 @@ Un proyecto que ya existe tiene sus propios tests, compilaciones y reglas escrit
 - **Detectar comprobaciones del proyecto** los rellena a partir de lo que el proyecto ya define.
 - **Comandos de preparación** se ejecutan antes de cada verificación, en el checkout, por ejemplo para instalar un navegador que necesitan los tests. Haz que se puedan ejecutar de nuevo sin problema.
 - Sin comandos, Specrails usa las comprobaciones que encuentra en el repositorio y, si no hay, las que propone el agente. La entrega lo dice, para que puedas guardarlas aquí.
-- Los comandos escritos en [otro de tus ordenadores](../cloud/2-several-computers.md) no se ejecutan en este hasta que los aceptas aquí.
+- Los comandos escritos en [otro de tus ordenadores](../cloud/2-several-computers.md) no se ejecutan en este hasta que los aceptes aquí.
 
 ## Reglas del proyecto {#project-rules}
 

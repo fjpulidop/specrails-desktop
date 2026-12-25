@@ -97,6 +97,6 @@
     "specs": "{{done}} de {{total}} Specs feitos"
   },
   "missionCard": {
-    "networkWait": "Conexão perdida · aguarda você"
+    "networkWait": "Ligação perdida · à sua espera"
   }
 }

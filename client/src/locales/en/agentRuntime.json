@@ -130,7 +130,7 @@
     "inUseNone": "Until then, no command of the project runs here.",
     "accept": "Accept the new ones",
     "keep": "Keep the ones that run here",
-    "changed": "They changed while you were reading them. These are the ones that wait now.",
+    "changed": "They changed while you were reading them. These are the ones waiting now.",
     "phone": "a phone",
     "anotherComputer": "another computer"
   },

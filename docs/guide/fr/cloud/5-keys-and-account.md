@@ -6,7 +6,7 @@ Specrails Cloud garde une copie chiffrée de ce que contiennent vos profils. Cet
 
 | Quoi | Pendant combien de temps |
 | --- | --- |
-| Vos profils et ce qu'ils contiennent, chiffrés | Jusqu'à ce que vous l'en retiriez, ou que vous supprimiez le profil ou le compte |
+| Vos profils et ce qu'ils contiennent, chiffrés | Jusqu'à ce que vous les retiriez, ou que vous supprimiez le profil ou le compte |
 | Votre nom GitHub, et le nom et le type de chaque ordinateur et téléphone, avec la dernière fois où il a été vu, y compris ceux que vous avez retirés | Jusqu'à ce que vous supprimiez le compte |
 | Les demandes entre vos ordinateurs et téléphones, chiffrées | Huit jours. Les plus anciennes sont supprimées peu à peu, à chaque nouvelle demande |
 | Ce dont vos ordinateurs ont besoin pour envoyer des notifications à un téléphone, chiffré | Jusqu'à ce que vous les désactiviez, que vous déconnectiez le téléphone ou que vous le retiriez |

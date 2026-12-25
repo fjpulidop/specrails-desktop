@@ -24,14 +24,14 @@ Después elige **Lo que falta en este ordenador**, en el menú del perfil, en **
 
 Solo un ordenador a la vez construye una Spec o escribe en una misión. Para seguir con ella en este, ábrela y elige **Seguir aquí**. El otro ordenador para en cuanto se entera.
 
-- **Una Spec** que se estaba construyendo espera aquí, parada, hasta que la pones en marcha. Parte de lo que ya se había entregado o, si no se entregó nada, de la rama del proyecto. El trabajo sin entregar se queda en el otro ordenador.
-- **Una Spec de una cadena** viene con toda la cadena, que espera hasta que vuelves a lanzarla.
+- **Una Spec** que se estaba construyendo espera aquí, parada, hasta que la pongas en marcha. Parte de lo que ya se había entregado o, si no se entregó nada, de la rama del proyecto. El trabajo sin entregar se queda en el otro ordenador.
+- **Una Spec de una cadena** viene con toda la cadena, que espera hasta que vuelvas a lanzarla.
 - **Una misión** sigue a partir de sus mensajes. El agente de aquí sabe lo que se dijo, pero no lo demás que recordaba el otro, y los cambios que no se han subido al repositorio se quedan allí.
 - **Una misión que está construyendo una Spec** viene con esa Spec. Specrails te lo dice antes de que digas que sí.
 
 ## Decide entre dos cambios {#conflicts}
 
-Specrails junta lo que ha cambiado cada ordenador. Solo te pregunta cuando en dos de ellos se ha cambiado lo mismo: el menú dice **Necesita tu atención**, y **Ajustes ▸ Perfiles** enseña los dos cambios. Elige **Dejar este** o **Usar el otro**. Si uno solo se puede leer, copia lo que necesites y elige **Cerrarlo**.
+Specrails junta lo que ha cambiado cada ordenador. Solo te pregunta cuando en dos de ellos se ha cambiado lo mismo: el menú dice **Necesita tu atención**, y **Ajustes ▸ Perfiles** enseña los dos cambios. Elige **Dejar este** o **Usar el otro**. Si uno de los dos es de solo lectura, copia lo que necesites y elige **Cerrarlo**.
 
 Si dos ordenadores dieron el mismo número a dos Specs, una de ellas recibe otro y se te avisa.
 
@@ -47,9 +47,9 @@ Cuando otro ordenador ha gastado algo, **Analíticas** lo suma todo y dice, deba
 
 Los límites de gasto cuentan en cada ordenador por separado. Con un límite de 10 dólares al día, dos ordenadores pueden gastar 20 entre los dos. Una Spec que sigues en otro vuelve a tener allí su límite entero.
 
-## Bueno saberlo
+## Conviene saber
 
 - **Un ordenador apagado conserva lo que estaba haciendo**, y sigue cuando vuelve. Si no va a volver, [quítalo](5-keys-and-account.md#remove): en [Pendientes](../getting-started/7-the-inbox.md), los demás dicen entonces **Ya no la construye nadie**, y puedes seguir tú.
-- **Actualiza Specrails en todos.** Un perfil que ha escrito una versión más nueva solo se puede leer en un ordenador con una más antigua.
-- **Los comandos esperan tu sí.** Una comprobación o una prueba escrita en otro ordenador no se ejecuta en este hasta que la aceptas, en **Ajustes del proyecto ▸ Comandos de verificación** o al lanzar la Spec.
+- **Actualiza Specrails en todos.** En un ordenador con una versión más antigua, un perfil escrito por una más nueva es de solo lectura.
+- **Los comandos esperan tu sí.** Una comprobación o una prueba escrita en otro ordenador no se ejecuta en este hasta que la aceptes, en **Ajustes del proyecto ▸ Comandos de verificación** o al lanzar la Spec.
 - **Lo que eliminas se elimina en todos.** Una Spec o una misión que eliminas va a **Eliminado recientemente** en cada ordenador.

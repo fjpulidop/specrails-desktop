@@ -70,7 +70,7 @@ const en: CloudSceneText = {
 }
 
 const es: CloudSceneText = {
-  office: 'Ordenador de la oficina', laptop: 'Portátil de Ana', phone: 'Teléfono de Ana', profile: 'Tienda',
+  office: 'Ordenador de la oficina', laptop: 'Portátil de Ana', phone: 'Móvil de Ana', profile: 'Tienda',
   price: 'El de hoy.',
   unsold: { name: 'Dejar fuera lo que ya no se vende', says: 'Hay productos de pedidos antiguos que ya no existen. El carrito se queda con los demás y recuerda cuáles faltan.' },
   told: { name: 'Avisar al cliente de lo que falta', says: 'Una línea encima del carrito dice qué se ha quedado fuera, para que nadie lo descubra al pagar.' },

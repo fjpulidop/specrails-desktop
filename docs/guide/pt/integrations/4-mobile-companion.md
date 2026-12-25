@@ -2,7 +2,7 @@
 
 O Specrails Companion é a app de telemóvel e tablet do seu Specrails Desktop. Com ela acompanha e orienta missões, define e guarda Specs, constrói-as em direto ou lança-as num rail, responde ao que precisa de si e vigia o seu gasto. É um comando para o seu próprio Desktop: o trabalho continua a correr no seu computador.
 
-Esta página explica como emparelhá-la com um computador. Também pode [entrar através da nuvem](../cloud/4-phone-and-notices.md): não há nada para emparelhar, a app lê os seus projetos mesmo com todos os computadores desligados, e avisa-o do que precisa de si mesmo fechada.
+Esta página explica como emparelhá-la com um computador. Também pode [entrar através da nuvem](../cloud/4-phone-and-notices.md): não há nada para emparelhar, a app lê os seus projetos mesmo com todos os computadores desligados, e, mesmo fechada, avisa-o do que precisa de si.
 
 ## Antes de começar
 
@@ -18,7 +18,7 @@ O emparelhamento usa dois códigos QR, por isso não escreve nada:
 2. Na app do telemóvel, escolha **Ligar ao Desktop** e leia-o. O telemóvel mostra então um código QR próprio.
 3. No Desktop, prima **Ler código do telemóvel** e aponte o telemóvel à câmara do computador. O Desktop mostra **✓ Emparelhado**.
 
-Se uma câmara não funcionar, emparelhe com um código. No Desktop escolha **Emparelhar com um código**: aparece um código de 8 caracteres, válido três minutos e uma só vez. No telemóvel escolha **Ligar com um código** e escreva-o. Os dois ecrãs mostram então o mesmo número de 4 algarismos: confirme que coincidem e prima **Emparelhar** no Desktop. Se o número no Desktop não for o que o telemóvel mostra, prima **Recusar**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
+Se uma câmara não funcionar, emparelhe com um código. No Desktop escolha **Emparelhar com um código**: aparece um código de 8 caracteres, válido três minutos e uma só vez. No telemóvel escolha **Emparelhar com um código** e escreva-o. Os dois ecrãs mostram então o mesmo número de 4 algarismos: confirme que coincidem e prima **Emparelhar** no Desktop. Se o número no Desktop não for o que o telemóvel mostra, prima **Recusar**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
 
 Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e outro de casa. **Definições ▸ Desktops emparelhados**, na app, lista-os, e o título do Início alterna entre eles.
 
@@ -55,7 +55,7 @@ As regras de **A máquina** e **O que só uma pessoa tem** são mostradas no tel
 
 ### Quadro, rails e cadeias
 
-A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análises**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite. As cadeias aparecem por cima: lance uma escolhendo quem constrói as suas Specs e um limite para todas elas, **Pausar**, **Lançar de novo** e, quando tiver terminado, **Integrar**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
+A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Estatísticas**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite. As cadeias aparecem por cima: lance uma escolhendo quem constrói as suas Specs e um limite para todas elas, **Pausar**, **Lançar de novo** e, quando tiver terminado, **Integrar**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
 
 ### Precisa de si
 
@@ -65,7 +65,7 @@ A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análi
 
 O menu **…** de um projeto abre as definições do projeto, **Código** (os ficheiros do projeto) e **Lixo**. O **Lixo** guarda as missões e Specs eliminadas; **Restaurar** recupera uma. Apagar de vez faz-se no Desktop.
 
-As **Análises** mostram o gasto em IA, a sua tendência e os tokens, para 7, 30 ou 90 dias e por fornecedor.
+As **Estatísticas** mostram o gasto em IA, a sua tendência e os tokens, para 7, 30 ou 90 dias e por fornecedor.
 
 ### Tablets
 
@@ -102,7 +102,7 @@ Sem uma rede privada, o telemóvel ainda pode ler os seus projetos e pedir coisa
 
 ## Bom saber
 
-- **Notificações com a app aberta.** O telemóvel avisa-o, em qualquer projeto, quando um rail entrega, para (com a regra que o parou) ou pede para emendar um critério, e quando algo precisa de si. Com a app fechada, o emparelhamento por si só não traz nenhuma.
+- **Notificações com a app aberta.** O telemóvel avisa-o, em qualquer projeto, quando um rail entrega, se detém (com a regra que o deteve) ou pede para emendar um critério, e quando algo precisa de si. Com a app fechada, o emparelhamento por si só não traz nenhuma.
 - **As notificações com a app fechada** chegam [através da nuvem](../cloud/4-phone-and-notices.md#notices), se entrar no telemóvel e as ativar.
 - **Mantenha o Desktop a correr.** Um telemóvel emparelhado fala com um Desktop em execução. Se o computador adormecer ou o Desktop fechar, as atualizações em direto param até ele voltar. [Manter o computador ativo](../insights/4-background-processes.md) evita-o.
 - **Nada corre no telemóvel.** Os repositórios, as sessões dos fornecedores e o trabalho dos agentes ficam no seu computador.

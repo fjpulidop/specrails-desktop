@@ -99,7 +99,7 @@
   "terminal": {
     "title": "Terminal-Panel",
     "desktopDescription": "Desktop-weite Standardwerte für alle Projekte, sofern kein projektspezifischer Override gesetzt ist.",
-    "projectDescription": "Projektspezifische Overrides für das Terminal-Panel. Lassen Sie ein Feld unverändert, um den Desktop-Standard zu erben.",
+    "projectDescription": "Projektspezifische Overrides für das Terminal-Panel. Lass ein Feld unverändert, um den Desktop-Standard zu erben.",
     "fontFamily": "Schriftfamilie",
     "fontSize": "Schriftgröße ({{min}}–{{max}})",
     "renderMode": "Render-Modus",
@@ -157,7 +157,7 @@
     "identityReset": "Mobile Identität zurückgesetzt",
     "enableFailed": "Mobilzugriff konnte nicht aktiviert werden",
     "disableFailed": "Mobilzugriff konnte nicht deaktiviert werden",
-    "windowsFirewall": "Die Windows-Firewall fragt beim ersten Aktivieren, ob der Specrails-Server zugelassen werden soll – wählen Sie „In privaten Netzwerken zulassen“.",
+    "windowsFirewall": "Die Windows-Firewall fragt beim ersten Aktivieren, ob der Specrails-Server zugelassen werden soll – wähle „In privaten Netzwerken zulassen“.",
     "pairedDevices": "Gekoppelte Geräte",
     "noDevices": "Noch keine Geräte gekoppelt.",
     "revokeDevice": "{{name}} widerrufen",
@@ -169,24 +169,24 @@
     "allProjects": "Alle Projekte",
     "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
     "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern",
-    "revokeFailed": "{{name}} konnte nicht widerrufen werden: Es kommt weiterhin herein",
+    "revokeFailed": "{{name}} konnte nicht widerrufen werden und hat weiterhin Zugriff",
     "lastSeen": "Zuletzt gesehen {{when}}",
     "devicesUnknown": "Die Liste der gekoppelten Geräte ließ sich nicht öffnen.",
-    "alsoInCloud": "Ein Telefon hier zu widerrufen, trennt nur seine direkte Kopplung. Ein Telefon, das deine Profile über die Cloud liest, entfernst du unter Einstellungen > Profile."
+    "alsoInCloud": "Widerrufst du ein Telefon hier, endet nur seine direkte Kopplung. Ein Telefon, das deine Profile über die Cloud liest, entfernst du unter Einstellungen > Profile."
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",
-    "description": "Öffnen Sie specrails.dev/companion-app auf Ihrem Smartphone und scannen Sie damit diesen Code.",
+    "description": "Öffne specrails.dev/companion-app auf deinem Smartphone und scanne damit diesen Code.",
     "startFailed": "Koppeln konnte nicht gestartet werden: {{error}}",
-    "showThenScan": "Nachdem Ihr Smartphone dies gescannt hat, tippen Sie auf „Code des Smartphones scannen“ und richten Sie die Kamera auf Ihr Smartphone.",
+    "showThenScan": "Nachdem dein Smartphone dies gescannt hat, tippe auf „Code des Smartphones scannen“ und richte die Kamera auf dein Smartphone.",
     "scanAnswer": "Code des Smartphones scannen",
-    "scanning": "Richten Sie die Kamera auf den Code auf Ihrem Smartphone…",
+    "scanning": "Richte die Kamera auf den Code auf deinem Smartphone…",
     "cameraFailed": "Kamera nicht verfügbar",
     "notAnswer": "Dieser QR-Code ist keine Kopplungsantwort.",
     "connecting": "Verbinden…",
     "paired": "✓ Gekoppelt",
     "pairedToast": "Web-Companion gekoppelt",
-    "answerRejected": "Der Desktop hat diesen Code abgelehnt. Erzeugen Sie einen neuen und versuchen Sie es erneut.",
+    "answerRejected": "Der Desktop hat diesen Code abgelehnt. Erzeuge einen neuen und versuche es erneut.",
     "cancel": "Abbrechen"
   },
   "pairCode": {
@@ -308,7 +308,7 @@
     "description": "Wähle die Namen der Umgebungsvariablen, die dieses Projekt an die Agenten übergibt, die seine Specs in eigenen Arbeitskopien bauen. Nur Namen werden gespeichert; Werte werden beim Start eines Agenten gelesen, notfalls aus der Login-Shell, wenn sie dem Desktop-Prozess fehlen.",
     "label": "Umgebungsvariable",
     "placeholder": "NODE_AUTH_TOKEN",
-    "helper": "Drücken Sie Enter oder Hinzufügen. Mehrere Namen können durch Kommas oder Leerzeichen getrennt eingefügt werden.",
+    "helper": "Drück Enter oder Hinzufügen. Mehrere Namen können durch Kommas oder Leerzeichen getrennt eingefügt werden.",
     "add": "Hinzufügen",
     "empty": "Für dieses Projekt sind noch keine eigenen Variablen konfiguriert.",
     "remove": "{{name}} entfernen",
@@ -316,7 +316,7 @@
     "saved": "Worktree-Umgebung gespeichert",
     "saveFailed": "Worktree-Umgebung konnte nicht gespeichert werden",
     "invalidName": "{{name}} ist kein gültiger Name für eine Umgebungsvariable",
-    "noValues": "Fügen Sie hier nur Variablennamen hinzu, keine KEY=value-Geheimnisse.",
+    "noValues": "Füge hier nur Variablennamen hinzu, keine KEY=value-Geheimnisse.",
     "status": {
       "inherited": "Geerbt",
       "recovered": "Aus Login-Shell",
@@ -609,9 +609,9 @@
   },
   "missionAgent": {
     "title": "Missions-Agent",
-    "description": "Wie der Missions-Agent für Sie arbeitet: Ihre eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
+    "description": "Wie der Missions-Agent für dich arbeitet: deine eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
     "instructions": {
-      "label": "Ihre Anweisungen",
+      "label": "Deine Anweisungen",
       "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf. Ein Projekt mit eigenen Anweisungen (Projekteinstellungen ▸ Agent-Anweisungen) verwendet stattdessen diese.",
       "placeholder": "Zum Beispiel: Suche vor dem Vorschlagen von Repositorys im MCP unserer Wissensdatenbank (kb) nach den beteiligten Diensten.",
       "count": "{{count}} / {{max}} Zeichen"
@@ -619,9 +619,9 @@
     "publicRepos": {
       "label": "Öffentliche GitHub-Repositorys",
       "stateOn": "Ein: Agenten dürfen öffentliche Repositorys beliebiger Eigentümer finden und klonen.",
-      "stateOff": "Aus: nur Repositorys Ihres GitHub-Kontos und Ihrer Organisationen oder private.",
+      "stateOff": "Aus: nur Repositorys deines GitHub-Kontos und deiner Organisationen oder private.",
       "enabled": "Agenten dürfen öffentliche GitHub-Repositorys verwenden",
-      "disabled": "Agenten verwenden nur Ihre Repositorys"
+      "disabled": "Agenten verwenden nur deine Repositorys"
     },
     "cloneRoot": {
       "label": "Klon-Ordner",

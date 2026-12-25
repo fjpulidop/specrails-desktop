@@ -50,7 +50,7 @@ Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specra
 - Un repositorio sin remoto se entrega en su rama local, y la Spec dice en cuál.
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
 - Cuando lo hayas visto y quieras otra cosa, dilo en la conversación. Entra primero en la Spec, como un criterio con tus palabras, y después se construye, se comprueba y se entrega en la misma pull request.
-- Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de review que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.
+- Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de revisión que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.
 - Después de una entrega construida sola, el rail vigila las comprobaciones de la pull request y las arregla, o un conflicto con la rama base, dentro del mismo límite. Cuando las comprobaciones pasan, el rail termina.
 
 ## Fusionar {#merging}

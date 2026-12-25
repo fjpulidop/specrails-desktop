@@ -6,10 +6,10 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 
 | Elemento | Qué espera de ti |
 | --- | --- |
-| **Un Intent espera tu palabra**, **Una pregunta te espera** | Un Intent, o un plan entero, está leído y espera tu sí, o una respuesta que solo tú puedes dar |
+| **Un Intent espera tu visto bueno**, **Una pregunta te espera** | Un Intent, o un plan entero, está leído y espera tu sí, o una respuesta que solo tú puedes dar |
 | **Spec parada** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
 | **Piden cambiar un criterio** | El agente pide añadir, cambiar o retirar un criterio. Acéptalo o recházalo |
-| **Listo: espera tu palabra** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |
+| **Listo: espera tu visto bueno** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |
 | **Hallazgos de la revisión aún lo bloquean** | Las revisiones se agotaron con hallazgos que bloquean. Entrega con los hallazgos a la vista, o sigue trabajando |
 | **Cadena a la espera de una Spec parada**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
 | **Ya no la construye nadie** | El ordenador que estaba construyendo una Spec o una cadena ya no es uno de los tuyos. Puedes [seguir con ella en este](../cloud/2-several-computers.md#continue-here) |
@@ -23,7 +23,7 @@ Lo que te espera en otro de tus ordenadores no aparece aquí: se ve en su Spec o
 
 Los mismos elementos llegan a tu móvil en [Companion](../integrations/4-mobile-companion.md) y a cualquier asistente conectado por [MCP](../integrations/5-mcp-server.md).
 
-Con Companion cerrada, tu móvil también puede avisarte de lo que te necesita [a través de la nube](../cloud/4-phone-and-notices.md#notices).
+Con Companion cerrado, tu móvil también puede avisarte cuando algo te necesita [a través de la nube](../cloud/4-phone-and-notices.md#notices).
 
 ## Elige tus notificaciones {#attention}
 

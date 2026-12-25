@@ -3,7 +3,7 @@
 Eine Spec ist fertig, wenn Specrails ihre Lieferung annimmt, nicht wenn der Agent es sagt. Das Liefern geht durch dasselbe Tor, live oder allein, und hält beim ersten Schritt an, der fehlschlägt, und sagt genau, was fehlt.
 
 1. **Jedes Kriterium hat seinen Nachweis**, oder einen Hinweis, wenn du es beurteilst.
-2. **Eine vollständige Verifizierung** des aktuellen Inhalts besteht, ohne neue Fehler.
+2. **Eine vollständige Verifizierung** des aktuellen Inhalts ist bestanden, ohne neue Fehler.
 3. **Ein unabhängiges Review** gegen die Spec genehmigt sie.
 4. **Eine saubere Lieferung**: Specrails committet die Arbeit, pusht den Branch und öffnet einen Pull-Request-Entwurf.
 
@@ -11,7 +11,7 @@ Eine Spec ist fertig, wenn Specrails ihre Lieferung annimmt, nicht wenn der Agen
 
 Für jedes Kriterium hält der Agent fest, wie es gezeigt wird:
 
-- **Ein Test**: der Befehl, der ihn ausführt. Er muss bestehen, wenn er festgehalten wird, und noch einmal auf dem endgültigen Inhalt.
+- **Ein Test**: der Befehl, der ihn ausführt. Er muss erfolgreich durchlaufen, wenn er festgehalten wird, und noch einmal auf dem endgültigen Inhalt.
 - **Ein Beleg**: ein Befehl, dessen Ausgabe es zeigt, oder eine Aufnahme. Specrails bewahrt die Ausgabe außerhalb deines Repositorys auf.
 - **Ein Hinweis**, für ein Kriterium, das du beurteilst: wo du nachsehen sollst und was du sehen solltest. Die Lieferung listet ihn für dich auf.
 
@@ -51,14 +51,14 @@ Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specra
 - Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
 - Hast du es gesehen und willst noch etwas, sag es im Gespräch. Es kommt zuerst mit deinen Worten als Kriterium in die Spec und wird dann gebaut, nachgewiesen und im selben Pull Request geliefert.
 - Wird nach einer Live-Lieferung weitergearbeitet, zeigt die Spec **Erneut liefern**. Jede Lieferung öffnet eine weitere Review-Runde, die das Korrigierte ansieht: Ein behobener Befund wird geschlossen, statt offen hinauszugehen.
-- Nach einer allein gebauten Lieferung beobachtet das Rail die Checks des Pull Requests und behebt sie, oder einen Konflikt mit dem Basis-Branch, innerhalb desselben Limits. Wenn die Checks bestehen, ist das Rail beendet.
+- Nach einer allein gebauten Lieferung beobachtet das Rail die Checks des Pull Requests und behebt sie, oder einen Konflikt mit dem Basis-Branch, innerhalb desselben Limits. Wenn die Checks bestanden sind, ist das Rail beendet.
 
 ## Mergen {#merging}
 
 Sobald sie geliefert ist, sagt das Spec-Panel, ob GitHub ihren Pull Request jetzt hineinlässt, und bietet **Mergen** an. Der Agent mergt nie: Das tust du, hier oder auf GitHub.
 
-- **Mergen** ist nur aktiv, wenn sich jeder Pull Request der Spec mergen lässt: Seine Checks bestehen, er lässt sich sauber mergen, und das Repository verlangt nichts weiter.
-- Nachdem du bestätigt hast, mergt Specrails genau den Commit, dessen Checks bestanden haben (wurde seitdem etwas gepusht, lehnt GitHub ab), hebt bei einem Entwurf vorher den Entwurfsstatus auf und nutzt einen Merge-Commit, wo das Repository einen erlaubt. Der Branch wird behalten oder gelöscht, wie es das Repository vorgibt. Die Spec schließt sich sofort.
+- **Mergen** ist nur aktiv, wenn sich jeder Pull Request der Spec mergen lässt: Seine Checks sind bestanden, er lässt sich sauber mergen, und das Repository verlangt nichts weiter.
+- Nachdem du bestätigt hast, mergt Specrails genau den Commit, dessen Checks bestanden sind (wurde seitdem etwas gepusht, lehnt GitHub ab), hebt bei einem Entwurf vorher den Entwurfsstatus auf und nutzt einen Merge-Commit, wo das Repository einen erlaubt. Der Branch wird behalten oder gelöscht, wie es das Repository vorgibt. Die Spec schließt sich sofort.
 - Solange er sich noch nicht mergen lässt, sagt die Zeile, warum, und fragt GitHub alle dreißig Sekunden erneut ab.
 - Was ihr Agent in Ordnung bringen kann, bittet ihn der Knopf in der eigenen Mission der Spec zu erledigen: **Konflikte lösen** (der Basis-Branch hat sich weiterbewegt), **Prüfungen beheben** (ein Check schlägt fehl) oder **Aktualisieren** (das Repository verlangt es vor dem Mergen). Der Agent holt den Basis-Branch mit einem Merge herein, nie mit einem Rebase, bringt es in Ordnung und liefert erneut an denselben Pull Request; der Druck auf den Knopf ist dein Ja zu dieser Lieferung. Bis sich am Pull Request etwas tut, sagt die Zeile, dass der Agent daran arbeitet.
 - Eine Genehmigung, die das Repository verlangt, oder eine andere seiner Regeln ist Sache eines Menschen: Die Zeile sagt das, ohne Knopf.

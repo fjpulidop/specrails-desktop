@@ -11,8 +11,8 @@ Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** 
 | **Änderung eines Kriteriums angefragt** | Der Agent bittet darum, ein Kriterium hinzuzufügen, zu ändern oder zurückzuziehen. Nimm es an oder lehne es ab |
 | **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jeden Check bestanden und wartet auf deine Freigabe zum Liefern |
 | **Review-Befunde blockieren noch** | Die Reviews sind aufgebraucht, und es bleiben blockierende Befunde. Liefere mit sichtbaren Befunden oder arbeite weiter |
-| **Kette wartet auf einen gestoppten Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
-| **Niemand baut mehr daran** | Der Computer, der eine Spec oder eine Kette gebaut hat, ist keiner von deinen mehr. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
+| **Kette wartet auf eine gestoppte Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
+| **Niemand baut mehr daran** | Der Computer, der an einer Spec oder einer Kette gebaut hat, gehört nicht mehr zu deinen. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
 | Ein Ausgabenlimit erreicht | Rails warten, bis das Limit zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
 | **Jira-Sync fehlgeschlagen** | Die Bewegung einer Spec hat ihr Jira-Ticket nicht erreicht. Siehe [Jira](../integrations/3-jira-integration.md) |
 | **Wartet auf deine Antwort** | Eine Mission fragt dich etwas oder wartet darauf, dass ihre Verbindung zurückkommt |

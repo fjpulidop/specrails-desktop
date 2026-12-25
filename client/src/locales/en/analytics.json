@@ -76,7 +76,7 @@
     "others": "Other computers",
     "hereBefore": "This computer, before",
     "hereBeforeHint": "Spent on this computer before Specrails or the project was set up on it again. The details are no longer here, only what it cost.",
-    "leftOut": "This is only what this computer spent. Your other computers also spent in this project, but how much of it matches these filters is not known.",
+    "leftOut": "This is only what this computer spent. Your other computers also spent on this project, but how much of it matches these filters is not known.",
     "onlyHere": "From here on, only this computer: your other computers share what they spent, not each invocation."
   },
   "providerCard": {

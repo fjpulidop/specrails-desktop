@@ -50,7 +50,7 @@
     "task": {
       "amendment": "El agente pide enmendar un criterio",
       "deliver": "Lista para entregar: espera tu visto bueno",
-      "findings": "Las reviews se agotaron con hallazgos que bloquean",
+      "findings": "Las revisiones se agotaron con hallazgos que bloquean",
       "stopped": "La Spec se ha parado",
       "abandoned": "Ya no la construye nadie: puedes seguir aquí",
       "redeliver": "Hay trabajo desde la entrega por publicar"
@@ -298,10 +298,10 @@
     "seeCommands": "Ver los comandos",
     "amendment_one": "{{refs}} espera tu respuesta.",
     "amendment_other": "{{refs}} esperan tu respuesta.",
-    "findings_one": "{{refs}} es un hallazgo de la review que bloquea.",
-    "findings_other": "{{refs}} son hallazgos de la review que bloquean.",
+    "findings_one": "{{refs}} es un hallazgo de la revisión que bloquea.",
+    "findings_other": "{{refs}} son hallazgos de la revisión que bloquean.",
     "reviewNone": "Todavía no se ha revisado.",
-    "reviewStale": "El contenido cambió después de la última review.",
+    "reviewStale": "El contenido cambió después de la última revisión.",
     "verificationNone": "El contenido actual no está verificado.",
     "verificationFailed": "La última verificación de este contenido no pasó."
   },
@@ -427,8 +427,8 @@
       "noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
       "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
       "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala.",
-      "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lánzala de nuevo y la construye una misión nueva.",
-      "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lánzala de nuevo, o lánzala sin más y la construye una misión nueva."
+      "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lanza de nuevo la Spec y la construirá una misión nueva.",
+      "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lanza de nuevo la Spec, o lánzala sin más y la construirá una misión nueva."
     }
   },
   "stopBuild": {
@@ -472,13 +472,13 @@
     },
     "deliver": {
       "ready": "Todo pasa. ¿La entrego?",
-      "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la review aprueba. Entregar hace el commit y, si el repositorio tiene remoto, abre una pull request en borrador.",
+      "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la revisión aprueba. Entregar hace el commit y, si el repositorio tiene remoto, abre una pull request en borrador.",
       "action": "Entregar"
     },
     "findings": {
-      "title_one": "Las reviews se agotaron y {{ids}} sigue bloqueando.",
-      "title_other": "Las reviews se agotaron y {{ids}} siguen bloqueando.",
-      "detail": "No queda ninguna review para resolverlos. Puedes entregar con los hallazgos a la vista, o seguir trabajando con el agente.",
+      "title_one": "Las revisiones se agotaron y {{ids}} sigue bloqueando.",
+      "title_other": "Las revisiones se agotaron y {{ids}} siguen bloqueando.",
+      "detail": "No queda ninguna revisión para resolverlos. Puedes entregar con los hallazgos a la vista, o seguir trabajando con el agente.",
       "action": "Entregar con los hallazgos a la vista",
       "confirmTitle": "¿Entregar con hallazgos que todavía bloquean?",
       "confirmBody": "La pull request lo dirá arriba del todo y listará cada hallazgo."
@@ -490,7 +490,7 @@
     },
     "redeliver": {
       "ready": "Hay trabajo desde la entrega que aún no está en la pull request.",
-      "detail": "Entregar de nuevo lo verifica, pide a la review que mire lo nuevo y lo añade a la misma pull request.",
+      "detail": "Entregar de nuevo lo verifica, pide a la revisión que mire lo nuevo y lo añade a la misma pull request.",
       "action": "Entregar de nuevo"
     }
   },
@@ -503,8 +503,8 @@
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "Este repositorio no tiene remoto: el trabajo queda en un commit de la rama {{branch}}.",
-    "withOpenFindings": "Entregada con hallazgos de la review que todavía bloquean.",
-    "unreviewedChanges": "Hubo cambios después de la última review."
+    "withOpenFindings": "Entregada con hallazgos de la revisión que todavía bloquean.",
+    "unreviewedChanges": "Hubo cambios después de la última revisión."
   },
   "build": {
     "prompt": "Guardada. Constrúyela con el agente, o deja que el agente la construya solo.",
@@ -533,15 +533,15 @@
   "commands": {
     "heading": "Comandos escritos en otro sitio",
     "launchAccepts": "Construirla aquí ejecuta estos en este ordenador. Al lanzar, los aceptas.",
-    "ask": "Construirla aquí ejecutaría estos en este ordenador. Léelos antes de aceptarlos. Sin ellos se usan las últimas comprobaciones aceptadas, y lo que demuestran queda sin demostrar.",
-    "review": "Llegaron de otro de tus ordenadores o de un teléfono, y no se ejecutan aquí hasta que los aceptes.",
+    "ask": "Construirla aquí ejecutaría estos en este ordenador. Léelos antes de aceptarlos. Sin ellos se usan las últimas comprobaciones aceptadas, y lo que demostrarían estos queda sin demostrar.",
+    "review": "Llegaron de otro de tus ordenadores o de un móvil, y no se ejecutan aquí hasta que los aceptes.",
     "accept": "Aceptarlos",
     "acceptAndBuild": "Aceptar y construir",
     "buildWithout": "Construir sin ellos",
     "proof": "Prueba de {{criterion}} en #{{spec}}",
     "verification": "Comando de verificación",
     "setup": "Comando de preparación",
-    "phone": "escrito en un teléfono",
+    "phone": "escrito en un móvil",
     "anotherComputer": "otro ordenador"
   },
   "actions": {
@@ -769,9 +769,9 @@
   },
   "history": {
     "heading": "Historial",
-    "empty": "No ha cambiado nada desde que empieza su historial.",
+    "empty": "No ha cambiado nada desde que empezó su historial.",
     "failed": "No se pudo leer el historial.",
-    "unexplained": "Como está ahora la Spec no viene de ninguno de estos cambios: se cambió fuera de Specrails, con una versión anterior o en un ordenador cuyo historial no ha llegado aquí.",
+    "unexplained": "Ninguno de estos cambios explica cómo está ahora la Spec: se cambió fuera de Specrails, con una versión anterior o en un ordenador cuyo historial no ha llegado aquí.",
     "older_one": "{{count}} cambio más antiguo ya no se conserva.",
     "older_other": "{{count}} cambios más antiguos ya no se conservan.",
     "more": "Cambios anteriores",
@@ -782,7 +782,7 @@
     "op": {
       "baseline": "Como estaba cuando empezó su historial",
       "outside": "Cambiada fuera de Specrails o con una versión anterior",
-      "merged": "Cambios de dos ordenadores, juntados",
+      "merged": "Cambios de dos ordenadores, combinados",
       "created": "Creada",
       "edited": "Editada",
       "amended": "Criterios cambiados",
@@ -808,8 +808,8 @@
     },
     "via": {
       "mcp": "por MCP",
-      "companion": "desde tu teléfono",
-      "order": "ordenado desde otro ordenador"
+      "companion": "desde tu móvil",
+      "order": "pedido desde otro ordenador"
     },
     "look": "Ver esta versión",
     "title": "Versión del {{when}}",
@@ -824,7 +824,7 @@
       "new": "Con esta versión se hace un Intent nuevo, y esta Spec se queda como está."
     },
     "stays": "Lo que no vuelve: {{fields}}.",
-    "jira": "También cambia su incidencia de Jira: {{fields}}.",
+    "jira": "También cambia su ticket de Jira: {{fields}}.",
     "bringBack": "Recuperarla",
     "makeNew": "Hacer un Intent nuevo",
     "newInstead": "Mejor hacer un Intent nuevo con ella",
@@ -833,7 +833,7 @@
     "forget": {
       "action": "Olvidar esta versión",
       "title": "¿Olvidar lo que decía?",
-      "body": "Se borra lo que decía esta versión, también donde otra decía lo mismo. Queda que hubo un cambio, y la Spec se queda como está. Tus otros ordenadores lo borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. Si era una contraseña, cámbiala. No se puede deshacer."
+      "body": "Se borra lo que decía esta versión, también donde otra decía lo mismo. Queda constancia de que hubo un cambio, y la Spec se queda como está. Tus otros ordenadores lo borran cuando se conectan, pero esto no llega a las copias que ya hayan descargado y no se actualicen nunca, ni a las que alguien haya hecho. Si era una contraseña, cámbiala. No se puede deshacer."
     },
     "clear": {
       "action": "Borrar el historial",
@@ -845,7 +845,7 @@
       "nothing-to-bring-back": "La Spec ya dice eso.",
       "no-criteria-then": "Esa versión no tenía criterios, y de una Spec guardada solo pueden volver los criterios. Haz un Intent nuevo con ella.",
       "changed-since": "La Spec ha cambiado desde que abriste esto. Mírala otra vez antes de recuperar nada.",
-      "being-built": "Se está construyendo, y el agente no se enteraría del cambio. Para antes la construcción.",
+      "being-built": "Se está construyendo, y el agente no se enteraría del cambio. Detén antes la construcción.",
       "person-only": "Solo puedes hacerlo tú, en tu ordenador."
     }
   }

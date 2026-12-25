@@ -25,7 +25,7 @@ Um montante indisponível não é uma chamada gratuita. O custo estimado (de mot
 
 Abra as **Análises** de um projeto e vá a **Limites de gasto**. Defina limites **diários, semanais e mensais** para este projeto e para toda a app. Seguem a sua hora local. Deixe uma caixa vazia para não ter limite. Aplica-se o menor entre o limite do projeto e o da app. **Definições ▸ Avançado** também mostra o limite diário de toda a app.
 
-Os limites contam em [cada computador em separado](../cloud/2-several-computers.md#spending), também num projeto de um perfil na nuvem.
+Os limites aplicam-se a [cada computador em separado](../cloud/2-several-computers.md#spending), também num projeto de um perfil na nuvem.
 
 Enquanto um limite está esgotado:
 
