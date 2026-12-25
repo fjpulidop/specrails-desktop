@@ -72,7 +72,7 @@ The constant is `API_VERSION` in `server/api-version.ts`. `GET /api/health` and
 |---|---|---|
 | `GET /api/health` | none | `{ status, version, apiVersion, uptime, projects, projectsWarming, mode }` |
 | `GET /api/token` | none, loopback | `{ token }` for the local client |
-| `/api/docs` | none, loopback | The in-app user guide (`docs/guide/<lang>/…`) |
+| `/api/docs` | none, loopback | The in-app user guide (`docs/guide/<lang>/…`), without its `cloud` section while cloud profiles are off |
 | `/api/mcp` | MCP token, loopback | MCP streamable HTTP transport |
 | `/api/host` | host token, loopback | `POST /shutdown` from the desktop shell |
 | `/api/diagnostics` | app token | Problem reports, crash notices, event-loop stalls |
