@@ -103,6 +103,8 @@ export function createTurns(deps: TurnsDeps) {
     const content = contentOf(source, project, local)
     return !content || (local.startsWith('chain/') ? content.state !== 'draft' : isOver(content.record?.state) || documents.underWay(source, project).some(one => one.local === local))
   }
+  /** Whoever started them needs nothing kept any more: that they are under way is what keeps their turns. */
+  const dropStarted = (source: ProjectFiles, project: StoredProject): void => { for (const start of starts) if (start.given && start.project === project.id && hasStarted(source, project, start.asked)) starts.delete(start) }
   const chainOf = (source: ProjectFiles, local: LocalName): LocalName | null => { const item = itemOf(local), chain = item && 'spec' in item ? source.chainOf(item.spec) : null; return chain && `chain/${chain}` }
   /** A Spec that nobody has begun, of a chain that another computer has: it is for whoever has the chain. */
   const waitsForAnother = (source: ProjectFiles, project: StoredProject, local: LocalName): boolean => { const chain = chainOf(source, local), id = chain && recordId(project, chain); return !!id && elsewhere(project.profileId, id) !== null && !isBegun(contentOf(source, project, local)?.record?.state) }
@@ -247,7 +249,7 @@ export function createTurns(deps: TurnsDeps) {
     let all = true
     for (const project of documents.open(profileId)) {
       const found = documents.within(project, source => {
-        for (const start of starts) if (start.given && start.project === project.id && hasStarted(source, project, start.asked)) starts.delete(start)
+        dropStarted(source, project)
         return documents.underWay(source, project).map(({ local, here }) => {
           const content = contentOf(source, project, local), state = content?.record?.state ?? content?.state
           return { local, here, chain: chainOf(source, local), specs: content?.specs ?? [], begun: state === 'building' || state === 'stopped', waits: state === 'delivered', moves: state === 'running' || state === 'held', done: state === 'done' }
@@ -341,14 +343,14 @@ export function createTurns(deps: TurnsDeps) {
       const turn = turnOf(projectId, item)
       if (!turn) return { abandon: () => {} }
       const { project, local } = turn, { profileId } = project, start = { project: project.id, asked: local, needs: new Set<string>(), given: false }
-      // An earlier start of the same thing that nobody has seen under way yet is over too: what it had is what this one leaves.
-      const abandon = (): void => { for (const each of starts) if (each.project === project.id && each.asked === local) starts.delete(each); deps.again(profileId) }
+      const abandon = (): void => { starts.delete(start); deps.again(profileId) }
       const refuseEarlier = (): void => {
         const earlier = files(project, source => source.earlierWork(item))
         if (earlier) throw new OwnershipError('earlier-work-elsewhere', `Spec #${earlier.number}, which goes before it, was built on another computer and is not merged yet${earlier.prUrl ? ` (${earlier.prUrl})` : ''}. Merge it first: this one starts from it.`, [String(earlier.number), earlier.prUrl])
       }
       // The next Spec of a chain that is already this computer's: nobody else can have changed it, so it goes on without a connection.
-      const needed = files(project, source => neededFor(source, project, local)).map(name => recordId(project, name))
+      // What an earlier start had, no round has seen under way yet, and whoever takes that start back asks here first: it would never be given back.
+      const needed = files(project, source => { dropStarted(source, project); return neededFor(source, project, local) }).map(name => recordId(project, name))
       if (needed.every((id): id is string => isFirm(profileId, id))) { refuseEarlier(); starts.add(Object.assign(start, { needs: new Set(needed), given: true })); return { abandon } }
       return deps.inOrder(profileId, async () => {
         const taken: string[] = []
