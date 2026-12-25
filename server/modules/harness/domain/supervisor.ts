@@ -27,7 +27,7 @@ export interface RailFacts {
    * count), or a spending limit of the project or of the app that is used up for now (`limit`):
    * nothing new is started or said until it resets or the person raises it.
    */
-  held: 'no' | WaitReason | 'limit'
+  held: 'no' | WaitReason | 'limit' | 'hour'
   /**
    * Its work is finished, and a delivery of it could not go out for something that passes: what is missing, and whether it is
    * time to ask for it again. Specrails does that by itself.
@@ -58,7 +58,7 @@ export interface RailFacts {
 export type RailAction =
   | { kind: 'none' }
   /** Held by the provider, the network or a spending limit, or waiting for checks or a place: nothing to do but wait. `interrupt`: a turn that has nothing left to do is running and is cut. */
-  | { kind: 'wait'; why: WaitReason | 'limit' | 'ci' | 'queue'; interrupt?: true }
+  | { kind: 'wait'; why: WaitReason | 'limit' | 'hour' | 'ci' | 'queue'; interrupt?: true }
   /** Ask again for the delivery that could not go out, without a turn of its agent. */
   | { kind: 'deliver' }
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */

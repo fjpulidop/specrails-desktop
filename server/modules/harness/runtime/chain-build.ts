@@ -100,6 +100,8 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: 
 
 export interface ChainPorts {
   projects(): Array<{ projectId: string; env: BuildEnv }>
+  /** Whether the next one of this chain may begin: the list it was launched by may have something against it. */
+  mayStart?(projectId: string, chainId: string): boolean
   /** Starts the build of this Spec of the chain. */
   start(projectId: string, env: BuildEnv, chain: SpecChain, record: SpecRecord): Promise<SpecChange>
   /** A Spec changed because the chain started it. */
@@ -144,7 +146,7 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
         ports.moved(projectId, saveChain(env, change(current)))
       }
       // The person is starting it by itself, or launched the chain twice: the next pass finds it being built.
-      if (step.kind === 'start' && takingTurn(env, { spec: step.id })) continue
+      if (step.kind === 'start' && (takingTurn(env, { spec: step.id }) || ports.mayStart?.(projectId, listed.id) === false)) continue
       if (step.kind === 'start') {
         const key = `${env.projectHome}:${listed.id}:${step.id}`, tried = tries.get(key)
         if (tried && ports.now().getTime() < tried.next) continue

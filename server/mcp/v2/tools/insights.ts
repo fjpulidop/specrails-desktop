@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { present } from '../core/text'
 import type { ProjectRow } from '../../../desktop-db'
 import { periodEnd, periodStart, type CapPeriod } from '../../../modules/execution/domain/spend-caps'
+import { providerName } from '../../../providers/names'
 import { apiCall } from '../../tools/types'
 import { decodeCursor, encodeCursor } from '../core/cursor'
 import { V2ToolError, relay, result, type V2Envelope } from '../core/envelope'
@@ -81,8 +82,6 @@ function tc(ctx: V2CallContext, key: string, count: number, params: Record<strin
   return ctx.v2.t(count === 1 && hasMessage(`${key}_one`) ? `${key}_one` : key, params)
 }
 
-const PROVIDER_NAMES: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', kimi: 'Kimi', opencode: 'OpenCode' }
-const providerName = (id: string) => PROVIDER_NAMES[id] ?? id
 
 // ── Windows (since/until) ──────────────────────────────────────────────────
 

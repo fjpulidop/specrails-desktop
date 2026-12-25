@@ -193,6 +193,8 @@ export interface UnattendedOptions {
   everyMs?: number
 }
 
+/** What the rails and the chains ask of the schedule, and its round. */
+export interface UnattendedSchedule { tick(): Promise<void>; holds(projectId: string, id: number): 'hour' | 'limit' | null; mayStart(projectId: string, chain: string): boolean }
 export async function unattended(options: UnattendedOptions = {}) {
   const everyMs = options.everyMs ?? 15_000
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: new Date(options.at ?? '2026-12-24T22:00:00.000Z') })
@@ -248,8 +250,8 @@ export async function unattended(options: UnattendedOptions = {}) {
   /** What the windows are told of the missions, and of each rail that stands somewhere else. */
   const messages: unknown[] = [], moved: Array<{ at: string; projectId: string; record: SpecRecord; asks: unknown }> = []
 
-  let awake!: AwakeLog
-  function openApp(chains?: ChainPorts): void {
+  let awake!: AwakeLog, host: UnattendedSchedule | null = null
+  function openApp(chains?: ChainPorts, withSchedule?: (parts: { ports: RailPorts; awake: AwakeLog }) => UnattendedSchedule): void {
     awake?.stop()
     awake = createAwakeLog({ load: () => (db.prepare("SELECT value FROM desktop_settings WHERE key = 'awake_log_v1'").get() as { value: string } | undefined)?.value, save: value => setDesktopSetting(db, 'awake_log_v1', value) })
     bindQuotaStore(createQuotaStore({ timers: realTimers, persistence: { load: () => (db.prepare("SELECT value FROM desktop_settings WHERE key = 'provider_quota_refusals_v1'").get() as { value: string } | undefined)?.value, save: (value: string) => setDesktopSetting(db, 'provider_quota_refusals_v1', value) } }))
@@ -269,11 +271,12 @@ export async function unattended(options: UnattendedOptions = {}) {
       startTurn: async (id, text, key) => manager.goOnAfterNetwork(id) ? 'started' : manager.startAutomaticTurn(id, text, { turnKey: key, label: 'Specrails' }),
       abort: (id, by) => { manager.abort(id, { by }) }, deliverAgain: (projectId, id) => { const key = `${projectId}:${id}`; if (underWay.has(key)) return; underWay.add(key); setTimeout(() => { underWay.delete(key); deliver(projectId, id, 'specrails') }, 60_000) }, isOurs: async () => true,
       readCi: async (_cwd, prUrl) => { if (told.ciTakesMs) await new Promise(resolve => { setTimeout(resolve, told.ciTakesMs) }); const said = told.ci(specAt(prUrl)); return { state: ({ passing: 'green', failing: 'red', pending: 'pending', conflict: 'conflict', none: 'none' } as const)[said.state], failing: said.detail ? [said.detail] : [], headSha: said.head ?? null } as never },
-      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), changed: (projectId, { record }) => { showsWait(projectId, record) }, moved: (projectId, record) => { moved.push({ at: new Date().toISOString(), projectId, record, asks: readRailState(projects.get(projectId)!.env, record.id)?.asks }); showsWait(projectId, record) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
+      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), holds: (id, spec) => host?.holds(id, spec) ?? null, changed: (projectId, { record }) => { showsWait(projectId, record) }, moved: (projectId, record) => { moved.push({ at: new Date().toISOString(), projectId, record, asks: readRailState(projects.get(projectId)!.env, record.id)?.asks }); showsWait(projectId, record) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
     }
     ports = createRailPorts(deps)
     setHarnessConversationFacts(ports.conversation)
-    supervisor = startRailSupervisor(ports, everyMs, error => { failures.push(error) }, 20, chains, () => awake.isSettled())
+    host = withSchedule?.({ ports, awake }) ?? null
+    supervisor = startRailSupervisor(ports, everyMs, error => { failures.push(error) }, 20, chains && host ? { ...chains, mayStart: host.mayStart } : chains, () => awake.isSettled(), host ?? undefined)
   }
   /** Whatever changes a Spec writes again what its mission says that it waits for, as server/index.ts does. */
   const showsWait = (projectId: string, record: SpecRecord): void => {
@@ -346,7 +349,7 @@ export async function unattended(options: UnattendedOptions = {}) {
       // What it told an agent was said by another run of the app, for the one that opens next.
       for (const { env } of projects.values()) for (const { id } of listSpecRecords(env.projectHome)) { const state = readRailState(env, id); if (state?.said) writeRailState(env, id, { ...state, said: { ...state.said, run: 'the one before' } }) }
     },
-    async opensApp(chains?: ChainPorts): Promise<void> { supervisor?.stop(); openApp(chains); await settle() },
+    async opensApp(chains?: ChainPorts, withSchedule?: Parameters<typeof openApp>[1]): Promise<void> { supervisor?.stop(); openApp(chains, withSchedule); await settle() },
     record: (id: number, project = 'shop'): SpecRecord => loadSpec(projects.get(project)!.env, id).record,
     state: (id: number, project = 'shop') => readRailState(projects.get(project)!.env, id),
     codes: (id: number, project = 'shop'): string[] => railLog(projects.get(project)!.env, id, awake.gaps()).log.map(line => line.code),

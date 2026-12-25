@@ -282,6 +282,8 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
     refuse: record => {
       const refusal = record.state === 'saved' ? chainStartRefusal(env, id) : null
       if (refusal) throw new SpecRecordError('in-chain', refusal)
+      // What was left for an hour starts nothing that somebody has already started: from here on it is theirs.
+      if (author.via === 'schedule' && record.state !== 'saved' && record.state !== 'stopped') throw new SpecRecordError('invalid-state', `The Spec is ${record.state}.`)
     },
   })
   // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.

@@ -2844,6 +2844,12 @@
   "schedule": {
     "publicEntries": [
       "adapters/schema.ts",
+      "adapters/store.ts",
+      "domain/limits.ts",
+      "domain/moment.ts",
+      "domain/pass.ts",
+      "domain/schedule.ts",
+      "domain/seen.ts",
       "index.ts"
     ],
     "dependencies": {
