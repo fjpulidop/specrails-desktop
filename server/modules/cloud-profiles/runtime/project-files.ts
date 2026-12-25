@@ -78,8 +78,8 @@ const CLOSED_PAGE = /^\s*(?:<!doctype html>\s*)?(?:<html(?:\s+lang="[\w-]*")?>\s
 const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped', 'delivered'])
 /** Conversations, the files beside a card and what names something of this computer's database. */
 const CARD_STAYS = ['attachments', 'origin_conversation_id', 'agentDraftMessageId'], METADATA_STAYS = ['flow', 'regressionOf'], ADDENDUM_STAYS = ['origin_conversation_id', 'run_id']
-/** The turns of a conversation the supervisor has seen, and the content of a checkout. */
-const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent']
+/** The turns of a conversation the supervisor has seen and what it told it, and the content of a checkout. */
+const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent', 'said', 'cut']
 const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'sketch', 'progress']
 type JiraIssue = { issueId: string; projectId: string; deployment: string }
 

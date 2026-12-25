@@ -29,18 +29,19 @@ const first = (input: Row, keys: readonly string[]): string => { for (const key 
 
 // ── A command, however it was written ───────────────────────────────────────────────────────
 
-/** A command line as its words: quotes group, a backslash keeps the next character. */
-export function commandWords(line: string): string[] {
+/** A command line as its words: quotes group, a backslash keeps the next character. On Windows it separates folders, and only keeps a quote or a space. */
+export function commandWords(line: string, platform: NodeJS.Platform = process.platform): string[] {
   const words: string[] = []
+  const keeps = (next: string, quoted: boolean): boolean => platform === 'win32' ? next === '"' || (!quoted && /['\s]/.test(next)) : !quoted || '"\\$`'.includes(next)
   let word = '', quote: string | null = null, open = false
   for (let index = 0; index < line.length; index++) {
     const char = line[index]!
     if (quote) {
       if (char === quote) quote = null
-      else if (char === '\\' && quote === '"' && index + 1 < line.length && '"\\$`'.includes(line[index + 1]!)) word += line[++index]
+      else if (char === '\\' && quote === '"' && index + 1 < line.length && keeps(line[index + 1]!, true)) word += line[++index]
       else word += char
     } else if (char === '"' || char === "'") { quote = char; open = true }
-    else if (char === '\\' && index + 1 < line.length) { word += line[++index]; open = true }
+    else if (char === '\\' && index + 1 < line.length && keeps(line[index + 1]!, false)) { word += line[++index]; open = true }
     else if (/\s/.test(char)) { if (open || word) { words.push(word); word = ''; open = false } }
     else { word += char; open = true }
   }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reviewMock = vi.fn(), besideMock = vi.fn()
 let baseMoved = false, criteriaSince: string[] = []
-vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince }))
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince, hasReadLast: () => false }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -15,6 +15,7 @@ import type { BuildEnv } from './build-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './deliver-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
+import { resolveSpec } from './spec-merge'
 import { writeSpecWorkspace } from './spec-workspace'
 import type { VerificationRequest, VerificationResult } from '../domain/verification'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -297,6 +298,26 @@ describe('delivering a Spec', () => {
     expect(await yes()).toMatchObject({ delivered: true })
   })
 
+  it('takes the press that has its pull request put right as the yes to deliver it again, once, and only while they write nothing else', async () => {
+    const id = building('live'), prUrl = 'https://github.com/acme/app/pull/1', said: string[] = [], wroteSince = vi.fn(() => false)
+    const d = deps({ publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl })), theyWrote: () => false, wroteSince }), press = (head: string) => resolveSpec(env, 'p1', id, { say: (_conversation, text) => { said.push(text) }, merge: async () => ({ merged: true }),
+      read: async url => ({ url, number: 1, state: 'conflict', draft: true, headSha: head.repeat(40), base: 'main', failing: [] }) } as never)
+    expect(await deliver(PERSON, env, id, d, { byPerson: true })).toMatchObject({ delivered: true })
+    await vi.waitFor(() => expect(new Date().toISOString() > loadSpec(env, id).record.delivery!.deliveredAt).toBe(true))
+    await press('f')
+    expect(said[0]).toContain('already said yes')
+    content = 'h2' // its agent took the base in and put the conflicts right
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: true })
+    expect(d.push).toHaveBeenCalledTimes(1)
+    // What it does after that waits for their word, as always.
+    content = 'h3'
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'confirmation' })
+    await press('e')
+    wroteSince.mockReturnValue(true)
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'confirmation' })
+    expect(d.push).toHaveBeenCalledTimes(1)
+  })
+
   it('runs once the proofs that come with it, with everything else, and registers them', async () => {
     const id = building('alone', false), d = deps()
     const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }] })
@@ -314,6 +335,27 @@ describe('delivering a Spec', () => {
     expect(outcome).toMatchObject({ delivered: false, step: 'verification', refs: ['C1'], verification: { status: 'failed' } })
     expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C2'])
     expect([reviewMock, d.commit].every(done => vi.mocked(done).mock.calls.length === 0)).toBe(true)
+  })
+
+  it.each([['preexisting', 'failed the same way before the work'], ['flaky', 'run again on the same content']] as const)('does not go out with a proof that is %s: the run lets the work through and shows nothing of the criterion', async (kind, why) => {
+    const id = building('alone', false), d = deps(), note = { criterionId: 'C2', kind: 'note' as const, note: 'Open the list.' }
+    vi.mocked(env.verification.verify).mockImplementationOnce(async () => ({ result: { ...verification(), checks: [{ ...verification().checks[0]!, class: kind }] }, state: {} }))
+    const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command }, note] })
+    expect(outcome).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'], refusals: [{ criterionId: 'C1', error: { message: expect.stringContaining(why) } }] })
+    expect([reviewMock, d.commit, d.publish].map(done => vi.mocked(done).mock.calls.length)).toEqual([0, 0, 0])
+    expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C2'])
+    // The one that shows it is all that is asked for.
+    expect(await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command: { ...command, args: ['run', 'export'] } }] })).toMatchObject({ delivered: true })
+  })
+
+  it('says nothing of a proof whose criterion was taken out while it ran', async () => {
+    const id = building('alone', false), d = deps()
+    changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'added', text: 'The file has a header.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
+    vi.mocked(env.verification.verify).mockImplementationOnce(async request => {
+      changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'retired', criterionId: 'C3', reason: 'Not needed.', by: 'person' }, 'alone', at).record)
+      return { result: { ...verification(), checks: request.proofs!.map(proof => ({ ...verification().checks[0]!, key: proof.key!, class: proof.key === 'C3' ? 'preexisting' as const : 'passed' as const })) }, state: {} }
+    })
+    expect(await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, { criterionId: 'C3', kind: 'test', command: { ...command, args: ['run', 'header'] } }] })).toMatchObject({ delivered: true })
   })
 
   it('asks only for what is missing when the proofs that came are not enough: the ones that pass stay', async () => {

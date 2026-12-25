@@ -2,9 +2,10 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { acceptCriteria, amend, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecModelCall } from '../../specs/runtime/spec-records'
+import { getAdapter } from '../../../providers'
 import type { ProjectionOp, ProjectionSink, PumpListener } from '../../agent-sessions'
 import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
@@ -28,7 +29,7 @@ let used: Set<string>
 function host(): AgentSessionHost {
   let listener: PumpListener | undefined, sink: ProjectionSink | undefined
   return {
-    acquire: vi.fn(async () => ({ initialize: { drivers: [{ id: 'claude', displayName: 'Claude', capabilities: { toolFiltering: true } }, { id: 'codex', displayName: 'Codex', capabilities: { toolFiltering: false } }] as never },
+    acquire: vi.fn(async () => ({ initialize: { drivers: [{ id: 'claude', displayName: 'Claude', capabilities: { toolFiltering: true } }, { id: 'codex', displayName: 'Codex', capabilities: { toolFiltering: false } }, { id: 'kimi', displayName: 'Kimi', capabilities: { toolFiltering: false } }] as never },
       onEvent: () => () => {}, onLagged: () => () => {}, onClose: () => () => {}, close: async () => {},
       request: async (method: string, params: Record<string, unknown> = {}) => {
         if (method === 'session.open') {
@@ -107,6 +108,20 @@ describe('reviewing a Spec’s work', () => {
     const long = await read(sized(130_000, 0))
     expect(long).not.toContain('<diff')
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
+  })
+
+  it('puts in the message only what the reviewer’s program can be given in one', async () => {
+    const id = building(), { capabilities } = getAdapter('kimi'), before = capabilities.messageBytes
+    capabilities.messageBytes = 24_000
+    onTestFinished(() => { capabilities.messageBytes = before })
+    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
+    const read = async (driver: string, diff: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps({ diff, reviewer: { driver, model: 'some' } }), { full: true }); return prompts.at(-1)!.system + prompts.at(-1)!.prompt }
+    expect(await read('kimi', sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
+    expect(await read('kimi', sized(1_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read('kimi', sized(30_000, 30_000))
+    expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
+    expect(Buffer.byteLength(long)).toBeLessThan(24_000)
+    expect(await read('claude', sized(30_000, 30_000))).toContain('<diff repository="app">\nWHOLE')
   })
 
   it('then only checks: it settles what it found, and a new finding counts only on what changed since', async () => {

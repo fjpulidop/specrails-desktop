@@ -304,6 +304,13 @@ describe('building a Spec', () => {
       expect((await ofMission()).repositories).toEqual([{ id: expect.any(String), name: expect.any(String), path: path.join(tmpDir, 'wt') }])
     })
 
+    it('goes on telling it which Spec it built while the next one is defined in the same mission', async () => {
+      const id = await building('live')
+      changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrl: 'https://github.com/o/r/pull/7', commit: 'sha1' }, at))
+      const next = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', title: 'Import', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Import button.' }] })).body.record.id
+      expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id: next, state: 'intent', repositories: [], build: { id, repositories: [{ path: path.join(tmpDir, 'wt') }] } })
+    })
+
     it('records several decisions, or none when one of them has no reason', async () => {
       const id = await building(), send = (decisions: unknown) => request(app).post(`${api}/tickets/${id}/build/decisions`).send({ decisions })
       expect((await send([{ text: 'Semicolons.', reason: 'Their Excel.' }, { text: 'Fixed the linter.', reason: 'It stood in the way.', outsideSpec: true }])).body.decisions).toMatchObject([{ id: 'D1' }, { id: 'D2', outsideSpec: true }])

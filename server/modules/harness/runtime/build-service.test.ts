@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpecRecordError, acceptCriteria, applyReaderPass, saveSpec, startBuilding } from '../../specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, applyReaderPass, saveSpec, startBuilding } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { presentIntent } from './intent-service'
 import { amendByAgent, decide, measureBaseline, prove, specState, verify, type BuildEnv } from './build-service'
@@ -207,6 +207,18 @@ describe('building a Spec', () => {
     // Once each time: the proof and the project's checks together, and its result is the standing of the content.
     expect(calls.map(request => [request.only, request.proofs!.length, request.checks.length])).toEqual([[undefined, 1, 1], [undefined, 1, 1]])
     expect(readStoredVerification(e.projectHome, id).standing).toMatchObject({ candidateHash: 'hash-1', deliverable: true })
+  })
+
+  it('registers what passed when another criterion is changed or taken out while its proof runs, and says of that one that it shows something else', async () => {
+    const command = { repositoryId: 'app', command: 'node', args: ['proof.js'] }, given = (criterionId: string) => ({ criterionId, kind: 'test' as const, command: { ...command, args: [`${criterionId}.js`] } })
+    const e = env({ verify: vi.fn(async (request: VerificationRequest) => {
+      changeSpec(PERSON, e, id, (record, at) => amend(amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record, { change: 'retired', criterionId: 'C2', reason: 'Not needed.', by: 'person' }, 'alone', at).record)
+      return { state: {}, result: result({ checks: request.proofs!.map(proof => check({ key: proof.key!, kind: 'proof' })) }) }
+    }) })
+    const id: number = building(e, 'alone', { ...INTENT, criteria: ['There is an Export button.', 'It has an icon.', 'The file has a header.'].map(text => ({ text })) })
+    const { refused, change } = await prove(e, id, ['C1', 'C2', 'C3'].map(given))
+    expect(change!.record.proofs).toMatchObject([{ criterionId: 'C3' }])
+    expect(refused.map(({ criterionId, error }) => [criterionId, error.message])).toEqual(['C1', 'C2'].map(criterion => [criterion, expect.stringContaining('changed or taken out while its proof ran')]))
   })
 
   it('cannot verify or prove by running before the Spec has a checkout', async () => {

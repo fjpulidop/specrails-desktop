@@ -19,10 +19,12 @@ import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nex
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
-import type { VerificationResult } from '../domain/verification'
-import { keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
+import { standingOf, type VerificationResult } from '../domain/verification'
+import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
-import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
+import { readRailState } from './rail-supervisor'
+import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -48,6 +50,10 @@ export interface DeliverDeps {
   keepSummary?: (summary: string) => void
   /** Whether the person wrote those words in the mission that builds the Spec, after they were asked at that moment. Without it, the agent is believed when it says that they said yes. */
   theyWrote?: (words: string, askedAt: string) => boolean
+  /** Whether the person wrote anything in that mission since then. */
+  wroteSince?: (at: string) => boolean
+  /** What is known of what its agent did: without it, whatever is written in the checkouts is the work. */
+  agent?: BuilderActs
 }
 /** One pull request for several Specs: each delivery adds its part to it. */
 export interface SharedDelivery {
@@ -60,10 +66,11 @@ export interface SharedDelivery {
 }
 
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
-export type DeliverOutcome =
+export type DeliverOutcome = { /** Written in the checkouts by nobody who builds it, and left out of the work (see left-apart). */ apart?: string[] } & (
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
-  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true }
+  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
 
+const CHANGED_MEANWHILE = 'The work changed while it was being checked, so what would go out is not what was checked: nothing may write in the checkout meanwhile.'
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
 
 const names = (ids: readonly string[], one: string, many: string): string => `${ids.join(', ')} ${ids.length === 1 ? one : many}`
@@ -98,15 +105,30 @@ export interface DeliverOptions extends RunOptions {
  * among them blocks, also when a review of now has just found it.
  */
 export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, deps: DeliverDeps, options: DeliverOptions = {}): Promise<DeliverOutcome> {
+  const apart = new Set<string>(), outcome = await goThrough(author, env, id, deps, options, apart)
+  return apart.size ? { ...outcome, apart: [...apart].sort() } : outcome
+}
+async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: DeliverDeps, options: DeliverOptions, apart: Set<string>): Promise<DeliverOutcome> {
   refuseElsewhere(env.ownership, { spec: id })
   let { record } = loadSpec(env, id)
   if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
-  const workspace = checkoutsInUse(env.projectHome, id)
-  if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
-  const mode = record.mode ?? 'live', { asked } = readStoredVerification(env.projectHome, id)
-  if (options.personSaidYes && asked && deps.theyWrote && !deps.theyWrote(options.words ?? '', asked.at)) {
+  const checkouts = checkoutsInUse(env.projectHome, id)
+  if (!checkouts) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
+  let workspace = checkouts
+  const mode = record.mode ?? 'live', { asked } = readStoredVerification(env.projectHome, id), resolving = readRailState(env, id)?.resolving
+  // They pressed for its pull request to be put right, and that press is their yes: to one delivery, and while they say nothing else.
+  const isPressed = !!resolving && !!record.delivery && resolving.at > record.delivery.deliveredAt && !deps.wroteSince?.(resolving.at)
+  if (options.personSaidYes && !isPressed && asked && deps.theyWrote && !deps.theyWrote(options.words ?? '', asked.at)) {
     return refused('confirmation', options.words ? 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.' : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.', { forPerson: true })
   }
+
+  const leaveOut = (seen?: ContentSeen): void => {
+    if (!deps.agent) return
+    for (const file of leaveApart(env.projectHome, id, deps.agent, seen)) apart.add(file)
+    workspace = checkoutsInUse(env.projectHome, id) ?? workspace
+  }
+  // Trying what they were asked about writes in the checkout too.
+  leaveOut(asked?.trees && { at: asked.at, trees: asked.trees })
 
   const proofs = keepGiven(env, id, record, options.proofs ?? []), pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { refs: pending })
@@ -130,9 +152,18 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   // The review reads the content while the machine runs everything on it, unless something says that it would not count.
   const beside = ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
   options.onProgress?.(beside ? 'Verifying the content as it is, while an independent reviewer reads it.' : 'Verifying the content as it is.')
-  let verification: VerificationResult, withOpenFindings = false, unreviewedChanges = false
+  const content = (): Promise<string> => env.verification.identify(coreWorkspace(env, id, workspace), options)
+  let verification: VerificationResult, checked: ContentSeen | undefined, withOpenFindings = false, unreviewedChanges = false, isReviewed = true
+  /** The name of what is in the checkouts now while it is still what was checked, without what is nobody's work. */
+  const asChecked = async (): Promise<string | undefined> => {
+    const now = await content()
+    if (now === verification.candidateHash || !checked) return now === verification.candidateHash ? now : undefined
+    leaveOut(checked)
+    return isSameContent(checked.trees, seeContent(workspace)?.trees) ? content() : undefined
+  }
   try {
-    verification = (await verify(env, id, undefined, { ...options, proofs })).result
+    const run = await verify(env, id, undefined, { ...options, proofs })
+    verification = run.result
     record = loadSpec(env, id).record
     if (!verification.deliverable) {
       const refs = unprovenCriteria(record)
@@ -140,6 +171,11 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     }
     const more = askedSince()
     if (more) return more
+    // A run that lets the work through may still show nothing of a criterion.
+    const active = activeCriteria(record).map(criterion => criterion.id), refusals = run.refused.filter(item => active.includes(item.criterionId)), unshown = [...new Set([...unprovenCriteria(record), ...refusals.map(item => item.criterionId)])]
+    if (unshown.length) return refused('proofs', `${names(unshown, 'is', 'are')} not shown to be met by what ran.`, { refs: unshown, refusals })
+    const seen = seeContent(workspace)
+    if (await content() === verification.candidateHash) checked = seen
 
     // The review, on exactly the content that was just verified.
     const last = record.reviews[record.reviews.length - 1]
@@ -155,7 +191,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
-    if (last && last.candidateHash === verification.candidateHash && !moved && !criteriaSinceReview(env, id, record).length) {
+    if (last && (last.candidateHash === verification.candidateHash || (checked && hasReadLast(env, id, record, checked.trees))) && !moved && !criteriaSinceReview(env, id, record).length) {
       if (blocking().length && !isLetOut()) return blocked('The review of this same content left findings that block. Nothing changed since.')
       withOpenFindings = blocking().length > 0
     } else if (nextReview(record) === 'exhausted' && !moved) {
@@ -164,9 +200,12 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
         if (isPersons && !isLetOut()) return blocked(USED_UP, true)
         withOpenFindings = true
       } else unreviewedChanges = true
+      isReviewed = false
     } else {
       options.onProgress?.('An independent reviewer is reading the work against the Spec.')
-      const reviewed = await beside?.settle(verification) ?? await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
+      const read = await beside?.settle(verification, () => leaveOut(checked))
+      if (!read && !await asChecked()) return refused('verification', CHANGED_MEANWHILE)
+      const reviewed = read ?? await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
       if (!reviewed.round.approved) {
         const left = nextReview(reviewed.change.record)
         if (left !== 'exhausted' || (isPersons && !isLetOut())) return left === 'exhausted' ? blocked(USED_UP, true) : blocked('The reviewer left findings that block.')
@@ -179,14 +218,20 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   record = loadSpec(env, id).record
 
   // With the person present, opening a pull request is theirs to say, and their yes is about the content they were asked about.
-  const isSame = asked?.candidateHash === verification.candidateHash
-  if (mode === 'live' && !options.byPerson && !(options.personSaidYes && isSame) && !options.acceptOpenFindings) {
-    if (!isSame) storeVerification(env.projectHome, id, { asked: { candidateHash: verification.candidateHash, at: new Date().toISOString() } })
+  const isSame = !!asked && (asked.candidateHash === verification.candidateHash || isSameContent(asked.trees, checked?.trees))
+  const isTheirs = mode !== 'live' || options.byPerson || isPressed || (options.personSaidYes && isSame) || options.acceptOpenFindings
+  // From here on the work leaves this computer: only while the Spec is still its own.
+  if (isTheirs) await env.ownership?.confirm({ spec: id })
+  const candidateHash = await asChecked()
+  if (!candidateHash) return refused('verification', CHANGED_MEANWHILE)
+  // One same content takes another name when something is left apart from it.
+  const read = isReviewed ? record.reviews.at(-1) : undefined, round = read && read.candidateHash !== candidateHash ? { read: read.round } : undefined
+  if (round || candidateHash !== verification.candidateHash) storeVerification(env.projectHome, id, { standing: { ...standingOf(verification), candidateHash, ...round } })
+  if (!isTheirs) {
+    if (!isSame) storeVerification(env.projectHome, id, { asked: { candidateHash, at: new Date().toISOString(), ...(checked ? { trees: checked.trees } : {}) } })
     return refused('confirmation', options.personSaidYes && asked ? 'Everything passes, but the work is not the one they were asked about: tell them what changed since, and ask again. Nothing is published yet.' : 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true, remarks: remarksOf(record) })
   }
 
-  // From here on the work leaves this computer: only while the Spec is still its own.
-  await env.ownership?.confirm({ spec: id })
   // The delivery itself. Specrails commits and pushes; the agent never does.
   options.onProgress?.('Committing and publishing.')
   const title = deliveryTitle(record)
@@ -223,7 +268,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     }
   }
   const primary = pullRequests[0]!
-  const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash: verification.candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
+  const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
   const change = changeSpec(author, env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
   deps.keepSummary?.(summary)
   env.ownership?.publish()

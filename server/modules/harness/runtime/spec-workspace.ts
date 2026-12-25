@@ -12,7 +12,7 @@ import type { registerProof } from '../../specs/domain/spec-record'
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
-export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; /** Another computer took the Spec after these checkouts were cut: they may lack what it delivered, so nobody works in them until the Spec is started here again. */ left?: true; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[]; /** What the project's setup and checks had left in it once they were measured on the unchanged code. */ byChecks?: LeftFile[] }>; createdAt: string }
+export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; /** Another computer took the Spec after these checkouts were cut: they may lack what it delivered, so nobody works in them until the Spec is started here again. */ left?: true; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[]; /** What the project's setup and checks had left in it once they were measured on the unchanged code. */ byChecks?: LeftFile[]; /** What was written in it since then and is not the work (see left-apart). */ apart?: Array<{ path: string; at: string }> }>; /** When that start was asked for. */ createdAt: string }
 /** A file as it was at a moment: with another size or another time, somebody wrote in it since. */
 interface LeftFile { path: string; size: number; at: number }
 
@@ -32,6 +32,9 @@ export function checkoutExclusions(checkout: { path: string; excludes?: string[]
   }
   return [...paths].sort()
 }
+
+/** Everything in a checkout that is not the work: those, and what was left apart from it while it was built. */
+export const workExclusions = (checkout: SpecWorkspace['repositories'][number]): string[] => [...new Set([...checkoutExclusions(checkout), ...(checkout.apart ?? []).map(item => item.path)])].sort()
 
 function writeJson(file: string, value: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
@@ -88,18 +91,20 @@ interface StoredVerification {
   /** The last complete result, for the person and the agent to read again. */
   last?: VerificationResult
   standing?: VerificationStanding
-  /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. */
-  asked?: { candidateHash: string; at: string }
+  /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. `trees`: the same, one per checkout. */
+  asked?: { candidateHash: string; at: string; trees?: Record<string, string> }
   /** What the builder gave to show a criterion and is not registered yet, with the criterion as it read then (`of`). */
   given?: Array<{ proof: Parameters<typeof registerProof>[1]; of: string }>
 }
 export function readStoredVerification(projectHome: string, id: number): StoredVerification {
+  /** The checks that were run on it in a copy of its own, whatever came of it (see unchanged-code). */
+  measuredApart?: string[]
   const directory = specVerificationDir(projectHome, id)
-  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')), given: readJson(path.join(directory, 'given.json')) }
+  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), measuredApart: readJson(path.join(directory, 'measuredApart.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')), given: readJson(path.join(directory, 'given.json')) }
 }
 export function storeVerification(projectHome: string, id: number, stored: Partial<StoredVerification>): void {
   const directory = specVerificationDir(projectHome, id)
-  for (const key of ['state', 'baseline', 'last', 'standing', 'asked', 'given'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
+  for (const key of ['state', 'baseline', 'measuredApart', 'last', 'standing', 'asked', 'given'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
 }
 
 const flakeFile = (projectHome: string): string => path.join(projectHome, 'verification-flaky-checks.json')

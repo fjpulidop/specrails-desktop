@@ -6,8 +6,10 @@ import { defaultGitRunner, removeWorktree, type GitRunner } from './worktree-man
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { setAsideUncommitted } from './spec-chain-host'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import type { DbInstance } from './db'
 import type { AgentAuditService } from './modules/audit'
 import type { CheckoutReleasePorts } from './modules/harness/runtime/checkout-release'
+import type { BuilderActs } from './modules/harness/runtime/left-apart'
 import type { UndoPorts } from './modules/harness/runtime/undo-service'
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
@@ -37,11 +39,21 @@ export async function checkoutLeftovers(git: GitRunner, checkout: { path: string
 }
 
 /** What tells whether anything was done in the checkouts of a Spec since they were cut. */
-export const checkoutLooks = (audit: { service: Pick<AgentAuditService, 'doneSince'> } | undefined, git: GitRunner = defaultGitRunner): Pick<UndoPorts, 'head' | 'leftovers' | 'did'> => ({
+export const checkoutLooks = (audit: { service: Pick<AgentAuditService, 'mayHaveWritten'> } | undefined, git: GitRunner = defaultGitRunner): Pick<UndoPorts, 'head' | 'leftovers' | 'did'> => ({
   head: async ({ path }) => { const head = await git.run(['rev-parse', 'HEAD'], path); return head.code === 0 ? head.stdout.trim() : null },
   leftovers: checkout => checkoutLeftovers(git, checkout),
-  did: ({ conversationId }, since) => conversationId && audit ? audit.service.doneSince(conversationId, since) : [],
+  did: ({ conversationId }, since) => conversationId && audit ? audit.service.mayHaveWritten(conversationId).filter(act => act.at >= since).map(act => act.what) : [],
 })
+
+/** What is known of the agent that builds a Spec, from what it did and from its turns (see modules/harness/runtime/left-apart). */
+export function builderActs(audit: { service: Pick<AgentAuditService, 'mayHaveWritten'> } | undefined, desktopDb: DbInstance, conversationId: string | undefined): BuilderActs | undefined {
+  if (!audit || !conversationId) return undefined
+  const ended = desktopDb.prepare("SELECT finished_at AS at FROM agent_invocations WHERE conversation_id = ? AND surface IN ('agent-chat', 'flow') AND finished_at > ? ORDER BY finished_at")
+  return {
+    did: since => { const acts = audit.service.mayHaveWritten(conversationId); return acts.length ? acts.filter(act => act.at >= since) : undefined },
+    turnsEnded: since => (ended.all(conversationId, since) as Array<{ at: string }>).map(turn => turn.at),
+  }
+}
 
 export function checkoutReleasePorts(project: RepositoryProject & { id: string }, git: GitRunner = defaultGitRunner): CheckoutReleasePorts {
   return {

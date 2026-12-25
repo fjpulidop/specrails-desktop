@@ -12,6 +12,7 @@ import { randomUUID } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { SpecRecordError, activeCriteria, applyReview, nextReview, openFindings, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
+import { getAdapter, hasAdapter } from '../../../providers'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
@@ -23,7 +24,7 @@ import { coreWorkspace, type BuildEnv } from './build-service'
 import { changesBetween, effectiveBase, measureChange, snapshotTree } from './change-measure'
 import { HarnessFailure } from './harness-failure'
 import { settledInPlan } from './plan-settled'
-import { checkoutExclusions, checkoutsInUse, readStoredVerification, type SpecWorkspace } from './spec-workspace'
+import { checkoutsInUse, readStoredVerification, workExclusions, type SpecWorkspace } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 const DIFF_FILE_LIMIT = 2 * 1024 * 1024
@@ -71,6 +72,9 @@ export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecor
   return read ? activeCriteria(record).filter(criterion => read[criterion.id] !== criterion.text).map(criterion => criterion.id) : []
 }
 
+/** Whether the last review read the content these trees are of, whatever it was called then. */
+export const hasReadLast = (env: BuildEnv, id: number, record: Pick<SpecRecord, 'reviews'>, trees: Record<string, string>): boolean => { const read = readRound(env, id, record.reviews.length)?.trees; return !!read && Object.entries(trees).every(([repository, tree]) => read[repository] === tree) }
+
 function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false): string {
   return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', ...(whole ? ['--function-context'] : []), baseSha, tree], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
@@ -106,7 +110,7 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
   for (const repository of workspace.repositories) {
     const base = effectiveBase(repository)
     bases[repository.id] = base
-    const measured = measureChange(repository.path, base, checkoutExclusions(repository))
+    const measured = measureChange(repository.path, base, workExclusions(repository))
     trees[repository.id] = measured.tree
     const prefix = workspace.repositories.length > 1 ? `${repository.id}/` : ''
     touchedTests.push(...measured.touchedTests.map(file => prefix + file))
@@ -120,17 +124,19 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
     fs.writeFileSync(diffFile, text.length > DIFF_FILE_LIMIT ? text.slice(0, DIFF_FILE_LIMIT) + '\n[The diff is longer than this file shows: read the changed files in the checkout for the rest.]\n' : text, { mode: 0o600 })
     repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile, diff: text })
   }
-  // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
-  const size = (): number => repositories.reduce((total, repository) => total + (repository.diff?.length ?? 0), 0)
-  if (size() > DIFF_IN_MESSAGE) for (const repository of repositories) delete repository.diff
-  else if (size() <= WHOLE_FUNCTIONS) {
-    const whole = repositories.map(repository => diff(repository.path, bases[repository.id]!, trees[repository.id]!, true))
-    if (whole.reduce((total, text) => total + text.length, 0) <= WHOLE_FUNCTIONS) repositories.forEach((repository, index) => { repository.diff = whole[index]! })
-  }
   const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
-  return { kind: next, round, directory, cwd: workspace.repositories[0]!.path, trees, bases,
-    material: { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
-      ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria: criteriaSinceReview(env, id, record) } : {}) } }
+  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
+    ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria: criteriaSinceReview(env, id, record) } : {}) }
+  // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
+  const size = (texts: string[]): number => texts.reduce((total, text) => total + text.length, 0), plain = repositories.map(repository => repository.diff!)
+  const whole = size(plain) <= WHOLE_FUNCTIONS ? repositories.map(repository => diff(repository.path, bases[repository.id]!, trees[repository.id]!, true)) : []
+  const most = hasAdapter(deps.reviewer.driver) ? getAdapter(deps.reviewer.driver).capabilities.messageBytes : undefined
+  const isInMessage = [...(whole.length && size(whole) <= WHOLE_FUNCTIONS ? [whole] : []), ...(size(plain) <= DIFF_IN_MESSAGE ? [plain] : [])].some(texts => {
+    repositories.forEach((repository, index) => { repository.diff = texts[index]! })
+    return !most || Buffer.byteLength(JSON.stringify(`${reviewSystemPrompt(next)}\n\n${reviewUserPrompt(material)}`)) <= most
+  })
+  if (!isInMessage) for (const repository of repositories) delete repository.diff
+  return { kind: next, round, directory, cwd: workspace.repositories[0]!.path, trees, bases, material }
 }
 
 interface ReviewAnswer { parsed: NonNullable<ReturnType<typeof parseReview>>; usage?: unknown }
@@ -191,8 +197,11 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
 
 /** The review that comes next, being read while its content is verified. */
 export interface ReviewBeside {
-  /** The verification ended: the review counts when it passed with nothing the reviewer had to know and the content is still the one it read. Nothing otherwise: it is made again, with the results in front. */
-  settle(verification: VerificationResult): Promise<ReviewOutcome | undefined>
+  /**
+   * The verification ended: the review counts when it passed with nothing the reviewer had to know and the content is still the one it read.
+   * Nothing otherwise: it is made again, with the results in front. `whenRead`: before the content is looked at again.
+   */
+  settle(verification: VerificationResult, whenRead?: () => void): Promise<ReviewOutcome | undefined>
   /** Cuts it, if it is still being read. What it said is written nowhere, and no round is used. */
   drop(): void
 }
@@ -218,10 +227,11 @@ export function reviewBeside(env: BuildEnv, id: number, deps: ReviewDeps, candid
   reading.catch(() => undefined)
   const drop = (): void => cut.abort(new Error('This review is not needed any more.'))
   return {
-    async settle(verification) {
+    async settle(verification, whenRead) {
       if (!isSpotless(verification)) { drop(); return undefined }
       const answer = await reading
-      const now = Object.fromEntries(workspace.repositories.map(repository => [repository.id, snapshotTree(repository.path, checkoutExclusions(repository))]))
+      whenRead?.()
+      const now = Object.fromEntries((checkoutsInUse(env.projectHome, id) ?? workspace).repositories.map(repository => [repository.id, snapshotTree(repository.path, workExclusions(repository))]))
       return isRead(now) ? writeReview(env, id, deps, prepared, answer, verification.candidateHash) : undefined
     },
     drop,

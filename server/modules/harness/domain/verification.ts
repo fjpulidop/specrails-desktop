@@ -70,6 +70,25 @@ export function asStandardCheck(command: CheckCommand): CheckCommand {
   return same ? { ...command, args: same.args } : command
 }
 
+/** What Core measured of one command on the unchanged code. What else it says of it is its own. */
+interface MeasuredCommand { key: string; repositoryId: string; command: string; cwd: string; classification: string }
+const measuredIn = (baseline: unknown): MeasuredCommand[] => { const { commands } = (baseline ?? {}) as { commands?: unknown }; return Array.isArray(commands) ? commands as MeasuredCommand[] : [] }
+/** A command as Core names it in what it measured. */
+export const commandLine = ({ command, args }: Pick<CheckCommand, 'command' | 'args'>): string => { const text = [command, ...args].join(' '); return text.length > 200 ? text.slice(0, 199) + '…' : text }
+const folderOf = (cwd: string | undefined): string => (cwd ?? '.').replace(/^\.\/(?=.)|\/+$/g, '') || '.'
+/** What the unchanged code says of a command, written as it is here. Nothing when it was not measured, or failed once and never again to the end. */
+export function measuredBefore(baseline: unknown, command: Pick<CheckCommand, 'repositoryId' | 'command' | 'args' | 'cwd'>): 'green' | 'preexisting' | 'flaky' | undefined {
+  const line = commandLine(command), of = measuredIn(baseline).find(item => item.repositoryId === command.repositoryId && item.command === line && folderOf(item.cwd) === folderOf(command.cwd))?.classification
+  return of === 'green' || of === 'preexisting' || of === 'flaky' ? of : undefined
+}
+/** What was measured, with more of it: the newest is the last word on each command. */
+export function withMeasured(baseline: unknown, more: unknown): unknown {
+  const before = measuredIn(baseline), now = measuredIn(more)
+  return before.length ? { ...baseline as object, commands: [...before.filter(({ key }) => !now.some(item => item.key === key)), ...now] } : more
+}
+/** Of what was measured, only what is about these repositories. */
+export const measuredOf = (baseline: unknown, repositories: readonly string[]): unknown => ({ ...baseline as object, commands: measuredIn(baseline).filter(({ repositoryId }) => repositories.includes(repositoryId)) })
+
 const LEAST_SILENCE_MS = 90_000, CORE_SILENCE_MS = 5 * 60_000
 /**
  * How long a command of a verification may say nothing before it is stopped as hung: ten times what the longest one
@@ -81,8 +100,8 @@ export function silenceLimit(state: unknown): number | undefined {
   return known.length ? Math.min(CORE_SILENCE_MS, Math.max(LEAST_SILENCE_MS, 10 * Math.max(...known))) : undefined
 }
 
-/** What the gate needs to remember of a verification: which content it was about and whether it lets a delivery through. */
-export interface VerificationStanding { candidateHash: string; deliverable: boolean; status: VerificationStatus; at: string; repeats: number; fingerprint: string; summary: string }
+/** What the gate needs to remember of a verification: which content it was about and whether it lets a delivery through. `read`: the round of review that read that same content under another name (see left-apart). */
+export interface VerificationStanding { read?: number; candidateHash: string; deliverable: boolean; status: VerificationStatus; at: string; repeats: number; fingerprint: string; summary: string }
 export function standingOf(result: VerificationResult): VerificationStanding {
   return { candidateHash: result.candidateHash, deliverable: result.deliverable, status: result.status, at: result.completedAt, repeats: result.repeats, fingerprint: result.fingerprint, summary: result.summary }
 }

@@ -9,6 +9,8 @@ type Published = { prUrl?: string; branch?: string; local?: boolean }
 export type DeliveryAnswer = {
   /** What the review left open that does not block. */
   remarks?: Finding[]
+  /** Written in the checkout by nobody who builds it, and left out of the work. */
+  apart?: string[]
 } & ({
   delivered: true
   pullRequests?: Published[]
@@ -59,8 +61,11 @@ const whatNext = ({ step, forPerson, remarks, refs, refused }: Extract<DeliveryA
     : step === 'review' && remarks?.length ? 'Put it right and call deliver again. The remarks do not block: put right with it what takes a minute.'
     : 'Put it right and call deliver again.'
 
+const SHOWN = 10
+const leftApart = ({ apart = [] }: DeliveryAnswer): string => apart.length
+  ? ` Left out of the delivery: ${apart.slice(0, SHOWN).join(', ')}${apart.length > SHOWN ? ` and ${apart.length - SHOWN} more` : ''}. Something other than you wrote it in your checkout, as an app does while somebody tries it. If any of it is part of the work, write that file yourself and call deliver again.` : ''
 /** In one paragraph: how it ended and what comes next. */
-export const deliverySummary = (answer: DeliveryAnswer): string => answer.delivered ? wasDelivered(answer) : `Not delivered. Stopped at ${answer.step}: ${answer.reason} ${whatNext(answer)}`
+export const deliverySummary = (answer: DeliveryAnswer): string => (answer.delivered ? wasDelivered(answer) : `Not delivered. Stopped at ${answer.step}: ${answer.reason} ${whatNext(answer)}`) + leftApart(answer)
 
 /** The same for a turn that carries nothing else: with what the review and the proofs said. */
 export function deliveryEnded(answer: DeliveryAnswer): string {

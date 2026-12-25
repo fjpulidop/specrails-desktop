@@ -119,4 +119,10 @@ describe('service', () => {
     expect(service.prune(30)).toBe(3)
     expect(store.cutoff).toBe('2026-10-01T00:00:00.000Z')
   })
+
+  it('tells what a run did that may have written a file: what it wrote, its commands and the tools of other programs', () => {
+    const store = fakeStore(), clock = manualClock(), recorder = createAgentAuditRecorder({ store, schedule: clock.schedule, now: clock.now }), service = createAgentAuditService({ store, recorder })
+    recorder.record([action('read.ts'), { ...action('src/a.ts'), kind: 'write' }, { ...action('npm test'), kind: 'exec' }, { ...action('files.move_file'), kind: 'mcp' }, { ...action('mcp__specrails__specrails_mission'), kind: 'mcp' }, { ...action('denied by policy (secrets): .env'), kind: 'write', source: 'policy-hook' }])
+    expect(service.mayHaveWritten('run-1')).toEqual(['src/a.ts', 'npm test', 'files.move_file'].map(what => ({ at: '2026-10-21T10:00:00.000Z', what, wrote: what === 'src/a.ts' })))
+  })
 })

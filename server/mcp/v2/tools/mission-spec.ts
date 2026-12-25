@@ -93,12 +93,13 @@ function badForm(action: string, problem: string, input: Record<string, unknown>
 const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
 const first = (input: Record<string, unknown>, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
 
-/** The Spec the calling mission is building, and its checkouts. `orItsOwn`: also one that it defined and that is built by itself. */
+/** The Spec the calling mission is building, or built last, and its checkouts. `orItsOwn`: the one it is about, also when it is still defined, or built by itself. */
 async function ownSpec(ctx: McpToolContext, base: string, conversationId: string, orItsOwn: boolean): Promise<{ id: number; repositories: Checkout[] }> {
   try {
-    const found = await apiCall(ctx, 'GET', `${base}/conversations/${encodeURIComponent(conversationId)}/spec`) as { id?: unknown; state?: unknown; summary?: { conversationId?: string }; repositories?: Checkout[] }
+    const found = await apiCall(ctx, 'GET', `${base}/conversations/${encodeURIComponent(conversationId)}/spec`) as { id?: unknown; state?: unknown; summary?: { conversationId?: string }; repositories?: Checkout[]; build?: { id: number; repositories: Checkout[] } }
     if (typeof found.id !== 'number') throw new Error('no id')
-    if (found.state === 'intent') throw new McpToolError('conflict', 'Rejected: this mission\'s Spec is still an Intent. It is built once the person agrees to it: when they say so, agree, with their words.')
+    if (!orItsOwn && found.build) return found.build
+    if (found.state === 'intent') throw new McpToolError('conflict', `Rejected: this mission's Spec is still an Intent. It is built once the person agrees to it: when they say so, agree, with their words.${found.build ? ` What they ask for of Spec ${found.build.id}, that you built, names it: spec: ${found.build.id}.` : ''}`)
     if (!orItsOwn && found.summary?.conversationId && found.summary.conversationId !== conversationId) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is built by itself, in a conversation of its own, and not by you. What they ask for of it goes into it with amend, with their words.`)
     return { id: found.id, repositories: found.repositories ?? [] }
   } catch (error) {

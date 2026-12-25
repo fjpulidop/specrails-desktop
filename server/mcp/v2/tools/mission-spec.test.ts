@@ -139,6 +139,18 @@ describe('specrails_mission: building a Spec', () => {
     await expect(act('verify')).rejects.toThrow(/failure of Specrails, not of your work/)
   })
 
+  it('works on the Spec it built while the mission defines the next one, and takes what they ask for of that one by its number', async () => {
+    // The checks of its pull request fail once the next Intent is already there.
+    const both = { id: 13, state: 'intent', repositories: [], build: own }
+    for (const [action, input, route] of [['decide', { text: 'A', reason: 'r' }, 'decisions'], ['prove', { criterion: 'C1', command: 'npm test' }, 'proofs'], ['verify', {}, 'verify'], ['deliver', {}, 'deliver']] as const) {
+      apiCall.mockReset(); apiCall.mockResolvedValueOnce(both).mockResolvedValueOnce({ running: true, elapsedMs: 1, decisions: [{ id: 'D1' }] })
+      await act(action, input)
+      expect(apiCall.mock.calls[1]!.slice(1, 3), action).toEqual(['POST', `/projects/p1/tickets/12/build/${route}`])
+    }
+    apiCall.mockReset(); apiCall.mockResolvedValueOnce(both)
+    await expect(act('amend', { words: 'Two, please', change: 'changed', criterion: 'C1', text: 'Two.', reason: 'r' })).rejects.toThrow(/still an Intent[^]*names it: spec: 12/)
+  })
+
   it('tells the agent what to do when another computer has its Spec, or the cloud cannot be asked', async () => {
     const refused = (error: string, detail: string, details: string[] = []) => apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 409, { error, detail, details }))
     refused('built-elsewhere', 'Spec #12 is being built on Tower: here it can only be read.', ['Tower'])

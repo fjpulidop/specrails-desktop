@@ -17,7 +17,7 @@ import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runt
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
-import type { BuildEnv } from './build-service'
+import { coreWorkspace, type BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
@@ -39,6 +39,10 @@ export interface RailState {
   waiting?: string
   /** The person asked its agent to put its delivered pull request right, at this head (see spec-merge). */
   resolving?: { reason: 'conflict' | 'checks-failing' | 'behind'; head: string; at: string }
+  /** What its agent was told last: how many of its turns had ended by then, which run of the app said it, and until when the agent was seen at it. */
+  said?: { about: string; turns: number; run: string; at: string; seen?: string }
+  /** Its turns that the app cut when it closed or fell, which are not among the ended ones: how many, and how long they had worked. */
+  cut?: { turns: number; workedMs: number }
   log: RailLogLine[]
 }
 
@@ -114,7 +118,7 @@ export function onRailLaunched(listener: () => void): () => void { launches.add(
  */
 export function resetRailState(env: BuildEnv, id: number): void {
   const previous = readRailState(env, id)
-  if (previous) writeRailState(env, id, fresh(previous.log))
+  if (previous) writeRailState(env, id, { ...fresh(previous.log), ...(previous.cut ? { cut: previous.cut } : {}) })
   for (const launched of launches) launched()
 }
 /** Its launch was taken back: nothing is remembered of it. */
@@ -124,6 +128,17 @@ export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): 
   const state = readRailState(env, id)
   if (!state || (!failed && state.harnessFailures === 0)) return
   writeRailState(env, id, { ...state, harnessFailures: failed ? state.harnessFailures + 1 : 0 })
+}
+
+/** This run of the app: a turn that another one began and that is not among the ended ones was cut. */
+const THIS_RUN = randomUUID()
+/** What became of what its agent was told last. When its turn was cut it is told again, which takes a mark of its own: the same message is never given twice. */
+function withLastTurn(state: RailState, { turnLive, turnsEnded }: ConversationFacts, at: string): RailState {
+  const { said, cut, wokenFor, ...rest } = state
+  if (!said || said.turns !== turnsEnded) return state
+  if (said.run === THIS_RUN) return turnLive ? { ...state, said: { ...said, seen: at } } : state
+  const isDelivery = said.about === 'ci' || said.about === 'conflict'
+  return { ...rest, ...(wokenFor && !isDelivery ? { wokenFor } : {}), cut: { turns: (cut?.turns ?? 0) + 1, workedMs: (cut?.workedMs ?? 0) + Date.parse(said.seen ?? said.at) - Date.parse(said.at) } }
 }
 
 const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
@@ -172,9 +187,11 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     // A turn ended since the last pass: did the content move?
     if (!conversation.turnLive && conversation.turnsEnded > state.turnsSeen) {
       const workspace = readSpecWorkspace(env.projectHome, record.id)
-      const content = workspace ? await env.verification.identify({ id: `spec-${record.id}`, stateRoot: specRecordDir(env.projectHome, record.id), repositories: workspace.repositories.map(repository => ({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha })) }).catch(() => undefined) : undefined
+      // Named as a verification names it: it is compared with what one said of it.
+      const content = workspace ? await env.verification.identify(coreWorkspace(env, record.id, workspace)).catch(() => undefined) : undefined
       state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: content !== undefined && content === state.lastContent ? state.idleTurns + 1 : 0, ...(content !== undefined ? { lastContent: content } : {}) }
     }
+    state = withLastTurn(state, conversation, ports.now().toISOString())
     const standing = readStoredVerification(env.projectHome, record.id).standing
     let ci: RailFacts['ci']
     let head: string | undefined
@@ -191,7 +208,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
     const held: RailFacts['held'] = limit ? 'limit' : conversation.held
-    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
+    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
       idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
     const at = ports.now().toISOString()
     const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
@@ -206,7 +223,10 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     }
     if (action.kind === 'tell') {
       if (conversation.turnLive) ports.note(conversationId, action.text)
-      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}`)
+      else {
+        ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}${state.cut ? `:${state.cut.turns}` : ''}`)
+        state = { ...state, said: { about: action.about, turns: state.turnsSeen, run: THIS_RUN, at } }
+      }
       if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
       else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
       else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }

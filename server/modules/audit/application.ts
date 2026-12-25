@@ -209,10 +209,12 @@ export function createAgentAuditService(deps: {
   const now = deps.now ?? Date.now
   const settle = () => { try { deps.recorder?.flush() } catch { /* export reads what is durable */ } }
   return {
-    /** The paths a run wrote and the commands it ran since an instant, oldest first. */
-    doneSince(runId: string, since: string): string[] {
+    /** Everything a run did that may have written a file, oldest first: the paths it wrote itself (`wrote`), its commands and the tools of other programs. What was denied did nothing. */
+    mayHaveWritten(runId: string): Array<{ at: string; what: string; wrote: boolean }> {
       settle()
-      return deps.store.listByRun(runId, MAX_AGENT_AUDIT_EXPORT_ROWS).filter(({ kind, ts }) => (kind === 'write' || kind === 'exec') && ts >= since).map(({ target }) => target)
+      return deps.store.listByRun(runId, MAX_AGENT_AUDIT_EXPORT_ROWS)
+        .filter(({ kind, target, source }) => source !== 'policy-hook' && (kind === 'write' || kind === 'exec' || (kind === 'mcp' && !target.includes('specrails'))))
+        .map(({ ts, target, kind }) => ({ at: ts, what: target, wrote: kind === 'write' }))
     },
     exportRun(runId: string, format: AgentAuditFormat): AgentAuditExport {
       settle()

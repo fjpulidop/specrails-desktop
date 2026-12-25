@@ -40,7 +40,7 @@ export const refusedProofs = (refused: readonly ProofRefusal[]): Array<{ criteri
 
 /** How a delivery ended. `planLeft`: the steps of the agent's plan that it never said it was at. */
 export function deliveryAnswer(outcome: DeliverOutcome, planLeft: readonly string[] = []): DeliveryAnswer {
-  const { remarks } = outcome, left = remarks?.length ? { remarks } : {}
+  const { remarks, apart } = outcome, left = { ...(remarks?.length ? { remarks } : {}), ...(apart?.length ? { apart } : {}) }
   if (outcome.delivered) return { delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges, ...left, ...(planLeft.length ? { planLeft: [...planLeft] } : {}) }
   const { step, reason, refs, refusals, verification, findings, stillOpen, forPerson } = outcome
   return { delivered: false, step, reason, ...(refs ? { refs } : {}), ...(refusals?.length ? { refused: refusedProofs(refusals) } : {}), ...(verification ? { verification: verificationForAgent(verification) } : {}), ...(findings ? { findings } : {}), ...(stillOpen ? { stillOpen } : {}), ...left, ...(forPerson ? { forPerson: true } : {}) }

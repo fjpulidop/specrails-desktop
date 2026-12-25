@@ -954,7 +954,7 @@ export function followCardMove(record: SpecRecord, status: BoardStatus, now: str
   refuse('invalid-state', `This card follows its Spec, which is ${record.state}: it is not moved to another column by hand.`)
 }
 
-interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
+interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string; /** The round of review that read this same content under another name. */ read?: number }
 export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true }
 /** Why these criteria count as unproven here, whatever another computer saw. */
 export const notAcceptedText = (criteria: readonly string[]): string => `What proves ${criteria.join(', ')} is a command that was written on another computer and is not accepted on this one, so it does not run here. Register a proof of your own, or let the person accept that command when they launch the Spec here.`
@@ -974,7 +974,7 @@ export function deliveryGaps(record: SpecRecord, candidateHash: string | undefin
   const blocking = openFindings(record, true).map(finding => finding.id)
   const last = record.reviews[record.reviews.length - 1]
   if (blocking.length) gaps.push({ kind: 'findings', refs: blocking, text: `${blocking.join(', ')} ${blocking.length === 1 ? 'is a review finding that blocks' : 'are review findings that block'}.` })
-  else if (!last || !candidateHash || last.candidateHash !== candidateHash) gaps.push({ kind: 'review', text: last ? 'The content changed since the last review.' : 'It has not been reviewed yet.' })
+  else if (!last || !candidateHash || (last.candidateHash !== candidateHash && !(verification?.candidateHash === candidateHash && verification.read === last.round))) gaps.push({ kind: 'review', text: last ? 'The content changed since the last review.' : 'It has not been reviewed yet.' })
   return gaps
 }
 

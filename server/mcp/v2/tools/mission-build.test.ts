@@ -70,6 +70,8 @@ describe('the proofs of a call', () => {
   it('are a line read into its words, and a shell gets only what needs one', () => {
     expect(commandWords('node --test test/slug.test.js')).toEqual(['node', '--test', 'test/slug.test.js'])
     expect(commandWords(`node -e "console.log('a b')"  'two words' three\\ four ""`)).toEqual(['node', '-e', "console.log('a b')", 'two words', 'three four', ''])
+    // On Windows a backslash separates folders, and keeps a quote or a space as anywhere else.
+    expect(commandWords(String.raw`node --test test\unit\slug.test.js .\two\ words "C:\new folder\a.js" "a \"b\""`, 'win32')).toEqual(['node', '--test', String.raw`test\unit\slug.test.js`, String.raw`.\two words`, String.raw`C:\new folder\a.js`, 'a "b"'])
     const shell = proofCommand('npm run build && node dist/check.js | grep ok', {}, [app], refuse)!
     expect(shell.args.at(-1)).toBe('npm run build && node dist/check.js | grep ok')
     expect(['sh', 'cmd']).toContain(shell.command)

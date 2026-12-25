@@ -10,7 +10,7 @@ import path from 'path'
 import type { Request, Response } from 'express'
 import { SpecRecordError, type SpecMode } from './modules/specs/domain/spec-record'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { SpecNotFoundError, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
+import { SpecNotFoundError, buildOfConversation, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { amendmentInputs, decisionInputs, deliveryAnswer, proofInputs, refusedProofs } from './modules/harness/runtime/build-input'
@@ -31,7 +31,7 @@ import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } fr
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
-import { checkoutExclusions, checkoutsInUse, readStoredVerification } from './modules/harness/runtime/spec-workspace'
+import { checkoutsInUse, readStoredVerification, workExclusions } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
@@ -54,14 +54,14 @@ import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-wor
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
-import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
+import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
-import { checkoutLeftovers, checkoutLooks } from './spec-checkout-release'
+import { builderActs, checkoutLeftovers, checkoutLooks } from './spec-checkout-release'
 import { cleanEngine, type ChainEngine } from './modules/specs/domain/spec-chain'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
@@ -331,7 +331,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
   const deliverDeps = (req: Request, id: number): DeliverDeps => ({
     review: reviewDeps(req, id),
-    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, checkoutExclusions(checkout)),
+    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)),
     head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
     hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
@@ -343,6 +343,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
     // Their yes, passed on by the agent, is something they have written since they were asked.
     theyWrote: (words, askedAt) => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words) !== null },
+  const builderOf = (req: Request, id: number): Pick<DeliverDeps, 'agent'> => { const agent = builderActs(ctx(req).agentAudit, registry.desktopDb, loadSpec(envOf(req), id).record.conversationId); return agent ? { agent } : {} }
   })
   /** The mission whose agent asks for a delivery with the person present: the one that is told how it ended when its call is not there any more. */
   const askingMission = (req: Request, id: number): string | null => { const caller = callerOf(req); return caller.kind === 'agent' && (loadSpec(envOf(req), id).record.mode ?? 'live') === 'live' ? caller.mission : null }
@@ -357,9 +358,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
     const env = envOf(req), conversationId = String(req.params.conversationId)
-    const record = specOfConversation(env, conversationId)
+    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
+    ...builderOf(req, id),
+    const record = specOfConversation(env, conversationId), build = buildOfConversation(env, conversationId)
     if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
-    res.json({ id: record.id, state: record.state, summary: summaryOf(env, record), repositories: (checkoutsInUse(env.projectHome, record.id)?.repositories ?? []).map(({ id, name, path: folder }) => ({ id, name, path: folder })) })
+    const placeOf = ({ id }: { id: number }) => ({ id, repositories: (checkoutsInUse(env.projectHome, id)?.repositories ?? []).map(({ id: repository, name, path: folder }) => ({ id: repository, name, path: folder })) })
+    res.json({ ...placeOf(record), state: record.state, summary: summaryOf(env, record), ...(build && build.id !== record.id ? { build: placeOf(build) } : {}) })
   })
 
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
@@ -369,6 +373,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/commands', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
+  // `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
     try { res.json({ commands: commandsToAccept(envOf(req), { spec: id }) }) } catch (error) { fail(res, error, 'read the commands of') }
   })
   // POST /:projectId/tickets/:id/build/commands/accept { commands: [hash…] }: the person accepts the ones they were shown. It answers with what is left.
