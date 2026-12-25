@@ -47,7 +47,7 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 // The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
 import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
@@ -452,6 +452,23 @@ describe('Intent turns in missions', () => {
     expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
   })
 
+  it('tells a running turn what changed meanwhile at its next step, as nobody\'s message; one at rest is not woken for it', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    const notes = () => host.requests.filter((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'steer')
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(false)
+    host.holdTurn = true
+    void manager.sendMessage(conversation.id, 'start building')
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(true)
+    expect(notes().map((request) => request.params)).toEqual([{ sessionId: 'flow:f1', input: { inputId: expect.any(String), text: 'C3 is new.', delivery: 'steer' } }])
+    host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and C3', usage }])
+    await waitFor(() => doneCount() === 1)
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(false)
+    expect(notes()).toHaveLength(1)
+    expect(listAgentMessages(db, conversation.id).filter((message) => message.role === 'user').map((message) => message.content)).toEqual(['start building'])
+  })
+
   it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
@@ -559,7 +576,7 @@ describe('Intent turns in missions', () => {
     expect(text.indexOf('Back from Intent → Spec')).toBeLessThan(text.indexOf('ok, lets fix it'))
     expect(String(opens()[0]!.params.systemPrompt)).not.toContain('Back from Intent')
     await waitFor(() => briefingDelivered.mock.calls.length === 1)
-    expect(briefingDelivered).toHaveBeenCalledWith(conversation.id, 'f1')
+    expect(briefingDelivered).toHaveBeenCalledWith(conversation.id, 'f1', undefined)
     await manager.sendMessage(conversation.id, 'next')
     await waitFor(() => doneCount() === 2)
     const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!

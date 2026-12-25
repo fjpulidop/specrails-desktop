@@ -1005,6 +1005,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         markInteractiveRunDirectory(dir, true)
       }
     },
+    tellNow: (conversationId, text) => agentChatManager.tellNow(conversationId, text),
   })
   agentChatManager.setFlowTurnContext(flowTurnContext)
   // The supervisor of the rails: Specs being built with nobody present. It keeps their agents

@@ -11,10 +11,10 @@
 import fs from 'fs'
 import path from 'path'
 import type { SpecRecord } from '../../specs/domain/spec-record'
-import { buildOfConversation, specRules } from '../../specs/runtime/spec-records'
+import { buildOfConversation, specRules, watchSpec } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
-import { BUILD_INSTRUCTIONS, GOES_ON_TEXT, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
+import { BUILD_INSTRUCTIONS, GOES_ON_TEXT, criteriaNews, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
 import type { BuildEnv } from './build-service'
 import { foundSince } from './found-since'
 import { settledInPlan } from './plan-settled'
@@ -26,18 +26,21 @@ interface BuildTurnDeps {
   envFor: (projectId: string) => BuildEnv | null
   /** Runs before a build turn (the person's own setup in the checkout, for instance). Never throws into a turn. */
   prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
+  /** Tells the agent of a conversation something it reads at its next step. False when it is not at work, or could not be told. */
+  tellNow?: (conversationId: string, text: string) => Promise<boolean>
 }
 
 /**
  * What a build session was already told, which session it is and whose: the conversation that builds the Spec.
  * A state that names none (or no state at all) was left by a version that kept none: that session belongs to
  * the conversation the Spec has now, and goes on under the name it was opened with. `goesOn`: that conversation
- * defined the Spec and nobody has built it yet, so its agent can go on with what it already read.
+ * defined the Spec and nobody has built it yet, so its agent can go on with what it already read. `told`: the amendments
+ * it knows of. A state without them was left by a version that told nobody of one.
  */
-interface TurnState { generation: number; conversationId?: string; briefed?: boolean; modeTold?: string; goesOn?: boolean }
+interface TurnState { generation: number; conversationId?: string; briefed?: boolean; modeTold?: string; goesOn?: boolean; told?: string[] }
 const stateFile = (env: Pick<BuildEnv, 'projectHome'>, id: number): string => path.join(specRecordDir(env.projectHome, id), 'build-session.json')
 function readState(env: Pick<BuildEnv, 'projectHome'>, id: number): TurnState {
-  try { const value = JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as TurnState; return { generation: Number.isInteger(value.generation) ? value.generation : 0, ...(typeof value.conversationId === 'string' && value.conversationId ? { conversationId: value.conversationId } : {}), ...(value.briefed ? { briefed: true } : {}), ...(value.modeTold ? { modeTold: value.modeTold } : {}), ...(value.goesOn === true ? { goesOn: true } : {}) } } catch { return { generation: 0 } }
+  try { const value = JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as TurnState; return { generation: Number.isInteger(value.generation) ? value.generation : 0, ...(typeof value.conversationId === 'string' && value.conversationId ? { conversationId: value.conversationId } : {}), ...(value.briefed ? { briefed: true } : {}), ...(value.modeTold ? { modeTold: value.modeTold } : {}), ...(value.goesOn === true ? { goesOn: true } : {}), ...(Array.isArray(value.told) ? { told: value.told.map(String) } : {}) } } catch { return { generation: 0 } }
 }
 function writeState(env: Pick<BuildEnv, 'projectHome'>, id: number, state: TurnState): void {
   fs.mkdirSync(path.dirname(stateFile(env, id)), { recursive: true, mode: 0o700 })
@@ -98,6 +101,9 @@ export function undoBuildSession(env: Pick<BuildEnv, 'projectHome'>, id: number)
 const building = (record: SpecRecord | undefined): record is SpecRecord => !!record && (record.state === 'building' || record.state === 'delivered' || record.state === 'stopped')
 const standingOf = (record: SpecRecord): BuilderStanding => record.state === 'stopped' ? 'stopped' : record.mode ?? 'live'
 
+/** The amendments of a Spec that stand, or were refused. */
+const settledIn = (record: SpecRecord): string[] => record.amendments.filter(item => item.state !== 'pending').map(item => item.id)
+
 /** What only this computer can tell of a Spec it hands over: what became of what was found, and the files that go with it. */
 function briefingFacts(env: BuildEnv, record: SpecRecord, workspace: SpecWorkspace): BriefingFacts {
   const told = <T>(read: () => T): T | undefined => { try { return read() } catch (error) { console.warn(`[harness] part of what spec ${record.id} hands over could not be read: ${(error as Error).message}`); return undefined } }
@@ -114,6 +120,25 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     // Another computer builds it: this conversation only reads, as before the build, and its tools say who has it.
     return building(record) && !env.ownership?.elsewhere({ spec: record.id }) ? { env, projectId, record } : null
   }
+  /** What changes in the criteria while the Spec is built reaches its agent at its next step; one that is not at work reads it in its next turn. */
+  const followed = new Set<string>()
+  const follow = (conversationId: string, { env, record }: { env: BuildEnv; record: SpecRecord }): void => {
+    const key = `${env.projectHome}\n${record.id}\n${conversationId}`
+    if (!deps.tellNow || followed.has(key)) return
+    followed.add(key)
+    let known = settledIn(record)
+    const stop = watchSpec(env, record.id, changed => {
+      const before = known, news = criteriaNews(changed.record, before)
+      known = settledIn(changed.record)
+      const fresh = known.filter(id => !before.includes(id))
+      void (async () => {
+        if (found(conversationId)?.record.id !== record.id) { followed.delete(key); stop(); return }
+        if (!news) return
+        const isTold = await deps.tellNow!(conversationId, news), state = stateOf(env, record.id, conversationId)
+        writeState(env, record.id, { ...state, told: [...new Set([...state.told ?? before, ...(isTold ? fresh : [])])] })
+      })().catch(error => console.warn(`[harness] what changed in spec ${record.id} was not told to who builds it: ${(error as Error).message}`))
+    })
+  }
   const turnOf = (conversationId: string): IntentTurn | null => {
     const spec = found(conversationId)
     if (!spec) return null
@@ -121,24 +146,25 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     if (!workspace) return null
     const state = stateOf(spec.env, spec.record.id, conversationId)
     const mode = standingOf(spec.record)
-    // The Spec itself rides the first turn; how to behave with the person, alone or stopped, whenever that changes.
+    follow(conversationId, spec)
+    // The Spec itself rides the first turn; what changed in its criteria since, and how to behave with the person, alone or stopped, whenever that changes.
     const facts = state.briefed ? {} : briefingFacts(spec.env, spec.record, workspace)
-    const briefed = (more: BriefingFacts = {}): string => [state.briefed ? '' : specBriefing(spec.record, specRules(spec.env, spec.record).rules, { ...facts, ...more }), state.modeTold === mode ? '' : modeInstructions(mode)].filter(Boolean).join('\n\n')
+    const briefed = (more: BriefingFacts = {}): string => [!state.briefed ? specBriefing(spec.record, specRules(spec.env, spec.record).rules, { ...facts, ...more }) : state.told ? criteriaNews(spec.record, state.told) : '', state.modeTold === mode ? '' : modeInstructions(mode)].filter(Boolean).join('\n\n')
     const briefing = briefed()
     const first = workspace.repositories[0]!
     const turn: IntentTurn = { flowId: buildFlowId(spec.record), cwd: first.path, branch: first.branch, coreSessionId: sessionName(spec.projectId, spec.record.id, state), systemPrompt: BUILD_INSTRUCTIONS, policy: FLOW_SESSION_BOUNDARY,
-      ...(briefing ? { briefing } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: `${GOES_ON_TEXT}\n\n${briefed({ goesOn: true })}` } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
+      ...(briefing ? { briefing, told: settledIn(spec.record) } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: `${GOES_ON_TEXT}\n\n${briefed({ goesOn: true })}` } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
     if (deps.prepareTurn) { try { deps.prepareTurn({ conversationId, projectId: spec.projectId, turn }) } catch (error) { console.warn(`[harness] could not prepare the build turn of ${conversationId}: ${(error as Error).message}`) } }
     return turn
   }
   return {
     forConversation: turnOf,
-    async briefingDelivered(conversationId, flowId) {
+    async briefingDelivered(conversationId, flowId, told) {
       const spec = found(conversationId)
       // The turn may have built another Spec of this conversation than the one it builds now.
       if (!spec || (flowId && flowId !== buildFlowId(spec.record))) return
       const { goesOn: _goesOn, ...state } = stateOf(spec.env, spec.record.id, conversationId)
-      writeState(spec.env, spec.record.id, { ...state, briefed: true, modeTold: standingOf(spec.record) })
+      writeState(spec.env, spec.record.id, { ...state, briefed: true, modeTold: standingOf(spec.record), told: [...new Set([...state.told ?? [], ...told ?? settledIn(spec.record)])] })
     },
     /** The session cannot serve this turn any more (closed, or another provider): the next one is a new session, told the Spec again. */
     async renewSession(conversationId) {

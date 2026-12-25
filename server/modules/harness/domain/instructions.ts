@@ -8,7 +8,7 @@
  * instructions: `DEFINE_INSTRUCTIONS` in missions/runtime/agent-operator-prompt.ts.
  */
 import { carefulOf, isSmall } from '../../specs/domain/intent-card'
-import { activeCriteria, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { activeCriteria, type SpecAmendment, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 
 /** What a proof is worth: one text for whoever leaves it and for whoever reviews it. */
 export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it.'
@@ -151,4 +151,15 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     list(FILES_WITH_IT, facts.files ?? []),
     'Rules:\n' + rulesText(rules),
   ].filter(Boolean).join('\n\n')
+}
+
+/** The builder made this amendment itself, or passed on what the person wrote to it: it has nothing to be told of it. */
+const isItsOwn = (record: Pick<SpecRecord, 'mode'>, { by, at, decidedAt, said }: SpecAmendment): boolean => by === 'agent' ? decidedAt === at : record.mode === 'live' && !!said?.messageId
+const amendmentText = ({ id, state, change, criterionId, after, shown }: SpecAmendment): string =>
+  state === 'rejected' ? `${id} was not accepted: ${change === 'added' ? 'that criterion is not in the Spec' : `${criterionId} stays as it was`}.`
+    : change === 'retired' ? `${criterionId} is not asked for any more.` : `${criterionId} ${change === 'added' ? 'is new' : 'says now'}: ${after}${shown ? ` Shown by: ${shown}` : ''}`
+/** What the builder is told of the amendments settled since it was told the Spec (`known`: the ones it knows of). Empty when there is nothing to tell. */
+export function criteriaNews(record: SpecRecord, known: readonly string[]): string {
+  const news = record.amendments.filter(item => item.state !== 'pending' && !known.includes(item.id) && !isItsOwn(record, item))
+  return news.length ? `The criteria of the Spec you are building (${record.id}) changed since you were told them:\n${news.map(item => `- ${amendmentText(item)}`).join('\n')}\nThe delivery is held to them as they are now. Go on with what you are doing, with this in it.` : ''
 }

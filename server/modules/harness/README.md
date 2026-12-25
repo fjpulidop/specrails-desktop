@@ -109,6 +109,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   conversation that builds the Spec, and goes on as `flow:spec-<n>[:<generation>]` until
   another one builds it or the session is renewed. `goesOn` says that the conversation defined the
   Spec and nobody has built it yet: live, its session goes on from what it already read (below).
+  What changes in the criteria while it is built (the person amends one, answers one the agent asked for, or
+  adds one in the mission that defined it) reaches the agent at its next step (`criteriaNews`), and never waits
+  for the delivery or the review to be found. One that is not at work, or could not be told, reads it in its next
+  turn. `told` keeps the amendments it knows of; what it changed itself is not told to it.
 - [runtime/found-since.ts](runtime/found-since.ts): which of the places seen while defining are
   not as they were seen, measured in the checkout. [runtime/plan-settled.ts](runtime/plan-settled.ts):
   what the other steps of its plan settled. [runtime/spec-files.ts](runtime/spec-files.ts): the sketch and
