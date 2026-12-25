@@ -137,7 +137,8 @@ first word the id of the row that it becomes, so it is one element from then on:
   mission is read again. A piece with its row is closed, and an ended turn is over: what comes late changes nothing. An answer to a
   read is right up to when it was asked for, and never takes away what was heard since.
 - **The rhythm** ([`reveal.ts`](lib/reveal.ts), pure; its cases are in [`written-text-cases.json`](lib/__tests__/written-text-cases.json), which Companion follows
-  too): what arrives comes out word by word over 200 ms, a long text that comes at once in 600 at most, counted in time and not in frames.
+  too): what arrives comes out word by word over 200 ms, and an answer that comes whole at a thousand characters a second, in one second at
+  most. It is counted in time and not in frames.
   The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
   another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
 - **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held

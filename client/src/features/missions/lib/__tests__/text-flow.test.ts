@@ -30,8 +30,8 @@ describe('how what the agent says and does comes out', () => {
       last = seen.length
     })
     expect(flow.seen('a')).toBe(text)
-    expect(end).toBeLessThanOrEqual(616)
-    expect(Math.max(...steps)).toBeLessThanOrEqual(75)
+    expect(end).toBeLessThanOrEqual(1_016)
+    expect(Math.max(...steps)).toBeLessThanOrEqual(45)
     expect(flow.isMoving()).toBe(false)
   })
 
@@ -94,7 +94,7 @@ describe('how what the agent says and does comes out', () => {
     }
     while (now < 1_000) flow.advance(now += FRAME)
     expect([...flow.waiting()].filter((id) => id !== 't7')).toEqual([])
-    expect(play(flow, now) - now).toBeLessThanOrEqual(616)
+    expect(play(flow, now) - now).toBeLessThanOrEqual(1_016)
   })
 
   it('does not draw a text before there is something to read in it', () => {
