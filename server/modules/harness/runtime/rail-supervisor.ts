@@ -141,9 +141,11 @@ export function readRailState(env: Pick<BuildEnv, 'projectHome'>, id: number): R
 /** Nothing of a Spec another computer has is written: what is remembered of its rail is that one's. */
 export function writeRailState(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, id: number, state: RailState): void {
   if (env.ownership?.elsewhere({ spec: id })) return
-  const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`
+  const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`, text = JSON.stringify(state, null, 2) + '\n'
+  // One that waits is looked at four times a minute, for hours: what says the same is not written again.
+  try { if (fs.readFileSync(file, 'utf8') === text) return } catch { /* Nothing is remembered of it yet. */ }
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
+  try { fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
   finally { fs.rmSync(temp, { force: true }) }
 }
 /** The lines of a wait that ends when something outside answers. A place, and the checks of a pull request, are not one. */
@@ -301,15 +303,15 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     if (asks && !asking.has(asks.of)) { asking.set(asks.of, rail); since.set(`${asks.why}:${asks.of}`, asks.since) }
     if (deliver && ports.delivering(rail.projectId, rail.record.id)) delivering.add(deliver.of)
     if (!facts?.wait) continue
+    refused.add(facts.wait.engine)
     if (facts.turnLive) trying.add(facts.wait.engine)
     if (facts.own && facts.own.last >= facts.wait.since) { tried.add(facts.wait.engine); triedAt.set(rail, Date.parse(facts.own.last)) }
-    refused.add(facts.wait.engine)
   }
-  // Who has a place, then who gave it up while it waited, then who never began: within each, in the order they were saved.
-  // Who already tried in this wait goes behind them all, and first who did it longest ago: the Specs that an engine refuses must not be the only ones that ask.
   // An engine that takes work again, whoever it answered: what is finished and waits for its reviewer goes out too.
   for (const engine of refusing) if (!refused.has(engine)) again.deliveries.add(engine)
   refusing = refused
+  // Who has a place, then who gave it up while it waited, then who never began: within each, in the order they were saved.
+  // Who already tried in this wait goes behind them all, and first who did it longest ago: the Specs that an engine refuses must not be the only ones that ask.
   const turn = (rail: Rail): number => isPlaced(rail) ? 0 : triedAt.has(rail) ? 3 : states.get(rail)!.started ? 1 : 2
   for (const rail of rails.sort((a, b) => turn(a) - turn(b) || (triedAt.get(a) ?? 0) - (triedAt.get(b) ?? 0) || (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
@@ -424,8 +426,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         if (change.record.state === 'stopped') {
           ports.changed(projectId, change)
           state = { ...state, waiting: undefined, log: log('stopped', `${rule}: ${reason}`) }
-          // A clean stop: one last short turn to leave written where the work is. Said once per stop, if there is somebody to say it to.
-          if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+          // A clean stop: one last short turn to leave written where the work is, if it went on since it was launched and there is somebody to say it to. Said once per stop.
+          if (state.started && !unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
         }
       } else if (action.kind === 'finish') {
         if (action.interrupt) {

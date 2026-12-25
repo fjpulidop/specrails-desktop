@@ -4,7 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, closeSpec, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
-import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
@@ -320,7 +320,12 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p)
     conversations['conv-1'] = base({ held: 'quota', turnsEnded: 1 })
     content = 'c2'
-    await superviseRails(p); await superviseRails(p)
+    await superviseRails(p)
+    // Nor is its state written again and again: it may wait for days.
+    const file = path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), long = new Date(0)
+    fs.utimesSync(file, long, long)
+    await superviseRails(p)
+    expect(fs.statSync(file).mtimeMs).toBe(0)
     conversations['conv-1'] = base({ turnsEnded: 1 })
     await superviseRails(p)
     expect([codes(id), said('continue')]).toEqual([['started', 'waiting-quota'], 1])
@@ -462,11 +467,6 @@ describe('the supervisor, running over the rails', () => {
   })
 })
 
-describe('what somebody else leaves written of a rail during a look, which takes seconds', () => {
-  it('its delivery, that could not go out: that stays, with what the look saw, and its agent is not told to go on', async () => {
-    const id = rail('conv-1'), p = ports(), missing = { of: 'git', why: 'network' as const, said: 'Could not resolve host: github.com' }
-    await superviseRails(p)
-    conversations['conv-1'] = base({ turnsEnded: 1 }); talks = []
 describe('what waits for the same, once somebody gets past it', () => {
   const at = (minutes: number): string => new Date(Date.parse('2026-12-18T12:00:00.000Z') + minutes * 60_000).toISOString()
   /** What a conversation says while the session of its engine is expired, and nothing is worth a try for a while. */
@@ -546,6 +546,11 @@ describe('the first turn that is answered', () => {
   })
 })
 
+describe('what somebody else leaves written of a rail during a look, which takes seconds', () => {
+  it('its delivery, that could not go out: that stays, with what the look saw, and its agent is not told to go on', async () => {
+    const id = rail('conv-1'), p = ports(), missing = { of: 'git', why: 'network' as const, said: 'Could not resolve host: github.com' }
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 }); talks = []
     env.verification.identify = vi.fn(async () => { noteHarnessOutcome(env, id, true); noteDelivery(env, id, missing, clock); return 'c2' })
     await superviseRails(p)
     expect(talks).toEqual([])
