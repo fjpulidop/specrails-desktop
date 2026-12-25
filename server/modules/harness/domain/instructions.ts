@@ -100,7 +100,7 @@ function rulesText(rules: SpecRules): string {
 export const answeredByProject = (record: Pick<SpecRecord, 'marks'>): string[] => record.marks.flatMap(({ text, settled }) => settled?.where ? [`${text} ${settled.text} (${settled.where})`] : [])
 
 /** What heads the files that go with a Spec and are not in its checkout. */
-export const FILES_WITH_IT = 'Files that go with it, on this computer: the drawing of the result and what the person attached'
+export const FILES_WITH_IT = 'Files that go with it, on this computer: the drawing of the result and what the person attached (where the drawing shows something else, the criterion wins)'
 
 type FoundPlace = SpecFound['places'][number]
 /** What only the host can tell of a Spec it hands over. */
@@ -139,7 +139,7 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     list('Already settled', [...record.openQuestions.filter(item => item.answer).map(item => `${item.question} ${item.answer}`), ...answeredByProject(record)]),
     list('Left for you to decide (record each)', [...record.openQuestions.filter(item => item.delegated).map(item => item.question), ...record.marks.filter(mark => mark.settled?.by === 'builder').map(mark => mark.text)]),
     list('Settled in the other steps of its plan', facts.plan ?? []),
-    record.completes ? `To complete before you start (amend, with your reason): ${record.completes}` : '',
+    record.completes ? `To complete before you start (amend with change: "added" and your reason; it only adds): ${record.completes}` : '',
     ...(facts.goesOn ? [
       'You defined this Spec here, and what you read then holds: do not read it again, except what you are going to change. Your working copy is another folder now, and its files are the ones to change.',
       list('Not as you saw it', places.filter(place => facts.place?.(place)).map(place => placeText(place, facts))),
