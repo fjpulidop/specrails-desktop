@@ -5,7 +5,7 @@
  * computers and their keys, and nothing else is taken from it: the key a computer has the first time it is
  * seen is the one that counts, and the key of a profile is good only if a compared computer sealed it.
  */
-import { base64url, createLockedKeyPair, enteringLetters, keyId, lettersBetween, openProfileKeys, phoneCipher, type OwnKeys, type Peer, type ProfileCipher } from '../../../server/modules/cloud-profiles/domain/encryption'
+import { base64url, createLockedKeyPair, enteringLetters, keyId, lettersBetween, openProfileKeys, phoneCipher, type DeviceKind, type OwnKeys, type Peer, type ProfileCipher, type ProfileKeys } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { CloudRefusal } from '../../../server/modules/cloud-profiles/ports'
 import type { Cloud, Credentials, Listed, ListedProfile } from './cloud'
 import type { Identity, Keep } from './keep'
@@ -108,6 +108,15 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
     await change(identity => ({ ...identity, gone: [...new Set([...identity.gone, ...left])] }))
     open.clear()
   }
+  /**
+   * That computer gave this phone what it gives another computer, so the letters that the person compared there could not be the ones of here. They
+   * are asked for them again, once: with its Specrails updated, that computer asks for them too and gives this phone the keys of a phone.
+   */
+  async function wasMistaken(computer: string): Promise<void> {
+    if (own?.mistaken?.includes(computer)) return
+    const others = (list: string[]): string[] => list.filter(id => id !== computer)
+    await change(identity => identity.mistaken?.includes(computer) ? identity : { ...identity, compared: others(identity.compared), approvers: others(identity.approvers), mistaken: [...identity.mistaken ?? [], computer] })
+  }
 
   return {
     load,
@@ -205,18 +214,26 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
       const { id, sealedKey, sealedBy, keyVersion } = profile, held = open.get(id)
       if (held && held.keyId === profile.keyId && held.cipher.version === keyVersion) return held
       open.delete(id)
-      if (!own || !sealedKey || !sealedBy || !profile.keyId) return null
+      if (!own || !sealedKey || !sealedBy) return null
       // One that was let in after the last time the list was asked for.
       if (!own.seen[sealedBy] && now() - computersAt > 1000) await meetComputers()
       if (!own || !isCompared(sealedBy) || keyVersion < (own.versions[id] ?? 0)) return null
+      const { publicKey, privateKey, device: recipientId, seen } = own, given = (kind: DeviceKind): Promise<ProfileKeys> => openProfileKeys(bytes(sealedKey), { publicKey, privateKey, recipientId, kind }, { publicKey: bytes(seen[sealedBy]!) }, id, keyVersion)
       try {
-        const keys = await openProfileKeys(bytes(sealedKey), { publicKey: own.publicKey, privateKey: own.privateKey, recipientId: own.device, kind: 'phone' }, { publicKey: bytes(own.seen[sealedBy]!) }, id, keyVersion)
-        if (await keyId(id, keys) !== profile.keyId) return null
+        const keys = await given('phone')
+        if (!profile.keyId || await keyId(id, keys) !== profile.keyId) return null
         const opened = { cipher: await phoneCipher(id, keys), keyId: profile.keyId }
-        if (own.versions[id] !== keyVersion) await change(identity => ({ ...identity, versions: { ...identity.versions, [id]: Math.max(keyVersion, identity.versions[id] ?? 0) } }))
+        if (own.versions[id] !== keyVersion || own.mistaken?.includes(sealedBy)) await change(({ mistaken, ...identity }) => {
+          const left = mistaken?.filter(computer => computer !== sealedBy)
+          return { ...identity, ...(left?.length ? { mistaken: left } : {}), versions: { ...identity.versions, [id]: Math.max(keyVersion, identity.versions[id] ?? 0) } }
+        })
         open.set(id, opened)
         return opened
-      } catch { return null }
+      } catch {
+        // Nothing is kept of what is a computer's: that it opens says who sealed it.
+        if (await given('computer').then(() => true, () => false)) await wasMistaken(sealedBy)
+        return null
+      }
     },
 
     /** The person says that they read these letters on that computer. */
@@ -236,7 +253,8 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
     },
     async computers(): Promise<KnownComputer[]> {
       return Promise.all(known().map(async computer => {
-        const between = computer.compared ? undefined : await letters('between', computer.id)
+        // That one may still have to compare them.
+        const between = computer.compared && !own?.mistaken?.includes(computer.id) ? undefined : await letters('between', computer.id)
         return between ? { ...computer, letters: between } : computer
       }))
     },

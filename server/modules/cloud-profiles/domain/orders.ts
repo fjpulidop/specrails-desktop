@@ -9,7 +9,7 @@
  * is the same one for whoever has none.
  */
 import { z } from 'zod'
-import { canonical, definitionOf } from '../../specs/domain/spec-history'
+import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 
 export const ORDER_KINDS = ['check', 'spec.start', 'spec.stop', 'spec.answer', 'spec.deliver', 'spec.discard', 'chain.launch', 'chain.hold', 'mission.send', 'mission.card', 'mission.stop'] as const
 export type OrderKind = typeof ORDER_KINDS[number]
@@ -159,11 +159,17 @@ type Fields = Record<string, unknown>
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 const inside = (value: unknown, field: string): Fields => isObject(value) && isObject(value[field]) ? value[field] : {}
 const text = (what: string, ...of: unknown[]): string => canonical([`specrails ${what}`, ...of])
-const asksFor = (document: unknown): unknown[] => { const record = isObject(document) && isObject(document.record) ? document.record : undefined; return [definitionOf(inside(document, 'card'), record), record?.rules ?? {}] }
+/** As a page of the phone writes it that was open since before a Spec said how each criterion is shown, what was decided and how it will be seen. It wrote the questions as they are. */
+const toldBefore = ({ decisions: _decisions, seeing: _seeing, completes: _completes, careful: _careful, criteria, openQuestions, ...same }: SpecDefinition, record?: Fields): Fields =>
+  ({ ...same, ...(criteria ? { criteria: criteria.map(({ id, text, kind }) => ({ id, text, kind })) } : {}), ...(openQuestions ? { openQuestions: record?.openQuestions } : {}) })
+const asksFor = (document: unknown, before: boolean): unknown[] => {
+  const record = isObject(document) && isObject(document.record) ? document.record : undefined, told = definitionOf(inside(document, 'card'), record)
+  return [before ? toldBefore(told, record) : told, record?.rules ?? {}]
+}
 const standing = (document: unknown): unknown[] => { const { state, stop } = inside(document, 'record'); return [state ?? null, inside({ stop }, 'stop').at ?? null] }
 
-/** What would be built, as it stands and under which rules. `rules`: the ones of the project, for what the Spec does not say. */
-export const seenToStart = (spec: unknown, rules: unknown): string => text('start', ...asksFor(spec), ...standing(spec), rules ?? {})
+/** What would be built, as it stands and under which rules. `rules`: the ones of the project, for what the Spec does not say. `before`: as an earlier page of the phone writes it. */
+export const seenToStart = (spec: unknown, rules: unknown, before = false): string => text('start', ...asksFor(spec, before), ...standing(spec), rules ?? {})
 /** That it is being built, and not again after having been stopped. */
 export const seenToStop = (spec: unknown): string => text('stop', ...standing(spec))
 export const seenToDiscard = (spec: unknown): string => text('discard', isObject(spec) ? spec.uid ?? null : null, ...standing(spec))
@@ -177,7 +183,7 @@ export function isToStart(document: unknown, isTaken: boolean): boolean {
 /** `content`: what was verified. `findings`: the ones that block. */
 export const seenToDeliver = (content: string, findings: readonly string[]): string => text('deliver', content, [...findings].sort())
 /** Each Spec of it with its own rules: launching it launches them. */
-export const seenToLaunch = (chain: unknown, specs: readonly unknown[], rules: unknown): string => text('launch', ...chainStands(chain), specs.map(asksFor), rules ?? {})
+export const seenToLaunch = (chain: unknown, specs: readonly unknown[], rules: unknown, before = false): string => text('launch', ...chainStands(chain), specs.map(spec => asksFor(spec, before)), rules ?? {})
 export const seenToHold = (chain: unknown): string => text('hold', ...chainStands(chain))
 const chainStands = (chain: unknown): unknown[] => { const { id, createdAt, state, specs } = isObject(chain) ? chain : {}; return [id, createdAt, state, specs] }
 /** A card of a mission: what it asks, and what it lets be answered. */
