@@ -38,11 +38,11 @@ export function useAgentChatResync(opts: {
     // The first connection of all is not one that comes back.
     if (previous === 'connected' && connectionStatus !== 'connected') liveStore.setCut(true)
     if (connectionStatus === 'connected' && previous !== 'connected') {
-      liveStore.setCut(false)
       void refreshConversations()
       void refreshMcp()
       void refreshProviders()
-      void resyncActiveConversation()
+      // What it shows is of before the cut until it has read what it missed.
+      void resyncActiveConversation().then(() => { if (previousConnectionRef.current === 'connected') liveStore.setCut(false) })
       void reconcileActiveTurns()
     }
   }, [liveStore, connectionStatus, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns])

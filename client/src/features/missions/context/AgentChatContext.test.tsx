@@ -544,7 +544,11 @@ describe('AgentChatContext reconnect reconciliation', () => {
     }
     connect('connecting')
     expect(line()).toHaveTextContent('Connection lost. Trying again…')
+    let answer!: (read: Awaited<ReturnType<typeof agentApi.getAgentConversation>>) => void
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
     await act(async () => { connect('connected') })
+    expect(line()).toHaveTextContent('Connection lost. Trying again…')
+    await act(async () => { answer({ conversation: api.conv1, messages: [] }) })
     expect(line()).toHaveTextContent('Thinking')
   })
 
