@@ -504,7 +504,17 @@
   "deliver": {
     "delivering": "Consegna in corso… {{elapsed}}",
     "done": "Consegnata.",
-    "notDelivered": "Non è stata consegnata"
+    "notDelivered": "Non è stata consegnata",
+    "why": {
+      "asked-since_one": "{{refs}} è stato aggiunto o modificato durante la verifica: resta da costruire e da dimostrare.",
+      "asked-since_other": "{{refs}} sono stati aggiunti o modificati durante la verifica: restano da costruire e da dimostrare.",
+      "not-shown_one": "Ciò che è stato eseguito non dimostra che {{refs}} sia soddisfatto.",
+      "not-shown_other": "Ciò che è stato eseguito non dimostra che {{refs}} siano soddisfatti.",
+      "checks-fail": "Qualcosa fallisce per colpa di questa modifica. L’ultima verifica dice che cosa.",
+      "cannot-run": "Non è stato possibile eseguire i controlli: manca qualcosa su questo computer. L’ultima verifica dice che cosa.",
+      "not-finished": "I controlli non sono arrivati alla fine.",
+      "changed-meanwhile": "Il lavoro è cambiato durante la verifica. Consegnala di nuovo quando nessuno ci sta più scrivendo."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",

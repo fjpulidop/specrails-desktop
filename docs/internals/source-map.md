@@ -1018,7 +1018,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [card-drafts.ts](../../client/src/features/specs/lib/card-drafts.ts) · [test](../../client/src/features/specs/lib/__tests__/card-drafts.test.ts)
 - [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
 - [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)
-- [refusal-words.ts](../../client/src/features/specs/lib/refusal-words.ts)
+- [refusal-words.ts](../../client/src/features/specs/lib/refusal-words.ts) · [test](../../client/src/features/specs/lib/__tests__/refusal-words.test.ts)
 - [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
 - [spec-history.ts](../../client/src/features/specs/lib/spec-history.ts)

@@ -1761,6 +1761,7 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
+        "../domain/delivery-answer",
         "../domain/verification",
         "./build-service",
         "./harness-failure",

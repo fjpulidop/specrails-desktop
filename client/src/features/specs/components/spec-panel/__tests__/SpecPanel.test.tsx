@@ -317,6 +317,12 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'Something fails because of this change. The last verification says what.' })))
+  })
+
   it('hands a rail back to the person, and a live build to a rail', async () => {
     const { calls } = await panel(building({ mode: 'alone' }, { standing: 'working', usage: { workedMs: 1000, spentUsd: null, turns: 1, turnLive: true, held: 'no' } }), undefined, 'conv-1')
     expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Working alone')

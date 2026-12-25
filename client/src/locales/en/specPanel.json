@@ -504,7 +504,17 @@
   "deliver": {
     "delivering": "Delivering… {{elapsed}}",
     "done": "Delivered.",
-    "notDelivered": "It was not delivered"
+    "notDelivered": "It was not delivered",
+    "why": {
+      "asked-since_one": "{{refs}} was added or changed while it was being checked: it still has to be built and shown.",
+      "asked-since_other": "{{refs}} were added or changed while it was being checked: they still have to be built and shown.",
+      "not-shown_one": "What ran does not show that {{refs}} is met.",
+      "not-shown_other": "What ran does not show that {{refs}} are met.",
+      "checks-fail": "Something fails because of this change. The last verification says what.",
+      "cannot-run": "The checks could not run: something is missing on this computer. The last verification says what.",
+      "not-finished": "The checks did not finish.",
+      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",

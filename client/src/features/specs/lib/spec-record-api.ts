@@ -83,10 +83,12 @@ export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecS
 export interface TakenBack { keptIn?: string[] }
 /** Only a yes that waits: one that has gone on already stays as it is. */
 export interface OnlyWaiting { waiting: true }
+/** Why the gate did not let it through: `why`, for the app to say it, and `reason`, as its agent reads it. */
+export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }> }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
-  | { delivered: false; step: string; reason: string; refs?: string[]; forPerson?: boolean }
+  | ({ delivered: false; step: string; forPerson?: boolean } & NotDelivered)
 type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
 
 const ticket = (id: number): string => `/tickets/${id}`

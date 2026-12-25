@@ -504,7 +504,17 @@
   "deliver": {
     "delivering": "交付中… {{elapsed}}",
     "done": "已交付。",
-    "notDelivered": "未交付"
+    "notDelivered": "未交付",
+    "why": {
+      "asked-since_one": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "asked-since_other": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "not-shown_one": "运行的内容未能证明 {{refs}} 已满足。",
+      "not-shown_other": "运行的内容未能证明 {{refs}} 已满足。",
+      "checks-fail": "这次改动导致有内容未通过。上次验证中写明了是哪些。",
+      "cannot-run": "检查无法运行：这台电脑上缺少某些东西。上次验证中写明了缺什么。",
+      "not-finished": "检查没有完成。",
+      "changed-meanwhile": "工作内容在检查期间发生了变化。等没有人再写入时，请再次交付。"
+    }
   },
   "delivery": {
     "pullRequest": "拉取请求",

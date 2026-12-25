@@ -504,7 +504,17 @@
   "deliver": {
     "delivering": "A entregar… {{elapsed}}",
     "done": "Entregue.",
-    "notDelivered": "Não foi entregue"
+    "notDelivered": "Não foi entregue",
+    "why": {
+      "asked-since_one": "{{refs}} foi acrescentado ou alterado durante a verificação: ainda é preciso construí-lo e prová-lo.",
+      "asked-since_other": "{{refs}} foram acrescentados ou alterados durante a verificação: ainda é preciso construí-los e prová-los.",
+      "not-shown_one": "O que foi executado não prova que {{refs}} se cumpre.",
+      "not-shown_other": "O que foi executado não prova que {{refs}} se cumprem.",
+      "checks-fail": "Algo falha por causa desta alteração. A última verificação diz o quê.",
+      "cannot-run": "Não foi possível executar as verificações: falta alguma coisa neste computador. A última verificação diz o quê.",
+      "not-finished": "As verificações não terminaram.",
+      "changed-meanwhile": "O trabalho mudou enquanto era verificado. Entregue-a de novo quando ninguém estiver a escrever nele."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",

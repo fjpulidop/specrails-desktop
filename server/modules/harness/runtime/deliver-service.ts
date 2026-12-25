@@ -19,6 +19,7 @@ import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nex
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import type { NotDelivered } from '../domain/delivery-answer'
 import { standingOf, type VerificationResult } from '../domain/verification'
 import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
@@ -68,7 +69,7 @@ export interface SharedDelivery {
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome = { /** Written in the checkouts by nobody who builds it, and left out of the work (see left-apart). */ apart?: string[] } & (
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
-  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
+  | { delivered: false; step: DeliverStep; reason: string; why?: NotDelivered; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
 
 const CHANGED_MEANWHILE = 'The work changed while it was being checked, so what would go out is not what was checked: nothing may write in the checkout meanwhile.'
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
@@ -131,22 +132,22 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   leaveOut(asked?.trees && { at: asked.at, trees: asked.trees })
 
   const proofs = keepGiven(env, id, record, options.proofs ?? []), pending = pendingAmendments(record).map(item => item.id)
-  if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { refs: pending })
+  if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { why: 'amendments', refs: pending })
 
   const { candidate, own, refused: unfit } = withProofs(record, proofs)
   if (unfit.length || unprovenCriteria(candidate).length) {
     // Only what is missing is asked for: the proofs that came run now, and the ones that pass stay.
     const proven = proofs.length ? await prove(env, id, proofs, options) : undefined
     const refusals = proven?.refused ?? [], refs = [...new Set([...unprovenCriteria(proven?.change?.record ?? record), ...refusals.map(item => item.criterionId)])]
-    return refused('proofs', `${names(refs, 'has', 'have')} no proof yet. Say how each is shown to be met.`, { refs, ...(refusals.length ? { refusals } : {}) })
+    return refused('proofs', `${names(refs, 'has', 'have')} no proof yet. Say how each is shown to be met.`, { why: 'no-proof', refs, ...(refusals.length ? { refusals } : {}) })
   }
   const elsewhere = proofsNotAccepted(env, candidate).filter(criterion => !own.includes(criterion))
-  if (elsewhere.length) return refused('proofs', notAcceptedText(elsewhere), { refs: elsewhere })
+  if (elsewhere.length) return refused('proofs', notAcceptedText(elsewhere), { why: 'not-accepted', refs: elsewhere })
 
   /** What the Spec asks for now and did not when this began: nothing shows it, and nobody reviewed it. */
   const askedSince = (): DeliverOutcome | undefined => {
     const before = new Map(activeCriteria(candidate).map(criterion => [criterion.id, criterion.text])), refs = activeCriteria(loadSpec(env, id).record).filter(criterion => before.get(criterion.id) !== criterion.text).map(criterion => criterion.id)
-    return refs.length ? refused('proofs', `${names(refs, 'was', 'were')} added or changed while this was being checked: build what ${refs.length === 1 ? 'it asks' : 'they ask'} for now, and show it.`, { refs }) : undefined
+    return refs.length ? refused('proofs', `${names(refs, 'was', 'were')} added or changed while this was being checked: build what ${refs.length === 1 ? 'it asks' : 'they ask'} for now, and show it.`, { why: 'asked-since', refs }) : undefined
   }
 
   // The review reads the content while the machine runs everything on it, unless something says that it would not count.
@@ -167,13 +168,13 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     record = loadSpec(env, id).record
     if (!verification.deliverable) {
       const refs = unprovenCriteria(record)
-      return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { verification, ...(refs.length ? { refs } : {}) })
+      return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { why: verification.status === 'failed' ? 'checks-fail' : verification.status === 'environment' ? 'cannot-run' : 'not-finished', verification, ...(refs.length ? { refs } : {}) })
     }
     const more = askedSince()
     if (more) return more
     // A run that lets the work through may still show nothing of a criterion.
     const active = activeCriteria(record).map(criterion => criterion.id), refusals = run.refused.filter(item => active.includes(item.criterionId)), unshown = [...new Set([...unprovenCriteria(record), ...refusals.map(item => item.criterionId)])]
-    if (unshown.length) return refused('proofs', `${names(unshown, 'is', 'are')} not shown to be met by what ran.`, { refs: unshown, refusals })
+    if (unshown.length) return refused('proofs', `${names(unshown, 'is', 'are')} not shown to be met by what ran.`, { why: 'not-shown', refs: unshown, refusals })
     const seen = seeContent(workspace)
     if (await content() === verification.candidateHash) checked = seen
 
@@ -183,7 +184,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     /** Something blocks. What the review left beside it goes too: whoever puts the first right has the second at hand. */
     const blocked = (reason: string, forPerson = false): DeliverOutcome => {
       const { record: now } = loadSpec(env, id), findings = blocking(), read = now.reviews.at(-1)
-      return refused('review', reason, { findings, ...(read && findings.some(finding => finding.openedIn < read.round) ? { stillOpen: read.summary } : {}), remarks: remarksOf(now), ...(forPerson ? { forPerson: true as const } : {}) })
+      return refused('review', reason, { why: forPerson ? 'no-reviews-left' : 'findings', findings, ...(read && findings.some(finding => finding.openedIn < read.round) ? { stillOpen: read.summary } : {}), remarks: remarksOf(now), ...(forPerson ? { forPerson: true as const } : {}) })
     }
     const USED_UP = 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.'
     /** The person lets out what blocks now. */
@@ -204,7 +205,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     } else {
       options.onProgress?.('An independent reviewer is reading the work against the Spec.')
       const read = await beside?.settle(verification, () => leaveOut(checked))
-      if (!read && !await asChecked()) return refused('verification', CHANGED_MEANWHILE)
+      if (!read && !await asChecked()) return refused('verification', CHANGED_MEANWHILE, { why: 'changed-meanwhile' })
       const reviewed = read ?? await reviewSpec(env, id, deps.review, options.signal ? { signal: options.signal } : {})
       if (!reviewed.round.approved) {
         const left = nextReview(reviewed.change.record)
@@ -223,7 +224,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   // From here on the work leaves this computer: only while the Spec is still its own.
   if (isTheirs) await env.ownership?.confirm({ spec: id })
   const candidateHash = await asChecked()
-  if (!candidateHash) return refused('verification', CHANGED_MEANWHILE)
+  if (!candidateHash) return refused('verification', CHANGED_MEANWHILE, { why: 'changed-meanwhile' })
   // One same content takes another name when something is left apart from it.
   const read = isReviewed ? record.reviews.at(-1) : undefined, round = read && read.candidateHash !== candidateHash ? { read: read.round } : undefined
   if (round || candidateHash !== verification.candidateHash) storeVerification(env.projectHome, id, { standing: { ...standingOf(verification), candidateHash, ...round } })

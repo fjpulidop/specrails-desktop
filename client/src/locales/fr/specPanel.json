@@ -504,7 +504,17 @@
   "deliver": {
     "delivering": "Livraison… {{elapsed}}",
     "done": "Livrée.",
-    "notDelivered": "Elle n’a pas été livrée"
+    "notDelivered": "Elle n’a pas été livrée",
+    "why": {
+      "asked-since_one": "{{refs}} a été ajouté ou modifié pendant les vérifications : il reste à le construire et à le prouver.",
+      "asked-since_other": "{{refs}} ont été ajoutés ou modifiés pendant les vérifications : il reste à les construire et à les prouver.",
+      "not-shown_one": "Ce qui a été exécuté ne prouve pas que {{refs}} est rempli.",
+      "not-shown_other": "Ce qui a été exécuté ne prouve pas que {{refs}} sont remplis.",
+      "checks-fail": "Quelque chose échoue à cause de ce changement. La dernière vérification dit quoi.",
+      "cannot-run": "Les vérifications n’ont pas pu être lancées : il manque quelque chose sur cet ordinateur. La dernière vérification dit quoi.",
+      "not-finished": "Les vérifications ne sont pas allées au bout.",
+      "changed-meanwhile": "Le travail a changé pendant les vérifications. Livrez-la à nouveau quand plus personne n’y écrit."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",
