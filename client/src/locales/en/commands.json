@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Toggle left sidebar",
       "toggleTerminal": "Toggle terminal panel",
       "toggleAgent": "Toggle agent chat",
-      "navigateProjectPage": "Navigate to project page (Board/Analytics/Settings)",
+      "navigateProjectPage": "Go to a project page: Board, Analytics, Code, Integrations, Settings",
       "switchProject": "Switch to project by position",
       "paletteJumpBackIn": "Open a “Jump back in” row while the ⌘K palette is open",
       "goDashboard": "Go to the Board",
