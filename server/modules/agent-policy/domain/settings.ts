@@ -7,12 +7,16 @@
  * so an older install under another event is cleaned up) and appends the
  * current one; strip only removes ours. Every other key — the mission
  * connectors' `deniedMcpServers`, a project's own hooks, permissions — is kept
- * byte-for-byte in value. Pure.
+ * byte-for-byte in value. The limit of the agent's shell (`limitShell`) is ours
+ * too, and goes with the hook. Pure.
  */
 
 export const POLICY_HOOK_SCRIPT_NAME = 'specrails-policy-hook'
 /** Seconds Claude waits for the hook before treating it as a non-blocking error (the tool then runs). */
 const POLICY_HOOK_TIMEOUT_SECONDS = 10
+/** How long a command of the agent's shell holds its turn when the agent does not say: past it, Claude goes on with it in the background. */
+export const SHELL_LIMIT_NAME = 'BASH_DEFAULT_TIMEOUT_MS'
+const SHELL_LIMIT_MS = '60000'
 
 export type ClaudeSettings = Record<string, unknown>
 
@@ -32,9 +36,20 @@ function policyHookGroup(command: string): HookGroup {
   return { matcher: '*', hooks: [{ type: 'command', command, timeout: POLICY_HOOK_TIMEOUT_SECONDS }] }
 }
 
-/** Remove our hook entries; returns a new object (input untouched). */
+/** A test that hangs must not hold a turn for the two minutes Claude gives it. A limit that is already set wins. */
+export function limitShell(settings: ClaudeSettings): ClaudeSettings {
+  const env = isRecord(settings.env) ? settings.env : {}
+  return SHELL_LIMIT_NAME in env ? settings : { ...settings, env: { ...env, [SHELL_LIMIT_NAME]: SHELL_LIMIT_MS } }
+}
+function withoutShellLimit(settings: ClaudeSettings): ClaudeSettings {
+  if (!isRecord(settings.env) || settings.env[SHELL_LIMIT_NAME] !== SHELL_LIMIT_MS) return { ...settings }
+  const { env: _env, ...next } = settings, { [SHELL_LIMIT_NAME]: _limit, ...env } = settings.env
+  return Object.keys(env).length ? { ...next, env } : next
+}
+
+/** Remove our entries; returns a new object (input untouched). */
 export function stripPolicyHook(settings: ClaudeSettings): ClaudeSettings {
-  const next: ClaudeSettings = { ...settings }
+  const next = withoutShellLimit(settings)
   if (!isRecord(settings.hooks)) return next
   const hooks: Record<string, unknown> = {}
   for (const [event, groups] of Object.entries(settings.hooks)) {

@@ -1529,7 +1529,7 @@ export class AgentChatManager {
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
+      // Only the facts of its build and the slot classes (the rules live in the persona).
       ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       : ''
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
@@ -1563,15 +1563,15 @@ export class AgentChatManager {
     // The turn's own input needs no agent acknowledgement: the server marks it
     // read once the provider produces output for it (see `turnInputRead`), so
     // the prefix carries no receipt instruction (one model request less per turn).
-    // Back to Intent: the review the Intent agent must address rides this user turn once.
-    const flowBriefing = flowTurn?.briefing ?? ''
+    // The Spec it builds, once; told another way to the agent that defined it and goes on in that same session.
+    const flowBriefing = (goesOn: boolean): string => (goesOn ? flowTurn?.goesOn : flowTurn?.briefing) ?? ''
     // The plan still open from earlier turns: the agent resumes it as the person sees it. And what happened meanwhile out of its sight.
     const openPlan = [missionPlanNote(conversationId), turnNews(conversationId)].filter(Boolean).join('\n\n')
     // Intent: the mission's cost, the session's context and live sub-agents (rounded; the only volatile line).
     const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
     let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
-    const promptFor = (snapshot: string): string => [contextPrefix, snapshot, flowBriefing, openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
+    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)
@@ -1583,10 +1583,11 @@ export class AgentChatManager {
     const basePrompt = (flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt) + (slotTurn ? `\n\n${slotTurn.persona}` : '')
     const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = basePrompt
-    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null): string => {
+    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null, goesOn = false): string => {
       // An Intent session receives the conversation history once (its own Core
-      // session journals the rest); a mission turn includes it when fresh.
-      const withHistory = flowTurn ? !this._briefedFlowSessions.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : !useResume
+      // session journals the rest); a mission turn includes it when fresh. One that
+      // goes on in the mission's own provider session has it all.
+      const withHistory = flowTurn ? !goesOn && !this._briefedFlowSessions.has(missionSessionKey(conversationId, flowTurn.coreSessionId)) : !useResume
       // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
       // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
       // A renewal in place (Core `freshSeed`) counts as fresh until its catch-up is consumed; once Core
@@ -1595,7 +1596,7 @@ export class AgentChatManager {
       const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
       const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
       snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
-      const prompt = promptFor(decided.text)
+      const prompt = promptFor(decided.text, goesOn)
       // The header heads the turn proper (after "## Current turn"), once.
       const before = (withHistory && historyBlock) || catchUpBlock
       const freshPrompt = [lateBlock, before || (lateBlock && '## Current turn'), prompt].filter(Boolean).join('\n\n')
@@ -1735,7 +1736,7 @@ export class AgentChatManager {
 
         const buildOpts = {
           // A new mission session generation is seeded with the conversation history.
-          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null),
+          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null, coreContext?.goesOn),
           systemPrompt: coreContext && fileBasedMission
             ? (preferences ? operatorPrompt : '')
             : (coreContext && flowTurn) || adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
@@ -2222,7 +2223,8 @@ export class AgentChatManager {
         flowTurn &&
         !r.spawnFailed && !r.fullText && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
-        isClosedFlowSessionError(r.error, r.errorCode)
+        // Nor in one that was to go on in the mission's own provider session, and that provider does not have it any more.
+        (isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && isStaleResumeError(r.error || r.stderrTail)))
       ) {
         const renewed = await this._renewFlowTurn(conversation, flowTurn, 'flow_session_closed')
         if (renewed) {

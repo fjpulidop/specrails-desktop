@@ -1475,6 +1475,7 @@
   },
   "harness": {
     "publicEntries": [
+      "domain/delivery-answer.ts",
       "domain/instructions.ts",
       "domain/intent-answer.ts",
       "domain/intent-reader.ts",
@@ -1482,6 +1483,7 @@
       "runtime/agree-service.ts",
       "runtime/auto-check-service.ts",
       "runtime/bring-back-service.ts",
+      "runtime/build-input.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
       "runtime/chain-build.ts",
@@ -1509,14 +1511,18 @@
       "runtime/rail-view.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
+      "runtime/spec-files.ts",
       "runtime/spec-merge.ts",
       "runtime/spec-workspace.ts",
       "runtime/start-build.ts",
       "runtime/stop-build.ts",
-      "runtime/undo-service.ts"
+      "runtime/undo-service.ts",
+      "runtime/unheard-delivery.ts"
     ],
     "dependencies": {
+      "domain/delivery-answer.ts": [],
       "domain/instructions.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
       ],
       "domain/intent-answer.ts": [
@@ -1536,10 +1542,12 @@
       ],
       "domain/reviewer.ts": [
         "../../specs/domain/spec-record",
+        "./instructions",
         "./verification"
       ],
       "domain/supervisor.ts": [
-        "../../specs/domain/spec-record"
+        "../../specs/domain/spec-record",
+        "./instructions"
       ],
       "domain/verification.ts": [],
       "runtime/agent-run.ts": [
@@ -1588,6 +1596,13 @@
         "./build-turns",
         "crypto"
       ],
+      "runtime/build-input.ts": [
+        "../../specs/domain/spec-record",
+        "../domain/delivery-answer",
+        "../domain/verification",
+        "./build-service",
+        "./deliver-service"
+      ],
       "runtime/build-service.ts": [
         "../../accepted-commands/domain/command-hash",
         "../../accepted-commands/runtime/project-commands",
@@ -1611,6 +1626,8 @@
         "../../specs/runtime/spec-records",
         "../domain/instructions",
         "./build-service",
+        "./found-since",
+        "./plan-settled",
         "./spec-workspace",
         "fs",
         "path"
@@ -1711,6 +1728,12 @@
         "./build-service",
         "./rail-view",
         "./spec-workspace"
+      ],
+      "runtime/found-since.ts": [
+        "../../specs/domain/spec-record",
+        "../domain/instructions",
+        "./spec-workspace",
+        "child_process"
       ],
       "runtime/harness-failure.ts": [],
       "runtime/harness-hosts.ts": [
@@ -1819,6 +1842,12 @@
         "./chain-service",
         "./intent-service"
       ],
+      "runtime/plan-settled.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "./build-service"
+      ],
       "runtime/pure-model.ts": [
         "../../../providers",
         "../../../providers/runtime",
@@ -1871,10 +1900,12 @@
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
         "../domain/reviewer",
+        "../domain/verification",
         "./agent-run",
         "./build-service",
         "./change-measure",
         "./harness-failure",
+        "./plan-settled",
         "./spec-workspace",
         "child_process",
         "crypto",
@@ -1882,6 +1913,13 @@
         "path"
       ],
       "runtime/running-jobs.ts": [],
+      "runtime/spec-files.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "fs",
+        "path"
+      ],
       "runtime/spec-merge.ts": [
         "../../delivery/runtime/pr-merge/pr-merge",
         "../../specs/domain/spec-history",
@@ -1909,6 +1947,7 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./build-turns",
+        "./running-jobs",
         "./spec-workspace"
       ],
       "runtime/stop-build.ts": [
@@ -1936,7 +1975,8 @@
         "./spec-workspace",
         "./start-build",
         "path"
-      ]
+      ],
+      "runtime/unheard-delivery.ts": []
     }
   },
   "inbox": {

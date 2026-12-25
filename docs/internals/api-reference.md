@@ -384,12 +384,12 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
 | GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery |
-| POST | `/tickets/:id/build/decisions` | The agent records a decision |
+| POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion |
-| POST | `/tickets/:id/build/proofs` | Prove a criterion (the proof runs first) |
+| POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
-| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request |
+| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what is not registered yet. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
@@ -403,8 +403,10 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 
-Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time and
-answer "still running" when the work goes on; calling again joins it.
+Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time (45 s,
+or `waitMs`; less for a mission of a Codex whose own settings end a call sooner)
+and answer "still running" when the work goes on; calling again joins it. A
+delivery of a mission that ends with nobody waiting is told to its agent.
 
 ### Spending and limits
 

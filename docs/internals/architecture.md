@@ -141,20 +141,23 @@ Each module has a README with its rules.
   `projects/<slug>/worktrees/`. The mission then works in that checkout with
   full access and asks Specrails for what it needs through
   `specrails_mission` (`decide`, `amend`, `prove`, `verify`, `deliver`,
-  `stop`).
+  `stop`). Its first turn carries the Spec whole, and one `deliver` with the
+  proofs and the decisions ends it: [what a build costs its
+  agent](../../server/modules/harness/README.md#what-a-build-costs-its-agent).
 - **Verification.** Desktop runs `specrails-core runtime verify --stdin` as a
   separate process (`harness/runtime/core-verification.ts`). Core classifies
   every command: passed, new, preexisting, flaky, environment, not run.
 - **Review.** An independent reviewer runs in its own read-only Core session
-  (`harness/runtime/review-service.ts`), with the diff handed over as a file.
+  (`harness/runtime/review-service.ts`), with the diff handed over. In a delivery
+  it reads while that same content is verified, and counts only if it passes.
 - **Delivery.** In order: every criterion proved, verification passes, the
   review approves, then commit, push and a draft pull request whose text comes
   from the Spec (`harness/runtime/deliver-service.ts`). A repository with no
   remote keeps the commits on its local branch. Live, delivery waits for the
   person's yes.
 - **Rails.** A Spec built alone is a rail. The supervisor
-  (`harness/domain/supervisor.ts`, run every 15 s by
-  `harness/runtime/rail-ports.ts`) is code, not a model: it gives the agent
+  (`harness/domain/supervisor.ts`, run every 15 s, and as soon as a rail is
+  launched, by `harness/runtime/rail-ports.ts`) is code, not a model: it gives the agent
   its turns, warns and stops on the Spec's rules (time and spend, no progress,
   Specrails failures), holds rails while a spending limit is reached, and
   after delivery wakes the agent when the pull request's checks fail. Rails

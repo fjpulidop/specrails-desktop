@@ -75,6 +75,8 @@ export interface CoreSessionTurnContext {
   legacyProviderSessionRef?: string | null
   /** A new session generation (provider switch / closed session): the turn must seed it with the conversation history. */
   freshSession?: boolean
+  /** A build turn that goes on in the provider session in which the mission defined the Spec (`legacyProviderSessionRef`). */
+  goesOn?: boolean
   metadata?: Record<string, unknown>
   /** Codex mission cwd identity. Null means the shared operator cwd. */
   operatorProjectId?: string | null

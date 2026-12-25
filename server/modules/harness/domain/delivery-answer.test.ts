@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { deliveryEnded, deliverySummary } from './delivery-answer'
+
+describe('what the agent is told of a delivery', () => {
+  it('says where it went, and never that a pull request was opened when none was', () => {
+    expect(deliverySummary({ delivered: true, pullRequests: [{ prUrl: 'https://example.test/pr/1', branch: 'spec/1' }] })).toContain('Delivered: https://example.test/pr/1.')
+    const local = deliverySummary({ delivered: true, pullRequests: [{ branch: 'spec/1', local: true }] })
+    expect(local).toContain('Delivered.'); expect(local).toContain('committed on spec/1')
+    expect(deliverySummary({ delivered: true, pullRequests: [{ branch: 'spec/1' }] })).toContain('spec/1 was pushed, but no pull request was opened')
+  })
+
+  it('brings what the review left, what went out open and the steps nobody said were done', () => {
+    const said = deliverySummary({ delivered: true, withOpenFindings: true, remarks: [{ id: 'R2', text: 'The name could be shorter' }], planLeft: ['Write the guide'] })
+    for (const line of ['findings that still block', 'say each to the person in one line', '"Write the guide"']) expect(said).toContain(line)
+    expect(deliverySummary({ delivered: true })).not.toContain('steps of your plan')
+  })
+
+  it('says at which step it stopped and what comes next in each case', () => {
+    const next = (step: string, forPerson = false): string => deliverySummary({ delivered: false, step, reason: 'Why it stopped.', ...(forPerson ? { forPerson } : {}) })
+    expect(next('proofs')).toMatch(/^Not delivered\. Stopped at proofs: Why it stopped\. Call deliver again with those proofs, and only those\.$/)
+    expect(next('verification')).toContain('Put it right and call deliver again.')
+    expect(next('review')).toMatch(/Put it right and call deliver again\.$/)
+    expect(deliverySummary({ delivered: false, step: 'review', reason: 'One blocks.', findings: [{ id: 'R1', text: 'x' }], remarks: [{ id: 'R2', text: 'A typo' }] })).toContain('put right with it what takes a minute')
+    expect(next('confirmation', true)).toContain('ask whether to deliver')
+    expect(next('confirmation', true)).toContain('words: what they wrote, copied')
+    expect(next('review', true)).toContain('A yes written here does not deliver it')
+    expect(next('amendments', true)).toContain('the person\'s to decide')
+    expect(next('amendments')).toContain('go on with what does not depend on it')
+  })
+
+  it('told in a turn of its own, carries what the proofs and the review said, a line each', () => {
+    const lines = deliveryEnded({ delivered: false, step: 'review', reason: 'One finding blocks.', refused: [{ criterionId: 'C1', detail: 'C1 did not pass.' }], findings: [{ id: 'R1', text: 'It fails with no clients', file: 'src/export.ts', line: 12 }], remarks: [{ id: 'R2', text: 'A shorter name' }] }).split('\n')
+    expect(lines[0]).toMatch(/^The delivery you asked for has ended\. Not delivered\. Stopped at review/)
+    expect(lines.slice(1)).toEqual(['- C1 did not pass.', '- R1: It fails with no clients [src/export.ts:12]', '- R2: A shorter name'])
+    expect(deliveryEnded({ delivered: true, remarks: [{ id: 'R2', text: 'A shorter name', file: 'a.ts' }] })).toContain('- R2: A shorter name [a.ts]')
+  })
+})

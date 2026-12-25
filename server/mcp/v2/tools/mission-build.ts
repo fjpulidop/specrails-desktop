@@ -1,0 +1,170 @@
+/**
+ * What the agent that builds a Spec sends through `specrails_mission` and reads back: the forms
+ * of decide, prove, verify and deliver, read generously, and the words of their answers. One
+ * call can carry several proofs and several decisions. Pure: the calls are made in mission-spec.ts.
+ */
+import type { DecisionInput, ProofInput } from '../../../modules/harness/runtime/build-service'
+import { deliverySummary, type DeliveryAnswer } from '../../../modules/harness/domain/delivery-answer'
+import { toolResponse } from '../../tools/envelope'
+
+type Row = Record<string, unknown>
+/** The form of a call could not be read: says so, with how to send it. */
+export type Refuse = (problem: string) => never
+export interface Checkout { id: string; name: string; path?: string }
+
+/** How each of these actions is sent: shown whenever a call cannot be read. */
+export const HOW_TO_BUILD = {
+  decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional; several at once: input: { decisions: [{ text, reason }] })",
+  prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: 'the name of the other' } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
+  deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what is not registered yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
+} as const
+
+/** How long one of these calls waits for its work: a tool call of an agent's own session takes this long and more. */
+export const WORK_WAIT = { waitMs: 240_000, timeoutMs: 270_000 }
+
+const isRow = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
+const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
+const first = (input: Row, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
+
+// ── A command, however it was written ───────────────────────────────────────────────────────
+
+/** A command line as its words: quotes group, a backslash keeps the next character. */
+export function commandWords(line: string): string[] {
+  const words: string[] = []
+  let word = '', quote: string | null = null, open = false
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index]!
+    if (quote) {
+      if (char === quote) quote = null
+      else if (char === '\\' && quote === '"' && index + 1 < line.length && '"\\$`'.includes(line[index + 1]!)) word += line[++index]
+      else word += char
+    } else if (char === '"' || char === "'") { quote = char; open = true }
+    else if (char === '\\' && index + 1 < line.length) { word += line[++index]; open = true }
+    else if (/\s/.test(char)) { if (open || word) { words.push(word); word = ''; open = false } }
+    else { word += char; open = true }
+  }
+  if (open || word) words.push(word)
+  return words
+}
+/** What only a shell gives a line: pipes, sequences, redirections, substitutions, variables. */
+const NEEDS_SHELL = /[|&;<>`]|\$[({A-Za-z_]/
+const inShell = (line: string): string[] => NEEDS_SHELL.test(line) ? (process.platform === 'win32' ? ['cmd', '/d', '/s', '/c', line] : ['sh', '-c', line]) : commandWords(line)
+
+/** The command of a proof, however the agent wrote it, as the executable and its arguments in one repository of the Spec. `input`: what it came in, which may name the repository. */
+export function proofCommand(given: unknown, input: Row, repositories: readonly Checkout[], refuse: Refuse): NonNullable<ProofInput['command']> | undefined {
+  if (given === undefined || given === null || given === '') return undefined
+  const object = isRow(given) ? given : {}
+  let words: string[]
+  if (typeof given === 'string') words = inShell(given)
+  else if (Array.isArray(given)) words = given.map(item => String(item))
+  else {
+    const head = str(object.command) || str(object.cmd) || str(object.executable)
+    const args = Array.isArray(object.args) ? object.args.map(item => String(item)) : typeof object.args === 'string' ? commandWords(object.args) : []
+    // An executable written with its arguments in one piece.
+    words = args.length || !/\s/.test(head) ? [head, ...args] : inShell(head)
+  }
+  words = words.filter((word, index) => index > 0 || word)
+  if (!words.length || !words[0]) refuse('The command of the proof is empty.')
+  const named = str(object.repositoryId) || str(object.repository) || str(object.repo) || first(input, ['repository', 'repositoryId', 'repo'])
+  const known = repositories.map(item => item.name).join(', ')
+  let repository: Checkout | undefined = repositories[0]
+  if (named) {
+    repository = repositories.find(item => item.id === named) ?? repositories.find(item => item.name.toLowerCase() === named.toLowerCase()) ?? (repositories.length === 1 ? repositories[0] : undefined)
+    if (!repository && repositories.length) refuse(`This Spec has no repository "${named}". Its repositories: ${known}. Name one of them in repository, beside the command.`)
+  } else if (repositories.length > 1) refuse(`This Spec works in several repositories (${known}): say in repository, beside the command, which one it runs in.`)
+  if (!repository) return refuse('This Spec has no checkout to run a proof in.')
+  const cwd = str(object.cwd) || str(input.cwd)
+  return { repositoryId: repository.id, command: words[0]!, args: words.slice(1), ...(cwd ? { cwd } : {}) }
+}
+
+// ── Proofs and decisions, one or several ────────────────────────────────────────────────────
+
+/** The criteria an entry shows, each with the name of the test that shows it when it says one. */
+function shownBy(entry: Row): Array<{ criterionId: string; test: string }> {
+  const { shows } = entry, alone = first(entry, ['criterion', 'criterionId', 'id'])
+  const several = shows ?? entry.criteria
+  if (isRow(several)) return Object.entries(several).map(([criterionId, test]) => ({ criterionId, test: Array.isArray(test) ? test.map(str).filter(Boolean).join('; ') : str(test) }))
+  const list = Array.isArray(several) ? several : typeof several === 'string' ? several.split(',') : []
+  const named = list.flatMap(item => isRow(item) ? [{ criterionId: first(item, ['criterion', 'criterionId', 'id']), test: first(item, ['test', 'name', 'by']) }] : [{ criterionId: str(item), test: '' }]).filter(item => item.criterionId)
+  return named.length ? named : alone ? [{ criterionId: alone, test: '' }] : []
+}
+
+function proofOf(entry: Row, around: Row, repositories: readonly Checkout[], refuse: Refuse): ProofInput[] {
+  const shown = shownBy(entry)
+  if (!shown.length) refuse('A proof says which criterion it proves.')
+  const given = entry.command ?? entry.test ?? entry.run, artifact = first(entry, ['artifact', 'file', 'path']), note = str(entry.note)
+  const stated = str(entry.kind).toLowerCase()
+  const kind = stated === 'test' || stated === 'evidence' || stated === 'note' ? stated : given ? 'test' : artifact ? 'evidence' : note ? 'note' : ''
+  if (!kind) refuse('A proof is a test (a command that must pass), an evidence (a file that shows it) or a note for the person.')
+  const command = proofCommand(given, { ...around, ...entry }, repositories, refuse)
+  if (kind === 'test' && !command) refuse('A test proof needs the command that runs it.')
+  // Beside a command, `test` is the name of the one that shows it.
+  const named = entry.command !== undefined ? str(entry.test) : ''
+  return shown.map(({ criterionId, test }) => { const says = test || named || note; return { criterionId, kind: kind as ProofInput['kind'], ...(command ? { command } : {}), ...(artifact ? { artifact } : {}), ...(says ? { note: says } : {}) } })
+}
+
+/** The proofs of a call: `proofs`, an entry for each command or file, or one alone in the input itself. */
+export function proofsOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): ProofInput[] {
+  const { proofs, ...around } = input
+  const entries = Array.isArray(proofs) ? proofs : isRow(proofs) ? Object.entries(proofs).map(([criterion, proof]) => isRow(proof) ? { criterion, ...proof } : { criterion, command: proof }) : proofs === undefined ? [input] : refuse('proofs is a list, with an entry for each command, file or note.')
+  const read = entries.flatMap(entry => isRow(entry) ? proofOf(entry, around, repositories, refuse) : refuse('Each entry of proofs says which criteria it shows and how.'))
+  const twice = read.find((proof, index) => read.findIndex(other => other.criterionId === proof.criterionId) !== index)
+  if (twice) refuse(`${twice.criterionId} comes twice: a criterion has one proof, and one command can run several tests.`)
+  return read
+}
+
+/** The decisions of a call: `decisions`, or one alone in the input itself. */
+export function decisionsOf(input: Row, refuse: Refuse): DecisionInput[] {
+  const { decisions } = input
+  const entries = Array.isArray(decisions) ? decisions : isRow(decisions) ? [decisions] : decisions === undefined ? [input] : refuse('decisions is a list, each with its text and its reason.')
+  return entries.map(entry => {
+    const given: Row = isRow(entry) ? entry : { text: entry }
+    const text = first(given, ['text', 'decision', 'what']), reason = first(given, ['reason', 'why'])
+    if (!text || !reason) refuse(!text ? 'A decision needs its text.' : 'A decision needs its reason.')
+    const criteria = Array.isArray(given.criteria) ? given.criteria.map(item => String(item)) : str(given.criteria) ? [str(given.criteria)] : undefined
+    return { text, reason, ...(criteria ? { criteria } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}) }
+  })
+}
+
+/** What a delivery is asked with: what is still to be registered, and the person's yes when they gave it. */
+export function deliveryOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): { proofs?: ProofInput[]; decisions?: DecisionInput[]; personSaidYes?: true; words?: string } {
+  const proofs = input.proofs === undefined ? [] : proofsOf(input, repositories, refuse), decisions = input.decisions === undefined ? [] : decisionsOf(input, refuse), words = str(input.words)
+  return { ...(proofs.length ? { proofs } : {}), ...(decisions.length ? { decisions } : {}), ...(input.confirmed === true ? { personSaidYes: true as const, ...(words ? { words } : {}) } : {}) }
+}
+
+// ── What each one answers ───────────────────────────────────────────────────────────────────
+
+const joined = (items: readonly string[]): string => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join('')
+
+export const decided = ({ decisions }: { decisions: Array<{ id: string }> }): unknown =>
+  toolResponse({ decisions: decisions.map(item => item.id) }, { summary: `Recorded as ${joined(decisions.map(item => item.id))}.` })
+
+export interface ProvenAnswer { proven: string[]; refused: Array<{ criterionId: string; detail: string; details?: string[] }> }
+/** What was not registered, with what its run said. */
+export const refusalText = ({ refused }: Pick<ProvenAnswer, 'refused'>): string => refused.map(item => [item.detail, ...(item.details ?? [])].join(' ')).join('\n')
+export function proven({ proven: ids, refused }: ProvenAnswer): unknown {
+  return toolResponse({ proven: ids, ...(refused.length ? { refused } : {}) },
+    { summary: `${joined(ids)} ${ids.length === 1 ? 'has its proof' : 'have their proof'}.${refused.length ? ` Not registered: ${refused.map(item => item.detail).join(' ')}` : ''}` })
+}
+
+export interface VerifiedAnswer { status: string; deliverable: boolean; reused?: boolean; scoped?: boolean; counts: Record<string, number>; reason?: string }
+export function verified(verification: VerifiedAnswer): unknown {
+  const { status, counts } = verification
+  const tail = status === 'passed' ? (verification.scoped ? 'What you asked for passes; a partial run never certifies the whole.' : verification.reused ? 'Nothing changed since it last passed.' : 'It passes on this content.')
+    : status === 'failed' ? `${counts.new} ${counts.new === 1 ? 'failure is' : 'failures are'} new: yours to fix.`
+    : status === 'environment' ? 'Something is missing on this machine and Specrails could not install it: yours to put right, within your rules.'
+    : verification.reason ?? 'It did not complete.'
+  const others = [counts.preexisting ? `${counts.preexisting} already failed before your change` : '', counts.flaky ? `${counts.flaky} passed on a re-run` : ''].filter(Boolean)
+  return toolResponse(verification, { summary: `Verification ${status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}` })
+}
+
+export function deliveryAnswered(answer: DeliveryAnswer): unknown {
+  const { delivered, ...rest } = answer
+  // What is not there, or is the same as nothing, is not sent.
+  const data = Object.fromEntries(Object.entries(rest).filter(([key, value]) => key !== 'summary' && key !== 'forPerson' && value !== undefined && value !== false && !(Array.isArray(value) && !value.length)))
+  return toolResponse({ delivered, ...data }, { summary: deliverySummary(answer) })
+}
+
+/** The work outlasts the call: it goes on, and the same call made again waits for it. */
+export const stillRunning = (what: string, body: Row): unknown => toolResponse({ running: true, elapsedSeconds: Math.round(Number(body.elapsedMs ?? 0) / 1000), ...(body.lastLine ? { lastLine: body.lastLine } : {}) },
+  { summary: `${what} is still running. Call the same action again to get its result; do not change files meanwhile, or the result will not describe them.` })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  assignStepIds, effectiveStatus, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planNote, planStatus, resolveMarker,
+  assignStepIds, effectiveStatus, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planAt, planNote, planOfAction, planStatus, resolveMarker,
   stepSimilarity, type HelperLink, type PlanStep,
 } from './mission-plan-model'
 
@@ -29,6 +29,30 @@ describe('plan model v2: normalization', () => {
     expect(planStatus('nope')).toBeNull()
     expect(planStatus('in progress')).toBe('in_progress')
     expect(planStatus('review')).toBe('review')
+  })
+})
+
+describe('plan model v2: where the agent is', () => {
+  const at = (plan: ReturnType<typeof planAt>) => plan?.steps.map((step) => step.status) ?? null
+  const open = { title: 'Cart', steps: steps(['s1', 'Minecart', 'in_progress'], ['s2', 'Postures', 'blocked'], ['s3', 'Sounds', 'pending'], ['s4', 'Score', 'pending']) }
+
+  it('moves an open plan with one number: the ones before are done, a blocked one waits until the agent is at it', () => {
+    expect(at(planAt(open, 3))).toEqual(['completed', 'blocked', 'in_progress', 'pending'])
+    expect(at(planAt(open, 2))).toEqual(['completed', 'in_progress', 'pending', 'pending'])
+    expect(at(planAt(open, 5))).toEqual(['completed', 'blocked', 'completed', 'completed'])
+    // Back to one that was thought done: it is in progress again, and what was done after it stays.
+    expect(at(planAt({ ...open, steps: planAt(open, 4)!.steps }, 1))).toEqual(['in_progress', 'blocked', 'completed', 'pending'])
+    for (const nowhere of [0, 6, 1.5, Number.NaN]) expect(planAt(open, nowhere)).toBeNull()
+  })
+
+  it('reads a call of the plan action: the steps as lines, with where it is, or only that', () => {
+    expect(at(planOfAction({ steps: ['A', 'B'] }, null))).toEqual(['in_progress', 'pending'])
+    expect(at(planOfAction({ steps: ['A', 'B'], now: 2 }, null))).toEqual(['completed', 'in_progress'])
+    expect(at(planOfAction({ now: 4 }, open))).toEqual(['completed', 'blocked', 'completed', 'in_progress'])
+    // A list that says how its steps stand is taken as it is.
+    expect(at(planOfAction({ steps: [{ content: 'A', status: 'completed' }, { content: 'B', status: 'pending' }] }, open))).toEqual(['completed', 'pending'])
+    expect(planOfAction({ now: 1 }, null)).toBeNull()
+    expect(planOfAction({ steps: [] }, null)).toBeNull()
   })
 })
 

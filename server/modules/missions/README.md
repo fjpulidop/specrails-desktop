@@ -128,7 +128,10 @@ with the Spec's checkout as cwd and `FLOW_SESSION_BOUNDARY` (`permissions:
 'bypass'`, default tools); a checkout under the app's worktrees gets its leased
 port block (`PORT`, `SPECRAILS_RUN_PORT*`). Build turns never use a provider
 transport, never overwrite the mission's own provider session and are recorded
-with `surface: 'flow'`. A null port leaves mission turns unchanged. When another
+with `surface: 'flow'`. Live, the first build session of a Spec this mission defined goes on from the mission's
+own provider session (`IntentTurn.goesOn`), while that one holds little enough: it knows what it read. Only one of
+the two has it open at a time, and each reads what the other left (`letGoOn`, `onlyWriter`,
+[mission-core-sessions.ts](runtime/mission-core-sessions.ts)). A null port leaves mission turns unchanged. When another
 mission goes on with the Spec, `leaveBuild` stops the turn that builds it here, if
 one runs, and closes that session; what the mission does elsewhere goes on. In
 memory every session is known by its conversation and its name
@@ -197,7 +200,9 @@ silent `mission-plan` row (`v: 2`) in place.
 
 - Every source (Claude's task list or `TodoWrite`, Codex `update_plan`,
   `specrails_mission plan`) normalizes to steps with a stable `id`; several may
-  be `in_progress`; `blocked` and `review` exist.
+  be `in_progress`; `blocked` and `review` exist. The agent sends its steps once
+  and then only the number of the one it is at (`now`, with `plan` or beside any
+  other action): the ones before it are done.
 - The published status overlays the agent's sub-agents: a live helper →
   `in_progress`, all finished → `review` until the agent completes the step;
   the agent's `completed` always wins. Sub-agents link to a step by the marker

@@ -35,7 +35,7 @@ const code = async (act: () => unknown): Promise<string | undefined> => { try { 
 
 function startDeps(over: Partial<ChainStartDeps> = {}): ChainStartDeps & { conversations: string[] } {
   const conversations: string[] = []
-  return { conversations,
+  return { conversations, projectId: 'p1',
     repositories: () => [{ id: 'app', name: 'App', isPrimary: true }, { id: 'api', name: 'Api', isPrimary: false }],
     prepare: vi.fn(async input => ({ worktreePath: path.join(root, 'wt', input.repositoryId), branch: input.branch ?? 'spec/own-name', baseSha: 'base-sha', initialSha: 'base-sha', integrationBranch: 'main', excludes: ['.claude'] })),
     head: vi.fn(async () => head),

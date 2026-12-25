@@ -10,6 +10,7 @@ import { SpecRecordError, startBuilding, type SpecMode, type SpecRecord } from '
 import { buildOfConversation, buildsHere, changeSpec, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { measureBaseline, type BuildEnv } from './build-service'
 import { briefAgain, passBuildSession, type LeftBuildSession } from './build-turns'
+import { endOfJob, specJobs, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -209,9 +210,14 @@ export async function startBuild(author: ChangeAuthor, env: BuildEnv, id: number
   })
 }
 
-/** Measures the baseline of a fresh checkout without making anybody wait for it. A failure costs only the comparison. */
-export function measureBaselineInBackground(env: BuildEnv, id: number, onError: (error: unknown) => void = () => {}): Promise<void> {
-  return measureBaseline(env, id).catch(onError)
+/**
+ * Measures the baseline of a fresh checkout without making anybody wait for it: one more work of the Spec, which
+ * is cut with the others when its build is. A failure costs only the comparison.
+ */
+export async function measureBaselineInBackground(projectId: string, env: BuildEnv, id: number, onError: (error: unknown) => void = () => {}): Promise<void> {
+  const key = `${specJobs(projectId, id)}baseline`
+  void startOrJoin(key, ({ progress, signal }) => measureBaseline(env, id, { onProgress: progress, signal }), 0).catch(() => undefined)
+  try { await endOfJob(key) } catch (error) { onError(error) }
 }
 
 /**

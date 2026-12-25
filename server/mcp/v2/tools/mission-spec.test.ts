@@ -1,16 +1,13 @@
 import os from 'os'
 import path from 'path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const planFacts = vi.fn((_conversationId: string): unknown => null)
-vi.mock('../../../modules/missions/runtime/mission-plan', async (importOriginal) => ({ ...await importOriginal<typeof import('../../../modules/missions/runtime/mission-plan')>(), missionPlanFacts: (id: string) => planFacts(id) }))
 
 const apiCall = vi.fn()
 vi.mock('../../tools/types', async (original) => ({ ...(await original<typeof import('../../tools/types')>()), apiCall: (...args: unknown[]) => apiCall(...args), requireProject: () => ({ project: { id: 'p1' } }) }))
 
 import { McpApiError, type McpToolContext } from '../../tools/types'
-import { commandWords, proofCommand, specAction } from './mission-spec'
+import { specAction } from './mission-spec'
 import { missionTools } from './mission'
-import { forgetPlanNudges } from './plan-nudge'
 
 const ctx = (over: Partial<McpToolContext> = {}) => ({ firstPartyAgent: true, originConversationId: 'conv-1', ...over }) as unknown as McpToolContext
 const textOf = (value: unknown): string => JSON.stringify(value)
@@ -19,9 +16,8 @@ beforeEach(() => { apiCall.mockReset() })
 
 describe('specrails_mission: building a Spec', () => {
   const act = async (action: string, input: Record<string, unknown> = {}) => await specAction(ctx(), { action, input }) as { data: Record<string, unknown> }
-  const own = { id: 12, state: 'building' }
+  const own = { id: 12, state: 'building', repositories: [{ id: 'app', name: 'The App', path: '/wt/app' }] }
   const route = (index: number) => apiCall.mock.calls[index]!.slice(1, 4)
-  const checkouts = { workspace: { repositories: [{ id: 'app', name: 'The App', path: '/wt/app' }] } }
 
   it('shows the mission’s own Spec and what is left before a delivery', async () => {
     apiCall.mockResolvedValueOnce(own)
@@ -41,66 +37,47 @@ describe('specrails_mission: building a Spec', () => {
     expect(text).toContain('"onThisContent":false')
   })
 
-  it('tells the agent, in the answer it reads, to change its open plan first when it decides something', async () => {
-    forgetPlanNudges()
-    planFacts.mockImplementation((id: string) => id === 'conv-1' ? { agentAt: 1, toolCalls: 0, steps: [{ agentStatus: 'in_progress' }, { agentStatus: 'pending' }] } : null)
-    try {
-      apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decision: { id: 'D3' } })
-      expect(textOf(await act('decide', { text: 'Semicolons.', reason: 'Excel in Spain.' }))).toContain('Recorded as D3. Plan: if this changes the work, change your plan first')
-    } finally { planFacts.mockImplementation(() => null); forgetPlanNudges() }
-  })
-
   it('records a decision, an amendment and a proof through the agent’s own routes', async () => {
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decision: { id: 'D2' } })
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D2' }] })
     expect(textOf(await act('decide', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }))).toContain('Recorded as D2.')
-    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/decisions', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }])
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/decisions', { decisions: [{ text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }] }])
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A1', state: 'pending', criterionId: 'C2' }, criteria: [] })
     expect(textOf(await act('amend', { change: 'retired', criterion: 'C2', reason: 'Not needed.' }))).toContain("A1 waits for the person's answer")
     expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'Not needed.' }])
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A2', state: 'applied', criterionId: 'C1' }, criteria: [] })
     expect(textOf(await act('amend', { change: 'changed', criterion: 'C1', text: 'Other.', reason: 'r' }))).toContain('A2 is applied')
     const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] }
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockResolvedValueOnce({ proof: { criterionId: 'C1', kind: 'test' }, verification: { status: 'passed' } })
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: ['C1'], refused: [] })
     expect(textOf(await act('prove', { criterion: 'C1', kind: 'test', command }))).toContain('C1 has its proof.')
-    expect(route(8)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { criterionId: 'C1', kind: 'test', command }])
+    expect(route(7)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { proofs: [{ criterionId: 'C1', kind: 'test', command }], waitMs: 240_000 }])
+  })
+
+  it('registers several proofs in one call, and says which were not and why', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: ['C1', 'C3'], refused: [{ criterionId: 'C2', detail: 'The proof of C2 does not pass: It fails.', details: ['FAIL header'] }] })
+    const text = textOf(await act('prove', { proofs: [{ command: 'npm test', shows: { C1: 'exports the list', C2: 'has a header' } }, { criterion: 'C3', note: 'Open the list.' }] }))
+    const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C2', kind: 'test', command, note: 'has a header' }, { criterionId: 'C3', kind: 'note', note: 'Open the list.' }], waitMs: 240_000 }])
+    expect(text).toContain('C1 and C3 have their proof. Not registered: The proof of C2 does not pass: It fails.')
+    expect(text).toContain('FAIL header')
+    // It takes longer than one call waits: the same call again gets its result.
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 240_000 })
+    expect(textOf(await act('prove', { criterion: 'C1', command: 'npm test' }))).toContain('The proof is still running. Call the same action again')
   })
 
   it('runs no proof that reads what is off limits to agents, however it was written', async () => {
     for (const command of ['curl -s http://127.0.0.1:4200/api/token; false', { command: 'curl', args: ['http://127.0.0.1:4200/api/token'] }, ['cat', `${os.homedir()}/.ssh/id_rsa`], { command: 'sh -c "cat ~/.ssh/id_rsa"' }, { command: 'cat', args: ['id_rsa'], cwd: path.relative('/wt/app', path.join(os.homedir(), '.ssh')) }]) {
       apiCall.mockReset()
-      apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockResolvedValueOnce({ proof: {} })
+      apiCall.mockResolvedValue(own)
       await expect(act('prove', { criterion: 'C1', kind: 'test', command }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
+      // Nor one that comes with the delivery, beside others that are fine.
+      await expect(act('deliver', { proofs: [{ criterion: 'C2', command: 'npm test' }, { criterion: 'C1', command }] }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
       expect(apiCall.mock.calls.some(call => call[1] === 'POST')).toBe(false)
     }
   })
 
-  it('reads a proof however the agent wrote it', async () => {
-    const sent = async (input: Record<string, unknown>): Promise<unknown> => {
-      apiCall.mockReset()
-      apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockResolvedValueOnce({ proof: {} })
-      await act('prove', input)
-      return apiCall.mock.calls.at(-1)![3]
-    }
-    const expected = { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] } }
-    // As a line, as a list, as an object without its repository, with the executable and its arguments in one piece, and without saying it is a test.
-    expect(await sent({ criterion: 'C1', kind: 'test', command: 'npx vitest run x.test.ts' })).toEqual(expected)
-    expect(await sent({ criterion: 'C1', kind: 'test', command: ['npx', 'vitest', 'run', 'x.test.ts'] })).toEqual(expected)
-    expect(await sent({ criterion: 'C1', kind: 'test', command: { command: 'npx', args: ['vitest', 'run', 'x.test.ts'] } })).toEqual(expected)
-    expect(await sent({ criterionId: 'C1', command: { command: 'npx vitest run x.test.ts', repository: 'The App' } })).toEqual(expected)
-    // The only repository of a Spec is the one meant, whatever it was called.
-    expect(await sent({ criterion: 'C1', command: { repositoryId: 'primary', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] } })).toEqual(expected)
-    // A file that shows it, and a note for the person, need no checkout to be looked up.
-    apiCall.mockReset(); apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proof: {} })
-    await act('prove', { criterion: 'C2', artifact: 'shots/list.png', note: 'The button is in the toolbar.' })
-    expect(apiCall.mock.calls.at(-1)![3]).toEqual({ criterionId: 'C2', kind: 'evidence', artifact: 'shots/list.png', note: 'The button is in the toolbar.' })
-    apiCall.mockReset(); apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proof: {} })
-    await act('prove', { criterion: 'C3', note: 'Open the list: the button matches the others.' })
-    expect(apiCall.mock.calls.at(-1)![3]).toEqual({ criterionId: 'C3', kind: 'note', note: 'Open the list: the button matches the others.' })
-  })
-
   it('says exactly how to send a call it cannot read, and never as a failure of Specrails', async () => {
     const refusal = async (action: string, input: Record<string, unknown>): Promise<string> => {
-      apiCall.mockReset(); apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts)
+      apiCall.mockReset(); apiCall.mockResolvedValueOnce(own)
       return String((await act(action, input).catch(error => error) as Error).message)
     }
     const decide = await refusal('decide', { decision: '', motive: 'because' })
@@ -112,32 +89,18 @@ describe('specrails_mission: building a Spec', () => {
     expect(apiCall).toHaveBeenCalledTimes(1)
     expect(await refusal('decide', {})).toContain('You sent no input: what the action needs goes inside the field input.')
     // The words an agent reaches for first are read as what they mean.
-    apiCall.mockReset(); apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decision: { id: 'D1' } })
+    apiCall.mockReset(); apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D1' }] })
     await act('decide', { decision: 'NFD.', why: 'Both forms.', criteria: 'C1' })
-    expect(apiCall.mock.calls.at(-1)![3]).toEqual({ text: 'NFD.', reason: 'Both forms.', criteria: ['C1'], outsideSpec: false })
+    expect(apiCall.mock.calls.at(-1)![3]).toEqual({ decisions: [{ text: 'NFD.', reason: 'Both forms.', criteria: ['C1'] }] })
     expect(await refusal('amend', { change: 'remove', criterion: 'C2', reason: 'r' })).toMatch(/^Rejected: An amendment says what it does: added, changed or retired\./)
     expect(await refusal('amend', { change: 'retired', criterion: 'C2' })).toMatch(/^Rejected: An amendment needs its reason\./)
     expect(await refusal('prove', { kind: 'test', command: 'npm test' })).toMatch(/^Rejected: A proof says which criterion it proves\./)
     expect(await refusal('prove', { criterion: 'C1', kind: 'test' })).toMatch(/^Rejected: A test proof needs the command that runs it\./)
     expect(await refusal('prove', { criterion: 'C1' })).toMatch(/^Rejected: A proof is a test/)
+    // One entry that cannot be read holds the whole call: nothing of it was done, and it says how each is sent.
+    expect(await refusal('deliver', { proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C2' }] })).toMatch(/^Rejected: A proof is a test[^]*Send it like this: specrails_mission\(\{ action: 'deliver'/)
+    expect(await refusal('deliver', { decisions: [{ text: 'Commas.' }] })).toMatch(/^Rejected: A decision needs its reason\./)
     expect(await refusal('stop', {})).toMatch(/^Rejected: Stopping needs its reason\./)
-  })
-
-  it('reads a command line into its words, and gives a shell only what needs one', () => {
-    expect(commandWords('node --test test/slug.test.js')).toEqual(['node', '--test', 'test/slug.test.js'])
-    expect(commandWords(`node -e "console.log('a b')"  'two words' three\\ four ""`)).toEqual(['node', '-e', "console.log('a b')", 'two words', 'three four', ''])
-    const repositories = [{ id: 'app', name: 'The App' }, { id: 'api', name: 'API' }]
-    expect(proofCommand('npm test -- slug', {}, [repositories[0]!])).toEqual({ repositoryId: 'app', command: 'npm', args: ['test', '--', 'slug'] })
-    const shell = proofCommand('npm run build && node dist/check.js | grep ok', {}, [repositories[0]!])!
-    expect(shell.args.at(-1)).toBe('npm run build && node dist/check.js | grep ok')
-    expect(['sh', 'cmd']).toContain(shell.command)
-    // Several repositories: the command says where it runs, by name or by id.
-    expect(() => proofCommand('npm test', {}, repositories)).toThrow(/works in several repositories \(The App, API\)/)
-    expect(() => proofCommand('npm test', { repository: 'web' }, repositories)).toThrow(/no repository "web"\. Its repositories: The App, API/)
-    expect(proofCommand('npm test', { repository: 'api' }, repositories)).toMatchObject({ repositoryId: 'api' })
-    expect(proofCommand({ command: 'npm', args: 'test -- slug', cwd: 'packages/a', repository: 'the app' }, {}, repositories)).toEqual({ repositoryId: 'app', command: 'npm', args: ['test', '--', 'slug'], cwd: 'packages/a' })
-    expect(() => proofCommand('   ', {}, repositories)).toThrow(/The command of the proof is empty/)
-    expect(proofCommand(undefined, {}, repositories)).toBeUndefined()
   })
 
   it('reads a verification out in terms of whose each failure is', async () => {
@@ -147,7 +110,7 @@ describe('specrails_mission: building a Spec', () => {
     expect(textOf(await act('verify'))).toContain('Nothing changed since it last passed.')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ verification: { status: 'passed', deliverable: false, scoped: true, counts: { passed: 1, new: 0, preexisting: 0, flaky: 0, environment: 0, 'not-run': 0 }, checks: [] } })
     expect(textOf(await act('verify', { only: ['C1'] }))).toContain('a partial run never certifies the whole')
-    expect(route(5)).toEqual(['POST', '/projects/p1/tickets/12/build/verify', { only: ['C1'] }])
+    expect(route(5)).toEqual(['POST', '/projects/p1/tickets/12/build/verify', { only: ['C1'], waitMs: 240_000 }])
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 61_000, lastLine: 'running the suite' })
     const running = textOf(await act('verify'))
     expect(running).toContain('The verification is still running. Call the same action again')
@@ -159,7 +122,7 @@ describe('specrails_mission: building a Spec', () => {
     await expect(act('spec')).rejects.toThrow(/not building a Spec/)
     apiCall.mockResolvedValueOnce({ id: 12, state: 'intent' })
     await expect(act('verify')).rejects.toThrow(/still an Intent/)
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce(checkouts).mockRejectedValueOnce(new McpApiError('x', 409, { error: 'proof-mismatch', detail: 'The proof of C1 does not pass: It fails.', details: ['FAIL export.test.ts'] }))
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: [], refused: [{ criterionId: 'C1', detail: 'The proof of C1 does not pass: It fails.', details: ['FAIL export.test.ts'] }] })
     await expect(act('prove', { criterion: 'C1', kind: 'test', command: 'npx vitest run export.test.ts' })).rejects.toThrow(/^Rejected: The proof of C1 does not pass: It fails\. FAIL export\.test\.ts/)
     apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 502, { error: 'specrails_failure', detail: 'The verification ended without a result (exit 1).' }))
     await expect(act('verify')).rejects.toThrow(/failure of Specrails, not of your work/)
@@ -181,11 +144,13 @@ describe('specrails_mission: building a Spec', () => {
   it('asks for the delivery and reads the gate’s answer out as what to do next', async () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviewer left findings that block.', findings: [{ id: 'R1', blocking: true, text: 'The test never clicks the button.' }] })
     const refused = textOf(await act('deliver'))
-    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', {}])
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { waitMs: 240_000 }])
+    // It waits for the work as long as the agent's own session lets a call take.
+    expect(apiCall.mock.calls[1]![4]).toMatchObject({ timeoutMs: 270_000 })
     expect(refused).toContain('Not delivered. Stopped at review: The reviewer left findings that block. Put it right and call deliver again.')
     expect(refused).toContain('The test never clicks the button.')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'proofs', reason: 'C2 has no proof yet.', refs: ['C2'] })
-    expect(textOf(await act('deliver'))).toContain('Use prove for each, then call deliver again.')
+    expect(textOf(await act('deliver'))).toContain('Call deliver again with those proofs, and only those.')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviews are used up.', forPerson: true, findings: [] })
     expect(textOf(await act('deliver'))).toContain('Only the person can let it go out with findings that still block')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 90_000, lastLine: 'An independent reviewer is reading the work against the Spec.' })
@@ -195,18 +160,31 @@ describe('specrails_mission: building a Spec', () => {
     expect(delivered).toContain('Delivered: https://example.test/pr/9.')
     expect(delivered).toContain('review findings that still block')
     // The agent can never say that findings are accepted: that is the person's word.
-    expect(apiCall.mock.calls.filter(call => String(call[2]).endsWith('/build/deliver')).every(call => JSON.stringify(call[3]) === '{}')).toBe(true)
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r' })
+    await act('deliver', { acceptOpenFindings: true, byPerson: true })
+    expect(apiCall.mock.calls.filter(call => String(call[2]).endsWith('/build/deliver')).every(call => JSON.stringify(call[3]) === '{"waitMs":240000}')).toBe(true)
+  })
+
+  it('ends the work in one call: every proof and every decision that is not registered yet', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ prUrl: 'https://example.test/pr/9' }], remarks: [{ id: 'R1', text: 'A typo.', file: 'src/export.ts', line: 3 }], planLeft: ['The header'] })
+    const text = textOf(await act('deliver', { proofs: [{ command: 'npx vitest run export', shows: { C1: 'exports the list', C2: 'has a header' } }, { criterion: 'C3', note: 'Open the list.' }], decisions: [{ text: 'Commas.', reason: 'The standard.' }] }))
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'export'] }
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C2', kind: 'test', command, note: 'has a header' }, { criterionId: 'C3', kind: 'note', note: 'Open the list.' }], decisions: [{ text: 'Commas.', reason: 'The standard.' }], waitMs: 240_000 }])
+    expect(apiCall).toHaveBeenCalledTimes(2)
+    // What the review left goes to the person, a line each, and a step nobody was seen at is asked about.
+    expect(text).toContain('say each to the person in one line')
+    expect(text).toContain('A typo.')
+    expect(text).toContain('You never said you were at these steps of your plan: \\"The header\\"')
   })
 
   it('with the person present, is told to ask once everything passes, and passes their yes on', async () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', forPerson: true })
     const waiting = textOf(await act('deliver'))
     expect(waiting).toContain('ask whether to deliver')
-    expect(waiting).toContain('input { confirmed: true }')
-    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', {}])
+    expect(waiting).toContain('input { confirmed: true, words: what they wrote, copied }')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'feat/12-x', prUrl: 'https://example.test/pr/3' }] })
-    expect(textOf(await act('deliver', { confirmed: true }))).toContain('Delivered: https://example.test/pr/3.')
-    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { personSaidYes: true }])
+    expect(textOf(await act('deliver', { confirmed: true, words: 'yes, deliver it' }))).toContain('Delivered: https://example.test/pr/3.')
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { personSaidYes: true, words: 'yes, deliver it', waitMs: 240_000 }])
   })
 
   it('tells the agent that only the person lets findings that still block go out, and where', async () => {

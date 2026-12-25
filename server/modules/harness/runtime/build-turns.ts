@@ -14,9 +14,11 @@ import type { SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, specRules } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
-import { BUILD_INSTRUCTIONS, modeInstructions, specBriefing, type BuilderStanding } from '../domain/instructions'
+import { BUILD_INSTRUCTIONS, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
 import type { BuildEnv } from './build-service'
-import { checkoutsInUse } from './spec-workspace'
+import { foundSince } from './found-since'
+import { settledInPlan } from './plan-settled'
+import { checkoutsInUse, type SpecWorkspace } from './spec-workspace'
 
 interface BuildTurnDeps {
   /** The project a conversation is pinned to, if any. */
@@ -96,6 +98,13 @@ export function undoBuildSession(env: Pick<BuildEnv, 'projectHome'>, id: number)
 const building = (record: SpecRecord | undefined): record is SpecRecord => !!record && (record.state === 'building' || record.state === 'delivered' || record.state === 'stopped')
 const standingOf = (record: SpecRecord): BuilderStanding => record.state === 'stopped' ? 'stopped' : record.mode ?? 'live'
 
+/** What only this computer can tell of a Spec it hands over: what became of what was found, and the files that go with it. */
+function briefingFacts(env: BuildEnv, record: SpecRecord, workspace: SpecWorkspace): BriefingFacts {
+  const told = <T>(read: () => T): T | undefined => { try { return read() } catch (error) { console.warn(`[harness] part of what spec ${record.id} hands over could not be read: ${(error as Error).message}`); return undefined } }
+  const place = record.found && told(() => foundSince(record.found, workspace)), plan = told(() => settledInPlan(env, record.id)), files = told(() => env.filesOf?.(record))
+  return { ...(place ? { place } : {}), ...(plan?.length ? { plan } : {}), ...(files?.length ? { files } : {}) }
+}
+
 export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
   const found = (conversationId: string): { env: BuildEnv; projectId: string; record: SpecRecord } | null => {
     const projectId = deps.conversationProject(conversationId)
@@ -113,10 +122,12 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     const state = stateOf(spec.env, spec.record.id, conversationId)
     const mode = standingOf(spec.record)
     // The Spec itself rides the first turn; how to behave with the person, alone or stopped, whenever that changes.
-    const briefing = [state.briefed ? '' : specBriefing(spec.record, specRules(spec.env, spec.record).rules), state.modeTold === mode ? '' : modeInstructions(mode)].filter(Boolean).join('\n\n')
+    const facts = state.briefed ? {} : briefingFacts(spec.env, spec.record, workspace)
+    const briefed = (more: BriefingFacts = {}): string => [state.briefed ? '' : specBriefing(spec.record, specRules(spec.env, spec.record).rules, { ...facts, ...more }), state.modeTold === mode ? '' : modeInstructions(mode)].filter(Boolean).join('\n\n')
+    const briefing = briefed()
     const first = workspace.repositories[0]!
     const turn: IntentTurn = { flowId: buildFlowId(spec.record), cwd: first.path, branch: first.branch, coreSessionId: sessionName(spec.projectId, spec.record.id, state), systemPrompt: BUILD_INSTRUCTIONS, policy: FLOW_SESSION_BOUNDARY,
-      ...(briefing ? { briefing } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
+      ...(briefing ? { briefing } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: briefed({ goesOn: true }) } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
     if (deps.prepareTurn) { try { deps.prepareTurn({ conversationId, projectId: spec.projectId, turn }) } catch (error) { console.warn(`[harness] could not prepare the build turn of ${conversationId}: ${(error as Error).message}`) } }
     return turn
   }
@@ -126,7 +137,8 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
       const spec = found(conversationId)
       // The turn may have built another Spec of this conversation than the one it builds now.
       if (!spec || (flowId && flowId !== buildFlowId(spec.record))) return
-      writeState(spec.env, spec.record.id, { ...stateOf(spec.env, spec.record.id, conversationId), briefed: true, modeTold: standingOf(spec.record) })
+      const { goesOn: _goesOn, ...state } = stateOf(spec.env, spec.record.id, conversationId)
+      writeState(spec.env, spec.record.id, { ...state, briefed: true, modeTold: standingOf(spec.record) })
     },
     /** The session cannot serve this turn any more (closed, or another provider): the next one is a new session, told the Spec again. */
     async renewSession(conversationId) {
