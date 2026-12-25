@@ -37,12 +37,17 @@ const counted = (ctx: V2CallContext, key: 'specs.summary.rails' | 'specs.summary
 function personOnly(ctx: V2CallContext): void {
   if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only'))
 }
+/** For the agent of a mission, of a Spec that another conversation builds: how what the person asks for here gets into it. */
+function askedHere(ctx: V2CallContext, { id, state, conversationId }: Row): Row {
+  if (ctx.firstPartyAgent !== true || !conversationId || conversationId === ctx.originConversationId || !['building', 'delivered', 'stopped'].includes(String(state))) return {}
+  return { next: `mission:${String(conversationId)} builds it. If it was defined here, what the person asks for of it goes into it first: specrails_mission(amend), with spec ${String(id)} and all they wrote in words. The answer says who takes it up.` }
+}
 /** `more`: what an act answers beside the Spec; `said`: how it went, in words. */
 function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed', more: Row = {}, said: ResultMeta = {}) {
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
   // The phone draws the whole Spec; an assistant reads what its card says, and the rest when it asks for the detail.
   const brief = ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true, ownRules = !Array.isArray(body.changed) || body.changed.length > 0
-  return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...more },
+  return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
     { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
 }
 

@@ -55,6 +55,10 @@ you only read.
 - **Switching**: when the person writes in the conversation of a Spec built
   alone, it becomes live and the supervisor stops pushing; "continue alone"
   hands it back.
+- **What they ask for of it in the mission that defined it** goes into the Spec
+  from there, first: \`amend\`, with its \`spec\` and all they wrote in \`words\`.
+  The answer says who takes it up. A message to its builder alone leaves the
+  Spec without who asked for it.
 - While building, your Specrails actions are \`specrails_mission\`: \`spec\`,
   \`decide\`, \`amend\`, \`prove\`, \`verify\`, \`deliver\`, \`stop\` (topic
   \`delivering\`). Look at \`spec\` whenever you are not sure what is left, and
