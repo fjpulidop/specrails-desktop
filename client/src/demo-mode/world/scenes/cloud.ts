@@ -34,6 +34,8 @@ const PROFILE = 'shop'
 /** What the cards of the documentation are about, in the order of their titles. */
 const DOCUMENTS = ['firstSteps', 'search'] as const
 const missionOf = (id: number): string => `demo-mission-${id}`
+/** Where the Spec that is built alone was defined: left alone, a Spec gets a mission of its own. */
+const DEFINED = `${missionOf(AGAIN)}-defined`
 
 type Step = BuildScript['steps'][number]
 /** A step as its agent takes it: it reads, writes, and runs the test that it wrote last. `proves`: the criterion that is shown by it. */
@@ -79,34 +81,36 @@ export function cloudScene(language: string, now = Date.now()): Scene {
   }
 
   const there = [
-    startBuilding(savedSpec(AGAIN, { title: again.title, problem: again.problem, outcome: again.outcome, criteria: accepted(again.criteria), openQuestions: [{ question: companion.price, answer: text.price }] }, ago(16), missionOf(AGAIN)), 'alone', ago(14), missionOf(AGAIN)),
+    startBuilding(savedSpec(AGAIN, { title: again.title, problem: again.problem, outcome: again.outcome, criteria: accepted(again.criteria), openQuestions: [{ question: companion.price, answer: text.price }] }, ago(16), DEFINED), 'alone', ago(14), missionOf(AGAIN)),
     startBuilding(savedSpec(RETURNS, { title: returns.title, problem: returns.problem, outcome: returns.outcome, criteria: accepted(returns.criteria) }, ago(25), missionOf(RETURNS)), 'live', ago(23), missionOf(RETURNS)),
   ]
   const board = railsScene(language, now - LEFT * 60_000), here = board.records.filter(({ id }) => id !== STOPPED)
   const records = [...there, ...here], docs = projectsSceneText(language).cards.docs.map((title, index) => savedSpec(11 + index, cardIntent(language, DOCUMENTS[index]!, title), ago(60 * (index + 3))))
 
   /** A mission begun on the other computer: its messages, the first one first, and how long ago each was written. */
-  function begunThere(id: number, title: string, lines: Array<[minutes: number, line: Pick<AgentMessage, 'role' | 'content'> & Partial<AgentMessage>]>): Scene['missions'][number] {
-    const conversation = missionOf(id), last = lines[lines.length - 1]![0]
+  function begunThere(conversation: string, title: string, lines: Array<[minutes: number, line: Pick<AgentMessage, 'role' | 'content'> & Partial<AgentMessage>]>): Scene['missions'][number] {
+    const last = lines[lines.length - 1]![0]
     return {
       conversation: { ...newMission(conversation, title, ago(last)), elsewhere: { computerId: LAPTOP, name: '' } },
       messages: lines.map(([minutes, line], index) => ({ id: `${conversation}-${index + 1}`, conversation_id: conversation, created_at: ago(minutes), ...(line.role === 'user' ? { delivery_status: 'delivered' as const } : {}), ...line })),
     }
   }
   const missions = [
-    begunThere(RETURNS, returns.title, [
+    begunThere(missionOf(RETURNS), returns.title, [
       [52, { role: 'user', content: returns.asked }],
       [50, { role: 'assistant', content: returns.written }],
       [23, automaticRow(`spec-live-start:${RETURNS}`, LIVE_START_TEXT)],
       [10, { role: 'system', content: JSON.stringify(planNote(planOf(withPerson, 1), ago(10))) }],
       [9, { role: 'assistant', content: `${store!.says}\n\n${asking(question, options)}` }],
     ]),
-    begunThere(AGAIN, again.title, [
+    begunThere(DEFINED, companion.asked, [
       [31, { role: 'user', content: companion.asked }],
       [30, { role: 'assistant', content: companion.question }],
       // On the way here, from the phone.
       [18, { role: 'user', content: text.price, by_order: PHONE }],
       [17, { role: 'assistant', content: companion.understood }],
+    ]),
+    begunThere(missionOf(AGAIN), again.title, [
       [14, automaticRow(`rail-start:${AGAIN}`, RAIL_TEXTS.start)],
       [14, { role: 'system', content: JSON.stringify(planNote(planOf(alone, 0), ago(14))) }],
       [12, { role: 'assistant', content: fill!.says }],
