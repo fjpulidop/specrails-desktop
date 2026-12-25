@@ -77,7 +77,8 @@ export function GuidedTour({ surface, hasProjects, boardShown = true, guided = f
   // A tour about to start counts as running: what waits for it (the sample guide, the
   // "coming from Claude Code / Codex" hints) never shows up under its first card.
   const awaiting = launch === 'pending' && surface !== null && !tours[surface].done
-  useEffect(() => { tourRunning.set(active !== null || awaiting) }, [active, awaiting])
+  // Said before any of them looks (a layout effect): they may mount with this in one go.
+  useLayoutEffect(() => { tourRunning.set(active !== null || awaiting) }, [active, awaiting])
   useEffect(() => () => tourRunning.set(false), [])
 
   if (!active) return null
