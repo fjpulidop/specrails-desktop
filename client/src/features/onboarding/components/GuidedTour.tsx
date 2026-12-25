@@ -14,7 +14,7 @@ import { cn } from '../../../lib/utils'
 import { useLanguageOptional } from '../../settings/context/LanguageContext'
 import { useThemeOptional } from '../../settings/context/ThemeContext'
 import { isGraphite } from '../../settings/lib/themes'
-import { findAnchor, FRESH_TOURS, nextStep, placeCard, readTours, TOURS, tourRunning, writeTours, type Rect, type TourId, type TourProgress } from '../lib/tour-model'
+import { countCards, findAnchor, FRESH_TOURS, nextStep, placeCard, readTours, TOURS, tourRunning, writeTours, type Rect, type TourId, type TourProgress } from '../lib/tour-model'
 import { SampleProjectEntry } from './SampleProjectEntry'
 
 const FOLLOW_MS = 250
@@ -172,7 +172,7 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
         <header className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-caption text-muted-foreground" data-testid="tour-count">
-              {t('tour.count', { mode: t(`tour.mode.${id}`), current: step + 1, total: TOURS[id].length })}
+              {t('tour.count', { mode: t(`tour.mode.${id}`), ...countCards(id, step, onScreen) })}
             </p>
             <h2 id={titleId} className="text-title">{t(`${key}.title`)}</h2>
           </div>
