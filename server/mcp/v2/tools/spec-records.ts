@@ -20,6 +20,7 @@ import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, progressLine, type CloudProject, type Elsewhere } from '../core/cloud'
 import { projectElsewhere, projectPlan, projectSpec } from '../core/decision-sources'
+import { RESPONSE_BUDGET } from '../core/size-guard'
 import { cardOf } from '../core/spec-card'
 import { addressOf, isOwnershipRefusal } from '../core/ownership-refusals'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
@@ -46,7 +47,7 @@ function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.recor
   // The phone draws the whole Spec; an assistant reads what its card says, and the rest when it asks for the detail.
   const brief = ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true, ownRules = !Array.isArray(body.changed) || body.changed.length > 0
   return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
-    { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
+    { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
 }
 
 const cloudProject = async (ctx: V2CallContext, row: ProjectRow): Promise<CloudProject> => (await cloudOf(ctx)).project(row.id)

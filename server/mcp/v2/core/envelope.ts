@@ -120,10 +120,12 @@ export interface V2Result<D = unknown> extends ResultMeta {
    * Not part of the envelope.
    */
   bounded?: true
+  /** The most tokens this answer may take, whatever its view: a whole with no pages, which a cut would leave without a way to the rest. Not part of the envelope. */
+  capTokens?: number
 }
 
 /** What a v2 handler returns: data plus its own summary/refs/state/page. Plain data also works. */
-export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true } = {}): V2Result<D> {
+export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true; capTokens?: number } = {}): V2Result<D> {
   return { ...meta, data, [RESULT]: true }
 }
 

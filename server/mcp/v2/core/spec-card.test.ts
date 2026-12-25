@@ -35,6 +35,15 @@ describe('a Spec, read by an assistant', () => {
     expect(data.record).toEqual({ id: 7, state: 'intent', title: intent.title, problem: intent.problem, outcome: intent.outcome, criteria, decisions: intent.decisions, marks: [intent.marks[1]], found: { today: 'It shows the total.' } })
   })
 
+  it('has every criterion and decision of the largest one there is, which has no pages to go on with', async () => {
+    const eight = Array.from({ length: 8 }, (_, n) => ({ ...criteria[n % 5], id: `C${n + 1}` })), four = Array.from({ length: 4 }, (_, n) => ({ ...intent.decisions[0], id: `D${n + 1}`, otherwise: { text: 'Only from the third product, when there is something to add to it.' } }))
+    const asked = Array.from({ length: 3 }, (_, n) => ({ id: `Q${n + 1}`, question: 'Does a gift card count for the free delivery?', options: [{ text: 'It does, like any other product of the shop.', recommended: true, criteria: ['With a gift card of 50 euros the delivery is free.'] }, { text: 'It does not: it is sent by mail.' }] }))
+    desktop.on('GET', '/projects/p1/tickets/7/record', { record: { ...intent, criteria: eight, decisions: four, openQuestions: asked }, persisted: true, summary: { id: 7, state: 'intent', criteria: { total: 8 }, missing: [], intent: { stage: 'ready', version: 'v2' } }, rules: {}, changed: [] })
+    const { data, page, warnings } = await read()
+    expect([page, warnings]).toEqual([undefined, undefined])
+    expect(data.record).toMatchObject({ criteria: eight, decisions: four, openQuestions: asked })
+  })
+
   it('is whole in the detail, and for the phone, which draws it', async () => {
     expect((await read({ view: 'detail' })).data).toMatchObject({ record: { criteria: intent.criteria, readerSeen: intent.readerSeen, found: intent.found }, rules: { keepTheBar: true } })
     await client.close()

@@ -606,7 +606,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const base = isV2Result(value) ? value.pageBase : undefined
         // A screen the handler bounded itself (the Companion's mission) is not measured again.
         if (isV2Result(value) && value.bounded === true) return reply(envelope)
-        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
+        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? (isV2Result(value) ? value.capTokens : undefined) ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
         return fail(await explainOwnership(callCtx, args, err))
       }
