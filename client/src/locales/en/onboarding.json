@@ -69,6 +69,8 @@
     "recheck": "Check again",
     "recordingNote": "It is a recording: nothing runs and nothing is charged.",
     "started": "Started. It takes about {{low}}–{{high}} min; follow it in the rail.",
+    "delivered": "Delivered: each criterion has its proof. Open the Spec to see it.",
+    "stopped": "It stopped before it was finished. Open the Spec to see why and go on.",
     "cta": "Run the first spec",
     "launching": "Starting…",
     "overBudget": "Today's limit is already reached. Raise it in Analytics ▸ Spend limits, then try again.",

@@ -69,6 +69,8 @@
     "recheck": "Controlla di nuovo",
     "recordingNote": "È una registrazione: nulla viene eseguito e nulla viene addebitato.",
     "started": "Avviata. Richiede circa {{low}}–{{high}} min; seguila nel rail.",
+    "delivered": "Consegnata: ogni criterio ha la sua prova. Apri la Spec per vederla.",
+    "stopped": "Si è fermata prima di finire. Apri la Spec per vedere perché e continuare.",
     "cta": "Esegui la prima spec",
     "launching": "Avvio…",
     "overBudget": "Il limite di oggi è già stato raggiunto. Aumentalo in Analytics ▸ Limiti di spesa, poi riprova.",

@@ -69,6 +69,8 @@
     "recheck": "Comprobar de nuevo",
     "recordingNote": "Es una grabación: no se ejecuta nada y no se cobra nada.",
     "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el rail.",
+    "delivered": "Entregada: cada criterio tiene su prueba. Abre la Spec para verla.",
+    "stopped": "Se ha parado antes de terminar. Abre la Spec para ver por qué y seguir.",
     "cta": "Ejecutar la primera spec",
     "launching": "Iniciando…",
     "overBudget": "Ya se alcanzó el límite diario. Súbelo en Analíticas ▸ Límites de gasto y vuelve a intentarlo.",

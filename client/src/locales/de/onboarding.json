@@ -69,6 +69,8 @@
     "recheck": "Erneut prüfen",
     "recordingNote": "Das ist eine Aufzeichnung: Nichts läuft und nichts wird berechnet.",
     "started": "Gestartet. Dauert etwa {{low}}–{{high}} Min.; verfolge es in der Rail.",
+    "delivered": "Geliefert: Jedes Kriterium hat seinen Nachweis. Öffne die Spec, um ihn zu sehen.",
+    "stopped": "Sie wurde vor dem Ende gestoppt. Öffne die Spec, um den Grund zu sehen und weiterzumachen.",
     "cta": "Erste Spec ausführen",
     "launching": "Startet…",
     "overBudget": "Das heutige Limit ist bereits erreicht. Erhöhe es unter Analytics ▸ Ausgabenlimits und versuche es erneut.",

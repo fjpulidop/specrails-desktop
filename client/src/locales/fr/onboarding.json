@@ -69,6 +69,8 @@
     "recheck": "Vérifier à nouveau",
     "recordingNote": "C'est un enregistrement : rien ne s'exécute et rien n'est facturé.",
     "started": "Lancée. Compter environ {{low}}–{{high}} min ; suivez-la dans le rail.",
+    "delivered": "Livrée : chaque critère a sa preuve. Ouvrez la Spec pour la voir.",
+    "stopped": "Elle s’est arrêtée avant la fin. Ouvrez la Spec pour voir pourquoi et continuer.",
     "cta": "Exécuter la première spec",
     "launching": "Démarrage…",
     "overBudget": "Le plafond du jour est déjà atteint. Relevez-le dans Analytics ▸ Plafonds de dépense, puis réessayez.",
