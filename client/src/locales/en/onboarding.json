@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "The review",
-      "body": "Nothing is merged on its own. When the rail delivers, the Spec’s pull request waits for you: you decide what happens to it."
+      "body": "Nothing is merged on its own. The sample has no remote, so the finished change waits for you on its own branch. In a project that has one, it waits as a pull request."
     }
   },
   "run": {
@@ -101,19 +101,18 @@
     "logLabel": "Recorded run log",
     "lines": {
       "setup": "Checkout ready on its own branch",
-      "specPhase": "The agent reads the spec and plans the change",
-      "specDone": "Plan ready for “Add a Restart button”",
+      "specPhase": "The agent reads the spec and the project",
       "implementPhase": "Building the change",
-      "implementDone": "Build passes · 4 files modified",
+      "implementDone": "Change written · 4 files modified",
       "testPhase": "Proving each acceptance criterion",
-      "testDone": "5 tests passing",
+      "testDone": "3 of 3 criteria proven · {{tests}} tests passing",
       "reviewPhase": "Fresh review of the change",
-      "shipped": "Delivered · pull request waits for your review"
+      "shipped": "Delivered · the change waits on its own branch"
     },
     "delivery": {
-      "title": "Pull request (recorded)",
+      "title": "The delivery (recorded)",
       "summary": "{{tests}} tests passing · every acceptance criterion proven. The change is ready for your decision.",
-      "decision": "For real, the spec’s pull request waits for you here: you decide what happens to it. Nothing is merged without you."
+      "decision": "The sample has no remote, so its change waits on its own branch. In a project that has one, it waits as a pull request: you decide what happens to it. Nothing is merged without you."
     },
     "replay": "Replay",
     "close": "Close"
@@ -159,7 +158,7 @@
           },
           "delivery": {
             "title": "Delivered as a PR",
-            "body": "Work ends in a reviewed pull request or a local merge, never a surprise push."
+            "body": "Work ends in a reviewed pull request or, if the project has no remote, in a commit on its own branch. Nothing is merged without you."
           }
         }
       },

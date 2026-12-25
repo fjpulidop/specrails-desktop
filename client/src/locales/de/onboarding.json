@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "Das Review",
-      "body": "Nichts wird von allein gemergt. Wenn die Rail ausliefert, wartet der Pull Request der Spec auf dich: Du entscheidest, was damit geschieht."
+      "body": "Nichts wird von allein gemergt. Das Beispiel hat kein Remote, deshalb wartet die fertige Änderung auf ihrem eigenen Branch auf dich. In einem Projekt mit Remote wartet sie als Pull Request."
     }
   },
   "run": {
@@ -101,19 +101,18 @@
     "logLabel": "Protokoll des aufgezeichneten Laufs",
     "lines": {
       "setup": "Arbeitskopie auf eigenem Branch bereit",
-      "specPhase": "Der Agent liest die Spec und plant die Änderung",
-      "specDone": "Plan für „Neustart-Button hinzufügen“ steht",
+      "specPhase": "Der Agent liest die Spec und das Projekt",
       "implementPhase": "Änderung wird gebaut",
-      "implementDone": "Build erfolgreich · 4 Dateien geändert",
+      "implementDone": "Änderung geschrieben · 4 Dateien geändert",
       "testPhase": "Jedes Akzeptanzkriterium wird nachgewiesen",
-      "testDone": "5 Tests bestanden",
+      "testDone": "3 von 3 Kriterien belegt · {{tests}} Tests bestanden",
       "reviewPhase": "Unabhängiges Review der Änderung",
-      "shipped": "Geliefert · der Pull Request wartet auf dein Review"
+      "shipped": "Geliefert · die Änderung wartet auf ihrem eigenen Branch"
     },
     "delivery": {
-      "title": "Pull Request (aufgezeichnet)",
+      "title": "Die Lieferung (aufgezeichnet)",
       "summary": "{{tests}} Tests bestanden · jedes Akzeptanzkriterium belegt. Die Änderung wartet auf deine Entscheidung.",
-      "decision": "Im Ernstfall wartet der Pull Request der Spec hier auf dich: Du entscheidest, was mit ihm passiert. Nichts wird ohne dich gemergt."
+      "decision": "Das Beispiel hat kein Remote, deshalb wartet seine Änderung auf ihrem eigenen Branch. In einem Projekt mit Remote wartet sie als Pull Request: Du entscheidest, was damit passiert. Nichts wird ohne dich gemergt."
     },
     "replay": "Wiederholen",
     "close": "Schließen"
@@ -159,7 +158,7 @@
           },
           "delivery": {
             "title": "Geliefert als PR",
-            "body": "Die Arbeit endet in einem geprüften Pull Request oder einem lokalen Merge, nie in einem überraschenden Push."
+            "body": "Die Arbeit endet in einem geprüften Pull Request oder, wenn das Projekt kein Remote hat, in einem Commit auf dem eigenen Branch. Nichts wird ohne dich gemergt."
           }
         }
       },

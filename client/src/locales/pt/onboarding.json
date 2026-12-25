@@ -51,15 +51,15 @@
   "steps": {
     "spec": {
       "title": "A spec",
-      "body": "Estas três specs foram escritas para ti. Cada uma diz o que construir e como saber que está concluída."
+      "body": "Estas três specs foram escritas para si. Cada uma diz o que construir e como saber que está concluída."
     },
     "rail": {
       "title": "O rail",
-      "body": "Um rail constrói uma Spec sozinho até uma alteração terminada: prova cada critério de aceitação e depois entrega-a. Lança a primeira."
+      "body": "Um rail constrói uma Spec sozinho até uma alteração terminada: prova cada critério de aceitação e depois entrega-a. Lance a primeira."
     },
     "review": {
       "title": "A revisão",
-      "body": "Nada é integrado sozinho. Quando o rail entrega, o pull request da Spec fica à sua espera: é você quem decide o que lhe acontece."
+      "body": "Nada é integrado sozinho. O exemplo não tem remoto, por isso a alteração terminada fica à sua espera no seu próprio branch. Num projeto que o tenha, fica à sua espera como pull request."
     }
   },
   "run": {
@@ -68,7 +68,7 @@
     "watchRecording": "Ver uma execução gravada",
     "recheck": "Verificar novamente",
     "recordingNote": "É uma gravação: nada corre e nada é cobrado.",
-    "started": "Iniciada. Demora cerca de {{low}}–{{high}} min; acompanha-a no rail.",
+    "started": "Iniciada. Demora cerca de {{low}}–{{high}} min; acompanhe-a no rail.",
     "cta": "Executar a primeira spec",
     "launching": "A iniciar…",
     "overBudget": "O limite de hoje já foi atingido. Aumente-o em Análises ▸ Limites de gasto e tente novamente.",
@@ -101,19 +101,18 @@
     "logLabel": "Registo da execução gravada",
     "lines": {
       "setup": "Cópia pronta no seu próprio branch",
-      "specPhase": "O agente lê a spec e planeia a alteração",
-      "specDone": "Plano pronto para “Adicionar um botão Recomeçar”",
+      "specPhase": "O agente lê a spec e o projeto",
       "implementPhase": "A construir a alteração",
-      "implementDone": "A compilação passa · 4 ficheiros modificados",
+      "implementDone": "Alteração escrita · 4 ficheiros modificados",
       "testPhase": "A provar cada critério de aceitação",
-      "testDone": "5 testes a passar",
+      "testDone": "3 de 3 critérios provados · {{tests}} testes a passar",
       "reviewPhase": "Revisão independente da alteração",
-      "shipped": "Entregue · o pull request aguarda a sua revisão"
+      "shipped": "Entregue · a alteração espera no seu próprio branch"
     },
     "delivery": {
-      "title": "Pull request (gravado)",
+      "title": "A entrega (gravada)",
       "summary": "{{tests}} testes a passar · todos os critérios de aceitação provados. A alteração está pronta para a sua decisão.",
-      "decision": "A sério, o pull request da spec aguarda-o aqui: é você quem decide o que lhe acontece. Nada é integrado sem si."
+      "decision": "O exemplo não tem remoto, por isso a sua alteração espera no seu próprio branch. Num projeto que o tenha, espera como pull request: é você quem decide o que lhe acontece. Nada é integrado sem si."
     },
     "replay": "Repetir",
     "close": "Fechar"
@@ -159,7 +158,7 @@
           },
           "delivery": {
             "title": "Entregue como PR",
-            "body": "O trabalho termina numa pull request revista ou num merge local, nunca num push inesperado."
+            "body": "O trabalho termina num pull request revisto ou, se o projeto não tiver remoto, num commit no seu próprio branch. Nada é integrado sem si."
           }
         }
       },

@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "La revisione",
-      "body": "Niente viene unito da solo. Quando il rail consegna, la pull request della Spec ti aspetta: decidi tu cosa farne."
+      "body": "Niente viene unito da solo. L’esempio non ha un remoto, quindi la modifica finita ti aspetta sul proprio branch. In un progetto che ne ha uno, ti aspetta come pull request."
     }
   },
   "run": {
@@ -101,19 +101,18 @@
     "logLabel": "Registro dell'esecuzione registrata",
     "lines": {
       "setup": "Copia pronta sul proprio branch",
-      "specPhase": "L’agente legge la spec e pianifica la modifica",
-      "specDone": "Piano pronto per “Aggiungi un pulsante Ricomincia”",
+      "specPhase": "L’agente legge la spec e il progetto",
       "implementPhase": "Costruzione della modifica",
-      "implementDone": "La build passa · 4 file modificati",
+      "implementDone": "Modifica scritta · 4 file modificati",
       "testPhase": "Dimostrazione di ogni criterio di accettazione",
-      "testDone": "5 test superati",
+      "testDone": "3 criteri su 3 dimostrati · {{tests}} test superati",
       "reviewPhase": "Revisione indipendente della modifica",
-      "shipped": "Consegnata · la pull request aspetta la tua revisione"
+      "shipped": "Consegnata · la modifica aspetta sul proprio branch"
     },
     "delivery": {
-      "title": "Pull request (registrata)",
+      "title": "La consegna (registrata)",
       "summary": "{{tests}} test superati · ogni criterio di accettazione dimostrato. La modifica attende la tua decisione.",
-      "decision": "Sul serio, la pull request della spec ti aspetta qui: decidi tu cosa farne. Nulla viene unito senza di te."
+      "decision": "L’esempio non ha un remoto, quindi la sua modifica aspetta sul proprio branch. In un progetto che ne ha uno, aspetta come pull request: decidi tu cosa farne. Nulla viene unito senza di te."
     },
     "replay": "Riproduci di nuovo",
     "close": "Chiudi"
@@ -159,7 +158,7 @@
           },
           "delivery": {
             "title": "Consegnato come PR",
-            "body": "Il lavoro termina con una pull request rivista o un merge locale, mai con un push a sorpresa."
+            "body": "Il lavoro termina con una pull request rivista o, se il progetto non ha un remoto, con un commit sul proprio branch. Nulla viene unito senza di te."
           }
         }
       },

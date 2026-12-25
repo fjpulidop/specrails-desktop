@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "La revisión",
-      "body": "Nada se fusiona solo. Cuando el rail entrega, el pull request de la Spec te espera: tú decides qué pasa con él."
+      "body": "Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama. En un proyecto que sí lo tiene, te espera como pull request."
     }
   },
   "run": {
@@ -101,19 +101,18 @@
     "logLabel": "Registro de la ejecución grabada",
     "lines": {
       "setup": "Copia lista en su propia rama",
-      "specPhase": "El agente lee la spec y planifica el cambio",
-      "specDone": "Plan listo para «Añadir un botón Reiniciar»",
+      "specPhase": "El agente lee la spec y el proyecto",
       "implementPhase": "Construyendo el cambio",
-      "implementDone": "La compilación pasa · 4 archivos modificados",
+      "implementDone": "Cambio escrito · 4 archivos modificados",
       "testPhase": "Probando cada criterio de aceptación",
-      "testDone": "5 pruebas pasan",
+      "testDone": "3 de 3 criterios demostrados · {{tests}} pruebas pasan",
       "reviewPhase": "Revisión independiente del cambio",
-      "shipped": "Entregada · el pull request espera tu revisión"
+      "shipped": "Entregada · el cambio espera en su propia rama"
     },
     "delivery": {
-      "title": "Pull request (grabado)",
+      "title": "La entrega (grabada)",
       "summary": "{{tests}} pruebas pasan · todos los criterios de aceptación probados. El cambio está listo para tu decisión.",
-      "decision": "De verdad, el pull request de la spec te espera aquí: tú decides qué pasa con él. Nada se integra sin ti."
+      "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se integra sin ti."
     },
     "replay": "Repetir",
     "close": "Cerrar"
@@ -159,7 +158,7 @@
           },
           "delivery": {
             "title": "Entregado como PR",
-            "body": "El trabajo termina en una pull request revisada o en un merge local, nunca en un push por sorpresa."
+            "body": "El trabajo termina en una pull request revisada o, si el proyecto no tiene remoto, en un commit en su propia rama. Nada se fusiona sin ti."
           }
         }
       },

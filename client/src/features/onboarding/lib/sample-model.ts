@@ -36,7 +36,8 @@ export interface SampleStatus {
   launch: SampleLaunch
 }
 
-const FALLBACK_ESTIMATE: SampleEstimate = { minutes: [5, 12], usd: [0.5, 2] }
+/** What each of the sample's Specs took with Claude Sonnet, and room for slower or dearer models. */
+const FALLBACK_ESTIMATE: SampleEstimate = { minutes: [1, 5], usd: [0.2, 1] }
 
 function pair(value: unknown, fallback: [number, number]): [number, number] {
   if (Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return [value[0], value[1]]

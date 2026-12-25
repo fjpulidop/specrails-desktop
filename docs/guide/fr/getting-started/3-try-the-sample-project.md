@@ -13,8 +13,8 @@ Créer l'exemple n'exécute rien et ne coûte rien. Choisissez **Créer le proje
 Une petite carte guide montre le vrai Tableau, une étape à la fois. Vous pouvez la fermer ; la pastille **Projet exemple** la fait revenir.
 
 1. **La Spec.** Chaque Spec dit quoi construire et comment savoir que c'est terminé.
-2. **Le rail.** **Exécuter la première spec** la lance sur un rail : un agent la construit seul, prouve chaque critère d'acceptation et la livre. Il s'arrête et demande avant de dépasser une petite limite de dépenses.
-3. **La revue.** Rien n'est fusionné tout seul. Quand le rail livre, la pull request de la Spec vous attend.
+2. **Le rail.** **Exécuter la première spec** la lance sur un rail : un agent la construit seul, prouve chaque critère d'acceptation et la livre. Si continuer l'obligeait à enfreindre une de ses [règles](../building/2-rules-and-limits.md), il s'arrête et dit laquelle.
+3. **La revue.** Rien n'est fusionné tout seul. L'exemple n'a pas de dépôt distant : le changement terminé vous attend sur sa propre branche. Dans un projet qui en a un, il vous attend sous forme de pull request.
 
 Si aucun fournisseur n'est encore installé et connecté, vous obtenez **Voir une exécution enregistrée** à la place : une rediffusion clairement signalée qui n'exécute rien et ne facture rien. Connectez-vous à un fournisseur, puis choisissez **Vérifier à nouveau** pour la construire pour de vrai.
 

@@ -18,7 +18,7 @@ describe('readSampleStatus', () => {
 
   it('treats an unreadable launch as not ready (never a crash) and keeps a safe estimate', () => {
     const status = readSampleStatus({ catalog: [], sample: null, launch: { ready: true, preset: { provider: 1 } } })
-    expect(status?.launch).toMatchObject({ ready: false, reason: 'no_provider', estimate: { minutes: [5, 12], usd: [0.5, 2] } })
+    expect(status?.launch).toMatchObject({ ready: false, reason: 'no_provider', estimate: { minutes: [1, 5], usd: [0.2, 1] } })
     expect(readSampleStatus(null)).toBeNull()
     expect(readSampleStatus({ launch: { ready: false, reason: 'not_signed_in' } })?.launch).toMatchObject({ ready: false, reason: 'not_signed_in' })
   })
