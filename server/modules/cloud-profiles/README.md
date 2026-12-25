@@ -404,6 +404,8 @@ another one, or a phone, until its person says so on it.**
 - **An order never says how**: a word of a closed list, what it is about, and a hash of what the person had in front (`seen…`).
   The computer that gets it knows which of its own routes that is, and goes through it as if it were the window, with one difference: the
   caller is an order (`callerOf`), so whatever is only for the person in front of the screen is refused.
+  Each side writes that hash by itself, so what a Spec says of itself (`definitionOf`) is part of what they agree on: a page of the phone stays open
+  for days, and one from before a field was added launches with the text that it knows (`toldBefore`). Whoever adds another field takes care of the pages of then.
 - **The thirteen steps** are written at the top of [order-runner.ts](runtime/order-runner.ts), and their order matters: nothing is
   looked at before it opened with a compared key, nothing is asked of the server before everything here agrees, and it is written down that it
   begins before anything is done. Specrails closed in the middle never does it twice: what had begun and not finished is `unknown`, unless

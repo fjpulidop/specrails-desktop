@@ -97,8 +97,8 @@ export function createOrders(deps: OrdersDeps) {
   const isHere = (id: string | null): boolean => id !== null && deps.isOurs(id)
 
   /** What says that the person was looking at what is there now, of what both computers can read by themselves. */
-  function seenNow(kind: OrderKind, project: Open, local: LocalName): string | null {
-    const seen = seenIn(kind, local, name => read(project, name as LocalName))
+  function seenNow(kind: OrderKind, project: Open, local: LocalName, before = false): string | null {
+    const seen = seenIn(kind, local, name => read(project, name as LocalName), before)
     return seen === null ? null : seenOf(seen)
   }
 
@@ -116,7 +116,7 @@ export function createOrders(deps: OrdersDeps) {
       case 'spec.deliver': return asksOf(project, local).delivery?.seen === order.seen
       case 'mission.send': return !!(read(project, local) as unknown as MissionDocument | null | undefined)?.messages.some(({ id }) => id === order.seen)
       case 'mission.card': return cardOf(project, order)?.seen === order.seen
-      default: return seenNow(order.kind, project, local) === order.seen
+      default: return seenNow(order.kind, project, local) === order.seen || (isLaunch(order.kind) && seenNow(order.kind, project, local, true) === order.seen)
     }
   }
   const openProject = (order: Pick<Order, 'project' | 'profile'>): Open | null => { const project = store.project(order.project); return project?.projectId && project.profileId === order.profile ? { ...project, projectId: project.projectId } : null }
