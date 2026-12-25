@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, goesWithYes, intentView, leaveToBuilder, lookedAtProject, noteNotStarted, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, undoGesture, untouchedQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, goesWithYes, intentView, leaveToBuilder, lookedAtProject, noteNotStarted, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, undoGesture, untouchedQuestions, withReaderQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, readerScope, recordDecision, startBuilding, type ReaderFinding, type Said, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -403,6 +403,30 @@ describe('the reading', () => {
     const closed = closeReading(read(defined(), [{ about: 'question', text: 'Whose is it?' }, ...questions]), hash, T1)
     expect(untouchedQuestions(closed).map(item => item.question)).toEqual([SEPARATOR, 'One?', 'Two?'])
     expect(closed.openQuestions.filter(item => item.delegated).map(item => item.question)).toEqual(['Whose is it?', 'Three?'])
+  })
+
+  it('keeps in front of the person what an earlier version had asked them, until they answer it', () => {
+    // It did not write whose each question was: all of them were theirs, and it was not saved while one was open.
+    const now = read(defined({ openQuestions: [{ question: 'Which encoding?', answer: 'UTF-8.' }] }), [{ about: 'question', text: 'Who can export?' }, { about: 'coverage', text: 'Names with commas.' }, ...['One?', 'Two?', 'Three?'].map(text => ({ about: 'question' as const, text }))])
+    const { reading: _reading, ...rest } = now, old: SpecRecord = { ...rest, marks: now.marks.map(({ who: _who, ...mark }) => mark) }
+    const record = withReaderQuestions(old)
+    expect(untouchedQuestions(record).map(item => item.question)).toEqual(['Who can export?', 'One?', 'Two?', 'Three?'])
+    expect(openMarks(record).map(mark => mark.about)).toEqual(['coverage'])
+    expect(record.updatedAt).toBe(old.updatedAt)
+    // They are what the reader asked: nothing new to read, and nothing agrees to it for them.
+    expect(intentView(record, hash)).toMatchObject({ stage: 'asks', asks: 4 })
+    expect(unread(record)).toBe(false)
+    expect(code(() => agree(record, { then: 'save', via: 'app' }, T1))).toBe('not-sufficient')
+    const answered = [1, 2, 3, 4].reduce((next, position) => answerQuestion(next, position, position === 1 ? { answer: 'Only the owner.' } : { delegated: true }, T1), record)
+    expect(agree(read(answered), { then: 'save', via: 'app' }, T1)).toMatchObject({ state: 'saved', openQuestions: [{ answer: 'UTF-8.' }, { question: 'Who can export?', answer: 'Only the owner.' }, { delegated: true }, { delegated: true }, { delegated: true }] })
+    expect(withReaderQuestions(record)).toBe(record)
+  })
+  it('takes for an earlier version’s neither a question that says whose it is, nor one of a Spec', () => {
+    const marked = read(defined(), [{ about: 'question', text: 'Whose is it?' }, { about: 'question', text: 'Who can export?', who: 'person' }])
+    expect(openMarks(marked).map(mark => mark.who)).toEqual(['builder', 'person'])
+    expect(withReaderQuestions(marked)).toBe(marked)
+    const saved = { ...agree(read(defined()), { then: 'save', via: 'app' }, T1), marks: [{ id: 'M1', about: 'question' as const, text: 'Who can export?', state: 'open' as const, at: T0 }] }
+    expect(withReaderQuestions(saved)).toBe(saved)
   })
 
   it('says what was reworded after the last look, and counts it as read', () => {

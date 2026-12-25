@@ -72,7 +72,7 @@ export interface ReaderMark {
   dismissedAt?: string
   /** The criterion added or reworded to answer it, or the decision taken, when that is what resolved it. */
   answeredBy?: string
-  /** Who can answer a question: the project itself, only the person, or whoever builds it. */
+  /** Who can answer a question: the project itself, only the person, or whoever builds it. A question without it is of an earlier version, which asked them all to the person. */
   who?: MarkAnswerer
   /** How it was settled without a change. `where` the answer already was: a path, or the conversation. */
   settled?: { by: SpecActor | 'builder'; text: string; where?: string; at: string }
@@ -666,7 +666,7 @@ export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFin
     const issued = nextId(next, 'M')
     next = { ...next, counters: issued.counters }
     const suggestion = finding.suggestion ? clean(finding.suggestion, SPEC_LIMITS.criterion, 'A suggestion') : ''
-    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.who ? { who: finding.who } : {}) })
+    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.about === 'question' ? { who: finding.who ?? 'builder' } : {}) })
   }
   return touch(next, now, { marks, readerSeen: seenByReader(read, hash, now) })
 }
