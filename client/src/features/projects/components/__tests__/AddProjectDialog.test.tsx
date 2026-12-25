@@ -142,12 +142,12 @@ describe('AddProjectDialog', () => {
     const { rerender } = render(<AddProjectDialog open onClose={vi.fn()} />)
     await waitFor(() => expect(screen.getByTestId('prerequisites-panel')).toHaveAttribute('data-state', 'ok'))
     await user.type(screen.getByPlaceholderText('/Users/me/my-project'), '/projects/skills')
-    await user.type(screen.getByRole('textbox', { name: /Code workspace path/ }), 'skills-studio\nskills-service')
+    await user.type(screen.getByRole('textbox', { name: /Folders with the code/ }), 'skills-studio\nskills-service')
     await user.click(screen.getByTestId('add-project-submit'))
     await waitFor(() => expect(mockAddProject).toHaveBeenCalledWith('/projects/skills', undefined, undefined, [], ['skills-studio', 'skills-service']))
     rerender(<AddProjectDialog open={false} onClose={vi.fn()} />)
     rerender(<AddProjectDialog open onClose={vi.fn()} />)
-    expect(screen.getByRole('textbox', { name: /Code workspace path/ })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: /Folders with the code/ })).toHaveValue('')
   })
 
   it('preserves the multi-root draft on server rejection and lets the user remove a conflicting folder', async () => {

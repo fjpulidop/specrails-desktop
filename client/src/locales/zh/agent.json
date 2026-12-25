@@ -65,7 +65,7 @@
     "archived": "已归档"
   },
   "history": {
-    "hint": "浏览提示历史 — 输入以编辑，↑↓ 导航"
+    "hint": "你之前的消息 — 输入即可编辑，↑↓ 切换"
   },
   "queue": {
     "send": "将消息加入队列",
@@ -142,7 +142,7 @@
         "hint": "@ 文件、Spec、项目 · @spec: @file: 缩小范围"
       },
       "trace": {
-        "title": "追踪",
+        "title": "Spec",
         "hint": "# 按编号引用 Spec"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "引用",
       "referenceHint": "项目、Spec、任务",
-      "trace": "追踪",
+      "trace": "Spec",
       "traceHint": "按编号引用 Spec",
       "action": "操作",
       "actionHint": "创建、启动、检查",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "添加文档、图片、日志",
       "browserCapture": "浏览器捕获",
       "browserCaptureHint": "捕获页面区域并添加到此任务"
+    },
+    "group": {
+      "project": "此任务的项目",
+      "mission": "此任务",
+      "added": "已在消息中",
+      "underWay": "进行中",
+      "specs": "Spec",
+      "files": "文件",
+      "openProject": "打开的项目",
+      "projects": "项目",
+      "create": "创建",
+      "refine": "修改",
+      "review": "查看",
+      "navigate": "查找与打开",
+      "integrate": "连接",
+      "configure": "设置"
+    },
+    "mayCost": "可能产生费用",
+    "actions": {
+      "createSpec": {
+        "title": "创建 Spec",
+        "subtitle": "把这些内容变成一个 Spec"
+      },
+      "updateSpec": {
+        "title": "更新 Spec",
+        "subtitle": "修改你选中的 Spec"
+      },
+      "status": {
+        "title": "显示状态",
+        "subtitle": "概述项目的进展"
+      },
+      "diagnose": {
+        "title": "诊断",
+        "subtitle": "检查 Git、配置、Jira 和失败的内容"
+      },
+      "compare": {
+        "title": "比较",
+        "subtitle": "比较你选中的 Spec、更改或费用"
+      },
+      "summarize": {
+        "title": "总结",
+        "subtitle": "精简你选中的内容"
+      },
+      "saveAsSpec": {
+        "title": "另存为 Spec",
+        "subtitle": "把你选中的内容保存为 Spec"
+      },
+      "generateReport": {
+        "title": "撰写报告",
+        "subtitle": "用你选中的内容生成一份文档"
+      },
+      "showSpend": {
+        "title": "显示花费",
+        "subtitle": "查看费用和上限"
+      },
+      "search": {
+        "title": "在此项目中搜索",
+        "subtitle": "查找 Spec、文件或任务"
+      },
+      "searchAll": {
+        "title": "在所有项目中搜索",
+        "subtitle": "在每个项目中查找"
+      },
+      "open": {
+        "title": "打开",
+        "subtitle": "在 Specrails 中打开你选中的内容"
+      },
+      "showDiff": {
+        "title": "显示更改",
+        "subtitle": "查看你选中的工作改了什么"
+      },
+      "filesTouched": {
+        "title": "显示涉及的文件",
+        "subtitle": "查看你选中的工作涉及哪些文件"
+      },
+      "connectJira": {
+        "title": "连接 Jira",
+        "subtitle": "把项目与 Jira 看板关联起来"
+      },
+      "syncJira": {
+        "title": "同步 Jira",
+        "subtitle": "让 Spec 与 Jira 保持一致"
+      },
+      "installPlugin": {
+        "title": "安装插件",
+        "subtitle": "先看它会改动什么，再安装"
+      },
+      "setLimit": {
+        "title": "设置上限",
+        "subtitle": "更改支出上限"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "在所有项目中搜索",
+        "subtitle": "在每个项目中查找“{{query}}”",
+        "text": "在我的所有项目中查找“{{query}}”"
+      },
+      "create": {
+        "title": "创建“{{query}}”",
+        "subtitle": "把它变成一个 Spec",
+        "text": "创建一个 Spec：{{query}}"
+      },
+      "archived": {
+        "title": "包括已关闭的",
+        "subtitle": "在已关闭和已丢弃的 Spec 中查找“{{query}}”",
+        "text": "也在已关闭和已丢弃的 Spec 中查找“{{query}}”"
+      },
+      "ask": {
+        "title": "向代理询问“{{query}}”",
+        "subtitle": "保留你的原文，由代理来处理"
+      }
     }
   },
   "mission": {
@@ -597,7 +709,7 @@
     "plan": "从一个问题开始",
     "planSpec": "我想解决这个问题："
   },
-  "emptyLegend": "↑ 调出上一条提示",
+  "emptyLegend": "↑ 调出上一条消息",
   "missionHome": {
     "greeting": "{{project}} 接下来要交付什么？",
     "greetingNoProject": "接下来要交付什么？",

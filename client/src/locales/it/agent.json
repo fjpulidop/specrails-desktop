@@ -65,7 +65,7 @@
     "archived": "Archiviati"
   },
   "history": {
-    "hint": "Cronologia prompt — scrivi per modificare, ↑↓ per navigare"
+    "hint": "I tuoi messaggi precedenti — scrivi per modificare, ↑↓ per spostarti"
   },
   "queue": {
     "send": "Metti il messaggio in coda",
@@ -142,7 +142,7 @@
         "hint": "@ file, Spec, progetti · @spec: @file: restringono"
       },
       "trace": {
-        "title": "Traccia",
+        "title": "Spec",
         "hint": "# una Spec per numero"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "Riferimento",
       "referenceHint": "Progetti, Spec, missioni",
-      "trace": "Traccia",
+      "trace": "Spec",
       "traceHint": "Una Spec per numero",
       "action": "Azione",
       "actionHint": "Crea, avvia, ispeziona",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "Aggiungi doc, immagini, log",
       "browserCapture": "Cattura dal browser",
       "browserCaptureHint": "Cattura un'area della pagina per questa missione"
+    },
+    "group": {
+      "project": "Il progetto di questa missione",
+      "mission": "Questa missione",
+      "added": "Già nel messaggio",
+      "underWay": "In corso",
+      "specs": "Spec",
+      "files": "File",
+      "openProject": "Il progetto aperto",
+      "projects": "Progetti",
+      "create": "Crea",
+      "refine": "Ritocca",
+      "review": "Esamina",
+      "navigate": "Cerca e apri",
+      "integrate": "Collega",
+      "configure": "Configura"
+    },
+    "mayCost": "Può costare",
+    "actions": {
+      "createSpec": {
+        "title": "Crea una Spec",
+        "subtitle": "Ne fa una Spec"
+      },
+      "updateSpec": {
+        "title": "Aggiorna una Spec",
+        "subtitle": "Cambia la Spec che hai scelto"
+      },
+      "status": {
+        "title": "Mostra lo stato",
+        "subtitle": "Riassume a che punto è il progetto"
+      },
+      "diagnose": {
+        "title": "Diagnostica",
+        "subtitle": "Guarda Git, la configurazione, Jira e ciò che non è riuscito"
+      },
+      "compare": {
+        "title": "Confronta",
+        "subtitle": "Confronta le Spec, le modifiche o i costi che hai scelto"
+      },
+      "summarize": {
+        "title": "Riassumi",
+        "subtitle": "Accorcia ciò che hai scelto"
+      },
+      "saveAsSpec": {
+        "title": "Salva come Spec",
+        "subtitle": "Tiene come Spec ciò che hai scelto"
+      },
+      "generateReport": {
+        "title": "Scrivi un rapporto",
+        "subtitle": "Fa un documento di ciò che hai scelto"
+      },
+      "showSpend": {
+        "title": "Mostra la spesa",
+        "subtitle": "Mostra il costo e i limiti"
+      },
+      "search": {
+        "title": "Cerca in questo progetto",
+        "subtitle": "Trova Spec, file o missioni"
+      },
+      "searchAll": {
+        "title": "Cerca in tutti i progetti",
+        "subtitle": "Guarda in ogni progetto"
+      },
+      "open": {
+        "title": "Apri",
+        "subtitle": "Apre in Specrails ciò che hai scelto"
+      },
+      "showDiff": {
+        "title": "Mostra le modifiche",
+        "subtitle": "Mostra che cosa ha cambiato il lavoro scelto"
+      },
+      "filesTouched": {
+        "title": "Mostra i file toccati",
+        "subtitle": "Mostra quali file ha toccato il lavoro scelto"
+      },
+      "connectJira": {
+        "title": "Collega Jira",
+        "subtitle": "Lega il progetto a una board di Jira"
+      },
+      "syncJira": {
+        "title": "Sincronizza Jira",
+        "subtitle": "Aggiorna le Spec con Jira"
+      },
+      "installPlugin": {
+        "title": "Installa un plugin",
+        "subtitle": "Mostra che cosa cambia, poi lo installa"
+      },
+      "setLimit": {
+        "title": "Imposta un limite",
+        "subtitle": "Cambia i limiti di spesa"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "Cerca in tutti i progetti",
+        "subtitle": "Cerca «{{query}}» in ogni progetto",
+        "text": "Cerca «{{query}}» in tutti i miei progetti"
+      },
+      "create": {
+        "title": "Crea «{{query}}»",
+        "subtitle": "Ne fa una Spec",
+        "text": "Crea una Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Includi quelle chiuse",
+        "subtitle": "Cerca «{{query}}» nelle Spec chiuse e scartate",
+        "text": "Cerca «{{query}}» anche nelle Spec chiuse e scartate"
+      },
+      "ask": {
+        "title": "Chiedi all’agente di «{{query}}»",
+        "subtitle": "Resta come l’hai scritto; ci pensa l’agente"
+      }
     }
   },
   "mission": {
@@ -597,7 +709,7 @@
     "plan": "Parti da un problema",
     "planSpec": "Voglio risolvere questo problema: "
   },
-  "emptyLegend": "↑ richiama il tuo ultimo prompt",
+  "emptyLegend": "↑ richiama il tuo ultimo messaggio",
   "missionHome": {
     "greeting": "Cosa deve andare in consegna dopo in {{project}}?",
     "greetingNoProject": "Cosa deve andare in consegna dopo?",
