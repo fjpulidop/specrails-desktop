@@ -1883,7 +1883,8 @@
       "runtime/mission-session-projector.ts",
       "runtime/mobile-view.ts",
       "runtime/person-messages.ts",
-      "runtime/session-renewal.ts"
+      "runtime/session-renewal.ts",
+      "runtime/turn-transcript.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -2183,6 +2184,7 @@
         "../../../attachment-manager",
         "../../../db",
         "../../agents/runtime/agent-store",
+        "./mission-live",
         "./mission-plan",
         "node:crypto",
         "node:string_decoder"

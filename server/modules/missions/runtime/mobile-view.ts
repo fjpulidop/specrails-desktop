@@ -3,6 +3,7 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { createHash } from 'node:crypto'
+import { sendableText } from './mission-live'
 import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
 
 /**
@@ -70,6 +71,28 @@ const words = (value: unknown, max = CARD_TEXT): string | null => typeof value =
 /** `pick`, with long text cut to a card's length. */
 const pickText = (value: unknown, keys: string[]) => Object.fromEntries(Object.entries(pick(value, keys)).map(([key, item]) => [key, typeof item === 'string' ? words(item) : item]))
 
+/** What the calls between two things the agent said did (`turn-work`): never which command, path or output. */
+export const workCard = (work: unknown): Record<string, unknown> => ({
+  ...pickText(work, ['kind', 'turnId', 'startedAt', 'endedAt', 'calls', 'running', 'failed', 'asked']),
+  did: list(record(work).did).slice(0, 8).map((one) => pick(one, ['do', 'n', 'added', 'removed'])),
+})
+
+/** A turn that runs, with the piece that is open. What a call was given stays on Desktop. */
+function liveTurn(value: unknown): Record<string, unknown> | null {
+  const turn = record(value), piece = record(turn.piece), now = record(piece.now)
+  if (typeof turn.id !== 'string') return null
+  return { ...pick(turn, ['id', 'origin', 'startedAt']), piece: typeof piece.id !== 'string' ? null : {
+    ...pick(piece, ['kind', 'id', 'startedAt']),
+    ...(piece.kind === 'work' ? { work: workCard(piece.work), now: typeof now.tool === 'string' ? pickText(now, ['toolId', 'tool', 'do', 'startedAt']) : null } : {}),
+  } }
+}
+
+/** The open text of a turn, as far as it can leave this computer (the gateway sends the rest as it comes). */
+const openText = (text: unknown, turn: unknown): string => {
+  const grewAt = Date.parse(String(record(record(turn).piece).grewAt ?? ''))
+  return sendableText(String(text ?? ''), Number.isFinite(grewAt) ? Date.now() - grewAt : Infinity)
+}
+
 /**
  * What a `system` row shows on the phone, or null when it shows nothing there
  * (a record the app keeps for itself, or a kind this view does not know).
@@ -89,6 +112,9 @@ function systemCard(content: string): Record<string, unknown> | null {
     // Older histories: a mission continued on its own after a limit (or hit its daily cap); the supervisor healed delivery.
     case 'mission-auto-continue': return pickText(row, ['kind', 'status', 'reason', 'attempt', 'max', 'at'])
     case 'mission-healed': return pickText(row, ['kind', 'action', 'at'])
+    case 'turn-work': return workCard(row)
+    // How a turn that did not end by itself ended: the person stopped it, its provider failed…
+    case 'turn-end': return pickText(row, ['kind', 'turnId', 'status', 'code', 'provider', 'detail', 'startedAt', 'endedAt'])
     default: return null
   }
 }
@@ -151,8 +177,28 @@ function subagentsOf(session: Record<string, unknown>): Array<Record<string, unk
   })
 }
 
+/** The window: what the person sent and the turns of the agent, each whole, counted together; and rows, at most. */
+const WINDOW_MAX = 200
+const WINDOW_ROWS_MAX = 600
+
+/** How many of the last rows are in the window. */
+function windowOf(messages: readonly unknown[]): number {
+  const turns = new Set<string>()
+  let taken = 0, counted = 0
+  for (; taken < Math.min(messages.length, WINDOW_ROWS_MAX); taken += 1) {
+    const { role, core_turn_id: turnId } = record(messages[messages.length - 1 - taken])
+    if (role !== 'user' && typeof turnId === 'string') {
+      if (turns.has(turnId)) continue
+      if (counted === WINDOW_MAX) break
+      turns.add(turnId)
+    } else if (counted === WINDOW_MAX) break
+    counted += 1
+  }
+  return taken
+}
+
 /** Explicit mobile DTO of `GET /api/agent/conversations/:id` (its raw body):
- * the last 200 messages with receipts, automatic turns, intents, attachments
+ * the last messages with receipts, automatic turns, intents, attachments
  * and cards, the queue and the live reply, within one shared text budget. */
 export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLookup = () => null, options: { rich?: boolean } = {}) {
   const data = record(value)
@@ -169,7 +215,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     if (text.length < raw.length) truncated = true
     return text
   }
-  const live = record(data.live), liveRaw = String(live.streamingText ?? '')
+  const live = record(data.live), liveRaw = openText(live.streamingText, live.turn)
   const streamingText = take(liveRaw, 80_000)
   const pending = Array.isArray(data.pendingMessages) ? data.pendingMessages : []
   const pendingMessages = pending.slice(0, 50).map(value => {
@@ -178,7 +224,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
   })
   // Turns the session started itself are live too, with their own words.
   const background = record(live.background)
-  const backgroundText = typeof background.turnId === 'string' ? take(String(background.text ?? ''), 80_000) : ''
+  const backgroundText = typeof background.turnId === 'string' ? take(openText(background.text, background.turn), 80_000) : ''
   const bounded: Record<string, unknown>[] = []
   // A row that shows nothing on the phone is left out: it would take the
   // place of a message in the window, and stand as the mission's last one.
@@ -189,8 +235,9 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     // A phone that does not say it knows the newer cards would draw each as a delivery.
     if (card && (options.rich || LEGACY_CARDS.has(String(card.kind)))) shown.push({ message, card })
   }
-  if (shown.length > 200) truncated = true
-  for (const { message, card } of shown.slice(-200).reverse()) {
+  const inWindow = windowOf(shown.map(({ message }) => message))
+  if (shown.length > inWindow) truncated = true
+  for (const { message, card } of shown.slice(shown.length - inWindow).reverse()) {
     const raw = String(record(message).content ?? '')
     if (remaining === 0) { truncated = true; break }
     const content = record(message).role === 'system' ? '' : take(raw, 40_000)
@@ -218,7 +265,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     live: {
       ...pick(live, ['isStreaming', 'startedAt']), streamingText, textTruncated: streamingText.length < liveRaw.length,
       ...(typeof live.tool === 'string' ? { tool: live.tool.slice(0, 100) } : {}),
-      ...(typeof background.turnId === 'string' ? { background: { startedAt: background.startedAt ?? null, text: backgroundText, ...(typeof background.tool === 'string' ? { tool: background.tool.slice(0, 100) } : {}) } } : {}),
+      turn: liveTurn(live.turn),
+      ...(typeof background.turnId === 'string' ? { background: { startedAt: background.startedAt ?? null, text: backgroundText, ...(typeof background.tool === 'string' ? { tool: background.tool.slice(0, 100) } : {}), turn: liveTurn(background.turn) } } : {}),
       phase: typeof session.residentPhase === 'string' ? session.residentPhase : 'idle',
       liveSubagents: typeof session.liveSubagents === 'number' ? session.liveSubagents : 0,
     } }

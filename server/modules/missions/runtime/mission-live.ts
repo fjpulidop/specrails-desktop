@@ -17,7 +17,8 @@ interface LiveCall {
   startedAt: string
 }
 type LivePiece =
-  | { kind: 'said'; id: string; startedAt: string; text: string }
+  /** `grewAt`: when its last words came. */
+  | { kind: 'said'; id: string; startedAt: string; grewAt: string; text: string }
   /** `now`: the newest of the calls that run. */
   | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: LiveCall | null }
 export interface LiveTurn {
@@ -50,7 +51,7 @@ export function liveTurnMoved(conversationId: string, turnId: string, id: string
   const turn = find(conversationId, turnId)
   if (!turn) return
   if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
-  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, text: change.piece.text }; return }
+  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text }; return }
   const { call } = change
   const previews = inputs.get(turnId) ?? new Map<string, string>()
   if (call.endedAt !== null) previews.delete(call.id)
@@ -84,6 +85,11 @@ export function liveTurnOf(conversationId: string, lane: Lane): LiveTurn | null 
   return lanes[lane].get(conversationId) ?? null
 }
 
+/** Both, the person's first. */
+export function liveTurnsOf(conversationId: string): LiveTurn[] {
+  return (Object.keys(lanes) as Lane[]).map((lane) => lanes[lane].get(conversationId)).filter((turn) => turn !== undefined)
+}
+
 /** Called after a turn the agent ran on its own ended (the queue it held can move). Returns the unsubscribe. */
 export function onBackgroundTurnEnded(listener: (conversationId: string) => void): () => void {
   endListeners.add(listener)
@@ -95,5 +101,24 @@ export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind =
 
 /** The turn as a window gets it: its open text travels beside it. */
 export function liveTurnView({ turnId, origin, startedAt, piece }: LiveTurn) {
-  return { id: turnId, origin, startedAt, piece: piece?.kind === 'said' ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt } : piece }
+  return { id: turnId, origin, startedAt, piece: piece?.kind === 'said' ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt } : piece }
+}
+
+/** How long a last word is waited for, and the longest one: no path, address or key is longer. */
+const WORD_WAIT_MS = 1_000
+const WORD_MAX = 512
+
+/**
+ * What can leave this computer of a text that is being written: all but its last word, which could be the beginning of
+ * a path or a key that nobody would tell as such until it is whole. After a second without news it goes too. Only
+ * ASCII waits: Chinese and Japanese do not put spaces between their words.
+ */
+export function sendableText(text: string, quietMs: number): string {
+  if (quietMs >= WORD_WAIT_MS) return text
+  let end = text.length
+  while (end > 0 && text.charCodeAt(end - 1) > 0x20 && text.charCodeAt(end - 1) < 0x7f) {
+    end -= 1
+    if (text.length - end > WORD_MAX) return text
+  }
+  return text.slice(0, end)
 }

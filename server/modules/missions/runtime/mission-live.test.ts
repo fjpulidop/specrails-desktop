@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boundary, callEnded, callStarted, newTurn, said, type PieceChange, type TurnPieces } from '../../agent-sessions'
-import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnStarted, liveTurnView, onBackgroundTurnEnded, openTextOf } from './mission-live'
+import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnsOf, liveTurnStarted, liveTurnView, onBackgroundTurnEnded, openTextOf, sendableText } from './mission-live'
 
 const at = (second: number) => `2026-12-25T10:00:0${second}.000Z`
 
@@ -21,10 +21,10 @@ describe('what the agent of a mission is doing now', () => {
     expect(liveTurnOf('c', 'person')).toEqual({ turnId: 't1', origin: 'user', startedAt: at(0), piece: null, tool: null })
     tell(said(pieces, { delta: 'Hello ', at: at(1) }))
     tell(said(pieces, { delta: 'there', at: at(2) }))
-    expect(liveTurnOf('c', 'person')!.piece).toEqual({ kind: 'said', id: 'p0', startedAt: at(1), text: 'Hello there' })
+    expect(liveTurnOf('c', 'person')!.piece).toEqual({ kind: 'said', id: 'p0', startedAt: at(1), grewAt: expect.any(String), text: 'Hello there' })
     expect(openTextOf(liveTurnOf('c', 'person'))).toBe('Hello there')
     // The text goes beside it, once.
-    expect(liveTurnView(liveTurnOf('c', 'person')!)).toEqual({ id: 't1', origin: 'user', startedAt: at(0), piece: { kind: 'said', id: 'p0', startedAt: at(1) } })
+    expect(liveTurnView(liveTurnOf('c', 'person')!)).toEqual({ id: 't1', origin: 'user', startedAt: at(0), piece: { kind: 'said', id: 'p0', startedAt: at(1), grewAt: expect.any(String) } })
     tell(boundary(pieces, at(3)))
     expect([liveTurnOf('c', 'person')!.piece, openTextOf(liveTurnOf('c', 'person'))]).toEqual([null, ''])
   })
@@ -54,6 +54,7 @@ describe('what the agent of a mission is doing now', () => {
     liveTurnStarted('c', 'person', { turnId: 't2', origin: 'user', startedAt: at(1) })
     tell(said(pieces, { delta: 'The tests pass', at: at(1) }))
     expect([openTextOf(liveTurnOf('c', 'background')), openTextOf(liveTurnOf('c', 'person'))]).toEqual(['The tests pass', ''])
+    expect(liveTurnsOf('c').map(({ turnId }) => turnId)).toEqual(['t2', 't1'])
     // Another turn's end, or one of another lane, ends nothing here.
     liveTurnEnded('c', 'background', 'stale')
     liveTurnEnded('c', 'person', 't2')
@@ -70,5 +71,20 @@ describe('what the agent of a mission is doing now', () => {
     liveTurnEnded('c', 'person', 't1')
     tell(said(pieces, { delta: 'late', at: at(1) }))
     expect(liveTurnOf('c', 'person')).toBeNull()
+  })
+})
+
+describe('what can leave this computer of a text that is being written', () => {
+  it('all but its last word, until a second goes by without news', () => {
+    expect(sendableText('It is in /Users/an', 0)).toBe('It is in ')
+    expect(sendableText('It is in /Users/an', 1_000)).toBe('It is in /Users/an')
+    expect(sendableText('It is there. ', 0)).toBe('It is there. ')
+    expect(sendableText('/Users', 0)).toBe('')
+  })
+
+  it('a word that no path or key would be is not waited for, nor what is not ASCII', () => {
+    expect(sendableText(`See ${'a'.repeat(512)}`, 0)).toBe('See ')
+    expect(sendableText(`See ${'a'.repeat(513)}`, 0)).toHaveLength(517)
+    expect(sendableText('三つの試験が失敗しました', 0)).toBe('三つの試験が失敗しました')
   })
 })

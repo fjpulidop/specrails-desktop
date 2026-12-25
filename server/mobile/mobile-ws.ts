@@ -1,4 +1,5 @@
 import type { WsMessage } from '../types'
+import { MissionFrames } from './mission-frames'
 import { getMobileEventBus } from './mobile-event-bus'
 import { redact } from './mobile-redact'
 import { timedSync } from '../util/sync-timing'
@@ -15,9 +16,6 @@ const INBOUND_MAX_BYTES = 4096
 // gets here.
 const INBOUND_MAX_PER_MIN = 240
 const HEARTBEAT_MS = 30_000
-/** A reply's words are sent at most this often per mission, gathered (a frame per token floods the link). */
-const DELTA_FLUSH_MS = 120
-const DELTA_MAX = 16_000
 /** Missions one device may follow word by word (the ones on its screen). */
 const WATCHED_MISSIONS_MAX = 8
 
@@ -56,8 +54,6 @@ interface SockState {
   alive: boolean
   /** The missions on the phone's screen; null: a phone that does not say (it gets every mission's words). */
   watchedMissions: Set<string> | null
-  /** Reply words gathered since the last flush, by conversation. */
-  deltas: Map<string, { projectId: string; text: string }>
 }
 
 // The topic NAME 'hub' is part of the mobile wire contract (the phone
@@ -115,19 +111,26 @@ export class MobileWsBridge {
   private _socks = new Set<SockState>()
   private _unsub: (() => void) | null = null
   private _hb: ReturnType<typeof setInterval> | null = null
-  private _deltaFlush: ReturnType<typeof setTimeout> | null = null
   private _clock: () => number
   // BUG-MOBILE-02: resolve a device's per-project ACL. `null` ⇒ unrestricted
   // (all projects, legacy). When provided, a `subscribe` is intersected against
   // it so a companion can only subscribe to projects it was granted. Default
   // resolver (undefined) keeps every device unrestricted — byte-identical legacy.
   private _allowedProjectsFor: (deviceId: string) => Set<string> | null
-  private _missionProjectFor: (conversationId: string) => string | null
+  private _missions: MissionFrames<SockState>
 
   constructor(opts: { clock?: () => number; allowedProjectsFor?: (deviceId: string) => Set<string> | null; missionProjectFor?: (conversationId: string) => string | null } = {}) {
     this._clock = opts.clock ?? (() => Date.now())
     this._allowedProjectsFor = opts.allowedProjectsFor ?? (() => null)
-    this._missionProjectFor = opts.missionProjectFor ?? (() => null)
+    this._missions = new MissionFrames<SockState>({
+      clock: this._clock,
+      projectOf: opts.missionProjectFor ?? (() => null),
+      followersOf: (projectId) => {
+        const allowedFor = this.grantsFor()
+        return [...this._socks].filter((s) => s.topics.has('missions') && s.projects.has(projectId) && allowedFor(s.deviceId) === null)
+      },
+      send: (s, frame) => this.sendText(s, frame),
+    })
   }
 
   start(): void {
@@ -141,7 +144,7 @@ export class MobileWsBridge {
   stop(): void {
     if (this._unsub) { this._unsub(); this._unsub = null }
     if (this._hb) { clearInterval(this._hb); this._hb = null }
-    if (this._deltaFlush) { clearTimeout(this._deltaFlush); this._deltaFlush = null }
+    this._missions.stop()
     for (const s of this._socks) {
       try { s.ws.close(1001, 'gateway stopping') } catch { /* ignore */ }
     }
@@ -158,7 +161,7 @@ export class MobileWsBridge {
       ws, deviceId,
       projects: new Set(), topics: new Set(),
       inbound: [], alive: true,
-      watchedMissions: null, deltas: new Map(),
+      watchedMissions: null,
     }
     this._socks.add(state)
     ws.on('message', (...args: unknown[]) => this.onInbound(state, args[0]))
@@ -205,12 +208,11 @@ export class MobileWsBridge {
         state.topics = new Set(topics)
         break
       }
-      // The missions on the phone's screen: only their replies stream word by
-      // word; the others still announce that they changed.
+      // The missions on the phone's screen: only what their agents say and do is
+      // sent as it happens; the others still announce that they changed.
       case 'watch_missions': {
         const ids = Array.isArray(msg.conversationIds) ? msg.conversationIds.filter((x): x is string => typeof x === 'string' && x.length <= 160) : []
         state.watchedMissions = new Set(ids.slice(0, WATCHED_MISSIONS_MAX))
-        for (const id of [...state.deltas.keys()]) if (!state.watchedMissions.has(id)) state.deltas.delete(id)
         break
       }
     }
@@ -225,33 +227,17 @@ export class MobileWsBridge {
     if (INBOX_NUDGE_TYPES.has(msg.type)) this.nudgeInbox(msg)
     const topic = topicFor(msg.type)
     if (!topic || this._socks.size === 0) return
+    if (topic === 'missions') {
+      const { conversationId, process } = msg as { conversationId?: string; process?: { chatId?: string } }
+      const id = conversationId ?? process?.chatId
+      // The mission's project is only looked up when somebody follows missions.
+      if (id && [...this._socks].some((s) => s.topics.has('missions'))) this._missions.hear(id, msg)
+      return
+    }
     const allowedFor = this.grantsFor()
     // The frame every socket that takes this message gets, built on first use.
     let frame: string | null = null
     const shared = (build: () => unknown): string => (frame ??= JSON.stringify(build()))
-    if (topic === 'missions') {
-      const value = msg as unknown as Record<string, unknown>
-      const process = value.process as { chatId?: string } | undefined
-      const cid = typeof value.conversationId === 'string' ? value.conversationId : process?.chatId
-      let projectId: string | null | undefined
-      for (const s of this._socks) {
-        if (allowedFor(s.deviceId) !== null || !s.topics.has('missions')) continue
-        if (projectId === undefined) projectId = cid ? this._missionProjectFor(cid) : null
-        if (!projectId || !s.projects.has(projectId)) continue
-        // The snapshot is authoritative. Events are bounded invalidation hints;
-        // never stream tool inputs/results or arbitrary provider payloads.
-        if (msg.type === 'agent_stream') {
-          if (cid && (s.watchedMissions === null || s.watchedMissions.has(cid))) this.gatherDelta(s, projectId, cid, String(value.delta ?? ''))
-          continue
-        }
-        // What was said before this event reaches the phone before it.
-        if (cid) this.flushDelta(s, cid)
-        const mission = projectId
-        this.sendText(s, shared(() => redact({ type: 'mission.updated', projectId: mission, conversationId: cid, event: msg.type, timestamp: value.timestamp,
-          ...(msg.type === 'agent_tool' ? { tool: String(value.tool ?? '').slice(0, 100) } : {}) })))
-      }
-      return
-    }
     for (const s of this._socks) {
       const allowed = allowedFor(s.deviceId)
       if (topic === 'hub') {
@@ -295,28 +281,6 @@ export class MobileWsBridge {
       if (allowed !== null && !allowed.has(projectId)) continue
       this.sendText(s, frame ??= JSON.stringify({ type: 'inbox.changed', projectId, reason: msg.type }))
     }
-  }
-
-  private gatherDelta(s: SockState, projectId: string, cid: string, delta: string): void {
-    if (!delta) return
-    const words = delta.slice(0, DELTA_MAX)
-    if ((s.deltas.get(cid)?.text.length ?? 0) + words.length > DELTA_MAX) this.flushDelta(s, cid)
-    s.deltas.set(cid, { projectId, text: (s.deltas.get(cid)?.text ?? '') + words })
-    if (this._deltaFlush) return
-    this._deltaFlush = setTimeout(() => {
-      this._deltaFlush = null
-      for (const sock of this._socks) for (const id of [...sock.deltas.keys()]) this.flushDelta(sock, id)
-    }, DELTA_FLUSH_MS)
-    this._deltaFlush.unref?.()
-  }
-
-  private flushDelta(s: SockState, cid: string): void {
-    const held = s.deltas.get(cid)
-    if (!held) return
-    s.deltas.delete(cid)
-    // The grant may have changed while the words were held.
-    if (this._allowedProjectsFor(s.deviceId) !== null) return
-    this.send(s, redact({ type: 'mission.updated', projectId: held.projectId, conversationId: cid, event: 'agent_stream', delta: held.text }))
   }
 
   private heartbeat(): void {

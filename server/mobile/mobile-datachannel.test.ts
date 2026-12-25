@@ -460,7 +460,7 @@ describe('DataChannelPeer liveness (a phone that vanished without closing)', () 
     await vi.advanceTimersByTimeAsync(75_000)
     expect(bridge.socketCount).toBe(1)
     const before = phones.map(({ ch }) => ch.sent.length)
-    for (let i = 0; i < 100; i++) bridge.dispatch({ type: 'agent_tool', conversationId: 'c1', tool: 'Read' } as unknown as WsMessage)
+    for (let i = 0; i < 100; i++) bridge.dispatch({ type: 'agent_usage', conversationId: 'c1' } as unknown as WsMessage)
     const after = phones.map(({ ch }) => ch.sent.length)
     expect(after[0]! - before[0]!).toBe(100)
     expect(after.slice(1)).toEqual(before.slice(1)) // nothing is queued for the gone phones
