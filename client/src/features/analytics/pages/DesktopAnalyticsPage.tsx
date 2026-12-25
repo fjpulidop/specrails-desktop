@@ -6,8 +6,8 @@ import { appWithElsewhere, type ComputersShown } from '../lib/elsewhere'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, TrendingUp } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts'
-import { format, parseISO } from 'date-fns'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import { parseISO } from 'date-fns'
+import { shortDay } from '../../../lib/relative-time'
 import type { DesktopAnalyticsResponse, AnalyticsPeriod } from '../../../types'
 import { PeriodSelector } from '../components/PeriodSelector'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
@@ -165,7 +165,7 @@ function DesktopCostTimeline({ data }: { data: EstimatedTimelinePoint[] }) {
             <XAxis
               dataKey="date"
               ticks={ticks}
-              tickFormatter={(d: string) => { try { return format(parseISO(d), 'd MMM', { locale: getDateFnsLocale() }) } catch { return d } }}
+              tickFormatter={(d: string) => { try { return shortDay(parseISO(d)) } catch { return d } }}
               tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
               axisLine={false}
               tickLine={false}

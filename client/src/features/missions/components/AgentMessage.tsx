@@ -5,7 +5,7 @@ import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, Fil
 import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
-import { toDate } from '../../../lib/relative-time'
+import { shortDay, toDate } from '../../../lib/relative-time'
 import { paintable } from '../lib/live-markdown'
 import { isReadWhole, rehypeSteadyText, splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
 import { cn } from '../../../lib/utils'
@@ -213,7 +213,7 @@ function MessageTime({ iso }: { iso?: string }) {
       title={format(d, 'PPpp', { locale })}
       className="shrink-0 select-none text-xs leading-none tabular-nums text-muted-foreground transition-colors duration-200 group-hover:text-muted-foreground"
     >
-      {format(d, isToday(d) ? 'HH:mm' : 'MMM d, HH:mm', { locale })}
+      {isToday(d) ? format(d, 'HH:mm') : shortDay(d, { withTime: true })}
     </time>
   )
 }
