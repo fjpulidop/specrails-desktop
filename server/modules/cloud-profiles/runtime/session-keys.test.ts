@@ -584,21 +584,19 @@ describe('stopping in the middle', () => {
     ['removing a computer', ({ mac, pc }) => mac.session.removeDevice(idOf(pc)), isOut], ['changing the keys', ({ mac }) => mac.session.changeKeys()], ['letting a phone in', ({ mac, mobile }) => letPhoneIn(mac, mobile), readsOnly],
   ]
 
-  it.each(ACTIONS)('between any two requests while %s loses nothing', async (_what, act, askAgain) => {
-    for (const when of ['before', 'after'] as const) {
-      for (let request = 0; ; request++) {
-        const now = await world(), from = cloud.requests.length
-        // The ones before it go through.
-        const real = cloud.fetch
-        let asked = 0
-        cloud.fetch = (async (...args) => { if (asked++ === request) cloud.failNext(when); if (asked > request + 1) throw new TypeError('fetch failed'); return real(...args) }) as typeof fetch
-        const mac = computer('Mac', now.disk)
-        const result = await outcome(act({ ...now, mac }))
-        cloud.fetch = real
-        const isWhole = cloud.requests.length - from <= request
-        await settles(now, askAgain)
-        if (isWhole) { expect(result).toBe('ok'); expect(request).toBeGreaterThan(3); break }
-      }
+  it.each(ACTIONS.flatMap(([what, act, askAgain]) => (['before', 'after'] as const).map(when => ({ what, when, act, askAgain }))))('between any two requests while $what loses nothing, stopped $when the server has one', async ({ when, act, askAgain }) => {
+    for (let request = 0; ; request++) {
+      const now = await world(), from = cloud.requests.length
+      // The ones before it go through.
+      const real = cloud.fetch
+      let asked = 0
+      cloud.fetch = (async (...args) => { if (asked++ === request) cloud.failNext(when); if (asked > request + 1) throw new TypeError('fetch failed'); return real(...args) }) as typeof fetch
+      const mac = computer('Mac', now.disk)
+      const result = await outcome(act({ ...now, mac }))
+      cloud.fetch = real
+      const isWhole = cloud.requests.length - from <= request
+      await settles(now, askAgain)
+      if (isWhole) { expect(result).toBe('ok'); expect(request).toBeGreaterThan(3); break }
     }
   }, 60_000)
 

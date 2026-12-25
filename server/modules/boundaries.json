@@ -2073,7 +2073,6 @@
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
-        "./build-service",
         "./running-jobs"
       ],
       "runtime/taken-back.ts": [

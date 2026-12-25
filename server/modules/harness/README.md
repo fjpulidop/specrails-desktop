@@ -85,7 +85,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   it is over (`ended-mission`). Launched again, a new mission builds it, with the provider,
   model and effort of the one it had (else its chain's, else the project's provider, which
   also takes over when that one cannot be used on this computer). Deleting the card of what
-  is being built stops it at once, whoever deletes it (`cardDeleted`). `unreachable`
+  is being built stops it at once, whoever deletes it (`cardDeleted`), and so does discarding
+  its Spec, as when the person stops it. `unreachable`
   ([runtime/rail-ports.ts](runtime/rail-ports.ts)) says of any mission whether somebody can
   be spoken to in it: the same rule decides whether an agent is offered to put a pull
   request right before a merge.

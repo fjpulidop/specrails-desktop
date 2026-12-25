@@ -130,8 +130,9 @@ export function TicketDetailModal({
   // The title is the Spec's own: this dialog shows it, the Spec panel is where an Intent's is corrected.
   const title = ticket.title
   // Only what the person touched is kept: the rest follows the card, which another computer may change while it is
-  // open. What is put back as the card has it counts as untouched.
-  const cardPriority = ticket.priority ?? 'medium'
+  // open. What is put back as the card has it counts as untouched. A Spec that comes from an Intent has no priority
+  // until somebody gives it one.
+  const cardPriority = ticket.priority ?? null
   const cardLabels = useMemo(() => ticket.labels ?? [], [ticket.labels])
   const [draft, setDraft] = useState<{ description?: string; priority?: TicketPriority }>({})
   /** The labels added (true) and taken off (false). */
@@ -257,7 +258,7 @@ export function TicketDetailModal({
   const handleSave = useCallback(async () => {
     const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
-    if (priority !== cardPriority) changes.priority = priority
+    if (priority && priority !== cardPriority) changes.priority = priority
     if (JSON.stringify(labels) !== JSON.stringify(cardLabels)) changes.labels = labels
 
     if (Object.keys(changes).length === 0) {
@@ -661,13 +662,13 @@ export function TicketDetailModal({
                 <span className="text-label text-muted-foreground block mb-1.5">
                   {t('fields.priority')}
                 </span>
-                <Select value={priority} disabled={readOnly} onValueChange={(v) => setPriority(v as TicketPriority)}>
+                <Select value={priority ?? ''} disabled={readOnly} onValueChange={(v) => setPriority(v as TicketPriority)}>
                   <SelectTrigger
                     className="h-7 w-full text-xs"
                     aria-label={t('fields.priority')}
                     data-testid="ticket-priority-select"
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="—" />
                   </SelectTrigger>
                   <SelectContent>
                     {PRIORITY_OPTIONS.map((opt) => (
