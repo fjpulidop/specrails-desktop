@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
-import { LiveDot } from '../../../components/ui/live-dot'
+import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
 import { formatElapsed } from '../../../lib/format-duration'
 import { useSecondsSince } from '../hooks/useSecondsSince'
@@ -23,7 +23,7 @@ export function MissionStatusLine({ status, since }: { status: MissionStatus; si
   const seconds = useSecondsSince(since)
   return (
     <div data-testid="agent-activity-chip" data-status={status} className="flex h-6 items-center gap-2 text-label text-muted-foreground">
-      <LiveDot tone={status === 'retrying' ? 'warning' : 'info'} size="xs" aria-hidden />
+      <RunStateDot state={status === 'retrying' ? 'blocked' : 'working'} />
       <motion.span key={status} initial={isReduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12, ease: 'easeOut' }}>
         {t(STATUS_WORDS[status])}
       </motion.span>
