@@ -301,6 +301,7 @@
       "components/spec-panel/RailFacts.tsx",
       "components/spec-panel/RailWait.tsx",
       "components/spec-panel/StandingPill.tsx",
+      "components/spec-panel/spec-words.ts",
       "context/TicketDetailModalContext.tsx",
       "hooks/useSpecChains.ts",
       "hooks/useSpecNotifications.ts",

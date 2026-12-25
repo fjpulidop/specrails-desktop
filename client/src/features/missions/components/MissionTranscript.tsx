@@ -27,9 +27,9 @@ import { EMPTY_LIVE } from '../lib/live-store'
 import { placeSubagents } from '../lib/mission-sessions'
 import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
 import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
-import { isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
+import { automaticTurnKey, isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
 import { turnRowOf } from '../lib/turn-work'
-import { AgentAutomaticTurn, automaticTurnKey } from './AgentAutomaticTurn'
+import { AgentAutomaticTurn } from './AgentAutomaticTurn'
 import { AgentMcpActionLine, parseMcpActionRow } from './AgentMcpActionLine'
 import { AgentMessage } from './AgentMessage'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
@@ -253,7 +253,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     // The provider could not be reached: the card while the mission waits for the network.
     const networkLost = parseNetworkWaitRow(row.content)
     if (networkLost?.status === 'lost') return <MissionNetworkWaitCard row={networkLost} conversationId={row.conversation_id} latest={!elsewhere && latestLostIds.has(row.id)} />
-    // The mission healed or continued on its own: one quiet line, only when it happened.
+    // The mission healed or continued on its own, or its Spec waits alone for what its agent needs: one quiet line, only when it happened.
     const health = parseMissionHealthRow(row.content)
     if (health) return <AgentMissionHealthLine row={health} />
     // A tool call the in-turn agent policy blocked.

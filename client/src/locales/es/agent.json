@@ -963,6 +963,7 @@
       "limit": "Su sesión alcanzó el límite de tiempo en segundo plano; retomó el plan abierto donde se quedó.",
       "stalled": "Su sesión dejó de avanzar; retomó el plan abierto donde se quedó."
     },
+    "waitOver": "Se acabó la espera",
     "show": "Ver por qué",
     "hide": "Ocultar",
     "network": {

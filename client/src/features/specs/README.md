@@ -23,6 +23,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/spec-panel/RailFacts.tsx](components/spec-panel/RailFacts.tsx)
 - [components/spec-panel/RailWait.tsx](components/spec-panel/RailWait.tsx)
 - [components/spec-panel/StandingPill.tsx](components/spec-panel/StandingPill.tsx)
+- [components/spec-panel/spec-words.ts](components/spec-panel/spec-words.ts)
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
 - [hooks/useSpecChains.ts](hooks/useSpecChains.ts)
 - [hooks/useSpecNotifications.ts](hooks/useSpecNotifications.ts)

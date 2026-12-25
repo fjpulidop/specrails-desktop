@@ -100,6 +100,7 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }),
 }))
 
+import { toast } from 'sonner'
 import * as agentApi from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
 import { MissionTranscript } from '../components/MissionTranscript'
@@ -635,6 +636,24 @@ describe('AgentChatContext unread conversations', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
 
     expect(screen.getByTestId('unread-ids').textContent).toBe('')
+  })
+
+  it('calls nobody for what a rail waits for: not when a try of it fails, nor when a line says that it waits', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    const failed = { type: 'agent_error', conversationId: 'c2', error: 'Unable to connect', stored: true }
+
+    await act(async () => {
+      wsHandler!({ type: 'agent_system_row', conversationId: 'c2', messageId: 'wait-1', timestamp: '2026-12-01T10:00:00.000Z', kind: 'rail-wait', v: 1, code: 'waiting-network', since: '2026-12-01T10:00:00.000Z' })
+      wsHandler!({ ...failed, waits: 'network' })
+    })
+    expect(screen.getByTestId('unread-ids').textContent).toBe('')
+    expect(toast.error).not.toHaveBeenCalled()
+
+    await act(async () => { wsHandler!(failed) })
+    expect(screen.getByTestId('unread-ids').textContent).toBe('c2')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
   })
 
   it('clears unread only after selecting the conversation loads successfully', async () => {

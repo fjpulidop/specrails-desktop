@@ -963,6 +963,7 @@
       "limit": "Ihre Sitzung hat das Zeitlimit im Hintergrund erreicht; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte.",
       "stalled": "Ihre Sitzung kam nicht mehr voran; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte."
     },
+    "waitOver": "Das Warten ist vorbei",
     "show": "Warum anzeigen",
     "hide": "Ausblenden",
     "network": {
