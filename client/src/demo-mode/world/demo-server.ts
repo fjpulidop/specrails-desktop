@@ -6,10 +6,12 @@
  */
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
 import type { LocalTicket } from '../../types'
-import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { carefulOf } from '../../../../server/modules/specs/domain/intent-card'
+import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, saveSpec, setRepositories, setRule, SpecRecordError, type AgreedNext, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { agentSession } from './agent-session'
 import { historyWorld } from './history-world'
 import { inboxNow } from './inbox-world'
+import { intentWorld } from './intent-world'
 import { broadcast } from './live'
 import { jiraWorld } from './jira-world'
 import { missionWorld } from './mission-world'
@@ -34,8 +36,8 @@ let watching: (() => void) | undefined
 
 const missing = (what: string): never => { throw new DemoRefusal(what, `${what} not found`, 404) }
 const specOf = (id: string): SpecRecord => specWorld.get(Number(id)) ?? missing('spec_not_found')
-const state = (record: SpecRecord) => standingView(record, buildWorld.facts(record), buildWorld.standing(record))
-/** A reader or a checker takes a moment: the app shows its own progress meanwhile. */
+const state = (record: SpecRecord) => ({ ...standingView(record, buildWorld.facts(record), buildWorld.standing(record)), ...(intentWorld.undoable(record) ? { undoable: true } : {}) })
+/** A checker takes a moment: the app shows its own progress meanwhile. */
 const thinking = (ms: number): Promise<void> => new Promise(resolve => { window.setTimeout(resolve, scenePace * ms) })
 let scenePace = 1
 let asked = false
@@ -77,14 +79,19 @@ function receive(projectId: string, cards: LocalTicket[]): void {
     broadcast({ type: 'ticket_created', projectId, ticket: card })
   }
 }
-/** The agent writes an Intent down: a card appears in the project of its mission, and the panel in the mission. `home`: the project of one without a mission. */
-function define(record: SpecRecord, home?: string): void {
+/** A new Intent: a card appears in the project of its mission, and the panel in the mission. `home`: the project of one without a mission. */
+function write(record: SpecRecord, home?: string): void {
   const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : home
   if (projectId) projectWorld.settle(record.id, projectId)
   const card = cardOf(record, { status: 'draft', repositoryIds: record.repositoryIds })
   scene = { ...scene!, tickets: [...scene!.tickets, card] }
   specWorld.add(record)
   broadcast({ type: 'ticket_created', projectId: projectWorld.homeOf(record.id), ticket: card })
+}
+/** The agent presents an Intent: it is read at once, and the agent goes on when that is over. */
+async function define(record: SpecRecord): Promise<void> {
+  write(record)
+  await intentWorld.read(record.id)
 }
 async function answerPerson(turn: SceneTurn): Promise<void> {
   const { reply } = scene!
@@ -111,6 +118,13 @@ const planMessage = (conversationId: string, messageId: string): string => missi
 
 const project = '/api/projects/[^/]+', ours = '/api/projects/([^/]+)', repository = `${ours}/repositories/([^/]+)`, ticket = `${project}/tickets/(\\d+)`, chains = `${project}/spec-chains`, mission = '/api/agent/conversations/([^/]+)'
 
+const agreeing = (body: Body) => ({ then: body.then as AgreedNext, seen: body.seen, decided: body.decided === true })
+/** What went with their yes that they may not have looked at. */
+const wentWithIt = (records: readonly SpecRecord[]) => ({
+  took: records.flatMap(({ id, openQuestions }) => openQuestions.filter(({ settledBy }) => settledBy === 'recommended').map(({ question, answer }) => ({ spec: id, question, answer }))),
+  careful: records.flatMap(carefulOf), setAside: [],
+})
+
 /** The readings of an Auto Check that has started, until it ends. */
 async function autoCheck(id: number): Promise<void> {
   do {
@@ -124,11 +138,21 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   // ── The Spec and its Intent ──
   ['GET', `${ticket}/build/state`, ([id]) => state(specOf(id!))],
   ['GET', `${ticket}/record`, ([id]) => recordView(specOf(id!))],
-  ['PUT', `${ticket}/record/intent`, ([id], body) => recordView(intentActions.edit(Number(id), body))],
+  ['PUT', `${ticket}/record/intent`, ([id], body) => recordView(intentWorld.byHand(intentActions.edit(Number(id), body)))],
+  ['PUT', `${ticket}/record/intent/item`, ([id], body) => recordView(intentWorld.byHand(intentActions.item(Number(id), body)))],
+  ['POST', `${ticket}/record/agree`, async ([id], body) => {
+    const spec = Number(id), { then, seen, decided } = agreeing(body)
+    if (then !== 'save') chainWorld.mayStart(spec)
+    const [agreed] = await intentWorld.agree({ spec }, { then, seen, decided }), full = then === 'alone' && buildWorld.working() >= RAIL_CAPACITY
+    if (then !== 'save') { buildWorld.start(spec, then, undefined, { own: then === 'alone' }); chainWorld.started(spec) }
+    const record = specOf(id!)
+    return { ...recordView(record), agreed: record.agreed, ...wentWithIt([agreed!]), ...(then === 'save' ? {} : { started: { mode: then, conversationId: record.conversationId } }), ...(full ? { queued: true } : {}) }
+  }],
+  ['POST', `${ticket}/record/undo`, ([id]) => { intentWorld.undo(specOf(id!).id); return recordView(specOf(id!)) }],
   ['POST', `${ticket}/record/accept`, ([id], body) => recordView(intentActions.accept(Number(id), Array.isArray(body.ids) ? body.ids.map(String) : undefined))],
   ['POST', `${ticket}/record/marks/([^/]+)/dismiss`, ([id, mark]) => recordView(intentActions.dismiss(Number(id), mark!))],
   ['POST', `${ticket}/record/marks/([^/]+)/answer`, ([id, mark], body) => recordView(intentActions.answer(Number(id), mark!, body))],
-  ['POST', `${ticket}/record/check`, async ([id]) => { await thinking(2_400); return recordView(intentActions.check(Number(id), scene!.reader)) }],
+  ['POST', `${ticket}/record/check`, async ([id]) => { await intentWorld.read(Number(id)); return recordView(specOf(id!)) }],
   ['POST', `${ticket}/record/auto-check`, ([id]) => {
     const record = intentActions.autoCheckStart(Number(id))
     void autoCheck(Number(id))
@@ -136,8 +160,8 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   }],
   ['POST', `${ticket}/record/auto-check/stop`, ([id]) => recordView(intentActions.autoCheckStop(Number(id)))],
   ['POST', `${ticket}/record/save`, async ([id]) => {
-    if (state(specOf(id!)).unread) await thinking(2_400)
-    return { ...recordView(intentActions.save(Number(id), scene!.reader)), saved: true }
+    await intentWorld.read(Number(id))
+    return { ...recordView(historyWorld.asPerson(() => specWorld.change(Number(id), saveSpec))), saved: true }
   }],
   ['POST', `${ticket}/record/discard`, ([id]) => recordView(specWorld.change(Number(id), discardSpec))],
   ['POST', `${ticket}/record/close`, ([id]) => recordView(specWorld.change(Number(id), closeSpec))],
@@ -149,7 +173,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['GET', `${ticket}/history`, ([id]) => historyWorld.view(specOf(id!).id)],
   ['GET', `${ticket}/history/([^/]+)`, ([id, change], _body, query) => historyWorld.preview(specOf(id!).id, change!, query.get('asNew') === '1')],
   // A new Intent is a card of the project of the Spec it comes from.
-  ['POST', `${ticket}/history/([^/]+)/bring-back`, ([id, change], body) => historyWorld.bringBack(specOf(id!).id, change!, String(body.expect ?? ''), body.asNew === true, Math.max(...scene!.tickets.map(item => item.id), ...specWorld.all().map(item => item.id)) + 1, record => define(record, projectWorld.homeOf(Number(id))))],
+  ['POST', `${ticket}/history/([^/]+)/bring-back`, ([id, change], body) => historyWorld.bringBack(specOf(id!).id, change!, String(body.expect ?? ''), body.asNew === true, Math.max(...scene!.tickets.map(item => item.id), ...specWorld.all().map(item => item.id)) + 1, record => write(record, projectWorld.homeOf(Number(id))))],
   ['POST', `${ticket}/history/([^/]+)/forget`, ([id, change]) => { historyWorld.forget(specOf(id!).id, change!); return { forgotten: true } }],
   ['DELETE', `${ticket}/history`, ([id]) => { historyWorld.clear(specOf(id!).id); return { cleared: true } }],
 
@@ -181,6 +205,11 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['PUT', `${chains}/([^/]+)`, ([id], { name, specs, engine }) => ({ chain: chainWorld.change(id!, { ...(name !== undefined ? { name } : {}), ...(specs !== undefined ? { specs } : {}), ...(engine !== undefined ? { engine } : {}) }) })],
   ['DELETE', `${chains}/([^/]+)`, ([id]) => { chainWorld.dissolve(id!); return { dissolved: true } }],
   ['POST', `${chains}/([^/]+)/launch`, ([id], body) => ({ chain: chainWorld.launch(id!, { ...(body.rules ? { rules: body.rules as Body } : {}), ...(body.engine !== undefined ? { engine: body.engine } : {}) }) })],
+  // A plan is built alone, one Spec after another.
+  ['POST', `${chains}/([^/]+)/agree`, async ([id], body) => {
+    const { then, seen, decided } = agreeing(body), agreed = await intentWorld.agree({ chain: id! }, { then, seen, decided })
+    return { chain: then === 'save' ? chainWorld.view(id!) : chainWorld.launch(id!, {}), ...wentWithIt(agreed), ...(then === 'save' ? {} : { started: { mode: 'alone' } }) }
+  }],
   ['POST', `${chains}/([^/]+)/auto-check`, ([id]) => ({ chain: chainWorld.autoCheck(id!, async (spec) => { intentActions.autoCheckStart(spec); await autoCheck(spec) }) })],
   ['POST', `${chains}/([^/]+)/auto-check/stop`, ([id]) => ({ chain: chainWorld.stopAutoCheck(id!, (spec) => { intentActions.autoCheckStop(spec) }) })],
   ['POST', `${chains}/([^/]+)/hold`, ([id]) => ({ chain: chainWorld.hold(id!) })],
@@ -343,12 +372,13 @@ export const demoServer = {
     jiraWorld.reset(next.jira)
     pluginsWorld.reset()
     spendingWorld.reset(next.spending ?? spendingOf(next))
+    intentWorld.reset(next, { pace: scenePace })
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages)
     specWorld.reset(next.records, demoSpecRules)
     buildWorld.reset(next.builds, { pace: scenePace, shared: chainWorld.shared, ...(next.past ? { past: next.past } : {}) })
     chainWorld.reset(next.chains ?? [], { pace: scenePace })
     historyWorld.reset(next.records)
-    next.defines?.(record => define(record))
+    next.defines?.(define)
     agentSession.reset(next.session, { pace: scenePace, ...(next.language ? { language: next.language } : {}) })
     // Whatever changes a Spec, the open screens learn it as they do from the server.
     watching = specWorld.onChange(record => {
@@ -373,7 +403,7 @@ export const demoServer = {
       } catch (error) {
         if (error instanceof SpecRecordError) return { status: 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }
         if (error instanceof SpecChainError) return { status: error.code.startsWith('unknown') ? 404 : 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }
-        if (error instanceof DemoRefusal) return { status: error.status, body: { error: error.code, detail: error.message } }
+        if (error instanceof DemoRefusal) return { status: error.status, body: { error: error.code, detail: error.message, ...(error.needs ? { needs: error.needs } : {}) } }
         throw error
       }
     }

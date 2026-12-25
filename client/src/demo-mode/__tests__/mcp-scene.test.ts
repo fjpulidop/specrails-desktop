@@ -56,9 +56,18 @@ describe('the MCP scene', () => {
 
   it('turns an idea into an Intent in a mission, and into a Spec that builds itself', async () => {
     await agentSession.prompt(ask.idea)
-    expect((await specApi.standing(project, 55)).record).toMatchObject({ state: 'intent', title: 'Repetir un pedido anterior' })
+    expect(await specApi.standing(project, 55)).toMatchObject({ record: { state: 'intent', title: 'Repetir un pedido anterior' }, summary: { intent: { stage: 'ready', asks: 0 } } })
     expect(missionWorld.list().find(mission => mission.title === 'Repetir un pedido anterior')).toMatchObject({ origin: 'mcp' })
-    await agentSession.prompt(ask.build)
+    // The yes is theirs, given in the client's own question with all it takes. A no changes nothing.
+    const answering = async (yes: boolean): Promise<string> => { const asked = agentSession.prompt(ask.build); await until(() => last()?.kind === 'confirm'); const { text } = of('confirm').at(-1)!; agentSession.answer(yes); await asked; return text }
+    const { record } = await specApi.standing(project, 55), question = await answering(false)
+    for (const said of [record.outcome, ...record.criteria.map(({ text }) => text), 'Puedes deshacerlo mientras no se haya construido nada.']) expect(question).toContain(said)
+    expect((await specApi.standing(project, 55)).record.state).toBe('intent')
+    expect(last()).toMatchObject({ kind: 'say', text: mcpSceneText('es').build.declined })
+    await answering(true)
+    // One yes is one call: accepted, saved and left on a rail.
+    expect(of('call').flatMap(({ args }) => /"op":"(\w+)"/.exec(args)?.[1] ?? []).filter(op => op !== 'state')).toEqual(['agree', 'agree'])
+    expect(of('result').map(({ text }) => text)).toContain('spec:my-saas-app/55 se ha guardado y se construye por su cuenta.')
     expect((await specApi.standing(project, 55)).record).toMatchObject({ state: 'delivered', mode: 'alone' })
     expect(last()).toMatchObject({ text: expect.stringContaining('#136') })
   })

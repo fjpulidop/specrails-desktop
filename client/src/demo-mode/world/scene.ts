@@ -36,7 +36,7 @@ export interface BuildScript {
   /** The number of its pull request in each other repository, by name. */
   pulls?: Record<string, number>
   /** What the agent does when the person asks for a change once it is delivered: it waits to go out again. */
-  correction?: AfterDelivery
+  correction?: AfterDelivery & { /** What the Spec says of it from then on, and the test that proves it. */ asks: { text: string; shown: string; test: { command: string; args: string[] } } }
   /** `main` moves and its pull request stops merging, once it has gone out this many times; and how its agent puts it right. */
   conflict?: AfterDelivery & { deliveries: number }
 }
@@ -51,8 +51,8 @@ export interface SceneTurn {
   conversation: AgentConversation
   text: string
   stage: TurnStage
-  /** The agent writes an Intent down in this mission: its panel opens beside the conversation. */
-  define: (record: SpecRecord) => void
+  /** The agent writes an Intent down in this mission: its panel opens beside the conversation. It goes on once the Intent is read. */
+  define: (record: SpecRecord) => Promise<void>
 }
 
 export interface Scene {
@@ -65,8 +65,9 @@ export interface Scene {
   missions: Array<{ conversation: AgentConversation; messages: AgentMessage[] }>
   records: SpecRecord[]
   tickets: LocalTicket[]
-  /** What the fresh reader finds in this content. */
+  /** What the fresh reader finds in this content, and how the agent settles it before the person has to look. */
   reader: (record: SpecRecord) => ReaderFinding[]
+  settles?: (record: SpecRecord, now: string) => SpecRecord
   builds: Record<number, BuildScript>
   past?: Record<number, PastBuild>
   chains?: SpecChain[]

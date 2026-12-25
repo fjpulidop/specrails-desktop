@@ -1,6 +1,6 @@
 /** The build of a demo Spec: the scene's script played against the real Spec rules, up to its pull request. */
 import {
-  applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, undoDelivery, type SpecRecord,
+  amend, applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, undoDelivery, type SpecRecord,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { LIVE_START_TEXT } from '../../../../server/modules/harness/domain/instructions'
 import { RAIL_TEXTS } from '../../../../server/modules/harness/domain/supervisor'
@@ -22,6 +22,8 @@ interface Build {
   restedAt?: number
   /** On a rail, waiting for one of the places. */
   queued?: boolean
+  /** The turn its agent was given to begin, and where. */
+  turn?: { conversation: string; key: string }
   edits: number
   merge: 'pending' | 'ready' | 'conflict' | 'merged'
   /** Its agent was asked to resolve the conflict and is at it. */
@@ -39,6 +41,7 @@ let sharedOf: (id: number) => Shared | undefined = () => undefined
 let pace = 1
 /** Rails that wait for a place, in the order they came. */
 let waiting: Array<{ id: number; go: () => void }> = []
+let starts = 0
 export const RAIL_CAPACITY = 2
 
 export { DemoRefusal }
@@ -78,6 +81,8 @@ function edited(id: number): void {
   const build = buildOf(id)
   build.edits++
   build.facts.candidateHash = demoHash(`${id}:${build.edits}`)
+  // From its first change on, its start is not taken back.
+  if (build.edits === 1) specWorld.touch(id)
 }
 
 async function verify(id: number): Promise<void> {
@@ -135,13 +140,14 @@ async function play(id: number, stage: TurnStage, alone: boolean): Promise<void>
   if (alone) { deliver(id); note(id, 'waiting-ci') }
 }
 
-/** Work after a delivery: it is verified, and waits to go out again. */
-async function putRight(id: number, stage: TurnStage, { says, tools }: AfterDelivery): Promise<void> {
+/** Work after a delivery: it is proven (`prove`) and verified, and waits to go out again. */
+async function putRight(id: number, stage: TurnStage, { says, tools }: AfterDelivery, prove?: () => void): Promise<void> {
   await stage.say(says)
   for (const tool of tools) {
     await stage.tool(tool)
     if (tool.tool === 'Edit' || tool.tool === 'Write') edited(id)
   }
+  prove?.()
   await verify(id)
 }
 
@@ -197,10 +203,11 @@ export const buildWorld = {
       else if (past.verified) void verify(id)
     }
   },
-  start(id: number, mode: 'live' | 'alone', conversationId: string | undefined): SpecRecord {
+  /** `own`: in a mission of its own, so that the person goes on with the one they are in. */
+  start(id: number, mode: 'live' | 'alone', conversationId: string | undefined, { own = false } = {}): SpecRecord {
     const before = specWorld.get(id)?.state
     // A Spec that has no mission yet gets one, named after it, as the server does.
-    const conversation = conversationId ?? specWorld.get(id)?.conversationId ?? missionWorld.open(specWorld.get(id)?.title ?? null).id
+    const conversation = (own ? undefined : conversationId ?? specWorld.get(id)?.conversationId) ?? missionWorld.open(specWorld.get(id)?.title ?? null, { projectId: projectWorld.homeOf(id) }).id
     const mission = missionWorld.get(conversation)
     if (mission && !mission.title) missionWorld.update(conversation, { title: specWorld.get(id)!.title })
     const alone = mode === 'alone', build = buildOf(id)
@@ -211,26 +218,42 @@ export const buildWorld = {
     build.startedAt = performance.now()
     delete build.restedAt
     build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
+    build.turn = { conversation, key: `${alone ? 'rail-start' : 'spec-live-start'}:${id}:${++starts}` }
+    const { key } = build.turn
     const go = (): void => {
       build.queued = false
       build.startedAt = performance.now()
       if (alone) note(id, 'started')
-      void missionWorld.automatic(conversation, `${alone ? 'rail-start' : 'spec-live-start'}:${id}`, alone ? RAIL_TEXTS.start : LIVE_START_TEXT, stage => play(id, stage, alone))
+      void missionWorld.automatic(conversation, key, alone ? RAIL_TEXTS.start : LIVE_START_TEXT, stage => play(id, stage, alone))
     }
     if (build.queued) { waiting.push({ id, go }); note(id, 'waiting-queue') } else go()
     return record
+  },
+  /** Nothing is written or proven yet: its start can still be taken back. */
+  untouched: (id: number): boolean => !buildOf(id).edits && !specWorld.get(id)!.proofs.length,
+  /** Its start was taken back: its agent stops, and the next one in line has its place. */
+  forgetStart(id: number): void {
+    const { turn } = buildOf(id)
+    waiting = waiting.filter(item => item.id !== id)
+    builds.delete(id)
+    if (turn) missionWorld.takeBack(turn.conversation, turn.key)
+    nextInLine()
   },
   /** The person takes a delivery back: its pull request is closed and the Spec waits, stopped. */
   takeBack(id: number, reason: string): SpecRecord {
     buildOf(id).merge = 'pending'
     return specWorld.change(id, (record, now) => undoDelivery(record, reason, now))
   },
-  /** The person asks for a change in what was delivered: whether its agent had one to make. */
-  async correct(id: number, stage: TurnStage): Promise<boolean> {
+  /** The person asks for a change in what was delivered, in their words (`said`): whether its agent had one to make. */
+  async correct(id: number, stage: TurnStage, said: string): Promise<boolean> {
     const build = buildOf(id), correction = build.script?.correction
     if (!correction || build.corrected || specWorld.get(id)?.state !== 'delivered') return false
     build.corrected = true
-    await putRight(id, stage, correction)
+    // The Spec says it first: it is built and proven as everything else in it.
+    const { text, shown, test } = correction.asks
+    const { amendments } = specWorld.change(id, (record, now) => amend(record, { change: 'added', text, shown, reason: said, by: 'person', said: { text: said, at: now } }, record.mode ?? 'live', now).record)
+    const { criterionId } = amendments[amendments.length - 1]!
+    await putRight(id, stage, correction, () => { specWorld.change(id, (record, now) => registerProof(record, { criterionId, kind: 'test', command: { repositoryId: repositoryOf(id).id, ...test } }, now)) })
     await stage.say(correction.ready)
     return true
   },
@@ -249,6 +272,7 @@ export const buildWorld = {
     specWorld.touch(id)
     return buildWorld.merge(record)
   },
+  working,
   /** Nothing is left to do on its rail: its pull request's checks passed. */
   finished: (id: number): boolean => builds.has(id) && buildOf(id).merge !== 'pending',
   /** The pull request a chain shares went in: every Spec of it is closed. */
