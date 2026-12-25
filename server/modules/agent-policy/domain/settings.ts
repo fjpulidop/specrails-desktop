@@ -14,9 +14,13 @@
 export const POLICY_HOOK_SCRIPT_NAME = 'specrails-policy-hook'
 /** Seconds Claude waits for the hook before treating it as a non-blocking error (the tool then runs). */
 const POLICY_HOOK_TIMEOUT_SECONDS = 10
-/** How long a command of the agent's shell holds its turn when the agent does not say: past it, Claude goes on with it in the background. */
-export const SHELL_LIMIT_NAME = 'BASH_DEFAULT_TIMEOUT_MS'
-const SHELL_LIMIT_MS = '60000'
+/**
+ * How long a command of the agent's shell holds its turn: when the agent does not say, and at most, because told the first
+ * one it asks for more just where it fears that something hangs. Past it, Claude goes on with it in the background.
+ */
+const SHELL_LIMITS: Readonly<Record<string, string>> = { BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' }
+/** Whether these variables say already how long a command may take. */
+export const hasShellLimit = (env: Record<string, unknown>): boolean => Object.keys(SHELL_LIMITS).some(name => env[name] !== undefined)
 
 export type ClaudeSettings = Record<string, unknown>
 
@@ -39,12 +43,12 @@ function policyHookGroup(command: string): HookGroup {
 /** A test that hangs must not hold a turn for the two minutes Claude gives it. A limit that is already set wins. */
 export function limitShell(settings: ClaudeSettings): ClaudeSettings {
   const env = isRecord(settings.env) ? settings.env : {}
-  return SHELL_LIMIT_NAME in env ? settings : { ...settings, env: { ...env, [SHELL_LIMIT_NAME]: SHELL_LIMIT_MS } }
+  return hasShellLimit(env) ? settings : { ...settings, env: { ...env, ...SHELL_LIMITS } }
 }
 function withoutShellLimit(settings: ClaudeSettings): ClaudeSettings {
-  if (!isRecord(settings.env) || settings.env[SHELL_LIMIT_NAME] !== SHELL_LIMIT_MS) return { ...settings }
-  const { env: _env, ...next } = settings, { [SHELL_LIMIT_NAME]: _limit, ...env } = settings.env
-  return Object.keys(env).length ? { ...next, env } : next
+  if (!isRecord(settings.env)) return { ...settings }
+  const { env: theirs, ...next } = settings, env = Object.fromEntries(Object.entries(theirs as Record<string, unknown>).filter(([name, value]) => SHELL_LIMITS[name] !== value))
+  return Object.keys(env).length || !Object.keys(theirs as Record<string, unknown>).length ? { ...next, env } : next
 }
 
 /** Remove our entries; returns a new object (input untouched). */

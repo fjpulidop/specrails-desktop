@@ -634,10 +634,10 @@ describe('applyWorktreeOverlay — managed Claude local settings (agent policy h
   })
 
   it('removes only what is ours when the policy is switched off, what a turn added since included', () => {
-    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', undefined)
+    for (const name of ['BASH_DEFAULT_TIMEOUT_MS', 'BASH_MAX_TIMEOUT_MS']) vi.stubEnv(name, undefined)
     seedWorkspaceSource()
     applyWorktreeOverlay(input())
-    const turn = () => { refreshPolicyHookIn(wt, path.join(source, 'home')); expect(JSON.parse(fs.readFileSync(local(), 'utf8')).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000' }) }
+    const turn = () => { refreshPolicyHookIn(wt, path.join(source, 'home')); expect(JSON.parse(fs.readFileSync(local(), 'utf8')).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' }) }
     turn()
     expect(applyWorktreeOverlay(input())).toMatchObject({ warnings: [], createdPaths: expect.arrayContaining(['.claude/settings.local.json']) })
     turn()
