@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import { callStarted, newTurn, said, type PieceChange, type TurnPieces } from '../../agent-sessions'
-import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
+import { buildAgentHistoryBlock, buildResolvedAgentContextBlock } from './agent-context-resolver'
 import { ensureSessionCursor } from './agent-session-store'
 import { liveTurnEnded, liveTurnStarted } from './mission-live'
-import { imageImporter, keepOpenPiece, parseTurnWork, pieceIdOf, saidInTurn, transcribe, withOpenableWork, workSpanOf, type TranscribedTurn, type TranscriptPort } from './turn-transcript'
+import { buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, buildSessionSummaryEvidence, SESSION_SUMMARY_KIND } from './mission-session-summary'
+import { buildSideQuestionEvidence } from './mission-side-question'
+import { asTurns, imageImporter, keepOpenPiece, parseTurnWork, pieceIdOf, saidInTurn, transcribe, withOpenableWork, workSpanOf, type TranscribedTurn, type TranscriptPort } from './turn-transcript'
 
 const at = (second: number) => `2026-12-25T10:00:0${second}.250Z`
 
@@ -97,5 +100,66 @@ describe('the rows of a turn', () => {
     expect(imageImporter('c', (_id, path) => `att:${path}`)('/g/a.png')).toBe('att:/g/a.png')
     expect(warn.mock.calls.flat().join(' ')).toMatch(/gone\.png is missing[\s\S]*no room/)
     warn.mockRestore()
+  })
+})
+
+describe('the messages as an agent is told them', () => {
+  const words = 'The cart adds up the lines of the person. '.repeat(12)
+  let next = 0
+  const row = (role: AgentMessage['role'], content: string, change: Partial<AgentMessage> = {}): AgentMessage => ({
+    id: `m${++next}`, conversation_id: 'c1', role, content, attachment_ids: [], context_refs: [], intents: [], created_at: '2026-12-25 10:00:00.000', ...change,
+  })
+  const work = (turn: string) => row('system', `{"kind":"turn-work","v":1,"turnId":"${turn}","calls":3,"did":[{"do":"read","n":3}]}`, { core_turn_id: turn })
+  /** Twenty turns: as they are kept, and as one answer for each. `gap`: what is between two things said. */
+  const mission = (between: (turn: string) => AgentMessage[]): AgentMessage[] => {
+    next = 0
+    return Array.from({ length: 20 }, (_, at) => `t${at}`).flatMap((turn) => [
+      row('user', `Question of ${turn}`),
+      ...between(turn),
+      row('system', `{"kind":"mission-plan","turn":"${turn}"}`),
+      ...(turn === 't7' ? [row('user', 'And the prices?'), row('assistant', `They are in cents. ${words}`, { core_turn_id: turn })] : []),
+    ])
+  }
+  const things = (turn: string): string[] => [`First ${turn}. ${words}`, `Then ${turn}. ${words}`, `At last ${turn}. ${words}`]
+  const kept = mission((turn) => [...things(turn).slice(0, 2).flatMap((text) => [row('assistant', text, { core_turn_id: turn }), work(turn)]), row('assistant', things(turn)[2]!, { core_turn_id: turn, attachment_ids: [`${turn}.png`] }), row('system', `{"kind":"turn-end","turnId":"${turn}","status":"stopped"}`)])
+  const before = mission((turn) => [row('assistant', things(turn).map((text) => text.trim()).join('\n\n'), { core_turn_id: turn, attachment_ids: [`${turn}.png`] })])
+  const told = (messages: readonly AgentMessage[]) => messages.map(({ role, content, attachment_ids }) => [role, content, attachment_ids])
+
+  it('are one for all that a turn said between two of the person, without what only the person needs', () => {
+    expect(told(asTurns(kept))).toEqual(told(before))
+    expect(asTurns(asTurns(kept))).toEqual(asTurns(kept))
+  })
+
+  it('of before, or without a turn, are left as they are', () => {
+    const old = [row('user', 'Hello'), row('assistant', 'One'), row('assistant', 'Two'), row('system', '{"kind":"needs-you"}')]
+    expect(asTurns(old)).toEqual(old)
+  })
+
+  it('fill the same room in all that is written for one: a new session, a summary, a move, a side question', () => {
+    const summary = row('system', JSON.stringify({ kind: SESSION_SUMMARY_KIND, summary: 'So far, so good', at: '2026-12-25T09:00:00.000Z' }))
+    const seeded = (messages: AgentMessage[]) => { const at = messages.findIndex(({ content }) => content === 'Question of t15'); return [...messages.slice(0, at), summary, ...messages.slice(at)] }
+    const last = (messages: AgentMessage[]) => messages.filter(({ role }) => role === 'assistant').at(-1)!.id
+    for (const write of [
+      buildAgentHistoryBlock,
+      (messages: AgentMessage[]) => buildSessionSeedBlock(seeded(messages)),
+      (messages: AgentMessage[]) => buildSessionSummaryEvidence(messages, 'Shop'),
+      (messages: AgentMessage[]) => buildMovedMissionSeed(messages),
+      (messages: AgentMessage[]) => buildSeedCatchUpBlock(messages, { seeded: new Set(messages.slice(0, messages.findIndex(({ content }) => content === 'Question of t18')).map(({ id }) => id)) }),
+      (messages: AgentMessage[]) => buildSideQuestionEvidence(messages, { throughMessageId: last(messages), selection: [], thread: [], question: 'Why?', language: 'en' } as never, 'Shop'),
+    ]) expect(write(kept)).toEqual(write(before))
+    expect(buildSeedCatchUpBlock([work('t1')], { seeded: new Set() })).toBe('')
+  })
+
+  it('fill the same room when another conversation is quoted', () => {
+    const db = initDesktopDb(':memory:')
+    const quoted = (messages: AgentMessage[]) => {
+      const id = createAgentConversation(db, { title: 'Shop', provider: 'claude', model: 'haiku' }).id
+      for (const { role, content, core_turn_id } of messages) addAgentMessage(db, { conversationId: id, role, content, ...(core_turn_id ? { coreTurnId: core_turn_id } : {}) })
+      const text = buildResolvedAgentContextBlock([{ kind: 'conversation', id, label: 'Shop', token: '@Shop' }], { desktopDb: db })
+      return text.slice(text.indexOf('conversation.recent_messages'))
+    }
+    expect(quoted(kept)).toBe(quoted(before))
+    expect(quoted(kept)).toContain('First t19')
+    db.close()
   })
 })

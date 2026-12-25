@@ -2002,7 +2002,8 @@
         "../../agents/runtime/agent-store",
         "../../code/runtime/code-explorer-router",
         "../../specs/runtime/spec-addenda-core",
-        "../../specs/runtime/ticket-store"
+        "../../specs/runtime/ticket-store",
+        "./turn-transcript"
       ],
       "runtime/agent-cwd-manager.ts": [
         "./agent-operator-prompt",
@@ -2150,6 +2151,7 @@
         "./agent-context-resolver",
         "./agent-cwd-manager",
         "./agent-input-store",
+        "./turn-transcript",
         "crypto",
         "fs",
         "path"
@@ -2165,6 +2167,7 @@
         "../../code/runtime/file-summary-manager",
         "./agent-cwd-manager",
         "./agent-input-store",
+        "./turn-transcript",
         "crypto",
         "fs",
         "path"

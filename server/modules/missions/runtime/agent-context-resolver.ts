@@ -7,6 +7,7 @@ import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 import { getProjectRepositories, resolveProjectRepository } from '../../../project-repositories'
 import { resolveSafePath, isDeniedRelPath } from '../../code/runtime/code-explorer-router'
+import { asTurns } from './turn-transcript'
 
 export interface AgentContextReference {
   kind: string
@@ -255,7 +256,7 @@ function formatConversation(
     `conversation.pinned_project_id: ${conversation.pinned_project_id ?? 'Home'}`,
     `conversation.updated_at: ${conversation.updated_at}`,
   )
-  const messages = listAgentMessages(deps.desktopDb, conversation.id).slice(-8)
+  const messages = asTurns(listAgentMessages(deps.desktopDb, conversation.id)).slice(-8)
   if (messages.length) {
     lines.push(`conversation.recent_messages:\n${messages.map((message) => (
       `- ${message.role}: ${safe(message.content, 700)}`
@@ -426,7 +427,8 @@ export function rememberProjectSnapshot(
 /** Native sessions may expire or belong to a previously selected provider.
  * Restore bounded persisted context for a fresh invocation without replaying
  * old requests as new work or inventing the content of earlier attachments. */
-export function buildAgentHistoryBlock(messages: AgentMessage[]): string {
+export function buildAgentHistoryBlock(stored: AgentMessage[]): string {
+  const messages = asTurns(stored)
   if (!messages.length) return ''
   const selected: string[] = []
   let remaining = 17000
