@@ -496,6 +496,12 @@ export function ownMissionPlan(conversationId: string): MissionPlan | null {
   return state.key && state.steps.length && !planDone(state.steps) ? { title: state.title, steps: state.steps } : null
 }
 
+/** How many steps the mission's last plan had, once all of them are done; 0 with one still open, or without any. */
+export function donePlanSteps(conversationId: string): number {
+  const { key, steps } = stateOf(conversationId)
+  return key && planDone(steps) ? steps.length : 0
+}
+
 /**
  * The work of the open plan is delivered: the steps the agent was at are done. The ones it never said it was at stay as
  * they are and are given back, for it to say. Nothing when the agent has not touched the plan since `since`: it is of something else.

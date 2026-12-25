@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from '../../tools/types'
 import { getAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
-import { ownMissionPlan, planOfAction, publishMissionPlan } from '../../../modules/missions/runtime/mission-plan'
+import { donePlanSteps, ownMissionPlan, planOfAction, publishMissionPlan } from '../../../modules/missions/runtime/mission-plan'
 import { toolResponse, type EnvelopeMeta } from '../../tools/envelope'
 import { SPEC_ACTIONS, SPEC_DESCRIPTION, SPEC_FIELDS, specAction } from './mission-spec'
 
@@ -110,6 +110,9 @@ async function delegationAction(ctx: McpToolContext, args: Record<string, unknow
 function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown>): { data: { ok: true; step: number | null; of: number; renewalPending?: true }; summary: string } {
   if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')
   const open = ownMissionPlan(ctx.originConversationId), plan = planOfAction(args, open)
+  // A delivery ends the plan: who then says that all is done is told so, and has nothing to send again.
+  const done = plan || open || args.steps !== undefined ? 0 : donePlanSteps(ctx.originConversationId)
+  if (done && Number(args.now) > done) return { data: { ok: true, step: null, of: done }, summary: 'Shown: every step is done.' }
   if (!plan) throw new Error(open && args.steps === undefined ? `now says which step you are at: 1 to ${open.steps.length}, or ${open.steps.length + 1} when all are done.` : 'plan needs its steps first, in order: steps: ["...", "..."].')
   if (!publishMissionPlan(ctx.originConversationId, plan, 'agent')) throw new Error('The plan could not be shown in the mission.')
   const of = plan.steps.length, at = plan.steps.findIndex((step) => step.status === 'in_progress') + 1

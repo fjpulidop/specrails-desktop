@@ -103,9 +103,11 @@ export function planAt(plan: MissionPlan, now: number): MissionPlan | null {
 
 /**
  * The plan a call of the plan action leaves: its `steps`, whole, or the `open` plan with the agent at step `now`.
- * A list that says nothing of how its steps stand has just begun: its first one is in progress.
+ * A list that says nothing of how its steps stand has just begun: its first one is in progress. What the other actions
+ * take goes inside `input`: a plan sent that way is the same plan.
  */
-export function planOfAction(input: { title?: unknown; steps?: unknown; now?: unknown }, open: MissionPlan | null): MissionPlan | null {
+export function planOfAction(call: { title?: unknown; steps?: unknown; now?: unknown; input?: unknown }, open: MissionPlan | null): MissionPlan | null {
+  const input = { ...(call.input && typeof call.input === 'object' ? call.input as { title?: unknown; steps?: unknown; now?: unknown } : {}), ...call }
   const sent = normalizePlan(input), plan = sent ?? open
   if (!plan) return null
   const now = typeof input.now === 'number' ? input.now : undefined
