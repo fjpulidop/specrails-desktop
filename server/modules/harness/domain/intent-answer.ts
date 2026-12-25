@@ -42,12 +42,12 @@ const THEIR_YES_TOO = 'If those words were their yes too, call agree now with th
 const WRITE_IT_IN = 'The user wrote on the card, as said above. Write what it changes in the Intent.'
 const askedLines = (asked: readonly string[] = []): string[] => asked.map(text => `The user asks, from the card: "${text}"`)
 const NEXT: Record<Exclude<NextStep, 'incomplete' | 'failed'>, string> = {
-  settle: `A reader who was not here marked this. Settle all of it in one more call; it is not for the user. ${HOW_TO_SETTLE}`,
+  settle: `A reader who was not here marked this. Settle all of it in one more call, saying nothing of it: it is not for the user. ${HOW_TO_SETTLE}`,
   waits: 'It is read when what was left out comes.',
   'not-looked': 'Nothing was looked at: open the project, then send found with what you saw. It is not read or ready until then.',
   late: 'It is still being read: finish your answer, the marks will reach you.',
-  asks: 'Ready but for the questions the user has in front.',
-  done: 'Read and ready. Give your short reply; the user has the card.',
+  asks: 'Read. The user has its questions in front. Give your short reply: what you found and what you need from them.',
+  done: 'Read and ready. Give your short reply: the user has the card.',
 }
 /** The first that applies speaks for all the steps of a plan. */
 const ORDER: readonly NextStep[] = ['incomplete', 'waits', 'not-looked', 'settle', 'late', 'failed', 'asks', 'done']

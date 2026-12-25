@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defineIntent, settleMark } from '../../specs/domain/intent-card'
+import { beginReading, defineIntent, settleMark } from '../../specs/domain/intent-card'
 import { acceptCriteria, applyReaderPass, dismissMark, newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { READER_MARK_LIMIT, READER_MEMORY_LIMIT, READER_SYSTEM_PROMPT, intentText, parseReaderAnswer, readerUserPrompt } from './intent-reader'
 
@@ -65,6 +65,15 @@ describe('the fresh reader', () => {
     expect(readerUserPrompt(record, { full: false, body: false, criteria: ['C2'] })).toMatch(/Judge only the criteria C2\. Do not mark anything else/)
     expect(readerUserPrompt(record, { full: false, body: true, criteria: [] })).toMatch(/Judge only whether the criteria as a whole cover the outcome/)
     expect(readerUserPrompt(record, FULL)).not.toContain('Judge only')
+  })
+
+  it('looks the second time at how the first was settled, and says little', () => {
+    const settled = beginReading(record, 2, NOW), changed = { full: false, body: true, criteria: ['C2'] }
+    expect(readerUserPrompt(settled, changed)).toMatch(/Judge only the criteria C2; and whether what changed brought something wrong.*What was missing was said the first time/)
+    expect(readerUserPrompt(settled, changed)).toContain('at most 2 marks')
+    expect(parseReaderAnswer(answer(...['One.', 'Two.', 'Three.'].map(text => ({ about: 'coverage', text }))), settled, changed)).toHaveLength(2)
+    // What somebody changes later is read as anything else.
+    expect(readerUserPrompt(beginReading(settled, 1, NOW), changed)).toContain('whether the criteria as a whole cover the outcome')
   })
 
   it('is told when the change is a small one, and asks it for no more than it carries', () => {

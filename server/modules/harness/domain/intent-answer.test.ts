@@ -9,8 +9,8 @@ const said = (intent: Partial<AnsweredIntent>): string => intentAnswer([{ id: 12
 
 describe('what an agent is answered when it presents an Intent', () => {
   it('is how it stands and the one thing that is next', () => {
-    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply; the user has the card.')
-    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nReady but for the questions the user has in front.')
+    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply: the user has the card.')
+    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Give your short reply: what you found and what you need from them.')
     expect(said({ next: 'not-looked' })).toContain('open the project, then send found')
     expect(said({ next: 'failed', detail: 'The limit is used up.' })).toContain('It is stored, but it could not be read (The limit is used up.).')
     expect(said({ next: 'incomplete', missing: ['It has no title.'] })).toBe('Spec 12: corrected.\nMissing: It has no title.\nSend what is missing with keep: true.')
@@ -18,7 +18,7 @@ describe('what an agent is answered when it presents an Intent', () => {
   it('gives the marks with what each is about, and how they are settled', () => {
     const text = said({ next: 'settle', marks: [mark, { id: 'M2', about: 'coverage', text: 'Nobody in the list.', suggestion: 'With nobody, it has the header.' }, { id: 'M3', about: 'question', text: 'Who may export?', who: 'person' }] })
     expect(text).toContain('- M1 (C2): Which rows? Instead: "It has a row for each customer."\n- M2 (missing): Nobody in the list. Add: "With nobody, it has the header."\n- M3 (a question, only the user can answer it): Who may export?')
-    expect(text).toMatch(/Settle all of it in one more call; it is not for the user\. .*answers: \["M1"\]/)
+    expect(text).toMatch(/Settle all of it in one more call, saying nothing of it: it is not for the user\. .*answers: \["M1"\]/)
   })
   it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
     expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')

@@ -15,7 +15,11 @@ interface ReaderScope { full: boolean; body: boolean; criteria: string[] }
  * it may leave, when a plan shares them between its steps.
  */
 export interface ReaderGiven { guide?: string; decided?: string; before?: readonly SpecRecord[]; beside?: readonly SpecRecord[]; most?: number }
-export const READER_MARK_LIMIT = 6
+export const READER_MARK_LIMIT = 5
+/** What a second look may still mark. It is at how the first one was settled: asked again for whatever is missing, a reader always finds more, and each time it matters less. */
+const SECOND_LOOK_MARKS = 2
+const isSecondLook = (record: SpecRecord): boolean => (record.reading?.round ?? 1) > 1
+const mostMarks = (record: SpecRecord, given: ReaderGiven): number => Math.min(given.most ?? READER_MARK_LIMIT, isSecondLook(record) ? SECOND_LOOK_MARKS : READER_MARK_LIMIT)
 /** What a criterion can hold: a longer suggestion could not become one, and cut short it would say something else. */
 const SUGGESTION_LIMIT = 600
 
@@ -25,13 +29,13 @@ You also get what was found in the project, its rules and what is already decide
 
 Look for four things:
 1. A criterion that cannot be told: two people could look at the finished work and one say yes and the other no. One marked "for the person to judge" may be subjective: never mark it for that.
-2. A criterion that would pass with the thing broken: what it says, or the way it will be shown, can hold while whoever uses it does not get the outcome.
+2. A criterion that can hold, or be shown as it says, while whoever uses it does not get the outcome. Whoever builds it means well and knows the trade: one example stands for its whole rule, and nobody will meet it with a fixed value or a trick.
 3. What is missing for whoever uses it: who else uses what changes, data that already exists, nothing there yet, the same thing twice, the order, a limit, who is allowed, what happens when it fails, where it is reached from; for something they will see, from when, until when and to whom it must not appear; what it could cost them that nobody told them: money, data that is lost, the law, other people's data. Only what this change will really meet.
 4. What would have to be guessed, when another guess would give another result.
 
 Rules:
-- Keep a mark only if a good builder, with all this and the project, would build the wrong thing without it. What they would do right without being told is not a mark. Nothing about style, nothing about how to build it.
-- Keep it the size it is. A small change needs few marks or none: an empty list is a good answer.
+- Keep a mark only if a good builder, with all this and the project, would build the wrong thing without it. What they would do right without being told is not a mark, nor a corner that few will ever meet: they settle it as they build, and say so. Nothing about style, nothing about how to build it.
+- Keep it the size it is. A small change needs few marks or none: an empty list is a good answer. A rule that a criterion already says with one case is there: its other cases are not missing. Reword it when the rule could be misread.
 - Never make up a figure, a name, a limit, a text or a list. When a suggestion would need one that is not in what you were given, put a question instead.
 - A mark about a criterion or about something missing carries a suggestion: the full text of one criterion, exactly as it would stand in the list, put there with nobody editing it. One thing that can be checked, as short as the others. It is never advice, offers no alternatives and has no blanks. It does not start with an identifier. For a criterion it replaces the whole text: keep what was already fine. At most ${SUGGESTION_LIMIT} characters.
 - A question says who can answer it: "project" (its code or its rules do), "builder" (there is a usual way or a sensible answer, though somebody might like another) or "person" (nobody but whoever asked for this can know it, and a wrong guess would give them something they do not want). When in doubt, "builder".
@@ -98,12 +102,14 @@ function earlierRemarks(record: SpecRecord): string[] {
 
 export function readerUserPrompt(record: SpecRecord, scope: ReaderScope, given: ReaderGiven = {}): string {
   const room = CARD_LIMITS.smallCriteria - activeCriteria(record).length
-  const judged = [scope.criteria.length ? `the criteria ${scope.criteria.join(', ')}` : '', scope.body ? 'whether the criteria as a whole cover the outcome, and what would have to be guessed' : ''].filter(Boolean)
+  const whole = isSecondLook(record) ? 'whether what changed brought something wrong, or leaves something to be guessed. What was missing was said the first time, and usually nothing is left to say' : 'whether the criteria as a whole cover the outcome, and what would have to be guessed'
+  const most = mostMarks(record, given)
+  const judged = [scope.criteria.length ? `the criteria ${scope.criteria.join(', ')}` : '', scope.body ? whole : ''].filter(Boolean)
   return [
     ...givenText(record, given), `The Intent, what is about to be built:\n\n${intentText(record)}`,
     ...(isSmall(record) ? [`This is a small change. Mark only what would make the wrong thing be built.${room > 0 ? '' : ' It has all the criteria a small one carries: say how to reword one it has, not another.'}`] : []),
     ...(scope.full ? [] : [`This was read before and only part of it changed. Judge only ${judged.join('; and ')}. Do not mark anything else: it was already accepted.`]),
-    ...(given.most !== undefined && given.most < READER_MARK_LIMIT ? [`It is one of several that are read at once: at most ${given.most} ${given.most === 1 ? 'mark' : 'marks'}, the ones that would change most.`] : []),
+    ...(most < READER_MARK_LIMIT ? [`${given.most === undefined ? 'This time' : 'It is one of several that are read at once:'} at most ${most} ${most === 1 ? 'mark' : 'marks'}, the ones that would change most.`] : []),
     ...earlierRemarks(record),
   ].join('\n\n')
 }
@@ -144,7 +150,7 @@ export function parseReaderAnswer(text: string, record: SpecRecord, scope: Reade
   if (!marks) return undefined
   const known = new Set(activeCriteria(record).map(criterion => criterion.id))
   const judgement = new Set(activeCriteria(record).filter(criterion => criterion.kind === 'judgement').map(criterion => criterion.id))
-  const read = readerUserPrompt(record, scope, given), most = given.most ?? READER_MARK_LIMIT
+  const read = readerUserPrompt(record, scope, given), most = mostMarks(record, given)
   const findings: ReaderFinding[] = []
   for (const entry of marks) {
     if (findings.length >= most) break
