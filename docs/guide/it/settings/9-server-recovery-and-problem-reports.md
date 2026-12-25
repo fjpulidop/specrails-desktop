@@ -6,7 +6,7 @@ Specrails esegue un piccolo server sul tuo computer che tiene in funzione i tuoi
 
 - **Specrails lo riavvia per te.** Il server torna sullo stesso indirizzo e le finestre aperte si riconnettono da sole; la barra di stato mostra **Riconnessione…** per qualche secondo.
 - **Un banner spiega cosa è successo**: quando il server si è arrestato e perché (un codice di uscita o un segnale). Un turno di missione in corso in quel momento potrebbe essere stato interrotto: controllalo e invia di nuovo se serve. Le Spec costruite da sole riprendono da sole.
-- **Al massimo tre riavvii al minuto.** Se il server continua ad arrestarsi, Specrails smette di riavviarlo per non nascondere un problema, e mostra una finestra di dialogo. Scegli **Riprova** per avviarlo subito, oppure esci e riapri Specrails. I tuoi progetti salvati restano sul disco.
+- **Al massimo tre riavvii al minuto.** Se il server continua ad arrestarsi, Specrails smette di riavviarlo per non nascondere un problema, e mostra una finestra di dialogo, in inglese. Scegli **Try again** per avviarlo subito, oppure esci e riapri Specrails. I tuoi progetti salvati restano sul disco.
 - **Anche l’avvio successivo lo spiega.** Se Specrails è stato chiuso mentre il server era fermo, il banner compare la volta successiva che lo apri.
 
 Scegli **Ignora** sul banner una volta che l’hai letto; non comparirà più per quegli arresti.

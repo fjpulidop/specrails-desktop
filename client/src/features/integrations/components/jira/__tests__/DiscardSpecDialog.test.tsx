@@ -34,8 +34,8 @@ describe('DiscardSpecDialog', () => {
     render(<DiscardSpecDialog {...makeProps()} />)
     expect(screen.getByTestId('jira-discard-dialog')).toBeInTheDocument()
     // Title interpolates the status; body interpolates status + key.
-    expect(screen.getByText('Move spec to Cancelled?')).toBeInTheDocument()
-    expect(screen.getByText(/This spec's Jira issue PROJ-7 will be moved to/)).toBeInTheDocument()
+    expect(screen.getByText('Move Spec to Cancelled?')).toBeInTheDocument()
+    expect(screen.getByText(/This Spec's Jira issue PROJ-7 will be moved to/)).toBeInTheDocument()
   })
 
   it('confirms with the typed comment and calls onDiscarded', async () => {

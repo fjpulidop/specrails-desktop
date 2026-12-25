@@ -36,7 +36,7 @@ interface SampleGuideProps {
 /**
  * The 3-step guide for the sample project: spec, rail, review. A calm, non-modal
  * card at the corner of the Board that points at the real elements, hosts the
- * single "Run the first spec" action and ends with "Now add your own project".
+ * single "Build the first Spec" action and ends with "Now add your own project".
  * Dismissing it (or finishing) collapses it to a pill that keeps "Show guide"
  * and "Remove sample" one click away. Progress is stored per viewer.
  */

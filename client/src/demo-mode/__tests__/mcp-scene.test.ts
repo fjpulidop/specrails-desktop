@@ -85,7 +85,7 @@ describe('the MCP scene', () => {
 
   it('says what waits for the person, and answers anything else honestly', async () => {
     await agentSession.prompt(ask.waiting)
-    expect(of('result').map(({ text }) => text)).toEqual(['1 cosa requiere a la persona: “Probar pagos con tarjeta” en my-saas-app.', 'Fusión de spec:my-saas-app/47: ready.'])
+    expect(of('result').map(({ text }) => text)).toEqual(['1 cosa requiere a la persona: «Probar pagos con tarjeta» en my-saas-app.', 'Fusión de spec:my-saas-app/47: ready.'])
     expect(last()).toMatchObject({ text: expect.stringContaining('PAYMENTS_TEST_KEY') })
     await agentSession.prompt('¿Qué tiempo hace?')
     expect(last()).toMatchObject({ kind: 'say', text: mcpSceneText('es').anything })

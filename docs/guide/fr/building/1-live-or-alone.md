@@ -23,7 +23,7 @@ Personne n'est présent, donc l'agent ne demande pas : il décide et note pourqu
 - Un tour qui se termine sans livraison : il dit à l'agent de continuer.
 - La plus grande partie de la limite utilisée : il dit à l'agent d'aller vers une livraison.
 - Le même échec encore et encore : d'abord un avertissement pour changer d'approche, puis un arrêt.
-- La limite d'utilisation du fournisseur, une connexion perdue ou une [limite de dépenses](../insights/1-spend-and-limits.md#daily-budget) épuisée : il attend et reprend. Le temps d'attente ne compte pas.
+- La limite d'utilisation du fournisseur, une connexion perdue ou une [limite de dépense](../insights/1-spend-and-limits.md#daily-budget) épuisée : il attend et reprend. Le temps d'attente ne compte pas.
 - L'application redémarre : le rail reprend.
 - Après la livraison, les vérifications de la pull request échouent ou elle ne fusionne plus proprement : il réveille l'agent pour les corriger.
 
@@ -41,12 +41,12 @@ Un nombre limité de rails travaillent en même temps ; les autres affichent **E
 Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand elle a besoin de quelque chose que seule une personne possède (une clé, un compte, une permission). Elle s'arrête proprement : l'agent note où il en est, le travail reste dans son checkout, et la Spec indique **Arrêtée par** et la règle. À traiter l'affiche, avec trois choix :
 
 - **La reprendre en direct** : continuer avec l'agent dans la conversation.
-- **Relancer avec plus de marge…** : lui donner ce qui lui manquait, comme une limite plus haute, et la relancer. Elle reprend là où elle s'est arrêtée : le même travail, les mêmes décisions et les mêmes remarques.
+- **Relancer avec plus de marge…** : lui donner ce qui lui manquait, comme une limite plus haute, et la relancer. Elle reprend là où elle s'est arrêtée : le même travail, les mêmes décisions et les mêmes constats.
 - **Abandonner** : mettre la Spec de côté. Son travail reste et elle peut être restaurée.
 
 ## La liste des rails {#rails-list}
 
-**Rails** liste chaque Spec que l'agent construit seul : sur la moitié droite du Tableau, et dans le panneau latéral d'une mission. Chaque ligne montre son état (**En attente de démarrage**, **Travaille seul**, **Livraison en cours**, **Surveillance des checks**, en pause pour une limite d'utilisation, la connexion ou une limite de dépenses, **Livrée** ou **Arrêtée**), le temps et la dépense par rapport à sa limite, et la dernière ligne du superviseur. Cliquez sur une ligne pour ouvrir sa conversation. Une Spec qui fait partie d'une chaîne apparaît plutôt sur la carte de sa chaîne, avec les mêmes informations.
+**Rails** liste chaque Spec que l'agent construit seul : sur la moitié droite du Tableau, et dans le panneau latéral d'une mission. Chaque ligne montre son état (**En attente de démarrage**, **Travaille seul**, **Livraison en cours**, **Surveillance des checks**, en pause pour une limite d'utilisation, la connexion ou une limite de dépense, **Livrée** ou **Arrêtée**), le temps et la dépense par rapport à sa limite, et la dernière ligne du superviseur. Cliquez sur une ligne pour ouvrir sa conversation. Une Spec qui fait partie d'une chaîne apparaît plutôt sur la carte de sa chaîne, avec les mêmes informations.
 
 Quand un rail livre ou s'arrête, ou demande à amender un critère, vous recevez une notification sur le bureau, et sur votre téléphone tant que Companion est ouvert.
 

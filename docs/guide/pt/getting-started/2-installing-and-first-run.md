@@ -2,11 +2,11 @@
 
 Instale o Specrails, verifique os pré-requisitos e inicie sessão no fornecedor que vai usar antes de pedir a um agente que trabalhe.
 
-## Escolher a aplicação
+## Escolher a app
 
 Descarregue um instalador para o seu computador na [página de transferências](https://specrails.dev/download), que lista os instaladores publicados nos [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). As versões nativas são para macOS em Apple Silicon (`.dmg`) e Windows em x64 ou ARM64 (`.exe`). A app nativa inclui o Node.js, o npm e o Git de que precisa, por isso um computador acabado de instalar normalmente não precisa de mais nada do Specrails.
 
-A distribuição npm serve o Specrails num browser e precisa do Node.js 20.19+, do Git e da CLI de um fornecedor com sessão iniciada:
+A distribuição npm serve o Specrails num navegador e precisa do Node.js 20.19+, do Git e da CLI de um fornecedor com sessão iniciada:
 
 ```sh
 npm install -g specrails-desktop

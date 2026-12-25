@@ -36,7 +36,7 @@ Toda Spec nueva empieza con las reglas del proyecto. Cámbialas en **Ajustes del
 
 El límite de la Spec es solo para esa Spec. Los [límites de gasto](../insights/1-spend-and-limits.md#daily-budget) diarios, semanales y mensuales, del proyecto y de toda la app, están por encima. Mientras uno está agotado:
 
-- Los rails esperan (**Esperando a que se renueve o se suba un límite de gasto.**) y siguen solos en cuanto se renueva o lo subes.
+- Los rails esperan (**Esperando a que se renueve o se suba un límite de gasto**) y siguen solos en cuanto se renueva o lo subes.
 - Se rechaza lanzar una Spec para que se construya sola.
 - Construir en vivo sigue: tú estás delante.
 

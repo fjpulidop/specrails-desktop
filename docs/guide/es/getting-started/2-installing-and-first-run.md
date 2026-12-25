@@ -4,7 +4,7 @@ Instala Specrails, comprueba sus requisitos previos e inicia sesión en el prove
 
 ## Elige la aplicación
 
-Descarga el instalador para tu equipo desde la [página de descargas](https://specrails.dev/download), que lista los instaladores publicados en [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). Las versiones nativas son para macOS con Apple Silicon (`.dmg`) y Windows en x64 o ARM64 (`.exe`). La app nativa incluye el Node.js, npm y Git que necesita, así que un equipo recién estrenado normalmente no necesita nada más de Specrails.
+Descarga el instalador para tu ordenador desde la [página de descargas](https://specrails.dev/download), que lista los instaladores publicados en [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). Las versiones nativas son para macOS con Apple Silicon (`.dmg`) y Windows en x64 o ARM64 (`.exe`). La app nativa incluye el Node.js, npm y Git que necesita, así que un ordenador recién estrenado normalmente no necesita nada más de Specrails.
 
 La distribución npm sirve Specrails en el navegador y necesita Node.js 20.19+, Git y un CLI de proveedor con sesión iniciada:
 
@@ -19,7 +19,7 @@ En cualquier caso, Desktop es el único software de Specrails que instalas. Spec
 
 ## Completa la configuración
 
-Instala y inicia sesión en al menos un proveedor compatible con su propio CLI: Claude Code, Codex, Gemini o Kimi. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
+Instala al menos un proveedor compatible e inicia sesión en él con su propio CLI: Claude Code, Codex, Gemini o Kimi. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
 
 No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento.
 

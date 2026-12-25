@@ -20,9 +20,9 @@ Specrails adds itself to the client's own configuration, keeps a backup of the f
 
 **Ask before spending** (in the same panel) is the amount above which an assistant must ask you before starting paid work; deliveries, pull requests and deletions always ask. Assistants get one compact set of 11 tools, with suggested next steps and answers in your language. Your missions use this set too.
 
-Every decision reaches you as a short menu with the recommended option first. Before anything irreversible, or paid work above your limit, the assistant shows a preview and asks; your yes applies only to that exact action. The MCP server lives inside the app and listens only on your machine, so Specrails must be running; closing the window keeps it running in the tray.
+Every decision reaches you as a short menu with the recommended option first. Before anything irreversible, or paid work above your limit, the assistant shows a preview and asks; your yes applies only to that exact action. The MCP server lives inside the app and listens only on your machine, so Specrails must be running; closing the window keeps it running in the menu bar on a Mac, and in the tray on Windows and Linux.
 
-With a cloud profile, an assistant can also see what your other computers are doing and ask them for work. It needs your yes each time to let a computer in, to [ask another one](../cloud/3-ask-another-computer.md) for something, to take over what it builds, to take a project out of the cloud and to delete a profile or the account. That a computer accepts orders is turned on only in its own window.
+With a cloud profile, an assistant can also see what your other computers are doing and ask them for work. It needs your yes each time to let a computer in, to [ask another one](../cloud/3-ask-another-computer.md) for something, to take over what it builds, to take a project out of the cloud and to delete a profile or the account. Whether a computer accepts orders is decided only in its own window.
 
 ## Use your own MCP servers in missions
 

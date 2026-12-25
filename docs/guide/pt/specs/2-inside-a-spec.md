@@ -10,7 +10,7 @@ Uma Spec guardada conserva o que foi acordado e, à medida que é construída, t
 - **Provas**: como se demonstra cada critério, um teste ou alguma evidência, ou uma nota para você julgar.
 - **Verificações e revisões**: a última execução das verificações do projeto e todas as constatações da revisão.
 - **As regras** sob as quais é construída, e quanto já trabalhou e gastou.
-- **A entrega**: o seu pull request, ou o ramo local.
+- **A entrega**: o seu pull request, ou o branch local.
 
 ## O painel da Spec
 
@@ -29,7 +29,7 @@ Na conversa que a constrói, a linha por cima da caixa de mensagem abre o **pain
 | --- | --- |
 | **Abrir a conversa da Spec** | Vai para a missão que a constrói |
 | **Alterar as regras** | O limite e as outras [regras](../building/2-rules-and-limits.md) desta Spec |
-| **Adicionar a uma cadeia…** | Constrói-a depois de outras, no mesmo ramo. Veja [as cadeias](../building/4-chains.md) |
+| **Adicionar a uma cadeia…** | Constrói-a depois de outras, no mesmo branch. Veja [as cadeias](../building/4-chains.md) |
 | **Fechá-la** | O seu trabalho está integrado: não lhe acontecerá mais nada |
 | **Retirar a entrega** | Fecha o seu pull request. O trabalho fica e a Spec aguarda, parada |
 | **Descartar** | Põe a Spec de lado. O seu trabalho fica onde está, e pode ser restaurada |
@@ -37,13 +37,13 @@ Na conversa que a constrói, a linha por cima da caixa de mensagem abre o **pain
 
 Uma Spec entregue oferece **Integrar** assim que o GitHub aceita o seu pull request, e fecha-se logo que este é integrado; quando algo o trava, pode pedir ao seu agente que o corrija. Veja [a integração](../building/3-verification-review-and-delivery.md#merging).
 
-Um dia depois de uma Spec ser fechada ou descartada, o seu checkout é retirado do disco; tudo o que não estava num commit é primeiro guardado à parte num ramo. Restaurar a Spec e construí-la de novo volta a montá-lo. Veja [checkouts e portas](../building/5-checkouts-and-ports.md).
+Um dia depois de uma Spec ser fechada ou descartada, o seu checkout é retirado do disco; tudo o que não estava num commit é primeiro guardado à parte num branch. Restaurar a Spec e construí-la de novo volta a montá-lo. Veja [checkouts e portas](../building/5-checkouts-and-ports.md).
 
 ## O seu histórico
 
 No fim do painel, **Histórico** mostra o que mudou na Spec, do mais recente para o mais antigo: quem o fez, de onde, em qual dos seus computadores e o quê. Começa na primeira alteração feita com esta versão do Specrails.
 
-**Ver esta versão** mostra o que a Spec dizia então ao lado do que diz agora. **Trazê-la de volta** faz uma alteração nova, sua, e nada se perde: um Intent volta inteiro; uma Spec guardada, só nos seus critérios, e não enquanto está a ser construída. Como correu o trabalho (estado, provas, revisões, regras, entrega) nunca volta. **Criar um Intent novo** começa outro a partir dessa versão; é o que oferece uma Spec fechada ou descartada.
+**Ver esta versão** mostra o que a Spec dizia então ao lado do que diz agora. **Trazê-la de volta** faz uma alteração nova, sua, e nada se perde: um Intent volta inteiro; uma Spec guardada, só nos seus critérios, e não enquanto está a ser construída. O que se passou com o trabalho (estado, provas, revisões, regras, entrega) nunca volta. **Criar um Intent novo** começa outro a partir dessa versão; é o que oferece uma Spec fechada ou descartada.
 
 Se algo foi colado por engano, **Esquecer esta versão** apaga o que dizia, e **Apagar o histórico** apaga tudo. Uma emenda conserva o texto que substituiu, e isso faz parte da Spec, não do seu histórico.
 

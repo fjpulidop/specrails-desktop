@@ -126,7 +126,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     cloud: 'Dans le cloud',
     insights: 'Fichiers et processus',
     integrations: 'Intégrations',
-    settings: 'Réglages',
+    settings: 'Paramètres',
   },
   de: {
     'getting-started': 'Erste Schritte',
@@ -161,7 +161,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   zh: {
     'getting-started': '入门',
     missions: '任务',
-    specs: '规格',
+    specs: 'Spec',
     building: '构建',
     cloud: '云端',
     insights: '文件与进程',
@@ -171,8 +171,8 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   ja: {
     'getting-started': 'はじめに',
     missions: 'ミッション',
-    specs: 'スペック',
-    building: '構築',
+    specs: 'Spec',
+    building: '実装',
     cloud: 'クラウド',
     insights: 'ファイルとプロセス',
     integrations: '連携',

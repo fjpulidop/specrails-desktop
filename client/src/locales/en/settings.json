@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Mobile companion",
-    "description": "Control Specrails from the Specrails Companion app on your phone, 100% over your local network. Off by default. A paired phone can follow your missions and Specs, answer questions, decide amendments and deliver, as far as the MCP permission tiers allow; merging, discarding and settings stay on this computer.",
+    "description": "Control Specrails from the Specrails Companion app on your phone, over a direct connection with this computer. Off by default. A paired phone can follow your missions and Specs, answer, launch, deliver, merge, discard, and change a project's settings and the spending limits, as far as the MCP permission tiers allow. The rest of the app's settings stay on this computer.",
     "accessOn": "Mobile access on",
     "accessOff": "Mobile access off",
     "listeningOnPort": "Listening on port {{port}}",
@@ -343,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Agent environment",
-    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and spec helpers.",
+    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and Spec helpers.",
     "modes": {
       "inherit": {
         "label": "Inherit (default)",
@@ -372,8 +372,8 @@
     "heading": "Effects",
     "description": "Visual flourishes across the app. Each one can be switched off here.",
     "thinkingHalo": {
-      "label": "Thinking halo on the agent composer",
-      "description": "While the agent is thinking or writing, an orbiting ring glows around the composer — it fades in when a turn starts and fades out when the reply settles."
+      "label": "Thinking halo around the message box",
+      "description": "While the agent thinks or writes, a ring of light turns around the message box. It appears when a turn starts and fades out when the reply ends."
     },
     "reducedMotion": "Follows your system's reduced-motion setting: the ring stays as a static glow.",
     "preview": "Preview",
@@ -443,7 +443,7 @@
     "inventoryDone": "Rules inventory updated",
     "inventoryFailed": "The rules inventory failed",
     "specCreated": "Spec #{{id}} created",
-    "specFailed": "Could not create the spec",
+    "specFailed": "Could not create the Spec",
     "status": {
       "automatable": "Automatable",
       "humanOnly": "Human only",
@@ -453,10 +453,10 @@
     "generatedAt": "Generated {{date}}",
     "gates_one": "{{count}} gate",
     "gates_other": "{{count}} gates",
-    "gatesHint": "Plain gate commands are offered first as verification checks in the agent runtime settings when none are configured.",
+    "gatesHint": "Plain gate commands are offered first in Verification commands when none are configured.",
     "enforcedBy": "Enforced by {{check}}",
     "proposedCheck": "Proposed check: {{check}}",
-    "createSpec": "Create spec",
+    "createSpec": "Create Spec",
     "dropped_one": "{{count}} entry did not match the format and was skipped",
     "dropped_other": "{{count}} entries did not match the format and were skipped",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Comfortable",
       "comfortableHint": "Roomy cards and rows",
       "compact": "Compact",
-      "compactHint": "More specs and rows on screen",
+      "compactHint": "More Specs and rows on screen",
       "resetBoard": "Use this for the board too",
       "resetBoardDone": "The board of this project now follows it."
     },
@@ -639,42 +639,42 @@
     "effective": {
       "label": "The agent follows",
       "project": "This project's instructions",
-      "app": "The global instructions",
+      "app": "The app-wide instructions",
       "none": "No instructions"
     },
     "mode": {
       "label": "Instructions source",
-      "inherit": "Use global",
+      "inherit": "Use app-wide",
       "own": "Project's own"
     },
     "inherit": {
       "hint": "This project uses the instructions from Settings ▸ {{section}} ▸ {{card}}:",
-      "none": "There are no global instructions: the agent uses only its built-in behaviour.",
-      "editGlobal": "Edit global instructions",
-      "writeGlobal": "Write global instructions"
+      "none": "There are no app-wide instructions: the agent uses only its built-in behaviour.",
+      "editGlobal": "Edit app-wide instructions",
+      "writeGlobal": "Write app-wide instructions"
     },
     "own": {
       "label": "This project's instructions",
-      "hint": "They replace the global instructions in this project and add to Specrails' built-in rules.",
+      "hint": "They replace the app-wide instructions in this project and add to Specrails' built-in rules.",
       "placeholder": "For example: reason from the domain first, propose the smallest change and write the tests before the code.",
-      "startFromGlobal": "Start from the global ones",
-      "empty": "Write the instructions, or choose Use global.",
+      "startFromGlobal": "Start from the app-wide ones",
+      "empty": "Write the instructions, or choose Use app-wide.",
       "count": "{{count}} / {{max}} characters"
     },
-    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the spec gate.",
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the Spec gate.",
     "storage": "Stored outside the repositories, in",
     "updated": "updated {{when}}",
     "save": "Save",
     "saving": "Saving…",
     "discard": "Discard",
     "savedOwn": "This project now uses its own agent instructions",
-    "savedInherit": "This project now uses the global agent instructions",
+    "savedInherit": "This project now uses the app-wide agent instructions",
     "saveFailed": "Could not save the agent instructions",
     "confirmInherit": {
       "title": "Stop using this project's instructions?",
-      "descriptionGlobal": "Its instructions are deleted and the agent goes back to the global ones in this project.",
-      "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
-      "confirm": "Delete and use global"
+      "descriptionGlobal": "Its instructions are deleted and the agent goes back to the app-wide ones in this project.",
+      "descriptionNone": "Its instructions are deleted. With no app-wide instructions, the agent uses only its built-in behaviour.",
+      "confirm": "Delete and use app-wide"
     }
   },
   "sessionRenewal": {
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs and rails appear when they become useful, and never hide once you use them.",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, Specs and rails appear when they become useful, and never hide once you use them.",
     "auto": "Adapt to what I use",
     "autoHint": "Concepts appear when they are useful",
     "full": "Show everything",

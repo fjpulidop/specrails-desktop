@@ -1,13 +1,13 @@
 {
   "addProject": {
     "title": "プロジェクトを追加",
-    "description": "ローカルフォルダーを追加するか、GitHubリポジトリをクローンしてSpecrailsで管理します。",
+    "description": "ローカルフォルダーを追加するか、GitHub リポジトリをクローンして Specrails で管理します。",
     "noProviderDetected": "AI CLI が見つかりません。まず Claude Code、Codex CLI のいずれかをインストールしてください。",
     "pathLabel": "プロジェクトパス",
     "pathPlaceholder": "/Users/me/my-project",
     "pathHint": "プロジェクトルートへの絶対パス",
-    "browseForFolder": "フォルダを参照",
-    "selectProjectFolder": "プロジェクトフォルダを選択",
+    "browseForFolder": "フォルダーを参照",
+    "selectProjectFolder": "プロジェクトフォルダーを選択",
     "nameLabel": "表示名",
     "optional": "（任意）",
     "namePlaceholder": "マイプロジェクト",
@@ -23,10 +23,10 @@
     "chooser": {
       "description": "既存のリポジトリを取り込むか、アイデアから新しいプロジェクトを作りましょう。",
       "existingTitle": "既存プロジェクト",
-      "existingDescription": "ローカルリポジトリを使うか、GitHubからクローンします。",
+      "existingDescription": "ローカルリポジトリを使うか、GitHub からクローンします。",
       "newTitle": "新規プロジェクト",
       "missionTitle": "ミッションで相談する",
-      "missionDescription": "達成したいことをエージェントに伝えてください。合うリポジトリを探して (または新しく作成して) プロジェクトを用意します。"
+      "missionDescription": "達成したいことをエージェントに伝えてください。合うリポジトリを探して（または新しく作成して）プロジェクトを用意します。"
     },
     "newProject": {
       "chooserDescription": "空のリポジトリから始めて、作りたいものをエージェントに伝えます。",
@@ -81,13 +81,13 @@
       "installNodeGit": "Homebrew で Node.js と Git をインストール"
     },
     "win32": {
-      "intro": "Winget は Windows 11 および最近の Windows 10 に同梱されています。PowerShell またはターミナルを開いて実行してください:",
+      "intro": "Winget は Windows 11 および最近の Windows 10 に同梱されています。PowerShell またはターミナルを開いて実行してください：",
       "installNode": "Node.js LTS をインストール",
       "installGit": "Git をインストール",
       "note": "インストール後、Windows が PATH を更新するように Specrails を再起動してください。"
     },
     "linux": {
-      "intro": "ディストリビューションのパッケージマネージャーを使用してください:",
+      "intro": "ディストリビューションのパッケージマネージャーを使用してください：",
       "debian": "Debian / Ubuntu",
       "fedora": "Fedora / RHEL"
     },

@@ -22,7 +22,7 @@ El **panel lateral** de la derecha abre el trabajo sin salir de la conversación
 
 ## Tablero
 
-El Tablero muestra las [Specs](../specs/1-specs-and-the-board.md) del proyecto, cada tarjeta con el estado de su Spec. A su lado, los [rails](../building/1-live-or-alone.md#rails-list) listan las Specs que el agente construye solo, con las [cadenas](../building/4-chains.md) encima. **Nueva spec** abre una misión nueva: toda Spec nace de una conversación.
+El Tablero muestra las [Specs](../specs/1-specs-and-the-board.md) del proyecto, cada tarjeta con el estado de su Spec. A su lado, los [rails](../building/1-live-or-alone.md#rails-list) listan las Specs que el agente construye solo, con las [cadenas](../building/4-chains.md) encima. **Nueva Spec** abre una misión nueva: toda Spec nace de una conversación.
 
 La barra lateral derecha tiene las páginas del proyecto: **Tablero**, **Analíticas**, **Código** y **Ajustes del proyecto**.
 
@@ -55,7 +55,7 @@ La búsqueda ignora mayúsculas y acentos. Las acciones solo aparecen donde func
 La barra de abajo queda vacía mientras no haya nada que decir:
 
 - **Conexión** muestra **Reconectando…** o **Sin conexión** solo cuando la app pierde su servidor local.
-- **Actualización** aparece cuando hay una versión nueva lista. Consulta [actualizaciones](../settings/5-updates.md).
+- **Actualizar** aparece cuando hay una versión nueva lista. Consulta [actualizaciones](../settings/5-updates.md).
 - **Uso del plan** muestra el proveedor más cerca del límite de su suscripción: ámbar desde el 80 %, rojo desde el 90 %. Haz clic para ver los detalles.
 - **Recursos de la app** aparece mientras hay trabajo en marcha: CPU, memoria y procesos. En la app nativa, aquí también está **Mantener el ordenador despierto**.
 - El **botón del terminal** abre el [terminal del proyecto](../insights/2-the-integrated-terminal.md).
@@ -78,7 +78,7 @@ En una misión:
 
 | Teclas | Qué hace |
 | --- | --- |
-| **↑** | Editar un mensaje en cola, desde un compositor vacío |
+| **↑** | Editar un mensaje en cola, con el cuadro de mensaje vacío |
 | **/**, **@** | Comandos, menciones |
 | **Esc** | Interrumpir el turno del agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Moverse entre paneles divididos |

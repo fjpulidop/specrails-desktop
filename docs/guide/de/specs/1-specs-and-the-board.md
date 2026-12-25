@@ -6,7 +6,7 @@ Eine Spec ist die Vereinbarung für eine Änderung: das Problem, das Ergebnis un
 
 Jede Spec entsteht aus einem Gespräch. **Neue Spec** auf dem Board (**⌘↵**) öffnet eine neue Mission im Projekt; der Agent schreibt den [Intent](../missions/2-from-intent-to-spec.md), und dein Ja speichert ihn. Ein Intent, der auf dein Ja wartet, erscheint schon auf dem Board.
 
-## Ihr Zustand
+## Der Zustand einer Spec
 
 Jede Karte zeigt den Zustand ihrer Spec:
 

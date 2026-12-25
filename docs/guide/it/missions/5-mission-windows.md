@@ -1,15 +1,15 @@
 # Tenere una missione nella propria finestra
 
-Le finestre di missione separate sono una funzionalità nativa del desktop. Ti permettono di tenere una conversazione visibile accanto all’applicazione che stai testando senza avviare un altro agente.
+Una missione può avere una finestra tutta sua, così la conversazione resta accanto all’app che stai provando. È la stessa missione, con lo stesso agente. Queste finestre ci sono nell’app desktop, non in Specrails aperto in un browser.
 
 ## Sposta la missione
 
-Scegli **Apri in una finestra separata** nell’intestazione della missione, oppure **Apri in una nuova finestra** dalla freccia accanto a **Nuova missione**. Specrails trasferisce bozza, riferimenti, allegati e stato dello spazio di lavoro nella nuova finestra. Una sola finestra alla volta possiede la conversazione modificabile; la vista originale offre un modo per portarla in primo piano.
+Scegli **Apri in una finestra separata** nell’intestazione della missione, oppure **Apri in una nuova finestra** dalla freccia accanto a **Nuova missione**. Quello che stavi scrivendo la segue, con i riferimenti e gli allegati. Si scrive in una finestra alla volta: dove c’era la missione, **Mostra la finestra della missione** porta in primo piano quella nuova.
 
-Completa l’invio, il caricamento, la modifica del messaggio o la cattura in corso prima dello spostamento. Il trasferimento attende che la destinazione ripristini la vista prima di confermare il passaggio di proprietà. Se non riesce mentre la sorgente è ancora attiva, mantieni la bozza della sorgente e riprova dall’errore visibile.
+Completa ciò che stai inviando, caricando, modificando o catturando prima di spostare la missione. Se lo spostamento non riesce, la tua bozza resta dov’era e puoi riprovare.
 
 ## Riportala indietro
 
-Scegli **Torna alla finestra principale** o chiudi la finestra della missione. La finestra principale ripristina la conversazione prima che la finestra secondaria si chiuda. L’agente continua nello stesso backend per tutto il trasferimento.
+Scegli **Torna alla finestra principale** o chiudi la finestra della missione. La conversazione torna nella finestra principale, e intanto l’agente continua a lavorare.
 
-Chiudere la finestra principale la nasconde nell’area di notifica; uscire dall’app è un’operazione di arresto separata. Specrails ospitato nel browser non offre finestre di missione native. Un arresto anomalo completo del sistema operativo è diverso da un trasferimento di finestra non riuscito: si può recuperare solo lo stato già salvato o registrato in un checkpoint.
+Chiudere la finestra principale non chiude Specrails: resta attivo nella barra dei menu su Mac, e nell’area di notifica su Windows e Linux. Per uscire, scegli lì **Esci**. Se si spegne l’intero computer, torna solo ciò che era già stato salvato.

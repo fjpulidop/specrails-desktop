@@ -18,6 +18,6 @@ Specrails è un’unica app. Lavora tramite una CLI di programmazione che instal
 
 I tuoi progetti, missioni e Spec sono conservati sul tuo computer. Le chiamate ai modelli vanno al provider che scegli e possono costare denaro. Vedi [dove vivono i tuoi dati](../settings/4-where-your-data-lives.md).
 
-Se lavori su più di un computer, un [profilo nel cloud](../cloud/1-profiles.md) tiene aggiornati su tutti i progetti che scegli, cifrati, e te li mostra sul telefono.
+Se lavori su più di un computer, un [profilo nel cloud](../cloud/1-profiles.md) tiene aggiornati su ognuno di essi i progetti che scegli, cifrati, e te li mostra sul telefono.
 
 Continua con l’[installazione](2-installing-and-first-run.md).

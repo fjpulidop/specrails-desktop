@@ -1,6 +1,6 @@
 # Construir uma Spec em direto ou sozinha
 
-Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio ramo, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
+Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio branch, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
 
 ## Em direto
 
@@ -14,7 +14,7 @@ Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho en
 
 ## Sozinha, num rail
 
-Escolha **Deixá-lo construir sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Deixá-lo construir sozinho…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
+Escolha **Que se construa sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Que se construa sozinha…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
 
 Se tiver mais de um computador e o projeto estiver num perfil na nuvem, a janela tem também **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#where).
 
@@ -23,7 +23,7 @@ Não está ninguém presente, por isso o agente não pergunta: decide e regista 
 - Um turno que acaba sem entrega: diz ao agente que continue.
 - A maior parte do limite já usada: diz ao agente que avance para uma entrega.
 - A mesma falha uma e outra vez: primeiro um aviso para mudar de abordagem, depois uma paragem.
-- O limite de utilização do fornecedor, uma ligação perdida ou um [limite de gastos](../insights/1-spend-and-limits.md#daily-budget) esgotado: espera e retoma. O tempo de espera não conta.
+- O limite de utilização do fornecedor, uma ligação perdida ou um [limite de gasto](../insights/1-spend-and-limits.md#daily-budget) esgotado: espera e retoma. O tempo de espera não conta.
 - A app reinicia: o rail retoma.
 - Depois da entrega, as verificações do pull request falham ou ele deixa de integrar sem conflitos: acorda o agente para as corrigir.
 
@@ -46,8 +46,8 @@ Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa
 
 ## A lista de rails {#rails-list}
 
-**Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gastos, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
+**Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gasto, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
 
-Quando um rail entrega ou para, ou pede para emendar um critério, recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
+Quando um rail entrega, se detém ou pede para emendar um critério, você recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
 
 Com o Companion fechado, o seu telemóvel pode avisá-lo [através da nuvem](../cloud/4-phone-and-notices.md#notices).

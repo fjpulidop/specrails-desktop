@@ -18,9 +18,9 @@
       "docs": "Anleitung"
     },
     "nav": {
-      "dashboard": "Dashboard",
-      "desktopAnalytics": "Desktop-Analytics",
-      "projectAnalytics": "Projekt-Analytics",
+      "dashboard": "Board",
+      "desktopAnalytics": "Desktop-Analysen",
+      "projectAnalytics": "Projektanalysen",
       "desktopSettings": "Einstellungen",
       "docs": "Doku",
       "replayTour": "Tour wiederholen"
@@ -51,7 +51,7 @@
       "moveSpec": "Spec verschieben nach",
       "moveSpecN": "#{{id}} verschieben nach",
       "newMission": "Neue Mission",
-      "switchTheme": "Theme wechseln",
+      "switchTheme": "Design wechseln",
       "switchToMission": "Zum Mission-Modus wechseln",
       "switchToBoard": "Zum Board-Modus wechseln",
       "openAppSettings": "Einstellungen öffnen",
@@ -65,36 +65,36 @@
       "recentlyDeleted": "Zuletzt gelöscht",
       "pages": {
         "statusTitle": "#{{id}} verschieben nach",
-        "statusPlaceholder": "Status wählen...",
+        "statusPlaceholder": "Status wählen…",
         "noStatuses": "Keine Status verfügbar.",
         "current": "aktuell",
         "specTitle": "Spec wählen",
-        "specPlaceholder": "Specs suchen...",
+        "specPlaceholder": "Specs suchen…",
         "noSpecs": "Keine passenden Specs.",
-        "themeTitle": "Theme",
-        "themePlaceholder": "Theme wählen...",
-        "noThemes": "Keine Themes verfügbar.",
+        "themeTitle": "Design",
+        "themePlaceholder": "Design wählen…",
+        "noThemes": "Keine Designs verfügbar.",
         "appSettingsTitle": "Einstellungen",
         "projectSettingsTitle": "Projekteinstellungen",
-        "sectionPlaceholder": "Bereich wählen...",
+        "sectionPlaceholder": "Bereich wählen…",
         "noSections": "Keine Bereiche.",
         "projectTitle": "Projekte",
-        "projectPlaceholder": "Projekt wählen...",
+        "projectPlaceholder": "Projekt wählen…",
         "noProjects": "Keine weiteren Projekte.",
-        "loading": "Wird geladen...",
+        "loading": "Wird geladen…",
         "loadFailed": "Die Optionen konnten nicht geladen werden.",
         "statusSelectedTitle": "Auswahl verschieben nach",
         "labelSelectedTitle": "Label zur Auswahl hinzufügen",
-        "labelPlaceholder": "Label wählen...",
+        "labelPlaceholder": "Label wählen…",
         "noLabels": "Keine Labels zum Hinzufügen.",
         "prioritySelectedTitle": "Priorität für die Auswahl",
-        "priorityPlaceholder": "Priorität wählen...",
+        "priorityPlaceholder": "Priorität wählen…",
         "noPriorities": "Keine Prioritäten verfügbar.",
         "viewTitle": "Gespeicherte Ansichten",
-        "viewPlaceholder": "Ansicht wählen...",
+        "viewPlaceholder": "Ansicht wählen…",
         "noViews": "Keine gespeicherten Ansichten."
       },
-      "openInbox": "Offen öffnen",
+      "openInbox": "„Offen“ öffnen",
       "openInboxCount": "Offen öffnen ({{count}})",
       "opensOptions": "öffnet Optionen",
       "selectAll": "Alle in der Spalte auswählen",
@@ -194,7 +194,7 @@
           "keywords": "anbieter, provider, claude, codex, gemini, api-schlüssel, anmeldung, engine, lokal"
         },
         "subagentsApp": {
-          "label": "Sub-Agents (Desktop)",
+          "label": "Sub-Agenten (Desktop)",
           "keywords": "sub-agents, subagents, nativ, delegiert, parallel"
         },
         "missionConnectors": {
@@ -202,7 +202,7 @@
           "keywords": "konnektoren, mcp, claude.ai, codex, server, google drive, werkzeuge"
         },
         "mobileCompanion": {
-          "label": "Mobile Begleit-App",
+          "label": "Mobile Companion",
           "keywords": "mobil, companion, handy, koppeln, qr, ipad, fernsteuerung, mobile"
         },
         "registeredProjects": {
@@ -210,7 +210,7 @@
           "keywords": "projekte, projekt entfernen, repositories, registriert, projects"
         },
         "budgetAlerts": {
-          "label": "Globales Tageslimit",
+          "label": "App-weites Tageslimit",
           "keywords": "budget, täglich, kosten, ausgaben, limit, warnung, geld"
         },
         "notifications": {
@@ -242,7 +242,7 @@
           "keywords": "bericht, problem, fehler, absturz, protokolle, diagnose, zip, support"
         },
         "repositories": {
-          "label": "Repositories",
+          "label": "Repositorys",
           "keywords": "repository, repo, arbeitsbereich, ordner, git, multi-repo, primär"
         },
         "prePrompt": {
@@ -254,11 +254,11 @@
           "keywords": "agent, anweisungen, prompt, regeln, projekt, mission, intent, verhalten, persona"
         },
         "verificationCommands": {
-          "label": "Verifizierungsbefehle",
+          "label": "Prüfbefehle",
           "keywords": "verifizierung, testbefehl, lint, typecheck, build, setup, befehle"
         },
         "subagentsProject": {
-          "label": "Sub-Agents (Projekt)",
+          "label": "Sub-Agenten (Projekt)",
           "keywords": "sub-agents, subagents, nativ, delegiert, parallel, projekt"
         },
         "integrationBranch": {
@@ -282,7 +282,7 @@
           "keywords": "budget, täglich, kosten, ausgaben, limit, pausieren"
         },
         "agentAudit": {
-          "label": "Audit der Agent-Aktionen",
+          "label": "Protokoll der Agentenaktionen",
           "keywords": "audit, agent-aktionen, protokoll, tool-aufrufe, verlauf"
         },
         "specRules": {
@@ -298,7 +298,7 @@
           "keywords": "terminal, konsole, shell, projekt-terminal, schrift"
         },
         "recentlyDeleted": {
-          "label": "Kürzlich gelöscht",
+          "label": "Zuletzt gelöscht",
           "keywords": "gelöscht, papierkorb, wiederherstellen, deleted, trash"
         },
         "density": {
@@ -355,11 +355,11 @@
       "toggleLeftSidebar": "Linke Seitenleiste umschalten",
       "toggleTerminal": "Terminal-Panel umschalten",
       "toggleAgent": "Agent-Chat umschalten",
-      "navigateProjectPage": "Zu Projektseite navigieren (Board/Analytics/Einstellungen)",
+      "navigateProjectPage": "Zu Projektseite navigieren (Board/Analysen/Einstellungen)",
       "switchProject": "Projekt nach Position wechseln",
       "paletteJumpBackIn": "Eine Zeile aus „Weitermachen“ öffnen, während die ⌘K-Palette offen ist",
-      "goDashboard": "Zum Dashboard",
-      "goAnalytics": "Zu Analytics",
+      "goDashboard": "Zum Board",
+      "goAnalytics": "Zu den Analysen",
       "goSettings": "Zu den Einstellungen",
       "nextItem": "Nächstes Listenelement",
       "prevItem": "Vorheriges Listenelement",
@@ -368,7 +368,7 @@
       "runStripBack": "Arbeitsstreifen verlassen, zurück zur vorherigen Stelle",
       "historyBackForward": "Zum vorherigen / nächsten Ort zurück- bzw. vorgehen",
       "undoLast": "Letzte Änderung rückgängig machen",
-      "openInbox": "Offen öffnen",
+      "openInbox": "„Offen“ öffnen",
       "boardSelect": "Board: fokussierte Spec auswählen / abwählen",
       "boardSelectClick": "Board: Klick wählt eine Spec an oder ab, Umschalt+Klick wählt einen Bereich",
       "boardSelectColumn": "Board: alle Specs der Spalte auswählen",
@@ -378,12 +378,12 @@
       "splitMaximize": "Aktiven Missionsbereich maximieren oder wiederherstellen",
       "splitEqualize": "Missionsbereiche angleichen",
       "splitClose": "Aktiven Missionsbereich schließen",
-      "composerSend": "Missions-Eingabe: senden, auch bei offenem Menü",
-      "composerInterrupt": "Missions-Eingabe: laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc stoppt sofort)",
-      "composerEditQueued": "Missions-Eingabe: letzte Nachricht in der Warteschlange bearbeiten (Cursor am Anfang)",
-      "composerFocus": "Zur Missions-Eingabe (erneut: Befehlspalette)",
-      "composerCommands": "Missions-Eingabe: Befehle (/model, /effort, /plan, /compact, /cost, /help…)",
-      "composerMentions": "Missions-Eingabe: Datei, Spec oder Projekt erwähnen (@spec: @file: grenzen ein)"
+      "composerSend": "Nachrichtenfeld: senden, auch bei offenem Menü",
+      "composerInterrupt": "Nachrichtenfeld: laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc stoppt sofort)",
+      "composerEditQueued": "Nachrichtenfeld: letzte Nachricht in der Warteschlange bearbeiten (Cursor am Anfang)",
+      "composerFocus": "Zum Nachrichtenfeld der Mission (erneut: Befehlspalette)",
+      "composerCommands": "Nachrichtenfeld: Befehle (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Nachrichtenfeld: Datei, Spec oder Projekt erwähnen (@spec: @file: grenzen ein)"
     },
     "searchLabel": "Tastaturkürzel und Anleitungen durchsuchen",
     "searchPlaceholder": "Tastaturkürzel und Anleitungen durchsuchen…",
@@ -451,7 +451,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "Posteingang öffnen",
+      "openInbox": "„Offen“ öffnen",
       "actions": {
         "answer": "Antworten",
         "review": "Prüfen",

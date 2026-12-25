@@ -75,17 +75,17 @@
     "loadFailed": "Impossibile caricare la storia.",
     "empty": "Nessun intervento dell'IA registrato per questo file finora.",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "Modifica dell'IA senza spec",
-    "openSpec": "Apri la spec #{{ticketId}}",
+    "unknownSpec": "Modifica dell'IA senza Spec",
+    "openSpec": "Apri la Spec #{{ticketId}}",
     "kindLabel": {
       "created": "Creato",
       "modified": "Modificato",
       "deleted": "Eliminato"
     },
     "fallback": {
-      "created": "Questo file è stato creato durante l'implementazione di questa spec.",
-      "modified": "Questo file è stato modificato durante l'implementazione di questa spec.",
-      "deleted": "Questo file è stato eliminato durante l'implementazione di questa spec.",
+      "created": "Questo file è stato creato durante l'implementazione di questa Spec.",
+      "modified": "Questo file è stato modificato durante l'implementazione di questa Spec.",
+      "deleted": "Questo file è stato eliminato durante l'implementazione di questa Spec.",
       "createdNoSpec": "Questo file è stato creato da un job di IA precedente.",
       "modifiedNoSpec": "Questo file è stato modificato da un job di IA precedente.",
       "deletedNoSpec": "Questo file è stato eliminato da un job di IA precedente."
@@ -109,14 +109,14 @@
     "unknownJob": "job precedente sconosciuto",
     "filterByJob": "Filtra Codice per il job precedente {{jobId}}",
     "diff": "Diff",
-    "openSpec": "Apri spec #{{ticketId}}",
-    "specChip": "spec #{{ticketId}}",
-    "loadingDiff": "Caricamento diff...",
+    "openSpec": "Apri Spec #{{ticketId}}",
+    "specChip": "Spec #{{ticketId}}",
+    "loadingDiff": "Caricamento diff…",
     "diffUnavailable": "Diff non disponibile per questa modifica precedente: è stata registrata prima che Specrails salvasse le patch."
   },
   "tree": {
     "jobFiles": "File del job precedente",
-    "specFiles": "File della spec",
+    "specFiles": "File della Spec",
     "touchedByAi": "Toccati dall'AI",
     "allFiles": "Tutti i file",
     "collapseAll": "Comprimi tutte le cartelle",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} file toccato dall'AI in questa cartella",
     "folderTouched_other": "{{count}} file toccati dall'AI in questa cartella",
     "jobTitle": "Job precedente {{jobId}}",
-    "createdBySpec": "Creato durante l'implementazione della spec #{{id}}",
-    "modifiedBySpec": "Modificato durante l'implementazione della spec #{{id}}",
+    "createdBySpec": "Creato durante l'implementazione della Spec #{{id}}",
+    "modifiedBySpec": "Modificato durante l'implementazione della Spec #{{id}}",
     "latestTitleCreated": "L’ultima modifica IA registrata ha aggiunto questo file",
     "latestTitleModified": "L’ultima modifica IA registrata ha modificato questo file",
     "latestTitleDeleted": "L’ultima modifica IA registrata ha eliminato questo file",
@@ -142,7 +142,7 @@
     "loadFailed": "Impossibile caricare il visualizzatore di codice."
   },
   "ticketFiles": {
-    "title": "File toccati da questa spec",
+    "title": "File toccati da questa Spec",
     "jobTitle": "Job precedente {{jobId}}",
     "loading": "Caricamento file registrati…",
     "loadFailed": "Impossibile caricare i file registrati.",

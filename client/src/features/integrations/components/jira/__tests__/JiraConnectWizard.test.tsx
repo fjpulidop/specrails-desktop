@@ -51,7 +51,7 @@ async function goToMappingStep() {
   await waitFor(() => expect(api.discoverStatuses).toHaveBeenCalled(), WAIT)
   // The API resolving is NOT the mapping UI being painted — the callers'
   // very next query is a SYNC getByLabelText, so wait for a mapping row.
-  await waitFor(() => expect(screen.getByLabelText('Backlog / To Do')).toBeInTheDocument(), WAIT)
+  await waitFor(() => expect(screen.getByLabelText('Saved')).toBeInTheDocument(), WAIT)
 }
 
 describe('JiraConnectWizard', () => {
@@ -110,7 +110,7 @@ describe('JiraConnectWizard', () => {
     await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1), WAIT)
   })
 
-  it('renders the On review mapping row and includes on_review in the connect statusMap when mapped', async () => {
+  it('names each state as the board does, and includes on_review in the connect statusMap when mapped', async () => {
     api.test.mockResolvedValue({ ok: true, deployment: 'cloud', displayName: 'Jane' })
     api.discoverProjects.mockResolvedValue({ projects: [{ id: '1', key: 'OPS', name: 'Ops' }] })
     api.discoverStatuses.mockResolvedValue({ statuses: STATUSES })
@@ -119,10 +119,10 @@ describe('JiraConnectWizard', () => {
     render(<JiraConnectWizard onConnected={vi.fn()} />)
     await goToMappingStep()
 
-    // The On review row renders between In Progress and Done, same pattern as the others.
-    const onReview = screen.getByRole('combobox', { name: 'On review' })
-    expect(onReview).toHaveTextContent('Automatic (by category)')
-    await pick(onReview, 'In Review')
+    expect(screen.getAllByRole('combobox').slice(0, 5).map(field => field.getAttribute('aria-label'))).toEqual(['Saved', 'Being built', 'Delivered', 'Closed', 'Discarded'])
+    const delivered = screen.getByRole('combobox', { name: 'Delivered' })
+    expect(delivered).toHaveTextContent('Automatic (by category)')
+    await pick(delivered, 'In Review')
 
     fireEvent.click(screen.getByRole('button', { name: /^next$/i }))
     fireEvent.click(screen.getByRole('button', { name: /^connect$/i }))
@@ -145,8 +145,8 @@ describe('JiraConnectWizard', () => {
     render(<JiraConnectWizard onConnected={vi.fn()} />)
     await goToMappingStep()
 
-    // Map another state but leave On review on the automatic option.
-    await pick(screen.getByRole('combobox', { name: 'Backlog / To Do' }), 'To Do')
+    // Map another state but leave Delivered on the automatic option.
+    await pick(screen.getByRole('combobox', { name: 'Saved' }), 'To Do')
 
     fireEvent.click(screen.getByRole('button', { name: /^next$/i }))
     fireEvent.click(screen.getByRole('button', { name: /^connect$/i }))
@@ -181,7 +181,7 @@ describe('JiraConnectWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     const user = userEvent.setup()
-    await user.click(screen.getByRole('combobox', { name: 'Backlog / To Do' }))
+    await user.click(screen.getByRole('combobox', { name: 'Saved' }))
     expect(await screen.findAllByRole('option')).toHaveLength(4)
   })
 })

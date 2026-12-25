@@ -1,6 +1,6 @@
 # Work from several computers {#several-computers}
 
-The computers you let in have the same projects in a profile. What you do on one shows on the others within seconds, while they have Specrails open, and what you began on one can go on in another.
+The computers you let in have the same projects in a profile. What you do on one shows on the others within seconds, while they have Specrails open, and what you began on one can continue on another.
 
 ## Open the projects on this computer {#open-projects}
 
@@ -26,7 +26,7 @@ Only one computer at a time builds a Spec or writes in a mission. To go on with 
 
 - **A Spec** that was being built waits here, stopped, until you start it. It begins from what was already delivered or, if nothing was, from the project's branch. Work that was not delivered stays on the other computer.
 - **A Spec of a chain** comes with the whole chain, which waits until you launch it again.
-- **A mission** goes on from its messages. The agent here knows what was said, not what the other one remembered besides, and changes that were not committed stay there.
+- **A mission** goes on from its messages. The agent here knows what was said, not what else the other one remembered, and changes that were not pushed to the repository stay there.
 - **A mission that is building a Spec** comes with that Spec. Specrails tells you before you say yes.
 
 ## Decide between two changes {#conflicts}
@@ -43,13 +43,13 @@ You do need the connection to start a build, to deliver, to merge, and to contin
 
 ## What they spend {#spending}
 
-When another computer has spent something, **Analytics** adds it all up and says, under the total, how much each one spent. At the top, choose **All computers** or **This computer**. The others share what they spent by day, not each call, so **Top specs** and **All invocations** only show what this computer did.
+When another computer has spent something, **Analytics** adds it all up and says, under the total, how much each one spent. At the top, choose **All computers** or **This computer**. The others share what they spent by day, not each call, so **Top Specs** and **All invocations** only show what this computer did.
 
 Spending limits count on each computer separately. With a daily limit of 10 dollars, two computers can spend 20 between them. A Spec you continue on another one has its whole limit again there.
 
 ## Good to know
 
 - **A computer that is off keeps what it was doing**, and goes on when it is back. If it will not come back, [remove it](5-keys-and-account.md#remove): the [inbox](../getting-started/7-the-inbox.md) of the others then says **Nobody is building it any more**, and you can continue it.
-- **Update Specrails on all of them.** A profile that a newer version wrote can only be read on a computer with an older one.
+- **Update Specrails on all of them.** On a computer with an older version, a profile written by a newer one is read-only.
 - **Commands wait for your yes.** A check or a proof written on another computer does not run on this one until you accept it, in **Project settings ▸ Verification commands** or when you launch the Spec.
 - **Deleting is for all of them.** A Spec or a mission you delete goes to **Recently deleted** on every computer.

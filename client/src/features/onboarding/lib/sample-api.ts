@@ -57,7 +57,7 @@ type LaunchOutcome =
   | { ok: false; code: 'over_budget' | 'failed'; detail?: string }
 
 /**
- * Run the first spec: build it alone, on a rail, through the ordinary Spec
+ * Build the first Spec: alone, on a rail, through the ordinary Spec
  * route (`POST /tickets/:id/build/start { mode: 'alone', engine }`), with the
  * agent the cost statement named; a spent limit answers 409 `daily_budget_exceeded`.
  */

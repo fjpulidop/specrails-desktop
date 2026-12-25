@@ -2,17 +2,17 @@
   "board": {
     "title": "Specs",
     "dropHere": "Largar aqui",
-    "emptyNoSpecs": "Ainda não há specs",
-    "emptyNoLabelMatch": "Nenhuma spec corresponde às etiquetas ativas",
-    "emptyNoActiveSpecs": "Sem specs ativas",
-    "emptyHint": "Clique em \"Nova spec\" para começar",
+    "emptyNoSpecs": "Ainda não há Specs",
+    "emptyNoLabelMatch": "Nenhuma Spec corresponde às etiquetas ativas",
+    "emptyNoActiveSpecs": "Sem Specs ativas",
+    "emptyHint": "Clique em «Nova Spec» para começar",
     "dropToMarkDone": "Largue para a fechar",
-    "emptyNoDoneLabelMatch": "Nenhuma spec fechada corresponde às etiquetas ativas",
-    "emptyNoCompleted": "Ainda não há specs fechadas",
-    "emptyNoStatusMatch": "Nenhuma spec corresponde ao estado selecionado",
+    "emptyNoDoneLabelMatch": "Nenhuma Spec fechada corresponde às etiquetas ativas",
+    "emptyNoCompleted": "Ainda não há Specs fechadas",
+    "emptyNoStatusMatch": "Nenhuma Spec corresponde ao estado selecionado",
     "doneHeading": "Fechadas · {{count}}",
     "clearFilters": "Limpar filtros",
-    "emptyNoSearchMatch": "Nenhuma spec corresponde a \"{{query}}\""
+    "emptyNoSearchMatch": "Nenhuma Spec corresponde a «{{query}}»"
   },
   "priority": {
     "critical": "crítica",
@@ -28,11 +28,11 @@
     "openParentEpicTitle": "Abrir o Épico pai #{{id}} · {{title}}"
   },
   "card": {
-    "deleteSpec": "Eliminar spec #{{id}}",
+    "deleteSpec": "Eliminar Spec #{{id}}",
     "dependsOn": "Depende de {{count}}"
   },
   "errors": {
-    "loadFailed": "Falha ao carregar as specs"
+    "loadFailed": "Falha ao carregar as Specs"
   },
   "statusFilter": {
     "ariaLabel": "Filtrar por estado",
@@ -60,7 +60,7 @@
     }
   },
   "viewTier": {
-    "ariaLabel": "Vista de specs",
+    "ariaLabel": "Vista de Specs",
     "listView": "Vista de lista",
     "postitView": "Vista de post-its"
   },
@@ -80,12 +80,12 @@
     "ariaLabel": "Filtrar por sprint"
   },
   "toolbar": {
-    "newSpec": "Nova spec",
-    "newSpecTooltip": "Nova spec (⌘↵)"
+    "newSpec": "Nova Spec",
+    "newSpecTooltip": "Nova Spec (⌘↵)"
   },
   "search": {
-    "placeholder": "Pesquisar specs",
-    "ariaLabel": "Pesquisar specs por título, número, etiqueta ou chave do Jira",
+    "placeholder": "Pesquisar Specs",
+    "ariaLabel": "Pesquisar Specs por título, número, etiqueta ou chave do Jira",
     "clear": "Limpar pesquisa"
   },
   "filters": {
@@ -107,7 +107,7 @@
     "resultCount": "{{shown}} de {{total}}",
     "more": "+{{count}}",
     "chip": {
-      "search": "Pesquisa: \"{{query}}\"",
+      "search": "Pesquisa: «{{query}}»",
       "label": "Etiqueta: {{label}}",
       "epic": "Épico: {{name}}",
       "sprint": "Sprint: {{name}}",
@@ -122,22 +122,22 @@
     "view": "Vista"
   },
   "bulk": {
-    "toolbarLabel_one": "Ações em lote, {{count}} spec selecionada",
-    "toolbarLabel_other": "Ações em lote, {{count}} specs selecionadas",
+    "toolbarLabel_one": "Ações em lote, {{count}} Spec selecionada",
+    "toolbarLabel_other": "Ações em lote, {{count}} Specs selecionadas",
     "count_one": "{{count}} selecionada",
     "count_other": "{{count}} selecionadas",
     "listLabel": "Specs, seleção múltipla",
-    "selectSpec": "Selecionar a spec n.º {{id}}",
+    "selectSpec": "Selecionar a Spec n.º {{id}}",
     "moveTo": "Mover para",
     "label": "Etiqueta",
     "priority": "Prioridade",
     "delete": "Eliminar",
     "clear": "Limpar",
     "clearTitle": "Limpar a seleção (Esc)",
-    "statusLocal_one": "Estado · {{count}} spec",
-    "statusLocal_other": "Estado · {{count}} specs",
-    "statusJira_one": "Estado do Jira · {{count}} spec",
-    "statusJira_other": "Estado do Jira · {{count}} specs",
+    "statusLocal_one": "Estado · {{count}} Spec",
+    "statusLocal_other": "Estado · {{count}} Specs",
+    "statusJira_one": "Estado do Jira · {{count}} Spec",
+    "statusJira_other": "Estado do Jira · {{count}} Specs",
     "loadingStatuses": "A carregar os estados do Jira…",
     "statusesFailed": "Não foi possível carregar os estados do Jira",
     "noStatuses": "Nenhum estado disponível",
@@ -145,20 +145,20 @@
     "labelRemove": "Remover etiqueta",
     "noLabels": "Este projeto ainda não tem etiquetas",
     "result": {
-      "moved_one": "{{count}} spec movida",
-      "moved_other": "{{count}} specs movidas",
-      "labeled_one": "Etiquetas atualizadas em {{count}} spec",
-      "labeled_other": "Etiquetas atualizadas em {{count}} specs",
-      "prioritized_one": "Prioridade alterada em {{count}} spec",
-      "prioritized_other": "Prioridade alterada em {{count}} specs",
-      "railed_one": "{{count}} spec adicionada ao rail",
-      "railed_other": "{{count}} specs adicionadas ao rail",
-      "deleted_one": "{{count}} spec eliminada",
-      "deleted_other": "{{count}} specs eliminadas"
+      "moved_one": "{{count}} Spec movida",
+      "moved_other": "{{count}} Specs movidas",
+      "labeled_one": "Etiquetas atualizadas em {{count}} Spec",
+      "labeled_other": "Etiquetas atualizadas em {{count}} Specs",
+      "prioritized_one": "Prioridade alterada em {{count}} Spec",
+      "prioritized_other": "Prioridade alterada em {{count}} Specs",
+      "railed_one": "{{count}} Spec adicionada ao rail",
+      "railed_other": "{{count}} Specs adicionadas ao rail",
+      "deleted_one": "{{count}} Spec eliminada",
+      "deleted_other": "{{count}} Specs eliminadas"
     },
     "partial": "{{ok}} de {{total}} concluídas · {{failed}} com falha",
-    "failedAll_one": "Não foi possível atualizar {{count}} spec",
-    "failedAll_other": "Não foi possível atualizar {{count}} specs",
+    "failedAll_one": "Não foi possível atualizar {{count}} Spec",
+    "failedAll_other": "Não foi possível atualizar {{count}} Specs",
     "more": "Mais"
   },
   "views": {
@@ -173,7 +173,7 @@
     "nameLabel": "Nome",
     "namePlaceholder": "Prontas para lançar",
     "save": "Guardar",
-    "saved": "Vista “{{name}}” guardada",
+    "saved": "Vista «{{name}}» guardada",
     "updated": "Vista atualizada a partir do quadro",
     "manageTitle": "Gerir vistas",
     "manageDescription": "Mude o nome de uma vista, atualize-a com o quadro tal como está agora, copie a ligação ou elimine-a. As vistas pertencem a este projeto.",
@@ -186,13 +186,13 @@
     "linkCopied": "Ligação copiada",
     "linkCopyFailed": "Não foi possível copiar a ligação",
     "linkMissing": "Essa vista não existe neste projeto",
-    "deleted": "Vista “{{name}}” eliminada",
+    "deleted": "Vista «{{name}}» eliminada",
     "linkOtherProject": "Esta vista pertence a {{project}}.",
     "openInProject": "Abrir em {{project}}"
   },
   "movePicker": {
-    "titleOne": "Mover a spec #{{id}}",
-    "titleMany": "Mover {{count}} specs",
+    "titleOne": "Mover a Spec #{{id}}",
+    "titleMany": "Mover {{count}} Specs",
     "description": "Escolha um estado. Equivale a arrastar o cartão até lá.",
     "statusHeading": "Estado",
     "jiraLoading": "A carregar estados do Jira…",
@@ -201,6 +201,6 @@
     "hintNavigate": "navegar",
     "hintChoose": "escolher",
     "hintClose": "fechar",
-    "descriptionOne": "“{{title}}”. Escolha um estado."
+    "descriptionOne": "«{{title}}». Escolha um estado."
   }
 }

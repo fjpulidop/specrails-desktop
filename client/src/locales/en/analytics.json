@@ -13,7 +13,7 @@
     "agentStudio": "Agent Studio",
     "setup": "Setup",
     "triage": "Triage",
-    "flow": "Intent spec",
+    "flow": "Intent Spec",
     "failureAnalysis": "Failure analysis",
     "mission": "Missions",
     "intent": "Building Specs"
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocations",
   "page": {
     "title": "Analytics",
-    "subtitle": "Where the spend goes: cost, tokens and activity by model, spec and engine.",
+    "subtitle": "Where the spend goes: cost, tokens and activity by model, Spec and engine.",
     "all": "All",
     "engine": "Engine",
     "failedToLoad": "Analytics couldn’t be loaded. Try again.",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filter by category",
     "surfaceChip": "Surface: {{surface}}",
     "clearSurfaceFilter": "Clear surface filter",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "All engines",
     "period": "Period"
   },
@@ -76,7 +76,7 @@
     "others": "Other computers",
     "hereBefore": "This computer, before",
     "hereBeforeHint": "Spent on this computer before Specrails or the project was set up on it again. The details are no longer here, only what it cost.",
-    "leftOut": "This is only what this computer spent. Your other computers also spent in this project, but how much of it matches these filters is not known.",
+    "leftOut": "This is only what this computer spent. Your other computers also spent on this project, but how much of it matches these filters is not known.",
     "onlyHere": "From here on, only this computer: your other computers share what they spent, not each invocation."
   },
   "providerCard": {
@@ -116,14 +116,14 @@
     "costPartiallyUnavailable_other": "Plot includes priced invocations only; {{count}} invocations have unavailable cost."
   },
   "topTickets": {
-    "title": "Top specs",
-    "empty": "No spec activity in this period.",
+    "title": "Top Specs",
+    "empty": "No Spec activity in this period.",
     "unattributed": "Unattributed",
-    "deletedTicket": "deleted spec #{{id}}",
+    "deletedTicket": "deleted Spec #{{id}}",
     "costUnavailable": "cost unavailable",
-    "costUnavailableTooltip": "None of this spec’s invocations exposed cost telemetry.",
+    "costUnavailableTooltip": "None of this Spec’s invocations exposed cost telemetry.",
     "costPartiallyUnavailable": "{{count}} unavailable",
-    "costPartiallyUnavailableTooltip": "Known subtotal only; some invocations for this spec have unavailable cost."
+    "costPartiallyUnavailableTooltip": "Known subtotal only; some invocations for this Spec have unavailable cost."
   },
   "table": {
     "title": "All invocations",
@@ -214,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Writing and refining specs"
+      "why": "Writing and refining Specs"
     },
     "code": {
       "label": "Code",

@@ -21,6 +21,8 @@ Specrails ne modifie pas votre `.gitignore` et ne laisse pas ses propres fichier
 1. Quittez Specrails, pour que rien ne soit en cours d'écriture.
 2. Copiez tout le dossier `~/.specrails` en lieu sûr. **Paramètres ▸ À propos** montre l'emplacement exact de la base de données.
 
+Si vous avez des [profils dans le cloud](../cloud/1-profiles.md), cette copie contient aussi leurs clés : gardez-la là où personne d'autre ne peut la lire.
+
 Pour restaurer, quittez Specrails et remettez le dossier en place. Gardez la copie d'origine jusqu'à avoir vérifié vos projets. Ne supprimez pas le dossier pour corriger une erreur de démarrage : [signalez le problème](9-server-recovery-and-problem-reports.md) à la place.
 
 Un [profil dans le cloud](../cloud/1-profiles.md) n'est pas une sauvegarde : ce que vous supprimez sur un ordinateur est supprimé sur tous.
@@ -35,9 +37,9 @@ Si le projet est dans un profil dans le cloud, le cloud garde ses Specs et ses m
 
 Les checkouts d'une Spec sont retirés du disque d'eux-mêmes un jour après sa fermeture ou son abandon, sans rien perdre. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
 
-## Trouver un réglage
+## Trouver un paramètre
 
-Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les réglages. Voici ceux qu'aucune autre page n'explique :
+Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les paramètres. Voici ceux qu'aucune autre page n'explique :
 
 - **Paramètres ▸ Fournisseurs d'IA ▸ Agent de mission** : vos propres instructions pour chaque mission, si les agents peuvent utiliser des dépôts GitHub publics, et où ils les clonent.
 - **Paramètres ▸ Fournisseurs d'IA ▸ Connecteurs dans les missions** : quels connecteurs de vos fournisseurs les missions peuvent utiliser.

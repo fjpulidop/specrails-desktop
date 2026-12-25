@@ -18,8 +18,8 @@
     "liveRefusal": "Espera a que esta misión termine su trabajo antes de archivarla.",
     "failed": "No se pudo archivar la misión",
     "restoreFailed": "No se pudo restaurar la misión",
-    "rowAction": "Archivar \"{{title}}\"",
-    "rowRestore": "Restaurar \"{{title}}\"",
+    "rowAction": "Archivar «{{title}}»",
+    "rowRestore": "Restaurar «{{title}}»",
     "readOnly": "Restaura esta misión archivada para enviar mensajes."
   },
   "title": "Control de misiones",
@@ -46,7 +46,7 @@
   "close": "Cerrar",
   "newConversation": "Nueva misión",
   "emptyTitle": "¿Cuál es la misión?",
-  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar specs y lanzar rails.",
+  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar Specs y lanzar rails.",
   "thinking": "Pensando…",
   "turnStatus": {
     "writing": "Escribiendo…",
@@ -73,12 +73,12 @@
     "placeholder": "Añade un mensaje a la cola…",
     "steer": "Guiar",
     "steerHint": "Enviar sin interrumpir al modelo",
-    "remove": "Borrar mensaje de la cola",
+    "remove": "Quitar mensaje de la cola",
     "more": "Opciones del mensaje",
     "edit": "Editar",
     "actionConflict": "El mensaje ya se está entregando o ha salido de la cola.",
     "actionFailed": "No se ha podido actualizar el mensaje de la cola. Inténtalo de nuevo.",
-    "removed": "Mensaje en cola eliminado"
+    "removed": "Mensaje quitado de la cola"
   },
   "receipt": {
     "sent": "Enviado al agente",
@@ -132,18 +132,18 @@
   "palette": {
     "remove": "Quitar {{label}}",
     "addContextAction": "Añadir contexto o acción",
-    "filtering": "Filtrando \"{{query}}\"",
+    "filtering": "Filtrando «{{query}}»",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "Sin resultados",
-    "noMatchesFor": "Sin resultados para \"{{query}}\"",
+    "noMatchesFor": "Sin resultados para «{{query}}»",
     "mode": {
       "reference": {
         "title": "Referencia",
-        "hint": "@ archivos, specs, proyectos · @spec: @archivo: lo acotan"
+        "hint": "@ archivos, Specs, proyectos · @spec: @archivo: lo acotan"
       },
       "trace": {
         "title": "Traza",
-        "hint": "# una spec por su número"
+        "hint": "# una Spec por su número"
       },
       "action": {
         "title": "Acción",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Referencia",
-      "referenceHint": "Proyectos, specs, misiones",
+      "referenceHint": "Proyectos, Specs, misiones",
       "trace": "Traza",
-      "traceHint": "Una spec por su número",
+      "traceHint": "Una Spec por su número",
       "action": "Acción",
       "actionHint": "Crear, lanzar, inspeccionar",
       "fileAttachment": "Archivo adjunto",
@@ -175,7 +175,7 @@
     "noMatches": "Ninguna misión coincide",
     "working": "El agente está trabajando",
     "queuedBadge": "{{n}} en cola",
-    "delete": "Eliminar misión \"{{title}}\"",
+    "delete": "Eliminar misión «{{title}}»",
     "deleteConfirm": "¿Eliminar?",
     "deleteLiveConfirm": "El agente está trabajando. ¿Eliminar igualmente?",
     "confirmDelete": "Confirmar eliminación",
@@ -212,18 +212,18 @@
     "rails": "Rails",
     "closeRails": "Cerrar rails",
     "resizeRails": "Redimensionar panel de rails",
-    "analytics": "Analítica",
-    "closeAnalytics": "Cerrar analítica",
-    "resizeAnalytics": "Redimensionar panel de analítica",
+    "analytics": "Analíticas",
+    "closeAnalytics": "Cerrar analíticas",
+    "resizeAnalytics": "Redimensionar panel de analíticas",
     "specs": "Specs",
-    "closeSpecs": "Cerrar specs",
-    "resizeSpecs": "Redimensionar panel de specs",
-    "noSpecs": "Aún no hay specs — pide al agente que cree una",
+    "closeSpecs": "Cerrar Specs",
+    "resizeSpecs": "Redimensionar panel de Specs",
+    "noSpecs": "Aún no hay Specs — pide al agente que cree una",
     "specsClosed": "Cerradas",
     "openSpecMission": "Ir a la misión de la Spec #{{id}}"
   },
-  "deleteConversation": "Borrar «{{title}}»",
-  "confirmDeleteConversation": "Confirmar borrado de «{{title}}»",
+  "deleteConversation": "Eliminar «{{title}}»",
+  "confirmDeleteConversation": "Confirmar que se elimina «{{title}}»",
   "addFavoriteConversation": "Añadir «{{title}}» a favoritas",
   "removeFavoriteConversation": "Quitar «{{title}}» de favoritas",
   "confirmShort": "¿Eliminar?",
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Abrir spec #{{id}}",
+    "openTicket": "Abrir Spec #{{id}}",
     "openPullRequest": "Abrir PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} no encontrada. Puede haber sido eliminada",
     "pullRequestNotFound": "No se pudo encontrar la PR #{{id}} en este proyecto",
@@ -266,9 +266,8 @@
     "exportTranscript": "Exportar transcripción (.txt)",
     "exportTranscriptSuccess": "Exportación de transcripción iniciada",
     "exportTranscriptFailed": "No se pudo exportar la transcripción",
-    "delete": "Borrar misión",
-    "deleteConfirm": "¿Borrar esta misión? No se puede deshacer.",
-    "deleteFailed": "No se pudo borrar la misión",
+    "delete": "Eliminar misión",
+    "deleteFailed": "No se pudo eliminar la misión",
     "fork": "Crear un fork"
   },
   "emptyTitleCodeRain": "¿Qué construimos ahora?",
@@ -450,7 +449,7 @@
       "limit": "límite alcanzado",
       "project_removed": "proyecto eliminado",
       "evicted": "liberado para ahorrar recursos",
-      "policy": "los sub-agentes están desactivados"
+      "policy": "los subagentes están desactivados"
     },
     "expand": "Ver actividad de {{name}}",
     "collapse": "Ocultar actividad",
@@ -473,7 +472,7 @@
     "continuationSystem": "Continuó tras el trabajo en segundo plano",
     "deferred": "El cambio de ajustes se aplicará cuando terminen los agentes en segundo plano.",
     "applyNow": "Detener agentes y aplicar ya",
-    "policyUnenforceable": "{{provider}} no puede desactivar los sub-agentes. Activa «Permitir sub-agentes» en los ajustes del proyecto o usa otro proveedor para esta misión.",
+    "policyUnenforceable": "{{provider}} no puede desactivar los subagentes. Activa «Permitir subagentes» en los ajustes del proyecto o usa otro proveedor para esta misión.",
     "result": "Resultado",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
@@ -481,17 +480,17 @@
     "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte."
   },
   "sessionNotice": {
-    "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin sub-agentes en segundo plano). Reintenta cuando se resuelva la causa.",
+    "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin subagentes en segundo plano). Reintenta cuando se resuelva la causa.",
     "journal_locked": "Otra instancia de Specrails Desktop está usando las sesiones de agente de este proyecto, así que este turno usó el transporte clásico. Cierra la otra instancia y reintenta.",
     "policy": {
-      "subagent_blocked": "El proveedor lanzó un sub-agente aunque los sub-agentes están desactivados en este proyecto; se ha detenido."
+      "subagent_blocked": "El proveedor lanzó un subagente aunque los subagentes están desactivados en este proyecto; se ha detenido."
     },
     "retry": "Reintentar",
     "retryFailed": "Sigue sin estar disponible. Revisa el log de la app para ver la causa.",
     "dismiss": "Descartar",
     "subagents": {
-      "delegation_unsupported": "Los sub-agentes en {{provider}} requieren un Specrails Core más reciente, así que el agente de esta misión lanza los suyos propios.",
-      "driver_unavailable": "{{provider}} no está disponible en el runtime de sesiones, así que el agente de esta misión lanza sus propios sub-agentes."
+      "delegation_unsupported": "Los subagentes en {{provider}} requieren un Specrails Core más reciente, así que el agente de esta misión lanza los suyos propios.",
+      "driver_unavailable": "{{provider}} no está disponible en el runtime de sesiones, así que el agente de esta misión lanza sus propios subagentes."
     }
   },
   "cardPending": "Preparando una tarjeta…",
@@ -500,8 +499,8 @@
     "sendHint": "Detiene el paso actual y entrega tu mensaje al agente de inmediato"
   },
   "turnErrors": {
-    "providerInactivity": "El proveedor dejó de responder demasiado tiempo y el turno terminó. Vuelve a enviar tu mensaje para continuar.",
-    "toolInactivity": "Una herramienta estuvo demasiado tiempo sin actividad del proveedor y el turno terminó. Vuelve a enviar tu mensaje para continuar o pide al agente que divida el paso.",
+    "providerInactivity": "El proveedor estuvo demasiado tiempo sin responder y el turno terminó. Vuelve a enviar tu mensaje para continuar.",
+    "toolInactivity": "Una herramienta estuvo en marcha demasiado tiempo sin actividad del proveedor y el turno terminó. Vuelve a enviar tu mensaje para continuar o pide al agente que divida el paso.",
     "generic": "El turno del agente falló."
   },
   "turnEnd": {
@@ -510,7 +509,7 @@
     "specrailsFailure": "El propio Specrails seguía fallando",
     "otherComputer": "Otro ordenador siguió con ello",
     "otherMission": "Otra misión siguió con ello",
-    "closed": "Specrails se cerró mientras respondía",
+    "closed": "Specrails se cerró mientras el agente respondía",
     "notStarted": "No se pudo iniciar {{provider}}",
     "noAnswer": "Terminó sin responder"
   },
@@ -567,7 +566,7 @@
   "composer": {
     "ariaLabel": "Mensaje para el agente",
     "dropFiles": "Suelta los archivos para adjuntarlos",
-    "dropSpec": "Suelta para referenciar esta spec",
+    "dropSpec": "Suelta para referenciar esta Spec",
     "uploading": "Subiendo…"
   },
   "conversation": {
@@ -593,7 +592,7 @@
   "undo": "Deshacer",
   "imagesUnsupportedCount": "Este proveedor aún no puede leer imágenes: no se adjuntaron {{count}} imágenes",
   "starter": {
-    "reference": "Referenciar una spec",
+    "reference": "Referenciar una Spec",
     "action": "Ejecutar una acción",
     "plan": "Partir de un problema",
     "planSpec": "Quiero resolver este problema: "
@@ -831,7 +830,7 @@
     "unreadable": "No se pudo leer este plan de espacio de trabajo.",
     "newProject": "Proyecto nuevo",
     "extendProject": "Añadir al proyecto «{{project}}»",
-    "forSpec": "para la spec #{{id}}",
+    "forSpec": "para la Spec #{{id}}",
     "repositories": "Repositorios",
     "destination": "Destino del clon de {{name}}",
     "action": {
@@ -1122,11 +1121,11 @@
     },
     "help": {
       "description": "Comandos, atajos y menciones",
-      "title": "Ayuda del compositor",
+      "title": "Ayuda del cuadro de mensaje",
       "commands": "Comandos",
       "keys": "Teclas",
       "mentions": "Menciones",
-      "mentionsBody": "@ un archivo, spec o proyecto (@spec:, @archivo: lo acotan; vale con las letras en orden, p. ej. @agcomp). # una spec por su número.",
+      "mentionsBody": "@ un archivo, Spec o proyecto (@spec:, @archivo: lo acotan; vale con las letras en orden, p. ej. @agcomp). # una Spec por su número.",
       "passthrough": "Cualquier otro texto que empiece por / se envía al agente tal cual."
     }
   },
@@ -1136,7 +1135,7 @@
     "newLine": "Nueva línea",
     "interrupt": "Interrumpir el turno en curso (Deshacer unos instantes; Esc otra vez: ya)",
     "editQueued": "Editar el último mensaje en cola (si no: mensajes anteriores)",
-    "focusComposer": "Ir al compositor (otra vez: paleta de comandos)",
+    "focusComposer": "Ir al cuadro de mensaje (otra vez: paleta de comandos)",
     "pickReply": "Elegir una respuesta sugerida",
     "interrupting": "Interrumpiendo el turno…",
     "interruptingHint": "Esc otra vez lo detiene ya."

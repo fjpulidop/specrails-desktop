@@ -56,7 +56,7 @@
   },
   "errors": {
     "limitReached": "Terminal-Limit erreicht (max. {{max}}).",
-    "spawnFailed": "Die Shell konnte nicht gestartet werden – der App fehlen womöglich File-Deskriptoren. Versuche, die App neu zu starten.",
+    "spawnFailed": "Die Shell konnte nicht gestartet werden – der App fehlen womöglich Dateideskriptoren. Versuche, die App neu zu starten.",
     "invalidName": "Ungültiger Terminal-Name.",
     "openFailed": "Terminal konnte nicht geöffnet werden.",
     "serverUnreachable": "Server zum Öffnen eines Terminals nicht erreichbar.",

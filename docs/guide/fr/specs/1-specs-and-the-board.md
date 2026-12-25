@@ -4,7 +4,7 @@ Une Spec est l'accord sur un changement : le problème, le résultat attendu et 
 
 ## D'où vient une Spec
 
-Chaque Spec naît d'une conversation. **Nouvelle spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent écrit l'[Intent](../missions/2-from-intent-to-spec.md), et votre oui l'enregistre. Un Intent qui attend votre oui s'affiche déjà sur le Tableau.
+Chaque Spec naît d'une conversation. **Nouvelle Spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent écrit l'[Intent](../missions/2-from-intent-to-spec.md), et votre oui l'enregistre. Un Intent qui attend votre oui s'affiche déjà sur le Tableau.
 
 ## Son état
 
@@ -26,7 +26,7 @@ Une carte suit sa Spec. Déplacer une carte à la main ne déplace sa Spec que l
 
 ## Ouvrir une Spec
 
-Cliquez sur une carte pour lire la Spec comme un document : le problème, le résultat attendu et les critères, les décisions et les amendements, la preuve de chaque critère, les remarques de revue, les règles qu'elle avait, sa pull request et un lien vers sa conversation. Voir [l'intérieur d'une Spec](2-inside-a-spec.md).
+Cliquez sur une carte pour lire la Spec comme un document : le problème, le résultat attendu et les critères, les décisions et les amendements, la preuve de chaque critère, les constats de revue, les règles qu'elle avait, sa pull request et un lien vers sa conversation. Voir [l'intérieur d'une Spec](2-inside-a-spec.md).
 
 ## Organiser le tableau
 

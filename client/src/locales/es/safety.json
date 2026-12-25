@@ -7,11 +7,11 @@
       "git-push-delete": "Borrado de rama remota",
       "git-reset-hard": "git reset --hard fuera de la rama de la Spec",
       "git-branch-delete": "Borrado de rama",
-      "gh-pr-merge": "Merge de una pull request",
+      "gh-pr-merge": "Fusión de una pull request",
       "rm-outside-run": "Borrar fuera de la copia de la Spec",
       "secret-access": "Acceso a credenciales",
-      "policy-tamper": "Cambio en los ficheros de la política",
-      "machine-install": "Instalación en todo el equipo",
+      "policy-tamper": "Cambio en los archivos de la política",
+      "machine-install": "Instalación en todo el ordenador",
       "policy-error": "Comando de riesgo no verificable"
     }
   },

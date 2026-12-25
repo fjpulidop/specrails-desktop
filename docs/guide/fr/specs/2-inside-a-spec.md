@@ -8,16 +8,16 @@ Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction
 - **Décisions** : ce que l'agent a tranché et que la Spec ne disait pas, chacune avec sa raison (`D1`, `D2`…).
 - **Amendements** : un critère ajouté, modifié ou retiré, avec sa raison. Ce que vous demandez entre aussitôt, avec vos mots. Ce que l'agent propose en direct attend que vous l'acceptiez ou le refusiez ; seul, il applique l'amendement et l'enregistre.
 - **Preuves** : comment chaque critère est démontré, par un test ou par des éléments probants, ou une note que vous jugerez.
-- **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque remarque de revue.
+- **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque constat de revue.
 - **Les règles** sous lesquelles elle est construite, et ce qu'elle a déjà travaillé et dépensé.
 - **La livraison** : sa pull request, ou la branche locale.
 
 ## Le panneau de la Spec
 
-Dans la conversation qui la construit, la ligne au-dessus de la zone de saisie ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
+Dans la conversation qui la construit, la ligne au-dessus de la zone de message ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
 
 - Chaque critère et où il en est : **Sans preuve**, **Avec preuve**, **Vérifié sur le contenu actuel**, **À vous de juger**, ou **Retiré** par un amendement.
-- **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, remarques bloquantes, contenu non vérifié ou non relu.
+- **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, constats bloquants, contenu non vérifié ou non relu.
 - **Dernière vérification**, **Revue**, **Décisions et amendements**, **Règles et limite** et **Ce qu’a fait le superviseur**.
 - **En attente de vous**, en haut : une ligne par chose que vous devez décider.
 
@@ -43,7 +43,7 @@ Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est reti
 
 À la fin du panneau, **Historique** montre ce qui a changé dans la Spec, le plus récent d'abord : qui l'a fait, depuis où, sur lequel de vos ordinateurs, et quoi. Il commence à la première modification faite avec cette version de Specrails.
 
-**Voir cette version** montre ce que la Spec disait alors à côté de ce qu'elle dit maintenant. **La faire revenir** fait une nouvelle modification, la vôtre, et rien n'est perdu : un Intent revient en entier ; une Spec enregistrée, seulement dans ses critères, et pas pendant sa construction. Le déroulement du travail (état, preuves, revues, règles, livraison) ne revient jamais. **Créer un nouvel Intent** en commence un autre à partir de cette version ; c'est ce que propose une Spec fermée ou abandonnée.
+**Voir cette version** montre ce que la Spec disait alors à côté de ce qu'elle dit maintenant. **Rétablir cette version** fait une nouvelle modification, la vôtre, et rien n'est perdu : un Intent revient en entier ; une Spec enregistrée, seulement dans ses critères, et pas pendant sa construction. Le déroulement du travail (état, preuves, revues, règles, livraison) ne revient jamais. **Créer un nouvel Intent** en commence un autre à partir de cette version ; c'est ce que propose une Spec fermée ou abandonnée.
 
 Si quelque chose a été collé par erreur, **Oublier cette version** efface ce qu'elle disait, et **Effacer l'historique** efface tout. Un amendement garde le texte qu'il a remplacé, et cela fait partie de la Spec, pas de son historique.
 

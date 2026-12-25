@@ -2,17 +2,17 @@
   "board": {
     "title": "Spec",
     "dropHere": "拖放到此处",
-    "emptyNoSpecs": "暂无 spec",
-    "emptyNoLabelMatch": "没有符合所选标签的 spec",
-    "emptyNoActiveSpecs": "没有进行中的 spec",
-    "emptyHint": "点击\"新建 Spec\"开始",
+    "emptyNoSpecs": "暂无 Spec",
+    "emptyNoLabelMatch": "没有符合所选标签的 Spec",
+    "emptyNoActiveSpecs": "没有进行中的 Spec",
+    "emptyHint": "点击“新建 Spec”开始",
     "dropToMarkDone": "拖放至此即可关闭",
-    "emptyNoDoneLabelMatch": "没有符合所选标签的已关闭 spec",
-    "emptyNoCompleted": "暂无已关闭的 spec",
-    "emptyNoStatusMatch": "没有符合所选状态的 spec",
+    "emptyNoDoneLabelMatch": "没有符合所选标签的已关闭 Spec",
+    "emptyNoCompleted": "暂无已关闭的 Spec",
+    "emptyNoStatusMatch": "没有符合所选状态的 Spec",
     "doneHeading": "已关闭 · {{count}}",
     "clearFilters": "清除筛选",
-    "emptyNoSearchMatch": "没有匹配\"{{query}}\"的 Spec"
+    "emptyNoSearchMatch": "没有匹配“{{query}}”的 Spec"
   },
   "priority": {
     "critical": "紧急",
@@ -21,14 +21,14 @@
     "low": "低"
   },
   "badges": {
-    "epic": "Epic",
-    "epicWithCount": "Epic · {{count}}",
+    "epic": "史诗",
+    "epicWithCount": "史诗 · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw spec——录入时不经过 AI 生成",
+    "rawTitle": "Raw Spec——录入时不经过 AI 生成",
     "openParentEpicTitle": "打开父级 Epic #{{id}} · {{title}}"
   },
   "card": {
-    "deleteSpec": "删除 spec #{{id}}",
+    "deleteSpec": "删除 Spec #{{id}}",
     "dependsOn": "依赖 {{count}} 项"
   },
   "errors": {
@@ -107,7 +107,7 @@
     "resultCount": "{{shown}} / {{total}}",
     "more": "+{{count}}",
     "chip": {
-      "search": "搜索：\"{{query}}\"",
+      "search": "搜索：“{{query}}”",
       "label": "标签：{{label}}",
       "epic": "史诗：{{name}}",
       "sprint": "冲刺：{{name}}",
@@ -122,18 +122,18 @@
     "view": "视图"
   },
   "bulk": {
-    "toolbarLabel_one": "批量操作,已选择 {{count}} 个 Spec",
-    "toolbarLabel_other": "批量操作,已选择 {{count}} 个 Spec",
+    "toolbarLabel_one": "批量操作，已选择 {{count}} 个 Spec",
+    "toolbarLabel_other": "批量操作，已选择 {{count}} 个 Spec",
     "count_one": "已选 {{count}} 个",
     "count_other": "已选 {{count}} 个",
-    "listLabel": "Spec(多选)",
+    "listLabel": "Spec（多选）",
     "selectSpec": "选择 Spec #{{id}}",
     "moveTo": "移至",
     "label": "标签",
     "priority": "优先级",
     "delete": "删除",
     "clear": "取消选择",
-    "clearTitle": "取消选择(Esc)",
+    "clearTitle": "取消选择（Esc）",
     "statusLocal_one": "状态 · {{count}} 个 Spec",
     "statusLocal_other": "状态 · {{count}} 个 Spec",
     "statusJira_one": "Jira 状态 · {{count}} 个 Spec",
@@ -163,7 +163,7 @@
   },
   "views": {
     "trigger": "视图",
-    "triggerActive": "视图,当前:{{name}}",
+    "triggerActive": "视图，当前：{{name}}",
     "menuLabel": "已保存的视图",
     "empty": "还没有已保存的视图",
     "saveCurrent": "保存当前视图…",
@@ -193,7 +193,7 @@
   "movePicker": {
     "titleOne": "移动 Spec #{{id}}",
     "titleMany": "移动 {{count}} 个 Spec",
-    "description": "选择一个状态,效果等同于把卡片拖过去。",
+    "description": "选择一个状态，效果等同于把卡片拖过去。",
     "statusHeading": "状态",
     "jiraLoading": "正在加载 Jira 状态…",
     "jiraFailed": "无法加载 Jira 状态。",

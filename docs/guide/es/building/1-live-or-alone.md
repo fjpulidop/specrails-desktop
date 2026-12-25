@@ -1,6 +1,6 @@
 # Construye una Spec en vivo o sola
 
-Un agente construye una Spec, de principio a entrega, en la propia conversación de la Spec. Trabaja en un checkout propio, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
+Un agente construye una Spec, desde el principio hasta la entrega, en la propia conversación de la Spec. Trabaja en un checkout propio, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
 
 ## En vivo
 
@@ -48,6 +48,6 @@ Una Spec construida sola solo se para cuando una regla la para, o cuando necesit
 
 **Rails** lista cada Spec que el agente construye solo: en la mitad derecha del Tablero, y en el panel lateral de una misión. Cada fila muestra su estado (**Esperando para empezar**, **Trabajando sola**, **Entregando**, **Vigilando las comprobaciones**, en pausa por un límite de uso, la conexión o un límite de gasto, **Entregada** o **Parada**), el tiempo y el gasto frente a su límite, y la última línea del supervisor. Haz clic en una fila para abrir su conversación. Una Spec de una cadena aparece, en cambio, en la tarjeta de su cadena, con los mismos datos.
 
-Cuando un rail entrega o se para, o pide enmendar un criterio, recibes una notificación en el escritorio, y en tu móvil mientras Companion está abierta.
+Cuando un rail entrega o se para, o pide enmendar un criterio, recibes una notificación en el escritorio, y en tu móvil mientras Companion está abierto.
 
-Con Companion cerrada, tu móvil puede avisarte [a través de la nube](../cloud/4-phone-and-notices.md#notices).
+Con Companion cerrado, tu móvil puede avisarte [a través de la nube](../cloud/4-phone-and-notices.md#notices).

@@ -7,7 +7,7 @@
   },
   "page": {
     "title": "Ajustes del proyecto",
-    "loadFailed": "No se pudo cargar la configuración del proyecto"
+    "loadFailed": "No se pudieron cargar los ajustes del proyecto"
   },
   "errors": {
     "saveFailed": "Error al guardar"
@@ -52,7 +52,7 @@
     "onboardingHeading": "Primeros pasos",
     "platformTour": "Tour de la plataforma",
     "platformTourDescription": "Vuelve a ver el recorrido de Misión y el del Tablero.",
-    "replayTour": "Repetir tour",
+    "replayTour": "Repetir el tour",
     "infoHeading": "Acerca de",
     "infoPort": "Puerto",
     "infoProjects": "Proyectos",
@@ -122,7 +122,7 @@
     "heading": "Sección de código",
     "summaryLanguage": "Idioma de los resúmenes",
     "monthlyBudget": "Límite mensual (USD)",
-    "budgetHelper": "Tope de gasto de `surface=file-summary` por mes natural. Las regeneraciones iniciadas por el usuario pueden sobrepasarlo."
+    "budgetHelper": "Límite de gasto de `surface=file-summary` por mes natural. Las regeneraciones que lances tú pueden superarlo."
   },
   "appearance": {
     "followSystem": "Seguir al sistema",
@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "App móvil",
-    "description": "Controla Specrails desde la app Specrails Companion de tu teléfono, 100 % a través de tu red local. Desactivado por defecto. Un teléfono emparejado puede seguir tus misiones y Specs, responder preguntas, decidir enmiendas y entregar, hasta donde lo permitan los niveles de permiso del MCP; fusionar, descartar y los ajustes se quedan en este ordenador.",
+    "description": "Controla Specrails desde la app Specrails Companion de tu móvil, con una conexión directa con este ordenador. Desactivado por defecto. Un móvil emparejado puede seguir tus misiones y Specs, contestar, lanzar, entregar, fusionar, descartar y cambiar los ajustes de un proyecto y los límites de gasto, hasta donde lo permitan los niveles de permiso del MCP. Los demás ajustes de la app se quedan en este ordenador.",
     "accessOn": "Acceso móvil activado",
     "accessOff": "Acceso móvil desactivado",
     "listeningOnPort": "A la escucha en el puerto {{port}}",
@@ -172,38 +172,38 @@
     "revokeFailed": "No se pudo revocar {{name}}: todavía puede entrar",
     "lastSeen": "Visto por última vez {{when}}",
     "devicesUnknown": "No se ha podido abrir la lista de dispositivos emparejados.",
-    "alsoInCloud": "Revocar un teléfono aquí solo corta su conexión directa. Un teléfono que lee tus perfiles por la nube se quita en Ajustes > Perfiles."
+    "alsoInCloud": "Revocar un móvil aquí solo corta su conexión directa. Un móvil que lee tus perfiles por la nube se quita en Ajustes > Perfiles."
   },
   "pairWeb": {
     "title": "Emparejar companion web",
-    "description": "Abre specrails.dev/companion-app en tu teléfono y escanea este código con él.",
+    "description": "Abre specrails.dev/companion-app en tu móvil y escanea este código con él.",
     "startFailed": "No se pudo iniciar el emparejamiento: {{error}}",
-    "showThenScan": "Cuando tu teléfono haya escaneado esto, toca «Escanear código del teléfono» y apunta la cámara hacia tu teléfono.",
-    "scanAnswer": "Escanear código del teléfono",
-    "scanning": "Apunta la cámara al código de tu teléfono…",
+    "showThenScan": "Cuando tu móvil haya escaneado esto, toca «Escanear código del móvil» y apunta la cámara hacia tu móvil.",
+    "scanAnswer": "Escanear código del móvil",
+    "scanning": "Apunta la cámara al código de tu móvil…",
     "cameraFailed": "Cámara no disponible",
     "notAnswer": "Ese QR no es una respuesta de emparejamiento.",
     "connecting": "Conectando…",
     "paired": "✓ Emparejado",
     "pairedToast": "Companion web emparejado",
-    "answerRejected": "El equipo de escritorio rechazó ese código. Genera uno nuevo e inténtalo de nuevo.",
+    "answerRejected": "El ordenador ha rechazado ese código. Genera uno nuevo e inténtalo otra vez.",
     "cancel": "Cancelar"
   },
   "pairCode": {
-    "description": "Abre Companion en tu teléfono, elige «Vincular con un código» y escribe este código.",
+    "description": "Abre Companion en tu móvil, elige «Emparejar con un código» y escribe este código.",
     "typeIt": "Escribe este código en Companion",
     "codeLabel": "Código de emparejamiento: {{code}}",
     "expiresIn": "Válido durante {{time}}",
-    "connecting": "Tu teléfono se está conectando…",
+    "connecting": "Tu móvil se está conectando…",
     "confirmTitle": "«{{device}}» quiere emparejarse",
-    "confirmCheck": "Comprueba que tu teléfono muestra este número:",
+    "confirmCheck": "Comprueba que tu móvil muestra este número:",
     "checkLabel": "Número de comprobación: {{check}}",
-    "confirmWarning": "Empareja solo si es tu teléfono y el número es el mismo.",
+    "confirmWarning": "Empareja solo si es tu móvil y el número es el mismo.",
     "approve": "Emparejar",
     "decline": "Rechazar",
     "denied": "Emparejamiento rechazado. No se ha emparejado nada.",
     "expired": "El código ha caducado. Pide uno nuevo para emparejar.",
-    "failed": "El teléfono no pudo conectarse. Pide un código nuevo e inténtalo otra vez.",
+    "failed": "El móvil no pudo conectarse. Pide un código nuevo e inténtalo otra vez.",
     "newCode": "Código nuevo",
     "startFailed": "No se pudo iniciar el emparejamiento: {{error}}",
     "useQr": "Emparejar con un código QR",
@@ -278,25 +278,25 @@
   },
   "projectDialog": {
     "title": "{{name}} — Ajustes",
-    "description": "Configuración del proyecto: prompts, rama base, entorno, límites, auditoría de agentes, reglas y terminal.",
+    "description": "Ajustes del proyecto: prompts, rama base, entorno, límites, auditoría de agentes, reglas y terminal.",
     "nav": {
       "general": "General",
       "agentInstructions": "Instrucciones del agente",
-      "branch": "Rama base",
+      "branch": "Rama",
       "environment": "Entorno",
       "budget": "Límites de gasto",
       "audit": "Auditoría de agentes",
       "terminal": "Terminal",
       "agentRuntime": "Comandos de verificación",
-      "subagents": "Sub-agentes",
+      "subagents": "Subagentes",
       "rules": "Reglas",
-      "recentlyDeleted": "Eliminado recientemente"
+      "recentlyDeleted": "Eliminados recientemente"
     },
     "navLabel": "Secciones de ajustes del proyecto"
   },
   "integrationBranch": {
     "title": "Rama de integración",
-    "description": "La rama desde la que parten los rails paralelos y a la que apuntan sus PRs en borrador. Déjalo vacío para resolver automáticamente a la rama por defecto del repositorio.",
+    "description": "La rama desde la que parten los rails paralelos y a la que apuntan sus pull requests en borrador. Déjalo vacío para resolver automáticamente a la rama por defecto del repositorio.",
     "placeholder": "automático (rama por defecto)",
     "resolved": "Los rails parten de <mono>{{branch}}</mono>",
     "save": "Guardar rama",
@@ -342,8 +342,8 @@
     "unresolvedTitle": "Los agentes arrancan sin estas variables:"
   },
   "agentEnv": {
-    "title": "Entorno de los agentes",
-    "description": "Elige qué variables de entorno reciben los agentes de este proyecto: construcción de Specs, misiones, chats y ayudantes de specs.",
+    "title": "Entorno del agente",
+    "description": "Elige qué variables de entorno reciben los agentes de este proyecto: construcción de Specs, misiones, chats y ayudantes de Specs.",
     "modes": {
       "inherit": {
         "label": "Heredar (predeterminado)",
@@ -372,49 +372,49 @@
     "heading": "Efectos",
     "description": "Detalles visuales de la app. Cada uno se puede desactivar aquí.",
     "thinkingHalo": {
-      "label": "Halo de pensamiento en el composer del agente",
-      "description": "Mientras el agente piensa o escribe, un anillo en órbita brilla alrededor del compositor: aparece al empezar un turno y se desvanece cuando la respuesta termina."
+      "label": "Halo de pensamiento alrededor del cuadro de mensaje",
+      "description": "Mientras el agente piensa o escribe, un anillo de luz gira alrededor del cuadro de mensaje. Aparece al empezar un turno y se desvanece cuando termina la respuesta."
     },
     "reducedMotion": "Respeta el ajuste de movimiento reducido del sistema: el anillo queda como un brillo estático.",
     "preview": "Vista previa",
     "previewThinking": "Pensando…"
   },
   "subagents": {
-    "title": "Sub-agentes",
-    "stateOn": "Los agentes pueden lanzar sub-agentes.",
-    "stateOff": "Los agentes trabajan solos, sin sub-agentes.",
-    "explainParallel": "Los sub-agentes permiten que un agente reparta trabajo entre ayudantes que corren en paralelo y siguen después de su respuesta, informando al terminar.",
-    "explainCost": "Cada sub-agente consume sus propios tokens, así que una sola petición puede costar bastante más.",
-    "enabled": "Sub-agentes permitidos",
-    "disabled": "Sub-agentes desactivados",
-    "saveFailed": "No se pudo guardar el ajuste de sub-agentes",
+    "title": "Subagentes",
+    "stateOn": "Los agentes pueden lanzar subagentes.",
+    "stateOff": "Los agentes trabajan solos, sin subagentes.",
+    "explainParallel": "Los subagentes permiten que un agente reparta trabajo entre ayudantes que corren en paralelo y siguen después de su respuesta, informando al terminar.",
+    "explainCost": "Cada subagente consume sus propios tokens, así que una sola petición puede costar bastante más.",
+    "enabled": "Subagentes permitidos",
+    "disabled": "Subagentes desactivados",
+    "saveFailed": "No se pudo guardar el ajuste de subagentes",
     "project": {
-      "description": "Permite que los agentes de este proyecto usen sub-agentes. Activado por defecto.",
-      "toggleLabel": "Permitir sub-agentes en este proyecto",
-      "explainScope": "Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
+      "description": "Permite que los agentes de este proyecto usen subagentes. Activado por defecto.",
+      "toggleLabel": "Permitir subagentes en este proyecto",
+      "explainScope": "Las misiones con subagentes en marcha aplican el cambio cuando estos terminan."
     },
     "global": {
-      "description": "Permite que las misiones sin proyecto usen sub-agentes. Activado por defecto.",
-      "toggleLabel": "Permitir sub-agentes en misiones sin proyecto",
-      "explainScope": "Cada proyecto tiene su propio ajuste en la configuración del proyecto. Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
+      "description": "Permite que las misiones sin proyecto usen subagentes. Activado por defecto.",
+      "toggleLabel": "Permitir subagentes en misiones sin proyecto",
+      "explainScope": "Cada proyecto tiene su propio ajuste en la configuración del proyecto. Las misiones con subagentes en marcha aplican el cambio cuando estos terminan."
     },
     "runtime": {
-      "label": "Ejecutar sub-agentes con",
+      "label": "Ejecutar subagentes con",
       "same": "Igual que el agente de la misión",
-      "sameHint": "Los sub-agentes usan el proveedor, modelo y esfuerzo del agente de la misión, lanzados de forma nativa por su propio CLI.",
-      "chosenHint": "Las misiones en {{provider}} lanzan sus propios sub-agentes con este modelo. Con cualquier otro proveedor, Specrails los lanza en {{provider}}.",
-      "providerLabel": "Proveedor de los sub-agentes",
-      "modelLabel": "Modelo de los sub-agentes",
-      "effortLabel": "Esfuerzo de los sub-agentes",
-      "claudeEffortHint": "Los sub-agentes propios de Claude ignoran el esfuerzo; se aplica cuando los lanza Specrails.",
-      "saved": "Los sub-agentes ahora se ejecutan con {{provider}}",
-      "reset": "Los sub-agentes vuelven a seguir al agente de la misión",
+      "sameHint": "Los subagentes usan el proveedor, modelo y esfuerzo del agente de la misión, lanzados de forma nativa por su propio CLI.",
+      "chosenHint": "Las misiones en {{provider}} lanzan sus propios subagentes con este modelo. Con cualquier otro proveedor, Specrails los lanza en {{provider}}.",
+      "providerLabel": "Proveedor de los subagentes",
+      "modelLabel": "Modelo de los subagentes",
+      "effortLabel": "Esfuerzo de los subagentes",
+      "claudeEffortHint": "Los subagentes propios de Claude ignoran el esfuerzo; se aplica cuando los lanza Specrails.",
+      "saved": "Los subagentes ahora se ejecutan con {{provider}}",
+      "reset": "Los subagentes vuelven a seguir al agente de la misión",
       "confirm": {
-        "title": "¿Ejecutar los sub-agentes con {{provider}}?",
-        "body": "En misiones con otro proveedor, los sub-agentes dejan de ser nativos: Specrails lanza cada uno como su propia sesión de {{provider}} en lugar del CLI de la misión.",
-        "cost": "Más lento y posiblemente más caro: cada sub-agente arranca en frío, sin la caché de prompt que compartiría con el agente de la misión.",
-        "control": "Más control y flexibilidad: combina proveedores, elige modelo y esfuerzo, ve el coste real de cada sub-agente y deja que sigan trabajando tras la respuesta de la misión.",
-        "native": "Las misiones que ya usan {{provider}} mantienen los sub-agentes nativos, ahora con este modelo y esfuerzo.",
+        "title": "¿Ejecutar los subagentes con {{provider}}?",
+        "body": "En misiones con otro proveedor, los subagentes dejan de ser nativos: Specrails lanza cada uno como su propia sesión de {{provider}} en lugar del CLI de la misión.",
+        "cost": "Más lento y posiblemente más caro: cada subagente arranca en frío, sin la caché de prompt que compartiría con el agente de la misión.",
+        "control": "Más control y flexibilidad: combina proveedores, elige modelo y esfuerzo, ve el coste real de cada subagente y deja que sigan trabajando tras la respuesta de la misión.",
+        "native": "Las misiones que ya usan {{provider}} mantienen los subagentes nativos, ahora con este modelo y esfuerzo.",
         "cancel": "Mantener igual que la misión",
         "accept": "Usar {{provider}}"
       }
@@ -439,11 +439,11 @@
     "running": "Inventariando…",
     "coreRequired": "El Core instalado no soporta el inventario de reglas. Actualiza Core para ejecutarlo.",
     "missing": "Aún no hay inventario. Ejecútalo para listar los gates y las reglas del proyecto.",
-    "invalid": "No se pudo leer el fichero de reglas: {{message}}",
+    "invalid": "No se pudo leer el archivo de reglas: {{message}}",
     "inventoryDone": "Inventario de reglas actualizado",
     "inventoryFailed": "El inventario de reglas falló",
     "specCreated": "Spec #{{id}} creada",
-    "specFailed": "No se pudo crear la spec",
+    "specFailed": "No se pudo crear la Spec",
     "status": {
       "automatable": "Automatizable",
       "humanOnly": "Solo humana",
@@ -453,10 +453,10 @@
     "generatedAt": "Generado {{date}}",
     "gates_one": "{{count}} gate",
     "gates_other": "{{count}} gates",
-    "gatesHint": "Los comandos de gate simples se ofrecen primero como checks de verificación en los ajustes del agent runtime cuando no hay ninguno configurado.",
+    "gatesHint": "Los comandos de gate simples se ofrecen primero en Comandos de verificación cuando no hay ninguno configurado.",
     "enforcedBy": "Aplicada por {{check}}",
     "proposedCheck": "Check propuesto: {{check}}",
-    "createSpec": "Crear spec",
+    "createSpec": "Crear Spec",
     "dropped_one": "{{count}} entrada no seguía el formato y se omitió",
     "dropped_other": "{{count}} entradas no seguían el formato y se omitieron",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Cómoda",
       "comfortableHint": "Tarjetas y filas con aire",
       "compact": "Compacta",
-      "compactHint": "Más specs y filas en pantalla",
+      "compactHint": "Más Specs y filas en pantalla",
       "resetBoard": "Usarla también en el tablero",
       "resetBoardDone": "El tablero de este proyecto ya la sigue."
     },
@@ -568,10 +568,10 @@
     "sound": "Reproducir un sonido",
     "soundHint": "El sonido de notificación del sistema",
     "dockBadge": "Insignia del Dock",
-    "dockBadgeHint": "El icono de la app muestra cuántos elementos de la bandeja no has visto",
-    "dockBadgeDesktopOnly": "En la app de escritorio, el icono de la app muestra cuántos elementos de la bandeja no has visto",
+    "dockBadgeHint": "El icono de la app muestra cuántos elementos de Pendientes no has visto",
+    "dockBadgeDesktopOnly": "En la app de escritorio, el icono de la app muestra cuántos elementos de Pendientes no has visto",
     "projectsHeading": "Proyectos",
-    "projectsDescription": "Desactiva un proyecto para silenciar sus notificaciones. Sus elementos siguen en la bandeja.",
+    "projectsDescription": "Desactiva un proyecto para silenciar sus notificaciones. Sus elementos siguen en Pendientes.",
     "saveFailed": "No se pudieron guardar los ajustes de notificaciones"
   },
   "envFiles": {
@@ -639,49 +639,49 @@
     "effective": {
       "label": "El agente sigue",
       "project": "Las de este proyecto",
-      "app": "Las globales",
+      "app": "Las generales de la app",
       "none": "Ninguna"
     },
     "mode": {
       "label": "Origen de las instrucciones",
-      "inherit": "Usar las globales",
+      "inherit": "Usar las generales",
       "own": "Propias del proyecto"
     },
     "inherit": {
       "hint": "Este proyecto usa las instrucciones de Ajustes ▸ {{section}} ▸ {{card}}:",
-      "none": "No hay instrucciones globales: el agente usa solo su comportamiento base.",
-      "editGlobal": "Editar las globales",
-      "writeGlobal": "Escribir las globales"
+      "none": "No hay instrucciones generales: el agente usa solo su comportamiento base.",
+      "editGlobal": "Editar las generales",
+      "writeGlobal": "Escribir las generales"
     },
     "own": {
       "label": "Instrucciones de este proyecto",
-      "hint": "Sustituyen a las globales en este proyecto y se suman a las reglas base de Specrails.",
+      "hint": "Sustituyen a las generales de la app en este proyecto y se suman a las reglas base de Specrails.",
       "placeholder": "Por ejemplo: razona primero desde el dominio, propón el cambio más pequeño y escribe los tests antes que el código.",
-      "startFromGlobal": "Partir de las globales",
-      "empty": "Escribe las instrucciones o elige Usar las globales.",
+      "startFromGlobal": "Partir de las generales",
+      "empty": "Escribe las instrucciones o elige Usar las generales.",
       "count": "{{count}} / {{max}} caracteres"
     },
-    "scope": "Se aplican desde el próximo turno de misión o de Intent. Nunca relajan permisos, confirmaciones ni el paso de spec.",
+    "scope": "Se aplican desde el próximo turno de misión o de Intent. Nunca relajan permisos, confirmaciones ni el paso de Spec.",
     "storage": "Se guardan fuera de los repositorios, en",
     "updated": "actualizadas {{when}}",
     "save": "Guardar",
     "saving": "Guardando…",
     "discard": "Descartar",
     "savedOwn": "Este proyecto usa ahora sus propias instrucciones",
-    "savedInherit": "Este proyecto usa ahora las instrucciones globales",
+    "savedInherit": "Este proyecto usa ahora las instrucciones generales de la app",
     "saveFailed": "No se pudieron guardar las instrucciones del agente",
     "confirmInherit": {
       "title": "¿Dejar de usar las instrucciones de este proyecto?",
-      "descriptionGlobal": "Se borran sus instrucciones y el agente vuelve a usar las globales en este proyecto.",
-      "descriptionNone": "Se borran sus instrucciones. Como no hay globales, el agente usará solo su comportamiento base.",
-      "confirm": "Borrar y usar las globales"
+      "descriptionGlobal": "Se borran sus instrucciones y el agente vuelve a usar las generales en este proyecto.",
+      "descriptionNone": "Se borran sus instrucciones. Como no hay generales, el agente usará solo su comportamiento base.",
+      "confirm": "Borrar y usar las generales"
     }
   },
   "sessionRenewal": {
     "title": "Sesiones nuevas en pasos del plan",
-    "label": "Continuar la construcción de una spec en una sesión nueva",
-    "hint": "Las construcciones largas de una spec releen todo su contexto en cada petición. En el siguiente paso del plan, pasado cualquiera de los umbrales, el agente escribe un traspaso y continúa en una sesión nueva en la misma rama. Activado por defecto; las misiones normales no cambian.",
-    "projectHint": "Opcional. Sustituye el ajuste de la app para las construcciones de specs de este proyecto.",
+    "label": "Continuar la construcción de una Spec en una sesión nueva",
+    "hint": "Las construcciones largas de una Spec releen todo su contexto en cada petición. En el siguiente paso del plan, pasado cualquiera de los umbrales, el agente escribe un traspaso y continúa en una sesión nueva en la misma rama. Activado por defecto; las misiones normales no cambian.",
+    "projectHint": "Opcional. Sustituye el ajuste de la app para las construcciones de Specs de este proyecto.",
     "modeLabel": "Cuándo continuar en una sesión nueva",
     "mode": {
       "inherit": "Igual que la app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interfaz",
-    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs y los rails aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
+    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las Specs y los rails aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
     "auto": "Adaptarse a lo que uso",
     "autoHint": "Los conceptos aparecen cuando son útiles",
     "full": "Mostrar todo",

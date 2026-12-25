@@ -1,12 +1,12 @@
 # Diagnosticar um problema com evidências {#telemetry}
 
-Um bom relatório de problema identifica a versão da aplicação, a operação afetada e a falha observável, sem expor dados do projeto que nada têm a ver com o caso.
+Um bom relatório de problema identifica a versão da app, a operação afetada e a falha observável, sem expor dados do projeto que nada têm a ver com o caso.
 
 ## Registar o estado relevante
 
 Anote o seu sistema operativo, a versão do Specrails, o fornecedor de IA, a missão ou a Spec, o passo que falhou e o erro exato. Se a app parecer vazia, veja primeiro a barra de estado: pode ter apenas perdido o servidor local, e os seus dados continuam lá.
 
-Para uma Spec, anote o seu número, o seu estado e o que o seu painel diz em **Última verificação** e **O que o supervisor fez**. Mantenha o seu checkout e o seu ramo até a falha ser compreendida. Em problemas com o browser, diga se usou a app nativa ou a versão para browser.
+Para uma Spec, anote o seu número, o seu estado e o que o seu painel diz em **Última verificação** e **O que o supervisor fez**. Mantenha o seu checkout e o seu branch até a falha ser compreendida. Em problemas com o navegador, diga se usou a app nativa ou a versão para navegador.
 
 ## Guardar um relatório de problema
 

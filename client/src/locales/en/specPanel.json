@@ -434,8 +434,8 @@
       "noProgress": "The same failure kept coming back and nothing moved.",
       "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
       "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
-      "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch it again and a new mission builds it.",
-      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it."
+      "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
+      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it."
     }
   },
   "stopBuild": {
@@ -551,7 +551,7 @@
   "commands": {
     "heading": "Commands written elsewhere",
     "launchAccepts": "Building it here runs these on this computer. Launching accepts them.",
-    "ask": "Building it here would run these on this computer. Read them before accepting. Without them, the last accepted checks run and what they prove stays unproven.",
+    "ask": "Building it here would run these on this computer. Read them before accepting. Without them, the last accepted checks run, and what these would have proved stays unproven.",
     "review": "They came from another of your computers or a phone, and do not run here until you accept them.",
     "accept": "Accept them",
     "acceptAndBuild": "Accept and build",
@@ -635,7 +635,7 @@
     "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
-    "foreignPullRequest": "Its pull request is not of any repository of this project, so nothing was done to it.",
+    "foreignPullRequest": "Its pull request does not belong to any repository of this project, so nothing was done to it.",
     "notMergeable": "It cannot be merged as it is now. The Spec says why.",
     "openPullRequest": "Open the pull request",
     "missionElsewhere": "The mission is on {{computer}} now. Open it to continue here."
@@ -725,15 +725,15 @@
       "headline_other": "Plan of {{count}} Specs",
       "ready": "Saved"
     },
-    "startsItself": "The chain «{{name}}» starts it when its turn comes.",
-    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: its Specs are built in order.",
-    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch.",
+    "startsItself": "The chain “{{name}}” starts it when its turn comes.",
+    "waitsForFirst": "It comes after #{{id}} in its chain “{{name}}”: its Specs are built in order.",
+    "startsChain": "It is the first of its chain “{{name}}”: building it gets the chain going, and the next Specs follow on the same branch.",
     "prClosed": {
       "standing": "Stopped · Pull request closed",
       "note": "Its pull request was closed without being merged. Launch it again to build its Specs again on a new one, or discard it.",
       "relaunch": "Launch the chain again",
       "discard": "Discard the chain",
-      "discardTitle": "Discard the chain «{{name}}»?",
+      "discardTitle": "Discard the chain “{{name}}”?",
       "discardBody": "Its Specs that are not closed are discarded and it leaves the rails. Their work stays on its branch, and each Spec can be restored."
     }
   },
@@ -773,9 +773,9 @@
     "confirmBodyHere": "Specrails merges {{prs}} into {{base}} on this computer, exactly as it was delivered. Nothing is published. It cannot be undone from here.",
     "done": "{{prs}} merged into {{base}}.",
     "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
-    "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
-    "withChainHere": "With its chain «{{name}}»: one branch for all its Specs.",
-    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished.",
+    "withChain": "With its chain “{{name}}”: one pull request for all its Specs.",
+    "withChainHere": "With its chain “{{name}}”: one branch for all its Specs.",
+    "chainNotDone": "It is merged with its chain “{{name}}” once every Spec of it has finished.",
     "resolve": {
       "conflict": "Resolve conflicts",
       "checks-failing": "Fix the checks",
@@ -790,8 +790,8 @@
     "resolveAsked": "Asked its agent: you can follow it in its mission.",
     "closed": "{{prs}} was closed without being merged",
     "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
-    "foreign": "{{prs}} is not of this project",
-    "foreignDetail": "Its address came with the Spec, and the pull request is not of any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
+    "foreign": "{{prs}} is not from this project",
+    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
   },
   "repositories": {
     "label": "Repositories",
@@ -802,7 +802,7 @@
     "heading": "History",
     "empty": "Nothing has changed since its history began.",
     "failed": "The history could not be read.",
-    "unexplained": "How the Spec is now comes from none of these changes: it was changed outside Specrails, by an older version, or on a computer whose history has not arrived here.",
+    "unexplained": "None of these changes explains how the Spec is now: it was changed outside Specrails, by an older version, or on a computer whose history has not arrived here.",
     "older_one": "{{count}} older change is not kept any more.",
     "older_other": "{{count}} older changes are not kept any more.",
     "more": "Earlier changes",
@@ -813,7 +813,7 @@
     "op": {
       "baseline": "How it was when its history began",
       "outside": "Changed outside Specrails or by an older version",
-      "merged": "Changes of two computers put together",
+      "merged": "Changes from two computers, put together",
       "created": "Created",
       "edited": "Edited",
       "amended": "Criteria changed",
@@ -840,7 +840,7 @@
     "via": {
       "mcp": "through MCP",
       "companion": "from your phone",
-      "order": "ordered from another computer"
+      "order": "asked from another computer"
     },
     "look": "See this version",
     "title": "Version of {{when}}",
@@ -864,7 +864,7 @@
     "forget": {
       "action": "Forget this version",
       "title": "Forget what it said?",
-      "body": "What this version said is erased, also where another one said the same. That there was a change stays, and the Spec stays as it is. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
+      "body": "What this version said is erased, including where another version said the same. The record that something changed stays, and the Spec stays as it is. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
     },
     "clear": {
       "action": "Clear the history",
@@ -876,7 +876,7 @@
       "nothing-to-bring-back": "The Spec already says that.",
       "no-criteria-then": "That version had no criteria, and only the criteria of a saved Spec can go back. Make a new Intent with it.",
       "changed-since": "The Spec has changed since you opened this. Look at it again before bringing anything back.",
-      "being-built": "It is being built, and the agent would not hear of the change. Stop the build first.",
+      "being-built": "It is being built, and the agent would not find out about the change. Stop the build first.",
       "person-only": "Only you can do this, at your computer."
     }
   }

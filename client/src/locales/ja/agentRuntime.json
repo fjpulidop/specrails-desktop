@@ -19,7 +19,7 @@
     "globalTitle": "AI プロバイダー",
     "globalHint": "すべてのプロジェクトで 2 種類のプロバイダーを使えます。このマシンで検出されたコーディング CLI と、ここで登録するローカルの OpenAI 互換エンジンです。変更はその後に起動したエージェントに適用されます。",
     "label": "表示名（任意）",
-    "labelPlaceholder": "例: LAN マシン",
+    "labelPlaceholder": "例：LAN マシン",
     "defaultModel": "既定のモデル",
     "defaultModelNone": "既定なし（最初に検出したもの）",
     "defaultModelPlaceholder": "モデル ID またはカスタムエイリアス",
@@ -83,7 +83,7 @@
     "collapse": "設定を隠す",
     "overflow": "その他の操作",
     "addLocalHero": "ローカルエンジンを追加",
-    "emptyLocalPitch": "ローカルエンジンはまだありません。OpenAI 互換エンドポイントを指定すると、自分のハードウェアでエージェントを実行できます。コストは自分で管理でき、ネットワークの外には何も出ません。"
+    "emptyLocalPitch": "ローカルエンジンはまだありません。OpenAI 互換エンドポイントを指定すると、自分のハードウェアでエージェントを実行できます。コストは自分で管理でき、エージェントが読む内容は自分のエンジンにだけ送られます。クラウドプロファイルにあるプロジェクトのミッションは、暗号化されて Specrails Cloud にも送られます。"
   },
   "cliNames": {
     "claude": "Claude",
@@ -104,7 +104,7 @@
     "reason": "{{reason}} から検出",
     "remove": "削除",
     "add": "コマンドを追加",
-    "invalidLine": "検証コマンドが空か、引用符が閉じていません: {{line}}",
+    "invalidLine": "検証コマンドが空か、引用符が閉じていません：{{line}}",
     "label": "チェック名（任意）",
     "moveUp": "上へ",
     "moveDown": "下へ",
@@ -112,9 +112,9 @@
   },
   "setup": {
     "title": "セットアップコマンド",
-    "hint": "Core が各検証の前にリポジトリのチェックアウト内で実行する冪等なコマンドです（例: `npx playwright install chromium`）。",
+    "hint": "Core が各検証の前にリポジトリのチェックアウト内で実行する冪等なコマンドです（例：`npx playwright install chromium`）。",
     "add": "セットアップコマンドを追加",
-    "invalidLine": "セットアップコマンドが空か、引用符が閉じていません: {{line}}",
+    "invalidLine": "セットアップコマンドが空か、引用符が閉じていません：{{line}}",
     "repository": "リポジトリ",
     "command": "セットアップコマンド",
     "label": "セットアップのラベル（任意）",

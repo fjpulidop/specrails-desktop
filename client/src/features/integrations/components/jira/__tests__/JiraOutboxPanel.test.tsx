@@ -44,7 +44,7 @@ describe('JiraOutboxPanel', () => {
     api.listOutbox.mockResolvedValue({ ops: [op({ jiraKey: 'OPS-7', logicalState: 'todo' })], counts: { ...counts, dead: 1 } })
     rerender(<JiraOutboxPanel {...props} initialCounts={{ ...counts, dead: 1 }} />)
     expect(await screen.findByRole('link', { name: 'OPS-7' })).toBeInTheDocument()
-    expect(screen.getByText('Target: Backlog / To Do')).toBeInTheDocument()
+    expect(screen.getByText('Target: the status for “Saved”')).toBeInTheDocument()
     expect(api.listOutbox).toHaveBeenCalledTimes(2)
   })
 

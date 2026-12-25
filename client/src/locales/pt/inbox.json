@@ -24,7 +24,7 @@
     "intentAsks_one": "Uma pergunta espera por si",
     "intentAsks_other": "{{count}} perguntas esperam por si",
     "deliveryWord": "Pronta: aguarda a sua palavra",
-    "deliveryFindings": "Achados da revisão ainda o bloqueiam",
+    "deliveryFindings": "Constatações da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
     "chainHeld": "Cadeia retida",
     "abandoned": "Já ninguém a constrói"
@@ -76,9 +76,9 @@
         "month": "Limite mensal do projeto atingido"
       },
       "desktop": {
-        "day": "Limite diário global atingido",
-        "week": "Limite semanal global atingido",
-        "month": "Limite mensal global atingido"
+        "day": "Limite diário de toda a app atingido",
+        "week": "Limite semanal de toda a app atingido",
+        "month": "Limite mensal de toda a app atingido"
       }
     },
     "detail": "{{spent}} de {{budget}} gastos"
@@ -97,6 +97,6 @@
     "specs": "{{done}} de {{total}} Specs feitos"
   },
   "missionCard": {
-    "networkWait": "Conexão perdida · aguarda você"
+    "networkWait": "Ligação perdida · à sua espera"
   }
 }

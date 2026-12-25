@@ -10,17 +10,17 @@ Criar o exemplo não executa nada nem custa nada. Escolha **Criar projeto de exe
 
 ## Seguir os três passos
 
-Um pequeno cartão de guia aponta para o Quadro verdadeiro, um passo de cada vez. Pode fechá-lo; a etiqueta **Projeto de exemplo** volta a mostrá-lo.
+Um pequeno cartão de guia aponta para o Quadro verdadeiro, um passo de cada vez. Pode fechá-lo; o botão **Projeto de exemplo** volta a mostrá-lo.
 
 1. **A Spec.** Cada Spec diz o que construir e como saber que está feito.
-2. **O rail.** **Executar a primeira spec** lança-a num rail: um agente constrói-a sozinho, prova cada critério de aceitação e entrega-a. Se continuar implicasse quebrar uma das suas [regras](../building/2-rules-and-limits.md), para e diz qual.
+2. **O rail.** **Construir a primeira Spec** lança-a num rail: um agente constrói-a sozinho, prova cada critério de aceitação e entrega-a. Se continuar implicasse quebrar uma das suas [regras](../building/2-rules-and-limits.md), para e diz qual.
 3. **A revisão.** Nada é integrado sozinho. O exemplo não tem remoto, por isso a alteração terminada espera por si no seu próprio branch, e **Integrar**, na sua Spec, fá-la entrar. Num projeto que o tenha, espera por si como pull request.
 
 Se ainda não houver nenhum fornecedor instalado e com sessão iniciada, aparece em vez disso **Ver uma execução gravada**: uma reprodução claramente identificada que não executa nem cobra nada. Inicie sessão num fornecedor e escolha **Verificar novamente** para a construir a sério.
 
 ## Passar ao seu próprio projeto
 
-O guia termina com **Agora adiciona o teu próprio projeto**. **Remover exemplo** retira o exemplo da lista de projetos; a pasta fica no disco a menos que escolha também apagá-la, o que não se pode desfazer.
+O guia termina com **Agora adicione o seu próprio projeto**. **Remover exemplo** retira o exemplo da lista de projetos; a pasta fica no disco a menos que escolha também apagá-la, o que não se pode desfazer.
 
 ## Rever a visita guiada
 

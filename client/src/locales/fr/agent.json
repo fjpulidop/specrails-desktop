@@ -18,8 +18,8 @@
     "liveRefusal": "Attendez que cette mission termine son travail avant de l’archiver.",
     "failed": "Impossible d’archiver la mission",
     "restoreFailed": "Impossible de restaurer la mission",
-    "rowAction": "Archiver \"{{title}}\"",
-    "rowRestore": "Restaurer \"{{title}}\"",
+    "rowAction": "Archiver « {{title}} »",
+    "rowRestore": "Restaurer « {{title}} »",
     "readOnly": "Restaurez cette mission archivée pour envoyer des messages."
   },
   "title": "Contrôle des missions",
@@ -46,14 +46,14 @@
   "close": "Fermer",
   "newConversation": "Nouvelle mission",
   "emptyTitle": "Quelle est la mission ?",
-  "emptyHint": "Posez n’importe quelle question sur ce projet — l’agent peut lire, planifier des specs et lancer des rails.",
+  "emptyHint": "Posez n’importe quelle question sur ce projet — l’agent peut lire, planifier des Specs et lancer des rails.",
   "thinking": "Réflexion…",
   "turnStatus": {
     "writing": "Rédaction…",
     "working": "Travail en cours…",
     "stillThinking": "Réflexion toujours en cours…",
     "stillWorking": "Toujours en cours…",
-    "retrying": "Connexion perdue. Nouvel essai…",
+    "retrying": "Connexion perdue. Nouvelle tentative…",
     "stopping": "Arrêt en cours…"
   },
   "connecting": "Connexion…",
@@ -132,18 +132,18 @@
   "palette": {
     "remove": "Retirer {{label}}",
     "addContextAction": "Ajouter un contexte ou une action",
-    "filtering": "Filtrage de \"{{query}}\"",
+    "filtering": "Filtrage de « {{query}} »",
     "keyboard": "↑↓ Entrée Échap",
     "noMatches": "Aucun résultat",
-    "noMatchesFor": "Aucun résultat pour \"{{query}}\"",
+    "noMatchesFor": "Aucun résultat pour « {{query}} »",
     "mode": {
       "reference": {
         "title": "Référence",
-        "hint": "@ fichiers, specs, projets · @spec: @file: restreignent"
+        "hint": "@ fichiers, Specs, projets · @spec: @file: restreignent"
       },
       "trace": {
         "title": "Trace",
-        "hint": "# une spec par son numéro"
+        "hint": "# une Spec par son numéro"
       },
       "action": {
         "title": "Action",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Référence",
-      "referenceHint": "Projets, specs, missions",
+      "referenceHint": "Projets, Specs, missions",
       "trace": "Trace",
-      "traceHint": "Une spec par son numéro",
+      "traceHint": "Une Spec par son numéro",
       "action": "Action",
       "actionHint": "Créer, lancer, inspecter",
       "fileAttachment": "Pièce jointe",
@@ -175,7 +175,7 @@
     "noMatches": "Aucune mission ne correspond",
     "working": "L'agent travaille",
     "queuedBadge": "{{n}} en file",
-    "delete": "Supprimer la mission \"{{title}}\"",
+    "delete": "Supprimer la mission « {{title}} »",
     "deleteConfirm": "Supprimer ?",
     "deleteLiveConfirm": "L’agent travaille. Supprimer quand même ?",
     "confirmDelete": "Confirmer la suppression",
@@ -212,13 +212,13 @@
     "rails": "Rails",
     "closeRails": "Fermer les rails",
     "resizeRails": "Redimensionner le panneau des rails",
-    "analytics": "Analytique",
-    "closeAnalytics": "Fermer l'analytique",
-    "resizeAnalytics": "Redimensionner le panneau d'analytique",
+    "analytics": "Statistiques",
+    "closeAnalytics": "Fermer les statistiques",
+    "resizeAnalytics": "Redimensionner le panneau des statistiques",
     "specs": "Specs",
-    "closeSpecs": "Fermer les specs",
-    "resizeSpecs": "Redimensionner le panneau des specs",
-    "noSpecs": "Aucune spec pour l'instant — demandez à l'agent d'en créer une",
+    "closeSpecs": "Fermer les Specs",
+    "resizeSpecs": "Redimensionner le panneau des Specs",
+    "noSpecs": "Aucune Spec pour l'instant — demandez à l'agent d'en créer une",
     "specsClosed": "Fermées",
     "openSpecMission": "Ouvrir la mission de la Spec #{{id}}"
   },
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Ouvrir la spec #{{id}}",
+    "openTicket": "Ouvrir la Spec #{{id}}",
     "openPullRequest": "Ouvrir la PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} introuvable. Elle a peut-être été supprimée",
     "pullRequestNotFound": "PR #{{id}} introuvable dans ce projet",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Export de la transcription lancé",
     "exportTranscriptFailed": "Impossible d'exporter la transcription",
     "delete": "Supprimer la mission",
-    "deleteConfirm": "Supprimer cette mission ? Action irréversible.",
     "deleteFailed": "Impossible de supprimer la mission",
     "fork": "Créer un fork"
   },
@@ -406,7 +405,7 @@
     "1": "Par quelle mission commençons-nous ?",
     "2": "Quelle est notre mission aujourd’hui ?",
     "3": "Quelle est notre prochaine mission ?",
-    "4": "Que veux-tu accomplir avec cette mission ?",
+    "4": "Que voulez-vous accomplir avec cette mission ?",
     "5": "Quelle mission lançons-nous ?",
     "6": "Par où commencer cette mission ?",
     "7": "Quel est l’objectif de cette mission ?",
@@ -414,11 +413,11 @@
     "9": "Qu’améliorons-nous avec cette mission ?",
     "10": "Quel défi relevons-nous dans cette mission ?",
     "11": "Quelle est la première étape de cette mission ?",
-    "12": "Parle-moi de la mission que tu as en tête…",
-    "13": "Décris ta prochaine mission…",
-    "14": "Donnons forme à ta prochaine mission…",
+    "12": "Parlez-moi de la mission que vous avez en tête…",
+    "13": "Décrivez votre prochaine mission…",
+    "14": "Donnons forme à votre prochaine mission…",
     "15": "Que doit accomplir cette mission ?",
-    "16": "Quelle mission aimerais-tu terminer ?",
+    "16": "Quelle mission aimeriez-vous terminer ?",
     "17": "Que résolvons-nous dans cette mission ?",
     "18": "Qu’est-ce qui ferait de cette mission un succès ?",
     "19": "Tout est prêt pour une nouvelle mission. On commence ?"
@@ -459,7 +458,7 @@
     "noActivity": "Pas encore d'activité",
     "activityFailed": "Impossible de charger l'activité",
     "moreActivity": "Charger plus",
-    "tokens": "{{tokens}} jetons",
+    "tokens": "{{tokens}} tokens",
     "toolUses_one": "{{count}} appel d'outil",
     "toolUses_other": "{{count}} appels d'outils",
     "stop": "Arrêter",
@@ -471,9 +470,9 @@
     "relaunchDraft": "Merci de relancer l'agent en arrière-plan pour : {{description}}",
     "continuation": "Suite après les agents en arrière-plan",
     "continuationSystem": "Suite après le travail en arrière-plan",
-    "deferred": "Le changement de réglages sera appliqué quand les agents en arrière-plan auront fini.",
+    "deferred": "Le changement de paramètres sera appliqué quand les agents en arrière-plan auront fini.",
     "applyNow": "Arrêter les agents et appliquer",
-    "policyUnenforceable": "{{provider}} ne peut pas désactiver les sous-agents. Activez « Autoriser les sous-agents » dans les réglages du projet ou utilisez un autre fournisseur pour cette mission.",
+    "policyUnenforceable": "{{provider}} ne peut pas désactiver les sous-agents. Activez « Autoriser les sous-agents » dans les paramètres du projet ou utilisez un autre fournisseur pour cette mission.",
     "result": "Résultat",
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
@@ -500,7 +499,7 @@
     "sendHint": "Arrête l’étape en cours et donne immédiatement votre message à l’agent"
   },
   "turnErrors": {
-    "providerInactivity": "Le fournisseur n’a plus répondu pendant trop longtemps, le tour s’est donc arrêté. Renvoyez votre message pour continuer.",
+    "providerInactivity": "Le fournisseur est resté trop longtemps sans répondre, le tour s’est donc arrêté. Renvoyez votre message pour continuer.",
     "toolInactivity": "Un outil a tourné trop longtemps sans activité du fournisseur, le tour s’est donc arrêté. Renvoyez votre message pour continuer, ou demandez à l’agent de découper l’étape.",
     "generic": "Le tour de l’agent a échoué."
   },
@@ -567,7 +566,7 @@
   "composer": {
     "ariaLabel": "Message à l’agent",
     "dropFiles": "Déposez les fichiers pour les joindre",
-    "dropSpec": "Déposez pour référencer cette spec",
+    "dropSpec": "Déposez pour référencer cette Spec",
     "uploading": "Envoi en cours…"
   },
   "conversation": {
@@ -593,7 +592,7 @@
   "undo": "Annuler",
   "imagesUnsupportedCount": "Ce fournisseur ne lit pas encore les images — {{count}} images n’ont pas été jointes",
   "starter": {
-    "reference": "Référencer une spec",
+    "reference": "Référencer une Spec",
     "action": "Lancer une action",
     "plan": "Partir d’un problème",
     "planSpec": "Je veux résoudre ce problème : "
@@ -831,7 +830,7 @@
     "unreadable": "Ce plan d'espace de travail est illisible.",
     "newProject": "Nouveau projet",
     "extendProject": "Ajouter au projet « {{project}} »",
-    "forSpec": "pour la spec #{{id}}",
+    "forSpec": "pour la Spec #{{id}}",
     "repositories": "Dépôts",
     "destination": "Destination du clone de {{name}}",
     "action": {
@@ -876,7 +875,7 @@
     "elsewhere": "Ce plan se décide sur l’ordinateur qui a la mission."
   },
   "workspaceMission": {
-    "opening": "Quel objectif veux-tu atteindre ? Quelle est ta mission du jour ? Raconte-moi l'idée : je trouve les dépôts qui y correspondent et je te crée un projet. Et si tu préfères un projet entièrement nouveau, demande-le-moi : je le créerai et l'ajouterai à Specrails pour toi.",
+    "opening": "Quel objectif voulez-vous atteindre ? Quelle est votre mission du jour ? Racontez-moi l'idée : je trouve les dépôts qui y correspondent et je vous crée un projet. Et si vous préférez un projet entièrement nouveau, demandez-le-moi : je le créerai et l'ajouterai à Specrails pour vous.",
     "startFailed": "Impossible de démarrer la mission"
   },
   "missionOpening": {
@@ -956,8 +955,8 @@
       "released-stranded": "La session de l’agent a retenu votre message sans le commencer. Renvoyez-le s’il compte encore.",
       "delivered-queue": "Des messages attendaient alors que rien ne tournait ; Specrails les a transmis."
     },
-    "continued": "A continué seul ({{attempt}} sur {{max}} aujourd’hui)",
-    "continuedPlain": "A continué seul",
+    "continued": "A repris seule ({{attempt}} sur {{max}} aujourd’hui)",
+    "continuedPlain": "A repris seule",
     "capped": "En pause : {{max}} reprises automatiques atteintes aujourd’hui",
     "cappedWhy": "Envoyez un message pour continuer, ou changez la limite quotidienne dans le menu de la mission ▸ Avancé.",
     "reason": {
@@ -1003,8 +1002,8 @@
     "planNudgeHint": "Quand le plan ne reflète plus le travail en cours, Specrails le rappelle à l'agent à sa prochaine étape. Pour toutes les missions.",
     "planStaleMinutes": "Plan périmé après (minutes)",
     "reset": "Rétablir les valeurs par défaut",
-    "loadFailed": "Impossible de charger les réglages de la mission",
-    "saveFailed": "Impossible d’enregistrer les réglages de la mission"
+    "loadFailed": "Impossible de charger les paramètres de la mission",
+    "saveFailed": "Impossible d’enregistrer les paramètres de la mission"
   },
   "sessionHandoff": {
     "marker": "Poursuivi dans une nouvelle session",
@@ -1122,11 +1121,11 @@
     },
     "help": {
       "description": "Commandes, raccourcis et mentions",
-      "title": "Aide de la zone de saisie",
+      "title": "Aide de la zone de message",
       "commands": "Commandes",
       "keys": "Touches",
       "mentions": "Mentions",
-      "mentionsBody": "@ un fichier, une spec ou un projet (@spec:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une spec par son numéro.",
+      "mentionsBody": "@ un fichier, une Spec ou un projet (@spec:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une Spec par son numéro.",
       "passthrough": "Tout autre texte commençant par / est envoyé à l’agent tel que saisi."
     }
   },
@@ -1136,7 +1135,7 @@
     "newLine": "Nouvelle ligne",
     "interrupt": "Interrompre le tour en cours (Annuler un instant ; Échap à nouveau : tout de suite)",
     "editQueued": "Modifier le dernier message en file (sinon : messages précédents)",
-    "focusComposer": "Aller à la zone de saisie (à nouveau : palette de commandes)",
+    "focusComposer": "Aller à la zone de message (à nouveau : palette de commandes)",
     "pickReply": "Choisir une réponse suggérée",
     "interrupting": "Interruption du tour…",
     "interruptingHint": "Échap à nouveau l’arrête tout de suite."

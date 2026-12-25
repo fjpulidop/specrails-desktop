@@ -60,7 +60,7 @@ describe('removing a computer', () => {
   it('says that the phone ends it, and that until then it may still hear from the one that goes, only while a phone may be hearing', async () => {
     const phone = (over: Partial<ComputerView> = {}) => computer('phone', 'My phone', { phone: true, compared: true, ...over }), notices = { on: false, sends: true }
     const removing = async (id: string, others: ComputerView[]) => { cleanup(); section({ computers: [HERE, OFFICE, ...others], keys: NO_KEYS }, {}, { phones: [] }); await more(id, 'remove'); return screen.findByTestId('remove-computer-dialog') }
-    const words = 'Open Companion to finish removing it. Until then it could still write on your phone.'
+    const words = 'Open Companion to finish removing it. Until then it could still send notices to your phone.'
     expect(await removing('office', [phone({ notices })])).toHaveTextContent(words)
     // Without its letters, this computer does not know what that phone takes.
     expect(await removing('office', [phone({ compared: undefined })])).toHaveTextContent(words)
@@ -139,10 +139,10 @@ describe('a phone', () => {
     server = section(view, LETS)
     click('look-new')
     const dialog = await screen.findByTestId('let-phone-in')
-    for (const words of ['Whoever uses My phone will be able to build, stop, answer, deliver and discard Specs on this computer', 'counts in its spending', 'You can change it later, on this page.']) expect(dialog).toHaveTextContent(words)
+    for (const words of ['Whoever uses My phone will be able to build, stop, answer, deliver and discard Specs on this computer', 'what they spend counts here', 'You can change it later, on this page.']) expect(dialog).toHaveTextContent(words)
     click('phone-asks')
     expect(dialog).toHaveTextContent('only runs the commands of the project that are already accepted on this computer')
-    expect(dialog).toHaveTextContent('nothing can be merged')
+    expect(dialog).toHaveTextContent('No order can merge')
     fireEvent.click(screen.getByTestId('phone-replaces'))
     fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
     await screen.findByTestId('paired-none')

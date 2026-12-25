@@ -16,20 +16,20 @@ Una buona regola: inizia in Missione. Vai sul Board per vedere a che punto è og
 
 ## Missione
 
-Scegli **Nuova missione**, seleziona il progetto, il modello di IA e l’effort, e scrivi cosa vuoi. Vedi [la tua prima missione](../missions/1-first-mission.md).
+Scegli **Nuova missione**, seleziona il progetto, il modello di IA e lo sforzo, e scrivi cosa vuoi. Vedi [la tua prima missione](../missions/1-first-mission.md).
 
-Il **pannello laterale** a destra apre il lavoro senza lasciare la conversazione: **Rails**, **Specs**, **Analytics**, **Browser**, **Terminale** e **File**. All’inizio è nascosto; mostralo con il pulsante all’estremità destra della barra del titolo.
+Il **pannello laterale** a destra apre il lavoro senza lasciare la conversazione: **Rails**, **Spec**, **Statistiche**, **Browser**, **Terminale** e **File**. All’inizio è nascosto; mostralo con il pulsante all’estremità destra della barra del titolo.
 
 ## Board
 
-Il Board mostra le [Spec](../specs/1-specs-and-the-board.md) del progetto, ogni scheda con lo stato della sua Spec. Accanto, i [rail](../building/1-live-or-alone.md#rails-list) elencano le Spec che l’agente costruisce da solo, con le [catene](../building/4-chains.md) sopra di essi. **Nuova spec** apre una nuova missione: ogni Spec nasce da una conversazione.
+Il Board mostra le [Spec](../specs/1-specs-and-the-board.md) del progetto, ogni scheda con lo stato della sua Spec. Accanto, i [rail](../building/1-live-or-alone.md#rails-list) elencano le Spec che l’agente costruisce da solo, con le [catene](../building/4-chains.md) sopra di essi. **Nuova Spec** apre una nuova missione: ogni Spec nasce da una conversazione.
 
-La barra laterale destra contiene le pagine del progetto: **Dashboard**, **Analytics**, **Codice** e **Impostazioni progetto**.
+La barra laterale destra contiene le pagine del progetto: **Board**, **Statistiche**, **Codice** e **Impostazioni del progetto**.
 
 ## Cosa condividono le due modalità
 
 - **Barra laterale sinistra**: il selettore di modalità, **Plugin**, e i tuoi progetti con le loro missioni. Ogni barra laterale è mostrata o nascosta. Usa i pulsanti alle estremità della barra del titolo; trascina il bordo di una barra laterale per ridimensionarla.
-- **Barra del titolo**: **Analytics di tutti i progetti**, **Companion**, **Docs**, **Impostazioni** e [Da gestire](7-the-inbox.md). Con un tema Graphite, un sole o una luna passa da chiaro a scuro.
+- **Barra del titolo**: **Statistiche di tutti i progetti**, **Companion**, **Docs**, **Impostazioni** e [Da gestire](7-the-inbox.md). Con un tema Graphite, un sole o una luna passa da chiaro a scuro.
 - **Profili**, a sinistra nella barra del titolo, sceglie quali progetti vedi: quelli che sono solo su questo computer, o quelli di un [profilo nel cloud](../cloud/1-profiles.md).
 - I pulsanti **Indietro** e **Avanti** nella barra del titolo riportano ai posti che hai visitato. Fai clic destro su uno per vedere un elenco.
 
@@ -78,7 +78,7 @@ In una missione:
 
 | Tasti | Cosa fa |
 | --- | --- |
-| **↑** | Modifica un messaggio in coda, dal campo di scrittura vuoto |
+| **↑** | Modifica un messaggio in coda, con la casella del messaggio vuota |
 | **/**, **@** | Comandi, menzioni |
 | **Esc** | Interrompe il turno dell’agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Passa da un riquadro diviso all’altro |

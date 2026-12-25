@@ -159,17 +159,17 @@ describe('ArcSidebar agent-mode conversation rows', () => {
 
   it('[spec:mission-archive/mission-archive-row-actions] offers Archive without Delete on active rows', () => {
     renderExpanded()
-    expect(screen.getByRole('button', { name: 'Archive "Fix the build"' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete "Fix the build"' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Archive “Fix the build”' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete “Fix the build”' })).not.toBeInTheDocument()
   })
 
   it('[spec:mission-archive/mission-archive-row-actions] first click arms confirm, second click deletes the conversation', () => {
     agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Fix the build”' }))
     expect(mockDeleteConversation).not.toHaveBeenCalled()
-    const confirmBtn = screen.getByRole('button', { name: 'Confirm delete "Fix the build"' })
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm deleting “Fix the build”' })
     fireEvent.click(confirmBtn)
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-1')
     expect(mockSelectConversation).not.toHaveBeenCalled()
@@ -181,13 +181,13 @@ describe('ArcSidebar agent-mode conversation rows', () => {
       agentChatState.archiveScope = 'archived'
       agentChatState.archivedIds.add('c-1')
       renderExpanded()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
-      expect(screen.getByRole('button', { name: 'Confirm delete "Fix the build"' })).toHaveTextContent('Delete?')
+      fireEvent.click(screen.getByRole('button', { name: 'Delete “Fix the build”' }))
+      expect(screen.getByRole('button', { name: 'Confirm deleting “Fix the build”' })).toHaveTextContent('Delete?')
       act(() => { vi.advanceTimersByTime(3100) })
-      expect(screen.getByRole('button', { name: 'Confirm delete "Fix the build"' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Confirm deleting “Fix the build”' })).toBeInTheDocument()
       act(() => { vi.advanceTimersByTime(2000) })
-      expect(screen.queryByRole('button', { name: 'Confirm delete "Fix the build"' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Delete "Fix the build"' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Confirm deleting “Fix the build”' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Delete “Fix the build”' })).toBeInTheDocument()
       expect(mockDeleteConversation).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -198,13 +198,13 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Fix the build”' }))
     expect(mockSelectConversation).not.toHaveBeenCalled()
   })
 
   it('favorite heart toggles a project mission without selecting it', () => {
     renderExpanded()
-    fireEvent.click(screen.getByRole('button', { name: 'Add "Fix the build" to favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add “Fix the build” to favorites' }))
     expect(mockToggleFavoriteConversation).toHaveBeenCalledWith('c-1')
     expect(mockSelectConversation).not.toHaveBeenCalled()
   })
@@ -214,7 +214,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
     expect(screen.getByText('Favorite missions')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove "Fix the build" from favorites' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove “Fix the build” from favorites' })).toBeInTheDocument()
     expect(screen.getAllByText('Fix the build')).toHaveLength(1)
   })
 
@@ -225,24 +225,24 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('inert')
     expect(screen.queryByText('Favorite missions')).not.toBeInTheDocument()
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove "Fix the build" from favorites' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove “Fix the build” from favorites' })).not.toBeInTheDocument()
   })
 
   it('favorite missions section expands and collapses like a project tree', () => {
     agentChatState.favoriteIds = new Set(['c-1'])
     renderExpanded()
-    expect(screen.queryByRole('button', { name: 'Remove "Fix the build" from favorites' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove “Fix the build” from favorites' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
-    expect(screen.getByRole('button', { name: 'Remove "Fix the build" from favorites' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove “Fix the build” from favorites' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
-    expect(screen.queryByRole('button', { name: 'Remove "Fix the build" from favorites' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove “Fix the build” from favorites' })).not.toBeInTheDocument()
   })
 
   it('removing a favorite from the favorite section calls the same toggle', () => {
     agentChatState.favoriteIds = new Set(['c-1'])
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove "Fix the build" from favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “Fix the build” from favorites' }))
     expect(mockToggleFavoriteConversation).toHaveBeenCalledWith('c-1')
   })
 
@@ -252,8 +252,8 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     renderExpanded()
     // Home group renders null-pinned conversations behind its own toggle.
     fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled mission"' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled mission"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Untitled mission”' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting “Untitled mission”' }))
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-2')
   })
 
@@ -515,8 +515,8 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Fix the build"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Fix the build”' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting “Fix the build”' }))
     await act(async () => { await Promise.resolve() })
     expect(toastMocks.error).toHaveBeenCalledWith("Couldn't delete the mission. Try again.")
   })
@@ -793,10 +793,10 @@ describe('sidebar archive actions', () => {
     renderExpanded()
     const id = group === 'home' ? 'c-2' : 'c-1'
     const label = group === 'home' ? 'Untitled mission' : 'Fix the build'
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive "${label}"` })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive “${label}”` })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith(id)
     expect(mockSelectConversation).not.toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: `Archive "${label}"` })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Archive “${label}”` })).not.toBeInTheDocument()
     expect(mockDeleteConversation).not.toHaveBeenCalled()
   })
 
@@ -806,7 +806,7 @@ describe('sidebar archive actions', () => {
     agentChatState.favoriteIds.add('c-1')
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__']))
     const view = renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore “Fix the build”' })) })
     expect(mockUnarchiveConversation).toHaveBeenCalledWith('c-1')
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
     pickFilter('all')
@@ -818,7 +818,7 @@ describe('sidebar archive actions', () => {
   it('[spec:mission-archive/mission-archive-row-actions] delegates open-mission selection to the archive context action', async () => {
     agentChatState.active = conv('c-1', 'Fix the build', 'proj-1')
     renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive “Fix the build”' })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith('c-1')
     expect(mockSelectConversation).not.toHaveBeenCalled()
   })
@@ -829,7 +829,7 @@ describe('sidebar archive actions', () => {
   ])('shows %s errors without removing rows', async (code, message) => {
     mockArchiveConversation.mockRejectedValueOnce(Object.assign(new Error('refused'), { code }))
     renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive “Fix the build”' })) })
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
     expect(mockSelectConversation).not.toHaveBeenCalled()
@@ -839,7 +839,7 @@ describe('sidebar archive actions', () => {
     let finish!: () => void
     mockArchiveConversation.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
     renderExpanded()
-    const button = screen.getByRole('button', { name: 'Archive "Fix the build"' })
+    const button = screen.getByRole('button', { name: 'Archive “Fix the build”' })
     fireEvent.click(button)
     expect(button).toBeDisabled()
     fireEvent.click(button)

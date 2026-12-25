@@ -12,7 +12,7 @@
     "optional": "(opcional)",
     "namePlaceholder": "Mi proyecto",
     "nameHint": "Por defecto, el nombre del directorio",
-    "adding": "Añadiendo...",
+    "adding": "Añadiendo…",
     "submit": "Añadir proyecto",
     "toolsRequired_one": "Se necesita {{tools}} para añadir un proyecto",
     "toolsRequired_other": "Se necesitan {{tools}} para añadir un proyecto",
@@ -75,7 +75,7 @@
   },
   "instructions": {
     "title": "Instalar herramientas de desarrollo",
-    "description": "Specrails necesita Node.js, npm, npx y Git en el PATH. Elige el snippet de tu SO, ejecútalo y pulsa \"Ya lo he instalado, volver a comprobar\".",
+    "description": "Specrails necesita Node.js, npm, npx y Git en el PATH. Elige el snippet de tu SO, ejecútalo y pulsa «Ya lo he instalado, volver a comprobar».",
     "darwin": {
       "intro": "Homebrew te da ambas herramientas en una línea. Si no tienes brew, usa las descargas oficiales.",
       "installNodeGit": "Instalar Node.js y Git con Homebrew"
@@ -116,9 +116,9 @@
     "tagline": "Specs dentro, pull requests revisadas fuera.",
     "description": "Specrails gestiona varios proyectos desde una única interfaz. Añade tu primer proyecto para empezar.",
     "addFirstProject": "Añade tu primer proyecto",
-    "jiraHint": "Conecta cada proyecto a su propio tablero de Jira — las specs se sincronizan en ambos sentidos.",
+    "jiraHint": "Conecta cada proyecto a su propio tablero de Jira — las Specs se sincronizan en ambos sentidos.",
     "mcpHint": "Conecta herramientas de IA externas a Specrails mediante un servidor MCP local seguro: activado por defecto, gestiónalo en Ajustes → MCP.",
-    "agentChatHint": "Opera Specrails conversando — un agente integrado gestiona specs, rails y analíticas por ti a través del MCP local. Ábrelo desde la burbuja o con ⌘⇧A.",
+    "agentChatHint": "Opera Specrails conversando — un agente integrado gestiona Specs, rails y analíticas por ti a través del MCP local. Ábrelo desde la burbuja o con ⌘⇧A.",
     "localEnginesHint": "¿Solo un modelo local? Añade un endpoint compatible con OpenAI en Ajustes → Proveedores de IA y todas las superficies — rails, chat, misiones — lo usarán por defecto."
   }
 }

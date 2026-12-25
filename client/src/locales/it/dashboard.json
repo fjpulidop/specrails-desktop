@@ -4,10 +4,10 @@
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "Impossibile eliminare la spec"
+    "deleteFailed": "Impossibile eliminare la Spec"
   },
   "board": {
-    "pageTitle": "{{project}}: bacheca",
-    "pageTitleBare": "Bacheca"
+    "pageTitle": "{{project}}: Board",
+    "pageTitleBare": "Board"
   }
 }

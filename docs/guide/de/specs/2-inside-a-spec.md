@@ -14,7 +14,7 @@ Eine gespeicherte Spec bewahrt, was vereinbart wurde, und, während sie gebaut w
 
 ## Das Spec-Panel
 
-Im Gespräch, das sie baut, öffnet die Zeile über dem Eingabefeld das **Spec-Panel**: dasselbe Bild, das der Agent sieht.
+Im Gespräch, das sie baut, öffnet die Zeile über dem Nachrichtenfeld das **Spec-Panel**: dasselbe Bild, das der Agent sieht.
 
 - Jedes Kriterium und wie es steht: **Noch kein Nachweis**, **Mit Nachweis**, **Am aktuellen Inhalt verifiziert**, **Dein Urteil** oder **Zurückgezogen** durch eine Kriterienänderung.
 - **Vor der Lieferung noch offen**: Kriterien ohne Nachweis, Kriterienänderungen, die auf dich warten, blockierende Befunde, nicht verifizierter oder nicht geprüfter Inhalt.
@@ -39,11 +39,11 @@ Eine gelieferte Spec bietet **Mergen** an, sobald GitHub ihren Pull Request hine
 
 Einen Tag nachdem eine Spec geschlossen oder verworfen wurde, wird ihre Arbeitskopie von der Festplatte entfernt; alles nicht Committete wird vorher auf einem Branch beiseitegelegt. Wird die Spec wiederhergestellt und erneut gebaut, wird die Arbeitskopie wieder eingebunden. Siehe [Arbeitskopien und Ports](../building/5-checkouts-and-ports.md).
 
-## Ihr Verlauf
+## Der Verlauf einer Spec
 
 Am Ende des Panels zeigt **Verlauf**, was sich an der Spec geändert hat, das Neueste zuerst: wer es war, von wo aus, auf welchem deiner Computer und was. Er beginnt mit der ersten Änderung, die mit dieser Version von Specrails gemacht wurde.
 
-**Diese Version ansehen** zeigt, was die Spec damals sagte, neben dem, was sie jetzt sagt. **Zurückholen** macht eine neue Änderung, deine, und nichts geht verloren: Ein Intent geht ganz zurück; eine gespeicherte Spec nur in ihren Kriterien, und nicht, während sie gebaut wird. Wie die Arbeit lief (Status, Nachweise, Reviews, Regeln, Lieferung), kommt nie zurück. **Neuen Intent erstellen** beginnt aus dieser Version einen anderen; das bietet eine geschlossene oder verworfene Spec an.
+**Diese Version ansehen** zeigt, was die Spec damals sagte, neben dem, was sie jetzt sagt. **Zurückholen** ist eine neue Änderung von dir, und nichts geht verloren: Ein Intent geht ganz zurück; eine gespeicherte Spec nur in ihren Kriterien, und nicht, während sie gebaut wird. Wie die Arbeit lief (Status, Nachweise, Reviews, Regeln, Lieferung), kommt nie zurück. **Neuen Intent erstellen** beginnt aus dieser Version einen anderen; das bietet eine geschlossene oder verworfene Spec an.
 
 Wurde etwas aus Versehen eingefügt, löscht **Diese Version vergessen**, was sie sagte, und **Verlauf löschen** alles. Eine Kriterienänderung behält den Wortlaut, den sie ersetzt hat; der gehört zur Spec, nicht zu ihrem Verlauf.
 

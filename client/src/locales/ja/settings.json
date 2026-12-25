@@ -27,7 +27,7 @@
       "specrailsAgents": "AI プロバイダー",
       "code": "コード",
       "terminal": "ターミナル",
-      "updates": "更新",
+      "updates": "アップデート",
       "mobile": "モバイル",
       "mcp": "MCP",
       "projects": "プロジェクト",
@@ -45,14 +45,14 @@
     "registeredProjects": "登録済みプロジェクト",
     "noProjects": "登録されたプロジェクトはまだありません",
     "budgetAlertsHeading": "支出上限",
-    "dailyBudgetLabel": "アプリ全体の1日の上限",
+    "dailyBudgetLabel": "アプリ全体の 1 日の上限",
     "dailyBudgetHelper": "すべてのプロジェクトに共通の 1 日の支出上限です。使い切っている間、レールは待機します。",
     "projectRemoved": "プロジェクトを削除しました",
     "projectRemoveFailed": "プロジェクトの削除に失敗しました",
     "onboardingHeading": "オンボーディング",
     "platformTour": "プラットフォームツアー",
     "platformTourDescription": "ミッションとボードのガイドツアーをもう一度見ます。",
-    "replayTour": "ツアーを再生",
+    "replayTour": "ツアーをもう一度見る",
     "infoHeading": "情報",
     "infoPort": "ポート",
     "infoProjects": "プロジェクト",
@@ -122,7 +122,7 @@
     "heading": "Code セクション",
     "summaryLanguage": "要約の言語",
     "monthlyBudget": "月間上限（USD）",
-    "budgetHelper": "暦月ごとの `surface=file-summary` 支出の上限。ユーザーが開始した再生成は上限を超えられます。"
+    "budgetHelper": "暦月ごとの `surface=file-summary` 支出上限。ユーザーが開始した再生成は上限を超えられます。"
   },
   "appearance": {
     "followSystem": "システムに合わせる",
@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "モバイルコンパニオン",
-    "description": "スマートフォンの Specrails Companion アプリから Specrails を操作します。通信は 100% ローカルネットワーク経由です。デフォルトはオフです。ペアリング済みのスマートフォンは、MCP の権限レベルが許す範囲で、ミッションと Spec の確認、質問への回答、修正の判断、納品ができます。マージ、破棄、設定はこのコンピューターでのみ行えます。",
+    "description": "スマートフォンの Specrails Companion アプリから、このコンピューターに直接つないで Specrails を操作します。デフォルトはオフです。ペアリング済みのスマートフォンは、MCP の権限レベルが許す範囲で、ミッションと Spec の確認、回答、開始、納品、マージ、破棄ができ、プロジェクトの設定と支出上限も変更できます。アプリのそのほかの設定は、このコンピューターでのみ変更できます。",
     "accessOn": "モバイルアクセス オン",
     "accessOff": "モバイルアクセス オフ",
     "listeningOnPort": "ポート {{port}} で待機中",
@@ -162,12 +162,12 @@
     "noDevices": "ペアリングされたデバイスはまだありません。",
     "revokeDevice": "{{name}} を無効化",
     "resetConfirmTitle": "モバイル ID をリセットしますか？",
-    "projectAccessAll": "アクセス: すべてのプロジェクト",
-    "projectAccessSome_one": "アクセス: {{count}} 件のプロジェクト",
-    "projectAccessSome_other": "アクセス: {{count}} 件のプロジェクト",
+    "projectAccessAll": "アクセス：すべてのプロジェクト",
+    "projectAccessSome_one": "アクセス：{{count}} 件のプロジェクト",
+    "projectAccessSome_other": "アクセス：{{count}} 件のプロジェクト",
     "projectAccessLabel": "{{name}} がアクセスできるプロジェクト",
     "allProjects": "すべてのプロジェクト",
-    "projectAccessHint": "電話からのミッションと決定にはすべてのプロジェクトが必要です。",
+    "projectAccessHint": "スマートフォンからのミッションと決定にはすべてのプロジェクトが必要です。",
     "projectAccessFailed": "デバイスのプロジェクトを変更できませんでした",
     "revokeFailed": "{{name}} を無効化できませんでした。まだ接続できます",
     "lastSeen": "最終確認 {{when}}",
@@ -177,7 +177,7 @@
   "pairWeb": {
     "title": "Web コンパニオンをペアリング",
     "description": "スマートフォンで specrails.dev/companion-app を開き、それでこのコードをスキャンしてください。",
-    "startFailed": "ペアリングを開始できませんでした: {{error}}",
+    "startFailed": "ペアリングを開始できませんでした：{{error}}",
     "showThenScan": "スマートフォンでこれをスキャンしたら、「スマートフォンのコードをスキャン」をタップし、カメラをスマートフォンに向けてください。",
     "scanAnswer": "スマートフォンのコードをスキャン",
     "scanning": "カメラをスマートフォンのコードに向けてください…",
@@ -211,8 +211,8 @@
   },
   "coreUpdate": {
     "heading": "Specrails Core",
-    "installed": "インストール済み:",
-    "updateAvailable": "アップデートあり: {{version}}",
+    "installed": "インストール済み：",
+    "updateAvailable": "アップデートあり：{{version}}",
     "upToDate": "最新です",
     "neverChecked": "未確認",
     "check": "アップデートを確認",
@@ -224,8 +224,8 @@
     "unavailable": "このビルドではコアの更新は利用できません。",
     "toastDone": "Specrails Core を {{version}} に更新しました",
     "toastUpToDate": "Specrails Core は最新です",
-    "runtime": "ランタイム: {{version}}",
-    "bundled": "Desktop 同梱: {{version}}",
+    "runtime": "ランタイム：{{version}}",
+    "bundled": "Desktop 同梱：{{version}}",
     "sources": {
       "override": "明示的な指定",
       "managed": "Desktop が管理",
@@ -252,7 +252,7 @@
     "heading": "アップデートチャネル",
     "loading": "チャネルを読み込み中…",
     "scope": "Specrails Desktop と specrails-core フレームワークの両方に適用されます。",
-    "saved": "アップデートチャネル: {{channel}}",
+    "saved": "アップデートチャネル：{{channel}}",
     "saveFailed": "アップデートチャネルを変更できませんでした",
     "latest": {
       "label": "最新",
@@ -265,11 +265,11 @@
   },
   "appUpdate": {
     "heading": "Specrails Desktop",
-    "installed": "インストール済み:",
+    "installed": "インストール済み：",
     "check": "アップデートを確認",
     "checking": "確認中…",
     "upToDate": "最新バージョンです",
-    "updateAvailable": "アップデートあり: {{version}}",
+    "updateAvailable": "アップデートあり：{{version}}",
     "autoHint": "起動時と6時間ごとに自動確認します。",
     "unavailable": "アップデートはデスクトップアプリでのみ利用できます。",
     "toastUpToDate": "Specrails Desktop は最新です",
@@ -296,7 +296,7 @@
   },
   "integrationBranch": {
     "title": "統合ブランチ",
-    "description": "並列レールが分岐し、ドラフト PR の対象となるブランチです。空欄にするとリポジトリのデフォルトブランチに自動解決されます。",
+    "description": "並列レールが分岐し、ドラフトのプルリクエストの対象となるブランチです。空欄にするとリポジトリのデフォルトブランチに自動解決されます。",
     "placeholder": "自動（リポジトリのデフォルト）",
     "resolved": "レールは <mono>{{branch}}</mono> から分岐します",
     "save": "ブランチを保存",
@@ -337,13 +337,13 @@
     },
     "recheck": "再確認",
     "checking": "確認中…",
-    "lastChecked": "最終確認: {{time}}",
+    "lastChecked": "最終確認：{{time}}",
     "statusUnavailable": "環境のステータスを読み取れませんでした。",
-    "unresolvedTitle": "エージェントは次の変数なしで起動します:"
+    "unresolvedTitle": "エージェントは次の変数なしで起動します："
   },
   "agentEnv": {
     "title": "エージェント環境",
-    "description": "このプロジェクトのエージェント（Spec の実装、ミッション、チャット、spec ヘルパー）が受け取る環境変数を選びます。",
+    "description": "このプロジェクトのエージェント（Spec の実装、ミッション、チャット、Spec ヘルパー）が受け取る環境変数を選びます。",
     "modes": {
       "inherit": {
         "label": "継承（既定）",
@@ -372,7 +372,7 @@
     "heading": "エフェクト",
     "description": "アプリ内の視覚的な演出。それぞれここでオフにできます。",
     "thinkingHalo": {
-      "label": "エージェントコンポーザーの思考ハロー",
+      "label": "入力欄の周りの思考ハロー",
       "description": "エージェントが考えたり書いたりしている間、入力欄の周りに周回するリングが光ります。ターンの開始でフェードインし、返信が落ち着くとフェードアウトします。"
     },
     "reducedMotion": "システムの「視差効果を減らす」設定に従い、リングは静的な光のままになります。",
@@ -401,20 +401,20 @@
     "runtime": {
       "label": "サブエージェントの実行環境",
       "same": "ミッションのエージェントと同じ",
-      "sameHint": "サブエージェントはミッションのエージェントと同じプロバイダー・モデル・エフォートを使い、その CLI がネイティブに起動します。",
+      "sameHint": "サブエージェントはミッションのエージェントと同じプロバイダー・モデル・思考の深さを使い、その CLI がネイティブに起動します。",
       "chosenHint": "{{provider}} のミッションは、このモデルで自身のサブエージェントを起動します。ほかのプロバイダーでは、Specrails が {{provider}} で起動します。",
       "providerLabel": "サブエージェントのプロバイダー",
       "modelLabel": "サブエージェントのモデル",
-      "effortLabel": "サブエージェントのエフォート",
-      "claudeEffortHint": "Claude 自身のサブエージェントはエフォートを無視します。Specrails が起動する場合に適用されます。",
+      "effortLabel": "サブエージェントの思考の深さ",
+      "claudeEffortHint": "Claude 自身のサブエージェントは思考の深さを無視します。Specrails が起動する場合に適用されます。",
       "saved": "サブエージェントは {{provider}} で実行されます",
       "reset": "サブエージェントは再びミッションのエージェントに従います",
       "confirm": {
         "title": "サブエージェントを {{provider}} で実行しますか？",
         "body": "別のプロバイダーのミッションでは、サブエージェントはネイティブではなくなります。Specrails がミッションの CLI の代わりに、それぞれを独立した {{provider}} セッションとして起動します。",
         "cost": "遅くなり、コストが増える場合があります。各サブエージェントはミッションのエージェントと共有できるプロンプトキャッシュなしでコールドスタートします。",
-        "control": "より高い制御と柔軟性：プロバイダーの組み合わせ、モデルとエフォートの選択、サブエージェントごとの実コストの確認、ミッションの返信後も作業を継続できます。",
-        "native": "すでに {{provider}} を使うミッションは、このモデルとエフォートでネイティブなサブエージェントを維持します。",
+        "control": "より高い制御と柔軟性：プロバイダーの組み合わせ、モデルと思考の深さの選択、サブエージェントごとの実コストの確認、ミッションの返信後も作業を継続できます。",
+        "native": "すでに {{provider}} を使うミッションは、このモデルと思考の深さでネイティブなサブエージェントを維持します。",
         "cancel": "ミッションと同じままにする",
         "accept": "{{provider}} を使う"
       }
@@ -452,7 +452,7 @@
     },
     "generatedAt": "{{date}} に生成",
     "gates_other": "ゲート {{count}} 件",
-    "gatesHint": "検証チェックが未設定の場合、単純なゲートコマンドがエージェントランタイム設定で最初に提案されます。",
+    "gatesHint": "検証コマンドが未設定の場合、単純なゲートコマンドが「検証コマンド」で最初に提案されます。",
     "enforcedBy": "{{check}} により適用",
     "proposedCheck": "提案されたチェック：{{check}}",
     "createSpec": "Spec を作成",
@@ -468,8 +468,8 @@
     "dropped_one": "形式に合わない {{count}} 件の項目をスキップしました",
     "autoRunning": "セットアップ後のインベントリを実行中です。完了するとこの一覧が更新されます。",
     "lastRun": {
-      "setupFailed": "セットアップ後の自動インベントリが失敗しました ({{date}})。",
-      "manualFailed": "前回のインベントリ実行が失敗しました ({{date}})。",
+      "setupFailed": "セットアップ後の自動インベントリが失敗しました（{{date}}）。",
+      "manualFailed": "前回のインベントリ実行が失敗しました（{{date}}）。",
       "retryHint": "上記の原因を解決してから、インベントリを再実行してください。",
       "setupDone": "セットアップ後に自動でインベントリを作成しました。"
     }
@@ -489,11 +489,11 @@
     },
     "motion": {
       "title": "視覚効果を減らす",
-      "description": "OSの設定とは別に、Specrails内のアニメーションとトランジションをオフにします。",
+      "description": "OSの設定とは別に、Specrails 内のアニメーションとトランジションをオフにします。",
       "system": "システムに従う",
       "systemHint": "OSの設定を使用",
       "reduce": "減らす",
-      "reduceHint": "常に落ち着いた表示:アニメーションなし",
+      "reduceHint": "常に落ち着いた表示：アニメーションなし",
       "full": "フルモーション",
       "fullHint": "OSが控えめを求めてもアニメーションを表示"
     }
@@ -557,7 +557,7 @@
         "hint": "単独で実装中の Spec が停止しました"
       },
       "budget": {
-        "label": "支出の上限",
+        "label": "支出上限",
         "hint": "レールが支出上限またはプロバイダーの利用上限で待機しています"
       },
       "done": {
@@ -568,10 +568,10 @@
     "sound": "サウンドを鳴らす",
     "soundHint": "システムの通知音",
     "dockBadge": "Dock バッジ",
-    "dockBadgeHint": "アプリのアイコンに、まだ見ていない受信トレイの項目数を表示します",
-    "dockBadgeDesktopOnly": "デスクトップアプリでは、アプリのアイコンに、まだ見ていない受信トレイの項目数を表示します",
+    "dockBadgeHint": "アプリのアイコンに、「対応待ち」のまだ見ていない項目数を表示します",
+    "dockBadgeDesktopOnly": "デスクトップアプリでは、アプリのアイコンに、「対応待ち」のまだ見ていない項目数を表示します",
     "projectsHeading": "プロジェクト",
-    "projectsDescription": "プロジェクトをオフにすると、その通知をミュートします。項目は受信トレイに残ります。",
+    "projectsDescription": "プロジェクトをオフにすると、その通知をミュートします。項目は「対応待ち」に残ります。",
     "saveFailed": "通知の設定を保存できませんでした"
   },
   "envFiles": {
@@ -585,13 +585,13 @@
   },
   "executionSlots": {
     "title": "実行スロット",
-    "description": "重い処理(ビルド、テスト全体、エミュレーター)を一斉に始めず、このマシンで順番に実行します。クラスを追加するまではオフです。",
+    "description": "重い処理（ビルド、テスト全体、エミュレーター）を一斉に始めず、このマシンで順番に実行します。クラスを追加するまではオフです。",
     "unavailable": "インストールされた Core はまだ実行スロットに対応していません。ここで保存したクラスは対応後に適用されます。",
     "usage": "エージェントはクラスの各コマンドを sr-slot 経由で開始します。クラスのスロットがすべて使用中の間は待機し、列の順番を表示します。",
-    "empty": "クラスなし:これまでどおり、すべてのコマンドがすぐに始まります。",
+    "empty": "クラスなし：これまでどおり、すべてのコマンドがすぐに始まります。",
     "name": "名前",
     "capacity": "スロット数",
-    "maxWait": "最大待機時間(秒)",
+    "maxWait": "最大待機時間（秒）",
     "maxWaitNone": "制限なし",
     "machine": "このマシンのすべてのプロジェクトで共有",
     "commands": "コマンド",
@@ -605,27 +605,27 @@
     "save": "保存",
     "saved": "実行スロットを保存しました",
     "saveFailed": "実行スロットを保存できませんでした",
-    "invalid": "各クラスを確認してください:名前は小文字・数字・-、スロット数は 1〜16、待機時間は整数の秒数または空欄です。"
+    "invalid": "各クラスを確認してください：名前は小文字・数字・-、スロット数は 1〜16、待機時間は整数の秒数または空欄です。"
   },
   "missionAgent": {
     "title": "ミッションエージェント",
-    "description": "ミッションエージェントの動作: あなた自身の指示、使用できる GitHub リポジトリ、クローン先。",
+    "description": "ミッションエージェントの動作：あなた自身の指示、使用できる GitHub リポジトリ、クローン先。",
     "instructions": {
       "label": "あなたの指示",
-      "hint": "ミッションの各ターンで組み込みルールの後に追加されます。確認や権限を上書きすることはありません。 独自の指示を持つプロジェクト（プロジェクト設定 ▸ エージェントの指示）は、代わりにそちらを使います。",
-      "placeholder": "例: リポジトリを提案する前に、ナレッジベースの MCP (kb) で関係するサービスを検索してください。",
+      "hint": "ミッションの各ターンで組み込みルールの後に追加されます。確認や権限を上書きすることはありません。独自の指示を持つプロジェクト（プロジェクト設定 ▸ エージェントの指示）は、代わりにそちらを使います。",
+      "placeholder": "例：リポジトリを提案する前に、ナレッジベースの MCP (kb) で関係するサービスを検索してください。",
       "count": "{{count}} / {{max}} 文字"
     },
     "publicRepos": {
       "label": "公開 GitHub リポジトリ",
-      "stateOn": "オン: エージェントは任意の所有者の公開リポジトリを検索・クローンできます。",
-      "stateOff": "オフ: あなたの GitHub アカウントと組織のリポジトリ、または非公開のもののみ。",
+      "stateOn": "オン：エージェントは任意の所有者の公開リポジトリを検索・クローンできます。",
+      "stateOff": "オフ：あなたの GitHub アカウントと組織のリポジトリ、または非公開のもののみ。",
       "enabled": "エージェントは公開 GitHub リポジトリを使用できます",
       "disabled": "エージェントはあなたのリポジトリのみを使用します"
     },
     "cloneRoot": {
       "label": "クローン先フォルダー",
-      "hint": "エージェントが提案したリポジトリのクローン先 (承認前に各クローン先を変更できます)。空欄で既定値を使用します。"
+      "hint": "エージェントが提案したリポジトリのクローン先（承認前に各クローン先を変更できます）。空欄で既定値を使用します。"
     },
     "save": "保存",
     "saving": "保存中…",
@@ -635,30 +635,30 @@
   },
   "projectAgentInstructions": {
     "title": "エージェントの指示",
-    "description": "このプロジェクトで Specrails エージェントがどう考え、どう作業するか：ミッションでも、Spec の構築中でも。",
+    "description": "このプロジェクトで Specrails エージェントがどう考え、どう作業するか：ミッションでも、Spec の実装中でも。",
     "effective": {
       "label": "エージェントが従う指示",
       "project": "このプロジェクトの指示",
-      "app": "グローバルの指示",
+      "app": "アプリ共通の指示",
       "none": "指示なし"
     },
     "mode": {
       "label": "指示の出どころ",
-      "inherit": "グローバルを使う",
+      "inherit": "アプリ共通を使う",
       "own": "プロジェクト独自"
     },
     "inherit": {
       "hint": "このプロジェクトは「設定 ▸ {{section}} ▸ {{card}}」の指示を使います：",
-      "none": "グローバルの指示はありません。エージェントは基本の動作だけを使います。",
-      "editGlobal": "グローバルを編集",
-      "writeGlobal": "グローバルを書く"
+      "none": "アプリ共通の指示はありません。エージェントは基本の動作だけを使います。",
+      "editGlobal": "アプリ共通の指示を編集",
+      "writeGlobal": "アプリ共通の指示を書く"
     },
     "own": {
       "label": "このプロジェクトの指示",
-      "hint": "このプロジェクトではグローバルの指示を置き換え、Specrails の基本ルールに追加されます。",
+      "hint": "このプロジェクトではアプリ共通の指示を置き換え、Specrails の基本ルールに追加されます。",
       "placeholder": "例：まずドメインから考え、最小の変更を提案し、コードより先にテストを書く。",
-      "startFromGlobal": "グローバルから始める",
-      "empty": "指示を書くか、「グローバルを使う」を選んでください。",
+      "startFromGlobal": "アプリ共通の指示から始める",
+      "empty": "指示を書くか、「アプリ共通を使う」を選んでください。",
       "count": "{{count}} / {{max}} 文字"
     },
     "scope": "次のミッションまたは Intent のターンから適用されます。権限、確認、Spec の関門を緩めることはありません。",
@@ -668,20 +668,20 @@
     "saving": "保存中…",
     "discard": "破棄",
     "savedOwn": "このプロジェクトは独自のエージェント指示を使うようになりました",
-    "savedInherit": "このプロジェクトはグローバルのエージェント指示を使うようになりました",
+    "savedInherit": "このプロジェクトはアプリ共通のエージェント指示を使うようになりました",
     "saveFailed": "エージェントの指示を保存できませんでした",
     "confirmInherit": {
       "title": "このプロジェクトの指示の使用をやめますか？",
-      "descriptionGlobal": "指示は削除され、このプロジェクトではエージェントがグローバルの指示に戻ります。",
-      "descriptionNone": "指示は削除されます。グローバルの指示がないため、エージェントは基本の動作だけを使います。",
-      "confirm": "削除してグローバルを使う"
+      "descriptionGlobal": "指示は削除され、このプロジェクトではエージェントがアプリ共通の指示に戻ります。",
+      "descriptionNone": "指示は削除されます。アプリ共通の指示がないため、エージェントは基本の動作だけを使います。",
+      "confirm": "削除してアプリ共通を使う"
     }
   },
   "sessionRenewal": {
     "title": "計画ステップで新しいセッション",
-    "label": "spec のビルドを新しいセッションで続ける",
-    "hint": "長い spec のビルドは毎回のリクエストでコンテキスト全体を読み直します。いずれかのしきい値を超えた次の計画ステップで、エージェントは引き継ぎを書き、同じブランチの新しいセッションで続行します。既定でオン。通常のミッションは変わりません。",
-    "projectHint": "任意。このプロジェクトの spec のビルドについてアプリの設定を上書きします。",
+    "label": "Spec の実装を新しいセッションで続ける",
+    "hint": "長い Spec の実装は毎回のリクエストでコンテキスト全体を読み直します。いずれかのしきい値を超えた次の計画ステップで、エージェントは引き継ぎを書き、同じブランチの新しいセッションで続行します。既定でオン。通常のミッションは変わりません。",
+    "projectHint": "任意。このプロジェクトの Spec の実装についてアプリの設定を上書きします。",
     "modeLabel": "新しいセッションで続けるタイミング",
     "mode": {
       "inherit": "アプリと同じ",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "インターフェース",
-    "description": "新しいインストールは Claude Code や Codex と同じくチャットから始まります。ボード、spec、レールは役立つときに現れ、一度使うと隠れません。",
+    "description": "新しいインストールは Claude Code や Codex と同じくチャットから始まります。ボード、Spec、レールは役立つときに現れ、一度使うと隠れません。",
     "auto": "使い方に合わせる",
     "autoHint": "概念は役に立つときに表示されます",
     "full": "すべて表示",
@@ -709,13 +709,13 @@
     "loadFailed": "インターフェースの設定を読み込めませんでした。"
   },
   "userEnvironment": {
-    "line": "使用中:{{parts}}",
-    "provider": "あなたの {{provider}} の設定:{{items}}",
+    "line": "使用中：{{parts}}",
+    "provider": "あなたの {{provider}} の設定：{{items}}",
     "notCarried": "あなたの {{provider}} の設定は引き継がれません",
     "details": "詳細",
     "hide": "詳細を隠す",
     "more": "ほか {{count}} 件",
-    "project": "このプロジェクト独自:{{items}}",
+    "project": "このプロジェクト独自：{{items}}",
     "conflictsTitle": "Specrails が意図的に設定するもの",
     "carryLabel": "Claude Code の設定を Specrails のセッションに引き継ぐ",
     "carryHint": "ミッション（とそこでライブ実装される Spec）には、あなたのフック（Specrails の安全フックと併用）、プラグイン、スキル、サブエージェント、コマンド、CLAUDE.md が渡されます。単独で実装される Spec は Specrails 独自の設定を使います。",
@@ -746,21 +746,21 @@
     "sessions": {
       "carried": "ミッションに引き継がれます。",
       "native": "すべての Specrails セッションがそのまま読み込みます。",
-      "off": "引き継がれません:オフです。"
+      "off": "引き継がれません：オフです。"
     },
     "conflict": {
-      "model": "モデル {{yours}}:セッションは Specrails で選んだモデルを使います。",
-      "effort": "推論の強さ {{yours}}:セッションは Specrails で選んだ強さを使います。",
+      "model": "モデル {{yours}}：セッションは Specrails で選んだモデルを使います。",
+      "effort": "思考の深さ {{yours}}：セッションは Specrails で選んだ深さを使います。",
       "permission_mode": "権限モード {{yours}}: Specrails は画面ごとに独自のモードを設定します（ミッションは読み取り専用、Intent と Spec のチェックアウト内はフルアクセス、その上に安全フック）。",
-      "permission_rules": "権限ルール {{yours}} 件は引き継がれません:確認が入ると無人のセッションが止まるためです。",
-      "output_style": "出力スタイル {{yours}}:セッションは Specrails 独自のシステムプロンプトを使います。",
-      "approval_policy": "承認ポリシー {{yours}}:セッションは never で動き、Specrails のチェックが判断します。",
+      "permission_rules": "権限ルール {{yours}} 件は引き継がれません：確認が入ると無人のセッションが止まるためです。",
+      "output_style": "出力スタイル {{yours}}：セッションは Specrails 独自のシステムプロンプトを使います。",
+      "approval_policy": "承認ポリシー {{yours}}：セッションは never で動き、Specrails のチェックが判断します。",
       "sandbox_mode": "サンドボックス {{yours}}:Specrails が場面ごとに選びます。",
-      "env_not_carried": "設定の env 変数 {{yours}} 件はセッションのフォルダーにコピーされません(値が秘密情報の場合があるため)。",
+      "env_not_carried": "設定の env 変数 {{yours}} 件はセッションのフォルダーにコピーされません（値が秘密情報の場合があるため）。",
       "hooks_disabled": "設定ですべてのフックがオフのため、引き継がれるフックはありません。",
-      "specrails_mcp_duplicate": "{{yours}} は Specrails 自身の MCP サーバーです:セッションは独自のものを使います。",
-      "mcp_off_in_specrails": "Specrails でオフ(コネクタまたはこのプロジェクトのサーバー):{{yours}}。",
-      "local_mcp_not_loaded": "このプロジェクトだけに追加したサーバー(claude mcp add)は読み込まれません:{{yours}}。",
+      "specrails_mcp_duplicate": "{{yours}} は Specrails 自身の MCP サーバーです：セッションは独自のものを使います。",
+      "mcp_off_in_specrails": "Specrails でオフ（コネクタまたはこのプロジェクトのサーバー）：{{yours}}。",
+      "local_mcp_not_loaded": "このプロジェクトだけに追加したサーバー（claude mcp add）は読み込まれません：{{yours}}。",
       "carry_off": "設定の引き継ぎはオフです。"
     }
   }

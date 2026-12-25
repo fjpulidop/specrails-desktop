@@ -8,8 +8,8 @@
   "source": {
     "manual": "Creado manualmente",
     "productBacklog": "Desde el product backlog",
-    "proposeSpec": "Desde una propuesta de spec",
-    "getBacklogSpecs": "Desde specs del backlog",
+    "proposeSpec": "Desde una propuesta de Spec",
+    "getBacklogSpecs": "Desde Specs del backlog",
     "freePrompt": "Desde un prompt Raw",
     "mission": "Desde una misión",
     "mcp": "Desde un cliente MCP",
@@ -21,7 +21,7 @@
     "status": "Estado",
     "priority": "Prioridad",
     "labels": "Etiquetas",
-    "markdownPlaceholder": "Descripción en Markdown...",
+    "markdownPlaceholder": "Descripción en Markdown…",
     "supportsMarkdown": "Admite Markdown",
     "removeLabel": "Quitar la etiqueta {{label}}"
   },
@@ -34,16 +34,16 @@
     "moreActions": "Más acciones",
     "toast": {
       "updated": "Spec actualizada",
-      "updateFailed": "No se pudo actualizar la spec",
-      "deleteFailed": "No se pudo eliminar la spec"
+      "updateFailed": "No se pudo actualizar la Spec",
+      "deleteFailed": "No se pudo eliminar la Spec"
     },
     "compare": "Comparar",
-    "compareTooltip": "Comparar con otra spec",
+    "compareTooltip": "Comparar con otra Spec",
     "doneEditing": "Terminar edición",
-    "addDescription": "Añadir una descripción...",
+    "addDescription": "Añadir una descripción…",
     "prerequisites": "Requisitos previos",
     "addLabel": "Añadir etiqueta",
-    "addLabelPlaceholder": "Añadir etiqueta...",
+    "addLabelPlaceholder": "Añadir etiqueta…",
     "effort": "Esfuerzo",
     "assignee": "Asignado a"
   },
@@ -52,8 +52,8 @@
     "populated": "{{n}}/5 con contenido"
   },
   "contextMenu": {
-    "ariaLabel": "Acciones de la spec",
-    "deleteTicket": "Eliminar spec",
+    "ariaLabel": "Acciones de la Spec",
+    "deleteTicket": "Eliminar Spec",
     "changeStatus": "Cambiar estado",
     "statusOptions": "Opciones de estado",
     "setPriority": "Establecer prioridad",
@@ -61,13 +61,13 @@
   },
   "comparePicker": {
     "title": "Comparar con…",
-    "count": "({{n}} specs)",
-    "searchPlaceholder": "Buscar specs…",
-    "noMatches": "Ninguna spec coincide",
-    "empty": "No hay otras specs para comparar"
+    "count": "({{n}} Specs)",
+    "searchPlaceholder": "Buscar Specs…",
+    "noMatches": "Ninguna Spec coincide",
+    "empty": "No hay otras Specs para comparar"
   },
   "spendingLine": {
-    "ariaLabel": "Ver el gasto de la spec en Analíticas",
+    "ariaLabel": "Ver el gasto de la Spec en Analíticas",
     "turns_one": "{{count}} turno del agente",
     "turns_other": "{{count}} turnos del agente",
     "turnsAtLeast_one": "{{count}}+ turno del agente",
@@ -75,15 +75,15 @@
     "active": "{{duration}} activo",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "Estimado a partir de la tabla de precios local — este proveedor no informa el coste de forma nativa.",
-    "costUnavailableTooltip": "Ninguna invocación de esta spec expuso telemetría de coste.",
+    "costUnavailableTooltip": "Ninguna invocación de esta Spec expuso telemetría de coste.",
     "costPartiallyUnavailableTooltip": "Solo subtotal de coste conocido; algunas invocaciones no expusieron telemetría.",
-    "turnsUnavailableTooltip": "La telemetría de turnos no está disponible para esta spec.",
+    "turnsUnavailableTooltip": "La telemetría de turnos no está disponible para esta Spec.",
     "turnsPartiallyUnavailableTooltip": "Solo subtotal de turnos conocido; algunas invocaciones no expusieron telemetría."
   },
   "toasts": {
-    "newTicket": "Nueva spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} spec nueva añadida",
-    "newTicketsAdded_other": "{{count}} specs nuevas añadidas"
+    "newTicket": "Nueva Spec: {{title}}",
+    "newTicketsAdded_one": "{{count}} Spec nueva añadida",
+    "newTicketsAdded_other": "{{count}} Specs nuevas añadidas"
   },
   "intent": {
     "title": "Intent",
@@ -120,7 +120,7 @@
     "openCount_other": "{{count}} preguntas abiertas"
   },
   "split": {
-    "label": "Comparar specs",
+    "label": "Comparar Specs",
     "resize": "Redimensionar paneles"
   }
 }

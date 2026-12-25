@@ -49,26 +49,26 @@ function serve(initial: AgentInstructionsView) {
 beforeEach(() => { vi.clearAllMocks(); ws.handlers.clear(); desktop.activeProjectId = 'p1' })
 
 describe('ProjectAgentInstructionsSection', () => {
-  it('[spec:project-agent-instructions/managed-from-project-settings] shows the inherited global instructions and where the file lives (outside the repositories)', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] shows the inherited app-wide instructions and where the file lives (outside the repositories)', async () => {
     serve(view({ global: 'Answer in Spanish.', effective: 'app' }))
     render(<ProjectAgentInstructionsSection />)
-    expect(await screen.findByTestId('project-agent-instructions-effective')).toHaveTextContent('The global instructions')
+    expect(await screen.findByTestId('project-agent-instructions-effective')).toHaveTextContent('The app-wide instructions')
     expect(screen.getByTestId('project-agent-instructions-mode-inherit')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('project-agent-instructions-inherited')).toHaveTextContent('Answer in Spanish.')
     expect(screen.getByText('This project uses the instructions from Settings ▸ AI providers ▸ Mission agent:')).toBeInTheDocument()
     expect(screen.getByTestId('project-agent-instructions-file')).toHaveTextContent(FILE)
-    await userEvent.click(screen.getByRole('button', { name: 'Edit global instructions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit app-wide instructions' }))
     expect(openAppSettings).toHaveBeenCalledWith('specrailsAgents', 'missionAgent')
     expect(screen.getByTestId('project-agent-instructions-save')).toBeDisabled()
   })
 
-  it('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] writes the project\'s own instructions, starting from the global ones', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] writes the project\'s own instructions, starting from the app-wide ones', async () => {
     const server = serve(view({ global: 'Answer in Spanish.', effective: 'app' }))
     render(<ProjectAgentInstructionsSection />)
     await userEvent.click(await screen.findByTestId('project-agent-instructions-mode-own'))
     const save = screen.getByTestId('project-agent-instructions-save')
     expect(save).toBeDisabled()
-    expect(screen.getByText('Write the instructions, or choose Use global.')).toBeInTheDocument()
+    expect(screen.getByText('Write the instructions, or choose Use app-wide.')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('project-agent-instructions-start-from-global'))
     const textarea = screen.getByTestId('project-agent-instructions-text')
     expect(textarea).toHaveValue('Answer in Spanish.')
@@ -81,18 +81,18 @@ describe('ProjectAgentInstructionsSection', () => {
     expect(save).toBeDisabled()
   })
 
-  it.each(['Use global', 'empty editor'])('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] confirms removal via %s', async (method) => {
+  it.each(['Use app-wide', 'empty editor'])('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] confirms removal via %s', async (method) => {
     const server = serve(view({ instructions: 'Tests first.', updatedAt: '2026-12-04T10:00:00.000Z', global: 'Global', effective: 'project' }))
     render(<ProjectAgentInstructionsSection />)
     expect(await screen.findByTestId('project-agent-instructions-text')).toHaveValue('Tests first.')
-    if (method === 'Use global') await userEvent.click(screen.getByTestId('project-agent-instructions-mode-inherit'))
+    if (method === 'Use app-wide') await userEvent.click(screen.getByTestId('project-agent-instructions-mode-inherit'))
     else await userEvent.clear(screen.getByTestId('project-agent-instructions-text'))
     await userEvent.click(screen.getByTestId('project-agent-instructions-save'))
     expect(await screen.findByText('Stop using this project\'s instructions?')).toBeInTheDocument()
     expect(server.puts).toEqual([])
-    await userEvent.click(screen.getByRole('button', { name: 'Delete and use global' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete and use app-wide' }))
     await waitFor(() => expect(server.puts).toEqual([{ instructions: '' }]))
-    await waitFor(() => expect(screen.getByTestId('project-agent-instructions-effective')).toHaveTextContent('The global instructions'))
+    await waitFor(() => expect(screen.getByTestId('project-agent-instructions-effective')).toHaveTextContent('The app-wide instructions'))
   })
 
   it('[spec:project-agent-instructions/managed-from-project-settings] keeps a late save in the project that started it', async () => {

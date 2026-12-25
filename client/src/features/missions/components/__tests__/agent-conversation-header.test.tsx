@@ -349,7 +349,7 @@ describe('AgentConversationHeader — delete mission', () => {
     fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
     fireEvent.click(screen.getByTestId('agent-conv-delete'))
     expect(deleteConversation).not.toHaveBeenCalled()
-    expect(screen.getByTestId('agent-conv-delete-confirm')).toBeInTheDocument()
+    expect(screen.getByTestId('agent-conv-delete-confirm')).toHaveTextContent('The agent is working. Delete anyway?')
     fireEvent.click(screen.getByTestId('agent-conv-delete-confirm-btn'))
     await waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('conv-1'))
   })

@@ -6,7 +6,7 @@ Specrails をインストールして、必要な環境を確認し、使うつ�
 
 [ダウンロードページ](https://specrails.dev/download)から、お使いのマシン用のインストーラーをダウンロードします。このページには、[GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest) で公開されているインストーラーが並んでいます。ネイティブ版は、Apple Silicon の macOS（`.dmg`）と、x64 または ARM64 の Windows（`.exe`）向けです。ネイティブアプリには必要な Node.js、npm、Git が同梱されているので、新しいマシンでも、Specrails のためにほかに用意するものは通常ありません。
 
-npm 版は Specrails をブラウザーで提供します。Node.js 20.19 以上、Git、認証済みのプロバイダー CLI が必要です。
+npm 版は Specrails をブラウザで提供します。Node.js 20.19 以上、Git、認証済みのプロバイダー CLI が必要です。
 
 ```sh
 npm install -g specrails-desktop

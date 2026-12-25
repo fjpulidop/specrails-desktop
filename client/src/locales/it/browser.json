@@ -33,7 +33,7 @@
     },
     "select": {
       "active": "Clicca un elemento o trascina…",
-      "start": "Seleziona per creare una spec",
+      "start": "Seleziona per creare una Spec",
       "hint": "Clicca un elemento evidenziato per catturarlo, oppure trascina un rettangolo personalizzato. Usa il breadcrumb (o ↑/↓) per affinare. Premi Esc per annullare."
     },
     "closeBrowser": "Chiudi browser",
@@ -72,7 +72,7 @@
     "capturedAlt": "Selezione catturata",
     "discardConfirm": "Scartare le annotazioni?",
     "reselect": "Riseleziona",
-    "createSpec": "Crea spec",
+    "createSpec": "Crea Spec",
     "skipContinue": "Salta e continua"
   },
   "session": {

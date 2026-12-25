@@ -25,7 +25,7 @@ const find = (id: string): DesktopProject => projects.find(project => project.id
 const tell = (): void => broadcast({ type: 'desktop.projects', projects })
 const repository = (projectId: string, input: RepositoryInput, isPrimary: boolean): ProjectRepository => ({
   id: isPrimary ? `primary-${projectId}` : `repo-${++count}`, projectId, name: input.name?.trim() || folderName(input.path), path: input.path, isPrimary, kind: 'git',
-  integrationBranch: input.integrationBranch ?? null, pushAfterLocalMerge: input.pushAfterLocalMerge === true, addedAt: new Date().toISOString(), available: true,
+  integrationBranch: input.integrationBranch ?? null, addedAt: new Date().toISOString(), available: true,
 })
 function add(name: string, repositories: RepositoryInput[]): DesktopProject {
   const id = `demo-project-${String(++count + 1).padStart(3, '0')}`, at = new Date().toISOString()

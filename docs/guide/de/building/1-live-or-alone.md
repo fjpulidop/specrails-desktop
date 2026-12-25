@@ -8,7 +8,7 @@ Wähle **Jetzt bauen**, beim Intent oder bei einer gespeicherten Spec. Du bleibs
 
 - ein Kriterium ändert,
 - etwas außerhalb der Spec repariert,
-- den Pull Request öffnet: Wenn alles besteht, wartet **Alles besteht. Liefern?** auf dein **Liefern**.
+- den Pull Request öffnet: Wenn alles bestanden ist, wartet **Alles bestanden. Liefern?** auf dein **Liefern**.
 
 Er fragt bei Zweifeln, die das Ergebnis verändern würden. Was du zwischendurch verlangst, kommt mit deinen Worten in die Spec und wird nachgewiesen wie der Rest. Standardmäßig gibt es kein Limit für Zeit oder Ausgaben: Du schaust ja zu.
 
@@ -38,7 +38,7 @@ Nur eine begrenzte Zahl von Rails arbeitet gleichzeitig; die übrigen zeigen **W
 
 ## Wenn ein Rail stoppt
 
-Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie etwas braucht, das nur ein Mensch hat (einen Schlüssel, ein Konto, eine Berechtigung). Sie stoppt sauber: Der Agent hält fest, wo er steht, die Arbeit bleibt in ihrer Arbeitskopie, und die Spec zeigt **Gestoppt durch** und die Regel. Der Posteingang zeigt sie, mit drei Möglichkeiten:
+Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie etwas braucht, das nur ein Mensch hat (einen Schlüssel, ein Konto, eine Berechtigung). Sie stoppt sauber: Der Agent hält fest, wo er steht, die Arbeit bleibt in ihrer Arbeitskopie, und die Spec zeigt **Gestoppt durch** und die Regel. Die Liste „Offen“ zeigt sie, mit drei Möglichkeiten:
 
 - **Live wieder aufnehmen**: mit dem Agenten im Gespräch weitermachen.
 - **Mit mehr Spielraum erneut starten…**: ihr geben, was ihr fehlte, etwa ein höheres Limit, und sie erneut starten. Sie macht dort weiter, wo sie gestoppt hat: dieselbe Arbeit, dieselben Entscheidungen und Befunde.
@@ -48,6 +48,6 @@ Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie et
 
 **Rails** listet jede Spec, die der Agent allein baut: in der rechten Hälfte des Boards und im Seitenpanel einer Mission. Jede Zeile zeigt ihren Zustand (**Wartet auf den Start**, **Arbeitet allein**, **Liefert**, **Beobachtet die Checks**, pausiert wegen eines Nutzungslimits, der Verbindung oder eines Ausgabenlimits, **Geliefert** oder **Gestoppt**), Zeit und Ausgaben im Verhältnis zu ihrem Limit und die letzte Zeile der Aufsicht. Klicke auf eine Zeile, um ihr Gespräch zu öffnen. Eine Spec, die zu einer Kette gehört, erscheint stattdessen auf der Karte ihrer Kette, mit denselben Angaben.
 
-Wenn ein Rail liefert oder stoppt oder darum bittet, ein Kriterium zu ändern, bekommst du eine Benachrichtigung auf dem Desktop und, solange Companion offen ist, auf dem Handy.
+Wenn ein Rail liefert oder stoppt oder darum bittet, ein Kriterium zu ändern, bekommst du eine Benachrichtigung auf dem Desktop und, solange Companion offen ist, auf dem Telefon.
 
-Ist Companion geschlossen, kann dir dein Handy [über die Cloud](../cloud/4-phone-and-notices.md#notices) Bescheid sagen.
+Ist Companion geschlossen, kann dir dein Telefon [über die Cloud](../cloud/4-phone-and-notices.md#notices) Bescheid sagen.

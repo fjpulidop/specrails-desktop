@@ -8,8 +8,8 @@
   "source": {
     "manual": "Criado manualmente",
     "productBacklog": "Do product backlog",
-    "proposeSpec": "De proposta de spec",
-    "getBacklogSpecs": "De specs do backlog",
+    "proposeSpec": "De proposta de Spec",
+    "getBacklogSpecs": "De Specs do backlog",
     "freePrompt": "De prompt Raw",
     "mission": "De uma missão",
     "mcp": "De um cliente MCP",
@@ -21,7 +21,7 @@
     "status": "Estado",
     "priority": "Prioridade",
     "labels": "Etiquetas",
-    "markdownPlaceholder": "Descrição em Markdown...",
+    "markdownPlaceholder": "Descrição em Markdown…",
     "supportsMarkdown": "Suporta Markdown",
     "removeLabel": "Remover a etiqueta {{label}}"
   },
@@ -34,16 +34,16 @@
     "moreActions": "Mais ações",
     "toast": {
       "updated": "Spec atualizada",
-      "updateFailed": "Falha ao atualizar a spec",
-      "deleteFailed": "Falha ao eliminar a spec"
+      "updateFailed": "Falha ao atualizar a Spec",
+      "deleteFailed": "Falha ao eliminar a Spec"
     },
     "compare": "Comparar",
-    "compareTooltip": "Comparar com outra spec",
+    "compareTooltip": "Comparar com outra Spec",
     "doneEditing": "Terminar edição",
-    "addDescription": "Adicionar uma descrição...",
+    "addDescription": "Adicionar uma descrição…",
     "prerequisites": "Pré-requisitos",
     "addLabel": "Adicionar etiqueta",
-    "addLabelPlaceholder": "Adicionar etiqueta...",
+    "addLabelPlaceholder": "Adicionar etiqueta…",
     "effort": "Esforço",
     "assignee": "Responsável"
   },
@@ -52,8 +52,8 @@
     "populated": "{{n}}/5 preenchidas"
   },
   "contextMenu": {
-    "ariaLabel": "Ações da spec",
-    "deleteTicket": "Eliminar spec",
+    "ariaLabel": "Ações da Spec",
+    "deleteTicket": "Eliminar Spec",
     "changeStatus": "Alterar estado",
     "statusOptions": "Opções de estado",
     "setPriority": "Definir prioridade",
@@ -61,13 +61,13 @@
   },
   "comparePicker": {
     "title": "Comparar com…",
-    "count": "({{n}} specs)",
-    "searchPlaceholder": "Pesquisar specs…",
-    "noMatches": "Nenhuma spec corresponde",
-    "empty": "Não há outras specs para comparar"
+    "count": "({{n}} Specs)",
+    "searchPlaceholder": "Pesquisar Specs…",
+    "noMatches": "Nenhuma Spec corresponde",
+    "empty": "Não há outras Specs para comparar"
   },
   "spendingLine": {
-    "ariaLabel": "Ver os gastos da spec em Analytics",
+    "ariaLabel": "Ver os gastos da Spec nas Estatísticas",
     "turns_one": "{{count}} turno do agente",
     "turns_other": "{{count}} turnos do agente",
     "turnsAtLeast_one": "{{count}}+ turno do agente",
@@ -75,15 +75,15 @@
     "active": "{{duration}} ativo",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "Estimado a partir da tabela de preços local — este fornecedor não reporta o custo nativamente.",
-    "costUnavailableTooltip": "Nenhuma invocação desta spec forneceu telemetria de custo.",
+    "costUnavailableTooltip": "Nenhuma invocação desta Spec forneceu telemetria de custo.",
     "costPartiallyUnavailableTooltip": "Apenas o subtotal conhecido de custo; algumas invocações não forneceram telemetria de custo.",
-    "turnsUnavailableTooltip": "A telemetria de turnos está indisponível para esta spec.",
+    "turnsUnavailableTooltip": "A telemetria de turnos está indisponível para esta Spec.",
     "turnsPartiallyUnavailableTooltip": "Apenas o subtotal conhecido de turnos; algumas invocações não forneceram telemetria de turnos."
   },
   "toasts": {
-    "newTicket": "Nova spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} nova spec adicionada",
-    "newTicketsAdded_other": "{{count}} novas specs adicionadas"
+    "newTicket": "Nova Spec: {{title}}",
+    "newTicketsAdded_one": "{{count}} nova Spec adicionada",
+    "newTicketsAdded_other": "{{count}} novas Specs adicionadas"
   },
   "intent": {
     "title": "Intent",
@@ -120,7 +120,7 @@
     "openCount_other": "{{count}} perguntas em aberto"
   },
   "split": {
-    "label": "Comparar specs",
+    "label": "Comparar Specs",
     "resize": "Redimensionar painéis"
   }
 }

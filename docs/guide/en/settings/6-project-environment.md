@@ -42,7 +42,7 @@ For each class, list the **commands** that always take it (by executable name) a
 
 ## Guide the agent
 
-- **Agent instructions**: how the agent should think and work in this project. They replace the global ones, written in **Settings ▸ AI providers ▸ Mission agent**. The project's own `CLAUDE.md` or `AGENTS.md` is respected too.
+- **Agent instructions**: how the agent should think and work in this project. They replace the app-wide ones, written in **Settings ▸ AI providers ▸ Mission agent**. The project's own `CLAUDE.md` or `AGENTS.md` is respected too.
 - **Verification commands**: the checks that verify a Spec. See [your project's checks and rules](7-existing-projects.md).
 - **Sub-agents**: whether agents may start helpers that work in parallel. Each one uses its own tokens.
 - **Spend limits**: the project's daily, weekly and monthly limits. See [spending limits](../insights/1-spend-and-limits.md#daily-budget).

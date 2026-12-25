@@ -32,8 +32,8 @@
     "no_key": "Cet ordinateur ne peut pas encore ouvrir ce profil. Ouvrez Specrails sur un autre de vos ordinateurs pour lui donner accès.",
     "server": "Le cloud a répondu quelque chose d’inattendu. Specrails continue d’essayer.",
     "local": "Certains fichiers de cet ordinateur n’ont pas pu être lus ou écrits. Vérifiez le disque et le dossier du projet.",
-    "number": "Un autre ordinateur a utilisé l’un des numéros d’ici pour autre chose, et ce qui est sur cet ordinateur est en cours. Une fois terminé ou fermé, il reçoit un autre numéro tout seul.",
-    "waiting_key": "Les clés de ce profil ont changé sur un autre ordinateur, et celui-ci n’a pas reçu les nouvelles parce que les lettres des deux n’ont jamais été comparées. Rien n’est envoyé ni reçu ici tant que vous ne les comparez pas ou ne changez pas les clés d’ici.",
+    "number": "Un autre ordinateur a utilisé l’un des numéros d’ici pour autre chose, et ce qui est sur celui-ci est en cours. Une fois terminé ou fermé, il recevra un autre numéro tout seul.",
+    "waiting_key": "Les clés de ce profil ont changé sur un autre ordinateur, et celui-ci n’a pas reçu les nouvelles parce que les lettres des deux n’ont jamais été comparées. Rien n’est envoyé ni reçu ici tant que vous ne les comparez pas ou ne changez pas les clés depuis cet ordinateur.",
     "waiting_seal": "Quelque chose dans ce profil a été écrit avec des clés précédentes et n’est jamais arrivé sur cet ordinateur. Il attend l’un de vos ordinateurs qui l’a. Si aucun ne l’a plus, continuez sans.",
     "older_cloud": "Le cloud savait changer les clés de vos profils et dit maintenant qu’il ne le peut pas. Rien n’est envoyé ni reçu jusqu’à ce qu’il le puisse de nouveau, pour qu’aucun ordinateur ou téléphone que vous avez retiré ne puisse lire ce que vous écrivez. Ce que vous faites reste sur cet ordinateur.",
     "named": {
@@ -47,9 +47,9 @@
   "account": {
     "title": "Compte cloud",
     "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes, leurs missions et leurs paramètres vous suivent.",
-    "private": "Tout est chiffré sur cet ordinateur avant d’en sortir, et seuls les ordinateurs et téléphones que vous laissez entrer peuvent le lire. Vos préférences de l’app (thème, langue, limites) vous suivent aussi. Un projet que vous ne mettez pas dans un profil reste uniquement ici.",
+    "private": "Vos projets et vos préférences de l’app, comme le thème, la langue et les limites, sont chiffrés sur cet ordinateur avant d’en sortir, et seuls les ordinateurs et téléphones que vous laissez entrer peuvent les lire. Le cloud voit en revanche votre nom GitHub et le nom de vos ordinateurs et téléphones. Un projet que vous ne mettez pas dans un profil ne va pas dans le cloud.",
     "signIn": "Se connecter avec GitHub",
-    "privacy": "Avis de confidentialité",
+    "privacy": "Politique de confidentialité",
     "openAgain": "Rouvrir le navigateur",
     "waitingBrowser": "Terminez la connexion dans votre navigateur",
     "browserBlocked": "Le navigateur n’a pas pu s’ouvrir. Vérifiez que cet ordinateur en a un par défaut et réessayez.",
@@ -80,13 +80,13 @@
   },
   "deleteAccount": {
     "title": "Supprimer votre compte Specrails Cloud ?",
-    "goes": "Tout ce que le cloud garde de vous est supprimé, pour tous vos ordinateurs et téléphones : les profils avec tout leur contenu, le code de récupération et votre nom GitHub.",
+    "goes": "Votre compte est supprimé du cloud, pour tous vos ordinateurs et téléphones : les profils avec tout leur contenu, le code de récupération et votre nom GitHub.",
     "stays": "Ce qui est sur chaque ordinateur y reste : ses projets continuent comme projets locaux, avec tout ce qu’ils ont. Ils cessent de se mettre à jour entre eux, et vos téléphones ne les voient plus par le cloud.",
-    "forever": "C’est irréversible. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier.",
+    "forever": "C’est irréversible. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier, et la politique de confidentialité dit ce qui reste ensuite.",
     "typeName": "Pour confirmer, saisissez votre nom GitHub : {{name}}",
     "confirm": "Supprimer le compte",
     "missing": "Si vous continuez, ce qui manque ici ne sera plus que sur les ordinateurs qui l’ont :",
-    "missingWhy": "C’est peut-être un projet qui n’est pas ouvert ici, un projet dont les fichiers manquent ou datent d’avant, ou un changement qui attend votre choix.",
+    "missingWhy": "C’est peut-être un projet qui n’est pas ouvert ici, un projet dont les fichiers manquent ou ne sont pas à jour, ou un changement qui attend votre choix.",
     "closedProfile": "Un profil qui ne s’ouvre pas sur cet ordinateur",
     "anyway": "Le supprimer quand même",
     "done": "Le compte est supprimé. Vos projets restent sur cet ordinateur."
@@ -108,7 +108,7 @@
   "waiting": {
     "title": "Un ordinateur veut entrer",
     "body": "Il s’est connecté avec votre compte. Si vous le laissez entrer, il pourra lire et modifier vos profils.",
-    "noLetters": "Ouvrez Specrails sur cet ordinateur pour voir les lettres.",
+    "noLetters": "Ouvrez Specrails sur l’autre ordinateur pour voir les lettres.",
     "letIn": "Ce sont les mêmes : le laisser entrer",
     "refuse": "Je ne le reconnais pas"
   },
@@ -137,9 +137,9 @@
     "removeCode": "Le code de récupération que vous avez gardé ne fonctionne plus. Vous recevez le nouveau juste après.",
     "removeKeys": "Il ne reçoit plus de modifications et les clés de vos profils changent : rien de ce qui s’écrit désormais ne s’y ouvre.",
     "staysThere": "Ce qu’il avait déjà téléchargé y reste, ainsi que ses projets.",
-    "sameKeys": "Les clés de vos profils ne changent pas, car ce cloud ne sait pas encore le faire : quiconque a une copie de ses clés et accéderait à ce que garde le cloud pourrait continuer à le lire.",
-    "removeCodeOf": "Si le code de récupération a été créé sur lui, il ne fonctionne plus et vous en recevez un autre juste après.",
-    "removeFinish": "Ouvrez Companion pour finir de le retirer. D’ici là, il pourrait encore écrire sur votre téléphone."
+    "sameKeys": "Les clés de vos profils ne changent pas, car ce cloud ne sait pas encore le faire : quiconque aurait une copie de ses clés et accéderait à ce que garde le cloud pourrait continuer à le lire.",
+    "removeCodeOf": "Si le code de récupération y a été créé, il ne fonctionne plus et vous en recevez un autre juste après.",
+    "removeFinish": "Ouvrez Companion pour finir de le retirer. D’ici là, il pourrait encore envoyer des notifications à votre téléphone."
   },
   "phones": {
     "card": "Vos téléphones",
@@ -165,22 +165,22 @@
     "one": "Téléphone",
     "notices": {
       "send": "Envoyer des notifications à ce téléphone",
-      "on": "Quand Companion est fermé, cet ordinateur le prévient lorsqu’un agent vous attend ou vous répond, et lorsqu’une Spec s’arrête ou est prête. Rien des projets dont vous avez coupé les notifications ici.",
+      "on": "Quand Companion est fermé, cet ordinateur le prévient lorsqu’un agent vous attend, lorsqu’un agent répond à ce que vous avez écrit depuis ce téléphone, et lorsqu’une Spec s’arrête ou qu’une Spec construite seule est prête. Rien pour les projets dont vous avez coupé les notifications ici.",
       "off": "Quand Companion est fermé, cet ordinateur ne le prévient de rien.",
       "phoneOff": "Ce téléphone n’accepte pas de notifications de cet ordinateur. Elles s’activent dans Companion, sur le téléphone : Paramètres > Cloud > Notifications.",
       "test": "Envoyer un test",
       "last": {
         "taken": "La dernière a été envoyée {{when}}.",
-        "tested": "Le test a été envoyé {{when}}. S’il ne s’est pas affiché, regardez si le téléphone met les notifications en silence.",
+        "tested": "Le test a été envoyé {{when}}. S’il ne s’est pas affiché, regardez si le téléphone met les notifications en sourdine.",
         "unreachable": "La dernière n’a pas pu être envoyée, faute de connexion ({{when}}).",
-        "no_pass": "La dernière n’a pas pu être envoyée ({{when}}) : le téléphone n’avait pas laissé d’autorisation pour ce jour-là. Y ouvrir Companion la renouvelle.",
-        "not_taken": "La dernière n’a pas été acceptée pour ce téléphone ({{when}}). Y ouvrir Companion règle le problème."
+        "no_pass": "La dernière n’a pas pu être envoyée ({{when}}) : le téléphone n’avait pas laissé d’autorisation pour ce jour-là. Ouvrez-y Companion pour la renouveler.",
+        "not_taken": "La dernière n’a pas été acceptée pour ce téléphone ({{when}}). Ouvrez-y Companion pour régler le problème."
       }
     }
   },
   "untrusted": {
     "title": "Ordinateurs et téléphones à vérifier",
-    "other_key": "Le cloud donne pour lui une clé différente de celle que vous avez vérifiée. Cela ne devrait pas arriver, et Specrails ne lui donne rien. Retirez-le ; s’il est à vous, reconnectez-vous depuis lui et laissez-le entrer.",
+    "other_key": "Le cloud donne pour lui une clé différente de celle que vous avez vérifiée. Cela ne devrait pas arriver, et Specrails ne lui donne rien. Retirez-le ; s’il est à vous, reconnectez-y votre compte et laissez-le entrer.",
     "removed": "Vous l’avez retiré et le cloud l’a de nouveau. Specrails ne lui donne rien et le retire encore une fois. Vous n’avez rien à faire.",
     "unknown": "Il est dans votre compte et personne n’a comparé ses lettres sur cet ordinateur, qui ne lui donne donc rien. S’il est à vous, comparez-les ; si vous ne le reconnaissez pas, retirez-le."
   },
@@ -194,7 +194,7 @@
     "replaceTitle": "Remplacer le code de récupération ?",
     "replaceBody": "Vous en recevez un nouveau et celui que vous gardiez ne fonctionne plus.",
     "dialogTitle": "Votre code de récupération",
-    "warning": "Il n’est affiché que cette fois et personne ne peut le récupérer pour vous. Gardez-le là où vous gardez vos mots de passe.",
+    "warning": "Une fois que vous avez choisi « Je l’ai gardé en lieu sûr », il n’est plus affiché et personne ne peut le récupérer pour vous. Gardez-le là où vous gardez vos mots de passe.",
     "copy": "Copier",
     "copied": "Copié",
     "kept": "Je l’ai gardé en lieu sûr",
@@ -212,7 +212,7 @@
     "confirm": "Changer les clés",
     "changed": "Les clés de vos profils sont maintenant nouvelles.",
     "changedOne": "Les clés de {{profile}} sont maintenant nouvelles.",
-    "without": "Leurs lettres n’ont pas été comparées sur cet ordinateur : ils ne reçoivent pas les nouvelles clés tant que vous ne les comparez pas : {{names}}.",
+    "without": "Leurs lettres n’ont pas été comparées sur cet ordinateur, donc ils ne reçoivent pas les nouvelles clés tant que vous ne les comparez pas : {{names}}.",
     "stops": "Ils ont peut-être une version précédente de Specrails : {{names}}. Tant que vous ne l’aurez pas mise à jour, vos profils n’y seront plus à jour."
   },
   "goOn": {
@@ -229,7 +229,7 @@
     "new": "Cet ordinateur n’en a jamais rien eu.",
     "action": "Remettre ce qu’a cet ordinateur…",
     "title": "Remettre ce qu’a cet ordinateur ?",
-    "confirmBody": "Cela prend, pour tous vos ordinateurs, la place de ce qui ne s’ouvre pas dans le cloud. Si un autre ordinateur a plus récent, il vous le dira.",
+    "confirmBody": "Cela prend, pour tous vos ordinateurs, la place de ce qui ne s’ouvre pas dans le cloud. Si un autre ordinateur a quelque chose de plus récent, il vous le dira.",
     "confirm": "Le remettre"
   },
   "profiles": {
@@ -239,7 +239,7 @@
     "renameTitle": "Renommer le profil",
     "delete": "Supprimer le profil",
     "deleteTitle": "Supprimer {{profile}} ?",
-    "deleteBody": "Il disparaît du cloud pour tous vos ordinateurs, et c’est irréversible. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux.",
+    "deleteBody": "Il disparaît du cloud pour tous vos ordinateurs, et c’est irréversible. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux. Celui qu’aucun ordinateur n’a ouvert est perdu.",
     "new": {
       "title": "Nouveau profil dans le cloud",
       "body": "Un profil réunit un groupe de projets : le travail, la maison, un client.",
@@ -264,7 +264,7 @@
     "remove": "Retirer du cloud",
     "removeHint": "Pour tous vos ordinateurs",
     "removeTitle": "Retirer {{project}} du cloud ?",
-    "removeBody": "Il quitte le profil pour tous vos ordinateurs. Chacun de ceux qui l’ont garde sa copie comme projet local, et elles ne se mettent plus à jour entre elles."
+    "removeBody": "Il quitte le profil pour tous vos ordinateurs. Chacun de ceux qui l’ont garde sa copie comme projet local, et elles ne se mettent plus à jour entre elles. Si aucun ne l’a ouvert, il est perdu."
   },
   "open": {
     "title": "Ouvrir {{name}} ici",
@@ -304,7 +304,7 @@
     "link_one": "{{count}} projet est déjà sur cet ordinateur et sera relié.",
     "link_other": "{{count}} projets sont déjà sur cet ordinateur et seront reliés.",
     "linkHint": "Les Specs qu’ils ont ici, leurs missions avec tout ce qui s’y est dit et ce que cet ordinateur y dépense par jour rejoignent ce qui est dans le cloud. Si deux Specs ont le même numéro, celles d’ici en reçoivent un nouveau.",
-    "manual": "Ceux-ci sont pour vous : clonez chacun et choisissez son dossier.",
+    "manual": "Ceux-ci, c’est à vous de les ouvrir : clonez chacun d’eux et choisissez son dossier.",
     "noRemote": "Il n’a pas d’adresse depuis laquelle le cloner.",
     "notGithub": "Il est sur {{remote}}, et Specrails ne clone que depuis GitHub.",
     "doubt": "Ceux-ci sont peut-être déjà sur cet ordinateur :",
@@ -393,7 +393,7 @@
     "active": "Actif"
   },
   "notices": {
-    "title": "À savoir récemment",
+    "title": "Changements récents à connaître",
     "renumbered": {
       "spec": "La Spec #{{from}} porte maintenant le numéro #{{to}} : un autre ordinateur avait déjà pris ce numéro.",
       "chain": "La chaîne {{from}} s’appelle maintenant {{to}} : un autre ordinateur avait déjà pris ce numéro."
@@ -432,19 +432,19 @@
     "noteChain": "La chaîne {{chain}} est en construction sur {{computer}}.",
     "noteSpecLeft": "{{computer}} construisait cette Spec et n’est plus l’un de vos ordinateurs.",
     "noteChainLeft": "{{computer}} construisait la chaîne {{chain}} et n’est plus l’un de vos ordinateurs.",
-    "lastSeen": "Cet ordinateur a été vu pour la dernière fois {{when}}.",
+    "lastSeen": "L’autre ordinateur a été vu pour la dernière fois {{when}}.",
     "takeOver": "Continuer ici…",
     "confirmTitle": "Continuer sur cet ordinateur ?",
-    "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
-    "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
+    "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ici, elle repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet. Le travail non livré reste là-bas, à vous de décider.",
+    "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ici, chaque Spec repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet. Le travail non livré reste là-bas, à vous de décider.",
     "confirmWhole": "{{spec}} fait partie d’une chaîne ({{chain}}), qui vient tout entière.",
-    "confirmSpecLeft": "Ici, on continue à partir de la dernière chose que {{computer}} a envoyée. Ce qu’il n’avait pas envoyé ne sera pas ici.",
-    "confirmChainLeft": "Ici, on continue toute la chaîne à partir de la dernière chose que {{computer}} a envoyée. Ce qu’il n’avait pas envoyé ne sera pas ici.",
+    "confirmSpecLeft": "Ici, elle repart de ce que {{computer}} a livré ou, s’il n’a rien livré, de la branche du projet. Le reste ne sera pas ici.",
+    "confirmChainLeft": "Ici, toute la chaîne repart de ce que {{computer}} a livré ou, s’il n’a rien livré, de la branche du projet. Le reste ne sera pas ici.",
     "confirm": "Continuer ici",
-    "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été envoyé reste sur cet ordinateur-là.",
+    "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été livré reste sur cet ordinateur-là.",
     "takenWork": "Reprise depuis {{computer}}. Le travail déjà fait est dans {{place}}.",
-    "leftThere": "{{computer}} la construisait quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici.",
-    "leftAlone": "Elle n’était pas en construction ici quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici."
+    "leftThere": "{{computer}} la construisait quand ce projet est resté uniquement sur cet ordinateur. Lancez-la pour la construire ici.",
+    "leftAlone": "Elle n’était pas en construction ici quand ce projet est resté uniquement sur cet ordinateur. Lancez-la pour la construire ici."
   },
   "mission": {
     "other": "un autre ordinateur",
@@ -461,18 +461,18 @@
     "confirmStops": "{{computer}} arrête d’y écrire dès qu’il l’apprend.",
     "left": "{{computer}} n’est plus l’un de vos ordinateurs. Ce qu’il n’avait pas envoyé ne sera pas ici.",
     "apart": "Cet ordinateur n’est pas connecté au cloud : l’autre n’en saura rien. Ce que celui-là n’avait pas envoyé ne sera pas ici.",
-    "confirmWorking": "Son agent y travaille en ce moment, et il est interrompu.",
+    "confirmWorking": "Son agent y travaille en ce moment, et il sera interrompu.",
     "confirmSpec": "{{spec}} vient avec elle, et {{computer}} arrête de la construire.",
     "confirmChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
     "confirmChanged": "Ce qui vient avec elle a changé. Vérifiez-le avant de continuer.",
     "comesSpec": "{{spec}} vient avec elle.",
     "comesChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}).",
     "confirmMemory": "Ici, l’agent repart des messages, pas de sa mémoire exacte.",
-    "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
+    "confirmFiles": "Les modifications qui n’ont pas été poussées vers le dépôt restent sur cet ordinateur-là."
   },
   "orders": {
     "title": "Demandes de vos ordinateurs et téléphones",
-    "body": "Un ordinateur ou un téléphone que vous activez ici peut faire travailler cet ordinateur : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, il n’accepte les demandes d’aucun d’eux.",
+    "body": "Un ordinateur ou un téléphone que vous autorisez ici peut faire travailler cet ordinateur : construire et arrêter des Specs, répondre à ce qu’elles demandent, les livrer, lancer des chaînes et écrire dans des missions. Au départ, il n’accepte les demandes d’aucun d’eux.",
     "notYet": "Le cloud ne transmet pas encore de demandes entre ordinateurs. D’ici là, chaque ordinateur ne fait que ce que vous lui demandez sur place.",
     "nobody": "Il n’y a pas d’autre ordinateur ni de téléphone dans votre compte.",
     "accept": "Accepter les demandes de {{computer}}",
@@ -482,7 +482,7 @@
     "acceptTitle": "Accepter les demandes de {{computer}} ?",
     "acceptBody": "Toute personne qui utilise {{computer}} pourra construire, arrêter, livrer et abandonner des Specs sur cet ordinateur, répondre à ce qu’elles demandent, lancer ses chaînes et les mettre en pause, et écrire aux agents de ses missions. Le travail est fait par les agents de cet ordinateur et compte dans ses dépenses.",
     "acceptCommands": "Un lancement depuis là-bas accepte aussi ici les commandes du projet que vous aviez déjà acceptées là-bas.",
-    "acceptNever": "Depuis là-bas, rien ne peut être fusionné, et aucun réglage, aucune règle ni aucune limite ne peut être modifié.",
+    "acceptNever": "Aucune demande ne peut fusionner, ni modifier un paramètre, une règle ou une limite. Ceux des projets de vos profils sont les mêmes sur tous vos ordinateurs, avec ou sans cette autorisation.",
     "acceptConfirm": "Accepter ses demandes",
     "history": {
       "title": "Demandes envoyées et reçues",
@@ -549,9 +549,9 @@
       "fetch": "Son dépôt n’a pas pu y être mis à jour.",
       "base_branch": "La branche dont elle part n’est pas dans le dépôt distant.",
       "findings": "La revue a trouvé autre chose qui bloque.",
-      "only_there": "Cela sort de Specrails : on n’y répond que sur l’ordinateur qui l’a.",
+      "only_there": "Cela agit en dehors de Specrails : on n’y répond que sur l’ordinateur qui l’a.",
       "built_alone": "Une Spec y est construite sans que personne soit présent. Arrêtez plutôt la Spec.",
-      "limit": "Une limite de dépense de cet ordinateur est épuisée.",
+      "limit": "Une limite de dépense de cet ordinateur-là est épuisée.",
       "other": "Cela a été refusé là-bas."
     },
     "byOrder": "Envoyé depuis {{computer}}",
@@ -560,7 +560,7 @@
       "howToAllow": "Pour répondre d’ici, acceptez sur {{computer}} les demandes de cet ordinateur, dans Paramètres > Profils.",
       "stop": "L’arrêter là-bas…",
       "stopTitle": "Arrêter de la construire sur {{computer}} ?",
-      "stopBody": "Son agent est interrompu. Ce qu’il a fait reste là-bas, et il pourra repartir de là plus tard.",
+      "stopBody": "Son agent sera interrompu. Ce qu’il a fait reste là-bas, et il pourra repartir de là plus tard.",
       "again": "La reconstruire là-bas…",
       "launch": "La lancer là-bas",
       "hold": "La mettre en pause là-bas",
@@ -580,7 +580,7 @@
       "notAccepting": "Il n’accepte pas les demandes de cet ordinateur. Cela s’active là-bas, dans Paramètres > Profils.",
       "noProject": "Ce projet n’y est pas ouvert.",
       "asking": "On demande à {{computer}} ce qu’il a…",
-      "noAnswer": "{{computer}} n’a pas répondu. Si vous la lancez, elle démarre au retour de cet ordinateur, dans l’heure qui vient.",
+      "noAnswer": "{{computer}} n’a pas répondu. Si vous la lancez, elle démarrera quand il reviendra, si c’est dans l’heure qui vient.",
       "gone": "L’ordinateur que vous aviez choisi n’est plus là. Choisissez où la construire.",
       "again": "Demander à nouveau",
       "nothingMissing": "Il a tout ce qu’il faut pour ce projet.",
@@ -589,14 +589,14 @@
       "places": "Specs qu’il construit sans personne : {{taken}} sur {{total}}.",
       "full": "Il en construit déjà autant qu’il peut à la fois : celle-ci attend son tour là-bas.",
       "item": {
-        "missing": "Elle n’est pas encore arrivée sur cet ordinateur.",
-        "here": "Cet ordinateur l’a déjà."
+        "missing": "Elle n’est pas encore arrivée sur cet ordinateur-là.",
+        "here": "Cet ordinateur-là l’a déjà."
       },
-      "noAgent": "Aucun agent ne peut y travailler pour l’instant. Installez-en un ou connectez-le sur cet ordinateur.",
+      "noAgent": "Aucun agent ne peut y travailler pour l’instant. Installez-en un ou connectez-le sur cet ordinateur-là.",
       "agent": "Agent",
-      "alone": "Là-bas, elle est construite sans que personne soit présent et compte dans les dépenses de cet ordinateur.",
-      "begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé y reste. Là-bas, on continue à partir de la dernière chose envoyée.",
-      "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas encore envoyé reste ici, à vous de décider. Là-bas, on continue à partir de la dernière chose envoyée.",
+      "alone": "Là-bas, elle est construite sans que personne soit présent et compte dans les dépenses de cet ordinateur-là.",
+      "begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas livré y reste. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
+      "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas livré reste ici, à vous de décider. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
       "confirm": "Lancer sur {{computer}}"
     },
     "comes": "Elle vient avec toute sa chaîne ({{chain}}) : {{specs}}. Lancez plutôt la chaîne.",
@@ -627,7 +627,7 @@
     "decisions": "Décisions",
     "rules": "Règles",
     "state": "État",
-    "status": "État",
+    "status": "Statut",
     "priority": "Priorité",
     "labels": "Étiquettes",
     "description": "Description",
@@ -689,6 +689,6 @@
     "not_yet": "Le cloud ne transmet pas encore de demandes entre ordinateurs.",
     "notices_off": "Ce téléphone n’accepte pas de notifications de cet ordinateur pour l’instant, ou elles sont désactivées ici, dans Paramètres > Profils. Sur le téléphone, elles s’activent dans Companion : Paramètres > Cloud > Notifications.",
     "nothing_asked": "Cela a changé depuis que vous l’avez regardé. Regardez à nouveau, et redemandez si vous le voulez toujours.",
-    "too_many_orders": "Trop de choses attendent déjà cet ordinateur. Annulez-en une, ou attendez qu’il revienne."
+    "too_many_orders": "Trop de choses attendent déjà cet ordinateur-là. Annulez-en une, ou attendez qu’il revienne."
   }
 }

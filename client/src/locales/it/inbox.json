@@ -76,9 +76,9 @@
         "month": "Limite mensile del progetto raggiunto"
       },
       "desktop": {
-        "day": "Limite giornaliero globale raggiunto",
-        "week": "Limite settimanale globale raggiunto",
-        "month": "Limite mensile globale raggiunto"
+        "day": "Limite giornaliero dell’app raggiunto",
+        "week": "Limite settimanale dell’app raggiunto",
+        "month": "Limite mensile dell’app raggiunto"
       }
     },
     "detail": "{{spent}} su {{budget}} spesi"

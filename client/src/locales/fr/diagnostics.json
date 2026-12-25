@@ -2,7 +2,7 @@
   "report": {
     "open": "Signaler un problème…",
     "title": "Signaler un problème",
-    "description": "Enregistre sur cet ordinateur un ZIP avec les journaux récents et les réglages. Rien n’est envoyé : vous décidez de le partager ou non.",
+    "description": "Enregistre sur cet ordinateur un ZIP avec les journaux récents et les paramètres. Rien n’est envoyé : vous décidez de le partager ou non.",
     "building": "Collecte des journaux…",
     "buildFailed": "Impossible de créer le rapport : {{error}}",
     "retry": "Réessayer",

@@ -2913,6 +2913,7 @@
         "../../../providers/types"
       ],
       "runtime/spec-record-store.ts": [
+        "../domain/intent-card",
         "../domain/spec-chain",
         "../domain/spec-markdown",
         "../domain/spec-record",

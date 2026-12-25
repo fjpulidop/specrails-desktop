@@ -10,7 +10,7 @@
   "labelsUpdated": "Etichette aggiornate su #{{id}}",
   "recent": {
     "title": "Eliminati di recente",
-    "description": "Le spec e le missioni che elimini restano qui per {{days}} giorni, poi vengono rimosse definitivamente.",
+    "description": "Le Spec e le missioni che elimini restano qui per {{days}} giorni, poi vengono rimosse definitivamente.",
     "specs": "Spec",
     "missions": "Missioni",
     "untitled": "Missione senza titolo",
@@ -19,7 +19,7 @@
     "restore": "Ripristina",
     "deleteForever": "Elimina definitivamente",
     "emptyTitle": "Niente eliminato di recente",
-    "emptyBody": "Le spec e le missioni che elimini compaiono qui per {{days}} giorni, così puoi recuperarle.",
+    "emptyBody": "Le Spec e le missioni che elimini compaiono qui per {{days}} giorni, così puoi recuperarle.",
     "confirmTitle": "Eliminare definitivamente?",
     "confirmSpec": "«{{title}}» e i suoi allegati verranno rimossi definitivamente. L'operazione non si può annullare.",
     "confirmMission": "La missione «{{title}}», i suoi messaggi e allegati verranno rimossi definitivamente. L'operazione non si può annullare.",
@@ -31,12 +31,12 @@
     "retry": "Riprova"
   },
   "hintRecoverable": "oppure premi {{keys}} · conservato {{days}} giorni in Eliminati di recente",
-  "bulkDeleted_one": "{{count}} spec eliminata",
-  "bulkDeleted_other": "{{count}} spec eliminate",
-  "bulkStatusMoved_one": "{{count}} spec spostata in {{status}}",
-  "bulkStatusMoved_other": "{{count}} spec spostate in {{status}}",
-  "bulkPriorityChanged_one": "Priorità modificata su {{count}} spec",
-  "bulkPriorityChanged_other": "Priorità modificata su {{count}} spec",
-  "bulkLabelsUpdated_one": "Etichette aggiornate su {{count}} spec",
-  "bulkLabelsUpdated_other": "Etichette aggiornate su {{count}} spec"
+  "bulkDeleted_one": "{{count}} Spec eliminata",
+  "bulkDeleted_other": "{{count}} Spec eliminate",
+  "bulkStatusMoved_one": "{{count}} Spec spostata in {{status}}",
+  "bulkStatusMoved_other": "{{count}} Spec spostate in {{status}}",
+  "bulkPriorityChanged_one": "Priorità modificata su {{count}} Spec",
+  "bulkPriorityChanged_other": "Priorità modificata su {{count}} Spec",
+  "bulkLabelsUpdated_one": "Etichette aggiornate su {{count}} Spec",
+  "bulkLabelsUpdated_other": "Etichette aggiornate su {{count}} Spec"
 }

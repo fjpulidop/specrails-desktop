@@ -95,7 +95,7 @@
         "description": "通过 Headroom AI 优化 Codex 和 Claude 启动。"
       },
       "jira": {
-        "description": "将项目 specs 与 Jira 看板、状态映射和完成评论同步。"
+        "description": "将项目 Spec 与 Jira 看板、状态映射和完成评论同步。"
       },
       "serena": {
         "description": "通过 Serena MCP 提供项目本地语义代码导航。"

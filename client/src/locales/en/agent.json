@@ -18,8 +18,8 @@
     "liveRefusal": "Wait for this mission to finish its work before archiving.",
     "failed": "Couldn’t archive the mission",
     "restoreFailed": "Couldn’t restore the mission",
-    "rowAction": "Archive \"{{title}}\"",
-    "rowRestore": "Restore \"{{title}}\"",
+    "rowAction": "Archive “{{title}}”",
+    "rowRestore": "Restore “{{title}}”",
     "readOnly": "Restore this archived mission to send messages."
   },
   "title": "Mission Control",
@@ -46,7 +46,7 @@
   "close": "Close",
   "newConversation": "New mission",
   "emptyTitle": "What's the mission?",
-  "emptyHint": "Ask anything about this project — the agent can read, plan specs and launch rails.",
+  "emptyHint": "Ask anything about this project — the agent can read, plan Specs and launch rails.",
   "thinking": "Thinking…",
   "turnStatus": {
     "writing": "Writing…",
@@ -132,18 +132,18 @@
   "palette": {
     "remove": "Remove {{label}}",
     "addContextAction": "Add context or action",
-    "filtering": "Filtering \"{{query}}\"",
+    "filtering": "Filtering “{{query}}”",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "No matches",
-    "noMatchesFor": "No matches for \"{{query}}\"",
+    "noMatchesFor": "No matches for “{{query}}”",
     "mode": {
       "reference": {
         "title": "Reference",
-        "hint": "@ files, specs, projects · @spec: @file: narrow it"
+        "hint": "@ files, Specs, projects · @spec: @file: narrow it"
       },
       "trace": {
         "title": "Trace",
-        "hint": "# a spec by its number"
+        "hint": "# a Spec by its number"
       },
       "action": {
         "title": "Action",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Reference",
-      "referenceHint": "Projects, specs, missions",
+      "referenceHint": "Projects, Specs, missions",
       "trace": "Trace",
-      "traceHint": "A spec by its number",
+      "traceHint": "A Spec by its number",
       "action": "Action",
       "actionHint": "Create, launch, inspect",
       "fileAttachment": "File attachment",
@@ -175,7 +175,7 @@
     "noMatches": "No missions match",
     "working": "Agent working",
     "queuedBadge": "{{n}} queued",
-    "delete": "Delete mission \"{{title}}\"",
+    "delete": "Delete mission “{{title}}”",
     "deleteConfirm": "Delete?",
     "deleteLiveConfirm": "The agent is working. Delete anyway?",
     "confirmDelete": "Confirm delete",
@@ -216,16 +216,16 @@
     "closeAnalytics": "Close analytics",
     "resizeAnalytics": "Resize analytics pane",
     "specs": "Specs",
-    "closeSpecs": "Close specs",
-    "resizeSpecs": "Resize specs pane",
-    "noSpecs": "No specs yet — ask the agent to create one",
+    "closeSpecs": "Close Specs",
+    "resizeSpecs": "Resize Specs pane",
+    "noSpecs": "No Specs yet — ask the agent to create one",
     "specsClosed": "Closed",
     "openSpecMission": "Open the mission of Spec #{{id}}"
   },
-  "deleteConversation": "Delete \"{{title}}\"",
-  "confirmDeleteConversation": "Confirm delete \"{{title}}\"",
-  "addFavoriteConversation": "Add \"{{title}}\" to favorites",
-  "removeFavoriteConversation": "Remove \"{{title}}\" from favorites",
+  "deleteConversation": "Delete “{{title}}”",
+  "confirmDeleteConversation": "Confirm deleting “{{title}}”",
+  "addFavoriteConversation": "Add “{{title}}” to favorites",
+  "removeFavoriteConversation": "Remove “{{title}}” from favorites",
   "confirmShort": "Delete?",
   "imagesUnsupported": "This provider can't read images yet. Attach text files instead",
   "effort": {
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Open spec #{{id}}",
+    "openTicket": "Open Spec #{{id}}",
     "openPullRequest": "Open PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} not found. It may have been deleted",
     "pullRequestNotFound": "PR #{{id}} could not be found in this project",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Transcript export started",
     "exportTranscriptFailed": "Could not export transcript",
     "delete": "Delete mission",
-    "deleteConfirm": "Delete this mission? This cannot be undone.",
     "deleteFailed": "Could not delete the mission",
     "fork": "Create a fork"
   },
@@ -510,7 +509,7 @@
     "specrailsFailure": "Specrails itself kept failing",
     "otherComputer": "Another computer went on with it",
     "otherMission": "Another mission went on with it",
-    "closed": "Specrails was closed while it was answering",
+    "closed": "Specrails was closed while the agent was answering",
     "notStarted": "{{provider}} could not be started",
     "noAnswer": "It ended without an answer"
   },
@@ -567,7 +566,7 @@
   "composer": {
     "ariaLabel": "Message to the agent",
     "dropFiles": "Drop files to attach",
-    "dropSpec": "Drop to reference this spec",
+    "dropSpec": "Drop to reference this Spec",
     "uploading": "Uploading…"
   },
   "conversation": {
@@ -593,7 +592,7 @@
   "undo": "Undo",
   "imagesUnsupportedCount": "This provider can't read images yet — {{count}} images were not attached",
   "starter": {
-    "reference": "Reference a spec",
+    "reference": "Reference a Spec",
     "action": "Run an action",
     "plan": "Start from a problem",
     "planSpec": "I want to solve this problem: "
@@ -831,7 +830,7 @@
     "unreadable": "This workspace plan could not be read.",
     "newProject": "New project",
     "extendProject": "Add to project “{{project}}”",
-    "forSpec": "for spec #{{id}}",
+    "forSpec": "for Spec #{{id}}",
     "repositories": "Repositories",
     "destination": "Clone destination for {{name}}",
     "action": {
@@ -1122,11 +1121,11 @@
     },
     "help": {
       "description": "Commands, shortcuts and mentions",
-      "title": "Composer help",
+      "title": "Help for the message box",
       "commands": "Commands",
       "keys": "Keys",
       "mentions": "Mentions",
-      "mentionsBody": "@ a file, spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a spec by its number.",
+      "mentionsBody": "@ a file, Spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a Spec by its number.",
       "passthrough": "Any other text starting with / is sent to the agent as you typed it."
     }
   },
@@ -1136,7 +1135,7 @@
     "newLine": "New line",
     "interrupt": "Interrupt the running turn (Undo for a moment; Esc again: now)",
     "editQueued": "Edit the last queued message (else: previous messages)",
-    "focusComposer": "Focus the composer (again: command palette)",
+    "focusComposer": "Go to the message box (again: command palette)",
     "pickReply": "Pick a suggested reply",
     "interrupting": "Interrupting the turn…",
     "interruptingHint": "Esc again stops it now."

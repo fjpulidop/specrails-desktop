@@ -4,7 +4,7 @@
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "Impossible de supprimer la spec"
+    "deleteFailed": "Impossible de supprimer la Spec"
   },
   "board": {
     "pageTitle": "{{project}} : tableau",

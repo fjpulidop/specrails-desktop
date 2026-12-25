@@ -7,7 +7,7 @@ O seu código e os registos do próprio Specrails vivem em sítios diferentes. O
 | O quê | Onde | No Git? |
 | --- | --- | --- |
 | O seu código | As pastas que adicionou | Sim |
-| O trabalho numa Spec | O seu ramo, e o seu checkout enquanto é construída | Sim, depois de entregue |
+| O trabalho numa Spec | O seu branch, e o seu checkout enquanto é construída | Sim, depois de entregue |
 | As suas Specs: cada uma com os seus critérios, decisões, provas e revisões | `~/.specrails/projects/<project>/specs` | Não |
 | Missões e definições da app | `~/.specrails` | Não |
 | Uma cópia dos projetos de um [perfil na nuvem](../cloud/1-profiles.md) | Specrails Cloud, cifrada | Não |
@@ -20,6 +20,8 @@ O Specrails não altera o seu `.gitignore` nem deixa ficheiros próprios no seu 
 
 1. Saia do Specrails, para que nada esteja a ser escrito.
 2. Copie a pasta `~/.specrails` inteira para um sítio seguro. **Definições ▸ Sobre** mostra a localização exata da base de dados.
+
+Se tem [perfis na nuvem](../cloud/1-profiles.md), essa cópia leva também as chaves deles: guarde-a onde mais ninguém a possa ler.
 
 Para restaurar, saia do Specrails e volte a colocar a pasta no lugar. Guarde a cópia original até ter verificado os seus projetos. Não apague a pasta para resolver um erro de arranque: [reporte o problema](9-server-recovery-and-problem-reports.md) em vez disso.
 

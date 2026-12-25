@@ -46,7 +46,7 @@
     "sectionTools": "Workspace",
     "sectionProjects": "Projects",
     "showEverything": "Show everything",
-    "showEverythingHint": "Show the Board, specs, rails and Intent now, even before you use them",
+    "showEverythingHint": "Show the Board, Specs, rails and Intent now, even before you use them",
     "showEverythingDone": "Everything is shown. Settings ▸ Appearance ▸ Interface brings back the adaptive view.",
     "showEverythingFailed": "Could not show everything. Try again."
   },
@@ -55,7 +55,7 @@
   },
   "rightSidebar": {
     "projectTitle": "Project",
-    "dashboard": "Dashboard",
+    "dashboard": "Board",
     "analytics": "Analytics",
     "code": "Code",
     "settings": "Project settings",
@@ -100,7 +100,7 @@
   "skipToContent": "Skip to main content",
   "places": {
     "routes": {
-      "dashboard": "Dashboard",
+      "dashboard": "Board",
       "analytics": "Analytics",
       "code": "Code",
       "integrations": "Integrations",
@@ -120,7 +120,7 @@
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "That spec no longer exists, so it was skipped.",
+      "spec": "That Spec no longer exists, so it was skipped.",
       "mission": "That mission no longer exists, so it was skipped."
     }
   },

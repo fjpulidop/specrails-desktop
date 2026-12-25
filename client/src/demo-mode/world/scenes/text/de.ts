@@ -36,8 +36,8 @@ export const de: SceneTexts = {
       fileSays: 'Jetzt die Datei selbst: eine Zeile pro Kunde, mit Anführungszeichen, wo ein Wert sie braucht.',
       judgementNote: 'Öffne „Kunden“ und sieh dir die Werkzeugleiste an: Der Button hat dieselbe Größe und denselben Stil wie die Filter daneben.',
       reviewSummary: 'Die Datei enthält die Kunden und die Spalten, die die Spec verlangt. Anführungszeichen und Trennzeichen innerhalb von Werten sind durch Tests abgedeckt.',
-      readyLive: 'Es ist fertig: Jedes Kriterium hat seinen Nachweis, die Prüfungen bestehen und das Review hat nichts gefunden, was blockiert. Ein Kriterium musst du selbst beurteilen: wie der Button in der Werkzeugleiste aussieht. Wenn du einverstanden bist, kannst du liefern.',
-      readyAlone: 'Jedes Kriterium hat seinen Nachweis, die Prüfungen bestehen und das Review hat nichts gefunden, was blockiert. Ich liefere jetzt.',
+      readyLive: 'Es ist fertig: Jedes Kriterium hat seinen Nachweis, die Prüfungen sind bestanden und das Review hat nichts gefunden, was blockiert. Ein Kriterium musst du selbst beurteilen: wie der Button in der Werkzeugleiste aussieht. Wenn du einverstanden bist, kannst du liefern.',
+      readyAlone: 'Jedes Kriterium hat seinen Nachweis, die Prüfungen sind bestanden und das Review hat nichts gefunden, was blockiert. Ich liefere jetzt.',
     },
     later: {
       criterion: { text: 'Der Name der Datei enthält das Datum, wie in kunden-2026-03-14.csv.', shown: 'Ein Test prüft den Namen der heruntergeladenen Datei.' },
@@ -90,8 +90,8 @@ export const de: SceneTexts = {
     },
     done: ['Bestellungen nach Kunde suchen', 'Eine Woche lang angemeldet bleiben', 'Preise in der Währung des Kunden anzeigen'],
     check: 'Tests ausführen und das Ergebnis ansehen',
-    readyLive: 'Es ist fertig: Jedes Kriterium hat seinen Nachweis, die Prüfungen bestehen und das Review hat nichts gefunden, was blockiert. Wenn du einverstanden bist, kannst du liefern.',
-    readyAlone: 'Jedes Kriterium hat seinen Nachweis, die Prüfungen bestehen und das Review hat nichts gefunden, was blockiert. Ich liefere jetzt.',
+    readyLive: 'Es ist fertig: Jedes Kriterium hat seinen Nachweis, die Prüfungen sind bestanden und das Review hat nichts gefunden, was blockiert. Wenn du einverstanden bist, kannst du liefern.',
+    readyAlone: 'Jedes Kriterium hat seinen Nachweis, die Prüfungen sind bestanden und das Review hat nichts gefunden, was blockiert. Ich liefere jetzt.',
     anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Alles andere ist echt: Starte die Kette vom Board aus, lass eine einzelne Spec bauen oder merge den Pull Request, der bereit ist.',
   },
   projects: {
@@ -139,7 +139,7 @@ export const de: SceneTexts = {
       already: 'Diese Kette ist schon durch: Ihre drei Specs sind im Pull Request #{pull}.',
       delivered: '„{spec}“ ist fertig: Jedes Kriterium hat seinen Nachweis und das Review hat nichts gefunden, was blockiert.',
       stopped: 'Die Kette wurde gestoppt und braucht dich. Öffne sie in Specrails, um zu sehen, warum.',
-      done: 'Die drei Specs sind fertig, alle im Pull Request #{pull}, und seine Prüfungen bestehen. Soll ich ihn mergen?',
+      done: 'Die drei Specs sind fertig, alle im Pull Request #{pull}, und seine Prüfungen sind bestanden. Soll ich ihn mergen?',
     },
     idea: {
       message: 'Kunden sollen eine frühere Bestellung mit einem Klick wiederholen können.',
@@ -156,7 +156,7 @@ export const de: SceneTexts = {
       declined: 'In Ordnung, es wird nichts gebaut. Der Intent bleibt, wie er ist.',
     },
     waiting: {
-      stopped: '„{spec}“ wurde gestoppt und braucht dich: {reason}', ready: 'Außerdem ist „{spec}“ geliefert und die Prüfungen bestehen: Pull Request #{pull} kann gemergt werden.', nothing: 'Im Moment wartet nichts auf dich.',
+      stopped: '„{spec}“ wurde gestoppt und braucht dich: {reason}', ready: 'Außerdem ist „{spec}“ geliefert und die Prüfungen sind bestanden: Pull Request #{pull} kann gemergt werden.', nothing: 'Im Moment wartet nichts auf dich.',
     },
     merge: { done: 'Gemergt. Was damit geliefert wurde, ist auf dem Board jetzt geschlossen.', declined: 'In Ordnung, ich lasse alles, wie es ist. Der Pull Request bleibt offen.', notReady: 'Er kann noch nicht gemergt werden: Die Prüfungen laufen noch. Frag mich gleich noch einmal.' },
     anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Probier einen der Vorschläge unten aus: Was ich tue, kommt in der echten App neben mir an.',

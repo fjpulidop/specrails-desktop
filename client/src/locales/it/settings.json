@@ -6,7 +6,7 @@
     "updateFailed": "Impossibile salvare la preferenza di lingua"
   },
   "page": {
-    "title": "Impostazioni progetto",
+    "title": "Impostazioni del progetto",
     "loadFailed": "Impossibile caricare la configurazione del progetto"
   },
   "errors": {
@@ -122,7 +122,7 @@
     "heading": "Sezione Code",
     "summaryLanguage": "Lingua dei riassunti",
     "monthlyBudget": "Limite mensile (USD)",
-    "budgetHelper": "Tetto alla spesa `surface=file-summary` per mese di calendario. Le rigenerazioni avviate dall'utente possono superarlo."
+    "budgetHelper": "Limite di spesa `surface=file-summary` per mese di calendario. Le rigenerazioni avviate dall'utente possono superarlo."
   },
   "appearance": {
     "followSystem": "Segui il sistema",
@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Companion mobile",
-    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, 100% sulla tua rete locale. Disattivato per impostazione predefinita. Un telefono associato può seguire le tue missioni e le tue Spec, rispondere alle domande, decidere gli emendamenti e consegnare, nei limiti dei livelli di permesso MCP; il merge, lo scarto e le impostazioni restano su questo computer.",
+    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, con una connessione diretta a questo computer. Disattivato per impostazione predefinita. Un telefono associato può seguire le tue missioni e le tue Spec, rispondere, lanciare, consegnare, unire, scartare e cambiare le impostazioni di un progetto e i limiti di spesa, per quanto lo consentono i livelli di permesso MCP. Le altre impostazioni dell'app restano su questo computer.",
     "accessOn": "Accesso mobile attivo",
     "accessOff": "Accesso mobile disattivato",
     "listeningOnPort": "In ascolto sulla porta {{port}}",
@@ -157,7 +157,7 @@
     "identityReset": "Identità mobile reimpostata",
     "enableFailed": "Impossibile abilitare l'accesso mobile",
     "disableFailed": "Impossibile disabilitare l'accesso mobile",
-    "windowsFirewall": "Alla prima attivazione Windows Firewall chiederà di consentire il server Specrails — scegli “Consenti su reti private”.",
+    "windowsFirewall": "Alla prima attivazione Windows Firewall chiederà di consentire il server Specrails — scegli «Consenti su reti private».",
     "pairedDevices": "Dispositivi associati",
     "noDevices": "Nessun dispositivo ancora associato.",
     "revokeDevice": "Revoca {{name}}",
@@ -178,7 +178,7 @@
     "title": "Associa companion web",
     "description": "Apri specrails.dev/companion-app sul telefono, poi scansiona questo codice con esso.",
     "startFailed": "Impossibile avviare l'associazione: {{error}}",
-    "showThenScan": "Dopo che il telefono ha scansionato questo, tocca “Scansiona il codice del telefono” e punta la fotocamera verso il telefono.",
+    "showThenScan": "Dopo che il telefono ha scansionato questo, tocca «Scansiona il codice del telefono» e punta la fotocamera verso il telefono.",
     "scanAnswer": "Scansiona il codice del telefono",
     "scanning": "Punta la fotocamera sul codice del telefono…",
     "cameraFailed": "Fotocamera non disponibile",
@@ -190,7 +190,7 @@
     "cancel": "Annulla"
   },
   "pairCode": {
-    "description": "Apri Companion sul telefono, scegli «Abbina con un codice» e scrivi questo codice.",
+    "description": "Apri Companion sul telefono, scegli «Associa con un codice» e scrivi questo codice.",
     "typeIt": "Scrivi questo codice in Companion",
     "codeLabel": "Codice di associazione: {{code}}",
     "expiresIn": "Valido per {{time}}",
@@ -288,20 +288,20 @@
       "audit": "Audit degli agenti",
       "terminal": "Terminale",
       "agentRuntime": "Comandi di verifica",
-      "subagents": "Sotto-agenti",
+      "subagents": "Sub-agenti",
       "rules": "Regole",
       "recentlyDeleted": "Eliminati di recente"
     },
     "navLabel": "Sezioni delle impostazioni del progetto"
   },
   "integrationBranch": {
-    "title": "Ramo di integrazione",
-    "description": "Il ramo da cui i rail paralleli si diramano e a cui puntano le loro PR in bozza. Lascia vuoto per risolvere automaticamente al ramo predefinito del repository.",
-    "placeholder": "automatico (ramo predefinito)",
+    "title": "Branch di integrazione",
+    "description": "Il branch da cui i rail paralleli si diramano e a cui puntano le loro pull request in bozza. Lascia vuoto per risolvere automaticamente al branch predefinito del repository.",
+    "placeholder": "automatico (branch predefinito)",
     "resolved": "I rail si diramano da <mono>{{branch}}</mono>",
-    "save": "Salva ramo",
-    "saved": "Ramo di integrazione salvato",
-    "saveFailed": "Impossibile salvare il ramo di integrazione"
+    "save": "Salva branch",
+    "saved": "Branch di integrazione salvato",
+    "saveFailed": "Impossibile salvare il branch di integrazione"
   },
   "worktreeEnv": {
     "title": "Ambiente dei worktree",
@@ -335,15 +335,15 @@
       "probeFailed": "Specrails non è riuscito a leggere {{shell}}. Correggi il profilo o avvia Specrails da un terminale, poi verifica di nuovo.",
       "pending": "Specrails sta leggendo la tua login shell."
     },
-    "recheck": "Verifica di nuovo",
+    "recheck": "Controlla di nuovo",
     "checking": "Verifica…",
     "lastChecked": "Ultima verifica alle {{time}}",
     "statusUnavailable": "Impossibile leggere lo stato dell'ambiente.",
     "unresolvedTitle": "Gli agenti partono senza queste variabili:"
   },
   "agentEnv": {
-    "title": "Ambiente degli agenti",
-    "description": "Scegli quali variabili d’ambiente ricevono gli agenti di questo progetto: costruzione delle Spec, missioni, chat e assistenti delle spec.",
+    "title": "Ambiente dell’agente",
+    "description": "Scegli quali variabili d’ambiente ricevono gli agenti di questo progetto: costruzione delle Spec, missioni, chat e assistenti delle Spec.",
     "modes": {
       "inherit": {
         "label": "Eredita (predefinito)",
@@ -372,49 +372,49 @@
     "heading": "Effetti",
     "description": "Tocchi visivi dell'app. Ognuno si può disattivare qui.",
     "thinkingHalo": {
-      "label": "Alone di riflessione sul composer dell'agente",
-      "description": "Mentre l’agente pensa o scrive, un anello in orbita brilla attorno al compositore: compare all’inizio di un turno e svanisce quando la risposta si conclude."
+      "label": "Alone di riflessione attorno alla casella del messaggio",
+      "description": "Mentre l’agente pensa o scrive, un anello di luce gira attorno alla casella del messaggio. Compare all’inizio di un turno e svanisce quando la risposta è finita."
     },
     "reducedMotion": "Rispetta l'impostazione di sistema per la riduzione del movimento: l'anello resta un bagliore statico.",
     "preview": "Anteprima",
     "previewThinking": "Sto pensando…"
   },
   "subagents": {
-    "title": "Sotto-agenti",
-    "stateOn": "Gli agenti possono avviare sotto-agenti.",
-    "stateOff": "Gli agenti lavorano da soli, senza sotto-agenti.",
-    "explainParallel": "I sotto-agenti permettono a un agente di affidare lavoro ad aiutanti che girano in parallelo, proseguono dopo la sua risposta e riferiscono quando finiscono.",
-    "explainCost": "Ogni sotto-agente consuma i propri token: una singola richiesta può costare molto di più.",
-    "enabled": "Sotto-agenti consentiti",
-    "disabled": "Sotto-agenti disattivati",
-    "saveFailed": "Impossibile salvare l'impostazione dei sotto-agenti",
+    "title": "Sub-agenti",
+    "stateOn": "Gli agenti possono avviare sub-agenti.",
+    "stateOff": "Gli agenti lavorano da soli, senza sub-agenti.",
+    "explainParallel": "I sub-agenti permettono a un agente di affidare lavoro ad aiutanti che girano in parallelo, proseguono dopo la sua risposta e riferiscono quando finiscono.",
+    "explainCost": "Ogni sub-agente consuma i propri token: una singola richiesta può costare molto di più.",
+    "enabled": "Sub-agenti consentiti",
+    "disabled": "Sub-agenti disattivati",
+    "saveFailed": "Impossibile salvare l'impostazione dei sub-agenti",
     "project": {
-      "description": "Consente agli agenti di questo progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
-      "toggleLabel": "Consenti sotto-agenti in questo progetto",
-      "explainScope": "Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
+      "description": "Consente agli agenti di questo progetto di usare sub-agenti. Attivato per impostazione predefinita.",
+      "toggleLabel": "Consenti sub-agenti in questo progetto",
+      "explainScope": "Le missioni con sub-agenti attivi applicano la modifica quando questi finiscono."
     },
     "global": {
-      "description": "Consente alle missioni senza progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
-      "toggleLabel": "Consenti sotto-agenti nelle missioni senza progetto",
-      "explainScope": "Ogni progetto ha la propria impostazione nelle impostazioni del progetto. Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
+      "description": "Consente alle missioni senza progetto di usare sub-agenti. Attivato per impostazione predefinita.",
+      "toggleLabel": "Consenti sub-agenti nelle missioni senza progetto",
+      "explainScope": "Ogni progetto ha la propria impostazione nelle impostazioni del progetto. Le missioni con sub-agenti attivi applicano la modifica quando questi finiscono."
     },
     "runtime": {
       "label": "Esegui i sub-agenti con",
       "same": "Come l'agente della missione",
-      "sameHint": "I sub-agenti usano provider, modello ed effort dell'agente della missione, avviati nativamente dal suo CLI.",
+      "sameHint": "I sub-agenti usano provider, modello e sforzo dell'agente della missione, avviati nativamente dal suo CLI.",
       "chosenHint": "Le missioni su {{provider}} avviano i propri sub-agenti con questo modello. Con qualsiasi altro provider, Specrails li avvia su {{provider}}.",
       "providerLabel": "Provider dei sub-agenti",
       "modelLabel": "Modello dei sub-agenti",
-      "effortLabel": "Effort dei sub-agenti",
-      "claudeEffortHint": "I sub-agenti nativi di Claude ignorano l'effort; si applica quando li avvia Specrails.",
+      "effortLabel": "Sforzo dei sub-agenti",
+      "claudeEffortHint": "I sub-agenti nativi di Claude ignorano lo sforzo; si applica quando li avvia Specrails.",
       "saved": "I sub-agenti ora vengono eseguiti con {{provider}}",
       "reset": "I sub-agenti seguono di nuovo l'agente della missione",
       "confirm": {
         "title": "Eseguire i sub-agenti con {{provider}}?",
         "body": "Nelle missioni con un altro provider, i sub-agenti non sono più nativi: Specrails avvia ciascuno come sessione {{provider}} propria invece del CLI della missione.",
         "cost": "Più lento e forse più costoso: ogni sub-agente parte a freddo, senza la cache del prompt che condividerebbe con l'agente della missione.",
-        "control": "Più controllo e flessibilità: combina provider, scegli modello ed effort, vedi il costo reale di ogni sub-agente e lasciali lavorare dopo la risposta della missione.",
-        "native": "Le missioni che usano già {{provider}} mantengono sub-agenti nativi, ora con questo modello ed effort.",
+        "control": "Più controllo e flessibilità: combina provider, scegli modello e sforzo, vedi il costo reale di ogni sub-agente e lasciali lavorare dopo la risposta della missione.",
+        "native": "Le missioni che usano già {{provider}} mantengono sub-agenti nativi, ora con questo modello e questo sforzo.",
         "cancel": "Lascia come la missione",
         "accept": "Usa {{provider}}"
       }
@@ -443,7 +443,7 @@
     "inventoryDone": "Inventario delle regole aggiornato",
     "inventoryFailed": "L'inventario delle regole non è riuscito",
     "specCreated": "Spec #{{id}} creata",
-    "specFailed": "Impossibile creare la spec",
+    "specFailed": "Impossibile creare la Spec",
     "status": {
       "automatable": "Automatizzabile",
       "humanOnly": "Solo umana",
@@ -453,10 +453,10 @@
     "generatedAt": "Generato {{date}}",
     "gates_one": "{{count}} gate",
     "gates_other": "{{count}} gate",
-    "gatesHint": "I comandi gate semplici vengono proposti per primi come controlli di verifica nelle impostazioni dell'agent runtime quando non ne è configurato nessuno.",
+    "gatesHint": "I comandi gate semplici vengono proposti per primi in Comandi di verifica quando non ne è configurato nessuno.",
     "enforcedBy": "Applicata da {{check}}",
     "proposedCheck": "Controllo proposto: {{check}}",
-    "createSpec": "Crea spec",
+    "createSpec": "Crea Spec",
     "dropped_one": "{{count}} voce non rispettava il formato ed è stata saltata",
     "dropped_other": "{{count}} voci non rispettavano il formato e sono state saltate",
     "classification": {
@@ -474,7 +474,7 @@
       "setupDone": "Inventariato automaticamente dopo la configurazione."
     }
   },
-  "budgetMoved": "I limiti si modificano in Analytics ▸ Limiti di spesa.",
+  "budgetMoved": "I limiti si modificano in Statistiche ▸ Limiti di spesa.",
   "openBudget": "Apri Limiti di spesa",
   "accessibility": {
     "density": {
@@ -483,9 +483,9 @@
       "comfortable": "Comoda",
       "comfortableHint": "Schede e righe ariose",
       "compact": "Compatta",
-      "compactHint": "Più spec e righe sullo schermo",
-      "resetBoard": "Usala anche per la bacheca",
-      "resetBoardDone": "La bacheca di questo progetto ora la segue."
+      "compactHint": "Più Spec e righe sullo schermo",
+      "resetBoard": "Usala anche per il Board",
+      "resetBoardDone": "Il Board di questo progetto ora la segue."
     },
     "motion": {
       "title": "Riduci movimento",
@@ -568,10 +568,10 @@
     "sound": "Riproduci un suono",
     "soundHint": "Il suono di notifica del sistema",
     "dockBadge": "Badge del Dock",
-    "dockBadgeHint": "L'icona dell'app mostra quanti elementi della posta in arrivo non hai visto",
-    "dockBadgeDesktopOnly": "Nell'app desktop, l'icona dell'app mostra quanti elementi della posta in arrivo non hai visto",
+    "dockBadgeHint": "L'icona dell'app mostra quanti elementi di «Da gestire» non hai visto",
+    "dockBadgeDesktopOnly": "Nell'app desktop, l'icona dell'app mostra quanti elementi di «Da gestire» non hai visto",
     "projectsHeading": "Progetti",
-    "projectsDescription": "Disattiva un progetto per silenziarne le notifiche. I suoi elementi restano nella posta in arrivo.",
+    "projectsDescription": "Disattiva un progetto per silenziarne le notifiche. I suoi elementi restano in «Da gestire».",
     "saveFailed": "Impossibile salvare le impostazioni delle notifiche"
   },
   "envFiles": {
@@ -639,49 +639,49 @@
     "effective": {
       "label": "L'agente segue",
       "project": "Quelle di questo progetto",
-      "app": "Le istruzioni globali",
+      "app": "Le istruzioni generali dell’app",
       "none": "Nessuna istruzione"
     },
     "mode": {
       "label": "Origine delle istruzioni",
-      "inherit": "Usa le globali",
+      "inherit": "Usa quelle generali",
       "own": "Proprie del progetto"
     },
     "inherit": {
       "hint": "Questo progetto usa le istruzioni di Impostazioni ▸ {{section}} ▸ {{card}}:",
-      "none": "Non ci sono istruzioni globali: l'agente usa solo il suo comportamento di base.",
-      "editGlobal": "Modifica le globali",
-      "writeGlobal": "Scrivi le globali"
+      "none": "Non ci sono istruzioni generali: l'agente usa solo il suo comportamento di base.",
+      "editGlobal": "Modifica quelle generali",
+      "writeGlobal": "Scrivi quelle generali"
     },
     "own": {
       "label": "Istruzioni di questo progetto",
-      "hint": "Sostituiscono le istruzioni globali in questo progetto e si aggiungono alle regole di base di Specrails.",
+      "hint": "Sostituiscono le istruzioni generali dell’app in questo progetto e si aggiungono alle regole di base di Specrails.",
       "placeholder": "Per esempio: ragiona prima dal dominio, proponi la modifica più piccola e scrivi i test prima del codice.",
-      "startFromGlobal": "Parti dalle globali",
-      "empty": "Scrivi le istruzioni o scegli Usa le globali.",
+      "startFromGlobal": "Parti da quelle generali",
+      "empty": "Scrivi le istruzioni o scegli «Usa quelle generali».",
       "count": "{{count}} / {{max}} caratteri"
     },
-    "scope": "Valgono dal prossimo turno di missione o di Intent. Non allentano mai permessi, conferme o il passaggio della spec.",
+    "scope": "Valgono dal prossimo turno di missione o di Intent. Non allentano mai permessi, conferme o il passaggio della Spec.",
     "storage": "Salvate fuori dai repository, in",
     "updated": "aggiornate {{when}}",
     "save": "Salva",
     "saving": "Salvataggio…",
     "discard": "Annulla",
     "savedOwn": "Questo progetto ora usa le sue istruzioni",
-    "savedInherit": "Questo progetto ora usa le istruzioni globali",
+    "savedInherit": "Questo progetto ora usa le istruzioni generali dell’app",
     "saveFailed": "Impossibile salvare le istruzioni dell'agente",
     "confirmInherit": {
       "title": "Smettere di usare le istruzioni di questo progetto?",
-      "descriptionGlobal": "Le sue istruzioni vengono eliminate e l'agente torna a usare quelle globali in questo progetto.",
-      "descriptionNone": "Le sue istruzioni vengono eliminate. Senza istruzioni globali, l'agente usa solo il suo comportamento di base.",
-      "confirm": "Elimina e usa le globali"
+      "descriptionGlobal": "Le sue istruzioni vengono eliminate e l'agente torna a usare quelle generali in questo progetto.",
+      "descriptionNone": "Le sue istruzioni vengono eliminate. Senza istruzioni generali, l'agente usa solo il suo comportamento di base.",
+      "confirm": "Elimina e usa quelle generali"
     }
   },
   "sessionRenewal": {
     "title": "Nuove sessioni ai passi del piano",
-    "label": "Prosegui la costruzione di una spec in una nuova sessione",
-    "hint": "Le costruzioni lunghe di una spec rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
-    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le costruzioni di spec di questo progetto.",
+    "label": "Prosegui la costruzione di una Spec in una nuova sessione",
+    "hint": "Le costruzioni lunghe di una Spec rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
+    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le costruzioni di Spec di questo progetto.",
     "modeLabel": "Quando proseguire in una nuova sessione",
     "mode": {
       "inherit": "Come l’app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interfaccia",
-    "description": "Una nuova installazione parte come una chat, come in Claude Code o Codex. Board, spec e rail compaiono quando diventano utili e non si nascondono più una volta usati.",
+    "description": "Una nuova installazione parte come una chat, come in Claude Code o Codex. Board, Spec e rail compaiono quando diventano utili e non si nascondono più una volta usati.",
     "auto": "Adatta a ciò che uso",
     "autoHint": "I concetti compaiono quando servono",
     "full": "Mostra tutto",
@@ -718,7 +718,7 @@
     "project": "Proprio di questo progetto: {{items}}",
     "conflictsTitle": "Specrails imposta di proposito",
     "carryLabel": "Porta la mia configurazione di Claude Code nelle sessioni di Specrails",
-    "carryHint": "Le missioni (e le Spec che costruiscono dal vivo) ricevono i tuoi hook (accanto all’hook di sicurezza di Specrails), plugin, skill, sotto-agenti, comandi e CLAUDE.md. Le Spec costruite da sole mantengono la configurazione propria di Specrails.",
+    "carryHint": "Le missioni (e le Spec che costruiscono dal vivo) ricevono i tuoi hook (accanto all’hook di sicurezza di Specrails), plugin, skill, sub-agenti, comandi e CLAUDE.md. Le Spec costruite da sole mantengono la configurazione propria di Specrails.",
     "saveFailed": "Impossibile salvare l'impostazione",
     "count": {
       "mcpServers_one": "{{count}} server MCP",
@@ -727,8 +727,8 @@
       "skills_other": "{{count}} skill",
       "commands_one": "{{count}} comando",
       "commands_other": "{{count}} comandi",
-      "agents_one": "{{count}} sotto-agente",
-      "agents_other": "{{count}} sotto-agenti",
+      "agents_one": "{{count}} sub-agente",
+      "agents_other": "{{count}} sub-agenti",
       "plugins_one": "{{count}} plugin",
       "plugins_other": "{{count}} plugin",
       "hooks_one": "{{count}} hook",
@@ -739,7 +739,7 @@
       "mcpServers": "Server MCP",
       "skills": "Skill",
       "commands": "Comandi",
-      "agents": "Sotto-agenti",
+      "agents": "Sub-agenti",
       "plugins": "Plugin",
       "hooks": "Hook"
     },

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1748 source/build files. Nearby tests are linked where names
+Includes 1749 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1166,6 +1166,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [tauri-drag-drop.ts](../../client/src/lib/tauri-drag-drop.ts) · [test](../../client/src/lib/__tests__/tauri-drag-drop.test.ts)
 - [tauri-shell.ts](../../client/src/lib/tauri-shell.ts)
 - [terminal-placement.ts](../../client/src/lib/terminal-placement.ts) · [test](../../client/src/lib/__tests__/terminal-placement.test.ts)
+- [ticket-status-labels.ts](../../client/src/lib/ticket-status-labels.ts)
 - [titlebar-tools-inset.ts](../../client/src/lib/titlebar-tools-inset.ts)
 - [toast-class-names.ts](../../client/src/lib/toast-class-names.ts)
 - [toasts-over-modals.ts](../../client/src/lib/toasts-over-modals.ts)

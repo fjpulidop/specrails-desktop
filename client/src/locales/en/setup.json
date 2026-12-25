@@ -12,7 +12,7 @@
     "optional": "(optional)",
     "namePlaceholder": "My project",
     "nameHint": "Defaults to the directory name",
-    "adding": "Adding...",
+    "adding": "Adding…",
     "submit": "Add project",
     "toolsRequired_one": "{{tools}} is required to add a project",
     "toolsRequired_other": "{{tools}} are required to add a project",
@@ -75,7 +75,7 @@
   },
   "instructions": {
     "title": "Install developer tools",
-    "description": "Specrails needs Node.js, npm, npx, and Git on PATH. Pick the snippet for your OS, run it, then click \"I installed it, recheck\".",
+    "description": "Specrails needs Node.js, npm, npx, and Git on PATH. Pick the snippet for your OS, run it, then click “I installed it, recheck”.",
     "darwin": {
       "intro": "Homebrew gets you both tools in one line. If you do not have brew, use the official downloads.",
       "installNodeGit": "Install Node.js and Git via Homebrew"
@@ -116,9 +116,9 @@
     "tagline": "Specs in, reviewed pull requests out.",
     "description": "Specrails manages multiple projects from a single interface. Add your first project to get started.",
     "addFirstProject": "Add your first project",
-    "jiraHint": "Connect each project to its own Jira board — specs stay in sync, both ways.",
+    "jiraHint": "Connect each project to its own Jira board — Specs stay in sync, both ways.",
     "mcpHint": "Connect external AI tools to Specrails over a secure local MCP server — on by default, manage it in Settings → MCP.",
-    "agentChatHint": "Operate Specrails by chatting — a built-in agent drives specs, rails and analytics for you through the local MCP. Open it from the bubble or ⌘⇧A.",
+    "agentChatHint": "Operate Specrails by chatting — a built-in agent drives Specs, rails and analytics for you through the local MCP. Open it from the bubble or ⌘⇧A.",
     "localEnginesHint": "Only a local model? Add an OpenAI-compatible endpoint in Settings → AI providers and every surface — rails, chat, missions — runs on it by default."
   }
 }

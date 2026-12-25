@@ -48,7 +48,7 @@ describe('TopTicketsCrossSurface', () => {
       },
     ]
     render(<TopTicketsCrossSurface data={data} loading={false} onSelectTicket={onSelect} />)
-    expect(screen.getByText(/deleted spec #99/)).toBeInTheDocument()
+    expect(screen.getByText(/deleted Spec #99/)).toBeInTheDocument()
   })
 
   it('renders unavailable rather than $0.00 for an all-Kimi ticket', () => {

@@ -109,7 +109,7 @@ describe('CommandPalette — scoped search', () => {
     const chip = screen.getByTestId('palette-scope-chip')
     expect(chip).toHaveTextContent('Specs')
     expect(input).toHaveValue('')
-    expect(screen.getByTestId('palette-scope-prompt')).toHaveTextContent('Type to search specs.')
+    expect(screen.getByTestId('palette-scope-prompt')).toHaveTextContent('Type to search Specs.')
     expect(screen.getByTestId('palette-footer-remove-scope')).toBeInTheDocument()
 
     await user.type(input, 'ab')

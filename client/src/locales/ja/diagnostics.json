@@ -4,7 +4,7 @@
     "title": "問題を報告",
     "description": "最近のログと設定をまとめた ZIP をこのコンピューターに保存します。アップロードは行われず、共有するかどうかはあなたが決めます。",
     "building": "ログを収集しています…",
-    "buildFailed": "レポートを作成できませんでした: {{error}}",
+    "buildFailed": "レポートを作成できませんでした：{{error}}",
     "retry": "再試行",
     "fileListLabel": "レポートのファイル",
     "redactionNote": "トークン、キー、パスワード、認証情報は *** または [REDACTED] に置き換えられ、ホームフォルダーは ~ と表示されます。共有する前にファイルを確認してください。",
@@ -35,7 +35,7 @@
     "none": "{{time}} 以降、遅延なし",
     "summary_one": "遅延 {{count}} 回 · 最長 {{duration}}",
     "summary_other": "遅延 {{count}} 回 · 最長 {{duration}}",
-    "last": "最後は {{time}}: アプリの応答に {{duration}} かかりました",
+    "last": "最後は {{time}}：アプリの応答に {{duration}} かかりました",
     "hint": "遅延とは、アプリが {{threshold}} 以上応答できなかった時間のことです。"
   }
 }

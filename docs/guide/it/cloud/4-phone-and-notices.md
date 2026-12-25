@@ -5,21 +5,21 @@ Con i tuoi progetti in un [profilo nel cloud](1-profiles.md), Specrails Companio
 ## Accedere {#sign-in}
 
 1. Sul telefono, apri [companion.specrails.dev](https://companion.specrails.dev).
-2. **Su iPhone o iPad, aggiungila prima alla schermata Home**: tocca Condividi, scegli **Aggiungi alla schermata Home** e continua dalla nuova icona. Una scheda del browser dimentica ciò che conserva dopo una settimana senza visite, e non riceve notifiche.
+2. **Su iPhone o iPad, aggiungi prima l’app alla schermata Home**: tocca Condividi, scegli **Aggiungi alla schermata Home** e continua dalla nuova icona. Una scheda del browser dimentica ciò che conserva dopo una settimana senza visite, e non riceve notifiche.
 3. Scegli **Accedi con GitHub**, con l’account che usano i tuoi computer. Il telefono mostra delle lettere per ciascuno dei tuoi computer.
 4. Su un computer, apri **Impostazioni ▸ Profili**. Sotto **Un telefono vuole entrare**, scegli **Fallo entrare…**. Anche lì ci sono delle lettere.
-5. Se sono uguali, scegli **Sono le stesse** sul telefono e poi **Sono uguali: fallo entrare** sul computer. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
+5. Se sono uguali, scegli **Sono le stesse** sul telefono e poi **Sono le stesse: fallo entrare** sul computer. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
 6. Lascia Specrails aperto su quel computer finché i tuoi progetti non compaiono sul telefono.
 
 Da quel momento il telefono può leggere tutti i progetti e tutte le missioni di tutti i tuoi profili.
 
 ## Cosa puoi fare dal telefono
 
-Leggi i tuoi progetti con le loro Spec, catene e missioni, e vedi che cosa ti aspetta in ognuno e quanto è stato speso, così come li hanno lasciati i tuoi computer l’ultima volta. Senza connessione vedi l’ultima copia, e di quando è.
+Leggi i tuoi progetti con le loro Spec, catene e missioni, e vedi che cosa ti aspetta in ognuno e quanto è stato speso, così come li hanno lasciati i tuoi computer l’ultima volta. Se la connessione cade mentre l’app è aperta, continui a vedere l’ultima copia, e di quando è. Se la apri senza connessione, non mostra nulla finché non ce n’è una.
 
-Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel computer. Attiva **Lascia che chieda cose a questo computer** quando fai entrare il telefono oppure, più avanti, attiva il telefono sotto **Richieste dai tuoi computer e telefoni**. Può chiedere [le stesse cose di un altro computer](3-ask-another-computer.md#what-you-can-ask), e se quel computer è spento, ciò che chiedi lo aspetta fino a un’ora. **Cosa hai chiesto**, nelle impostazioni dell’app, dice com’è andata ogni richiesta.
+Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel computer. Attiva **Lascia che chieda cose a questo computer** quando fai entrare il telefono oppure, più avanti, attiva il suo interruttore sotto **Richieste dai tuoi computer e telefoni**. Può chiedere [le stesse cose di un altro computer](3-ask-another-computer.md#what-you-can-ask), e se quel computer è spento, ciò che chiedi lo aspetta fino a un’ora. Un lancio si interrompe se quel computer non ha ancora accettato i comandi del progetto: accettali lì. **Cosa hai chiesto**, nelle impostazioni dell’app, dice com’è andata ogni richiesta.
 
-Per il resto, come scrivere o modificare una Spec, iniziare una missione, unire o guardare il codice, usa il computer oppure [associagli il telefono](../integrations/4-mobile-companion.md).
+Per il resto, come scrivere o modificare una Spec, iniziare una missione, unire, guardare il codice, far entrare o rimuovere un computer o eliminare l’account, usa il computer oppure [associagli il telefono](../integrations/4-mobile-companion.md).
 
 ## Attivare le notifiche {#notices}
 
@@ -35,16 +35,16 @@ Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le
 | **Una Spec ha esaurito il suo limite dopo la consegna** | È consegnata, ma il suo limite si è esaurito, o Specrails ha fallito più volte di seguito, prima che si sapesse se i suoi controlli passano. Se erano ancora in corso, un’altra notifica ti dice come finiscono |
 | **Un computer è stato rimosso** | Hai rimosso uno dei tuoi computer. Apri l’app: fino ad allora, quel computer potrebbe ancora inviare notifiche a questo telefono |
 
-Tocca una notifica per andare alla sua missione, alla sua Spec o alla sua catena, e decidi lì. Se sono più di tre insieme, arrivano come una sola, che apre **Serve la tua decisione**.
+Tocca una notifica per andare alla sua missione, alla sua Spec o alla sua catena. Se il computer che ce l’ha accetta richieste da questo telefono, puoi decidere lì; altrimenti puoi solo leggerla. Se sono più di tre insieme, arrivano come una sola, che apre **Serve la tua decisione**.
 
-C’è anche ciò che non ti chiede nulla. Sotto **Novità**, quella schermata conserva per un giorno le Spec e le catene che i tuoi agenti hanno finito da soli, e le loro risposte a ciò che hai scritto da questo telefono, anche con le notifiche disattivate. Quando nulla ti aspetta, il menu la chiama **Posta in arrivo**.
+Lì c’è anche ciò che non ti chiede nulla. Sotto **Novità**, quella schermata conserva per un giorno le Spec e le catene che i tuoi agenti hanno finito da soli, e le loro risposte a ciò che hai scritto da questo telefono, anche con le notifiche disattivate. Quando nulla ti aspetta, il menu la chiama **Posta in arrivo**.
 
 Se l’app era aperta in secondo piano, può darsi che un iPhone la riporti solo in primo piano, così come l’avevi lasciata. In quel caso è l’app stessa a dirti ciò che non hai ancora visto. Appena l’ha fatto, le notifiche spariscono dallo schermo del telefono.
 
 Nella schermata in cui le attivi:
 
 - **Che cosa dicono.** All’inizio arrivano **Senza nomi**: non dicono di quale progetto o Spec si tratta, perché il telefono le mostra anche con lo schermo bloccato. **Con i nomi**, lo dicono.
-- **Chi le invia.** Disattiva i computer da cui non vuoi riceverne.
+- **Chi le invia.** Disattiva l’interruttore dei computer da cui non vuoi riceverne.
 - **Inviami una prova** controlla che arrivino.
 
 ## Quando non arriva nessuna notifica {#no-notices}
@@ -53,6 +53,7 @@ Nella schermata in cui le attivi:
 - **Non hai confrontato le lettere con quel computer.** Quando fai entrare il telefono, le confronti con uno solo. Perché un altro invii notifiche, o accetti richieste, scegli **Confronta le lettere…** in **Impostazioni ▸ Profili** di quell’altro.
 - **Sono disattivate lì.** Su quel computer, **Invia notifiche a questo telefono** deve essere attivo, in **Impostazioni ▸ Profili**.
 - **Alcuni progetti non ne inviano**: quelli in **Locale**, e quelli che hai disattivato in **Impostazioni ▸ Notifiche** su quel computer.
+- **È di prima.** Non avvisano di ciò che ti aspettava già quando le hai attivate, di ciò che è successo più di sei ore fa, né di ciò che aspetta da più di un giorno.
 - **Hai già risposto.** Ciò a cui si può rispondere dal computer aspetta un minuto prima di arrivare al telefono.
 - **Una domanda che l’agente fa con parole sue**, senza opzioni tra cui scegliere, avvisa solo se gli avevi scritto da questo telefono.
 - **Non apri l’app da un po’.** Dopo circa sei settimane smettono di arrivare. La schermata dice fino a che giorno arrivano.
@@ -61,6 +62,7 @@ Nella schermata in cui le attivi:
 ## Da sapere
 
 - **Per accedere c’è un solo indirizzo**, companion.specrails.dev. L’app su specrails.dev/companion-app serve per associare.
-- **I due modi funzionano insieme.** Puoi anche associare questo telefono a un computer. Un progetto che raggiunge in entrambi i modi compare due volte, prima con la connessione diretta.
+- **I due modi funzionano insieme.** Puoi anche associare questo telefono a un computer. L’app ne mostra uno alla volta, prima la connessione diretta. Per vedere la copia del cloud, scegli **Leggi dal cloud** in **Impostazioni ▸ Cloud**.
+- **Quando cambiano le chiavi di un profilo**, l’app non ne mostra nulla finché uno dei tuoi computer, con Specrails aperto, non l’ha preparato di nuovo.
 - **Esci**, nelle impostazioni dell’app, cancella dal telefono tutto ciò che viene dal cloud. I tuoi progetti restano dov’erano.
 - **Se perdi il telefono, [rimuovilo](5-keys-and-account.md#remove).** Chi lo ha in mano sbloccato può leggere i tuoi progetti, e chiedere cose ai computer che accettano le sue richieste.

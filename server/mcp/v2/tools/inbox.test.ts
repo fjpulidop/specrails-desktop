@@ -345,7 +345,7 @@ describe('inbox projection against the domain', () => {
     expect(state(3).offers.map((offer) => offer.id)).toEqual(['deliver.with_findings', 'open'])
     expect(state(6).hold?.reason).toBe('The app-wide daily spend limit is reached: 5.50 of 5.00 USD; it resets 2026-11-22T00:00:00.000Z.')
     // Scope and period words come translated, never as raw English inside another language.
-    expect(state(6, 'es').hold?.reason).toBe('Se alcanzó el límite de gasto (de toda la app, diario): 5.50 de 5.00 USD; se reinicia 2026-11-22T00:00:00.000Z.')
+    expect(state(6, 'es').hold?.reason).toBe('Se alcanzó el límite de gasto diario de toda la app: 5.50 de 5.00 USD; se reinicia 2026-11-22T00:00:00.000Z.')
     expect(state(6).offers.map((offer) => [offer.id, offer.call.args.scope, offer.needs])).toEqual([['limit.view', 'app', undefined], ['limit.raise', 'app', ['options.limits']]])
     expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.

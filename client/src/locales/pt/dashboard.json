@@ -4,7 +4,7 @@
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "Não foi possível eliminar a spec"
+    "deleteFailed": "Não foi possível eliminar a Spec"
   },
   "board": {
     "pageTitle": "{{project}}: quadro",

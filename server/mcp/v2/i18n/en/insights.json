@@ -14,7 +14,7 @@
   "cap.month": "monthly",
   "category.implementation": "implementation",
   "category.missions": "missions",
-  "category.specs": "specs",
+  "category.specs": "Specs",
   "category.code": "code",
   "category.support": "support",
   "where.project": " in {{name}}",
@@ -82,7 +82,7 @@
   "offer.raise_cap": "Raise or clear the limit",
   "error.period": "since must be today, week, month, 7d, 30d, 90d, all or an ISO date.",
   "error.limits": "options.limits takes day, week and month: a number above 0 sets it, null clears it.",
-  "error.spec": "ticket_summary needs options.spec: a spec ref or number.",
+  "error.spec": "ticket_summary needs options.spec: a Spec ref or number.",
   "error.scenario": "options.scenario is {from, to, days?} with provider:model refs (claude:opus), or \"list\".",
   "error.mission_project": "This mission is not pinned to a project; pass project.",
   "choice.raise_cap": "Changes the spend limit; you choose the amount."

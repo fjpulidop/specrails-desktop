@@ -113,7 +113,7 @@ describe('ConceptHint (coming from Claude Code / Codex)', () => {
     const { unmount } = render(<InterfaceLevelProvider><ConceptHint id="spec" /><ConceptHint id="spec" /></InterfaceLevelProvider>)
     const hint = await screen.findByTestId('concept-hint-spec')
     expect(hint).toHaveTextContent('Coming from Claude Code or Codex?')
-    expect(hint).toHaveTextContent('A spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.')
+    expect(hint).toHaveTextContent('A Spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.')
     // Two places met specs at once: one note, one record.
     expect(screen.getAllByTestId('concept-hint-spec')).toHaveLength(1)
     await waitFor(() => expect(server.patches).toEqual([{ seeHints: ['spec'] }]))

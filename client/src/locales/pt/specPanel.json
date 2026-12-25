@@ -16,7 +16,7 @@
     "delivering": "A entregar",
     "paused-quota": "Em pausa: limite de utilização",
     "paused-network": "Em pausa: sem ligação",
-    "paused-limit": "Em pausa: limite de gastos",
+    "paused-limit": "Em pausa: limite de gasto",
     "watching-ci": "A vigiar os checks",
     "delivered": "Entregue",
     "stopped": "Parada"
@@ -181,7 +181,7 @@
     },
     "agree": {
       "live": "Construir agora",
-      "alone": "Deixá-lo construir sozinho",
+      "alone": "Que se construa sozinho",
       "save": "Só guardar",
       "plan": "Construir o plano",
       "whenRead": "Assim que for lido",
@@ -367,7 +367,7 @@
       "noProgress": "Sem progresso",
       "specrailsFailure": "Falha do Specrails",
       "person": "a sua própria decisão",
-      "prClosed": "Pull request fechada",
+      "prClosed": "Pull request fechado",
       "missionElsewhere": "A sua missão está noutro computador",
       "missionArchived": "A sua missão está arquivada"
     },
@@ -433,9 +433,9 @@
       "budget": "Esgotou-se o tempo ou o gasto definido para esta Spec. O trabalho ficou onde estava.",
       "noProgress": "A mesma falha voltava uma e outra vez e nada avançava.",
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
-      "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
-      "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
-      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
+      "prClosed": "O seu pull request foi fechado sem ser integrado, por isso o trabalho não entrou. Lance-a de novo para abrir outro, ou descarte-a.",
+      "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance a Spec de novo e uma nova missão constrói-a.",
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a."
     }
   },
   "stopBuild": {
@@ -443,7 +443,7 @@
     "title": "Deixar de a construir?",
     "body": "O agente é interrompido. O que fez fica, e pode continuar daí mais tarde.",
     "confirm": "Parar",
-    "reason": "Foi parada por si."
+    "reason": "Foi você que a parou."
   },
   "log": {
     "heading": "O que o supervisor fez",
@@ -463,7 +463,7 @@
     "ended-mission": "Os checks do pull request falham, e a sua missão não está aqui ou está arquivada, por isso ninguém os pode corrigir: o rail terminou e a entrega mantém-se.",
     "waiting-quota": "A aguardar que o limite de utilização do fornecedor seja reposto.",
     "waiting-network": "A aguardar que a ligação volte.",
-    "waiting-limit": "A aguardar que um limite de gastos seja reposto ou aumentado.",
+    "waiting-limit": "A aguardar que um limite de gasto seja reposto ou aumentado.",
     "waiting-ci": "A aguardar os checks do pull request.",
     "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar."
   },
@@ -527,13 +527,13 @@
   "build": {
     "prompt": "Guardada. Construa-a com o agente, ou deixe o agente construí-la sozinho.",
     "live": "Construir agora",
-    "alone": "Deixá-lo construir sozinho…"
+    "alone": "Que se construa sozinha…"
   },
   "launch": {
     "moreRules": "Mais regras",
     "forProject": "Usar também estas regras nas próximas Specs deste projeto",
     "title": {
-      "launch": "Deixá-lo construir sozinho, num rail",
+      "launch": "Que se construa sozinha, num rail",
       "relaunch": "Relançar com mais margem",
       "rules": "As regras desta Spec"
     },
@@ -551,7 +551,7 @@
   "commands": {
     "heading": "Comandos escritos noutro lugar",
     "launchAccepts": "Construí-la aqui executa estes neste computador. Ao lançar, aceita-os.",
-    "ask": "Construí-la aqui executaria estes neste computador. Leia-os antes de os aceitar. Sem eles, são executadas as últimas verificações aceites, e o que eles provam fica por provar.",
+    "ask": "Construí-la aqui executaria estes neste computador. Leia-os antes de os aceitar. Sem eles, são executadas as últimas verificações aceites, e o que estes provariam fica por provar.",
     "review": "Vieram de outro dos seus computadores ou de um telemóvel, e não são executados aqui até os aceitar.",
     "accept": "Aceitá-los",
     "acceptAndBuild": "Aceitar e construir",
@@ -610,7 +610,7 @@
   "errors": {
     "refused": "Não foi possível fazer isso",
     "tooLong": "É demasiado longo: {{most}} caracteres no máximo",
-    "limitSpent": "Um limite de gastos foi esgotado",
+    "limitSpent": "Um limite de gasto foi esgotado",
     "specrailsFailed": "Foi o próprio Specrails que falhou. Não foi por nada que tenha feito.",
     "unreachable": "Não foi possível ler a Spec",
     "openLimit": "Alterar o limite",
@@ -620,9 +620,9 @@
       "project_day": "Limite diário do projeto ({{amount}})",
       "project_week": "Limite semanal do projeto ({{amount}})",
       "project_month": "Limite mensal do projeto ({{amount}})",
-      "app_day": "Limite diário da app ({{amount}})",
-      "app_week": "Limite semanal da app ({{amount}})",
-      "app_month": "Limite mensal da app ({{amount}})"
+      "app_day": "Limite diário de toda a app ({{amount}})",
+      "app_week": "Limite semanal de toda a app ({{amount}})",
+      "app_month": "Limite mensal de toda a app ({{amount}})"
     },
     "noRepository_one": "{{specs}} não diz em que repositórios é construída. Escolha-os na Spec.",
     "noRepository_other": "{{specs}} não dizem em que repositórios são construídas. Escolha-os em cada Spec.",
@@ -635,7 +635,7 @@
     "builtElsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
     "renumbered": "É agora a Spec #{{number}}: outro computador já tinha usado esse número.",
     "earlierWorkElsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
-    "foreignPullRequest": "A sua pull request não é de nenhum repositório deste projeto, por isso não foi tocada.",
+    "foreignPullRequest": "O seu pull request não é de nenhum repositório deste projeto, por isso não foi tocado.",
     "notMergeable": "Tal como está agora não pode ser integrado. A Spec diz porquê.",
     "openPullRequest": "Abrir o pull request",
     "missionElsewhere": "A missão está agora em {{computer}}. Abra-a para continuar aqui."
@@ -681,10 +681,10 @@
     "launchAgain": "Lançar de novo",
     "hold": "Pausar",
     "more": "Mais ações desta cadeia",
-    "rename": "Mudar o nome",
+    "rename": "Renomear",
     "dissolve": "Desfazer",
     "dissolveHint": "As Specs ficam como estão",
-    "dissolveRunningHint": "Pausa-a primeiro",
+    "dissolveRunningHint": "Pause-a primeiro",
     "memberActions": "Ações de #{{id}}",
     "moveUp": "Subir",
     "moveDown": "Descer",
@@ -693,15 +693,15 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Construir o plano",
-      "description": "O agente constrói cada Spec sozinho, uma após a outra: a seguinte arranca quando a anterior está entregue e as suas verificações passam. Partilham um ramo e, se o repositório tiver remoto, acabam numa só pull request. Estas regras valem para todas as Specs.",
+      "description": "O agente constrói cada Spec sozinho, uma após a outra: a seguinte arranca quando a anterior está entregue e as suas verificações passam. Partilham um branch e, se o repositório tiver remoto, acabam num só pull request. Estas regras valem para todas as Specs.",
       "confirm": "Construir o plano",
       "engine": "Quem constrói as suas Specs",
       "engineHint": "De início, o agente da missão que a planeou. Vale para cada Spec que ainda não começou."
     },
     "renameDialog": {
-      "title": "Mudar o nome da cadeia",
+      "title": "Renomear a cadeia",
       "label": "Nome",
-      "confirm": "Mudar o nome"
+      "confirm": "Renomear"
     },
     "dissolveDialog": {
       "title": "Desfazer esta cadeia?",
@@ -709,9 +709,9 @@
     },
     "add": {
       "action": "Adicionar a uma cadeia…",
-      "hint": "Construí-la depois de outras, no mesmo ramo",
+      "hint": "Construí-la depois de outras, no mesmo branch",
       "title": "Adicionar a uma cadeia",
-      "description": "As Specs de uma cadeia constroem-se uma após a outra, num ramo, e acabam numa só pull request se o repositório tiver remoto.",
+      "description": "As Specs de uma cadeia constroem-se uma após a outra, num branch, e acabam num só pull request se o repositório tiver remoto.",
       "existing": "Cadeia",
       "newChain": "Nova cadeia",
       "name": "Nome da cadeia",
@@ -729,12 +729,12 @@
     "waitsForFirst": "Vem depois de #{{id}} na sua cadeia «{{name}}»: as suas Specs são construídas por ordem.",
     "startsChain": "É a primeira da sua cadeia «{{name}}»: construí-la põe a cadeia em marcha, e as Specs seguintes vão no mesmo branch.",
     "prClosed": {
-      "standing": "Parada · Pull request fechada",
-      "note": "A sua pull request foi fechada sem ser integrada. Relance-a para construir as suas Specs de novo noutra, ou descarte-a.",
+      "standing": "Parada · Pull request fechado",
+      "note": "O seu pull request foi fechado sem ser integrado. Relance-a para construir as suas Specs de novo noutro, ou descarte-a.",
       "relaunch": "Relançar a cadeia",
       "discard": "Descartar a cadeia",
       "discardTitle": "Descartar a cadeia «{{name}}»?",
-      "discardBody": "As suas Specs que não estão fechadas são descartadas e a cadeia sai dos rails. O trabalho fica no seu ramo, e cada Spec pode ser restaurada."
+      "discardBody": "As suas Specs que não estão fechadas são descartadas e a cadeia sai dos rails. O trabalho fica no seu branch, e cada Spec pode ser restaurada."
     }
   },
   "merge": {
@@ -788,19 +788,19 @@
     },
     "resolvingDetail": "O seu agente está a tratar disso, na sua missão. Quando voltar a entregar e as verificações passarem, poderá ser integrado.",
     "resolveAsked": "Pedido ao seu agente: pode acompanhá-lo na sua missão.",
-    "closed": "{{prs}} foi fechada sem ser integrada",
-    "closedDetail": "O trabalho não entrou. Dentro de poucos minutos as suas Specs param: depois pode relançá-las (uma pull request nova) ou descartá-las.",
+    "closed": "{{prs}} foi fechado sem ser integrado",
+    "closedDetail": "O trabalho não entrou. Dentro de poucos minutos as suas Specs param: depois pode relançá-las (um pull request novo) ou descartá-las.",
     "foreign": "{{prs}} não é deste projeto",
-    "foreignDetail": "O endereço veio com a Spec e a pull request não é de nenhum repositório deste projeto. O Specrails não a lê, não a integra nem a fecha. Se devia estar aqui, adicione o repositório dela ao projeto."
+    "foreignDetail": "O endereço veio com a Spec e o pull request não é de nenhum repositório deste projeto. O Specrails não o lê, não o integra nem o fecha. Se devia estar aqui, adicione o repositório dele ao projeto."
   },
   "repositories": {
     "label": "Repositórios",
-    "hint": "Os que o seu trabalho altera: o agente deteta-os e o senhor corrige-os.",
+    "hint": "Os que o seu trabalho altera: o agente deteta-os e você corrige-os.",
     "none": "Ainda não escolhidos: não pode ser construída até dizer quais."
   },
   "history": {
     "heading": "Histórico",
-    "empty": "Nada mudou desde que o histórico começa.",
+    "empty": "Nada mudou desde que o histórico começou.",
     "failed": "Não foi possível ler o histórico.",
     "unexplained": "O estado atual da Spec não vem de nenhuma destas alterações: foi alterada fora do Specrails, por uma versão anterior ou num computador cujo histórico não chegou aqui.",
     "older_one": "{{count}} alteração mais antiga já não é guardada.",
@@ -855,7 +855,7 @@
       "new": "Com esta versão faz-se um Intent novo, e esta Spec fica como está."
     },
     "stays": "O que não volta: {{fields}}.",
-    "jira": "Também muda a issue do Jira: {{fields}}.",
+    "jira": "Também muda o ticket do Jira: {{fields}}.",
     "bringBack": "Trazê-la de volta",
     "makeNew": "Criar um Intent novo",
     "newInstead": "Criar antes um Intent novo com ela",

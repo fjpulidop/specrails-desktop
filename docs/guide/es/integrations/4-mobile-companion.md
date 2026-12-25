@@ -2,7 +2,7 @@
 
 Specrails Companion es la app para móvil y tableta de tu Specrails Desktop. Desde ella sigues y guías misiones, defines y guardas Specs, las construyes en vivo o las lanzas en un rail, respondes a lo que te necesita y vigilas tu gasto. Es un mando para tu propio Desktop: el trabajo sigue ejecutándose en tu ordenador.
 
-Esta página trata de cómo emparejarla con un ordenador. También puedes [entrar a través de la nube](../cloud/4-phone-and-notices.md): no hay nada que emparejar, lee tus proyectos aunque todos los ordenadores estén apagados y te avisa de lo que te necesita con la app cerrada.
+Esta página trata de cómo emparejarla con un ordenador. También puedes [entrar a través de la nube](../cloud/4-phone-and-notices.md): no hay nada que emparejar, lee tus proyectos aunque todos los ordenadores estén apagados y te avisa cuando algo te necesita, aunque la app esté cerrada.
 
 ## Antes de empezar
 
@@ -16,9 +16,9 @@ El emparejamiento usa dos códigos QR, así que no tienes que teclear nada:
 
 1. En Desktop, pulsa **Companion** en la barra de título (abre **Ajustes ▸ Móvil**). **Activa** el acceso móvil y elige **Emparejar companion web**. Aparece un código QR.
 2. En la app del móvil, elige **Conectar con Desktop** y escanéalo. El móvil muestra entonces su propio código QR.
-3. En Desktop, pulsa **Escanear código del teléfono** y pon el móvil delante de la cámara de tu ordenador. Desktop muestra **✓ Emparejado**.
+3. En Desktop, pulsa **Escanear código del móvil** y pon el móvil delante de la cámara de tu ordenador. Desktop muestra **✓ Emparejado**.
 
-Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Vincular con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
+Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Emparejar con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
 
 Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista, y el título de Inicio cambia entre ellos.
 
@@ -35,8 +35,8 @@ Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trab
 
 En una misión puedes:
 
-- ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre la caja de mensaje, la primera píldora es la Spec de la misión (en qué punto está y qué falta), y otras abren su plan y sus agentes;
-- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Orientar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
+- ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre el cuadro de mensaje, el primer botón es la Spec de la misión (en qué punto está y qué falta), y otros abren su plan y sus agentes;
+- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Guiar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
 - adjuntar una foto o un archivo con **+**;
 - ver las apps que arrancó el agente, con la dirección para abrirlas en tu red.
 
@@ -44,7 +44,7 @@ Bajo cada respuesta del agente tienes **Copiar** y **Bifurcar desde aquí**. Una
 
 ### Una Spec
 
-La pantalla de la Spec se abre desde la píldora del chat, desde el tablero o desde los rails. Hace lo mismo que el panel de la Spec en Desktop:
+La pantalla de la Spec se abre desde su botón en el chat, desde el tablero o desde los rails. Hace lo mismo que el panel de la Spec en Desktop:
 
 - **Mientras es un Intent**: léelo, responde lo que te toca decidir, cambia lo que quieras y di que sí una sola vez: **Construir ahora**, **Que se construya solo** o **Solo guardar**. El texto que contiene una ruta de tu ordenador no se puede editar en el móvil: cámbialo en Desktop.
 - **Guardada**: constrúyela ahora, o deja que se construya sola con su límite.
@@ -79,19 +79,19 @@ En una pantalla ancha, las misiones muestran la lista junto a la conversación, 
 
 El móvil sigue las mismas reglas que el [servidor MCP](5-mcp-server.md) de Desktop. **Ajustes ▸ MCP** en Desktop decide lo que puede hacer: hacer cambios, gastar dinero en trabajo de IA o dar pasos que no se pueden deshacer. Si una acción está desactivada, el móvil lo dice.
 
-Un paso que gasta dinero muestra antes su coste. Un paso que no se puede deshacer muestra exactamente lo que hará y espera tu **Sí**.
+Al lanzar una Spec en un rail, o una cadena, ves antes su límite de tiempo y de dinero. Escribir a un agente también gasta, y no pregunta. Un paso que no se puede deshacer muestra exactamente lo que hará y espera tu **Sí**.
 
 En **Ajustes ▸ Móvil** de Desktop puedes limitar un dispositivo emparejado a algunos proyectos. Ese dispositivo conserva las Specs, los rails y Requiere tu atención de esos proyectos. Las misiones necesitan acceso a todos los proyectos.
 
 ## Fuera de tu Wi-Fi
 
-Un móvil vinculado habla directamente con tu ordenador, por una conexión cifrada. Así, tus misiones, Specs y código nunca pasan por un servidor nuestro.
+Un móvil emparejado habla directamente con tu ordenador, por una conexión cifrada. Así, tus misiones, Specs y código nunca pasan por un servidor nuestro.
 
 Solo emparejar con un código y reconectar usan uno: el móvil y Desktop se encuentran a través de un pequeño buzón en specrails.dev. Contiene los datos de la conexión (direcciones de red e identificadores de dispositivo), que caducan a los 60 segundos, y nada sobre tus proyectos.
 
 En la misma Wi-Fi funciona sin más. Fuera de casa, pon los dos dispositivos en la misma red privada, por ejemplo con **Tailscale**: instálalo en el ordenador y en el móvil e inicia sesión con la misma cuenta.
 
-Sin una red privada, el móvil todavía puede leer tus proyectos y pedir cosas a tus ordenadores [a través de la nube](../cloud/4-phone-and-notices.md).
+Aun sin una red privada, el móvil puede leer tus proyectos y pedir cosas a tus ordenadores [a través de la nube](../cloud/4-phone-and-notices.md).
 
 ## Si algo falla
 
@@ -100,9 +100,9 @@ Sin una red privada, el móvil todavía puede leer tus proyectos y pedir cosas a
 - **Una acción dice que está desactivada.** Actívala en **Ajustes ▸ MCP** de Desktop.
 - **Falta un proyecto.** Puede que el dispositivo esté limitado a algunos proyectos en **Ajustes ▸ Móvil** de Desktop.
 
-## Bueno saberlo
+## Conviene saber
 
 - **Avisos con la app abierta.** El móvil te avisa, en cualquier proyecto, cuando un rail entrega, se detiene (con la regla que lo detuvo) o pide enmendar un criterio, y cuando algo te necesita. Con la app cerrada, emparejar el móvil no basta para que llegue ninguno.
-- **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras en el móvil y los activas.
+- **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras con tu cuenta en el móvil y los activas.
 - **Mantén Desktop en marcha.** Un móvil emparejado habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en directo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
 - **En el móvil no se ejecuta nada.** Los repositorios, las sesiones de los proveedores y el trabajo de los agentes se quedan en tu ordenador.

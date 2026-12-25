@@ -10,7 +10,7 @@ Gli agenti che costruiscono una Spec, e gli agenti nelle missioni, lavorano senz
 | Push sul branch di integrazione | Il lavoro ci arriva solo tramite una pull request unita da una persona |
 | Eliminare un branch remoto, oppure branch protetti e branch diversi da quello della Spec | I branch appartengono alla loro Spec |
 | `git reset --hard` fuori dal branch della Spec | Può distruggere il lavoro di qualcun altro |
-| Fare il merge di una pull request | Sei tu a decidere cosa viene unito |
+| Unire una pull request | Sei tu a decidere cosa viene unito |
 | Eliminazioni ricorsive fuori dal checkout e dalle cartelle temporanee della Spec, o con una destinazione che non si può conoscere | Si possono cancellare solo i file della Spec stessa |
 | Leggere o scrivere credenziali come `~/.ssh`, `~/.aws`, i portachiavi e l’archivio dei segreti di Specrails | Gli agenti non hanno mai bisogno delle tue chiavi |
 | Modificare i file della policy stessa | Così un agente non può disattivarla |

@@ -8,7 +8,7 @@
     "fileSummary": "Riepiloghi file",
     "loop": "Loop (precedenti)",
     "chatSidebar": "Chat",
-    "specLauncher": "Avvio spec",
+    "specLauncher": "Avvio Spec",
     "proposal": "Proposta",
     "agentStudio": "Agent Studio",
     "setup": "Configurazione",
@@ -31,10 +31,10 @@
   "runs_one": "{{count}} invocazione",
   "runs_other": "{{count}} invocazioni",
   "page": {
-    "title": "Analytics",
-    "subtitle": "Dove va la spesa: costo, token e attività per modello, spec e motore.",
+    "title": "Statistiche",
+    "subtitle": "Dove va la spesa: costo, token e attività per modello, Spec e motore.",
     "all": "Tutti",
-    "engine": "Engine",
+    "engine": "Motore",
     "failedToLoad": "Impossibile caricare le analisi. Riprova.",
     "modelChip": "Modello: {{model}}",
     "clearModelFilter": "Rimuovi filtro modello",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filtra per categoria",
     "surfaceChip": "Superficie: {{surface}}",
     "clearSurfaceFilter": "Rimuovi filtro superficie",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Tutti i motori",
     "period": "Periodo"
   },
@@ -116,14 +116,14 @@
     "costPartiallyUnavailable_other": "Il grafico include solo invocazioni con prezzo; {{count}} invocazioni non hanno un costo disponibile."
   },
   "topTickets": {
-    "title": "Top spec",
-    "empty": "Nessuna attività sulle spec in questo periodo.",
+    "title": "Top Spec",
+    "empty": "Nessuna attività sulle Spec in questo periodo.",
     "unattributed": "Non attribuito",
-    "deletedTicket": "spec eliminata #{{id}}",
+    "deletedTicket": "Spec eliminata #{{id}}",
     "costUnavailable": "costo non disponibile",
-    "costUnavailableTooltip": "Nessuna invocazione di questa spec ha esposto telemetria dei costi.",
+    "costUnavailableTooltip": "Nessuna invocazione di questa Spec ha esposto telemetria dei costi.",
     "costPartiallyUnavailable": "non disponibili: {{count}}",
-    "costPartiallyUnavailableTooltip": "Solo il subtotale noto; alcune invocazioni di questa spec non hanno un costo disponibile."
+    "costPartiallyUnavailableTooltip": "Solo il subtotale noto; alcune invocazioni di questa Spec non hanno un costo disponibile."
   },
   "table": {
     "title": "Tutte le invocazioni",
@@ -172,7 +172,7 @@
     "failed": "Esportazione non riuscita"
   },
   "desktop": {
-    "title": "Analytics di Desktop",
+    "title": "Statistiche di Desktop",
     "refreshAria": "Aggiorna le analytics",
     "failedToLoad": "Impossibile caricare le analisi di Desktop. Prova ad aggiornare.",
     "totalCost": "Costo totale",
@@ -214,7 +214,7 @@
     },
     "specs": {
       "label": "Spec",
-      "why": "Scrivere e rifinire spec"
+      "why": "Scrivere e rifinire Spec"
     },
     "code": {
       "label": "Codice",
@@ -261,9 +261,9 @@
         "month": "Limite mensile del progetto (USD)"
       },
       "desktop": {
-        "day": "Limite giornaliero globale (USD)",
-        "week": "Limite settimanale globale (USD)",
-        "month": "Limite mensile globale (USD)"
+        "day": "Limite giornaliero dell’app (USD)",
+        "week": "Limite settimanale dell’app (USD)",
+        "month": "Limite mensile dell’app (USD)"
       }
     },
     "noCap": "Nessun limite",

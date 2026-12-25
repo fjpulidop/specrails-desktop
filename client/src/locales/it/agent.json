@@ -18,8 +18,8 @@
     "liveRefusal": "Attendi che questa missione termini il lavoro prima di archiviarla.",
     "failed": "Impossibile archiviare la missione",
     "restoreFailed": "Impossibile ripristinare la missione",
-    "rowAction": "Archivia \"{{title}}\"",
-    "rowRestore": "Ripristina \"{{title}}\"",
+    "rowAction": "Archivia «{{title}}»",
+    "rowRestore": "Ripristina «{{title}}»",
     "readOnly": "Ripristina questa missione archiviata per inviare messaggi."
   },
   "title": "Controllo missioni",
@@ -46,14 +46,14 @@
   "close": "Chiudi",
   "newConversation": "Nuova missione",
   "emptyTitle": "Qual è la missione?",
-  "emptyHint": "Chiedi qualsiasi cosa su questo progetto: l’agente può leggere, pianificare spec e avviare rail.",
+  "emptyHint": "Chiedi qualsiasi cosa su questo progetto: l’agente può leggere, pianificare Spec e avviare rail.",
   "thinking": "Sto pensando…",
   "turnStatus": {
     "writing": "Sto scrivendo…",
     "working": "Sto lavorando…",
     "stillThinking": "Sto ancora pensando…",
     "stillWorking": "Sto ancora lavorando…",
-    "retrying": "Connessione assente. Nuovo tentativo…",
+    "retrying": "Connessione persa. Nuovo tentativo…",
     "stopping": "Arresto in corso…"
   },
   "connecting": "Connessione…",
@@ -132,18 +132,18 @@
   "palette": {
     "remove": "Rimuovi {{label}}",
     "addContextAction": "Aggiungi contesto o azione",
-    "filtering": "Filtro \"{{query}}\"",
+    "filtering": "Filtro «{{query}}»",
     "keyboard": "↑↓ Invio Esc",
     "noMatches": "Nessun risultato",
-    "noMatchesFor": "Nessun risultato per \"{{query}}\"",
+    "noMatchesFor": "Nessun risultato per «{{query}}»",
     "mode": {
       "reference": {
         "title": "Riferimento",
-        "hint": "@ file, spec, progetti · @spec: @file: restringono"
+        "hint": "@ file, Spec, progetti · @spec: @file: restringono"
       },
       "trace": {
         "title": "Traccia",
-        "hint": "# una spec per numero"
+        "hint": "# una Spec per numero"
       },
       "action": {
         "title": "Azione",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Riferimento",
-      "referenceHint": "Progetti, spec, missioni",
+      "referenceHint": "Progetti, Spec, missioni",
       "trace": "Traccia",
-      "traceHint": "Una spec per numero",
+      "traceHint": "Una Spec per numero",
       "action": "Azione",
       "actionHint": "Crea, avvia, ispeziona",
       "fileAttachment": "File allegato",
@@ -175,7 +175,7 @@
     "noMatches": "Nessuna missione corrisponde",
     "working": "L'agente sta lavorando",
     "queuedBadge": "{{n}} in coda",
-    "delete": "Elimina missione \"{{title}}\"",
+    "delete": "Elimina missione «{{title}}»",
     "deleteConfirm": "Eliminare?",
     "deleteLiveConfirm": "L'agente sta lavorando. Eliminare comunque?",
     "confirmDelete": "Conferma eliminazione",
@@ -212,13 +212,13 @@
     "rails": "Rails",
     "closeRails": "Chiudi rail",
     "resizeRails": "Ridimensiona pannello rail",
-    "analytics": "Analytics",
-    "closeAnalytics": "Chiudi analytics",
-    "resizeAnalytics": "Ridimensiona pannello analytics",
+    "analytics": "Statistiche",
+    "closeAnalytics": "Chiudi le statistiche",
+    "resizeAnalytics": "Ridimensiona il pannello delle statistiche",
     "specs": "Spec",
-    "closeSpecs": "Chiudi spec",
-    "resizeSpecs": "Ridimensiona pannello spec",
-    "noSpecs": "Ancora nessuna spec — chiedi all'agente di crearne una",
+    "closeSpecs": "Chiudi Spec",
+    "resizeSpecs": "Ridimensiona pannello Spec",
+    "noSpecs": "Ancora nessuna Spec — chiedi all'agente di crearne una",
     "specsClosed": "Chiuse",
     "openSpecMission": "Apri la missione della Spec #{{id}}"
   },
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Apri la spec #{{id}}",
+    "openTicket": "Apri la Spec #{{id}}",
     "openPullRequest": "Apri PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} non trovata. Potrebbe essere stata eliminata",
     "pullRequestNotFound": "La PR #{{id}} non è stata trovata in questo progetto",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Esportazione della trascrizione avviata",
     "exportTranscriptFailed": "Impossibile esportare la trascrizione",
     "delete": "Elimina missione",
-    "deleteConfirm": "Eliminare questa missione? Non è reversibile.",
     "deleteFailed": "Impossibile eliminare la missione",
     "fork": "Crea un fork"
   },
@@ -450,7 +449,7 @@
       "limit": "limite raggiunto",
       "project_removed": "progetto rimosso",
       "evicted": "liberato per risparmiare risorse",
-      "policy": "i sotto-agenti sono disattivati"
+      "policy": "i sub-agenti sono disattivati"
     },
     "expand": "Mostra attività di {{name}}",
     "collapse": "Nascondi attività",
@@ -473,7 +472,7 @@
     "continuationSystem": "Proseguito dopo il lavoro in background",
     "deferred": "La modifica alle impostazioni verrà applicata al termine degli agenti in background.",
     "applyNow": "Ferma gli agenti e applica ora",
-    "policyUnenforceable": "{{provider}} non può disattivare i sotto-agenti. Attiva «Consenti sotto-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
+    "policyUnenforceable": "{{provider}} non può disattivare i sub-agenti. Attiva «Consenti sub-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
     "result": "Risultato",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agenti",
@@ -481,10 +480,10 @@
     "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte."
   },
   "sessionNotice": {
-    "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sotto-agenti in background). Riprova dopo aver risolto la causa.",
+    "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sub-agenti in background). Riprova dopo aver risolto la causa.",
     "journal_locked": "Un'altra istanza di Specrails Desktop sta usando le sessioni agente di questo progetto, quindi questo turno ha usato il trasporto classico. Chiudi l'altra istanza e riprova.",
     "policy": {
-      "subagent_blocked": "Il provider ha avviato un sotto-agente anche se i sotto-agenti sono disattivati per questo progetto; è stato fermato."
+      "subagent_blocked": "Il provider ha avviato un sub-agente anche se i sub-agenti sono disattivati per questo progetto; è stato fermato."
     },
     "retry": "Riprova",
     "retryFailed": "Ancora non disponibile. Controlla il log dell'app per la causa.",
@@ -500,7 +499,7 @@
     "sendHint": "Ferma il passo attuale e consegna subito il tuo messaggio all’agente"
   },
   "turnErrors": {
-    "providerInactivity": "Il provider non ha risposto troppo a lungo, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
+    "providerInactivity": "Il provider è rimasto troppo a lungo senza rispondere, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
     "toolInactivity": "Uno strumento è rimasto in esecuzione troppo a lungo senza attività del provider, quindi il turno è terminato. Invia di nuovo il messaggio per continuare o chiedi all’agente di dividere il passaggio.",
     "generic": "Il turno dell’agente non è riuscito."
   },
@@ -510,7 +509,7 @@
     "specrailsFailure": "Specrails stesso continuava a fallire",
     "otherComputer": "Ha continuato un altro computer",
     "otherMission": "Ha continuato un’altra missione",
-    "closed": "Specrails è stato chiuso mentre rispondeva",
+    "closed": "Specrails è stato chiuso mentre l’agente rispondeva",
     "notStarted": "Impossibile avviare {{provider}}",
     "noAnswer": "Terminato senza risposta"
   },
@@ -567,7 +566,7 @@
   "composer": {
     "ariaLabel": "Messaggio all’agente",
     "dropFiles": "Rilascia i file per allegarli",
-    "dropSpec": "Rilascia per fare riferimento a questa spec",
+    "dropSpec": "Rilascia per fare riferimento a questa Spec",
     "uploading": "Caricamento…"
   },
   "conversation": {
@@ -593,7 +592,7 @@
   "undo": "Annulla",
   "imagesUnsupportedCount": "Questo provider non può ancora leggere immagini: {{count}} immagini non sono state allegate",
   "starter": {
-    "reference": "Fai riferimento a una spec",
+    "reference": "Fai riferimento a una Spec",
     "action": "Esegui un’azione",
     "plan": "Parti da un problema",
     "planSpec": "Voglio risolvere questo problema: "
@@ -831,7 +830,7 @@
     "unreadable": "Impossibile leggere questo piano dello spazio di lavoro.",
     "newProject": "Nuovo progetto",
     "extendProject": "Aggiungi al progetto «{{project}}»",
-    "forSpec": "per la spec #{{id}}",
+    "forSpec": "per la Spec #{{id}}",
     "repositories": "Repository",
     "destination": "Destinazione del clone di {{name}}",
     "action": {
@@ -1086,9 +1085,9 @@
     },
     "effort": {
       "description": "Imposta quanto pensa l’agente (senza livello: apre il selettore)",
-      "group": "Impegno",
+      "group": "Sforzo",
       "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
-      "done": "Impegno: {{effort}}",
+      "done": "Sforzo: {{effort}}",
       "unsupported": "Questo modello non ha livelli di impegno."
     },
     "plan": {
@@ -1122,11 +1121,11 @@
     },
     "help": {
       "description": "Comandi, scorciatoie e menzioni",
-      "title": "Aiuto del compositore",
+      "title": "Aiuto della casella del messaggio",
       "commands": "Comandi",
       "keys": "Tasti",
       "mentions": "Menzioni",
-      "mentionsBody": "@ un file, una spec o un progetto (@spec:, @file: restringono; bastano le lettere in ordine, es. @agcomp). # una spec per numero.",
+      "mentionsBody": "@ un file, una Spec o un progetto (@spec:, @file: restringono; bastano le lettere in ordine, es. @agcomp). # una Spec per numero.",
       "passthrough": "Qualsiasi altro testo che inizia con / viene inviato all’agente così com’è."
     }
   },
@@ -1136,7 +1135,7 @@
     "newLine": "Nuova riga",
     "interrupt": "Interrompi il turno in corso (Annulla per un attimo; di nuovo Esc: subito)",
     "editQueued": "Modifica l’ultimo messaggio in coda (altrimenti: messaggi precedenti)",
-    "focusComposer": "Vai al compositore (di nuovo: tavolozza comandi)",
+    "focusComposer": "Vai alla casella del messaggio (di nuovo: tavolozza comandi)",
     "pickReply": "Scegli una risposta suggerita",
     "interrupting": "Interruzione del turno…",
     "interruptingHint": "Di nuovo Esc lo ferma subito."

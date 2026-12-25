@@ -7,9 +7,9 @@ Os agentes que constroem uma Spec, e os agentes nas missões, trabalham sem lhe 
 | Bloqueado | Porquê |
 | --- | --- |
 | Push forçado (`--force`, `--force-with-lease`, `+branch`, `--mirror`) | Reescreve o histórico partilhado |
-| Push para o ramo de integração | O trabalho só lá chega através de um pull request que uma pessoa integra |
-| Apagar um ramo remoto, ou ramos protegidos e ramos que não sejam o da própria Spec | Os ramos pertencem à sua Spec |
-| `git reset --hard` fora do ramo da própria Spec | Pode destruir o trabalho de outra pessoa |
+| Push para o branch de integração | O trabalho só lá chega através de um pull request que uma pessoa integra |
+| Apagar um branch remoto, ou branches protegidos e branches que não sejam o da própria Spec | Os branches pertencem à sua Spec |
+| `git reset --hard` fora do branch da própria Spec | Pode destruir o trabalho de outra pessoa |
 | Integrar um pull request | É você que decide o que é integrado |
 | Eliminações recursivas fora do checkout e das pastas temporárias da Spec, ou com um alvo que não se pode determinar | Só os ficheiros da própria Spec podem ser apagados |
 | Ler ou escrever credenciais como `~/.ssh`, `~/.aws`, porta-chaves e o armazenamento de segredos do Specrails | Os agentes nunca precisam das suas chaves |
@@ -28,7 +28,7 @@ O agente recebe o motivo e continua sem essa ação, ou explica de que precisa. 
 ## Onde se aplica
 
 - Agentes que constroem uma Spec, cada um no seu próprio checkout, e missões.
-- Apenas agentes Claude. Com outros fornecedores, o Specrails vê o comando enquanto corre e para o trabalho; o ramo e a entrega são sempre feitos pelo Specrails, não pelo agente.
+- Apenas agentes Claude. Com outros fornecedores, o Specrails vê o comando enquanto corre e para o trabalho; o branch e a entrega são sempre feitos pelo Specrails, não pelo agente.
 - macOS e Linux; a política ainda não é instalada no Windows.
 
 Isto é uma barreira de proteção, não uma sandbox: trava comandos destrutivos comuns, mas não torna seguro um agente hostil. Se a própria verificação falhar, uma chamada que pareça algo da lista continua bloqueada; as outras chamadas avançam. Continue a ler a [entrega](3-verification-review-and-delivery.md) antes de a integrar. As [regras de um rail](2-rules-and-limits.md) acrescentam os seus próprios limites por cima.

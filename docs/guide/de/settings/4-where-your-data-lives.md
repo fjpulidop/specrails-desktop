@@ -21,6 +21,8 @@ Specrails ändert deine `.gitignore` nicht und hinterlässt keine eigenen Dateie
 1. Beende Specrails, damit nichts geschrieben wird.
 2. Kopiere den ganzen Ordner `~/.specrails` an einen sicheren Ort. **Einstellungen ▸ Info** zeigt den genauen Ort der Datenbank.
 
+Hast du [Cloud-Profile](../cloud/1-profiles.md), enthält diese Kopie auch deren Schlüssel: Bewahre sie dort auf, wo sie sonst niemand lesen kann.
+
 Zum Wiederherstellen beende Specrails und lege den Ordner zurück. Behalte die ursprüngliche Kopie, bis du deine Projekte geprüft hast. Lösche den Ordner nicht, um einen Startfehler zu beheben: [Melde stattdessen das Problem](9-server-recovery-and-problem-reports.md).
 
 Ein [Cloud-Profil](../cloud/1-profiles.md) ist keine Sicherung: Was du auf einem Computer löschst, wird auf allen gelöscht.

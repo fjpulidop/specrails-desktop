@@ -13,13 +13,13 @@
     "saveFailed": "Échec de l'enregistrement"
   },
   "budget": {
-    "title": "Plafonds de dépense",
-    "description": "Définissez un plafond de dépense quotidien pour ce projet. Les rails attendent tant qu’il est épuisé.",
-    "dailyLabel": "Plafond quotidien",
-    "dailyHelper": "La dépense est comptée sur les dernières 24 heures. Les rails attendent tant que le plafond est épuisé.",
+    "title": "Limites de dépense",
+    "description": "Définissez une limite de dépense quotidienne pour ce projet. Les rails attendent tant qu’elle est épuisée.",
+    "dailyLabel": "Limite quotidienne",
+    "dailyHelper": "La dépense est comptée sur les dernières 24 heures. Les rails attendent tant que la limite est épuisée.",
     "invalidNumber": "Saisissez un nombre positif ou laissez vide pour désactiver",
     "dailyCurrent": "Actuellement {{amount}} par jour",
-    "dailyNone": "Aucun plafond quotidien"
+    "dailyNone": "Aucune limite quotidienne"
   },
   "desktop": {
     "nav": {
@@ -44,29 +44,29 @@
     "description": "Apparence, fournisseurs d’IA, mises à jour et préférences globales de Desktop.",
     "registeredProjects": "Projets enregistrés",
     "noProjects": "Aucun projet enregistré pour l'instant",
-    "budgetAlertsHeading": "Plafonds de dépense",
+    "budgetAlertsHeading": "Limites de dépense",
     "dailyBudgetLabel": "Limite quotidienne de l’app",
-    "dailyBudgetHelper": "Un plafond de dépense quotidien pour tous les projets. Les rails attendent tant qu’il est épuisé.",
+    "dailyBudgetHelper": "Une limite de dépense quotidienne pour tous les projets. Les rails attendent tant qu’elle est épuisée.",
     "projectRemoved": "Projet supprimé",
     "projectRemoveFailed": "Échec de la suppression du projet",
     "onboardingHeading": "Onboarding",
     "platformTour": "Visite de la plateforme",
     "platformTourDescription": "Revoyez la visite guidée de Mission et celle du Tableau.",
-    "replayTour": "Rejouer la visite",
+    "replayTour": "Revoir la visite",
     "infoHeading": "À propos",
     "infoPort": "Port",
     "infoProjects": "Projets",
     "infoDb": "Base de données",
     "removeProjectConfirmTitle": "Retirer {{name}} ?",
     "removeProjectConfirmBody": "{{name}} est retiré de Specrails et son travail en cours s’arrête. Les fichiers du dépôt sur le disque ne sont pas supprimés ; vous pourrez rajouter le dossier plus tard.",
-    "navLabel": "Sections des réglages",
+    "navLabel": "Sections des paramètres",
     "navGroups": {
       "personal": "Personnel",
       "agents": "Agents",
       "system": "Système"
     },
     "dailyBudgetCurrent": "Actuellement {{amount}} par jour",
-    "dailyBudgetNone": "Aucun plafond quotidien",
+    "dailyBudgetNone": "Aucune limite quotidienne",
     "infoVersion": "Version"
   },
   "webhooks": {
@@ -121,8 +121,8 @@
   "codeSection": {
     "heading": "Section Code",
     "summaryLanguage": "Langue des résumés",
-    "monthlyBudget": "Plafond mensuel (USD)",
-    "budgetHelper": "Plafond de dépense `surface=file-summary` par mois calendaire. Les régénérations lancées par l'utilisateur peuvent le dépasser."
+    "monthlyBudget": "Limite mensuelle (USD)",
+    "budgetHelper": "Limite de dépense `surface=file-summary` par mois calendaire. Les régénérations lancées par l'utilisateur peuvent la dépasser."
   },
   "appearance": {
     "followSystem": "Suivre le système",
@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Compagnon mobile",
-    "description": "Contrôlez Specrails depuis l'application Specrails Companion sur votre téléphone, 100 % via votre réseau local. Désactivé par défaut. Un téléphone associé peut suivre vos missions et vos Specs, répondre aux questions, trancher les amendements et livrer, dans la limite des niveaux d'autorisation MCP ; la fusion, l'abandon et les réglages restent sur cet ordinateur.",
+    "description": "Contrôlez Specrails depuis l'app Specrails Companion de votre téléphone, par une connexion directe avec cet ordinateur. Désactivé par défaut. Un téléphone appairé peut suivre vos missions et vos Specs, répondre, lancer, livrer, fusionner, abandonner et modifier les paramètres d'un projet et les limites de dépense, autant que le permettent les niveaux d'autorisation MCP. Les autres paramètres de l'app restent sur cet ordinateur.",
     "accessOn": "Accès mobile activé",
     "accessOff": "Accès mobile désactivé",
     "listeningOnPort": "À l'écoute sur le port {{port}}",
@@ -190,7 +190,7 @@
     "cancel": "Annuler"
   },
   "pairCode": {
-    "description": "Ouvrez Companion sur votre téléphone, choisissez « Associer avec un code » et saisissez ce code.",
+    "description": "Ouvrez Companion sur votre téléphone, choisissez « Appairer avec un code » et saisissez ce code.",
     "typeIt": "Saisissez ce code dans Companion",
     "codeLabel": "Code d'appairage : {{code}}",
     "expiresIn": "Valable {{time}}",
@@ -278,13 +278,13 @@
   },
   "projectDialog": {
     "title": "{{name}} — Paramètres",
-    "description": "Configuration du projet : prompts, branche, environnement, plafonds, audit des agents, règles et terminal.",
+    "description": "Configuration du projet : prompts, branche, environnement, limites, audit des agents, règles et terminal.",
     "nav": {
       "general": "Général",
       "agentInstructions": "Instructions de l'agent",
       "branch": "Branche",
       "environment": "Environnement",
-      "budget": "Plafonds de dépense",
+      "budget": "Limites de dépense",
       "audit": "Audit des agents",
       "terminal": "Terminal",
       "agentRuntime": "Commandes de vérification",
@@ -292,11 +292,11 @@
       "rules": "Règles",
       "recentlyDeleted": "Supprimés récemment"
     },
-    "navLabel": "Sections des réglages du projet"
+    "navLabel": "Sections des paramètres du projet"
   },
   "integrationBranch": {
     "title": "Branche d'intégration",
-    "description": "La branche depuis laquelle les rails parallèles se ramifient et que ciblent leurs PR en brouillon. Laissez vide pour résoudre automatiquement vers la branche par défaut du dépôt.",
+    "description": "La branche depuis laquelle les rails parallèles se ramifient et que ciblent leurs pull requests en brouillon. Laissez vide pour résoudre automatiquement vers la branche par défaut du dépôt.",
     "placeholder": "automatique (branche par défaut)",
     "resolved": "Les rails partent de <mono>{{branch}}</mono>",
     "save": "Enregistrer la branche",
@@ -342,8 +342,8 @@
     "unresolvedTitle": "Les agents démarrent sans ces variables :"
   },
   "agentEnv": {
-    "title": "Environnement des agents",
-    "description": "Choisissez quelles variables d’environnement reçoivent les agents de ce projet : construction des Specs, missions, chats et assistants de specs.",
+    "title": "Environnement de l’agent",
+    "description": "Choisissez quelles variables d’environnement reçoivent les agents de ce projet : construction des Specs, missions, chats et assistants de Specs.",
     "modes": {
       "inherit": {
         "label": "Hériter (par défaut)",
@@ -372,8 +372,8 @@
     "heading": "Effets",
     "description": "Touches visuelles de l'app. Chacune peut être désactivée ici.",
     "thinkingHalo": {
-      "label": "Halo de réflexion sur le composeur de l'agent",
-      "description": "Pendant que l’agent réfléchit ou écrit, un anneau en orbite brille autour de la zone de saisie : il apparaît au début d’un tour et s’estompe quand la réponse est terminée."
+      "label": "Halo de réflexion autour de la zone de message",
+      "description": "Pendant que l’agent réfléchit ou écrit, un anneau de lumière tourne autour de la zone de message. Il apparaît au début d’un tour et s’estompe quand la réponse est terminée."
     },
     "reducedMotion": "Respecte le réglage système de réduction des animations : l'anneau reste une lueur statique.",
     "preview": "Aperçu",
@@ -443,7 +443,7 @@
     "inventoryDone": "Inventaire des règles mis à jour",
     "inventoryFailed": "L'inventaire des règles a échoué",
     "specCreated": "Spec #{{id}} créée",
-    "specFailed": "Impossible de créer la spec",
+    "specFailed": "Impossible de créer la Spec",
     "status": {
       "automatable": "Automatisable",
       "humanOnly": "Humaine uniquement",
@@ -453,10 +453,10 @@
     "generatedAt": "Généré {{date}}",
     "gates_one": "{{count}} contrôle",
     "gates_other": "{{count}} contrôles",
-    "gatesHint": "Les commandes de contrôle simples sont proposées en premier comme vérifications dans les réglages de l'agent runtime quand aucune n'est configurée.",
+    "gatesHint": "Les commandes de contrôle simples sont proposées en premier dans Commandes de vérification quand aucune n'est configurée.",
     "enforcedBy": "Appliquée par {{check}}",
     "proposedCheck": "Contrôle proposé : {{check}}",
-    "createSpec": "Créer la spec",
+    "createSpec": "Créer la Spec",
     "dropped_one": "{{count}} entrée ne respectait pas le format et a été ignorée",
     "dropped_other": "{{count}} entrées ne respectaient pas le format et ont été ignorées",
     "classification": {
@@ -474,8 +474,8 @@
       "setupDone": "Inventorié automatiquement après la configuration."
     }
   },
-  "budgetMoved": "Les plafonds se modifient dans Analytics ▸ Plafonds de dépense.",
-  "openBudget": "Ouvrir Plafonds de dépense",
+  "budgetMoved": "Les limites se modifient dans Statistiques ▸ Limites de dépense.",
+  "openBudget": "Ouvrir Limites de dépense",
   "accessibility": {
     "density": {
       "title": "Densité",
@@ -483,7 +483,7 @@
       "comfortable": "Confortable",
       "comfortableHint": "Cartes et lignes aérées",
       "compact": "Compacte",
-      "compactHint": "Plus de specs et de lignes à l'écran",
+      "compactHint": "Plus de Specs et de lignes à l'écran",
       "resetBoard": "L’appliquer aussi au tableau",
       "resetBoardDone": "Le tableau de ce projet la suit désormais."
     },
@@ -527,7 +527,7 @@
     "lock": {
       "specrails-duplicate": "Même serveur que le MCP de Specrails : toujours exclu (les missions l’ont déjà).",
       "disabled-in-provider": "Désactivé dans votre configuration {{provider}}.",
-      "external-mcp": "Ajouté via Serveurs MCP externes (Réglages ▸ MCP).",
+      "external-mcp": "Ajouté via Serveurs MCP externes (Paramètres ▸ MCP).",
       "unsupported": "{{provider}} le charge lui-même ; Specrails ne peut pas le désactiver."
     },
     "providerNote": {
@@ -558,7 +558,7 @@
       },
       "budget": {
         "label": "Limites de dépense",
-        "hint": "Un rail attend à cause d’un plafond de dépense ou de la limite d’usage du fournisseur"
+        "hint": "Un rail attend à cause d’une limite de dépense ou de la limite d’usage du fournisseur"
       },
       "done": {
         "label": "Specs livrées",
@@ -568,10 +568,10 @@
     "sound": "Jouer un son",
     "soundHint": "Le son de notification du système",
     "dockBadge": "Badge du Dock",
-    "dockBadgeHint": "L'icône de l'app indique combien d'éléments de la boîte de réception vous n'avez pas vus",
-    "dockBadgeDesktopOnly": "Dans l'app de bureau, l'icône de l'app indique combien d'éléments de la boîte de réception vous n'avez pas vus",
+    "dockBadgeHint": "L'icône de l'app indique combien d'éléments de la liste « À traiter » vous n'avez pas vus",
+    "dockBadgeDesktopOnly": "Dans l'app de bureau, l'icône de l'app indique combien d'éléments de la liste « À traiter » vous n'avez pas vus",
     "projectsHeading": "Projets",
-    "projectsDescription": "Désactivez un projet pour couper ses notifications. Ses éléments restent dans la boîte de réception.",
+    "projectsDescription": "Désactivez un projet pour couper ses notifications. Ses éléments restent dans la liste « À traiter ».",
     "saveFailed": "Impossible d'enregistrer les réglages de notification"
   },
   "envFiles": {
@@ -612,7 +612,7 @@
     "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
     "instructions": {
       "label": "Vos instructions",
-      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations. Un projet qui a ses propres instructions (réglages du projet ▸ Instructions de l'agent) utilise celles-ci à la place.",
+      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations. Un projet qui a ses propres instructions (Paramètres du projet ▸ Instructions de l'agent) utilise celles-ci à la place.",
       "placeholder": "Par exemple : avant de proposer des dépôts, cherche dans le MCP de notre base de connaissances (kb) les services concernés.",
       "count": "{{count}} / {{max}} caractères"
     },
@@ -639,49 +639,49 @@
     "effective": {
       "label": "L'agent suit",
       "project": "Celles de ce projet",
-      "app": "Les instructions globales",
+      "app": "Celles de l’app",
       "none": "Aucune instruction"
     },
     "mode": {
       "label": "Source des instructions",
-      "inherit": "Utiliser les globales",
+      "inherit": "Utiliser celles de l’app",
       "own": "Propres au projet"
     },
     "inherit": {
-      "hint": "Ce projet utilise les instructions de Réglages ▸ {{section}} ▸ {{card}} :",
-      "none": "Il n'y a pas d'instructions globales : l'agent n'utilise que son comportement de base.",
-      "editGlobal": "Modifier les globales",
-      "writeGlobal": "Écrire les globales"
+      "hint": "Ce projet utilise les instructions de Paramètres ▸ {{section}} ▸ {{card}} :",
+      "none": "L’app n’a pas d’instructions : l’agent n’utilise que son comportement de base.",
+      "editGlobal": "Modifier celles de l’app",
+      "writeGlobal": "Écrire celles de l’app"
     },
     "own": {
       "label": "Instructions de ce projet",
-      "hint": "Elles remplacent les instructions globales dans ce projet et s'ajoutent aux règles de base de Specrails.",
+      "hint": "Elles remplacent les instructions de l’app dans ce projet et s’ajoutent aux règles de base de Specrails.",
       "placeholder": "Par exemple : raisonne d'abord à partir du domaine, propose le plus petit changement et écris les tests avant le code.",
-      "startFromGlobal": "Partir des globales",
-      "empty": "Écris les instructions ou choisis Utiliser les globales.",
+      "startFromGlobal": "Partir de celles de l’app",
+      "empty": "Écrivez les instructions ou choisissez « Utiliser celles de l’app ».",
       "count": "{{count}} / {{max}} caractères"
     },
-    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de spec.",
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de Spec.",
     "storage": "Enregistrées hors des dépôts, dans",
     "updated": "mises à jour {{when}}",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
     "discard": "Annuler",
     "savedOwn": "Ce projet utilise maintenant ses propres instructions",
-    "savedInherit": "Ce projet utilise maintenant les instructions globales",
+    "savedInherit": "Ce projet utilise maintenant les instructions de l’app",
     "saveFailed": "Impossible d'enregistrer les instructions de l'agent",
     "confirmInherit": {
       "title": "Ne plus utiliser les instructions de ce projet ?",
-      "descriptionGlobal": "Ses instructions sont supprimées et l'agent revient aux instructions globales dans ce projet.",
-      "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
-      "confirm": "Supprimer et utiliser les globales"
+      "descriptionGlobal": "Ses instructions sont supprimées et l’agent revient à celles de l’app dans ce projet.",
+      "descriptionNone": "Ses instructions sont supprimées. Comme l’app n’en a pas, l’agent n’utilise que son comportement de base.",
+      "confirm": "Supprimer et utiliser celles de l’app"
     }
   },
   "sessionRenewal": {
     "title": "Nouvelles sessions aux étapes du plan",
-    "label": "Poursuivre la construction d’une spec dans une nouvelle session",
-    "hint": "Les longues constructions de spec relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
-    "projectHint": "Facultatif. Remplace le réglage de l’app pour les constructions de spec de ce projet.",
+    "label": "Poursuivre la construction d’une Spec dans une nouvelle session",
+    "hint": "Les longues constructions de Spec relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
+    "projectHint": "Facultatif. Remplace le réglage de l’app pour les constructions de Spec de ce projet.",
     "modeLabel": "Quand continuer dans une nouvelle session",
     "mode": {
       "inherit": "Comme l’app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "Une nouvelle installation démarre comme un chat, comme dans Claude Code ou Codex. Le Board, les specs et les rails apparaissent quand ils deviennent utiles et ne se cachent plus une fois utilisés.",
+    "description": "Une nouvelle installation démarre comme un chat, comme dans Claude Code ou Codex. Le Board, les Specs et les rails apparaissent quand ils deviennent utiles et ne se cachent plus une fois utilisés.",
     "auto": "S'adapter à mon usage",
     "autoHint": "Les notions apparaissent quand elles servent",
     "full": "Tout afficher",
@@ -740,7 +740,7 @@
       "skills": "Compétences",
       "commands": "Commandes",
       "agents": "Sous-agents",
-      "plugins": "Extensions",
+      "plugins": "Plugins",
       "hooks": "Hooks"
     },
     "sessions": {

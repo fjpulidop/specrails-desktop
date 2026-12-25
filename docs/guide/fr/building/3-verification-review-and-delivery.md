@@ -36,12 +36,12 @@ Les vérifications du projet sont les commandes de **Paramètres du projet ▸ C
 
 La revue n'a lieu que sur un contenu qui passe ses vérifications. Un autre agent, qui ne peut rien modifier, lit la Spec avec ses amendements et ses décisions, le diff, la vérification et la preuve de chaque critère. Il utilise le modèle que le projet choisit pour les revues ; par défaut, le fournisseur et le modèle de la conversation qui construit la Spec.
 
-Il répond par des remarques (`R1`, `R2`…), chacune liée à un critère, une contrainte, quelque chose que personne n'a demandé ou un défaut, et chacune marquée **Bloquant** ou **Note**. Il vérifie aussi que chaque preuve montre vraiment son critère, qu'aucun amendement ne revoit à la baisse ce qui était demandé, et ce que le changement a touché en dehors de la Spec, comme des tests existants qu'il a modifiés ou supprimés.
+Il répond par des constats (`R1`, `R2`…), chacun lié à un critère, une contrainte, quelque chose que personne n'a demandé ou un défaut, et chacun marqué **Bloquant** ou **Note**. Il vérifie aussi que chaque preuve montre vraiment son critère, qu'aucun amendement ne revoit à la baisse ce qui était demandé, et ce que le changement a touché en dehors de la Spec, comme des tests existants qu'il a modifiés ou supprimés.
 
-Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent que ce qui a changé et les remarques précédentes. Les notes ne bloquent jamais la livraison ; elles vont dans la pull request. Si les revues sont épuisées et qu'une remarque bloque toujours :
+Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent que ce qui a changé et les constats précédents. Les notes ne bloquent jamais la livraison ; elles vont dans la pull request. Si les revues sont épuisées et qu'un constat bloque toujours :
 
 - **En direct**, vous choisissez : **Livrer avec les constats visibles**, ou continuer à travailler avec l'agent.
-- **Seul**, le rail livre le brouillon avec les remarques listées en haut.
+- **Seul**, le rail livre le brouillon avec les constats listés en haut.
 
 ## Livraison
 

@@ -314,7 +314,6 @@
       "lib/spec-record-api.ts",
       "lib/spec-record.ts",
       "lib/spec-sort.ts",
-      "lib/spec-status-filter.ts",
       "lib/spec-summaries-store.ts",
       "lib/specs-view-tier.ts",
       "lib/ticket-status-moves.ts",

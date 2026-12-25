@@ -121,9 +121,9 @@
     "unattributed": "未归属",
     "deletedTicket": "已删除 Spec #{{id}}",
     "costUnavailable": "成本不可用",
-    "costUnavailableTooltip": "此 spec 的调用都没有提供成本遥测。",
+    "costUnavailableTooltip": "此 Spec 的调用都没有提供成本遥测。",
     "costPartiallyUnavailable": "{{count}} 次不可用",
-    "costPartiallyUnavailableTooltip": "仅为已知小计；此 spec 的部分调用成本不可用。"
+    "costPartiallyUnavailableTooltip": "仅为已知小计；此 Spec 的部分调用成本不可用。"
   },
   "table": {
     "title": "全部调用",
@@ -230,7 +230,7 @@
     "empty": "此期间没有 AI 活动。",
     "invocations_one": "{{count}} 次调用",
     "invocations_other": "{{count}} 次调用",
-    "tokens": "{{tokens}} 个令牌",
+    "tokens": "{{tokens}} 个 token",
     "unpriced_one": "{{count}} 次无成本数据",
     "unpriced_other": "{{count}} 次无成本数据",
     "costUnavailable": "成本不可用",
@@ -261,18 +261,18 @@
         "month": "项目每月上限（USD）"
       },
       "desktop": {
-        "day": "全局每日上限（USD）",
-        "week": "全局每周上限（USD）",
-        "month": "全局每月上限（USD）"
+        "day": "全应用每日上限（USD）",
+        "week": "全应用每周上限（USD）",
+        "month": "全应用每月上限（USD）"
       }
     },
     "noCap": "无上限",
     "spentOf": "{{spent}} / {{cap}}",
     "spentNoCap": "{{spent}} · 无上限",
-    "turns": "回合数：{{n}}",
+    "turns": "轮次：{{n}}",
     "reached": "已达到",
     "nearing": "接近上限",
-    "planNote": "按订阅计费：每次使用没有美元成本，因此显示回合数和额度",
+    "planNote": "按订阅计费：每次使用没有美元成本，因此显示轮次和额度",
     "estimatedPart": "其中约 {{amount}} 按应用的价格表估算，并非供应商上报",
     "resets": "{{time}} 重置",
     "saved": "支出上限已保存",
@@ -309,7 +309,7 @@
       "weekly": "每周"
     },
     "capsMetered": "美元上限（按用量计费的提供商）",
-    "planLimits": "套餐限额",
+    "planLimits": "套餐上限",
     "turnsUnit": "轮",
     "onlyHere": "只有这台电脑的支出计入这些上限，你的其他电脑的支出不计入。"
   }

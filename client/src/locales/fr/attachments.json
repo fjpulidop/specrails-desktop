@@ -20,7 +20,7 @@
     "backToDesktop": "Retour à Specrails",
     "download": "Télécharger",
     "downloadFile": "Télécharger {{name}}",
-    "loading": "Chargement de la pièce jointe...",
+    "loading": "Chargement de la pièce jointe…",
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
     "previewUnavailable": "Aperçu non disponible pour ce type de fichier."
   }

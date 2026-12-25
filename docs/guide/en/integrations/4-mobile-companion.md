@@ -2,7 +2,7 @@
 
 Specrails Companion is the phone and tablet app for your Specrails Desktop. From it you follow and steer missions, define and save Specs, build them live or launch them on a rail, answer what needs you and watch your spend. It is a remote for your own Desktop: the work still runs on your computer.
 
-This page is about pairing it with a computer. You can also [sign in through the cloud](../cloud/4-phone-and-notices.md): there is nothing to pair, it reads your projects with every computer off, and it tells you what needs you with the app closed.
+This page is about pairing it with a computer. You can also [sign in through the cloud](../cloud/4-phone-and-notices.md): there is nothing to pair, it reads your projects with every computer off, and it tells you what needs you even with the app closed.
 
 ## Before you start
 
@@ -35,7 +35,7 @@ You can pair one phone with several Desktops, such as a work Mac and a home Mac.
 
 In a mission you can:
 
-- watch the reply as the agent writes it, and what it is doing meanwhile: above the message box, the first pill is the mission's Spec (where it stands and what is left), and others open its plan and its agents;
+- watch the reply as the agent writes it, and what it is doing meanwhile: above the message box, the first button is the mission's Spec (where it stands and what is left), and others open its plan and its agents;
 - send a message while it works: it waits under **Queued for the next turn**, where you can edit it, **Steer now** or remove it. Without a connection it goes out on its own when the connection is back;
 - attach a photo or a file with **+**;
 - see the apps the agent started, with the address to open them on your network.
@@ -44,7 +44,7 @@ Under each agent reply you have **Copy** and **Branch from here**. A branch is a
 
 ### A Spec
 
-The Spec screen opens from the pill in the chat, from the board or from the rails. It does what the Spec panel does on Desktop:
+The Spec screen opens from its button in the chat, from the board or from the rails. It does what the Spec panel does on Desktop:
 
 - **While it is an Intent**: read it, answer what is yours to decide, change what you want and say yes once: **Build it now**, **Leave it to build alone** or **Just save it**. Text that contains a path of your computer cannot be edited on the phone: change it on Desktop.
 - **Saved**: build it now, or leave it to build alone with its limit.
@@ -79,13 +79,13 @@ On a wide screen, missions show the list next to the conversation, and two missi
 
 The phone follows the same rules as Desktop's [MCP server](5-mcp-server.md). **Settings ▸ MCP** on Desktop decides what it may do: make changes, spend money on AI work, or take steps that cannot be undone. A switched-off action says so on the phone.
 
-A step that spends money shows its cost first. A step that cannot be undone shows exactly what it will do and waits for your **Yes**.
+Launching a Spec on a rail, or a chain, shows its limit of time and money first. Writing to an agent spends too, and does not ask. A step that cannot be undone shows exactly what it will do and waits for your **Yes**.
 
 In **Settings ▸ Mobile** on Desktop, you can limit a paired device to some projects. That device keeps Specs, rails and Needs you for those projects. Missions need access to every project.
 
 ## Away from your Wi-Fi
 
-A paired phone talks to your computer directly, over an encrypted connection. That way, your missions, specs and code never pass through a server of ours.
+A paired phone talks to your computer directly, over an encrypted connection. That way, your missions, Specs and code never pass through a server of ours.
 
 Only pairing with a code and reconnecting use one: the phone and Desktop find each other through a small mailbox at specrails.dev. It carries the connection details (network addresses and device identifiers), which expire after 60 seconds, and nothing about your projects.
 

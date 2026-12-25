@@ -1,4 +1,4 @@
-# Sabe qué copiar en una copia de seguridad
+# Qué guardar en tu copia de seguridad
 
 Tu código y los registros propios de Specrails viven en sitios distintos. Git protege tu código. No protege tus Specs, así que haz copia de ambos.
 
@@ -20,6 +20,8 @@ Specrails no cambia tu `.gitignore` ni deja archivos propios en tu repositorio.
 
 1. Cierra Specrails, para que no se esté escribiendo nada.
 2. Copia toda la carpeta `~/.specrails` a un lugar seguro. **Ajustes ▸ Acerca de** muestra la ubicación exacta de la base de datos.
+
+Si tienes [perfiles en la nube](../cloud/1-profiles.md), esa copia lleva también sus claves: guárdala donde nadie más pueda leerla.
 
 Para restaurar, cierra Specrails y vuelve a poner la carpeta. Conserva la copia original hasta que hayas comprobado tus proyectos. No borres la carpeta para arreglar un error de arranque: [informa del problema](9-server-recovery-and-problem-reports.md) en su lugar.
 

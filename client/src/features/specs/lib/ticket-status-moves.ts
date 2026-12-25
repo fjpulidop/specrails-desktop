@@ -3,7 +3,7 @@ import type { LocalTicket, TicketStatus } from '../../../types'
 import { jiraApi } from '../../integrations/lib/jira-api'
 import { notifyError } from '../../../lib/notify-error'
 import type { SpecSummary } from './spec-record'
-import { STATUS_LABEL_KEY } from './spec-status-filter'
+import { STATUS_LABEL_KEY } from '../../../lib/ticket-status-labels'
 
 /** What a person can do with a card by hand: take its Spec up again, close it or discard it. */
 export type CardMove = Extract<TicketStatus, 'todo' | 'done' | 'cancelled'>

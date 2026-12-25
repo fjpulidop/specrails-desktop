@@ -13,7 +13,7 @@ Sulla scheda puoi usare **Rinomina**, **Sposta su** o **Sposta giù** per una Sp
 
 ## Lanciarla
 
-**Costruisci il piano…** apre un unico foglio con chi costruisce le sue Spec e le regole di ogni Spec non ancora iniziata. **Chi costruisce le sue Spec** parte dall’agente della missione che ha pianificato la catena (il suo provider, modello ed effort), oppure da quello del progetto per una catena creata a mano; cambialo come faresti per una missione. Non c’è un limite per l’intera catena: ogni Spec ha il proprio. Poi:
+**Costruisci il piano…** apre un unico foglio con chi costruisce le sue Spec e le regole di ogni Spec non ancora iniziata. **Chi costruisce le sue Spec** parte dall’agente della missione che ha pianificato la catena (il suo provider, il suo modello e il suo sforzo), oppure da quello del progetto per una catena creata a mano; cambialo come faresti per una missione. Non c’è un limite per l’intera catena: ogni Spec ha il proprio. Poi:
 
 - Ogni Spec viene costruita da sola da un nuovo agente che riceve solo quella Spec, nella propria conversazione.
 - La successiva parte quando quella prima è stata consegnata e i suoi controlli passano (o non ne ha). Non aspetta che tu unisca.

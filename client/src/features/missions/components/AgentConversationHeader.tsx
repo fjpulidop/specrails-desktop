@@ -367,7 +367,7 @@ export function AgentConversationHeader() {
               // the "+ New Mission" screen, cancel drops back to the menu.
               <div className="p-2" data-testid="agent-conv-delete-confirm">
                 <p className="px-1 pb-2.5 text-xs leading-relaxed text-muted-foreground">
-                  {t('header.deleteConfirm')}
+                  {t('mission.deleteLiveConfirm')}
                 </p>
                 <div className="flex gap-1.5">
                   <button

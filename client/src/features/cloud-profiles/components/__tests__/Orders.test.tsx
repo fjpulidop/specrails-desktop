@@ -32,7 +32,7 @@ describe('who this computer takes orders from', () => {
     expect(accept).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(accept)
     const dialog = await screen.findByTestId('accept-orders-dialog')
-    for (const words of ['build, stop, answer, deliver and discard Specs on this computer', 'accepts here the commands of the project', 'nothing can be merged']) expect(dialog).toHaveTextContent(words)
+    for (const words of ['build, stop, answer, deliver and discard Specs on this computer', 'accepts here the commands of the project', 'No order can merge']) expect(dialog).toHaveTextContent(words)
     expect(server.calls).toEqual([])
     fireEvent.click(within(dialog).getByText('Cancel'))
     expect(server.calls).toEqual([])
@@ -123,7 +123,7 @@ describe('which phones this computer tells things', () => {
   it('turns them off and on with one press, says what the phone hears, and leaves its orders alone', async () => {
     const { server, orders } = section(withPhone(NOTICES)), send = screen.getByRole('switch', { name: 'Send notices to this phone My phone' })
     expect(send).toHaveAttribute('aria-checked', 'true')
-    expect(send).toHaveAccessibleDescription(/when an agent waits for you or answers you.*muted here/)
+    expect(send).toHaveAccessibleDescription(/when an agent waits for you, when one answers what you wrote from that phone.*muted here/)
     orders.view = withPhone({ on: true, sends: false })
     fireEvent.click(send)
     await waitFor(() => expect(send).toHaveAttribute('aria-checked', 'false'))

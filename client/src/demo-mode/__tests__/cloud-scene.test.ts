@@ -4,7 +4,7 @@ import type { SpendingResponse } from '../../features/analytics/types/spending'
 import { cloudApi, CloudError } from '../../features/cloud-profiles/lib/cloud-api'
 import { cloudStore } from '../../features/cloud-profiles/lib/cloud-store'
 import type { CloudView, OrderRequest, OrderView } from '../../features/cloud-profiles/lib/types'
-import { getAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
+import { getAgentConversation, listAgentConversations, sendAgentMessage } from '../../features/missions/lib/agent-api'
 import { specApi } from '../../features/specs/lib/spec-record-api'
 import type { DesktopAnalyticsResponse } from '../../types'
 import { installDemoFetchInterceptor } from '../demo-api'
@@ -15,6 +15,7 @@ import { missionWorld } from '../world/mission-world'
 import { DEMO_PROJECT } from '../world/project'
 import { sceneFor, sceneIds } from '../world/scenes'
 import { cloudSceneText } from '../world/scenes/cloud-text'
+import { companionSceneText } from '../world/scenes/companion-text'
 
 const original = window.fetch
 const project = DEMO_PROJECT.id, LAPTOP = 'laptop', PHONE = 'phone', DOCS = 'demo-project-002'
@@ -67,6 +68,17 @@ describe('the Cloud scene', () => {
     expect(builds.map(({ computer }) => computer.lastSeenAt)).toEqual(['2026-12-10T09:00:00.000Z', '2026-12-10T09:00:00.000Z'])
     expect(await built()).toEqual([[ALONE, LAPTOP_NAME, 2], [ASKING, LAPTOP_NAME, 2]])
     expect((await getAgentConversation(MISSION)).conversation.elsewhere).toMatchObject({ computerId: LAPTOP, name: LAPTOP_NAME })
+  })
+
+  it('builds the Spec that was left alone in a mission of its own, apart from the one where it was defined with the person', async () => {
+    const asked = async (id: string) => (await getAgentConversation(id)).messages.filter(({ role }) => role === 'user')
+    const { title, conversationId } = await recordOf(ALONE), missions = await listAgentConversations()
+    expect(conversationId).toBe(`demo-mission-${ALONE}`)
+    expect(missions.find(({ id }) => id === conversationId)).toMatchObject({ title, elsewhere: { computerId: LAPTOP } })
+    expect((await asked(conversationId!)).map(({ content }) => content)).toEqual([RAIL_TEXTS.start])
+    const defined = missions.find(mission => mission.title === companionSceneText('es').asked)!
+    expect(defined.elsewhere).toMatchObject({ computerId: LAPTOP, name: LAPTOP_NAME })
+    expect((await asked(defined.id)).map(({ content, by_order: from }) => [content, from])).toEqual([[defined.title, undefined], [own.price, PHONE]])
   })
 
   it('moves on by itself what the other computer builds alone, up to its pull request, while the other one waits for the person', async () => {

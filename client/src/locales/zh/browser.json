@@ -57,18 +57,18 @@
   "editor": {
     "responsiveHint": "标注仅应用于当前显示的图片。其他屏幕尺寸的图片保持不变。",
     "tools": {
-      "arrow": "箭头 (A)",
-      "box": "方框 (R)",
-      "text": "文本 (T)",
-      "blur": "遮盖 (B)",
-      "step": "步骤编号 (N)"
+      "arrow": "箭头（A）",
+      "box": "方框（R）",
+      "text": "文本（T）",
+      "blur": "遮盖（B）",
+      "step": "步骤编号（N）"
     },
     "notePrompt": "备注文本：",
     "colorLabel": "颜色 {{color}}",
     "undo": "撤销",
-    "undoTitle": "撤销 (⌘Z)",
+    "undoTitle": "撤销（⌘Z）",
     "redo": "重做",
-    "redoTitle": "重做 (⌘⇧Z)",
+    "redoTitle": "重做（⌘⇧Z）",
     "capturedAlt": "捕获的选区",
     "discardConfirm": "丢弃标注？",
     "reselect": "重新选择",

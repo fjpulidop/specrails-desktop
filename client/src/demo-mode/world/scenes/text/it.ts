@@ -92,7 +92,7 @@ export const it: SceneTexts = {
     check: 'Eseguire i test e guardare il risultato',
     readyLive: 'È pronta: ogni criterio ha la sua prova, i controlli passano e la revisione non ha trovato nulla che blocchi. Se va bene così, si può consegnare.',
     readyAlone: 'Ogni criterio ha la sua prova, i controlli passano e la revisione non ha trovato nulla che blocchi. Ora la consegno.',
-    anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si può lanciare la catena dalla bacheca, far costruire una Spec da sola o unire la pull request già pronta.',
+    anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si può lanciare la catena dal Board, far costruire una Spec da sola o unire la pull request già pronta.',
   },
   projects: {
     opening: 'Quale obiettivo vuoi raggiungere? Qual è la tua missione di oggi? Raccontami l\'idea: trovo i repository che le si adattano e ti creo un progetto. E se preferisci un progetto completamente nuovo, chiedimelo: lo creerò e lo aggiungerò a Specrails per te.',
@@ -147,7 +147,7 @@ export const it: SceneTexts = {
       found: 'Il carrello sa già aggiungere più prodotti insieme, e questo si può sfruttare per ripetere un ordine. L’Intent è pronto: non devi decidere nulla.',
       relay: 'La missione ha guardato il codice e ha scritto l’Intent. Ecco come sapremo che il lavoro è finito:',
       question: 'Lascio che si costruisca da solo?',
-      already: 'Quell’Intent è già scritto. Si trova nella bacheca: «{spec}».',
+      already: 'Quell’Intent è già scritto. Si trova sul Board: «{spec}».',
     },
     build: {
       onRail: 'La Spec è su un rail. L’agente la costruisce da solo, entro i limiti del progetto. Aspetto che finisca.',
@@ -158,7 +158,7 @@ export const it: SceneTexts = {
     waiting: {
       stopped: '«{spec}» si è fermata e ha bisogno di te: {reason}', ready: 'Inoltre, «{spec}» è consegnata e i suoi controlli passano: la pull request #{pull} si può unire.', nothing: 'Al momento non c’è nulla in attesa.',
     },
-    merge: { done: 'Pull request unita. Ciò che ha consegnato ora è chiuso nella bacheca.', declined: 'Va bene, la lascio così com’è. La pull request resta aperta.', notReady: 'Non si può ancora unire: i suoi controlli sono in corso. Tra poco si può riprovare.' },
+    merge: { done: 'Pull request unita. Ciò che ha consegnato ora è chiuso sul Board.', declined: 'Va bene, la lascio così com’è. La pull request resta aperta.', notReady: 'Non si può ancora unire: i suoi controlli sono in corso. Tra poco si può riprovare.' },
     anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Qui sotto c’è qualche suggerimento da provare: ciò che faccio arriva all’app vera, qui accanto.',
     again: {
       title: 'Ripetere un ordine precedente', problem: 'Chi ordina le stesse cose ogni mese deve cercare di nuovo ogni prodotto.', outcome: 'Un ordine precedente si può ripetere con un clic.',
@@ -188,7 +188,7 @@ export const it: SceneTexts = {
     ],
     step: { name: 'Ripulire il codice postale prima del controllo', says: 'Il controllo guarda il testo così come è stato scritto. Deve guardare il codice postale in sé.' },
     review: 'Il controllo e ciò che viene salvato usano lo stesso valore ripulito. Nessun rilievo blocca.',
-    anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si possono provare la bacheca, i plugin e il collegamento con Jira.',
+    anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si possono provare il Board, i plugin e il collegamento con Jira.',
   },
   cloud: {
     office: 'Computer dell’ufficio', laptop: 'Portatile di Ana', phone: 'Telefono di Ana', profile: 'Negozio',

@@ -30,7 +30,7 @@ Ogni modifica viene scritta nella Spec, segnata come **modificata per questa Spe
 
 ## I valori predefiniti del progetto
 
-Ogni nuova Spec parte con le regole del progetto. Cambiale in **Impostazioni progetto ▸ Regole ▸ Regole di un rail**, oppure spunta **Usa queste regole anche per le prossime Spec di questo progetto** quando ne lanci una. **Torna a quelle di Specrails** ripristina i valori predefiniti.
+Ogni nuova Spec parte con le regole del progetto. Cambiale in **Impostazioni del progetto ▸ Regole ▸ Regole di un rail**, oppure spunta **Usa queste regole anche per le prossime Spec di questo progetto** quando ne lanci una. **Torna a quelle di Specrails** ripristina i valori predefiniti.
 
 ## Limiti di spesa
 

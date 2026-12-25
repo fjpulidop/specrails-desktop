@@ -68,7 +68,7 @@
     "contextWindowHint": "与服务器的上下文大小保持一致（n_ctx / num_ctx）。用于在窗口填满前压缩旧的工具结果。默认 32768。",
     "maxOutput": "每轮输出预算（token）",
     "maxOutputHint": "单个工具轮次的 max_tokens；被截断的轮次会以两倍预算重试一次。它计入上下文窗口，因此始终受剩余空间限制——若模型会私下思考（thinking 会消耗该预算），请调高。默认 8192。",
-    "reasoningEffortRailHint": "关闭时，此引擎在 rail 标题栏中不会显示推理强度选择器。",
+    "reasoningEffortRailHint": "关闭时，此引擎在 Rail 标题栏中不会显示推理强度选择器。",
     "presetTitle": "快速设置",
     "presetSmallModel": "小模型推荐",
     "presetSmallModelApplied": "已应用小模型预设",
@@ -83,7 +83,7 @@
     "collapse": "隐藏设置",
     "overflow": "更多操作",
     "addLocalHero": "添加本地引擎",
-    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理——成本由你掌控，数据不出你的网络。"
+    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理：成本由你掌控，代理读取的内容只会发送给你的引擎。如果项目在云端配置档中，它的任务也会加密后存入 Specrails Cloud。"
   },
   "cliNames": {
     "claude": "Claude",

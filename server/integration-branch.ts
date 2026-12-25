@@ -185,10 +185,10 @@ export async function resolveWorktreeBaseRef(
     repoDir,
   )
   if (exists.code === 0) {
-    // What the person integrated locally ("Integrate locally" commits to the
-    // local branch) but has not pushed yet is the newest work: a new worktree
-    // must start from it, never silently without it. Only a local branch with
-    // commits the remote lacks wins; an equal or older one starts from origin.
+    // What the person brought into their local branch and has not pushed yet is
+    // the newest work: a new worktree must start from it, never silently without
+    // it. Only a local branch with commits the remote lacks wins; an equal or
+    // older one starts from origin.
     const ahead = await countCommits(git, repoDir, `refs/remotes/origin/${integration.branch}..refs/heads/${integration.branch}`)
     if (ahead > 0) {
       const behind = await countCommits(git, repoDir, `refs/heads/${integration.branch}..refs/remotes/origin/${integration.branch}`)

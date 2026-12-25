@@ -8,7 +8,7 @@ Specrails Cloud bewahrt eine verschlüsselte Kopie dessen auf, was in deinen Pro
 | --- | --- |
 | Deine Profile und was darin ist, verschlüsselt | Bis du es herausnimmst oder das Profil oder das Konto löschst |
 | Dein GitHub-Name und zu jedem Computer und Telefon Name, Art und wann es zuletzt gesehen wurde, auch zu denen, die du entfernt hast | Bis du das Konto löschst |
-| Was deine Computer und Telefone voneinander verlangen, verschlüsselt | Acht Tage |
+| Die Aufträge zwischen deinen Computern und Telefonen, verschlüsselt | Acht Tage. Ältere werden nach und nach gelöscht, bei jedem neuen Auftrag |
 | Was deine Computer brauchen, um einem Telefon Benachrichtigungen zu senden, verschlüsselt | Bis du sie ausschaltest, das Telefon abmeldest oder es entfernst |
 | Die täglichen Kopien von alldem | Etwa fünf Wochen |
 
@@ -18,9 +18,9 @@ Der Server kann deine Projekte nicht lesen, nicht einmal ihre Namen. Er sieht ab
 
 Jedes Profil hat seine Schlüssel, und nur die Computer und Telefone, die du hereinlässt, haben sie.
 
-Am Vergleich der Buchstaben erkennst du, dass der andere deiner ist und niemand dazwischensteht. Du machst das einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen die neuen Schlüssel, wenn sie sich ändern, und keiner nimmt Aufträge des anderen an. Haben zwei deiner Computer das noch nicht getan, wähle **Buchstaben vergleichen…** in **Einstellungen ▸ Profile**.
+Am Vergleich der Buchstaben erkennst du, dass der andere Computer oder das Telefon dir gehört und niemand dazwischensteht. Du machst das einmal auf jedem der beiden. Bis dahin gibt keiner dem anderen die neuen Schlüssel, wenn sie sich ändern, und keiner nimmt Aufträge des anderen an. Haben zwei deiner Computer das noch nicht getan, wähle **Buchstaben vergleichen…** in **Einstellungen ▸ Profile**.
 
-Die Schlüssel ändern sich von selbst, wenn du einen Computer oder ein Telefon entfernst. Du kannst dort auch **Schlüssel jetzt wechseln…** wählen. Dann gilt dein Wiederherstellungscode weiter.
+Die Schlüssel ändern sich von selbst, wenn du einen Computer oder ein Telefon entfernst, nicht, wenn du dich dort nur abmeldest. Du kannst dort auch **Schlüssel jetzt wechseln…** wählen. Dann gilt dein Wiederherstellungscode weiter.
 
 ## Einen Computer oder ein Telefon entfernen {#remove}
 
@@ -38,16 +38,16 @@ Das alles findest du in **Einstellungen ▸ Profile**:
 | Wähle | Was passiert |
 | --- | --- |
 | **Hier nicht mehr teilen**, bei einem Projekt | Auf diesem Computer läuft es als lokales Projekt weiter. Die Cloud und deine anderen Computer behalten es |
-| **Aus der Cloud entfernen**, bei einem Projekt | Es verlässt das Profil für alle deine Computer. Jeder behält seine Kopie, als lokales Projekt |
-| **Profil löschen** | Es verschwindet aus der Cloud. Seine Projekte bleiben auf jedem Computer, der sie hat, als lokale Projekte |
+| **Aus der Cloud entfernen**, bei einem Projekt | Es verlässt das Profil für alle deine Computer. Jeder, der es hat, behält seine Kopie, als lokales Projekt. Hat es keiner geöffnet, ist es verloren |
+| **Profil löschen** | Es verschwindet aus der Cloud. Seine Projekte bleiben auf jedem Computer, der sie hat, als lokale Projekte. Eines, das kein Computer geöffnet hat, ist verloren |
 | **Abmelden** | Deine Projekte bleiben als lokale Projekte auf diesem Computer. Die Cloud und deine anderen Computer behalten ihre |
-| **Konto löschen…** | Alles, was die Cloud von dir aufbewahrt, wird gelöscht, für alle deine Computer und Telefone |
+| **Konto löschen…** | Deine Profile, der Wiederherstellungscode und dein GitHub-Name werden gelöscht, für alle deine Computer und Telefone |
 
 Nichts davon nimmt ein Projekt von einem Computer. Wo es als lokales Projekt weiterläuft, erhält es keine Änderungen mehr.
 
 ## Das Konto löschen {#delete-account}
 
-Wähle **Konto löschen…** und gib deinen GitHub-Namen ein. Die Profile mit allem darin, der Wiederherstellungscode und dein GitHub-Name werden gelöscht. Das lässt sich nicht rückgängig machen, und die täglichen Kopien des Servers brauchen bis zu etwa fünf Wochen, um es zu vergessen.
+Wähle **Konto löschen…** und gib deinen GitHub-Namen ein. Die Profile mit allem darin, der Wiederherstellungscode und dein GitHub-Name werden gelöscht. Das lässt sich nicht rückgängig machen, und die täglichen Kopien des Servers brauchen bis zu etwa fünf Wochen, um es zu vergessen. Die Firma, die den Server hostet, macht außerdem eigene Kopien, und es bleibt eine Zeile mit einer zufälligen Nummer und dem Datum: Das erklärt die [Datenschutzerklärung](https://specrails.dev/privacy).
 
 Vorher sagt dir Specrails, was auf diesem Computer fehlt, etwa ein Projekt, das du hier nie geöffnet hast: Es ist dann nur noch auf den Computern, die es haben. Willst du es behalten, öffne es hier, bevor du weitermachst.
 
@@ -55,5 +55,5 @@ Vorher sagt dir Specrails, was auf diesem Computer fehlt, etwa ein Projekt, das 
 
 - **Erstelle den Wiederherstellungscode, bevor du ihn brauchst.** Verlierst du alle Computer und hast keinen Code, kann niemand deine Profile auf einem neuen öffnen.
 - **Der letzte Computer.** Kann nur dieser deine Profile öffnen und gibt es keinen Code, geht mit dem Abmelden verloren, was in der Cloud ist. Specrails warnt dich vorher.
-- **Ein Computer oder ein Telefon von dir, entsperrt**, zeigt jedem, der davorsitzt oder es in der Hand hat, was es dir zeigt. Davor schützt dich die Verschlüsselung nicht.
+- **Ist ein Computer oder Telefon von dir entsperrt**, zeigt es jedem, der davorsitzt oder es in der Hand hat, was es dir zeigt. Davor schützt dich die Verschlüsselung nicht.
 - **Ein Projekt aus Specrails zu entfernen** betrifft nur den einen Computer, nicht die Cloud: Du kannst es dort wieder öffnen.

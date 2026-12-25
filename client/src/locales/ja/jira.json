@@ -38,15 +38,10 @@
     "search": "検索"
   },
   "mapping": {
-    "intro": "ステータスはカテゴリ（To Do / 進行中 / 完了）で自動的に対応付けられます。ワークフローが独自の名前を使う場合は上書きできます。",
+    "intro": "Spec の各状態に対応する Jira のステータスです。自動ではカテゴリ（To Do / 進行中 / 完了）で対応付けられます。ワークフローが独自の名前を使っている場合は、ここで選んでください。",
     "auto": "自動（カテゴリ別）",
-    "todo": "バックログ / To Do",
-    "inProgress": "進行中",
-    "onReview": "レビュー中",
-    "done": "完了",
-    "cancelled": "キャンセル",
     "loading": "ステータスを読み込み中…",
-    "loadFailed": "Jiraのステータスを読み込めませんでした。接続を確認して再試行してください。",
+    "loadFailed": "Jira のステータスを読み込めませんでした。接続を確認して再試行してください。",
     "retry": "再試行"
   },
   "review": {
@@ -60,7 +55,7 @@
   "status": {
     "connected": "{{key}} に接続済み",
     "enabledLabel": "同期を有効化",
-    "enabledHelp": "有効にすると、Spec が Jira と同期し、レールの結果がリンクされた課題を更新します。",
+    "enabledHelp": "有効にすると、Spec が Jira と同期し、リンクされた課題はそれぞれの Spec に合わせて動きます。",
     "pausedHelp": "同期は一時停止中です。Spec はボードに残りますが、Jira は更新されなくなります。",
     "syncNow": "今すぐ同期",
     "syncing": "同期中…",
@@ -76,16 +71,17 @@
     "dead": "{{count}} 件は対応が必要",
     "allSynced": "すべての更新が同期されました",
     "retry": "再試行",
-    "deadHelp": "上のステータスの対応付けと、各Jira課題で許可されている遷移を確認してから再試行してください。新しいリクエストに置き換えられた古いステータス変更は、対応不要になります。",
+    "deadHelp": "上のステータスの対応付けと、各 Jira 課題で許可されている遷移を確認してから再試行してください。新しいリクエストに置き換えられた古いステータス変更は、対応不要になります。",
     "opTransition": "ステータス更新",
     "opComment": "コメント",
     "opCreate": "課題を作成",
-    "issueFallback": "Jiraの課題 {{id}}",
-    "target": "移行先: {{status}}",
+    "issueFallback": "Jira の課題 {{id}}",
+    "target": "移行先：{{status}}",
     "retrying": "再試行中…",
-    "loadFailed": "保留中のJira更新を読み込めませんでした。",
+    "loadFailed": "保留中の Jira 更新を読み込めませんでした。",
     "opUpdate": "課題の編集",
-    "nonePending": "保留中のJira更新はありません"
+    "nonePending": "保留中の Jira 更新はありません",
+    "targetState": "移行先：「{{state}}」に対応するステータス"
   },
   "badge": {
     "openInJira": "Jira で開く"
@@ -101,21 +97,21 @@
       "branches": "ブランチ",
       "commits": "コミット"
     },
-    "goToTicket": "チケット {{key}} を開く",
+    "goToTicket": "課題 {{key}} を開く",
     "epic": "エピック"
   },
   "discard": {
     "moveButton": "{{status}} に移動",
-    "title": "仕様を {{status}} に移動しますか？",
-    "body": "この仕様の Jira 課題 {{key}} は削除されず、「{{status}}」に移動されます。任意で理由を追加できます。",
+    "title": "Spec を {{status}} に移動しますか？",
+    "body": "この Spec の Jira 課題 {{key}} は削除されず、「{{status}}」に移動されます。任意で理由を追加できます。",
     "commentLabel": "理由（任意）",
-    "commentPlaceholder": "この仕様を移動する理由は？",
+    "commentPlaceholder": "この Spec を移動する理由は？",
     "confirm": "{{status}} に移動",
     "moving": "移動中…",
     "movedToast": "{{key}} を {{status}} に移動しました",
     "configLabel": "破棄時に課題を移動する先",
-    "configHelp": "Jira と連携した仕様を破棄すると、その課題は削除されず、このステータスに移動されます。",
-    "configNone": "なし — 通常どおり削除",
+    "configHelp": "Spec を破棄すると、その Jira 課題はこのステータスに移ります。課題が削除されることはありません。",
+    "configNone": "なし：バックログに戻す",
     "reviewLabel": "破棄時の移動先"
   },
   "errors": {

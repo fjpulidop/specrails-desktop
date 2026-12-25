@@ -6,9 +6,9 @@ Specrails Cloud garde une copie chiffrée de ce que contiennent vos profils. Cet
 
 | Quoi | Pendant combien de temps |
 | --- | --- |
-| Vos profils et ce qu'ils contiennent, chiffrés | Jusqu'à ce que vous l'en retiriez, ou que vous supprimiez le profil ou le compte |
+| Vos profils et ce qu'ils contiennent, chiffrés | Jusqu'à ce que vous les retiriez, ou que vous supprimiez le profil ou le compte |
 | Votre nom GitHub, et le nom et le type de chaque ordinateur et téléphone, avec la dernière fois où il a été vu, y compris ceux que vous avez retirés | Jusqu'à ce que vous supprimiez le compte |
-| Ce que vos ordinateurs et téléphones se demandent, chiffré | Huit jours |
+| Les demandes entre vos ordinateurs et téléphones, chiffrées | Huit jours. Les plus anciennes sont supprimées peu à peu, à chaque nouvelle demande |
 | Ce dont vos ordinateurs ont besoin pour envoyer des notifications à un téléphone, chiffré | Jusqu'à ce que vous les désactiviez, que vous déconnectiez le téléphone ou que vous le retiriez |
 | Les copies quotidiennes de tout cela | Cinq semaines environ |
 
@@ -20,7 +20,7 @@ Chaque profil a ses clés, et seuls les ordinateurs et téléphones que vous lai
 
 Comparer les lettres vous permet de savoir que l'autre est bien à vous, sans personne entre les deux. Cela se fait une fois sur chacun des deux. D'ici là, aucun ne donne à l'autre les nouvelles clés quand elles changent, et aucun n'accepte les demandes de l'autre. Si deux de vos ordinateurs ne l'ont pas fait, choisissez **Comparer les lettres…** dans **Paramètres ▸ Profils**.
 
-Les clés changent d'elles-mêmes quand vous retirez un ordinateur ou un téléphone. Vous pouvez aussi y choisir **Changer les clés maintenant…**. Dans ce cas, votre code de récupération reste valable.
+Les clés changent d'elles-mêmes quand vous retirez un ordinateur ou un téléphone, pas quand vous vous y déconnectez seulement. Au même endroit, vous pouvez aussi choisir **Changer les clés maintenant…**. Dans ce cas, votre code de récupération reste valable.
 
 ## Retirer un ordinateur ou un téléphone {#remove}
 
@@ -38,16 +38,16 @@ Tout cela se trouve dans **Paramètres ▸ Profils** :
 | Choisissez | Ce qui se passe |
 | --- | --- |
 | **Ne plus partager ici**, sur un projet | Sur cet ordinateur, il continue comme projet local. Le cloud et vos autres ordinateurs le gardent |
-| **Retirer du cloud**, sur un projet | Il quitte le profil pour tous vos ordinateurs. Chacun garde sa copie, comme projet local |
-| **Supprimer le profil** | Il disparaît du cloud. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux |
+| **Retirer du cloud**, sur un projet | Il quitte le profil pour tous vos ordinateurs. Chacun de ceux qui l'ont garde sa copie, comme projet local. Si aucun ne l'a ouvert, il est perdu |
+| **Supprimer le profil** | Il disparaît du cloud. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux. Celui qu'aucun ordinateur n'a ouvert est perdu |
 | **Se déconnecter** | Vos projets restent sur cet ordinateur comme projets locaux. Le cloud et vos autres ordinateurs gardent les leurs |
-| **Supprimer le compte…** | Tout ce que le cloud garde de vous est supprimé, pour tous vos ordinateurs et téléphones |
+| **Supprimer le compte…** | Vos profils, le code de récupération et votre nom GitHub sont supprimés, pour tous vos ordinateurs et téléphones |
 
 Rien de tout cela n'enlève un projet d'un ordinateur. Là où il continue comme projet local, il ne reçoit plus de modifications.
 
 ## Supprimer le compte {#delete-account}
 
-Choisissez **Supprimer le compte…** et saisissez votre nom GitHub. Les profils avec tout leur contenu, le code de récupération et votre nom GitHub sont supprimés. C'est irréversible, et les copies quotidiennes du serveur mettent jusqu'à cinq semaines environ à l'oublier.
+Choisissez **Supprimer le compte…** et saisissez votre nom GitHub. Les profils avec tout leur contenu, le code de récupération et votre nom GitHub sont supprimés. C'est irréversible, et les copies quotidiennes du serveur mettent jusqu'à cinq semaines environ à l'oublier. L'entreprise qui héberge le serveur fait aussi ses propres copies, et il reste une ligne avec un numéro aléatoire et la date : la [politique de confidentialité](https://specrails.dev/privacy) l'explique.
 
 Avant cela, Specrails vous dit ce qui manque sur cet ordinateur, comme un projet que vous n'y avez jamais ouvert : il ne sera plus que sur les ordinateurs qui l'ont. Si vous le voulez, ouvrez-le ici avant de continuer.
 

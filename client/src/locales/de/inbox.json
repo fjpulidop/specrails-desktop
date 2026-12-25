@@ -31,7 +31,7 @@
   },
   "actions": {
     "open": "Öffnen",
-    "retry": "Wiederholen",
+    "retry": "Erneut versuchen",
     "raiseCap": "Limit erhöhen",
     "openMission": "Mission öffnen",
     "openIntent": "Intent öffnen",
@@ -76,9 +76,9 @@
         "month": "Monatslimit des Projekts erreicht"
       },
       "desktop": {
-        "day": "Globales Tageslimit erreicht",
-        "week": "Globales Wochenlimit erreicht",
-        "month": "Globales Monatslimit erreicht"
+        "day": "App-weites Tageslimit erreicht",
+        "week": "App-weites Wochenlimit erreicht",
+        "month": "App-weites Monatslimit erreicht"
       }
     },
     "detail": "{{spent}} von {{budget}} ausgegeben"

@@ -53,7 +53,7 @@
       "findings": "评审次数已用完，仍有阻塞性发现",
       "stopped": "Spec 已停止",
       "abandoned": "已没有电脑在构建：你可以在这里继续",
-      "redeliver": "交付后的工作等待发布"
+      "redeliver": "交付后的工作等待再次交付"
     }
   },
   "intent": {
@@ -376,7 +376,7 @@
       "budgetProject": "代理在每个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
       "machine": "严格：不用 sudo，不改系统配置，不盲目下载，不碰凭据。只为当前用户安装工具。",
       "keepTheBar": "绝不靠删除或停用测试、降低阈值来过关。测试本身有错就改正，并说明。",
-      "personOnly": "密钥、账号、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
+      "personOnly": "密钥、账户、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
       "noProgress": "同一个失败反复出现：先提醒它换个思路，然后停止。",
       "specrailsFailure": "Specrails 自身出故障时会重试，然后停止。绝不绕过。"
     },
@@ -551,7 +551,7 @@
   "commands": {
     "heading": "在别处编写的命令",
     "launchAccepts": "在这里构建会在这台电脑上运行这些命令。启动即表示接受。",
-    "ask": "在这里构建会在这台电脑上运行这些命令。接受前请先阅读。不接受时，将运行上次接受的检查，由这些命令证明的内容仍为未证明。",
+    "ask": "在这里构建会在这台电脑上运行这些命令。接受前请先阅读。不接受时，将运行上次接受的检查，本应由这些命令证明的内容仍未得到证明。",
     "review": "它们来自你的另一台电脑或手机，在你接受之前不会在这里运行。",
     "accept": "接受",
     "acceptAndBuild": "接受并构建",
@@ -586,7 +586,7 @@
     "confirmBody": "它会从正在进行的工作列表中移除。它的工作保持原样，你可以恢复它。"
   },
   "rails": {
-    "title": "Rails",
+    "title": "Rail",
     "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
     "step": "第 {{number}} 步，共 {{of}} 步：{{text}}",
@@ -690,10 +690,10 @@
     "moveDown": "下移",
     "takeOut": "移出这条链",
     "open": "打开 #{{id}}",
-    "pullRequest": "Pull request",
+    "pullRequest": "拉取请求",
     "launchDialog": {
       "title": "构建整个计划",
-      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支；如果仓库有远程仓库，最终合为一个 pull request。这些规则适用于每个 Spec。",
+      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支；如果仓库有远程仓库，最终合为一个拉取请求。这些规则适用于每个 Spec。",
       "confirm": "构建整个计划",
       "engine": "由谁构建其 Spec",
       "engineHint": "默认是规划该链的任务的代理。适用于每个尚未开始的 Spec。"
@@ -711,7 +711,7 @@
       "action": "加入一条链…",
       "hint": "排在其他 Spec 之后，在同一分支上构建",
       "title": "加入一条链",
-      "description": "一条链中的 Spec 在同一分支上依次构建；如果仓库有远程仓库，最终合为一个 pull request。",
+      "description": "一条链中的 Spec 在同一分支上依次构建；如果仓库有远程仓库，最终合为一个拉取请求。",
       "existing": "链",
       "newChain": "新建链",
       "name": "链的名称",
@@ -725,23 +725,23 @@
       "headline_other": "{{count}} 个 Spec 的计划",
       "ready": "已保存"
     },
-    "startsItself": "链「{{name}}」会在轮到它时启动它。",
-    "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后：这条链的 Spec 会按顺序构建。",
-    "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。",
+    "startsItself": "链“{{name}}”会在轮到它时启动它。",
+    "waitsForFirst": "它在链“{{name}}”中排在 #{{id}} 之后：这条链的 Spec 会按顺序构建。",
+    "startsChain": "它是链“{{name}}”的第一个：构建它会让链开始运行，后续 Spec 在同一分支上继续。",
     "prClosed": {
       "standing": "已停止 · 拉取请求已关闭",
       "note": "它的拉取请求在未合并的情况下被关闭。重新启动以在新的拉取请求中重建它的 Spec，或将其丢弃。",
       "relaunch": "重新启动链",
       "discard": "丢弃链",
-      "discardTitle": "丢弃链「{{name}}」？",
-      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
+      "discardTitle": "丢弃链“{{name}}”？",
+      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 Rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
     }
   },
   "merge": {
     "action": "合并",
     "merging": "正在合并…",
     "ready": "{{prs}} 可以合并到 {{base}}",
-    "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并;草稿会先标记为就绪。",
+    "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并；草稿会先标记为就绪。",
     "readyDetailHere": "此仓库没有远程仓库，因此就在这台电脑上合并。你尚未提交的内容保持原样。",
     "waiting": "{{prs}} 暂时还不能合并",
     "reason": {
@@ -753,7 +753,7 @@
       "blocked": "仓库的规则暂时不允许合并。",
       "checking": "GitHub 仍在判断是否可以合并。",
       "closed": "该拉取请求已关闭。",
-      "unknown": "无法访问 GitHub,稍后会再次读取。",
+      "unknown": "无法访问 GitHub，稍后会再次读取。",
       "not-delivered": "尚未交付。",
       "no-pull-request": "没有拉取请求。",
       "in-chain": "它会随所在的链一起合并。",
@@ -772,10 +772,10 @@
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
     "confirmBodyHere": "Specrails 会在这台电脑上将 {{prs}} 按交付时的状态合并到 {{base}}。不会发布任何内容。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
-    "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。",
-    "withChain": "随所在的链「{{name}}」一起:所有 Spec 共用一个拉取请求。",
-    "withChainHere": "随所在的链「{{name}}」一起：所有 Spec 共用一个分支。",
-    "chainNotDone": "待链「{{name}}」的所有 Spec 完成后,会随链一起合并。",
+    "queued": "GitHub 已接受 {{prs}}：队列允许后即会合并。",
+    "withChain": "随所在的链“{{name}}”一起：所有 Spec 共用一个拉取请求。",
+    "withChainHere": "随所在的链“{{name}}”一起：所有 Spec 共用一个分支。",
+    "chainNotDone": "待链“{{name}}”的所有 Spec 完成后，会随链一起合并。",
     "resolve": {
       "conflict": "解决冲突",
       "checks-failing": "修复检查",
@@ -787,7 +787,7 @@
       "behind": "正在同步更新…"
     },
     "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
-    "resolveAsked": "已请其代理处理:可在其任务中跟进。",
+    "resolveAsked": "已请其代理处理：可在其任务中跟进。",
     "closed": "{{prs}} 在未合并的情况下被关闭",
     "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。",
     "foreign": "{{prs}} 不属于此项目",
@@ -821,14 +821,14 @@
       "started": "开始构建",
       "stopped": "已停止",
       "delivered": "已交付",
-      "reviewed": "已审查",
+      "reviewed": "已评审",
       "rules": "规则已更改",
       "closed": "已关闭",
       "discarded": "已丢弃",
       "reopened": "已恢复",
       "trashed": "已删除",
-      "restored": "已从删除中找回",
-      "brought_back": "回到较早的版本",
+      "restored": "已找回",
+      "brought_back": "已回到较早的版本",
       "cleared": "历史记录已清空"
     },
     "who": {
@@ -840,7 +840,7 @@
     "via": {
       "mcp": "通过 MCP",
       "companion": "从你的手机",
-      "order": "由另一台电脑下达"
+      "order": "来自另一台电脑的请求"
     },
     "look": "查看此版本",
     "title": "{{when}} 的版本",
@@ -855,7 +855,7 @@
       "new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。"
     },
     "stays": "不会恢复的内容：{{fields}}。",
-    "jira": "它的 Jira 议题也会更改：{{fields}}。",
+    "jira": "它的 Jira 工单也会更改：{{fields}}。",
     "bringBack": "恢复此版本",
     "makeNew": "创建新的 Intent",
     "newInstead": "改为用它创建新的 Intent",

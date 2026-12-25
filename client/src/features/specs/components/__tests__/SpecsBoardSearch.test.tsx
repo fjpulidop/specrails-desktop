@@ -113,7 +113,7 @@ describe('SpecsBoard search', () => {
     expect(screen.queryByTestId('specs-active-filters')).toBeNull()
     type('paddle')
     const row = screen.getByTestId('specs-active-filters')
-    expect(row).toHaveTextContent('Search: "paddle"')
+    expect(row).toHaveTextContent('Search: “paddle”')
     expect(screen.getByTestId('specs-result-count')).toHaveTextContent('1 of 4')
     fireEvent.click(screen.getByTestId('specs-filter-chip-remove-search'))
     expect(search().value).toBe('')
@@ -141,7 +141,7 @@ describe('SpecsBoard search', () => {
   it('shows a search-specific empty state', () => {
     renderBoard()
     type('zzz')
-    expect(screen.getByText('No specs match "zzz"')).toBeInTheDocument()
+    expect(screen.getByText('No Specs match “zzz”')).toBeInTheDocument()
     expect(screen.getByTestId('specs-board-clear-filters')).toBeInTheDocument()
   })
 })

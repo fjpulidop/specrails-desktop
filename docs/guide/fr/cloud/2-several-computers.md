@@ -10,13 +10,13 @@ Choisissez le profil dans la barre de titre. Dans la barre latérale, un projet 
 - **Utiliser un dossier** : vous avez déjà une copie du même dépôt.
 - **Utiliser un projet** : il est déjà dans Specrails sur cet ordinateur. Ses Specs et ses missions rejoignent celles du cloud.
 
-**Tout ouvrir ici…** ouvre le profil entier : Specrails utilise ce que cet ordinateur a déjà, clone le reste l'un après l'autre et vous laisse ce qu'il ne peut pas faire, comme un dépôt qui n'est pas sur GitHub. Cela continue même si vous fermez la fenêtre.
+**Tout ouvrir ici…** ouvre le profil entier : Specrails utilise ce que cet ordinateur a déjà, clone le reste, un projet après l'autre, et vous laisse ce qu'il ne peut pas faire, comme un dépôt qui n'est pas sur GitHub. Cela continue même si vous fermez la fenêtre.
 
 Choisissez ensuite **Ce qui manque sur cet ordinateur**, dans le menu du profil, dans **Paramètres ▸ Profils**. Vous y trouvez les programmes, les connexions, les variables d'environnement et les dépôts dont ces projets ont besoin.
 
 ## Voir ce que font les autres
 
-- **Une Spec ou une chaîne** indique quel ordinateur la construit, et une Spec aussi à quelle étape elle en est.
+- **Une Spec ou une chaîne** indique quel ordinateur la construit. Une Spec dit aussi à quelle étape elle en est.
 - **Une mission** indique quel ordinateur l'a, et depuis combien de temps son agent travaille. Vous pouvez la lire ici à mesure qu'elle avance : ce que dit l'agent arrive environ une fois par minute.
 - **Ce qui vous attend là-bas** se voit dans sa Spec ou dans sa mission. Vous y répondez sur cet ordinateur-là, ou depuis celui-ci si l'autre [accepte ses demandes](3-ask-another-computer.md).
 
@@ -26,7 +26,7 @@ Un seul ordinateur à la fois construit une Spec ou écrit dans une mission. Pou
 
 - **Une Spec** en construction attend ici, arrêtée, que vous la démarriez. Elle repart de ce qui était déjà livré ou, si rien ne l'était, de la branche du projet. Le travail non livré reste sur l'autre ordinateur.
 - **Une Spec d'une chaîne** vient avec toute la chaîne, qui attend que vous la relanciez.
-- **Une mission** continue à partir de ses messages. L'agent d'ici sait ce qui s'est dit, pas ce que l'autre retenait en plus, et les modifications non commitées restent là-bas.
+- **Une mission** continue à partir de ses messages. L'agent d'ici sait ce qui s'est dit, pas ce que l'autre retenait en plus, et les modifications qui n'ont pas été poussées vers le dépôt restent là-bas.
 - **Une mission qui construit une Spec** vient avec cette Spec. Specrails vous le dit avant que vous ne disiez oui.
 
 ## Trancher entre deux modifications {#conflicts}
@@ -43,13 +43,13 @@ Il vous faut en revanche une connexion pour démarrer une construction, pour liv
 
 ## Ce qu'ils dépensent {#spending}
 
-Quand un autre ordinateur a dépensé quelque chose, **Analytics** additionne tout et indique, sous le total, combien chacun a dépensé. En haut, choisissez **Tous les ordinateurs** ou **Cet ordinateur**. Les autres partagent ce qu'ils ont dépensé par jour, pas chaque appel : **Top specs** et **Toutes les invocations** ne montrent donc que ce qu'a fait cet ordinateur.
+Quand un autre ordinateur a dépensé quelque chose, **Statistiques** additionne tout et indique, sous le total, combien chacun a dépensé. En haut, choisissez **Tous les ordinateurs** ou **Cet ordinateur**. Les autres partagent ce qu'ils ont dépensé par jour, pas chaque appel : **Top Specs** et **Toutes les invocations** ne montrent donc que ce qu'a fait cet ordinateur.
 
 Les limites de dépense comptent séparément sur chaque ordinateur. Avec une limite quotidienne de 10 dollars, deux ordinateurs peuvent en dépenser 20 à eux deux. Une Spec que vous continuez sur un autre y retrouve sa limite entière.
 
 ## À garder à l'esprit
 
 - **Un ordinateur éteint garde ce qu'il faisait**, et reprend à son retour. S'il ne doit pas revenir, [retirez-le](5-keys-and-account.md#remove) : la liste [À traiter](../getting-started/7-the-inbox.md) des autres indique alors **Plus personne ne la construit**, et vous pouvez prendre la suite.
-- **Mettez Specrails à jour sur tous.** Un profil écrit par une version plus récente peut seulement être lu sur un ordinateur qui en a une plus ancienne.
+- **Mettez Specrails à jour sur tous.** Sur un ordinateur qui a une version plus ancienne, un profil écrit par une plus récente est en lecture seule.
 - **Les commandes attendent votre oui.** Une vérification ou une preuve écrite sur un autre ordinateur ne s'exécute pas sur celui-ci tant que vous ne l'avez pas acceptée, dans **Paramètres du projet ▸ Commandes de vérification** ou en lançant la Spec.
 - **Ce que vous supprimez l'est partout.** Une Spec ou une mission supprimée va dans **Supprimés récemment** sur chaque ordinateur.

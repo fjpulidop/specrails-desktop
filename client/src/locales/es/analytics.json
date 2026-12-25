@@ -8,7 +8,7 @@
     "fileSummary": "Resúmenes de archivo",
     "loop": "Loops (anteriores)",
     "chatSidebar": "Chat",
-    "specLauncher": "Lanzador de specs",
+    "specLauncher": "Lanzador de Specs",
     "proposal": "Propuesta",
     "agentStudio": "Agent Studio",
     "setup": "Configuración",
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocaciones",
   "page": {
     "title": "Analíticas",
-    "subtitle": "En qué se va el gasto: coste, tokens y actividad por modelo, spec y motor.",
+    "subtitle": "En qué se va el gasto: coste, tokens y actividad por modelo, Spec y motor.",
     "all": "Todo",
     "engine": "Motor",
     "failedToLoad": "No se pudieron cargar las analíticas. Inténtalo de nuevo.",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filtrar por categoría",
     "surfaceChip": "Superficie: {{surface}}",
     "clearSurfaceFilter": "Quitar filtro de superficie",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Todos los motores",
     "period": "Periodo"
   },
@@ -117,13 +117,13 @@
   },
   "topTickets": {
     "title": "Specs principales",
-    "empty": "Sin actividad de specs en este periodo.",
+    "empty": "Sin actividad de Specs en este periodo.",
     "unattributed": "Sin atribuir",
-    "deletedTicket": "spec eliminada #{{id}}",
+    "deletedTicket": "Spec eliminada #{{id}}",
     "costUnavailable": "coste no disponible",
-    "costUnavailableTooltip": "Ninguna invocación de esta spec expuso telemetría de coste.",
+    "costUnavailableTooltip": "Ninguna invocación de esta Spec expuso telemetría de coste.",
     "costPartiallyUnavailable": "no disponibles: {{count}}",
-    "costPartiallyUnavailableTooltip": "Solo el subtotal conocido; algunas invocaciones de esta spec no tienen coste disponible."
+    "costPartiallyUnavailableTooltip": "Solo el subtotal conocido; algunas invocaciones de esta Spec no tienen coste disponible."
   },
   "table": {
     "title": "Todas las invocaciones",
@@ -214,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Escribir y refinar specs"
+      "why": "Escribir y refinar Specs"
     },
     "code": {
       "label": "Código",
@@ -261,9 +261,9 @@
         "month": "Límite mensual del proyecto (USD)"
       },
       "desktop": {
-        "day": "Límite diario global (USD)",
-        "week": "Límite semanal global (USD)",
-        "month": "Límite mensual global (USD)"
+        "day": "Límite diario de toda la app (USD)",
+        "week": "Límite semanal de toda la app (USD)",
+        "month": "Límite mensual de toda la app (USD)"
       }
     },
     "noCap": "Sin límite",

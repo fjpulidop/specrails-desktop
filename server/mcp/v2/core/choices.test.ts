@@ -174,7 +174,7 @@ describe('choice helpers', () => {
     const es = (await call(asking, T, { action: 'decide', ref, lang: 'es' })).envelope
     expect(es.data.choices).toHaveLength(2)
     expect(es.menuOther).toBe('Otra cosa — escríbelo')
-    expect(es.summary).toContain('"Otra cosa — escríbelo"')
+    expect(es.summary).toContain('«Otra cosa — escríbelo»')
     const en = (await call(asking, T, { action: 'decide', ref, lang: 'en' })).envelope
     expect(en.menuOther).toBeUndefined()
     // A confirmation is a yes/no menu: the same item, in the same words as its message.

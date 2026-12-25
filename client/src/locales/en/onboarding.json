@@ -1,23 +1,23 @@
 {
   "entry": {
     "try": "Try it on a sample project",
-    "cost": "Looking around is free. Running a spec costs about {{usd}} (≈ estimate).",
+    "cost": "Looking around is free. Building a Spec costs about {{usd}} (≈ estimate).",
     "local": "Looking around is free. Runs on your local engine, with no API cost.",
     "recordedOnly": "No AI provider is ready yet, so you can watch a recorded run instead."
   },
   "dialog": {
     "title": "Try Specrails on a sample project",
-    "description": "A tiny game and three ready-made specs. You will see a spec built on a rail and delivered, without touching your own code.",
+    "description": "A tiny game and three ready-made Specs. You will see a Spec built on a rail and delivered, without touching your own code.",
     "gets": {
       "repo": "A small web game ({{name}}) in its own git repository",
-      "specs": "Three ready-made specs on your board",
-      "nothingRuns": "Nothing runs until you press Run"
+      "specs": "Three ready-made Specs on your board",
+      "nothingRuns": "Nothing is built until you say so"
     },
     "folder": "Folder",
     "folderHint": "Created here, inside your home folder. An existing folder is never overwritten.",
     "choose": "Choose folder",
     "chooseTitle": "Choose where to create the sample",
-    "runLater": "When you run a spec later",
+    "runLater": "When you build a Spec later",
     "localAlso": "Your local engine ({{engine}}) is also available, with no API cost.",
     "noProvider": "No AI provider is ready yet. You can still create the sample and watch a recorded run.",
     "notSignedIn": "Your AI provider is installed but not signed in. You can still create the sample and watch a recorded run.",
@@ -50,8 +50,8 @@
   },
   "steps": {
     "spec": {
-      "title": "The spec",
-      "body": "These three specs are written for you. Each says what to build and how to know it is done."
+      "title": "The Spec",
+      "body": "These three Specs are written for you. Each says what to build and how to know it is done."
     },
     "rail": {
       "title": "The rail",
@@ -71,11 +71,11 @@
     "started": "Started. It takes about {{low}}–{{high}} min; follow it in the rail.",
     "delivered": "Delivered: each criterion has its proof. Open the Spec to see it.",
     "stopped": "It stopped before it was finished. Open the Spec to see why and go on.",
-    "cta": "Run the first spec",
+    "cta": "Build the first Spec",
     "launching": "Starting…",
     "overBudget": "Today's limit is already reached. Raise it in Analytics ▸ Spend limits, then try again.",
-    "failed": "Couldn’t launch the spec. Try again.",
-    "failedDetail": "Couldn’t launch the spec: {{detail}}"
+    "failed": "Couldn’t launch the Spec. Try again.",
+    "failedDetail": "Couldn’t launch the Spec: {{detail}}"
   },
   "pill": {
     "label": "Sample project",
@@ -98,12 +98,12 @@
   },
   "recording": {
     "title": "A recorded run",
-    "description": "What building the first spec looks like, from the spec to its delivery.",
+    "description": "What building the first Spec looks like, from the Spec to its delivery.",
     "badge": "Recording: nothing is running and nothing is charged",
     "logLabel": "Recorded run log",
     "lines": {
       "setup": "Checkout ready on its own branch",
-      "specPhase": "The agent reads the spec and the project",
+      "specPhase": "The agent reads the Spec and the project",
       "implementPhase": "Building the change",
       "implementDone": "Change written · 4 files modified",
       "testPhase": "Proving each acceptance criterion",
@@ -182,7 +182,7 @@
       },
       "panel": {
         "title": "The work, up close",
-        "body": "This side panel shows the project’s rails, specs, costs, browser, terminal and files without leaving the mission.",
+        "body": "This side panel shows the project’s rails, Specs, costs, browser, terminal and files without leaving the mission.",
         "bodyGuided": "This side panel shows the project’s costs, browser, terminal and files without leaving the mission. Specs and rails join it once you have them."
       },
       "topbar": {
@@ -195,17 +195,17 @@
       },
       "modes": {
         "title": "And there is a Board",
-        "body": "Mission is for talking. The Board shows the same work as specs and rails, and has its own short tour the first time you open it. To find anything, press {{search}}."
+        "body": "Mission is for talking. The Board shows the same work as Specs and rails, and has its own short tour the first time you open it. To find anything, press {{search}}."
       }
     },
     "board": {
       "specs": {
         "title": "This is the Board",
-        "body": "The same project, as a list of specs. A spec says what to build and how to know it is done. Filter them by status at the top."
+        "body": "The same project, as a list of Specs. A Spec says what to build and how to know it is done. Filter them by status at the top."
       },
       "newSpec": {
-        "title": "Add a spec",
-        "body": "Describe an idea and let the AI write the spec, or write it yourself."
+        "title": "Add a Spec",
+        "body": "Describe an idea and let the AI write the Spec, or write it yourself."
       },
       "rail": {
         "title": "Rails do the work",
@@ -232,8 +232,8 @@
     "dismiss": "Hide this tip",
     "hint": {
       "mission": "A mission is your chat: the same conversation as in your CLI, with your repository and its whole history.",
-      "spec": "A spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.",
-      "rail": "A rail is a session you leave running: the agent builds a spec alone, within its rules, until it is delivered."
+      "spec": "A Spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.",
+      "rail": "A rail is a session you leave running: the agent builds a Spec alone, within its rules, until it is delivered."
     }
   }
 }

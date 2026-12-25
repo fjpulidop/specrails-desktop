@@ -195,7 +195,7 @@ describe('specrails_overview(project)', () => {
       chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'The checks of #4 failed.' }],
     })
     expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
-    expect(envelope.summary).toBe('Shop API: 4 specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
+    expect(envelope.summary).toBe('Shop API: 4 Specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
   })
 
   it('words the spec columns of the summary in the call\'s language', async () => {
@@ -240,7 +240,7 @@ describe('specrails_overview(context)', () => {
       rails: [{ ref: 'spec:shop-api/4', standing: 'working' }], chains: [], git: { branch: 'main', dirty: true, worktrees: 0 },
     })
     expect(envelope.data.unavailable).toBeUndefined()
-    expect(envelope.summary).toBe('Shop API briefing: 1 specs, 1 on rails, branch main (uncommitted changes).')
+    expect(envelope.summary).toBe('Shop API briefing: 1 Specs, 1 on rails, branch main (uncommitted changes).')
     route(/^\/projects\/p1\/git$/, () => ({ status: 500, body: { error: 'boom' } }))
     expect((await overview({ action: 'context', project: 'shop-api' })).envelope.data.unavailable).toEqual(['git'])
   })

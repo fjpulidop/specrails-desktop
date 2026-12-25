@@ -14,7 +14,7 @@ Per una Spec, annota il suo numero, il suo stato e cosa dice il suo pannello in 
 
 ## Registro delle azioni degli agenti
 
-**Impostazioni progetto ▸ Audit degli agenti ▸ Registro delle azioni degli agenti** tiene un log di ciò che gli agenti hanno letto, scritto, eseguito, chiamato tramite MCP o scaricato in questo progetto, comprese tutte le azioni che la [policy di sicurezza degli agenti](../building/6-agent-safety-policy.md) ha bloccato. Scegli per quanti giorni conservarlo. Il contenuto dei file e i valori d’ambiente non vengono mai salvati. Non viene inviato nulla da nessuna parte.
+**Impostazioni del progetto ▸ Audit degli agenti ▸ Registro delle azioni degli agenti** tiene un log di ciò che gli agenti hanno letto, scritto, eseguito, chiamato tramite MCP o scaricato in questo progetto, comprese tutte le azioni che la [policy di sicurezza degli agenti](../building/6-agent-safety-policy.md) ha bloccato. Scegli per quanti giorni conservarlo. Il contenuto dei file e i valori d’ambiente non vengono mai salvati. Non viene inviato nulla da nessuna parte.
 
 ## Condividere una segnalazione circoscritta
 

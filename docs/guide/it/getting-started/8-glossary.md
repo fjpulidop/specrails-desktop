@@ -14,7 +14,7 @@ Vieni da Claude Code o Codex? Specrails mantiene il modo in cui già lavori, una
 
 ## Missione {#mission}
 
-Una missione è la tua chat: una conversazione con un agente, legata a un progetto, come in Claude Code o Codex. Scegli il provider, il modello e l’effort. L’agente legge il tuo repository e risponde con parole tue. Una missione conserva tutta la sua cronologia, così puoi tornarci. Vedi [la tua prima missione](../missions/1-first-mission.md).
+Una missione è la tua chat: una conversazione con un agente, legata a un progetto, come in Claude Code o Codex. Scegli il provider, il modello e lo sforzo. L’agente legge il tuo repository e risponde con parole tue. Una missione conserva tutta la sua cronologia, così puoi tornarci. Vedi [la tua prima missione](../missions/1-first-mission.md).
 
 ## Intent {#intent}
 

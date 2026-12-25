@@ -30,7 +30,7 @@ vi.mock('@dnd-kit/utilities', () => ({
   },
 }))
 
-// "New spec" starts a mission: its own test (SpecsBoard.newSpec.test.tsx) covers it.
+// "New Spec" starts a mission: its own test (SpecsBoard.newSpec.test.tsx) covers it.
 vi.mock('../../../missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 function makeTicket(overrides: Partial<LocalTicket> = {}): LocalTicket {
@@ -71,15 +71,15 @@ describe('SpecsBoard', () => {
 
   it('shows empty state when no tickets', () => {
     render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    expect(screen.getByText('No specs yet')).toBeInTheDocument()
-    expect(screen.getByText(/Click "New spec" to get started/i)).toBeInTheDocument()
+    expect(screen.getByText('No Specs yet')).toBeInTheDocument()
+    expect(screen.getByText(/Click “New spec” to get started/i)).toBeInTheDocument()
   })
 
   it('shows load error with Retry instead of the empty state', () => {
     const onRetry = vi.fn()
     render(<SpecsBoard tickets={[]} isLoading={false} error="request failed" onRetry={onRetry} onTicketClick={onTicketClick} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load specs')
-    expect(screen.queryByText('No specs yet')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load Specs')
+    expect(screen.queryByText('No Specs yet')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
@@ -227,8 +227,8 @@ describe('SpecsBoard', () => {
       />,
       { route: '/?status=all' },
     )
-    expect(screen.queryByText('No specs yet')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Click "New spec" to get started/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('No Specs yet')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Click “New spec” to get started/i)).not.toBeInTheDocument()
     expect(screen.getByText('Closed · 1')).toBeInTheDocument()
   })
 

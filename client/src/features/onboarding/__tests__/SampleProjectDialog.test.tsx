@@ -32,7 +32,7 @@ describe('SampleProjectDialog', () => {
   it('confirms the folder, says what is created and states the cost as an estimate before anything runs', () => {
     setup()
     expect(screen.getByTestId('sample-folder')).toHaveValue('/Users/me/Specrails Samples/tic-tac-toe')
-    expect(screen.getByText(/Nothing runs until you press Run/i)).toBeInTheDocument()
+    expect(screen.getByText(/Nothing is built until you say so/i)).toBeInTheDocument()
     const cost = screen.getByTestId('sample-cost')
     expect(cost).toHaveAttribute('data-billing', 'metered')
     expect(cost).toHaveTextContent(/≈ \$0\.50–\$2/)

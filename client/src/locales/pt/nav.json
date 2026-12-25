@@ -37,7 +37,7 @@
     "darkMode": "Mudar para o modo escuro",
     "themeFailed": "Não foi possível mudar o tema",
     "docs": "Docs",
-    "analytics": "Análises de todos os projetos",
+    "analytics": "Estatísticas de todos os projetos",
     "companion": "Companion",
     "settings": "Definições",
     "plugins": "Plugins",
@@ -46,7 +46,7 @@
     "sectionTools": "Espaço de trabalho",
     "sectionProjects": "Projetos",
     "showEverything": "Mostrar tudo",
-    "showEverythingHint": "Mostrar já o Quadro, as specs, os rails e o Intent, mesmo antes de os usar",
+    "showEverythingHint": "Mostrar já o Quadro, as Specs, os rails e o Intent, mesmo antes de os usar",
     "showEverythingDone": "Está tudo visível. Definições ▸ Aparência ▸ Interface repõe a vista adaptável.",
     "showEverythingFailed": "Não foi possível mostrar tudo. Tente novamente."
   },
@@ -55,8 +55,8 @@
   },
   "rightSidebar": {
     "projectTitle": "Projeto",
-    "dashboard": "Dashboard",
-    "analytics": "Análises",
+    "dashboard": "Quadro",
+    "analytics": "Estatísticas",
     "code": "Código",
     "settings": "Definições do projeto",
     "landmark": "Navegação do projeto"
@@ -100,12 +100,12 @@
   "skipToContent": "Saltar para o conteúdo principal",
   "places": {
     "routes": {
-      "dashboard": "Painel",
-      "analytics": "Análises",
+      "dashboard": "Quadro",
+      "analytics": "Estatísticas",
       "code": "Código",
       "integrations": "Integrações",
       "settings": "Definições do projeto",
-      "docs": "Documentação",
+      "docs": "Docs",
       "plugins": "Plugins"
     },
     "spec": "Spec #{{id}}",
@@ -115,12 +115,12 @@
     "inbox": "Pendências",
     "overlays": {
       "plugins": "Plugins",
-      "docs": "Documentação",
-      "analytics": "Análises de todos os projetos"
+      "docs": "Docs",
+      "analytics": "Estatísticas de todos os projetos"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Essa spec já não existe e foi ignorada.",
+      "spec": "Essa Spec já não existe e foi ignorada.",
       "mission": "Essa missão já não existe e foi ignorada."
     }
   },

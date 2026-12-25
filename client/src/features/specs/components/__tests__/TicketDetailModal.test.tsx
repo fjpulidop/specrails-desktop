@@ -409,10 +409,10 @@ describe('TicketDetailModal', () => {
   })
 
   describe('description editing', () => {
-    it('enters description edit mode when "Add a description..." is clicked', async () => {
+    it('enters description edit mode when "Add a description…" is clicked', async () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ description: '' }) })} />)
 
-      const addDescBtn = screen.getByText('Add a description...')
+      const addDescBtn = screen.getByText('Add a description…')
       fireEvent.click(addDescBtn)
 
       await waitFor(() => {
@@ -423,7 +423,7 @@ describe('TicketDetailModal', () => {
     it('exits description editing when Done editing is clicked', async () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ description: '' }) })} />)
 
-      fireEvent.click(screen.getByText('Add a description...'))
+      fireEvent.click(screen.getByText('Add a description…'))
       await waitFor(() => screen.getByPlaceholderText(/Markdown description/i))
 
       const textarea = screen.getByPlaceholderText(/Markdown description/i)

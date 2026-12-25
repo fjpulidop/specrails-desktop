@@ -131,7 +131,7 @@ export function ideaScene(language: string, now = Date.now()): Scene {
     await stage.say(text.reply)
   }
   // Its project has a second repository the work does not touch: the Intent says which of them changes.
-  const repository = (id: string, name: string, isPrimary: boolean): ProjectRepository => ({ id, projectId: DEMO_PROJECT.id, name, path: `/Users/demo/code/${name}`, isPrimary, kind: 'git', integrationBranch: null, pushAfterLocalMerge: false, addedAt: DEMO_PROJECT.added_at, available: true })
+  const repository = (id: string, name: string, isPrimary: boolean): ProjectRepository => ({ id, projectId: DEMO_PROJECT.id, name, path: `/Users/demo/code/${name}`, isPrimary, kind: 'git', integrationBranch: null, addedAt: DEMO_PROJECT.added_at, available: true })
   const project = { ...DEMO_PROJECT, repositories: [repository(DEMO_REPOSITORY.id, DEMO_REPOSITORY.name, true), repository('repo-reports', 'reports-api', false)], primaryRepositoryId: DEMO_REPOSITORY.id }
   return { ...scene, id: 'idea', projects: [project], missions: [{ conversation: { ...conversation, title: null }, messages: [] }, ...others], records: [], tickets: [], reply }
 }

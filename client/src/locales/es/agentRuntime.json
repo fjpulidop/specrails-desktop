@@ -17,7 +17,7 @@
     "addCli": "Añadir proveedor CLI",
     "addLocal": "Añadir proveedor local / API",
     "globalTitle": "Proveedores de IA",
-    "globalHint": "Dos tipos de proveedor sirven a todos los proyectos: los CLI de programación detectados en este equipo y los motores locales compatibles con OpenAI que registres aquí. Los cambios se aplican a los agentes que se inicien después.",
+    "globalHint": "Dos tipos de proveedor sirven a todos los proyectos: los CLI de programación detectados en este ordenador y los motores locales compatibles con OpenAI que registres aquí. Los cambios se aplican a los agentes que se inicien después.",
     "label": "Nombre visible (opcional)",
     "labelPlaceholder": "p. ej. Equipo LAN",
     "defaultModel": "Modelo por defecto",
@@ -42,7 +42,7 @@
     "idLocked": "El id queda bloqueado al guardar. Usa Renombrar para cambiarlo.",
     "localBadge": "Motor local",
     "cliBadge": "CLI",
-    "notDetected": "No detectado en este equipo",
+    "notDetected": "No detectado en este ordenador",
     "unsaved": "Cambios sin guardar",
     "empty": "Aún no hay conexiones. Añade un proveedor local / API para empezar.",
     "fixBeforeSave": "Corrige los campos marcados antes de guardar.",
@@ -74,7 +74,7 @@
     "presetSmallModelApplied": "Preajuste para modelos pequeños aplicado",
     "presetSmallModelHint": "Activa el bucle Compacto, reenvía el esfuerzo de razonamiento y fija una ventana de contexto de 32k: la combinación validada con modelos de 7–14B. Puedes cambiar cada campo después.",
     "cliGroup": "Herramientas CLI",
-    "cliGroupHint": "Detectadas en este equipo: usan su propio inicio de sesión, no hay nada que configurar.",
+    "cliGroupHint": "Detectados en este ordenador: usan su propio inicio de sesión, no hay nada que configurar.",
     "localGroup": "Motores locales",
     "localGroupHint": "Endpoints compatibles con OpenAI (llama.cpp, Ollama, vLLM, LM Studio…) accesibles desde esta app.",
     "models_one": "{{count}} modelo",
@@ -83,7 +83,7 @@
     "collapse": "Ocultar ajustes",
     "overflow": "Más acciones",
     "addLocalHero": "Añadir motor local",
-    "emptyLocalPitch": "Aún no hay motores locales. Apunta la app a un endpoint compatible con OpenAI para ejecutar el agente en tu propio hardware: el coste queda bajo tu control y nada sale de tu red."
+    "emptyLocalPitch": "Aún no hay motores locales. Apunta la app a un endpoint compatible con OpenAI para ejecutar el agente en tu propio hardware: el coste queda bajo tu control y lo que lee el agente solo va a tu motor. Las misiones de un proyecto de un perfil en la nube van también a Specrails Cloud, cifradas."
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,7 +102,7 @@
     "repository": "Repositorio",
     "command": "Comando",
     "reason": "Detectado en {{reason}}",
-    "remove": "Eliminar",
+    "remove": "Quitar",
     "add": "Añadir comando",
     "invalidLine": "El comando de verificación está vacío o tiene comillas sin cerrar: {{line}}",
     "label": "Nombre de la comprobación (opcional)",
@@ -131,7 +131,7 @@
     "accept": "Aceptar los nuevos",
     "keep": "Dejar los que se ejecutan aquí",
     "changed": "Han cambiado mientras los leías. Estos son los que esperan ahora.",
-    "phone": "un teléfono",
+    "phone": "un móvil",
     "anotherComputer": "otro ordenador"
   },
   "unsavedChanges": "Cambios sin guardar"

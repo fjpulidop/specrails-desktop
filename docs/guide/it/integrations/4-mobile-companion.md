@@ -18,9 +18,9 @@ L’associazione usa due codici QR, quindi non devi digitare nulla:
 2. Nell’app sul telefono, scegli **Connetti a Desktop** e inquadralo. Il telefono mostra poi un codice QR tutto suo.
 3. Su Desktop, premi **Scansiona il codice del telefono** e avvicina il telefono alla fotocamera del computer. Desktop dice **✓ Associato**.
 
-Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Abbina con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
+Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Associa con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
 
-Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Impostazioni ▸ Desktop abbinati** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
+Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Impostazioni ▸ Desktop associati** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
 
 ## Orientarsi
 
@@ -35,8 +35,8 @@ Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di
 
 In una missione puoi:
 
-- guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio, la prima pillola è la Spec della missione (a che punto è e cosa manca), e altre aprono il suo piano e i suoi agenti;
-- inviare un messaggio mentre lavora: aspetta sotto **In coda per il prossimo turno**, dove puoi modificarlo, usare **Guida ora** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
+- guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio, il primo pulsante è la Spec della missione (a che punto è e cosa manca), e altri aprono il suo piano e i suoi agenti;
+- inviare un messaggio mentre lavora: aspetta sotto **In coda per il prossimo turno**, dove puoi modificarlo, usare **Indirizza ora** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
 - allegare una foto o un file con **+**;
 - vedere le app avviate dall’agente, con l’indirizzo per aprirle sulla tua rete.
 
@@ -44,7 +44,7 @@ Sotto ogni risposta dell’agente hai **Copia** e **Dirama da qui**. Un branch �
 
 ### Una Spec
 
-La schermata della Spec si apre dalla pillola nella chat, dal board o dai rail. Fa ciò che fa il pannello della Spec su Desktop:
+La schermata della Spec si apre dal suo pulsante nella chat, dal board o dai rail. Fa ciò che fa il pannello della Spec su Desktop:
 
 - **Mentre è un Intent**: leggerlo, rispondere a ciò che solo tu puoi decidere, cambiare ciò che vuoi e dire di sì una volta sola: **Costruisci ora**, **Lascia che si costruisca da solo** o **Salva e basta**. Un testo che contiene un percorso del tuo computer non si può modificare sul telefono: cambialo su Desktop.
 - **Salvata**: costruirla ora, oppure lasciare che si costruisca da sola con il suo limite.
@@ -79,13 +79,13 @@ Su uno schermo largo, le missioni mostrano l’elenco accanto alla conversazione
 
 Il telefono segue le stesse regole del [server MCP](5-mcp-server.md) di Desktop. **Impostazioni ▸ MCP** su Desktop decide cosa può fare: fare modifiche, spendere denaro in lavoro di IA o compiere passi che non si possono annullare. Un’azione disattivata lo dice sul telefono.
 
-Un passo che spende denaro mostra prima il suo costo. Un passo che non si può annullare mostra esattamente cosa farà e aspetta il tuo **Sì**.
+Quando lanci una Spec su un rail, o una catena, vedi prima il suo limite di tempo e di denaro. Anche scrivere a un agente costa, e non chiede conferma. Un passo che non si può annullare mostra esattamente cosa farà e aspetta il tuo **Sì**.
 
 In **Impostazioni ▸ Mobile** su Desktop puoi limitare un dispositivo associato ad alcuni progetti. Quel dispositivo mantiene Spec, rail e Serve la tua decisione di quei progetti. Le missioni richiedono l’accesso a ogni progetto.
 
 ## Fuori dal tuo Wi-Fi
 
-Un telefono abbinato parla direttamente con il tuo computer, tramite una connessione cifrata. Così le tue missioni, Spec e codice non passano mai da un nostro server.
+Un telefono associato parla direttamente con il tuo computer, tramite una connessione cifrata. Così le tue missioni, Spec e codice non passano mai da un nostro server.
 
 Solo l’associazione con un codice e la riconnessione ne usano uno: il telefono e Desktop si trovano tramite una piccola casella su specrails.dev. Trasporta i dettagli della connessione (indirizzi di rete e identificatori dei dispositivi), che scadono dopo 60 secondi, e nulla sui tuoi progetti.
 

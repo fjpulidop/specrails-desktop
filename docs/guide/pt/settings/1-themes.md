@@ -15,7 +15,7 @@ Abra **Definições ▸ Aparência** para escolher o aspeto do Specrails. Um tem
 | **Specrails** | Azul-marinho profundo com acentos ciano |
 | **Galaxy** | Azul de espaço profundo |
 
-O tema também dá cor ao terminal, aos gráficos e ao código. As páginas que abre no browser integrado mantêm as suas próprias cores.
+O tema também dá cor ao terminal, aos gráficos e ao código. As páginas que abre no navegador integrado mantêm as suas próprias cores.
 
 ## Claro ou escuro com o seu computador
 

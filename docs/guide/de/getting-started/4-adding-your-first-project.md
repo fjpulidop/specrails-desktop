@@ -23,7 +23,7 @@ Ein Projekt, das schon in einem Cloud-Profil ist, fügst du nicht noch einmal hi
 
 Specrails prüft zuerst die nötigen Werkzeuge. Fehlt etwas Wesentliches, bleibt die Schaltfläche aus, und **Mehr Infos** zeigt, wie du es installierst.
 
-Das Projekt erscheint sofort in der Seitenleiste, und Missionen funktionieren gleich. Schlägt die Vorbereitung des Projekts fehl, steht in seiner Zeile **Workspace setup failed — click to retry**.
+Das Projekt erscheint sofort in der Seitenleiste, und Missionen funktionieren gleich.
 
 Ein Projekt hinzuzufügen ändert dein Repository nicht. Specrails hält seine eigenen Dateien außerhalb davon; siehe [wo deine Daten liegen](../settings/4-where-your-data-lives.md).
 

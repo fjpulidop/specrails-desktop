@@ -25,4 +25,4 @@ Pour gérer la connexion, ouvrez **Plugins**, choisissez **Gérer** sur la carte
 
 ## Quand une mise à jour échoue
 
-Specrails réessaie chaque mise à jour, et celle qui continue d'échouer apparaît dans la liste [À traiter](../getting-started/7-the-inbox.md) sous **Échec de la synchronisation Jira** au lieu d'être perdue. Vérifiez que Jira autorise ce changement de statut, puis appuyez sur **Réessayer**. S'il indique **Jira déconnecté**, votre jeton a expiré : appuyez sur **Reconnecter**.
+Specrails réessaie chaque mise à jour, et celle qui continue d'échouer apparaît dans la liste [À traiter](../getting-started/7-the-inbox.md) sous **Échec de la synchronisation Jira** au lieu d'être perdue. Vérifiez que Jira autorise ce changement de statut, puis appuyez sur **Réessayer**. Si des mises à jour restent dans **Mises à jour Jira en attente**, votre jeton a peut-être expiré : appuyez sur **Déconnecter**, puis connectez de nouveau le projet avec un nouveau jeton.

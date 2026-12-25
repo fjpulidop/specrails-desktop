@@ -207,7 +207,7 @@ describe('PluginsPage', () => {
     expect(screen.getByText('Applies across Specrails')).toBeInTheDocument()
     expect(screen.queryByText('Project-local')).not.toBeInTheDocument()
     expect(screen.getByText('Optimize Codex and Claude launches through Headroom AI.')).toBeInTheDocument()
-    expect(screen.queryByText('Sync project specs with a Jira board, status mapping, and completion comments.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sync project Specs with a Jira board, status mapping, and completion comments.')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('radio', { name: /^project$/i }))
     expect(screen.getByText('Project-local')).toBeInTheDocument()
