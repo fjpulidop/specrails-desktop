@@ -28,6 +28,7 @@ describe('what the agent building a Spec is told', () => {
 
   it('holds the builder and the reviewer to the same words about a proof', () => {
     expect(PROOF_BAR).toContain('has to fail when its criterion is not met')
+    expect(PROOF_BAR).toContain('covers every case the criterion names')
     expect(BUILD_INSTRUCTIONS).toContain(PROOF_BAR)
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain(PROOF_BAR)
     // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.

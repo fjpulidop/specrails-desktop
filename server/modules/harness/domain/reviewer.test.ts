@@ -68,10 +68,10 @@ describe('the reviewer', () => {
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain('in the language the specification is written in')
   })
 
-  it('is told which proof does not do: the one an ordinary mistake gets past, not one that takes several to deceive', () => {
+  it('is told which proof does not do: one that leaves out what its criterion names, not a case that it does not name', () => {
     for (const kind of ['full', 'check'] as const) {
-      expect(reviewSystemPrompt(kind)).toContain('one ordinary mistake (a call that is never sent, a rule left out, a text that is not shown) would break what the criterion says and it would still pass')
-      expect(reviewSystemPrompt(kind)).toContain('nor does one that only several mistakes at once, or one made on purpose, would get past')
+      expect(reviewSystemPrompt(kind)).toContain('something the criterion names could be missing, or do nothing, and it would still pass, however right the code reads today: that blocks')
+      expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart, a stand-in in the tests more forgiving than the real thing) does not: say in a note which one')
     }
   })
 
