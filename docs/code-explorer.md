@@ -31,5 +31,5 @@ Reads are scoped to project, repository and file; an abandoned read is cancelled
 ## API
 
 - `GET /api/projects/:projectId/code/activity` and `GET /api/projects/:projectId/repositories/:repositoryId/code/activity`, with `repositoryId`, `ticketId`, `limit`, `cursor`. Answer: `{ entries, nextCursor, truncated, warnings? }`.
-- Repository `/code/find`, `/code/search` and project `/code/discover`.
+- Repository `/code/find`, `/code/search` and project `/code/discover`. With `at=build` they look at what a build starts from, which the folder may be behind; `/code/file` too.
 - MCP: `specrails_integrations` code reads.

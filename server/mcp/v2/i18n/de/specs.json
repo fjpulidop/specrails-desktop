@@ -161,5 +161,10 @@
   "refused.ask.changed-since": "Worum es dabei ging, ist nicht mehr da. Sieh ihn dir noch einmal an.",
   "refused.ask.invalid-state": "Die Mission nimmt auf diesem Computer keine Nachrichten an, also gibt es keinen Agenten, an den es gehen könnte.",
   "refused.sketch.no-sketch": "Er hat keine Skizze.",
-  "agree.can_undo": "Du kannst das zurücknehmen, solange noch nichts gebaut ist."
+  "agree.can_undo": "Du kannst das zurücknehmen, solange noch nichts gebaut ist.",
+  "field.decisions": "Entscheidungen",
+  "field.seeing": "Wie es zu sehen sein wird",
+  "field.completes": "Was später ergänzt wird",
+  "field.later": "Was danach kommt",
+  "field.careful": "Worauf zu achten ist"
 }

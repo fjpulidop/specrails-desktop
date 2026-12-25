@@ -161,5 +161,10 @@
   "refused.ask.changed-since": "Ce dont il était question n’est plus là. Regardez-le de nouveau.",
   "refused.ask.invalid-state": "Sa mission ne reçoit pas de messages sur cet ordinateur : il n’y a donc aucun agent à qui l’envoyer.",
   "refused.sketch.no-sketch": "Il n’a pas de croquis.",
-  "agree.can_undo": "Vous pouvez revenir dessus tant que rien n’a été construit."
+  "agree.can_undo": "Vous pouvez revenir dessus tant que rien n’a été construit.",
+  "field.decisions": "Décisions",
+  "field.seeing": "Comment cela se verra",
+  "field.completes": "Ce qui sera complété plus tard",
+  "field.later": "Ce qui vient après",
+  "field.careful": "Ce à quoi il faut faire attention"
 }

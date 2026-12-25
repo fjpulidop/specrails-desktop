@@ -132,7 +132,12 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       if (offered.length > taken.length) leave(`${SPEC_LIMITS.options} options is the most for a question: ${offered.filter(option => !taken.includes(option)).map(option => quoted(textOf(option))).join(', ')} left out of ${quoted(question)}.`)
       const options = taken.flatMap(option => { const each = typeof option === 'string' ? { text: option } : fields(option); return each && textOf(each.text) ? [short(prepared(each), 'text', SPEC_LIMITS.option)] : [] })
       const { options: _options, text: _text, ...rest } = item
-      return [short(marksOf({ ...rest, question, ...(options.length ? { options } : {}) }), 'changes', SPEC_LIMITS.changes)]
+      // It has been in front of them with none marked: what was not known then is theirs to say.
+      const waiting = record?.openQuestions.find(each => each.question === question && !each.answer && !each.delegated && each.options?.length && !each.options.some(option => option.recommended))
+      const marked = options.find(option => option.recommended === true && waiting?.options!.some(each => each.text === option.text))
+      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with what they wrote in words.`)
+      const offers = marked ? options.map(({ recommended: _recommended, ...option }) => option) : options
+      return [short(marksOf({ ...rest, question, ...(offers.length ? { options: offers } : {}) }), 'changes', SPEC_LIMITS.changes)]
     })
     input.openQuestions = onlyOnce(read, item => item.question)
   }
@@ -156,7 +161,9 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
     else delete input.found
   }
   for (const key of ['seeing', 'completes'] as const) if (input[key] !== undefined && input[key] !== null) input[key] = cut(textOf(input[key]), CARD_LIMITS[key])
-  if (input.careful !== undefined && input.careful !== null) input.careful = listOf(input.careful).map(textOf).filter(Boolean).slice(0, CARD_LIMITS.careful).map(line => cut(line, SPEC_LIMITS.careful))
+  for (const [key, most, long] of [['careful', CARD_LIMITS.careful, SPEC_LIMITS.careful], ['later', CARD_LIMITS.later, CARD_LIMITS.laterLine]] as const) {
+    if (input[key] !== undefined && input[key] !== null) input[key] = listOf(input[key]).map(textOf).filter(Boolean).slice(0, most).map(line => cut(line, long))
+  }
   if (input.marks !== undefined || settled.length) {
     input.marks = [...settled, ...listOf(input.marks).flatMap(entry => {
       const item = fields(entry), id = textOf(item?.id)

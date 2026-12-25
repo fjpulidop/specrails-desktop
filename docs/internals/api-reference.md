@@ -355,9 +355,9 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | Method | Path | What |
 |---|---|---|
 | GET | `/tickets` | Cards, with filters (`status`, `label`, `q`, `priority`, `ids`, …) |
-| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first) |
+| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409 |
 | POST | `/tickets` | Create a card |
-| POST | `/tickets/bulk` | One operation on up to 200 cards |
+| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason |
 | GET | `/tickets/trash` | Cards in the trash |
 | POST | `/tickets/:id/restore` | Restore from trash |
 | DELETE | `/tickets/trash/:id` | Delete for good |
@@ -367,7 +367,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET | `/spec-records` | Every Spec record of the project |
 | GET | `/tickets/:id/record` | The Spec, its summary and rules |
 | GET | `/tickets/:id/record/document` | The Spec as Markdown |
-| PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
+| PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `later` (what comes after it, a line each), `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
 | PUT | `/tickets/:id/record/intent/item` | Change one part of it: `{ question, option \| answer \| delegated \| open, asked?, chosen? }` (`asked` the question and `chosen` the words of the option as they see them: `409 changed-since` when they are others by now), `{ decision, turn \| instead \| back }`, `{ criterion, text?, kind?, shown? }`, `{ criterion, remove }`, `{ text, kind? }` (one more criterion) or `{ small }` |
 | GET | `/tickets/:id/record/sketch` | The page that shows how it will look, as text: `{ html, note?, hash }`. `404 no-sketch` |
 | POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear, of what nobody has read yet |
@@ -383,7 +383,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/record/decisions` | Record a decision |
 | POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason }` |
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
-| POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard, restore, close the Spec |
+| POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/tickets/:id/history?limit=&after=` | What changed in the Spec, newest first: `changes`, `total`, `older` (not kept any more), `unexplained` (how it is now is of no change listed), `next` |
 | GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `jira`, `expect`, and `refused` when it cannot be done |
@@ -476,6 +476,11 @@ A rail stops when a limit is reached; the inbox shows it as `limit`.
 | POST | `/file/regenerate-summary` | Summarise again |
 | GET `/file/story`; POST `/file/story/explain` | | How a file was built, Spec by Spec |
 | GET | `/provenance`, `/diff` | Recorded changes and their diff |
+
+`at=build` on `/code/discover`, `/find`, `/search` and `GET /file` looks at the commit a build of each
+repository starts from instead of the folder, which may be behind it. The answer says which one
+(`at: { ref, sha }`; in `/code/discover`, one per repository). `/file` then answers one page, as with
+`startLine`. 409 `no_build_base` when the repository has no commit a build could start from.
 
 ### Terminals, browser, processes, resources
 

@@ -85,7 +85,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   it is over (`ended-mission`). Launched again, a new mission builds it, with the provider,
   model and effort of the one it had (else its chain's, else the project's provider, which
   also takes over when that one cannot be used on this computer). Deleting the card of what
-  is being built stops it at once, whoever deletes it (`cardDeleted`). `unreachable`
+  is being built stops it at once, whoever deletes it (`cardDeleted`), and so does discarding
+  its Spec, as when the person stops it. `unreachable`
   ([runtime/rail-ports.ts](runtime/rail-ports.ts)) says of any mission whether somebody can
   be spoken to in it: the same rule decides whether an agent is offered to put a pull
   request right before a merge.
@@ -186,7 +187,11 @@ agent settles the marks before the person has to look at any of it.
 - [domain/intent-input.ts](domain/intent-input.ts): what an agent sends, made to fit. A
   piece that is wrong costs that piece and never the rest, and the agent is told which part
   to send again. [runtime/intent-host.ts](runtime/intent-host.ts) says what is really in the
-  project: a path that is not there is not kept.
+  project: a path that is not there is not kept. It is there, too, when only a build will
+  have it. A build starts from the newest finished work, and the folder may be behind it
+  ([`server/build-base.ts`](../../build-base.ts)): what was looked at in the folder only and
+  is not the same there is told to the agent, and `found.commits` says the commit at which
+  it was really seen. The folder is never moved.
 - [runtime/define-service.ts](runtime/define-service.ts): an agent presents or corrects an
   Intent, or the steps of a plan, and is answered once with all of it
   ([domain/intent-answer.ts](domain/intent-answer.ts) has the words).

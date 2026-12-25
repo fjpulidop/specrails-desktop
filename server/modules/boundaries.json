@@ -1052,6 +1052,12 @@
         "../../../project-repositories",
         "node:crypto"
       ],
+      "runtime/code-at.ts": [
+        "../../../util/git-invocation",
+        "./code-files",
+        "./file-provenance",
+        "child_process"
+      ],
       "runtime/code-explorer-router.ts": [
         "../../../db",
         "../../../feature-flags",
@@ -1061,6 +1067,7 @@
         "../../../providers",
         "../../../types",
         "./code-activity",
+        "./code-at",
         "./code-files",
         "./code-search",
         "./file-provenance",
@@ -1085,6 +1092,7 @@
         "../../../build-dirs",
         "../../../project-repositories",
         "../../../util/git-invocation",
+        "./code-at",
         "./code-files",
         "./file-provenance",
         "child_process",
@@ -1139,6 +1147,7 @@
       "runtime/project-code-discovery.ts": [
         "../../../feature-flags",
         "../../../project-repositories",
+        "./code-at",
         "./code-explorer-router",
         "./code-files",
         "./code-search",
@@ -1750,6 +1759,7 @@
         "node:readline"
       ],
       "runtime/define-service.ts": [
+        "../../../build-base",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
@@ -1759,6 +1769,7 @@
         "../domain/intent-answer",
         "../domain/intent-input",
         "../domain/intent-news",
+        "../domain/intent-reader",
         "./auto-check-service",
         "./build-service",
         "./intent-host",
@@ -1807,6 +1818,7 @@
         "./rail-view"
       ],
       "runtime/intent-host.ts": [
+        "../../../build-base",
         "../../../project-repositories",
         "../../../worktree-manager",
         "../../code/runtime/code-explorer-router",
@@ -2062,7 +2074,6 @@
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
-        "./build-service",
         "./running-jobs"
       ],
       "runtime/taken-back.ts": [

@@ -289,6 +289,8 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** What comes after it, a line each with what it waits for: agreeing to this one agrees to none of it. */
+  later?: string[]
   /** A small change, to be read and built lightly: whether it is one, and who said so last. */
   small?: { on: boolean; by: SpecActor }
   /** What it may collide with: the law, money, safety, other people's data. Said once, before the person agrees. */
@@ -722,7 +724,7 @@ export function unwrittenWays(record: SpecRecord): string[] {
   return whole ? waysThatStand(record).flatMap(({ way }) => whole.includes(way) ? [] : [way]) : []
 }
 
-export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer; options?: string[] }
+export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer; /** What the person would choose between, when only they can say it. */ options?: string[] }
 /**
  * What the reader has to look at now. The first pass is complete; afterwards only
  * the criteria whose wording changed, and the body when it changed: what was already

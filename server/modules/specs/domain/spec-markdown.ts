@@ -42,6 +42,7 @@ export function renderSpecMarkdown(record: SpecRecord, projectRules: SpecRules):
   if (record.completes) parts.push(section('Completed later', record.completes))
   parts.push(section('Constraints', list(record.constraints)))
   parts.push(section('Out of scope', list(record.outOfScope)))
+  if (record.later?.length) parts.push(section('What comes after it', list(record.later)))
   if (record.openQuestions.length) parts.push(section('Open questions', record.openQuestions.map(item => `- ${item.question}${item.answer ? `\n  - ${item.answer}` : item.delegated ? '\n  - _Left to the agent._' : ''}`).join('\n')))
   const marks = record.marks.filter(mark => mark.state !== 'resolved')
   if (marks.length) parts.push(section('Reader marks', marks.map(mark => `- **${mark.id}**${mark.criterionId ? ` (${mark.criterionId})` : ''} ${mark.text}${mark.state === 'dismissed' ? ' _(dismissed by the person)_' : ''}${mark.suggestion ? `\n  - Suggested: ${mark.suggestion}` : ''}`).join('\n')))

@@ -10,6 +10,7 @@ import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runt
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { SHORTEST_REST_MS, missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { missionBuildBase } from './build-base'
 import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -939,6 +940,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
   agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
+  agentChatManager.setBuildBase(async (projectId) => { const context = registry.getContext(projectId); return context ? missionBuildBase(context) : '' })
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn

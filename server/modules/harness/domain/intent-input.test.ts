@@ -50,6 +50,8 @@ describe('what an agent sends of an Intent', () => {
     expect(fit({ outcome: long(SPEC_LIMITS.text + 500) })).toMatchObject({ waits: true, left: [expect.stringContaining('The outcome has')] })
     expect(fit({ seeing: long(CARD_LIMITS.seeing + 200) })).toMatchObject({ waits: false, left: [] })
     expect(stored({ title: long(400), seeing: long(900) }).title.length).toBeLessThanOrEqual(SPEC_LIMITS.title)
+    expect(stored({ later: [...Array.from({ length: CARD_LIMITS.later }, (_, index) => `Step ${index}`), 'One more'] }).later).toHaveLength(CARD_LIMITS.later)
+    expect(stored({ later: long(900) }).later![0]!.length).toBeLessThanOrEqual(CARD_LIMITS.laterLine)
     // More than a list holds is work for several Specs.
     expect(fit({ criteria: Array.from({ length: SPEC_LIMITS.criteria + 1 }, (_, index) => ({ text: `Case ${index}.` })) }).left).toEqual([expect.stringContaining('Work this big is a plan of several steps.')])
   })
@@ -140,6 +142,14 @@ describe('what an agent sends of an Intent', () => {
     expect(kept).toHaveLength(SPEC_LIMITS.options)
     expect(kept.at(-1)).toMatchObject({ recommended: true })
     expect(left).toHaveLength(1)
+  })
+
+  it('does not mark an answer in a question that waits for them with none marked, unless it is asked in another way', () => {
+    const asks = (options: object[], question = 'Which separator?'): object => ({ openQuestions: [{ question, options }] })
+    const record = stored(asks([{ text: 'Comma' }, { text: 'Tab' }])), comma = { text: 'Comma', recommended: true }, tab = { text: 'Tab' }
+    expect(fit(asks([comma, tab]), record)).toMatchObject({ input: { openQuestions: [{ options: [{ text: 'Comma' }, tab] }] }, left: [expect.stringMatching(/^No answer is marked in "Which separator\?": it waits for theirs\. If they gave it, send it as its answer/)] })
+    expect((fit(asks([comma, tab]), record).input.openQuestions as Array<{ options: object[] }>)[0]!.options[0]).not.toHaveProperty('recommended')
+    for (const [sent, there] of [[asks([comma, tab]), undefined], [asks([{ text: 'A comma, as Excel does', recommended: true }, tab]), record], [asks([comma, tab], 'What separates the columns?'), record], [asks([comma, tab]), stored(asks([comma, tab]))], [asks([{ text: 'Comma' }, tab]), record]] as const) expect(fit(sent, there).left).toEqual([])
   })
 
   it('settles the marks of the reader with what is said of each, and not with what is nowhere', () => {

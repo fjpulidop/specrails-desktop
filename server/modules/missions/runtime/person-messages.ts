@@ -77,21 +77,44 @@ interface Row {
 function personMessages(db: DbInstance, conversationId: string, sinceMs: number): Row[] {
   if (!Number.isFinite(sinceMs)) return []
   const since = sqliteSecond(sinceMs)
-  const rows = db.prepare(`SELECT m.id, m.content, m.created_at, m.context_refs, m.turn_origin, m.source_message_id, m.remote_files, m.by_order, m.surface,
+  return messagesSince(db, conversationId, since).filter((row) => !row.source_message_id && row.remote_files === null && row.by_order === null
+    && isWritten(row) && (row.input_status === null || (row.input_created_at !== null && row.input_created_at > since)))
+}
+/** The user messages of a conversation after that second, the latest first. */
+const messagesSince = (db: DbInstance, conversationId: string, since: string): Row[] => db.prepare(`SELECT m.id, m.content, m.created_at, m.context_refs, m.turn_origin, m.source_message_id, m.remote_files, m.by_order, m.surface,
       i.queue_id, i.status AS input_status, i.created_at AS input_created_at, i.options_json AS input_options
     FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id
     WHERE m.conversation_id = ? AND m.role = 'user' AND substr(m.created_at, 1, 19) > ? ORDER BY m.created_at DESC, m.rowid DESC`).all(conversationId, since) as Row[]
-  return rows.filter((row) => {
-    if (row.source_message_id || row.remote_files !== null || row.by_order !== null) return false
-    if (row.turn_origin === 'subagent' || row.turn_origin === 'system') return false
-    if (isAppAuthored(row.content, parseJson(row.context_refs))) return false
-    if (row.input_status === null) return true
-    if (row.input_status !== 'delivered') return false
-    if (!row.input_created_at || !(row.input_created_at > since)) return false
-    const options = parseJson(row.input_options) as { byAgent?: unknown; contextRefs?: unknown } | null
-    if (options?.byAgent === true) return false
-    return !automaticRefs(options?.contextRefs)
-  })
+/** The agent received it, and neither Specrails nor another mission's agent wrote it. */
+function isWritten(row: Row): boolean {
+  if (row.turn_origin === 'subagent' || row.turn_origin === 'system' || isAppAuthored(row.content, parseJson(row.context_refs))) return false
+  if (row.input_status === null) return true
+  const options = parseJson(row.input_options) as { byAgent?: unknown; contextRefs?: unknown } | null
+  return row.input_status === 'delivered' && options?.byAgent !== true && !automaticRefs(options?.contextRefs)
+}
+
+/** How much of what was written somebody who was not there is given: the first message, which says what it is about, and the latest ones. */
+const WRITTEN_CHARS = 6_000, FIRST_CHARS = 2_000
+/**
+ * What was asked for in this mission after `since` (or from the start), in order, for whoever has to understand what came
+ * of it. Wherever it was written, and also what an assistant outside the app wrote for the person: these words answer
+ * nothing, so they are never a yes (`personSaid`).
+ */
+export function whatWasWritten(db: DbInstance, conversationId: string, since?: string): string[] {
+  const short = (text: string, most: number): string => text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text
+  try {
+    const texts = messagesSince(db, conversationId, since ? sqliteSecond(Date.parse(since)) : '').filter((row) => isWritten(row) && !wordedByTheApp(row)).map((row) => row.content.trim()).filter(Boolean)
+    if (!texts.length) return []
+    const first = short(texts.pop()!, FIRST_CHARS), latest: string[] = []
+    let left = WRITTEN_CHARS - first.length
+    for (const text of texts) {
+      const kept = short(text, FIRST_CHARS)
+      if (kept.length > left) break
+      latest.unshift(kept)
+      left -= kept.length
+    }
+    return [first, ...latest]
+  } catch { return [] }
 }
 
 /** Whether the person wrote a message in this conversation after `sinceMs`. Never throws: a failing read counts as "not written". */

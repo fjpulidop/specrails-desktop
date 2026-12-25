@@ -16,7 +16,7 @@ import {
 export const CARD_LIMITS = {
   /** Questions that may wait for the person in what an agent presents. */
   asked: 3,
-  decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: SPEC_LIMITS.seeing, completes: 600,
+  decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: SPEC_LIMITS.seeing, completes: 600, later: 8, laterLine: 300,
   answer: 600, pictures: 12, sketchNote: 300, sketchBytes: 65_536, careful: 3,
   /** A small change stays one while it has no more than this. */
   smallCriteria: 4, smallQuestions: 2,
@@ -32,6 +32,7 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
   found?: Omit<SpecFound, 'at' | 'commits'>
   seeing?: string
   completes?: string
+  later?: string[]
   /** Reader's marks that what is known already answers, and where. */
   marks?: Array<{ id: string; answer: string; where: string }>
   /** A small change, or not after all. */
@@ -70,7 +71,7 @@ const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ?
  */
 export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecActor, now: string, knows: HostKnows = {}): SpecRecord {
   requireIntent(record)
-  const { openQuestions, decisions, found, seeing, completes, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
+  const { openQuestions, decisions, found, seeing, completes, later, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
   const asked = openQuestions === undefined ? undefined : list(openQuestions, 'The open questions must be a list.')
   const first = by === 'agent' && !record.wordedAt, said = first ? undefined : knows.said ?? undefined
   const theirs = by === 'agent' && !said, gone = namedIn(drop), isWhole = !keep
@@ -113,10 +114,8 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   }
   if (completes !== undefined) next = withText(next, 'completes', clean(completes ?? '', CARD_LIMITS.completes, 'What it completes later'))
   if (small !== undefined && (!theirs || record.small?.by !== 'person')) next = { ...next, small: { on: small === true, by: theirs ? 'agent' : 'person' } }
-  if (careful !== undefined) {
-    const { careful: _careful, ...others } = next, lines = cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful)
-    next = lines.length ? { ...others, careful: lines } : others
-  }
+  if (careful !== undefined) next = withLines(next, 'careful', cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful))
+  if (later !== undefined) next = withLines(next, 'later', cleanList(later ?? undefined, 'What comes later', CARD_LIMITS.later).map(line => clean(line, CARD_LIMITS.laterLine, 'What comes later')))
   if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
   if (knows.sketch !== undefined) { const { sketch: _sketch, ...others } = next; next = knows.sketch ? { ...others, sketch: knows.sketch } : others }
   for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
@@ -293,6 +292,10 @@ function withoutAnswer({ answer: _answer, delegated: _delegated, ...asked }: Spe
 function withText(record: SpecRecord, key: 'seeing' | 'completes', text: string): SpecRecord {
   const { [key]: _before, ...rest } = record
   return text ? { ...rest, [key]: text } : rest
+}
+function withLines(record: SpecRecord, key: 'careful' | 'later', lines: string[]): SpecRecord {
+  const { [key]: _before, ...rest } = record
+  return lines.length ? { ...rest, [key]: lines } : rest
 }
 
 function resolveMarks(record: SpecRecord, answers: unknown, resolve: (mark: ReaderMark) => ReaderMark): SpecRecord {
@@ -773,7 +776,7 @@ export function undoGesture(record: SpecRecord, now: string): SpecRecord {
 function wording(record: SpecRecord): string {
   return JSON.stringify([record.title, record.problem, record.outcome, activeCriteria(record).map(item => [item.id, item.text, item.kind, item.shown ?? '']), record.constraints, record.outOfScope, record.repositoryIds ?? [],
     record.openQuestions.map(item => [item.question, item.options ?? [], item.changes ?? '', item.answer ?? '', item.delegated ?? false]), record.decisions.filter(item => item.defining).map(item => [item.id, item.text, item.reason, item.otherwise ?? null]),
-    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record)])
+    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record), ...(record.later ? [record.later] : [])])
 }
 /**
  * A small change, while it stays within what one is: it is read once and built lightly. It is measured by what was

@@ -101,6 +101,20 @@ describe('presenting an Intent', () => {
     expect(code(() => defined({ careful: ['1', '2', '3', '4'] }))).toBe('too-many')
   })
 
+  it('says what comes after it, which is seen with the rest and is nothing to read again nor to look at before a yes', () => {
+    const LATER = ['Importing them, once they can be exported.', 'Sending the file by mail.'], before = read(defined())
+    const record = defineIntent(before, { keep: true, later: LATER }, 'agent', T2)
+    expect(record.later).toEqual(LATER)
+    expect(cardVersion(record, hash)).not.toBe(cardVersion(before, hash))
+    expect(unread(record)).toBe(false)
+    expect(toSee(record)).toEqual(toSee(before))
+    // A correction that says nothing of it leaves it, and another list takes its place.
+    expect(defineIntent(record, { keep: true, seeing: 'Open the list.' }, 'agent', T2).later).toEqual(LATER)
+    expect(defineIntent(record, { keep: true, later: [LATER[1]!] }, 'agent', T2).later).toEqual([LATER[1]])
+    expect(defineIntent(record, { later: [] }, 'agent', T2)).not.toHaveProperty('later')
+    expect(code(() => defined({ later: Array.from({ length: CARD_LIMITS.later + 1 }, (_, index) => `Step ${index}`) }))).toBe('too-many')
+  })
+
   it('never has more questions wait than a card may ask: the rest go with their recommended answer, or to whoever builds it', () => {
     const plain = [1, 2, 3].map(number => ({ question: `Question ${number}?` }))
     const limit = { question: 'How many rows?', options: [{ text: 'All', recommended: true, criteria: [{ text: 'A file of 200 customers has 200 rows.' }] }, { text: 'The first 100', criteria: [{ text: 'A file of 200 customers has 100 rows.' }] }] }

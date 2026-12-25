@@ -18,7 +18,7 @@ import { answerInAllSteps } from './modules/harness/runtime/plan-questions'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { readingPortsOf, registerDefiningRoutes } from './project-router-tickets-define'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
+import { announceSpec, requireParsedTicketIdParam, specFailure, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildableRepositoriesOf, repositoriesToShow } from './project-router-tickets-build'
 import { callerOf, changeAuthor } from './caller'
@@ -30,11 +30,13 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   // `repositories`: the project's, in a project with several a Spec can be built in, so a screen can name and change them.
   const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownIntent(envOf(req), stored)) => ({ record, persisted, summary: summaryOf(envOf(req), record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
   /** Applies a change the person made and answers with the Spec as it now stands. */
-  const change = (req: Request, res: Response, what: string, apply: (record: SpecRecord, at: string) => SpecRecord): void => {
+  const change = (req: Request, res: Response, what: string, apply: (record: SpecRecord, at: string) => SpecRecord, first?: typeof stopFirst): void => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), author = changeAuthor(req), before = loadSpec(env, id).record, outcome = changeSpec(author, env, id, apply)
+      const env = envOf(req), author = changeAuthor(req)
+      first?.(ctx(req), env, author, id)
+      const before = loadSpec(env, id).record, outcome = changeSpec(author, env, id, apply)
       // What they answered holds in every step of the plan that asks the same.
       for (const each of [{ ...outcome, before }, ...answerInAllSteps(author, env, before, outcome.record)]) {
         // The person's hand goes first: an Auto Check of this Intent stops where it is.
@@ -79,7 +81,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     res.type('text/markdown').send(document)
   })
   // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?,
-  // decisions?, found?, seeing?, completes?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
+  // decisions?, found?, seeing?, completes?, later?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
   // it. `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof defineIntent>[1] & { by?: unknown }
@@ -135,8 +137,8 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (typeof accept !== 'boolean') { res.status(400).json({ error: 'accept must be true or false' }); return }
     change(req, res, 'decide an amendment of', (record, at) => decideAmendment(record, String(req.params.amendmentId), accept, at))
   })
-  // POST /:projectId/tickets/:id/record/discard: the person discards the Spec. Its work stays where it is.
-  router.post('/:projectId/tickets/:id/record/discard', (req: Request, res: Response) => { change(req, res, 'discard', (record, at) => discardSpec(record, at)) })
+  // POST /:projectId/tickets/:id/record/discard: the person discards the Spec. What is being built stops first, and its work stays where it is.
+  router.post('/:projectId/tickets/:id/record/discard', (req: Request, res: Response) => { change(req, res, 'discard', (record, at) => discardSpec(record, at), stopFirst) })
   // POST /:projectId/tickets/:id/record/restore: a discarded Spec is taken up again.
   router.post('/:projectId/tickets/:id/record/restore', (req: Request, res: Response) => { change(req, res, 'restore', (record, at) => restoreSpec(record, at)) })
   // POST /:projectId/tickets/:id/record/close: a delivered Spec is over (its work was merged, or the person says it is in).

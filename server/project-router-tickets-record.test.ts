@@ -8,7 +8,7 @@ import { createProjectRouter } from './project-router'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
 import { addAgentMessage, createAgentConversation } from './modules/agents/runtime/agent-store'
@@ -53,8 +53,8 @@ const ticket = async (id: number) => (await request(app).get(`${api}/tickets/${i
 const projectHome = (): string => projectHomeDir('proj')
 /** Saves a card's Intent as the reader and the person would, without going through a model. */
 function saveAsSpec(id: number): void {
-  const record = readSpecRecord(projectHome(), id)!
-  writeSpecRecord(projectHome(), saveSpec(applyReaderPass(record, [], text => text, '2026-12-18T10:00:00.000Z'), '2026-12-18T10:00:00.000Z'))
+  const at = '2026-12-18T10:00:00.000Z'
+  writeSpecRecord(projectHome(), saveSpec(applyReaderPass(acceptCriteria(readSpecRecord(projectHome(), id)!, undefined, at), [], text => text, at), at))
 }
 
 beforeEach(() => {
@@ -193,6 +193,22 @@ describe('the Spec of a card', () => {
     const plain = await card()
     expect((await request(app).patch(`${api}/tickets/${plain}`).send({ status: 'in_progress' })).body.ticket.status).toBe('in_progress')
     expect(readSpecRecord(projectHome(), plain)).toBeUndefined()
+  })
+
+  it('asks for no priority of a Spec that came from an Intent, which has none: it is labelled, renamed and moved all the same', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', title: 'Export customers', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }] })).body.record.id as number
+    saveAsSpec(id)
+    await request(app).post(`${api}/tickets/${id}/record/discard`).send()
+    await request(app).post(`${api}/tickets/${id}/record/restore`).send()
+    expect(await ticket(id)).toMatchObject({ status: 'todo', priority: null })
+    const change = async (fields: Record<string, unknown>) => (await request(app).patch(`${api}/tickets/${id}`).send(fields)).body.ticket
+    expect(await change({ labels: ['shop'], title: 'Export every customer' })).toMatchObject({ labels: ['shop'], title: 'Export every customer', priority: null })
+    expect((await request(app).post(`${api}/tickets/bulk`).send({ op: 'update', ids: [id], patch: { addLabels: ['q4'] } })).body).toMatchObject({ changed: [id], skipped: [] })
+    expect(await change({ status: 'cancelled' })).toMatchObject({ status: 'cancelled', labels: ['shop', 'q4'] })
+    expect(await change({ status: 'todo' })).toMatchObject({ status: 'todo' })
+    // Once it has one, it is not taken away.
+    expect(await change({ priority: 'high' })).toMatchObject({ priority: 'high' })
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ priority: null })).body.error).toContain('priority is required')
   })
 
   it('holds the rules every Spec of the project starts with', async () => {

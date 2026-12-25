@@ -84,6 +84,8 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** What comes after it, a line each: nothing of it is agreed to with this one. */
+  later?: string[]
   /** Whether it goes the light way of a small change, and who said so last. `IntentView.small` says if it does. */
   small?: { on: boolean; by: SpecActor }
   /** What it may collide with: the law, money, safety, other people's data. */

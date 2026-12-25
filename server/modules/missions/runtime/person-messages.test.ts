@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
 import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { deliverAgentInput, enqueueAgentInput } from './agent-input-store'
-import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, saidInPart, wholeMessage } from './person-messages'
+import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, saidInPart, whatWasWritten, wholeMessage } from './person-messages'
 
 const SHOWN = '2026-12-25T10:00:00.400Z'
 const at = (second: number): string => `2026-12-25 10:00:${String(second).padStart(2, '0')}`
@@ -135,5 +135,37 @@ describe('the words an agent copies from the person', () => {
     db.exec('DROP TABLE agent_inputs')
     expect(said('Save it')).toBeUndefined()
     expect(outsiderSaid(db, mission, answersFrom(SHOWN), 'Save it')).toBe(false)
+  })
+})
+
+describe('what was asked for in a mission, for whoever was not there', () => {
+  const of = (texts: string[]): string[] => texts.map(text => text.slice(0, 20))
+  it('is what was written in it, in order, by the person or by an assistant that speaks for them', () => {
+    send('Export the customers', 10)
+    send('With their mail', 20, { surface: 'mcp' })
+    send('Only the ones of this year', 30, { byOrder: 'PC' })
+    send('Take this first', 31, { byAgent: true })
+    send(LIMIT_CONTINUE_PROMPT, 32)
+    send('Go on', 33, { contextRefs: [{ kind: AUTOMATIC_TURN_REF_KIND, id: 'turn', label: 'Specrails', token: '' }] })
+    db.prepare("UPDATE agent_messages SET turn_origin = 'subagent' WHERE id = ?").run(send('A result', 34))
+    addAgentMessage(db, { conversationId: mission, role: 'assistant', content: 'Here it is.' })
+    expect(whatWasWritten(db, mission)).toEqual(['Export the customers', 'With their mail', 'Only the ones of this year'])
+    expect(whatWasWritten(db, mission, '2026-12-25T10:00:15.000Z')).toEqual(['With their mail', 'Only the ones of this year'])
+    expect(whatWasWritten(db, 'another')).toEqual([])
+  })
+
+  it('is never longer than there is room for: the first message says what it is about, and the latest ones win', () => {
+    send(`First ${'a'.repeat(4000)}`, 10)
+    for (const [index, second] of [11, 12, 13, 14].entries()) send(`Number ${index + 1} ${'b'.repeat(1500)}`, second)
+    const said = whatWasWritten(db, mission)
+    expect(of(said)).toEqual(['First aaaaaaaaaaaaaa', 'Number 3 bbbbbbbbbbb', 'Number 4 bbbbbbbbbbb'])
+    expect(said[0]).toMatch(/a…$/)
+    expect(said.join('').length).toBeLessThanOrEqual(6000)
+  })
+
+  it('is nothing when the conversation cannot be read', () => {
+    send('Export the customers')
+    db.exec('DROP TABLE agent_inputs')
+    expect(whatWasWritten(db, mission)).toEqual([])
   })
 })

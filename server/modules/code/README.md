@@ -13,6 +13,7 @@ Mounted per project, and per repository in multi-repository projects, by
 | `…/code/tree`, `find`, `search`, `GET`/`PUT file`, `summary`, `file/story`, `file/story/explain`, `file/regenerate-summary`, `activity`, `provenance`, `diff` | [runtime/code-explorer-router.ts](runtime/code-explorer-router.ts) |
 | What of a repository may be read and how: the deny-list (`isDeniedRelPath`), path safety (`resolveSafePath`), git-ignored filtering, bounded reads, the bounded walk of a folder | [runtime/code-files.ts](runtime/code-files.ts) |
 | Literal search over the whole repository: `git grep` first (tracked files and new ones that are not ignored, repositories inside it too), a bounded walk in a folder without Git; what was left out, and why; `a|b` looked for by parts when nobody wrote it that way | [runtime/code-search.ts](runtime/code-search.ts) |
+| The files of a repository as they are in one of its commits, with nothing checked out (`at=build`) | [runtime/code-at.ts](runtime/code-at.ts) |
 | `GET /:projectId/code/activity` (paged by cursor) | [runtime/code-activity.ts](runtime/code-activity.ts) |
 | `GET /:projectId/code/discover` (find / search; used by MCP v2 and the mission composer) | [runtime/project-code-discovery.ts](runtime/project-code-discovery.ts) |
 | `file_provenance`: working-tree snapshots, diffs, patch excerpts, reads by Spec and by path; `gitExecEnv` | [runtime/file-provenance.ts](runtime/file-provenance.ts) |
@@ -28,6 +29,10 @@ Mounted per project, and per repository in multi-repository projects, by
 - A search that did not look at everything says so and why
   (`truncationReasons`): an empty answer that was cut proves nothing. Across
   repositories, all are searched at once and each has its share of the answer.
+- `at=build` on `find`, `search`, `file` and `discover` looks at the commit a build
+  starts from ([build-base.ts](../../build-base.ts)) and not at the folder. It refuses
+  what the folder's own reading refuses, says which commit it was, and tells the
+  composition root what an agent was shown there.
 - Summaries and story explanations share one budget, the app setting
   `summary_monthly_budget_usd`, and record their spend as `ai_invocations`
   (`file-summary`). Generations already started count against the budget

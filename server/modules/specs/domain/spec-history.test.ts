@@ -15,9 +15,9 @@ describe('what a Spec says', () => {
   it('is also how each criterion is shown, what was decided, how it will be seen and what to be careful with, never what was offered nor how it was read', () => {
     const defined = defineIntent(record, {
       keep: true, criteria: [{ id: 'C1', text: 'One.', shown: 'A test' }], openQuestions: [{ question: 'Q', options: [{ text: 'A', recommended: true, criteria: [{ text: 'Two.' }] }, { text: 'B' }], changes: 'x' }], decisions: [{ text: 'Keep it', reason: 'why', otherwise: 'Drop it' }, { text: 'It is a file', reason: 'It travels' }],
-      seeing: 'Open it', completes: 'The rest later', careful: ['Money'], found: { places: [{ path: 'a.ts', why: 'x' }] }, small: true,
+      seeing: 'Open it', completes: 'The rest later', later: ['Import them, once they go out'], careful: ['Money'], found: { places: [{ path: 'a.ts', why: 'x' }] }, small: true,
     }, 'agent', AT)
-    const said = { title: 'T', problem: 'P', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], openQuestions: [{ question: 'Q' }], decisions: [{ text: 'Keep it', reason: 'why' }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Open it', completes: 'The rest later', careful: ['Money'], repositories: ['api'] }
+    const said = { title: 'T', problem: 'P', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], openQuestions: [{ question: 'Q' }], decisions: [{ text: 'Keep it', reason: 'why' }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Open it', completes: 'The rest later', later: ['Import them, once they go out'], careful: ['Money'], repositories: ['api'] }
     expect(definitionOf({ title: 'Card' }, defined)).toEqual(said)
     expect(definitionOf({ title: 'Card' }, closeReading(defined, text => text, AT))).toEqual(said)
     expect(readDefinition(JSON.parse(JSON.stringify(said)))).toEqual(said)

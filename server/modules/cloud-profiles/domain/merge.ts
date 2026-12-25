@@ -249,7 +249,7 @@ export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck',
 /** What an Intent defines, and saving fixes. An Intent has no other decisions than the ones taken while defining it. */
 const SPEC_TEXT = [
   'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'keptQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
-  'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'passed', 'reading',
+  'found', 'seeing', 'sketch', 'pictures', 'completes', 'later', 'small', 'careful', 'wordedAt', 'passed', 'reading',
 ] as const
 /** The part of it that the card's description shows. */
 const CARD_TEXT = ['problem', 'outcome', 'criteria', 'constraints', 'outOfScope'] as const

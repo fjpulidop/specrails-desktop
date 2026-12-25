@@ -160,7 +160,7 @@ const isObject = (value: unknown): value is Fields => typeof value === 'object' 
 const inside = (value: unknown, field: string): Fields => isObject(value) && isObject(value[field]) ? value[field] : {}
 const text = (what: string, ...of: unknown[]): string => canonical([`specrails ${what}`, ...of])
 /** As a page of the phone writes it that was open since before a Spec said how each criterion is shown, what was decided and how it will be seen. It wrote the questions as they are. */
-const toldBefore = ({ decisions: _decisions, seeing: _seeing, completes: _completes, careful: _careful, criteria, openQuestions, ...same }: SpecDefinition, record?: Fields): Fields =>
+const toldBefore = ({ decisions: _decisions, seeing: _seeing, completes: _completes, later: _later, careful: _careful, criteria, openQuestions, ...same }: SpecDefinition, record?: Fields): Fields =>
   ({ ...same, ...(criteria ? { criteria: criteria.map(({ id, text, kind }) => ({ id, text, kind })) } : {}), ...(openQuestions ? { openQuestions: record?.openQuestions } : {}) })
 const asksFor = (document: unknown, before: boolean): unknown[] => {
   const record = isObject(document) && isObject(document.record) ? document.record : undefined, told = definitionOf(inside(document, 'card'), record)

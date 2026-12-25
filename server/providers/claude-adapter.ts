@@ -245,7 +245,8 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
 /** How often Claude asks again by itself when there is no answer. Its own ten take three minutes to say that there is
  *  no connection; a question without tools is one that somebody waits for, and with six it is said in half a minute. */
 const QUESTION_RETRIES = '6'
-const buildClaudeEnv = (opts: SpawnOptions): Record<string, string> => opts.toolPolicy === 'none' ? { CLAUDE_CODE_MAX_RETRIES: QUESTION_RETRIES } : {}
+/** Nor is it kept to be read again: nobody goes on from it, and what is kept for an hour is paid at twice its price. */
+const buildClaudeEnv = (opts: SpawnOptions): Record<string, string> => opts.toolPolicy === 'none' ? { CLAUDE_CODE_MAX_RETRIES: QUESTION_RETRIES, DISABLE_PROMPT_CACHING: '1' } : {}
 
 /** Per-API-call usage block carried on claude `assistant` stream events
  *  (`message.usage`). Anthropic semantics: `input_tokens` EXCLUDES the cache
