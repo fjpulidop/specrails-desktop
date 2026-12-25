@@ -737,13 +737,13 @@
         "../../agents/runtime/agent-store",
         "../../agents/runtime/mission-home",
         "../../missions/runtime/mission-plan",
+        "../../missions/runtime/turn-transcript",
         "../domain/contract",
         "../domain/merge",
         "../ports",
         "./kept-values",
         "./mission-space",
         "./portable",
-        "crypto",
         "path"
       ],
       "runtime/mission-space.ts": [

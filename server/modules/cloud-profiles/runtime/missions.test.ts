@@ -375,7 +375,7 @@ describe('a mission that is put away on another computer', () => {
       await pc.cloud.sync()
       await mac.cloud.sync()
       expect([isWorking, archived(mac)]).toEqual([isWorking, false])
-      // What an agent does goes up once a minute.
+      // What an agent does goes up when its mission has rested.
       mac.clock = 61_000
       await settle(mac, pc)
       expect([isWorking, archived(mac), archived(pc)]).toEqual([isWorking, false, false])

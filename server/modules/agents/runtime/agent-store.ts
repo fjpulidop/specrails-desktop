@@ -251,6 +251,8 @@ interface AgentConversationRaw {
   origin_client?: string | null
   /** Written by an older version (helper roles of a mission); the column stays and is not read. */
   role_routing?: string | null
+  /** For whoever keeps a copy of it (migration 60). */
+  changes?: number
   home_computer?: string | null
   home_working_since?: string | null
   created_at: string
@@ -259,7 +261,7 @@ interface AgentConversationRaw {
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, home_computer, home_working_since, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, changes: _changes, home_computer, home_working_since, ...fields } = row
   const elsewhere = missionElsewhere({ home_computer, home_working_since })
   const contextUsage = parseContextUsageSnapshot(context_usage)
   return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), ...(elsewhere ? { elsewhere } : {}) }

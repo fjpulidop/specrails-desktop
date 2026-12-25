@@ -139,6 +139,13 @@ function storeWork(db: DbInstance, turn: TranscribedTurn, id: string, piece: { s
   })
 }
 
+const storedListeners = new Set<(conversationId: string) => void>()
+/** Called each time that something an agent has finished saying or doing is stored. Returns the unsubscribe. */
+export function onPieceStored(listener: (conversationId: string) => void): () => void {
+  storedListeners.add(listener)
+  return () => { storedListeners.delete(listener) }
+}
+
 /** Takes one change of a turn everywhere it goes. The caller owns the transaction. The row it stored, if any. */
 export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: PieceChange, text: CallText = {}): AgentMessage | null {
   const { conversationId, turnId, origin } = turn
@@ -157,7 +164,12 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
     else port.send({ type: 'agent_tool_result', ...about, output: toolOutputView(text.output), ...(call.state === 'failed' || call.state === 'asked' ? { isError: true } : {}), timestamp: call.endedAt })
     if (change.closed) stored = storeWork(port.db, turn, id, change.piece, work)
   } else stored = 'work' in change ? storeWork(port.db, turn, id, change.piece, change.work) : storeSaid(port, turn, id, change.piece, change.endedAt)
-  if (stored) port.send({ type: 'agent_message', conversationId, message: withOpenableWork(port.db, [stored])[0], timestamp: new Date().toISOString() })
+  if (stored) {
+    port.send({ type: 'agent_message', conversationId, message: withOpenableWork(port.db, [stored])[0], timestamp: new Date().toISOString() })
+    for (const listener of storedListeners) {
+      try { listener(conversationId) } catch (error) { console.warn('[agent-chat] a listener of what is stored failed:', error) }
+    }
+  }
   return stored
 }
 

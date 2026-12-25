@@ -69,8 +69,8 @@ describe('desktop-db', () => {
 
     it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(59)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 59 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(60)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -85,6 +85,25 @@ describe('desktop-db', () => {
     it('migration 40 adds a nullable context_usage snapshot to missions', () => {
       db.prepare("INSERT INTO agent_conversations (id, provider) VALUES ('ctx', 'claude')").run()
       expect(db.prepare("SELECT context_usage FROM agent_conversations WHERE id = 'ctx'").get()).toEqual({ context_usage: null })
+    })
+
+    it('migration 60 counts what is written in a mission, and in no other', () => {
+      db.exec("INSERT INTO agent_conversations (id, provider) VALUES ('one', 'claude'), ('other', 'claude')")
+      const changes = (): number[] => db.prepare('SELECT changes FROM agent_conversations ORDER BY id').pluck().all() as number[], isCounted: boolean[] = []
+      for (const sql of [
+        "INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('m', 'one', 'user', 'Hello')",
+        "INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('m', 'one', 'user', 'Again') ON CONFLICT (id) DO UPDATE SET content = excluded.content",
+        "INSERT INTO agent_inputs (id, conversation_id, queue_id, message_id, text, enqueue_payload, status) VALUES ('i', 'one', 'i', 'm', '', '{}', 'pending')",
+        "UPDATE agent_inputs SET status = 'interrupted'",
+        "INSERT INTO agent_invocations (id, conversation_id, status, started_at) VALUES ('v', 'one', 'running', '2026-12-25')",
+        "UPDATE agent_invocations SET finished_at = '2026-12-25'",
+        "DELETE FROM agent_messages WHERE id = 'm'",
+      ]) { const [before] = changes(); db.exec(sql); isCounted.push(changes()[0]! > before!) }
+      // A turn that is not over says nothing yet.
+      expect([isCounted, changes()[1]]).toEqual([[true, true, true, true, false, true, true], 0])
+      // What hangs from a mission goes with it.
+      db.exec("INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('n', 'one', 'user', 'Hello'); DELETE FROM agent_conversations WHERE id = 'one'")
+      expect(changes()).toEqual([0])
     })
 
     it('migration 43 lets several projects share a path, keeping every repository and webhook', () => {
@@ -206,7 +225,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(59)
+      expect(versions).toHaveLength(60)
     })
   })
 
@@ -718,7 +737,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 59 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 60 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -737,7 +756,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 59 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 60 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -963,7 +982,7 @@ it('from version 55, what the cloud was known to have is there, nobody may order
     connection.close()
 
     connection = initDesktopDb(file)
-    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }])
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }])
     const store = createCloudStore(connection), ledger = createOrderLedger(connection)
     expect({ profile: store.profile('p1'), claims: store.claims('p1') }).toEqual(kept)
     expect([store.asides('p1'), ledger.senders(), ledger.page(undefined, 10)]).toEqual([[], [], []])

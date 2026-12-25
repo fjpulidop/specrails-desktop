@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DbInstance } from '../../../db'
 import { addProject, initDesktopDb } from '../../../desktop-db'
 import { addAgentMessage, archiveAgentConversation, deleteAgentConversation, findMcpLogMission, listAgentConversations, listAgentMessages, listDeletedAgentConversations, restoreAgentConversation, searchAgentConversations, setAgentConversationFavorite, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
@@ -66,8 +66,8 @@ describe('what travels', () => {
     const mac = side('mac')
     mac.missions.files.set('file-1', 'screenshot.png')
     mac.missions.open(M, 'shop-mac', { title: 'Checkout', reasoning_effort: 'high', session_id: 'SECRET-session', context_usage: '{"SECRET":1}', origin: 'mcp', origin_client: 'an-agent', favorited_at: '2026-12-22T09:00:00.000Z' })
-    mac.missions.say(M, 'a', 'Look at /Users/anna/shop/a.ts', { attachment_ids: '["file-1","file-gone"]', turn_origin: 'user', surface: 'mcp', core_turn_id: 'SECRET-turn' })
-    mac.missions.say(M, 'b', 'Stopped here', { role: 'assistant', created_at: at(1), core_turn_id: 'SECRET-core' })
+    mac.missions.say(M, 'a', 'Look at /Users/anna/shop/a.ts', { attachment_ids: '["file-1","file-gone"]', turn_origin: 'user', surface: 'mcp' })
+    mac.missions.say(M, 'b', 'Stopped here', { role: 'assistant', created_at: at(1), core_turn_id: 'turn-1' })
     input(mac, 'a', 'interrupted')
     invocation(mac, 'one'); invocation(mac, 'two', { ms: 500, spent: null }); invocation(mac, 'title', { surface: 'agent-title', ms: 9000, spent: 0.02 }); invocation(mac, 'now', { finished: null })
     expect(documentOf(mac)).toEqual({
@@ -75,9 +75,23 @@ describe('what travels', () => {
       usage: { mac: { workedMs: 1500, spentUsd: 0.12, turns: 2 } },
       messages: [
         { id: 'a', role: 'user', content: 'Look at /Users/anna/shop/a.ts', at: SAID_AT, delivery: 'interrupted', turnOrigin: 'user', surface: 'mcp', files: ['screenshot.png'] },
-        { id: 'b', role: 'assistant', content: 'Stopped here', at: at(1) },
+        { id: 'b', role: 'assistant', content: 'Stopped here', at: at(1), turn: 'turn-1' },
       ],
     })
+  })
+
+  it('what an agent did along a turn goes in its place, without where its calls are here', () => {
+    const mac = side('mac'), pc = side('pc'), work = { kind: 'turn-work', v: 1, turnId: 'turn-1', calls: 2, did: { read: 2 } }, own = JSON.stringify({ ...work, session: 'SECRET', seq: [3, 9] })
+    mac.missions.open(M, 'shop-mac')
+    mac.missions.say(M, 'a', 'Look'); mac.missions.say(M, 'b', 'I look at it.', { role: 'assistant', created_at: at(1), core_turn_id: 'turn-1' })
+    mac.missions.say(M, 'w', own, { role: 'system', created_at: at(2), core_turn_id: 'turn-1' }); mac.missions.say(M, 'c', 'Done.', { role: 'assistant', created_at: at(3), core_turn_id: 'turn-1' })
+    settle(mac, pc)
+    const rows = ({ db }: Side): unknown[] => listAgentMessages(db, M).map(({ id, content, core_turn_id }) => [id, content, core_turn_id])
+    const others = [['a', 'Look', undefined], ['b', 'I look at it.', 'turn-1'], ['w', JSON.stringify(work), 'turn-1'], ['c', 'Done.', 'turn-1']]
+    expect([rows(pc), JSON.stringify(there()).includes('SECRET')]).toEqual([others, false])
+    // The other one renames it, and here it still says where they are.
+    pc.missions.set(M, { title: 'Another' }); settle(pc, mac)
+    expect(rows(mac)).toEqual(others.map(row => row[0] === 'w' ? ['w', own, 'turn-1'] : row))
   })
 
   it('a session that was continued in another one is told without the names of either', () => {
@@ -454,20 +468,38 @@ describe('while its agent works', () => {
   const START = '2026-12-22T11:59:30.000Z'
   const working = (): Side => { const mac = side('mac'); mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Do it'); mac.publish(); mac.missions.working.set(M, START); return mac }
 
-  it('that it starts and that it ends go at once, and what it says once a minute', () => {
+  /** By second, those at which it goes up, when it is looked at every second and it says something at each of `says`. */
+  function goingUp(mac: Side, seconds: number, says: Record<number, string>): number[] {
+    const went: number[] = []
+    for (let second = 1; second <= seconds; second++) {
+      mac.clock.now += 1_000
+      if (says[second]) addAgentMessage(mac.db, { conversationId: M, role: 'assistant', content: says[second]! })
+      const before = mac.source.fingerprint(), changed = mac.publish()
+      if (changed.length) went.push(second)
+      // Whoever only looks at whether something changed looks again when there is something to take, and not before.
+      expect(mac.source.fingerprint(), `second ${second}`).toBe(before)
+    }
+    return went
+  }
+
+  it('that it starts, the first thing it says and that it ends go at once, and the rest when it has rested', () => {
     const mac = working()
     expect([mac.publish(), there().workingSince]).toEqual([[LOCAL], START])
-    let went = 0
-    for (let second = 0; second < 180; second += 10) { mac.clock.now += 10_000; addAgentMessage(mac.db, { conversationId: M, role: 'assistant', content: `Step ${second}` }); went += mac.publish().length }
-    expect(went).toBe(3)
-    mac.missions.working.delete(M)
+    expect(goingUp(mac, 40, { 2: 'One', 3: 'Two', 9: 'Three', 30: 'Four' })).toEqual([2, 12, 30])
+    addAgentMessage(mac.db, { conversationId: M, role: 'assistant', content: 'Five' }); mac.missions.working.delete(M)
     expect(mac.publish()).toEqual([LOCAL])
-    expect([there().workingSince, there().messages.length]).toEqual([undefined, 19])
+    expect([there().workingSince, there().messages.length]).toEqual([undefined, 6])
   })
 
-  it('what could not go up is tried again in the same minute', () => {
+  it.each([[1_000, 11], [100_000, 27], [2_000_000, 61]])('the more it weighs the longer it rests: with %i letters at the first second, it goes up again at %i', (letters, second) => {
     const mac = working()
-    mac.publish(); mac.clock.now += 60_000; mac.missions.say(M, 'b', 'More')
+    mac.publish()
+    expect(goingUp(mac, 100, { 1: 'x'.repeat(letters), 2: 'More' })).toEqual([1, second])
+  })
+
+  it('what could not go up does not wait', () => {
+    const mac = working()
+    mac.publish(); mac.missions.say(M, 'b', 'More')
     const read = (): number => mac.source.read(name => mac.known.get(name)?.content, new Map([...mac.known].map(([name, { rev }]) => [name, `${rev}`]))).size
     expect([read(), read()]).toEqual([1, 1])
     expect([mac.publish(), mac.publish()]).toEqual([[LOCAL], []])
@@ -483,17 +515,6 @@ describe('while its agent works', () => {
 })
 
 describe('what it costs', () => {
-  it('counting what there is starts from the missions of the project, and never reads the messages of all the others', () => {
-    const { db, missions } = side('mac'), prepared = vi.spyOn(db, 'prepare')
-    missions.source('shop-mac', { here: () => 'mac', isHere: id => id === 'mac', nameOf: id => id })
-    const counting = prepared.mock.calls.map(([sql]) => sql).filter(sql => sql.startsWith('WITH mine'))
-    prepared.mockRestore()
-    expect(counting).toHaveLength(4)
-    for (const sql of counting) {
-      const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('shop-mac') as Array<{ detail: string }>).map(({ detail }) => detail).filter(detail => /^(SCAN|SEARCH) /.test(detail))
-      expect(plan, sql).toEqual([expect.stringMatching(/ agent_conversations/), 'SCAN mine', expect.stringMatching(/^SEARCH [miv] USING .*\(conversation_id=\?\)$/)])
-    }
-  })
   it('a mission is only read again when something of it changed, here or there', () => {
     const mac = side('mac')
     for (let one = 0; one < 5; one++) { mac.missions.open(idOf(`m${one}`), 'shop-mac'); mac.missions.say(idOf(`m${one}`), `a${one}`, 'Hello') }
@@ -517,7 +538,8 @@ describe('what it costs', () => {
   it.each<[string, (mac: Side) => void]>([
     ['a row of the app that is changed where it stands, and is as long as before', ({ db }) => { db.prepare("UPDATE agent_messages SET content = '{\"n\":2}' WHERE id = 's'").run() }],
     ['a card that is answered', ({ db }) => { db.prepare("UPDATE agent_messages SET intent = '[1,2]' WHERE id = 'a'").run() }],
-    ['a message that was stopped', mac => input(mac, 'a', 'interrupted')],
+    ['a row of the app that is taken away', ({ db }) => { db.prepare("DELETE FROM agent_messages WHERE id = 's'").run() }],
+    ['a message that waited and is stopped', ({ db }) => { db.prepare("UPDATE agent_inputs SET status = 'interrupted'").run() }],
     ['its title', ({ missions }) => missions.set(M, { title: 'Another' })],
     ['a favourite', ({ db }) => { setAgentConversationFavorite(db, M, true) }],
     ['a turn that ended', mac => invocation(mac, 'one')],
@@ -525,8 +547,11 @@ describe('what it costs', () => {
   ])('%s is seen', (_, change) => {
     const mac = side('mac')
     mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Hello', { intent: '[1]', context_refs: '[{"kind":"spec","id":"7"}]' }); mac.missions.say(M, 's', '{"n":1}', { role: 'system' })
+    input(mac, 'a', 'pending')
     mac.publish(); expect(mac.publish()).toEqual([])
     const before = mac.source.fingerprint()
+    // Nothing of a turn is told until it is over.
+    invocation(mac, 'now', { finished: null }); expect(mac.source.fingerprint()).toBe(before)
     change(mac)
     expect(mac.source.fingerprint()).not.toBe(before)
     expect(mac.publish()).toEqual([LOCAL])
