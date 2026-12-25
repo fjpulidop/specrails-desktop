@@ -1336,7 +1336,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server / rail
 
-- [rail-places.ts](../../server/rail-places.ts)
+- [rail-places.ts](../../server/rail-places.ts) · [test](../../server/rail-places.test.ts)
 
 ## server/db
 

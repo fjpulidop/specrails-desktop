@@ -90,10 +90,10 @@ export interface RailPorts {
 }
 
 export const LOG_LIMIT = 200
-const stateFile = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
+const stateFile = (env: Pick<BuildEnv, 'projectHome'>, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
 export const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, turnsSeen: 0, idleTurns: 0, told: {}, harnessFailures: 0, log })
 
-export function readRailState(env: BuildEnv, id: number): RailState | undefined {
+export function readRailState(env: Pick<BuildEnv, 'projectHome'>, id: number): RailState | undefined {
   try { return JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as RailState } catch { return undefined }
 }
 /** Nothing of a Spec another computer has is written: what is remembered of its rail is that one's. */
@@ -132,8 +132,14 @@ const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (reco
  * that one's to supervise, and what was just taken from it (with no checkout here, or an old one) waits for
  * the person to start it again here.
  */
-export function workedHere(env: BuildEnv, record: SpecRecord): boolean {
+export function workedHere(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
   return !env.ownership || (env.ownership.builds({ spec: record.id }) && !!checkoutsInUse(env.projectHome, record.id))
+}
+/** It has one of the places there are, or the next one that is free: it was started just now. One in line, or held by a limit before it began, has none. */
+export function hasPlace(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
+  if (!isRail(record) || !workedHere(env, record)) return false
+  const state = readRailState(env, record.id)
+  return !state || (!state.finished && (state.started || !state.waiting))
 }
 /** How long the checks of a live delivery are watched: long enough for any CI, short enough that an old delivery never wakes an agent. */
 const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
