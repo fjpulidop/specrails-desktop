@@ -18,11 +18,11 @@ import { formatRef, type Ref } from '../core/refs'
 import { shortHash } from '../core/canonical'
 import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
-import { cloudOf, cloudPointers, elsewhereHold, profileField, progressLine, type CloudProject, type Elsewhere } from '../core/cloud'
+import { cloudOf, cloudPointers, elsewhereHold, inLine, profileField, progressLine, type CloudProject, type Elsewhere } from '../core/cloud'
 import { projectElsewhere, projectPlan, projectSpec } from '../core/decision-sources'
 import { RESPONSE_BUDGET } from '../core/size-guard'
 import { cardOf } from '../core/spec-card'
-import { addressOf, isOwnershipRefusal } from '../core/ownership-refusals'
+import { addressOf, deliveredElsewhere, isOwnershipRefusal } from '../core/ownership-refusals'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { untrusted } from '../core/untrusted'
 import { acceptingHere, commandLines, commandsAt, leftOut, leftWaiting } from '../core/commands-elsewhere'
@@ -241,8 +241,9 @@ export function specRecordActions(target: Target) {
     if (name === 'merge_state') {
       const foreign = merge.reason === 'foreign' && (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).find(pr => pr.state === 'foreign')
       if (foreign) return result({ ...about, merge }, { summary: ctx.v2.t('core.refused.foreign_pull_request', { url: addressOf(foreign.url) }) })
-      const state = merge.reason ? `${String(merge.state)} (${String(merge.reason)})` : String(merge.state)
-      return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.merge_state', { target: shown, state }) })
+      const state = merge.reason ? `${String(merge.state)} (${String(merge.reason)})` : String(merge.state), summary = ctx.v2.t('specs.summary.merge_state', { target: shown, state })
+      if (!merge.elsewhere) return result({ ...about, merge }, { summary })
+      return result({ ...about, merge }, { summary: `${summary} ${ctx.v2.t('core.refused.delivered_elsewhere', { computer: inLine(String(merge.elsewhere), 80) })}`, untrusted: untrusted('/data/merge/elsewhere') })
     }
     const merged = Array.isArray(body.merged) ? body.merged : [], closed = Array.isArray(body.closed) ? body.closed : []
     return result({ ...about, merge, merged, queued: body.queued, closed }, { summary: ctx.v2.t('specs.summary.merged', { target: shown, merged: String(merged.length), closed: String(closed.length) }) })
@@ -260,6 +261,7 @@ export function specRecordActions(target: Target) {
     if (String(optionsOf(args).op ?? '') !== 'merge') return { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
     const { path, name } = mergeTarget(ctx, args)
     const merge = asRecord((await api(ctx, 'GET', path)).merge)
+    if (merge.elsewhere) throw deliveredElsewhere(String(merge.elsewhere))
     const prs = (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).filter(pr => pr.state !== 'merged')
     const bases = [...new Set(prs.map(pr => String(pr.base ?? 'main')))]
     return {

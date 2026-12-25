@@ -51,6 +51,8 @@ export interface MergeView {
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** The other computer of the person that has it: it can be looked at here, and is merged there or once this one goes on with it. */
+  elsewhere?: string
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
@@ -74,7 +76,7 @@ export async function specMergeView(env: BuildEnv, id: number, ports: MergePorts
   if (chain) return none('in-chain', { chain: chain.id })
   const urls = deliveredPullRequests(record)
   if (!urls.length) return none('no-pull-request')
-  return withResolver(env, combineMerge(await readAll(urls, ports)), record, ports)
+  return whereItIs(env, { spec: id }, withResolver(env, combineMerge(await readAll(urls, ports)), record, ports))
 }
 
 /** The pull requests of a chain whose every Spec finished, and whether they can be merged now. */
@@ -83,7 +85,12 @@ export async function chainMergeView(env: BuildEnv, chainId: string, ports: Merg
   if (chainView(env, chain).standing !== 'done') return none('chain-not-done', { chain: chain.id })
   const urls = chainUrls(env, chainId)
   if (!urls.length) return none('no-pull-request', { chain: chain.id })
-  return withResolver(env, { ...combineMerge(await readAll(urls, ports)), chain: chain.id }, lastDelivered(env, chainId), ports)
+  return whereItIs(env, { chain: chainId }, withResolver(env, { ...combineMerge(await readAll(urls, ports)), chain: chain.id }, lastDelivered(env, chainId), ports))
+}
+
+function whereItIs(env: BuildEnv, item: Buildable, view: MergeView): MergeView {
+  const elsewhere = env.ownership?.elsewhere(item)
+  return elsewhere ? { ...view, elsewhere } : view
 }
 
 /** The Spec of a chain that delivered last: its agent knows the shared branch as it stands. */
@@ -136,6 +143,7 @@ async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports:
     const why = view.reason === 'in-chain' ? `it is part of chain ${view.chain}, and is merged with it` : String(view.reason)
     throw new SpecRecordError('not-mergeable', `Nothing to merge here: ${why}.`, [String(view.reason)])
   }
+  refuseElsewhere(env.ownership, item)
   refuseForeign(view)
   if (view.state === 'waiting') throw new SpecRecordError('not-mergeable', `It cannot be merged yet: ${view.reason}.`, [String(view.reason)])
   const merged: string[] = [], queued: string[] = []

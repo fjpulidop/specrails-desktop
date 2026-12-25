@@ -146,6 +146,7 @@
   "choice.left.take_over": "It goes on here; what {{computer}} had not published stays there.",
   "refused.another_computer": "another computer",
   "refused.built_elsewhere": "{{computer}} is building it, and only one of the person's computers at a time does: here it can only be read. The person can go there, or continue it here, and then that computer stops.",
+  "refused.delivered_elsewhere": "It was delivered from {{computer}}, and what is left of it is done there, merging it too: here it can only be read. The person can go there, or continue it on this computer and merge it here.",
   "refused.cloud_offline": "The cloud cannot be reached. This project is in a cloud profile, and starting or delivering needs it so that two computers never build the same thing. Everything else goes on; try again when there is a connection, and look for no way around it.",
   "refused.cloud_not_ready": "This project is in a cloud profile that is not up to date on this computer yet, so nothing is started or delivered until it is. Bring it up to date; if something is missing, that answer says what.",
   "refused.cloud_slow_down": "Too much has been asked of Specrails Cloud in a short time. Try again in a moment.",

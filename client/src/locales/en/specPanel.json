@@ -615,6 +615,7 @@
     "cloudNotReady": "The cloud is not up to date on this computer yet. Try again in a moment.",
     "cloudSlowDown": "Too much has been asked of Specrails Cloud in a short time. Try again in a moment.",
     "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
+    "deliveredElsewhere": "It was delivered from {{computer}}. Merge it or change it there, or open it to continue here.",
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
     "foreignPullRequest": "Its pull request is not of any repository of this project, so nothing was done to it.",

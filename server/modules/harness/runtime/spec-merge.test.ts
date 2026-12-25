@@ -250,11 +250,17 @@ describe('in a project the person\'s computers share', () => {
     deliver(id, PR(1))
     env.ownership = ownership
     ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
-    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    ownership.delivered.add(`#${id}`)
+    const theirs = { code: 'delivered-elsewhere', message: `Spec #${id} was delivered from MacBook: it is merged or changed there, or here once this computer goes on with it.`, details: ['MacBook'] }
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject(theirs)
     expect(asked).toEqual([])
-    // It can still be looked at.
-    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready' })
+    // It can still be looked at, and says where it is merged; asked again, its turn is not.
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready', elsewhere: 'MacBook' })
+    ownership.asked = []
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject(theirs)
+    expect(ownership.asked).toEqual([])
     ownership.away.clear(); ownership.onConfirm = () => {}; ownership.asked = []
+    expect(await specMergeView(env, id, ports)).not.toHaveProperty('elsewhere')
     expect((await mergeSpec(env, id, ports)).merged).toEqual([PR(1)])
     expect(ownership.asked[0]).toBe(`confirm #${id}`)
   })
@@ -285,8 +291,10 @@ describe('in a project the person\'s computers share', () => {
     env.ownership = ownership
     const said: string[] = [], ports: ResolvePorts = { ...github({ [PR(7)]: 'conflict' }).ports, say: conversationId => { said.push(conversationId) } }
     ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])
-    expect((await chainMergeView(env, 'K1', ports)).resolver).toBeUndefined()
-    await expect(resolveChain(env, 'p1', 'K1', ports)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    ownership.delivered.add('K1')
+    const seen = await chainMergeView(env, 'K1', ports)
+    expect([seen.resolver, seen.elsewhere]).toEqual([undefined, 'MacBook'])
+    await expect(resolveChain(env, 'p1', 'K1', ports)).rejects.toMatchObject({ code: 'delivered-elsewhere', message: expect.stringMatching(/^Chain K1 was delivered from MacBook/) })
     ownership.away.clear()
     expect(await resolveChain(env, 'p1', 'K1', ports)).toMatchObject({ resolving: { spec: second } })
     expect(said).toEqual([`conv-${second}`])

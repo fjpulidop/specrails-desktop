@@ -214,6 +214,7 @@ const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(
   'cloud-not-ready': { key: 'cloudNotReady' },
   'cloud-slow-down': { key: 'cloudSlowDown' },
   'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
+  'delivered-elsewhere': { key: 'deliveredElsewhere', needs: 'computer' },
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
   'mission-elsewhere': { key: 'missionElsewhere', needs: 'computer' },

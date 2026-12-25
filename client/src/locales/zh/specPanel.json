@@ -615,6 +615,7 @@
     "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",
     "cloudSlowDown": "短时间内向 Specrails Cloud 发出的请求太多。请稍后再试。",
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
+    "deliveredElsewhere": "它是从 {{computer}} 交付的。请在那里合并或修改，或打开它在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
     "foreignPullRequest": "它的拉取请求不属于此项目的任何仓库，因此没有对它做任何操作。",

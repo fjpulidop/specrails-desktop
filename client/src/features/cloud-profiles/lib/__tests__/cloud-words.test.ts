@@ -49,6 +49,7 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'cloud-slow-down', [], '')).toBe('Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
+    expect(ownershipWords(t, 'delivered-elsewhere', ['Office'], '')).toMatch(/delivered from Office/)
     expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request is not of any repository of this project, so nothing was done to it.')
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
   })
@@ -195,7 +196,7 @@ describe('the cloud in the person’s words', () => {
       ...['send', 'on', 'off', 'phoneOff', 'test', 'last.taken', 'last.tested', 'last.unreachable', 'last.no_pass', 'last.not_taken'].map((key) => `phones.notices.${key}`), 'computers.removeFinish',
       'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.unusable', 'notices.unusableBy', 'notices.unopened', 'notices.unopenedNew_one', 'notices.unopenedNew_other', 'notices.andMore', 'notices.settings', 'notices.settingsNamed',
     ]
-    const ofSpecs = ['cloudOffline', 'cloudNotReady', 'cloudSlowDown', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
+    const ofSpecs = ['cloudOffline', 'cloudNotReady', 'cloudSlowDown', 'builtElsewhere', 'deliveredElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {
       const { default: words } = await import(`../../../../locales/${language}/${file}.json`) as { default: object }
       return (key) => key.split('.').reduce<unknown>((part, name) => (part as Record<string, unknown> | undefined)?.[name], words)

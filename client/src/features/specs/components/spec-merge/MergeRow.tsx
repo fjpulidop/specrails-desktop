@@ -55,7 +55,7 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
   const { view, refresh, set } = useMergeState(projectId, target, refreshKey)
   const { busy, run } = useSpecAction(() => { refresh(); onMerged?.() })
   const [confirming, setConfirming] = useState(false)
-  if (!view || view.state === 'none' || view.state === 'merged') return null
+  if (!view || view.state === 'none' || view.state === 'merged' || view.elsewhere) return null
   const open = view.pullRequests.filter((pr) => pr.state !== 'merged')
   const base = open.find((pr) => pr.base)?.base ?? 'main'
   const names = open.map(prName).join(', ')

@@ -86,7 +86,7 @@ export function MissionElsewhereStrip({ missionId, place, lost = false, draftKep
 
   const refused = (error: CloudError): boolean => {
     const code: string = error.code
-    if (code !== 'mission-elsewhere' && code !== 'built-elsewhere') return false
+    if (!['mission-elsewhere', 'built-elsewhere', 'delivered-elsewhere'].includes(code)) return false
     onRefused(error.details[0] ?? '')
     if (!error.details[0]) return false
     notifyError(t('mission.taken', { computer: error.details[0] }), { id: 'cloud:mission', duration: 10_000 })

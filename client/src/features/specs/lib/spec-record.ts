@@ -431,6 +431,8 @@ export interface MergeView {
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** The other computer that has it: it is merged there, or here once this one goes on with it. */
+  elsewhere?: string
 }
 /** What holds a merge back that the Spec's agent can put right. */
 export type ResolveReason = 'conflict' | 'checks-failing' | 'behind'
