@@ -196,7 +196,8 @@ async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, 
     for (const { id } of launchedApart ? building : [...building, ...agreed.filter(record => record.state !== 'building')]) keptIn.push(...(await undoAgreement(author, env, id, ports, { mission })).keptIn)
   } catch (error) {
     const left = loadChain(env, chainId)
-    if (chain.state === 'running' && left.state === 'held') ports.chainMoved(saveChain(env, chain))
+    // Only what this did: they may have changed it meanwhile, and what held it with a reason of its own still does.
+    if (chain.state === 'running' && left.state === 'held' && !left.heldReason) ports.chainMoved(saveChain(env, { ...left, state: 'running', updatedAt: chain.updatedAt }))
     throw error
   }
   const left = loadChain(env, chainId), again = reopenChain(left, everyStep(env, left).map(({ member }) => member), now(env))
