@@ -4,7 +4,7 @@ Eine gespeicherte Spec bewahrt, was vereinbart wurde, und, während sie gebaut w
 
 ## Was sie enthält
 
-- **Was vereinbart wurde**: Titel, Ergebnis, Kriterien und wie sich jedes zeigt, deine Antworten, was beim Festlegen entschieden wurde, Problem, Rahmenbedingungen, was nicht zum Umfang gehört und, bei mehreren Repositorys, wo sie gebaut wird. Hast du im Gespräch Ja gesagt, auch deine Worte. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+- **Was vereinbart wurde**: Titel, Ergebnis, Kriterien und wie jedes geprüft wird, deine Antworten, was beim Festlegen entschieden wurde, Problem, Rahmenbedingungen, was nicht zum Umfang gehört und, bei mehreren Repositorys, wo sie gebaut wird. Hast du im Gespräch Ja gesagt, auch deine Worte. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
 - **Entscheidungen**: was der Agent festgelegt hat, das die Spec nicht sagte, jeweils mit Begründung (`D1`, `D2`…).
 - **Kriterienänderungen**: ein Kriterium, das hinzugefügt, geändert oder zurückgezogen wurde, mit Begründung. Was du verlangst, kommt sofort hinein, mit deinen Worten. Was der Agent live vorschlägt, wartet darauf, dass du es annimmst oder ablehnst; allein wendet er die Änderung an und hält sie fest.
 - **Nachweise**: wie jedes Kriterium gezeigt wird, ein Test oder ein Beleg, oder ein Hinweis, den du beurteilst.

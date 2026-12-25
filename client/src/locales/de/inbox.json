@@ -25,7 +25,7 @@
     "intentAsks_other": "{{count}} Fragen warten auf dich",
     "deliveryWord": "Bereit: wartet auf dein Wort",
     "deliveryFindings": "Review-Befunde blockieren noch",
-    "chainStopped": "Kette wartet auf einen gestoppten Spec",
+    "chainStopped": "Kette wartet auf eine gestoppte Spec",
     "chainHeld": "Kette angehalten",
     "abandoned": "Niemand baut mehr daran"
   },

@@ -114,7 +114,7 @@
   "offer.amendment.reject": "Mantieni il criterio",
   "offer.chain.dissolve": "Sciogli la catena",
   "choice.spec.open": "Mostra la Spec: criteri, prove, regole e stato; non cambia nulla.",
-  "choice.spec.build_alone": "Un agente la costruisce da solo su un binario, entro le sue regole (lavoro IA).",
+  "choice.spec.build_alone": "Un agente la costruisce da solo su un rail, entro le sue regole (lavoro IA).",
   "choice.spec.build_live": "Un agente la costruisce nella sua conversazione, con te presente (lavoro IA).",
   "choice.spec.deliver": "Commit, push e una pull request in bozza scritta a partire dalla Spec.",
   "choice.spec.deliver_with_findings": "La consegna anche se alcuni rilievi bloccano ancora; la decisione è tua.",

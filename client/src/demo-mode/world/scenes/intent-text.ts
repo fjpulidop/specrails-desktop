@@ -40,7 +40,7 @@ export interface IntentSceneText {
 const en: IntentSceneText = {
   title: 'Export customers to CSV',
   ask: 'Our support team copies the customer list by hand into spreadsheets every week. Can we let them export it?',
-  looks: 'First I look at how the Customers page works today.',
+  looks: 'First I will look at how the Customers page works today.',
   reply: 'The Customers page already keeps its rows in one place, so the export can read them from there.\n\nI only need one thing from you: which customers go in the file when there are filters on.',
   intent: {
     title: 'Export customers to CSV',
@@ -52,7 +52,7 @@ const en: IntentSceneText = {
       { text: 'With "Active" on and 38 customers on screen, the file has those 38, one per row, with the columns on screen.', shown: 'A test filters the list, exports it and compares the rows.' },
       { text: 'The button looks like part of the toolbar.', shown: 'You look at it on the page, beside the filters.', kind: 'judgement' },
     ],
-    constraints: ['No new dependency: the project asks for it.'],
+    constraints: ['No new dependencies: that is a rule of the project.'],
     question: {
       text: 'With filters on, which customers go in the file?', changes: 'With "Active" on, the page shows 38 of 2,140 customers.',
       recommended: 'Only the ones on screen',
@@ -60,14 +60,14 @@ const en: IntentSceneText = {
     },
     decisions: [
       { text: 'The values are separated by commas.', reason: 'Spreadsheets in English open the file in columns that way, without asking anything.', otherwise: { text: 'They are separated by semicolons.', criterion: 'The values are separated by semicolons.', shown: 'A test reads the first line of the file.' } },
-      { text: 'With nobody to export, the button is off.', reason: 'A file with no customers would look like a mistake.', otherwise: { text: 'It downloads a file with only the headers.', criterion: 'With nobody to export, the file has only the headers.', shown: 'A test filters until nobody is left and opens the file.' } },
+      { text: 'With no customers to export, the button is disabled.', reason: 'A file with no customers would look like a mistake.', otherwise: { text: 'It downloads a file with only the headers.', criterion: 'With no customers to export, the file has only the headers.', shown: 'A test filters until no customers are left and opens the file.' } },
     ],
-    found: { page: 'The page, with its filters and its toolbar.', filters: 'It keeps the rows on screen.', today: 'The page loads every customer and filters them in the browser.' },
+    found: { page: 'The page, with its filters and its toolbar.', filters: 'It holds the rows shown on screen.', today: 'The page loads every customer and filters them in the browser.' },
   },
   settled: { asks: 'Is there a limit to how many customers can be exported?', answer: 'No: the page already loads them all at once.' },
   build: {
     look: 'Read the Customers page and its filters', button: 'Add the "Export CSV" button', file: 'Write the file, one row per customer', check: 'Run the tests and look at the result',
-    lookSays: 'I start with the page and its filters, to see where it keeps the customers.',
+    lookSays: 'I will start with the page and its filters, to see where it keeps the customers.',
     buttonSays: 'They are all in one place already. The button can read them from there.',
     fileSays: 'Now the file itself: one row per customer, with quotes where a value needs them.',
     judgementNote: 'Open Customers and look at the toolbar: the button uses the same size and style as the filters beside it.',
@@ -76,13 +76,13 @@ const en: IntentSceneText = {
     readyAlone: 'Every criterion has its proof, the checks pass and the review found nothing that blocks. I deliver it now.',
   },
   later: {
-    criterion: { text: 'The name of the file has the date, as in customers-2026-03-14.csv.', shown: 'A test looks at the name of the file it downloads.' },
+    criterion: { text: 'The name of the file includes the date, as in customers-2026-03-14.csv.', shown: 'A test looks at the name of the file it downloads.' },
     correctionSays: 'I have added it to the Spec. The export already has everything it needs: only the name of the file changes.',
     correctionReady: 'It is done and the tests pass. This is newer than what went out: deliver again and it goes to the same pull request.',
     conflictSays: 'Someone else changed the same toolbar in main. I bring it into the branch and keep both changes.',
     conflictReady: 'The conflict is resolved: both buttons are in the toolbar and the tests pass. It is delivered again, in the same pull request.',
   },
-  anything: 'This is a demo, so my answers are written in advance. The rest is real: open the Intent, choose the other answer, change a decision, and have it built now or alone.',
+  anything: 'This is a demo, so my answers are written in advance. The rest is real: open the Intent, choose the other answer, change a decision, and build it now or leave it to build alone.',
   others: ['Faster search on the orders page', 'Dark theme for the public site'],
 }
 
@@ -109,7 +109,7 @@ const es: IntentSceneText = {
     },
     decisions: [
       { text: 'Los valores van separados por punto y coma.', reason: 'Las hojas de cálculo en español abren así el archivo en columnas, sin preguntar nada.', otherwise: { text: 'Van separados por comas.', criterion: 'Los valores van separados por comas.', shown: 'Una prueba lee la primera línea del archivo.' } },
-      { text: 'Si no hay nadie que exportar, el botón está apagado.', reason: 'Un archivo sin clientes parecería un error.', otherwise: { text: 'Descarga un archivo solo con las cabeceras.', criterion: 'Si no hay nadie que exportar, el archivo tiene solo las cabeceras.', shown: 'Una prueba filtra hasta que no queda nadie y abre el archivo.' } },
+      { text: 'Si no hay clientes que exportar, el botón está desactivado.', reason: 'Un archivo sin clientes parecería un error.', otherwise: { text: 'Descarga un archivo solo con las cabeceras.', criterion: 'Si no hay clientes que exportar, el archivo tiene solo las cabeceras.', shown: 'Una prueba filtra hasta que no queda ningún cliente y abre el archivo.' } },
     ],
     found: { page: 'La página, con sus filtros y su barra.', filters: 'Guarda las filas que se ven.', today: 'La página carga a todos los clientes y los filtra en el navegador.' },
   },

@@ -38,7 +38,7 @@
     "criteria": "Criteri",
     "constraints": "Vincoli",
     "outOfScope": "Fuori ambito",
-    "careful": "Attenzione a",
+    "careful": "A cosa fare attenzione",
     "found": "Cosa si è trovato nel progetto"
   },
   "strip": {
@@ -92,6 +92,8 @@
       "notLooked": "Scritto senza guardare il progetto"
     },
     "retry": "Riprova",
+    "notSaved": "Questo non è salvato",
+    "saysNow": "Ora dice: {{text}}",
     "small": {
       "name": "Piccola modifica",
       "full": "Guardalo più a fondo",
@@ -124,7 +126,10 @@
     "seeing": "Come lo vedrai: {{how}}",
     "sketch": "Uno schizzo",
     "sketchLarge": "Guardalo in grande",
+    "sketchUnread": "C’è uno schizzo di come sarà, ma non è stato possibile mostrarlo",
     "careful": "Attenzione: {{text}}",
+    "carefulAbove_one": "Una cosa a cui fare attenzione, qui sopra",
+    "carefulAbove_other": "{{count}} cose a cui fare attenzione, qui sopra",
     "fresh": {
       "new": "Nuovo",
       "changed": "Modificato"
@@ -134,9 +139,9 @@
     "constraints": "Cosa va rispettato",
     "found": "Cosa ho trovato",
     "foundParts": {
-      "places": "Dov’è il lavoro",
+      "places": "Dove intervenire",
       "today": "Come funziona oggi",
-      "reuse": "Cosa c’è già e serve",
+      "reuse": "Cosa c’è già e può servire",
       "commands": "Come si controlla",
       "discarded": "Guardato e scartato"
     },
@@ -148,7 +153,7 @@
       "open_one": "Auto Check: cambierebbe ancora una cosa",
       "open_other": "Auto Check: cambierebbe ancora {{count}} cose",
       "after": "Riscritto dopo l’ultima lettura",
-      "run": "Avvia Auto Check",
+      "run": "Avvia Auto Check e salvalo",
       "about": "Riguarda: {{text}}",
       "suggests": "Propone: {{text}}",
       "with": "Risolto con: {{text}}",
@@ -162,7 +167,9 @@
     "sent": "Inviato all’agente",
     "unplaced": {
       "title": "Hai scritto questo, ma ciò di cui parlava non c’è più",
+      "late": "Hai scritto questo, ma non fa parte della Spec",
       "send": "Invialo all’agente",
+      "message": "Mettilo nel tuo messaggio",
       "drop": "Scartalo"
     },
     "agree": {
@@ -170,13 +177,15 @@
       "alone": "Lascia che si costruisca da solo",
       "save": "Salva e basta",
       "plan": "Costruisci il piano",
-      "whenRead": "Appena è stato letto",
+      "whenRead": "Appena sarà letto",
+      "whileWriting": "Aspetta che tu finisca di scrivere. Premi di nuovo se ci ripensi",
       "kept": "Premi di nuovo se ci ripensi",
       "recommended_one": "Con la risposta consigliata a una domanda",
       "recommended_other": "Con la risposta consigliata a {{count}} domande"
     },
     "off": {
       "autoCheck": "Se ne occupa Auto Check: quando finisce lo salva",
+      "notSaved": "C’è qualcosa che hai scritto e non è salvato",
       "asks_one": "Aspetta la tua risposta a una domanda",
       "asks_other": "Aspetta la tua risposta a {{count}} domande",
       "needsGit": "Per costruirlo, questo progetto ha bisogno di un repository Git. Aggiungilo nelle impostazioni del progetto",
@@ -186,6 +195,9 @@
     "marksLeft_one": "Auto Check cambierebbe ancora una cosa. Premi di nuovo per proseguire così com’è",
     "marksLeft_other": "Auto Check cambierebbe ancora {{count}} cose. Premi di nuovo per proseguire così com’è",
     "changedSince": "È appena cambiato. Rileggilo prima di proseguire",
+    "news_one": "C’è una cosa nuova o modificata che non hai sott’occhio",
+    "news_other": "Ci sono {{count}} cose nuove o modificate che non hai sott’occhio",
+    "notWritten": "La tua ultima modifica non è stata salvata. Guardala prima di proseguire",
     "takenOut": "È stato tolto qualcosa. Rileggilo prima di proseguire",
     "notice": {
       "changed": "Un Intent è cambiato mentre veniva letto",
@@ -196,7 +208,7 @@
     "undoKept": "All’avvio era già stato scritto qualcosa",
     "undoKeptIn": "È conservato in {{places}}.",
     "youSaid": "Hai detto: «{{words}}»",
-    "notStarted": "È salvata, ma non è riuscita a partire: {{reason}}",
+    "notStarted": "Salvataggio riuscito, ma la costruzione non è partita: {{reason}}",
     "noPlace": "Tutti i rail sono occupati ({{running}} di {{most}}). Partirà quando se ne libera uno",
     "step": {
       "name": "Passo {{step}}",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "Usa le risposte consigliate, risolve ciò che il lettore segnala e lo salva. Se resta qualcosa a cui puoi rispondere solo tu, si ferma e te lo chiede.",
+    "explain": "Usa le risposte consigliate, risolve ciò che il lettore segnala e salva l’Intent. Se resta qualcosa a cui puoi rispondere solo tu, si ferma e te lo chiede.",
     "running": "Auto Check · passata {{pass}} di {{max}}",
     "stop": "Ferma",
     "before": "Prima",
@@ -333,7 +345,7 @@
     "answer": {
       "person": "La tua risposta",
       "recommended": "La risposta consigliata",
-      "delegated": "Lasciato all’agente"
+      "delegated": "Lasciata all’agente"
     }
   },
   "rules": {
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "Non è stato possibile farlo",
+    "tooLong": "È troppo lungo: al massimo {{most}} caratteri",
     "limitSpent": "Un limite di spesa è esaurito",
     "specrailsFailed": "È stato Specrails stesso a fallire. Non dipende da nulla che tu abbia fatto.",
     "unreachable": "Impossibile leggere la Spec",
@@ -613,7 +626,7 @@
     "heading": "Catene",
     "standing": {
       "plan": "Piano",
-      "ready": "Pronta al lancio",
+      "ready": "Salvata",
       "working": "Al lavoro",
       "checks": "In attesa dei suoi controlli",
       "stopped": "Una Spec si è fermata",
@@ -629,10 +642,10 @@
     "heldHint": "Non parte nulla di nuovo finché non viene rilanciata. Una Spec già al lavoro continua.",
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
     "planHint_one": "{{count}} Intent non ancora salvato.",
-    "planHint_other": "{{count}} Intents non ancora salvati.",
+    "planHint_other": "{{count}} Intent non ancora salvati.",
     "autoCheck": {
       "start": "Auto Check di tutti e {{count}}",
-      "explain": "Passa per tutti gli Intent del piano, uno dopo l’altro: usa le risposte consigliate, risolve ciò che il lettore segnala e salva ciascuno. Si ferma dove puoi rispondere solo tu, e non avvia il piano.",
+      "explain": "Passa per tutti gli Intent del piano, uno dopo l’altro: usa le risposte consigliate, risolve ciò che il lettore segnala e salva ciascuno. Ti lascia quelli in cui resta qualcosa a cui puoi rispondere solo tu, e non avvia il piano.",
       "running": "Auto Check · Spec {{position}} di {{total}}",
       "pass": "passata {{pass}} di {{max}}",
       "needsYou": "Ha bisogno di te",
@@ -645,7 +658,7 @@
       "left_other": "Restano {{count}} Intent per te: {{specs}}."
     },
     "empty": "Questa catena non ha ancora nessuna Spec.",
-    "launch": "Lancia…",
+    "launch": "Costruisci il piano…",
     "launchAgain": "Lancia di nuovo",
     "hold": "Metti in pausa",
     "more": "Altre azioni per questa catena",
@@ -660,9 +673,9 @@
     "open": "Apri #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Lancia la catena",
+      "title": "Costruisci il piano",
       "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
-      "confirm": "Lancia",
+      "confirm": "Costruisci il piano",
       "engine": "Chi costruisce le sue Spec",
       "engineHint": "All’inizio, l’agente della missione che l’ha pianificata. Vale per ogni Spec non ancora iniziata."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Piano di {{count}} Spec",
       "headline_other": "Piano di {{count}} Spec",
-      "ready": "Pronta al lancio"
+      "ready": "Salvato"
     },
     "startsItself": "La catena «{{name}}» la avvia quando è il suo turno.",
-    "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: avvii la catena, e le sue Spec vengono costruite in ordine.",
+    "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: le sue Spec vengono costruite in ordine.",
     "startsChain": "È la prima della sua catena «{{name}}»: costruirla avvia la catena, e le Spec successive seguono sullo stesso branch.",
     "prClosed": {
       "standing": "Fermata · Pull request chiusa",
@@ -751,8 +764,8 @@
   },
   "repositories": {
     "label": "Repository",
-    "hint": "Quelli che il suo lavoro modifica: l’agente li individua, Lei li corregge.",
-    "none": "Non ancora scelti: non può essere costruita finché non dice quali."
+    "hint": "Quelli che il suo lavoro modifica: l’agente li individua, tu li correggi.",
+    "none": "Non ancora scelti: finché non si indicano, non si può costruire."
   },
   "history": {
     "heading": "Cronologia",

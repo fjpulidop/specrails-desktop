@@ -15,5 +15,5 @@
   "reason.chain_stopped": "其中一个 Spec 已停止，后面的在等待。",
   "reason.intent_asks": "等待一个只有你能给出的回答。",
   "reason.intent_ready": "已就绪，等你同意。",
-  "reason.intent_failed": "没能读完它：可以就这样同意，也可以让它再读一遍。"
+  "reason.intent_failed": "没能读取：可以就这样同意，也可以让自动检查再读一遍。"
 }

@@ -6,7 +6,7 @@
   "loading": "正在检查你的项目…",
   "empty": {
     "title": "暂无待处理事项",
-    "description": "所有项目中等待你确认的 Intent 和 Spec、已停止的 Spec、等待中的链以及已达到的限额都会显示在这里。"
+    "description": "所有项目中等待你确认的 Intent 和 Spec、已停止的 Spec、等待中的链以及已达到的上限都会显示在这里。"
   },
   "error": {
     "title": "无法加载待处理列表",

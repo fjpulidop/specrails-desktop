@@ -7,13 +7,13 @@ Eine Kette sind mehrere gespeicherte Specs in einer Reihenfolge, die auf einmal 
 - **Aus einem Plan.** In einer Mission kann der Agent mehrere Intents in einer Reihenfolge vorlegen. **Den Plan bauen** nimmt alle an und startet die Kette; **Nur speichern** lässt sie startbereit.
 - **Von Hand.** Wähle bei einer gespeicherten Spec **Zu einer Kette hinzufügen…** und dann eine **Kette** oder eine **Neue Kette** mit ihrem Namen.
 
-Ketten erscheinen über den [Rails](1-live-or-alone.md#rails-list), jede als Karte: ihre Specs in Reihenfolge, wie viele fertig sind und wo sie steht (**Startbereit**, **In Arbeit**, **Wartet auf ihre Prüfungen**, **Eine Spec hat angehalten**, **Angehalten** oder **Fertig**). Jede Spec zeigt ihren Platz, etwa **2/3**, und die wartende zeigt **Wartet auf #12**. Eine Spec auf einem Rail zeigt in ihrer Zeile, was die Liste der Rails zeigt (wie ihr Rail steht, die letzte Zeile der Aufsicht, Zeit und Ausgaben), und wird darunter nicht noch einmal aufgeführt.
+Ketten erscheinen über den [Rails](1-live-or-alone.md#rails-list), jede als Karte: ihre Specs in Reihenfolge, wie viele fertig sind und wo sie steht (**Gespeichert**, **In Arbeit**, **Wartet auf ihre Prüfungen**, **Eine Spec hat angehalten**, **Angehalten** oder **Fertig**). Jede Spec zeigt ihren Platz, etwa **2/3**, und die wartende zeigt **Wartet auf #12**. Eine Spec auf einem Rail zeigt in ihrer Zeile, was die Liste der Rails zeigt (wie ihr Rail steht, die letzte Zeile der Aufsicht, Zeit und Ausgaben), und wird darunter nicht noch einmal aufgeführt.
 
 Auf der Karte kannst du sie **Umbenennen**, eine Spec **Nach oben** oder **Nach unten** verschieben, eine Spec **Aus der Kette nehmen** oder die Kette **Auflösen**: Ihre Specs bleiben, wie sie sind, jede für sich.
 
 ## Sie starten
 
-**Starten…** öffnet ein Blatt mit der Wahl, wer ihre Specs baut, und den Regeln für jede Spec, die noch nicht begonnen hat. **Wer ihre Specs baut** übernimmt zunächst den Agenten der Mission, die die Kette geplant hat (Anbieter, Modell und Aufwand), oder den des Projekts bei einer von Hand gebildeten Kette; ändere ihn wie bei einer Mission. Es gibt kein Limit für die ganze Kette: Jede Spec hat ihr eigenes. Dann:
+**Den Plan bauen…** öffnet ein Blatt mit der Wahl, wer ihre Specs baut, und den Regeln für jede Spec, die noch nicht begonnen hat. **Wer ihre Specs baut** übernimmt zunächst den Agenten der Mission, die die Kette geplant hat (Anbieter, Modell und Aufwand), oder den des Projekts bei einer von Hand gebildeten Kette; ändere ihn wie bei einer Mission. Es gibt kein Limit für die ganze Kette: Jede Spec hat ihr eigenes. Dann:
 
 - Jede Spec wird allein von einem neuen Agenten gebaut, der nur diese Spec bekommt, in ihrem eigenen Gespräch.
 - Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestehen (oder sie keine hat). Sie wartet nicht darauf, dass du mergst.

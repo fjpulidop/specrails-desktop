@@ -38,7 +38,7 @@
     "criteria": "Kriterien",
     "constraints": "Rahmenbedingungen",
     "outOfScope": "Außerhalb des Umfangs",
-    "careful": "Achtung bei",
+    "careful": "Worauf zu achten ist",
     "found": "Was im Projekt gefunden wurde"
   },
   "strip": {
@@ -92,6 +92,8 @@
       "notLooked": "Geschrieben, ohne das Projekt anzusehen"
     },
     "retry": "Erneut versuchen",
+    "notSaved": "Das ist nicht gespeichert",
+    "saysNow": "Jetzt steht da: {{text}}",
     "small": {
       "name": "Kleine Änderung",
       "full": "Genauer hinsehen",
@@ -124,7 +126,10 @@
     "seeing": "So wirst du es sehen: {{how}}",
     "sketch": "Eine Skizze",
     "sketchLarge": "Groß ansehen",
+    "sketchUnread": "Es gibt eine Skizze, wie es aussehen wird, sie ließ sich aber nicht anzeigen",
     "careful": "Achtung: {{text}}",
+    "carefulAbove_one": "Eine Sache, auf die du achten solltest, direkt darüber",
+    "carefulAbove_other": "{{count}} Dinge, auf die du achten solltest, direkt darüber",
     "fresh": {
       "new": "Neu",
       "changed": "Geändert"
@@ -136,7 +141,7 @@
     "foundParts": {
       "places": "Wo die Arbeit liegt",
       "today": "Wie es heute funktioniert",
-      "reuse": "Was es schon gibt und passt",
+      "reuse": "Was schon da ist und passt",
       "commands": "Womit geprüft wird",
       "discarded": "Angesehen und verworfen"
     },
@@ -148,7 +153,7 @@
       "open_one": "Auto Check: Eine Sache würde er noch ändern",
       "open_other": "Auto Check: {{count}} Dinge würde er noch ändern",
       "after": "Nach dem letzten Lesen umformuliert",
-      "run": "Auto Check starten",
+      "run": "Auto Check starten und speichern",
       "about": "Es geht um: {{text}}",
       "suggests": "Sein Vorschlag: {{text}}",
       "with": "Geklärt mit: {{text}}",
@@ -162,7 +167,9 @@
     "sent": "An den Agenten geschickt",
     "unplaced": {
       "title": "Das hast du geschrieben, aber worum es ging, gibt es nicht mehr",
+      "late": "Das hast du geschrieben, es gehört aber nicht zur Spec",
       "send": "An den Agenten schicken",
+      "message": "In deine Nachricht übernehmen",
       "drop": "Verwerfen"
     },
     "agree": {
@@ -171,21 +178,26 @@
       "save": "Nur speichern",
       "plan": "Den Plan bauen",
       "whenRead": "Sobald er gelesen ist",
+      "whileWriting": "Es wartet, bis du fertig geschrieben hast. Drück noch einmal, wenn du es dir anders überlegst",
       "kept": "Drück noch einmal, wenn du es dir anders überlegst",
       "recommended_one": "Mit der empfohlenen Antwort auf eine Frage",
       "recommended_other": "Mit der empfohlenen Antwort auf {{count}} Fragen"
     },
     "off": {
       "autoCheck": "Auto Check ist dran: Am Ende speichert er ihn",
+      "notSaved": "Etwas, das du geschrieben hast, ist nicht gespeichert",
       "asks_one": "Eine Frage wartet noch auf deine Antwort",
       "asks_other": "{{count}} Fragen warten noch auf deine Antwort",
       "needsGit": "Zum Bauen braucht dieses Projekt ein Git-Repository. Füge es in den Projekteinstellungen hinzu",
-      "building": "Diese Mission baut gerade #{{id}}: Liefere sie zuerst, oder lass diesen hier allein bauen"
+      "building": "Diese Mission baut gerade die Spec #{{id}}: Liefere sie zuerst, oder lass diesen hier allein bauen"
     },
     "limits": "Limits…",
     "marksLeft_one": "Auto Check würde noch eine Sache ändern. Drück noch einmal, um so weiterzumachen",
     "marksLeft_other": "Auto Check würde noch {{count}} Dinge ändern. Drück noch einmal, um so weiterzumachen",
     "changedSince": "Er hat sich gerade geändert. Lies ihn noch einmal, bevor du weitermachst",
+    "news_one": "Eine Sache ist neu oder geändert, die du gerade nicht siehst",
+    "news_other": "{{count}} Dinge sind neu oder geändert, die du gerade nicht siehst",
+    "notWritten": "Deine letzte Änderung wurde nicht gespeichert. Sieh sie dir an, bevor du weitermachst",
     "takenOut": "Etwas ist weggefallen. Lies ihn noch einmal, bevor du weitermachst",
     "notice": {
       "changed": "Ein Intent hat sich geändert, während er gelesen wurde",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert ihn. Bleibt etwas, das nur du beantworten kannst, hält er an und fragt dich.",
+    "explain": "Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert den Intent. Bleibt etwas, das nur du beantworten kannst, hält er an und fragt dich.",
     "running": "Auto Check · Durchgang {{pass}} von {{max}}",
     "stop": "Stoppen",
     "before": "Vorher",
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "Das ließ sich nicht ausführen",
+    "tooLong": "Das ist zu lang: höchstens {{most}} Zeichen",
     "limitSpent": "Ein Ausgabenlimit ist aufgebraucht",
     "specrailsFailed": "Specrails selbst hat versagt. Es lag an nichts, was du getan hast.",
     "unreachable": "Die Spec konnte nicht gelesen werden",
@@ -613,7 +626,7 @@
     "heading": "Ketten",
     "standing": {
       "plan": "Plan",
-      "ready": "Startbereit",
+      "ready": "Gespeichert",
       "working": "In Arbeit",
       "checks": "Wartet auf ihre Prüfungen",
       "stopped": "Eine Spec hat angehalten",
@@ -645,7 +658,7 @@
       "left_other": "{{count}} Intents bleiben für dich: {{specs}}."
     },
     "empty": "Diese Kette hat noch keine Spec.",
-    "launch": "Starten…",
+    "launch": "Den Plan bauen…",
     "launchAgain": "Erneut starten",
     "hold": "Anhalten",
     "more": "Weitere Aktionen für diese Kette",
@@ -660,9 +673,9 @@
     "open": "#{{id}} öffnen",
     "pullRequest": "Pull Request",
     "launchDialog": {
-      "title": "Kette starten",
+      "title": "Den Plan bauen",
       "description": "Der Agent baut jede Spec allein, eine nach der anderen: Die nächste beginnt, wenn die vorige geliefert ist und ihre Prüfungen bestehen. Sie teilen sich einen Branch und enden in einem einzigen Pull Request. Diese Regeln gelten für jede Spec.",
-      "confirm": "Starten",
+      "confirm": "Den Plan bauen",
       "engine": "Wer ihre Specs baut",
       "engineHint": "Zunächst der Agent der Mission, die sie geplant hat. Gilt für jede Spec, die noch nicht begonnen hat."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Plan mit {{count}} Spec",
       "headline_other": "Plan mit {{count}} Specs",
-      "ready": "Startbereit"
+      "ready": "Gespeichert"
     },
     "startsItself": "Die Kette «{{name}}» startet sie, wenn sie an der Reihe ist.",
-    "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette «{{name}}»: Starte die Kette, und ihre Specs werden der Reihe nach gebaut.",
+    "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette «{{name}}»: Ihre Specs werden der Reihe nach gebaut.",
     "startsChain": "Sie ist die erste ihrer Kette «{{name}}»: Wird sie gebaut, läuft die Kette an, und die nächsten Specs folgen auf demselben Branch.",
     "prClosed": {
       "standing": "Gestoppt · Pull Request geschlossen",

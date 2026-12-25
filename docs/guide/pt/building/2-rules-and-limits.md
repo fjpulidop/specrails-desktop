@@ -17,7 +17,7 @@ As mesmas regras valem em direto, exceto que, em direto, não há limite de temp
 
 ## Alterá-las para uma Spec
 
-Qualquer regra pode ser alterada para uma Spec: antes de ir para um rail (**Limites…** no Intent, **Que se construa sozinha…** numa Spec guardada), com **Relançar com mais margem…**, ou com **Alterar as regras**. Alguns exemplos:
+Qualquer regra pode ser alterada para uma Spec: antes de ir para um rail (**Limites…** no Intent, **Deixá-lo construir sozinho…** numa Spec guardada), com **Relançar com mais margem…**, ou com **Alterar as regras**. Alguns exemplos:
 
 - **Limite**: mais, menos, ou nenhum.
 - **A máquina**: **Permitido só para esta Spec**, uma linha por cada instalação ou acesso de que precisa. Permita algo concreto em vez de relaxar a regra toda: o computador é seu e ninguém está a ver.

@@ -271,7 +271,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)

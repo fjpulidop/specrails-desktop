@@ -38,7 +38,7 @@
     "criteria": "Critères",
     "constraints": "Contraintes",
     "outOfScope": "Hors périmètre",
-    "careful": "Attention à",
+    "careful": "Ce à quoi il faut faire attention",
     "found": "Ce qui a été trouvé dans le projet"
   },
   "strip": {
@@ -73,7 +73,7 @@
       "problem": "Il ne dit pas quel problème il résout.",
       "outcome": "Il ne dit pas ce qui sera vrai quand ce sera fait.",
       "criteria": "Il lui faut au moins un critère.",
-      "repositories": "Elle ne dit pas quels dépôts son travail modifie."
+      "repositories": "Il ne dit pas quels dépôts son travail modifie."
     }
   },
   "card": {
@@ -92,6 +92,8 @@
       "notLooked": "Écrit sans regarder le projet"
     },
     "retry": "Réessayer",
+    "notSaved": "Ceci n’est pas enregistré",
+    "saysNow": "On y lit maintenant : {{text}}",
     "small": {
       "name": "Petit changement",
       "full": "Y regarder de plus près",
@@ -120,11 +122,14 @@
     "asYouAsked": "Comme vous l’avez demandé",
     "turned": "C’était : {{text}}",
     "back": "Laisser comme c’était",
-    "decidedLater": "Je le décide en construisant",
+    "decidedLater": "Je le déciderai en construisant",
     "seeing": "Comment vous le verrez : {{how}}",
     "sketch": "Un croquis",
     "sketchLarge": "Voir en grand",
+    "sketchUnread": "Il y a un croquis du résultat, mais il n’a pas pu être affiché",
     "careful": "Attention : {{text}}",
+    "carefulAbove_one": "Un point d’attention, juste au-dessus",
+    "carefulAbove_other": "{{count}} points d’attention, juste au-dessus",
     "fresh": {
       "new": "Nouveau",
       "changed": "Modifié"
@@ -134,7 +139,7 @@
     "constraints": "Ce qu’il faut respecter",
     "found": "Ce que j’ai trouvé",
     "foundParts": {
-      "places": "Où se trouve le travail",
+      "places": "Où intervenir",
       "today": "Comment ça marche aujourd’hui",
       "reuse": "Ce qui existe déjà et peut servir",
       "commands": "Comment on le vérifie",
@@ -148,7 +153,7 @@
       "open_one": "Auto Check : un point qu’il changerait encore",
       "open_other": "Auto Check : {{count}} points qu’il changerait encore",
       "after": "Reformulé après la dernière lecture",
-      "run": "Lancer Auto Check",
+      "run": "Lancer Auto Check et l’enregistrer",
       "about": "À propos de : {{text}}",
       "suggests": "Il propose : {{text}}",
       "with": "Réglé avec : {{text}}",
@@ -162,7 +167,9 @@
     "sent": "Envoyé à l’agent",
     "unplaced": {
       "title": "Vous avez écrit ceci, mais ce dont cela parlait n’est plus là",
+      "late": "Vous avez écrit ceci, et cela ne fait pas partie de la Spec",
       "send": "L’envoyer à l’agent",
+      "message": "Le mettre dans votre message",
       "drop": "Le supprimer"
     },
     "agree": {
@@ -171,12 +178,14 @@
       "save": "Enregistrer seulement",
       "plan": "Construire le plan",
       "whenRead": "Dès qu’il sera lu",
+      "whileWriting": "Il attend que vous ayez fini d’écrire. Appuyez de nouveau si vous changez d’avis",
       "kept": "Appuyez de nouveau si vous changez d’avis",
       "recommended_one": "Avec la réponse recommandée à une question",
       "recommended_other": "Avec la réponse recommandée à {{count}} questions"
     },
     "off": {
       "autoCheck": "Auto Check s’en occupe : il l’enregistre quand il a fini",
+      "notSaved": "Quelque chose que vous avez écrit n’est pas enregistré",
       "asks_one": "Il attend votre réponse à une question",
       "asks_other": "Il attend votre réponse à {{count}} questions",
       "needsGit": "Pour le construire, ce projet a besoin d’un dépôt Git. Ajoutez-en un dans les paramètres du projet",
@@ -186,6 +195,9 @@
     "marksLeft_one": "Auto Check changerait encore un point. Appuyez de nouveau pour continuer tel quel",
     "marksLeft_other": "Auto Check changerait encore {{count}} points. Appuyez de nouveau pour continuer tel quel",
     "changedSince": "Il vient de changer. Relisez-le avant de continuer",
+    "news_one": "Un élément nouveau ou modifié est hors de votre vue",
+    "news_other": "{{count}} éléments nouveaux ou modifiés sont hors de votre vue",
+    "notWritten": "Votre dernière modification n’a pas été enregistrée. Regardez-la avant de continuer",
     "takenOut": "Quelque chose en a été retiré. Relisez-le avant de continuer",
     "notice": {
       "changed": "Un Intent a changé pendant sa lecture",
@@ -196,8 +208,8 @@
     "undoKept": "Quelque chose avait déjà été écrit au démarrage",
     "undoKeptIn": "C’est conservé dans {{places}}.",
     "youSaid": "Vous avez dit : « {{words}} »",
-    "notStarted": "Elle est enregistrée, mais n’a pas pu démarrer : {{reason}}",
-    "noPlace": "Tous les rails sont occupés ({{running}} sur {{most}}). Elle démarrera dès qu’un rail se libérera",
+    "notStarted": "C’est enregistré, mais la construction n’a pas pu démarrer : {{reason}}",
+    "noPlace": "Tous les rails sont occupés ({{running}} sur {{most}}). La construction démarrera dès qu’un rail se libérera",
     "step": {
       "name": "Étape {{step}}",
       "criteria_one": "{{count}} critère",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "Il prend les réponses recommandées, règle ce que le lecteur signale et l’enregistre. S’il reste une question dont la réponse ne dépend que de vous, il s’arrête et vous la pose.",
+    "explain": "Il prend les réponses recommandées, règle ce que le lecteur signale et enregistre l’Intent. S’il reste une question dont la réponse ne dépend que de vous, il s’arrête et vous la pose.",
     "running": "Auto Check · passe {{pass}} sur {{max}}",
     "stop": "Arrêter",
     "before": "Avant",
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "Cela n’a pas pu être fait",
+    "tooLong": "C’est trop long : {{most}} caractères au maximum",
     "limitSpent": "Une limite de dépenses est atteinte",
     "specrailsFailed": "Specrails lui-même a échoué. Rien de ce que vous avez fait n’en est la cause.",
     "unreachable": "Impossible de lire la Spec",
@@ -613,7 +626,7 @@
     "heading": "Chaînes",
     "standing": {
       "plan": "Plan",
-      "ready": "Prête à lancer",
+      "ready": "Enregistrée",
       "working": "En cours",
       "checks": "En attente de ses vérifications",
       "stopped": "Une Spec s’est arrêtée",
@@ -632,7 +645,7 @@
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
     "autoCheck": {
       "start": "Auto Check des {{count}}",
-      "explain": "Parcourt tous les Intents du plan, l’un après l’autre : il prend les réponses recommandées, règle ce que le lecteur signale et enregistre chacun. Il s’arrête là où la réponse ne dépend que de vous, et il ne lance pas le plan.",
+      "explain": "Parcourt tous les Intents du plan, l’un après l’autre : il prend les réponses recommandées, règle ce que le lecteur signale et enregistre chacun. Il vous laisse ceux où une réponse ne dépend que de vous, et il ne lance pas le plan.",
       "running": "Auto Check · Spec {{position}} sur {{total}}",
       "pass": "passe {{pass}} sur {{max}}",
       "needsYou": "A besoin de vous",
@@ -645,7 +658,7 @@
       "left_other": "Il vous reste {{count}} Intents : {{specs}}."
     },
     "empty": "Cette chaîne n’a encore aucune Spec.",
-    "launch": "Lancer…",
+    "launch": "Construire le plan…",
     "launchAgain": "Relancer",
     "hold": "Mettre en pause",
     "more": "Autres actions pour cette chaîne",
@@ -660,9 +673,9 @@
     "open": "Ouvrir #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Lancer la chaîne",
+      "title": "Construire le plan",
       "description": "L’agent construit chaque Spec seul, l’une après l’autre : la suivante démarre quand la précédente est livrée et que ses vérifications passent. Elles partagent une branche et aboutissent à une seule pull request. Ces règles valent pour toutes les Specs.",
-      "confirm": "Lancer",
+      "confirm": "Construire le plan",
       "engine": "Qui construit ses Specs",
       "engineHint": "Au départ, l’agent de la mission qui l’a planifiée. Vaut pour chaque Spec qui n’a pas commencé."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Prête à lancer"
+      "ready": "Enregistré"
     },
     "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",
-    "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : lancez la chaîne, et ses Specs sont construites dans l’ordre.",
+    "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : ses Specs sont construites dans l’ordre.",
     "startsChain": "C’est la première de sa chaîne « {{name}} » : la construire lance la chaîne, et les Specs suivantes suivent sur la même branche.",
     "prClosed": {
       "standing": "Arrêtée · Pull request fermée",
@@ -752,7 +765,7 @@
   "repositories": {
     "label": "Dépôts",
     "hint": "Ceux que son travail modifie : l’agent les détecte, vous les corrigez.",
-    "none": "Pas encore choisis : elle ne peut pas être construite tant qu’elle ne dit pas lesquels."
+    "none": "Pas encore choisis : rien ne peut être construit tant qu’ils ne sont pas indiqués."
   },
   "history": {
     "heading": "Historique",

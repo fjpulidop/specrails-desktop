@@ -7,13 +7,13 @@ Une chaîne est un ensemble de Specs enregistrées, dans un ordre donné, lancé
 - **À partir d'un plan.** Dans une mission, l'agent peut présenter plusieurs Intents dans l'ordre. **Construire le plan** les accepte tous et lance la chaîne ; **Enregistrer seulement** la laisse prête à être lancée.
 - **À la main.** Sur une Spec enregistrée, choisissez **Ajouter à une chaîne…**, puis choisissez une **Chaîne** ou une **Nouvelle chaîne** avec son nom.
 
-Les chaînes s'affichent au-dessus des [rails](1-live-or-alone.md#rails-list), chacune sous forme de carte : ses Specs dans l'ordre, combien sont terminées et où elle en est (**Prête à lancer**, **En cours**, **En attente de ses vérifications**, **Une Spec s’est arrêtée**, **En pause** ou **Terminée**). Chaque Spec indique sa place, par exemple **2/3**, et celle qui attend indique **Attend #12**. Une Spec sur un rail montre dans sa ligne ce que montre la liste des rails (où en est son rail, la dernière ligne du superviseur, le temps et la dépense), et n'est pas listée une seconde fois en dessous.
+Les chaînes s'affichent au-dessus des [rails](1-live-or-alone.md#rails-list), chacune sous forme de carte : ses Specs dans l'ordre, combien sont terminées et où elle en est (**Enregistrée**, **En cours**, **En attente de ses vérifications**, **Une Spec s’est arrêtée**, **En pause** ou **Terminée**). Chaque Spec indique sa place, par exemple **2/3**, et celle qui attend indique **Attend #12**. Une Spec sur un rail montre dans sa ligne ce que montre la liste des rails (où en est son rail, la dernière ligne du superviseur, le temps et la dépense), et n'est pas listée une seconde fois en dessous.
 
 Sur la carte, vous pouvez la **Renommer**, **Monter** ou **Descendre** une Spec, **Retirer de la chaîne** une Spec, ou **Dissoudre** la chaîne : ses Specs restent telles quelles, chacune de son côté.
 
 ## La lancer
 
-**Lancer…** ouvre une seule feuille avec qui construit ses Specs et les règles de chaque Spec qui n'a pas encore démarré. **Qui construit ses Specs** part de l'agent de la mission qui a planifié la chaîne (son fournisseur, son modèle et son effort), ou de celui du projet pour une chaîne créée à la main ; modifiez-le comme pour une mission. Il n'y a pas de limite pour toute la chaîne : chaque Spec a la sienne. Ensuite :
+**Construire le plan…** ouvre une seule feuille avec qui construit ses Specs et les règles de chaque Spec qui n'a pas encore démarré. **Qui construit ses Specs** part de l'agent de la mission qui a planifié la chaîne (son fournisseur, son modèle et son effort), ou de celui du projet pour une chaîne créée à la main ; modifiez-le comme pour une mission. Il n'y a pas de limite pour toute la chaîne : chaque Spec a la sienne. Ensuite :
 
 - Chaque Spec est construite seule par un nouvel agent qui ne reçoit que cette Spec, dans sa propre conversation.
 - La suivante démarre quand la précédente est livrée et que ses vérifications passent (ou qu'elle n'en a pas). Elle n'attend pas que vous fusionniez.

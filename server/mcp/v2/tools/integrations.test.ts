@@ -281,7 +281,7 @@ describe('code explorer', () => {
     expect(whole.data).toEqual({ items: [{ path: 'src/cart.ts', lineNumber: 4, snippet: 'const total = 0' }], truncated: false, total: 1, files: 1 })
     expect(whole.untrusted).toContain('/data/items/*/snippet')
     expect((await search({ matches: lines, total: 212, files: 41, truncated: true, truncationReasons: ['match-limit'] })).summary).toBe('The first 1 of 212 lines that match "total", in 41 files. Narrow path or query to see the rest.')
-    expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['file-limit'] })).summary).toMatch(/^The search was cut \(there is more than one search reads\): 0 lines match "total" so far/)
+    expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['file-limit'] })).summary).toMatch(/^The search was cut \(there is more to read than fits in one search\): 0 lines match "total" so far/)
     expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['time-limit'] }, 'total', 'es')).summary).toMatch(/^La búsqueda se ha cortado \(tardaba demasiado\)/)
     expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] })).summary).toBe(`No line matches "total". ${notSearched}`)
     expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] }, 'total.*cart')).summary).toBe(`No line matches "total.*cart". ${notSearched} The text is looked for as it is written, not as a regular expression.`)

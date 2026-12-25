@@ -1,14 +1,14 @@
 # Do Intent à Spec
 
-Diga o que quer. O agente vê o seu projeto e põe-no por escrito como um **Intent**: o que poderá fazer e como saberá que está pronto. Lê um cartão e prime um botão. A partir daí é uma **Spec**: aquilo que o agente constrói e aquilo com que o seu trabalho é verificado.
+Diga o que quer. O agente vê o seu projeto e põe o seu pedido por escrito como um **Intent**: o que poderá fazer e como saberá que está pronto. Você lê um cartão e prime um botão. A partir daí é uma **Spec**: aquilo que o agente constrói e aquilo com que o trabalho dele é verificado.
 
 ## O que acontece
 
-1. **Diz o que quer**, pelas suas palavras, numa missão.
+1. **Você diz o que quer**, pelas suas palavras, numa missão.
 2. **O agente vê o seu projeto.** Enquanto define, só lê: não pode alterar nada.
 3. **Apresenta o Intent** num cartão. Uma linha por cima da caixa de mensagem mostra-o, e o painel abre-se sozinho da primeira vez; **Esc** fecha-o.
 4. **O Auto Check lê-o** com olhos novos, e o agente resolve o que surge.
-5. **Diz que sim.** Não é preciso esperar pela leitura: prima, e avança assim que for lido. Se surgir algo a que só você pode responder, para e diz-lho.
+5. **Você diz que sim.** Não é preciso esperar pela leitura: prima o botão, e tudo avança assim que o Intent for lido. Se surgir algo a que só você pode responder, nada avança, e o cartão diz-lho.
 
 ## O que diz o cartão
 
@@ -16,7 +16,7 @@ Diga o que quer. O agente vê o seu projeto e põe-no por escrito como um **Inte
 | --- | --- |
 | O título e a primeira linha | O que poderá fazer quando estiver pronto |
 | **Cabe-lhe decidir** | Aquilo a que só você pode responder, três perguntas no máximo |
-| **Quando estiver pronto** | Os critérios: o que tem de ser verdade, uma linha cada, e como se comprova |
+| **Quando estiver feito** | Os critérios: o que tem de ser verdade, uma linha cada, e como se comprova |
 | **O que farei se não disser nada** | O que o agente decidiu por si, porquê, e a outra forma de o fazer |
 | **Como o vai ver** | A primeira coisa a fazer para o ver a funcionar |
 | **Atenção** | Por cima dos botões: o que não se pode desfazer, ou o que outras pessoas vão notar |
@@ -28,7 +28,7 @@ Um Intent diz o quê e porquê, nunca como. Se uma parte do como for importante 
 
 Cada pergunta traz as respostas que fazem sentido no seu projeto, e um exemplo com números quando ajuda. Escolha uma, escreva a sua em **Outra coisa…** ou escolha **Deixar o agente decidir**. Os critérios mudam com a sua resposta, e o cartão assinala o que é novo.
 
-**Recomendada** é a resposta que o agente escolheria. Se não mexer na pergunta, o seu sim fica com essa, e o cartão di-lo ao lado dos botões. Uma pergunta sem resposta recomendada espera por si: enquanto não lhe responder, nada é guardado nem construído.
+**Recomendada** é a resposta que o agente escolheria. Se não mexer na pergunta, o seu sim aceita essa resposta, e o cartão di-lo ao lado dos botões. Uma pergunta sem resposta recomendada espera por si: enquanto não lhe responder, nada é guardado nem construído.
 
 ## Altere o que não lhe agradar
 
@@ -42,10 +42,10 @@ Há critérios que só você pode julgar, como «tem um aspeto calmo». Dizem **
 
 ## Diga que sim
 
-Um só toque aceita o cartão inteiro e guarda-o como Spec. Não há nada para aceitar um a um.
+Um só clique aceita o cartão inteiro e guarda-o como Spec. Não há nada para aceitar um a um.
 
 - **Construir agora**: o agente constrói-a nesta conversa, consigo.
-- **Que se construa sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que pode usar no máximo.
+- **Deixá-lo construir sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que o agente pode usar no máximo.
 - **Só guardar**: para a construir noutro dia.
 
 Dizê-lo na conversa também conta: «avança», «deixa-o a construir». A Spec guarda as palavras com que disse que sim.
@@ -54,11 +54,11 @@ Dizê-lo na conversa também conta: «avança», «deixa-o a construir». A Spec
 
 ## O que faz o Auto Check
 
-O Auto Check é um segundo leitor, que não viu a sua conversa. Lê o Intent como o leria um agente que tivesse de o construir sozinho, e assinala o que é vago, o que nenhum critério cobre e o que teria de adivinhar. O agente da sua missão responde ao que o projeto já responde e corrige o resto; o que só você sabe passa a ser uma pergunta do cartão. Lê duas vezes no máximo, e da segunda só o que mudou. Se não for possível lê-lo, o cartão di-lo e oferece **Tentar novamente**.
+O Auto Check é um segundo leitor, que não viu a sua conversa. Lê o Intent como o leria um agente que tivesse de o construir sozinho, e assinala o que é vago, o que nenhum critério cobre e o que teria de adivinhar. O agente da sua missão responde ao que o projeto já responde e corrige o resto; o que só você sabe passa a ser uma pergunta do cartão. O Auto Check lê duas vezes no máximo, e da segunda só o que mudou. Se não for possível ler o Intent, o cartão di-lo e oferece **Tentar novamente**.
 
-O que resolveu está no fim do cartão, em **Auto Check**. Se ainda mudaria alguma coisa, escolha **Usar**, **Deixar o agente resolver** ou **Está bem assim**. Também pode dizer que sim com isso pendente. Se surgir enquanto o seu sim espera pela leitura, o cartão mostra-lho primeiro e pede um segundo toque.
+O que ficou resolvido está no fim do cartão, em **Auto Check**. Se ainda houver algo que ele mudaria, escolha **Usar**, **Deixar o agente resolver** ou **Está bem assim**. Também pode dizer que sim com isso pendente. Se surgir enquanto o seu sim espera pela leitura, o cartão mostra-lho primeiro e pede um segundo clique.
 
-**Lançar o Auto Check**, em **Mais ações** enquanto restar alguma coisa, continua sem si: fica com as respostas recomendadas, resolve o que está assinalado e guarda a Spec. Não começa a construir, e para se restar algo a que só você pode responder.
+**Lançar o Auto Check e guardá-lo**, em **Mais ações** enquanto restar alguma coisa, continua sem si: fica com as respostas recomendadas, resolve o que está assinalado e guarda a Spec. Não começa a construir, e detém-se se restar algo a que só você pode responder.
 
 ## Pequenas alterações
 

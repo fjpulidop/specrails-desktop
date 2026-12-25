@@ -21,7 +21,7 @@ Nella casella del messaggio:
 
 ## Dalla conversazione alla Spec
 
-Mentre definite cosa costruire, l’agente si limita a leggere: può guardare il tuo codice ma non modificarlo. Quando ne sa abbastanza, ti mostra un **Intent** su una scheda: cosa sarà vero quando sarà finito, cosa decidi tu e cosa farà se non dici nulla. Cambi ciò che vuoi e dici di sì una volta sola. Vedi [dall’Intent alla Spec](2-from-intent-to-spec.md).
+Mentre definisci cosa costruire, l’agente si limita a leggere: può guardare il tuo codice ma non modificarlo. Quando ne sa abbastanza, ti mostra un **Intent** su una scheda: cosa sarà vero quando sarà finito, cosa decidi tu e cosa farà se non dici nulla. Cambi ciò che vuoi e dici di sì una volta sola. Vedi [dall’Intent alla Spec](2-from-intent-to-spec.md).
 
 Il tuo sì lo salva come Spec e lo fa costruire. **Costruisci ora** lo fa in questa stessa conversazione, con te; **Lascia che si costruisca da solo** lo lascia su un rail, e tu continui qui con altro. Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
 

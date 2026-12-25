@@ -7,13 +7,13 @@ Una cadena son varias Specs guardadas, en orden, lanzadas a la vez. Se construye
 - **Desde un plan.** En una misión, el agente puede presentar varios Intents en orden. **Construir el plan** los acepta todos y lanza la cadena; **Solo guardar** la deja lista para lanzarse.
 - **A mano.** En una Spec guardada, elige **Añadir a una cadena…** y luego una **Cadena** o una **Cadena nueva** con su nombre.
 
-Las cadenas aparecen encima de los [rails](1-live-or-alone.md#rails-list), cada una como una tarjeta: sus Specs en orden, cuántas están terminadas y cómo va (**Lista para lanzar**, **Trabajando**, **Esperando sus comprobaciones**, **Una Spec se ha parado**, **En pausa** o **Terminada**). Cada Spec muestra su lugar, como **2/3**, y la que espera dice **Espera a #12**. Una Spec en un rail muestra en su fila lo que muestra la lista de rails (cómo va su rail, la última línea del supervisor, el tiempo y el gasto), y no se vuelve a listar debajo.
+Las cadenas aparecen encima de los [rails](1-live-or-alone.md#rails-list), cada una como una tarjeta: sus Specs en orden, cuántas están terminadas y cómo va (**Guardada**, **Trabajando**, **Esperando sus comprobaciones**, **Una Spec se ha parado**, **En pausa** o **Terminada**). Cada Spec muestra su lugar, como **2/3**, y la que espera dice **Espera a #12**. Una Spec en un rail muestra en su fila lo que muestra la lista de rails (cómo va su rail, la última línea del supervisor, el tiempo y el gasto), y no se vuelve a listar debajo.
 
 En la tarjeta puedes **Renombrar** la cadena, **Subir** o **Bajar** una Spec, **Sacar de la cadena** una Spec, o **Deshacer** la cadena: sus Specs se quedan como están, cada una por su cuenta.
 
 ## Lánzala
 
-**Lanzar…** abre una sola hoja con quién construye sus Specs y las reglas de cada Spec que todavía no ha empezado. **Quién construye sus Specs** parte del agente de la misión que planificó la cadena (su proveedor, su modelo y su esfuerzo), o del agente del proyecto si la cadena se hizo a mano; cámbialo como lo harías en una misión. No hay límite para toda la cadena: cada Spec tiene el suyo. Después:
+**Construir el plan…** abre una sola hoja con quién construye sus Specs y las reglas de cada Spec que todavía no ha empezado. **Quién construye sus Specs** parte del agente de la misión que planificó la cadena (su proveedor, su modelo y su esfuerzo), o del agente del proyecto si la cadena se hizo a mano; cámbialo como lo harías en una misión. No hay límite para toda la cadena: cada Spec tiene el suyo. Después:
 
 - Cada Spec la construye sola un agente nuevo que recibe solo esa Spec, en su propia conversación.
 - La siguiente empieza cuando la anterior está entregada y pasan sus comprobaciones (o no tiene ninguna). No espera a que la fusiones.

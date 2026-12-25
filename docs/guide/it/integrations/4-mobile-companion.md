@@ -44,7 +44,7 @@ Sotto ogni risposta dell’agente hai **Copia** e **Dirama da qui**. Un branch �
 
 La schermata della Spec si apre dalla pillola nella chat, dal board o dai rail. Fa ciò che fa il pannello della Spec su Desktop:
 
-- **Mentre è un Intent**: leggerlo, rispondere a ciò che decidi tu, cambiare ciò che vuoi e dire di sì una volta sola: **Costruisci ora**, **Lascia che si costruisca da solo** o **Salva e basta**. Un testo che contiene un percorso del tuo computer non si può modificare sul telefono: cambialo su Desktop.
+- **Mentre è un Intent**: leggerlo, rispondere a ciò che solo tu puoi decidere, cambiare ciò che vuoi e dire di sì una volta sola: **Costruisci ora**, **Lascia che si costruisca da solo** o **Salva e basta**. Un testo che contiene un percorso del tuo computer non si può modificare sul telefono: cambialo su Desktop.
 - **Salvata**: costruirla ora, oppure lasciare che si costruisca da sola con il suo limite.
 - **In costruzione**: ogni criterio con la sua prova, cosa manca prima della consegna, l’ultima verifica, la revisione, le decisioni, le regole e cosa ha fatto il supervisore. Ogni cosa che ti aspetta è una scheda con la sua decisione.
 - **Consegnata**: se GitHub accetta adesso la sua pull request, in fondo alla schermata, dove resta mentre la Spec scorre, con **Unisci**; quando il suo agente può sistemarla, **Risolvi i conflitti**, **Sistema i controlli** o **Aggiorna**. Vedi [l’unione](../building/3-verification-review-and-delivery.md#merging).

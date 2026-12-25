@@ -7,13 +7,13 @@ Una catena è un insieme di Spec salvate, in ordine, lanciate insieme. Vengono c
 - **Da un piano.** In una missione, l’agente può presentare più Intent in ordine. **Costruisci il piano** li accetta tutti e lancia la catena; **Salva e basta** la lascia pronta da lanciare.
 - **A mano.** Su una Spec salvata, scegli **Aggiungi a una catena…**, poi scegli una **Catena** o una **Nuova catena** con il suo nome.
 
-Le catene compaiono sopra i [rail](1-live-or-alone.md#rails-list), ognuna come scheda: le sue Spec in ordine, quante sono finite e a che punto è (**Pronta al lancio**, **Al lavoro**, **In attesa dei suoi controlli**, **Una Spec si è fermata**, **In pausa** o **Finita**). Ogni Spec mostra il suo posto, per esempio **2/3**, e quella in attesa dice **Aspetta #12**. Una Spec su un rail mostra nella sua riga ciò che mostra l’elenco dei rail (a che punto è il suo rail, l’ultima riga del supervisore, tempo e spesa), e non viene elencata di nuovo sotto.
+Le catene compaiono sopra i [rail](1-live-or-alone.md#rails-list), ognuna come scheda: le sue Spec in ordine, quante sono finite e a che punto è (**Salvata**, **Al lavoro**, **In attesa dei suoi controlli**, **Una Spec si è fermata**, **In pausa** o **Finita**). Ogni Spec mostra il suo posto, per esempio **2/3**, e quella in attesa dice **Aspetta #12**. Una Spec su un rail mostra nella sua riga ciò che mostra l’elenco dei rail (a che punto è il suo rail, l’ultima riga del supervisore, tempo e spesa), e non viene elencata di nuovo sotto.
 
 Sulla scheda puoi usare **Rinomina**, **Sposta su** o **Sposta giù** per una Spec, **Togli dalla catena** per una Spec, oppure **Sciogli** la catena: le sue Spec restano come sono, ognuna per conto suo.
 
 ## Lanciarla
 
-**Lancia…** apre un unico foglio con chi costruisce le sue Spec e le regole di ogni Spec non ancora iniziata. **Chi costruisce le sue Spec** parte dall’agente della missione che ha pianificato la catena (il suo provider, modello ed effort), oppure da quello del progetto per una catena creata a mano; cambialo come faresti per una missione. Non c’è un limite per l’intera catena: ogni Spec ha il proprio. Poi:
+**Costruisci il piano…** apre un unico foglio con chi costruisce le sue Spec e le regole di ogni Spec non ancora iniziata. **Chi costruisce le sue Spec** parte dall’agente della missione che ha pianificato la catena (il suo provider, modello ed effort), oppure da quello del progetto per una catena creata a mano; cambialo come faresti per una missione. Non c’è un limite per l’intera catena: ogni Spec ha il proprio. Poi:
 
 - Ogni Spec viene costruita da sola da un nuovo agente che riceve solo quella Spec, nella propria conversazione.
 - La successiva parte quando quella prima è stata consegnata e i suoi controlli passano (o non ne ha). Non aspetta che tu unisca.

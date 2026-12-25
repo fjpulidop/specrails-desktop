@@ -162,7 +162,7 @@ export interface SpecStanding {
   lastVerification?: LastVerification
   standing?: RailStanding
   delivering: boolean
-  /** An Intent: something in it has not been read by the fresh reader (all of it, or what changed since). */
+  /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean
   /** It was agreed to and nothing is built yet: it can go back to an Intent. */
   undoable?: true

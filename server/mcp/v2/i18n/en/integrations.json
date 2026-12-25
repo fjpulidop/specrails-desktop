@@ -43,7 +43,7 @@
   "summary.webhooks_test": "Test ping queued for webhook {{id}}.",
   "summary.mobile": "Mobile gateway {{state}}; {{devices}} paired devices.",
   "search.time": "it took too long",
-  "search.size": "there is more than one search reads",
+  "search.size": "there is more to read than fits in one search",
   "search.repository": "a repository could not be read",
   "search.files": "some files could not be read",
   "word.ok": "ok",

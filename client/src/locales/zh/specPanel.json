@@ -80,7 +80,7 @@
     "state": {
       "looking": "代理正在查看项目",
       "reading": "自动检查正在以全新的眼光阅读",
-      "settling": "自动检查：代理正在处理读出的问题",
+      "settling": "自动检查：代理正在处理发现的问题",
       "ready": "已就绪。自动检查已读过",
       "asks_one": "有 1 个问题等你回答",
       "asks_other": "有 {{count}} 个问题等你回答",
@@ -89,12 +89,14 @@
       "failed": "自动检查没能读取",
       "failedWhy": "这与你的操作无关。{{reason}}",
       "incomplete": "还不完整",
-      "notLooked": "写下时没有查看项目"
+      "notLooked": "撰写时没有查看项目"
     },
     "retry": "重试",
+    "notSaved": "这里尚未保存",
+    "saysNow": "现在写的是：{{text}}",
     "small": {
       "name": "小改动",
-      "full": "再仔细看看",
+      "full": "按普通改动处理",
       "back": "按小改动处理"
     },
     "questions": "由你决定",
@@ -102,7 +104,7 @@
     "other": "其他…",
     "youDecide": "让代理决定",
     "answerFirst": "先回答这个",
-    "answerTo": "你的回答：{{question}}",
+    "answerTo": "你对以下问题的回答：{{question}}",
     "yourAnswer": "你的回答",
     "criteria": "完成之后",
     "shown": "如何确认：{{how}}",
@@ -121,16 +123,19 @@
     "turned": "原来是：{{text}}",
     "back": "恢复原样",
     "decidedLater": "我在构建时决定",
-    "seeing": "你会怎样看到它：{{how}}",
+    "seeing": "如何看到效果：{{how}}",
     "sketch": "草图",
     "sketchLarge": "放大查看",
+    "sketchUnread": "有一张展示效果的草图，但没能显示出来",
     "careful": "注意：{{text}}",
+    "carefulAbove_one": "上方有 1 处需要注意",
+    "carefulAbove_other": "上方有 {{count}} 处需要注意",
     "fresh": {
       "new": "新增",
       "changed": "已改动"
     },
     "details": "详情",
-    "outOfScope": "我不会做的",
+    "outOfScope": "这次不做的",
     "constraints": "必须遵守的",
     "found": "我找到的",
     "foundParts": {
@@ -148,7 +153,7 @@
       "open_one": "自动检查：还有 1 处想改",
       "open_other": "自动检查：还有 {{count}} 处想改",
       "after": "在最后一次阅读之后改写",
-      "run": "运行自动检查",
+      "run": "运行自动检查并保存",
       "about": "关于：{{text}}",
       "suggests": "它建议：{{text}}",
       "with": "处理方式：{{text}}",
@@ -161,31 +166,38 @@
     "sortItOut": "让代理处理",
     "sent": "已发给代理",
     "unplaced": {
-      "title": "你写了这些，但它所说的内容已经不在了",
+      "title": "你写了这些，但所针对的内容已经不在了",
+      "late": "你写了这些，但它不在 Spec 里",
       "send": "发给代理",
+      "message": "放进你的消息",
       "drop": "丢弃"
     },
     "agree": {
       "live": "立即构建",
       "alone": "让它独自构建",
       "save": "仅保存",
-      "plan": "构建计划",
-      "whenRead": "读完就开始",
+      "plan": "构建整个计划",
+      "whenRead": "读完就执行",
+      "whileWriting": "等你写完就开始。改变主意就再按一次",
       "kept": "改变主意就再按一次",
       "recommended_one": "其中 1 个问题采用推荐的回答",
       "recommended_other": "其中 {{count}} 个问题采用推荐的回答"
     },
     "off": {
       "autoCheck": "自动检查正在处理，结束后会保存",
+      "notSaved": "你写的内容还有没保存的",
       "asks_one": "还有 1 个问题等你回答",
       "asks_other": "还有 {{count}} 个问题等你回答",
       "needsGit": "要构建它，这个项目需要一个 Git 仓库。请在项目设置中添加",
       "building": "这个任务正在构建 #{{id}}：先交付它，或让这个独自构建"
     },
-    "limits": "限制…",
+    "limits": "上限…",
     "marksLeft_one": "自动检查还有 1 处想改。再按一次即按现状继续",
     "marksLeft_other": "自动检查还有 {{count}} 处想改。再按一次即按现状继续",
     "changedSince": "它刚刚有改动。继续之前请再读一遍",
+    "news_one": "有 1 处新增或改动不在视野内",
+    "news_other": "有 {{count}} 处新增或改动不在视野内",
+    "notWritten": "你上次的改动没有保存。继续之前请先看一下",
     "takenOut": "有内容被移除了。继续之前请再读一遍",
     "notice": {
       "changed": "一个 Intent 在阅读期间有改动",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存。如果还有只有你才能回答的问题，它会停下来问你。",
+    "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存为 Spec。如果还剩下只有你能回答的问题，它会停下来问你。",
     "running": "自动检查 · 第 {{pass}} 轮，共 {{max}} 轮",
     "stop": "停止",
     "before": "之前",
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "无法完成此操作",
+    "tooLong": "太长了：最多 {{most}} 个字符",
     "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec",
@@ -613,7 +626,7 @@
     "heading": "链",
     "standing": {
       "plan": "计划",
-      "ready": "可以启动",
+      "ready": "已保存",
       "working": "进行中",
       "checks": "等待检查通过",
       "stopped": "有 Spec 已停止",
@@ -632,7 +645,7 @@
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
     "autoCheck": {
       "start": "自动检查全部 {{count}} 个",
-      "explain": "依次处理计划中的每个 Intent：采用推荐的回答，处理读者标出的问题，并逐个保存。遇到只有你才能回答的问题会停下，也不会启动计划。",
+      "explain": "依次处理计划中的每个 Intent：采用推荐的回答，处理读者标出的问题，并逐个保存。需要你亲自回答的会留给你。它不会启动计划。",
       "running": "自动检查 · 第 {{position}} 个 Spec，共 {{total}} 个",
       "pass": "第 {{pass}} 轮，共 {{max}} 轮",
       "needsYou": "需要你处理",
@@ -645,7 +658,7 @@
       "left_other": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。"
     },
     "empty": "这条链还没有 Spec。",
-    "launch": "启动…",
+    "launch": "构建整个计划…",
     "launchAgain": "再次启动",
     "hold": "暂停",
     "more": "这条链的更多操作",
@@ -660,9 +673,9 @@
     "open": "打开 #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "启动这条链",
+      "title": "构建整个计划",
       "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支，最终合为一个 pull request。这些规则适用于每个 Spec。",
-      "confirm": "启动",
+      "confirm": "构建整个计划",
       "engine": "由谁构建其 Spec",
       "engineHint": "默认是规划该链的任务的代理。适用于每个尚未开始的 Spec。"
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "{{count}} 个 Spec 的计划",
       "headline_other": "{{count}} 个 Spec 的计划",
-      "ready": "可以启动"
+      "ready": "已保存"
     },
     "startsItself": "链「{{name}}」会在轮到它时启动它。",
-    "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后:启动该链,其 Spec 会按顺序构建。",
+    "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后：这条链的 Spec 会按顺序构建。",
     "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。",
     "prClosed": {
       "standing": "已停止 · 拉取请求已关闭",

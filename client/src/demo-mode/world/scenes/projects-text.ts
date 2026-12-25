@@ -38,7 +38,7 @@ const en: ProjectsSceneText = {
   ready: 'The project is ready, and this mission now works in it. `orders-api` already stores where each order is, so most of the work is showing it.\n\nThe Intent is ready too: there is nothing in it you have to decide.',
   intent: {
     title: 'Follow a delivery on a map', problem: 'Customers call support to ask where their order is.', outcome: 'From their order, a customer sees on a map where the delivery is and when it arrives.',
-    criteria: ['An order on its way has a "Follow delivery" link.', 'The map shows the last known position and the expected time.', 'The position on the map is never more than a minute old.'], shown: ['A test opens an order on its way and finds the link.', 'A test gives the map a position and looks at what it draws.', 'A test moves the clock one minute on and looks at when the position is from.'], outOfScope: ['Messages to the driver.'],
+    criteria: ['An order on its way has a "Follow delivery" link.', 'The map shows the last known position and the expected time.', 'The position on the map is never more than a minute old.'], shown: ['A test opens an order on its way and finds the link.', 'A test gives the map a position and looks at what it draws.', 'A test moves the clock forward one minute and checks how old the position is.'], outOfScope: ['Messages to the driver.'],
   },
   steps: { data: 'Give the position of an order', page: 'Draw it on the map', link: 'Add the link to the order', check: 'Run the tests of the three repositories' },
   says: {

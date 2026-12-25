@@ -24,7 +24,7 @@ export const fr: SceneTexts = {
       },
       decisions: [
         { text: 'Les valeurs sont séparées par des points-virgules.', reason: 'Les tableurs en français ouvrent ainsi le fichier en colonnes, sans rien demander.', otherwise: { text: 'Elles sont séparées par des virgules.', criterion: 'Les valeurs sont séparées par des virgules.', shown: 'Un test lit la première ligne du fichier.' } },
-        { text: 'S’il n’y a personne à exporter, le bouton est désactivé.', reason: 'Un fichier sans clients aurait l’air d’une erreur.', otherwise: { text: 'Il télécharge un fichier avec les en-têtes seulement.', criterion: 'S’il n’y a personne à exporter, le fichier ne contient que les en-têtes.', shown: 'Un test filtre jusqu’à ce qu’il ne reste personne et ouvre le fichier.' } },
+        { text: 'S’il n’y a aucun client à exporter, le bouton est désactivé.', reason: 'Un fichier sans clients aurait l’air d’une erreur.', otherwise: { text: 'Il télécharge un fichier avec les en-têtes seulement.', criterion: 'S’il n’y a aucun client à exporter, le fichier ne contient que les en-têtes.', shown: 'Un test filtre jusqu’à ce qu’il ne reste aucun client et ouvre le fichier.' } },
       ],
       found: { page: 'La page, avec ses filtres et sa barre d’outils.', filters: 'C’est là que sont les lignes visibles.', today: 'La page charge tous les clients et les filtre dans le navigateur.' },
     },
@@ -46,7 +46,7 @@ export const fr: SceneTexts = {
       conflictSays: 'Quelqu’un d’autre a modifié la même barre dans main. Je l’intègre à la branche et je garde les deux changements.',
       conflictReady: 'Le conflit est résolu : les deux boutons sont dans la barre et les tests passent. C’est livré à nouveau, dans la même pull request.',
     },
-    anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : ouvrez l’Intent, choisissez l’autre réponse, changez une décision, puis faites construire la Spec maintenant ou toute seule.',
+    anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : ouvrez l’Intent, choisissez l’autre réponse, changez une décision, puis construisez la Spec maintenant ou laissez-la se construire seule.',
     others: ['Recherche plus rapide sur la page des commandes', 'Thème sombre pour le site public'],
   },
   rails: {
@@ -129,7 +129,7 @@ export const fr: SceneTexts = {
   },
   mcp: {
     ask: {
-      launch: 'Lance la chaîne « Notifications de commande » et préviens-moi dès qu’une Spec est prête', idea: 'Je veux que les clients puissent renouveler une commande en un clic', build: 'Oui, fais-la construire toute seule',
+      launch: 'Lance la chaîne « Notifications de commande » et préviens-moi dès qu’une Spec est prête', idea: 'Je veux que les clients puissent renouveler une commande en un clic', build: 'Oui, laisse-le se construire seul',
       waiting: 'Qu’est-ce qui m’attend ?', mergeChain: 'Fusionne la pull request de la chaîne', mergeAgain: 'Fusionne cette pull request', mergeInvoice: 'Fusionne la pull request de la facture',
     },
     no: 'Non',
@@ -144,13 +144,13 @@ export const fr: SceneTexts = {
     idea: {
       message: 'Les clients doivent pouvoir renouveler une commande passée en un clic.',
       looks: 'Je regarde d’abord comment fonctionnent aujourd’hui les commandes et le panier.',
-      found: 'Le panier sait déjà ajouter plusieurs produits à la fois : renouveler une commande peut s’en servir. L’Intent est prêt : vous n’avez rien à décider.',
+      found: 'Le panier sait déjà ajouter plusieurs produits à la fois : on peut s’en servir pour renouveler une commande. L’Intent est prêt : vous n’avez rien à décider.',
       relay: 'La mission a regardé le code et écrit l’Intent. Voici comment nous saurons que c’est terminé :',
-      question: 'Je la fais construire toute seule ?',
+      question: 'Je le laisse se construire seul ?',
       already: 'Cet Intent est déjà écrit. Vous le trouverez sur le tableau : « {spec} ».',
     },
     build: {
-      onRail: 'Elle est sur un rail. L’agent la construit seul, dans les limites du projet. J’attends qu’il ait terminé.',
+      onRail: 'La Spec est sur un rail. L’agent la construit seul, dans les limites du projet. J’attends qu’il ait terminé.',
       done: '« {spec} » est prête, dans la pull request #{pull} : chaque critère a sa preuve. Je la fusionne ?',
       already: 'Cette Spec a déjà été lancée. Vous pouvez la suivre dans les rails.',
       declined: 'D’accord, rien n’est construit. L’Intent reste tel quel.',
