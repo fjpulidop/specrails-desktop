@@ -68,6 +68,18 @@ describe('a Spec that is being built', () => {
     expect([app.record(id).state, app.record(id).stop?.rule, app.record(id).mode]).toEqual([state, rule, 'alone'])
   })
 
+  it('is launched again with nothing left of its limit: it stops, and no turn is paid', async () => {
+    app = await unattended({ places: 1 })
+    const id = app.rail('shop', { minutes: 20 })
+    app.engine.answers = () => ({ kind: 'works', minutes: 15 })
+    await app.goesBy({ hours: 1 })
+    const turns = app.turnsOf(id)
+    expect([app.record(id).stop?.rule, turns.at(-1)!.text]).toEqual(['budget', expect.stringContaining('In one short turn, record with decide where you are leaving it')])
+    app.launch('shop', id)
+    await app.goesBy({ hours: 1 })
+    expect([app.record(id).state, app.record(id).stop?.rule, app.turnsOf(id).length]).toEqual(['stopped', 'budget', turns.length])
+  })
+
   it('was working with them when they left it alone: that turn has the limits of whoever works by itself', async () => {
     app = await unattended({ places: 1 })
     const id = app.rail('shop', { minutes: 60, launch: false })
