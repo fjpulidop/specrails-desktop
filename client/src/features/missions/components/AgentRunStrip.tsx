@@ -18,7 +18,8 @@
 //
 // Clicking the strip opens the run's full card as a panel anchored ABOVE the
 // strip, over the conversation (not a modal: Esc or a click in the
-// conversation closes it, focus returns to the strip). The cards stay mounted
+// conversation closes it, focus returns to the strip). One that opens by
+// itself leaves the keyboard to whoever is writing. The cards stay mounted
 // while hidden: they declare the run's primary action the strip offers.
 // State changes are announced politely.
 //
@@ -257,7 +258,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     if (restoreFocus) toggleRef.current?.focus()
   }, [])
 
-  // Focus moves into the panel when the person opened it.
+  // Focus moves into the panel, unless it opened by itself while they were writing.
   useEffect(() => {
     if (!focusPanel || !panelOpen) return
     const frame = requestAnimationFrame(() => {
@@ -273,7 +274,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     for (const entry of entries) {
       if (!entry.autoOpenToken || seenTokens.current.has(entry.autoOpenToken)) continue
       seenTokens.current.add(entry.autoOpenToken)
-      openPanel(entry.key)
+      openPanel(entry.key, !isTextEntry(document.activeElement))
       return
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
@@ -299,16 +300,22 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
   useLayoutEffect(() => {
     if (!panelOpen) return
     const strip = stripRef.current
-    const bounds = strip?.parentElement
-    if (!strip || !bounds) return
+    if (!strip) return
+    // What is around it may be no taller than the strip itself: the room is that of the first one that starts above it.
+    const top = strip.getBoundingClientRect().top
+    let bounds = strip.parentElement
+    while (bounds?.parentElement && bounds.getBoundingClientRect().top >= top) bounds = bounds.parentElement
+    if (!bounds) return
+    const around = bounds
     const measure = (): void => {
-      const space = strip.getBoundingClientRect().top - bounds.getBoundingClientRect().top - 12
+      const space = strip.getBoundingClientRect().top - around.getBoundingClientRect().top - 12
       setMaxHeight(space > 120 ? space : 420)
     }
     measure()
     window.addEventListener('resize', measure)
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    observer?.observe(bounds)
+    // The strip also moves with its neighbours, inside something that stays as tall: a composer that grows takes the room of the conversation.
+    for (const part of [around, ...around.children]) observer?.observe(part)
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
@@ -400,6 +407,11 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
       const key = live.current.selectedKey
       if (!key) return
       if (live.current.panelOpen) { setOpenKey(null); toggleRef.current?.focus() } else { setOpenKey(key); setFocusPanel((n) => n + 1) }
+    },
+    closePanel: () => {
+      if (!live.current.panelOpen) return false
+      setOpenKey(null)
+      return true
     },
     cycle: (direction) => {
       const list = entriesRef.current
@@ -544,9 +556,10 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           data-open={panelOpen ? 'true' : 'false'}
           style={{ maxHeight }}
           className={cn(
-            'absolute inset-x-0 bottom-full z-20 mb-2 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-[0_-12px_32px_-10px_rgb(0_0_0/0.55),0_14px_36px_-14px_rgb(0_0_0/0.5)] outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            'origin-bottom transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none',
-            panelOpen ? 'visible translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-1 opacity-0',
+            'absolute inset-x-0 bottom-full z-20 mb-2 scroll-pb-32 scroll-pt-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-[0_-12px_32px_-10px_rgb(0_0_0/0.55),0_14px_36px_-14px_rgb(0_0_0/0.5)] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'origin-bottom duration-200 ease-out motion-reduce:transition-none',
+            // Visible from the first frame when it opens, or the focus could not go in; hidden only once it has faded.
+            panelOpen ? 'visible translate-y-0 opacity-100 transition-[opacity,transform]' : 'pointer-events-none invisible translate-y-1 opacity-0 transition-[opacity,transform,visibility]',
           )}
         >
           <div ref={panelsRef}>
