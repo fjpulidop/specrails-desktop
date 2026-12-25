@@ -11,7 +11,7 @@ import { carefulOf, isSmall } from '../../specs/domain/intent-card'
 import { activeCriteria, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 
 /** What a proof is worth: one text for whoever leaves it and for whoever reviews it. */
-export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It follows the path the person takes (the screen, the command, the call), not only the piece underneath.'
+export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It follows the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it.'
 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
@@ -35,7 +35,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - Write only inside your worktree.
 - When you settle something the Spec did not say, record it with its reason: decide, or decisions in deliver.
-- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
+- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
 - Run in your shell the tests you need while you work. A command that takes long goes to the background: go on with something else meanwhile.
 - When the person asks for something on seeing the work, it goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
 - Anything that keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree and the person sees it in the mission's Processes, reads its log and stops it. Never leave a process running from your shell (&, nohup).
@@ -58,7 +58,7 @@ const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.
 - Ask what would change the outcome. Do not ask what you can find out.
 - Ask before you amend a criterion (amend then waits for their answer; when they already asked for it, their words are enough) and before you repair something outside the Spec.
-- When it can be seen, show it before you ask to deliver: open it where the Spec says they will see it, or leave a capture of it.
+- When it can be seen, it is in front of them when you ask to deliver: running where the Spec says they will see it (start it with background just before deliver, in the same message: it is up by the time deliver answers), or else a capture, kept outside the checkout.
 - Call deliver when you believe you are done: it checks everything and stops before anything is published. What the review left and takes a minute, put right and call deliver again. Then tell the person it is ready, how to see it and what the review left, and ask. When they say yes, call deliver with input { confirmed: true, words: what they wrote, copied }.
 - After a delivery, what you put right goes out the same way: call deliver again and the new commits go to the same pull request.`,
   alone: `You are alone. Nobody will answer.
