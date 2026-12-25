@@ -55,6 +55,15 @@ describe('mobile mission view', () => {
     expect([long.messages.length, long.messages.at(-1)!.id, long.truncated]).toEqual([600, 'r699', true])
   })
 
+  it('a message that waited keeps the id that it waited under, so that it is one message and not two', () => {
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [{ queueId: 'k1', text: 'And the prices', deliveryMode: 'queue' }] })
+    const sent = missionSnapshot({ messages: [
+      { id: 'm1', role: 'user', content: 'And the prices', queue_id: 'k1' },
+      { id: 'm2', role: 'assistant', content: 'Here they are' },
+    ] })
+    expect(sent.messages.map(m => m.queue_id)).toEqual([waiting.pendingMessages[0]!.queueId, undefined])
+  })
+
   it('marks the turns the server wrote, without their reference metadata', () => {
     const ref = (id: string, metadata: Record<string, unknown>) => [{ kind: 'system-briefing', id, label: 'x', token: '', metadata }]
     const result = missionSnapshot({ messages: [

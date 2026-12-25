@@ -251,7 +251,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
       .filter((id): id is string => typeof id === 'string').slice(0, 10)
       .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
     const automatic = automaticTurnOf(message)
-    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
+    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'queue_id', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
   }
   // A branch: where it came from, and the copied turn the new conversation
   // starts after (its own id here: copies keep their source's id apart).
@@ -280,8 +280,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
 
 // ── Changes since the phone's last read ─────────────────────────────────────
 
-/** The sections a read may leave out when the phone already has them as they are. */
-const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards'] as const
+/** The sections a read may leave out when the phone already has them as they are. `state`: what goes beside the snapshot, its next steps. */
+const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards', 'spec', 'limitContinueAt', 'usage', 'state'] as const
 
 /** What one read sent, so the next one can send only what changed. */
 export interface SentSnapshot { id: string; order: string[]; messages: Map<string, string>; sections: Map<string, string> }

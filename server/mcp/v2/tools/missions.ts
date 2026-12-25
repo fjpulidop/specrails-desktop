@@ -764,7 +764,9 @@ const mobileCards = (read: MissionRead, cards: readonly MissionCard[]): Row[] =>
  * `options.cards: "all"` adds what the screen decides from (the cards that
  * wait, with their facts) and the mission's state and next steps, so one call
  * draws the whole screen. `options.base` is the `snapshotId` of the read the
- * phone already has: only what changed since is sent.
+ * phone already has: only what changed since is sent. The state too, to a phone
+ * that says that it keeps the one it had (`options.state: "changed"`): one from
+ * before would take that there are no next steps.
  */
 async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref } = missionId(ctx, args)
@@ -789,11 +791,13 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
-    const since = snapshotSince(view, sent.get(id), options.base)
+    const since = snapshotSince({ ...view, state }, sent.get(id), options.base)
     sent.delete(id)
     sent.set(id, since.sent)
     while (sent.size > SENT_SNAPSHOTS_MAX) sent.delete(sent.keys().next().value as string)
-    view = since.view
+    const { state: news, ...changed } = since.view
+    view = changed
+    if (options.state === 'changed') state = news as DecisionState | undefined
   }
   return result(view, {
     // The snapshot holds its own budget (480 KB of text, 200 messages), as the phone's screen always had:
@@ -1052,7 +1056,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
