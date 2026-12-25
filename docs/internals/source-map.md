@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1650 source/build files. Nearby tests are linked where names
+Includes 1659 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1972,6 +1972,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [http.ts](../../server/modules/onboarding/adapters/http.ts)
 - [providers.ts](../../server/modules/onboarding/adapters/providers.ts)
 - [runtime.ts](../../server/modules/onboarding/adapters/runtime.ts)
+
+## server/modules/onboarding/sample-specs
+
+- [de.ts](../../server/modules/onboarding/sample-specs/de.ts)
+- [en.ts](../../server/modules/onboarding/sample-specs/en.ts)
+- [es.ts](../../server/modules/onboarding/sample-specs/es.ts)
+- [fr.ts](../../server/modules/onboarding/sample-specs/fr.ts)
+- [index.ts](../../server/modules/onboarding/sample-specs/index.ts)
+- [it.ts](../../server/modules/onboarding/sample-specs/it.ts)
+- [ja.ts](../../server/modules/onboarding/sample-specs/ja.ts)
+- [pt.ts](../../server/modules/onboarding/sample-specs/pt.ts)
+- [zh.ts](../../server/modules/onboarding/sample-specs/zh.ts)
 
 ## server/modules/power
 

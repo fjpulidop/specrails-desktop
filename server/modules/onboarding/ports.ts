@@ -25,14 +25,20 @@ export interface SampleProjectRef {
   path: string
 }
 
-/** Installs the sample's specs in the registered project's own spec store. */
+/** The sample's Specs in the registered project, where that project keeps every other. */
 export interface SampleSpecsPort {
-  install(project: SampleProjectRef, sample: SampleDefinition, locale: SampleLocale): number[]
+  /** Writes them, saved. Answers their numbers, in catalog order. */
+  install(project: SampleProjectRef, sample: SampleDefinition, locale: SampleLocale): Promise<number[]>
+  /** Saves the ones that an older version left as cards alone, unless somebody has changed them since. */
+  complete(project: SampleProjectRef, sample: SampleDefinition, specIds: readonly number[]): Promise<void>
 }
 
 /** The project registry, narrowed to what the sample flow needs. */
 export interface SampleProjectsPort {
+  /** Adds it, and tells nobody yet. */
   register(input: { path: string; name: string }): SampleProjectRef
+  /** Tells the open windows of it. They read what it has at once, so it has to have it all. */
+  announce(projectId: string): void
   unregister(projectId: string): void
   isRegistered(projectId: string): boolean
   get(projectId: string): SampleProjectRef | null

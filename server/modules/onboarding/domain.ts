@@ -6,7 +6,7 @@
  * or a provider: those effects live behind {@link ./ports} and the adapters.
  */
 
-const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
+export const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
 export type SampleLocale = (typeof SAMPLE_LOCALES)[number]
 
 export function normalizeSampleLocale(raw: unknown): SampleLocale {
@@ -15,19 +15,37 @@ export function normalizeSampleLocale(raw: unknown): SampleLocale {
   return (SAMPLE_LOCALES as readonly string[]).includes(base) ? (base as SampleLocale) : 'en'
 }
 
-export interface SampleSpecText {
-  title: string
-  summary: string
-  description: string
-}
+/** Stable keys; never shown. */
+type SampleSpecKey = 'restart-button' | 'winning-line' | 'scoreboard'
 
-interface SampleSpecDefinition {
-  /** Stable key ("restart-button"); never shown. */
-  key: string
+/** A Spec of the sample in one language: everything a Spec says by the time it is saved. */
+interface SampleSpecText {
+  title: string
+  /** The line of its card. */
+  summary: string
+  problem: string
+  outcome: string
+  criteria: ReadonlyArray<{ text: string; /** How it is shown to be met. */ shown: string }>
+  constraints: readonly string[]
+  outOfScope: readonly string[]
+  decision: { text: string; reason: string; otherwise: string }
+  /** Why each of the definition's places matters, in the same order. */
+  places: readonly string[]
+  today: string
+  seeing: string
+}
+export type SampleSpecTexts = Record<SampleSpecKey, SampleSpecText>
+
+export interface SampleSpecDefinition {
+  key: SampleSpecKey
   priority: 'high' | 'medium' | 'low'
   labels: string[]
-  effort: 'small' | 'medium'
-  text: Record<SampleLocale, SampleSpecText>
+  /** Little to do: whoever defines a Spec says so of it. */
+  small: boolean
+  /** Where to start in the sample's files. */
+  places: ReadonlyArray<{ path: string; symbol?: string }>
+  /** The criterion that only the person can judge, by its position. */
+  judged?: number
 }
 
 export interface SampleDefinition {
@@ -37,7 +55,10 @@ export interface SampleDefinition {
   commitMessage: string
   /** Relative POSIX path -> file content. */
   files: Record<string, string>
+  /** The commands that check it. */
+  commands: readonly string[]
   specs: readonly SampleSpecDefinition[]
+  texts: Record<SampleLocale, SampleSpecTexts>
 }
 
 /** Settings key (desktop_settings) holding the {@link SampleRecord} JSON. */

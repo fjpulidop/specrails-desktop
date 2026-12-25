@@ -44,6 +44,7 @@ import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
 import { railCapacity } from './rail-places'
 import { createDesktopRouter } from './desktop-router'
+import { completeSampleProject } from './desktop-router-projects'
 import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
@@ -720,6 +721,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
   // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
   void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+  // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
+  void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds

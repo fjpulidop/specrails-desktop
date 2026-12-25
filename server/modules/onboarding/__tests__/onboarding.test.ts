@@ -5,14 +5,20 @@ import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  SampleError, cheapestModel, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
+  SAMPLE_LOCALES, SampleError, cheapestModel, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
   type PresetProviderCandidate, type SampleRecord,
 } from '../domain'
-import { createSample, currentSample, removeSample, type SampleDeps } from '../application'
+import { completeSample, createSample, currentSample, removeSample, type SampleDeps } from '../application'
 import { SAMPLE_CATALOG, TIC_TAC_TOE } from '../catalog'
 import { createSampleFiles, createSampleGit, createSampleSpecs, createSampleState } from '../adapters/runtime'
 import { registerOnboardingRoutes } from '../adapters/http'
-import { readStore, resolveTicketStoragePath } from '../../specs/runtime/ticket-store'
+import { commitsSeen } from '../../harness/runtime/intent-host'
+import { buildableSpec } from '../../harness/runtime/start-build'
+import { PERSON, SPECRAILS } from '../../specs/domain/spec-history'
+import { isSmall } from '../../specs/domain/intent-card'
+import { readSpecRecord } from '../../specs/runtime/spec-record-store'
+import { changeSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { mutateStore, readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 
 const claude = (over: Partial<PresetProviderCandidate> = {}): PresetProviderCandidate => ({
   id: 'claude', local: false, usable: true, authState: 'authenticated', defaultModel: 'sonnet',
@@ -71,16 +77,19 @@ describe('domain helpers', () => {
     expect(isStrictlyInside('/home/u', '/home/user2/x', '/')).toBe(false)
   })
 
-  it('ships three specs with every locale', () => {
+  it('says the same of its three specs in every language', () => {
     expect(TIC_TAC_TOE.specs).toHaveLength(3)
-    for (const spec of TIC_TAC_TOE.specs) {
-      for (const locale of ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const) {
-        expect(spec.text[locale].title.length).toBeGreaterThan(3)
-        expect(spec.text[locale].summary.length).toBeGreaterThan(3)
-        expect(spec.text[locale].description.length).toBeGreaterThan(20)
-      }
+    const shape = (locale: (typeof SAMPLE_LOCALES)[number]) => TIC_TAC_TOE.specs.map(({ key, places }) => {
+      const text = TIC_TAC_TOE.texts[locale][key]
+      expect(text.places).toHaveLength(places.length)
+      return [text.criteria.length, text.constraints.length, text.outOfScope.length]
+    })
+    for (const locale of SAMPLE_LOCALES) expect([locale, shape(locale)]).toEqual([locale, shape('en')])
+    // What the game shows is in English, and every language quotes it as it is.
+    for (const locale of SAMPLE_LOCALES) {
+      const quoted = JSON.stringify(TIC_TAC_TOE.texts[locale])
+      for (const shown of ['Restart', 'Player X to move', 'X 2 · O 0 · Draws 1']) expect([locale, quoted.includes(shown)]).toEqual([locale, true])
     }
-    expect(Object.keys(TIC_TAC_TOE.files)).toEqual(expect.arrayContaining(['index.html', 'game.js', 'logic.js', 'package.json']))
   })
 })
 
@@ -90,21 +99,30 @@ let home: string
 let registered: Map<string, { id: string; name: string; path: string }>
 let settings: Map<string, string>
 let deps: SampleDeps
+/** What the open windows were told, in order. */
+let told: string[]
 
-/** The registered project's spec store: outside the repository, as a project's workspace store is. */
-function storeOf(projectId: string): string {
-  return path.join(home, 'project-stores', projectId, 'local-tickets.json')
-}
+/** Where the registered project keeps its specs: outside the repository, as every project does. */
+const envOf = (projectId: string): SpecRecordsEnv => ({ projectHome: path.join(home, 'project-stores', projectId), ticketStorePath: path.join(home, 'project-stores', projectId, 'local-tickets.json') })
+const cardsOf = (projectId: string): Ticket[] => Object.values(readStore(envOf(projectId).ticketStorePath).tickets)
+/** What a card says of where it comes from, and what every one made in the app says. */
+const origin = ({ metadata, source, created_by }: Ticket) => ({ metadata, source, created_by })
+const MADE_HERE = { metadata: {}, source: 'hub', created_by: 'hub' }
 
 function makeDeps(): SampleDeps {
   return {
     samples: SAMPLE_CATALOG,
     files: createSampleFiles(() => home),
     git: createSampleGit(),
-    specs: createSampleSpecs((project) => storeOf(project.id), () => new Date('2026-10-25T10:00:00Z')),
+    specs: createSampleSpecs({
+      specsOf: (project) => envOf(project.id),
+      commitsOf: (project, places) => commitsSeen(places, [{ id: 'primary', name: project.name, path: project.path, kind: 'git' }]),
+      changed: (_project, _env, { ticket }) => { told.push(`spec ${ticket.id} ${ticket.status}`) },
+    }),
     state: createSampleState({ get: (k) => settings.get(k), set: (k, v) => { settings.set(k, v) } }),
     projects: {
       register: ({ path: p, name }) => { const ref = { id: `p-${registered.size + 1}`, name, path: p }; registered.set(ref.id, ref); return ref },
+      announce: (id) => { told.push(`project ${id} with ${cardsOf(id).filter((card) => card.status === 'todo').length} specs, ${settings.size ? 'recorded' : 'not recorded'}`) },
       unregister: (id) => { registered.delete(id) },
       isRegistered: (id) => registered.has(id),
       get: (id) => registered.get(id) ?? null,
@@ -117,6 +135,7 @@ beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sr-sample-')))
   registered = new Map()
   settings = new Map()
+  told = []
   deps = makeDeps()
 })
 afterEach(() => { fs.rmSync(home, { recursive: true, force: true }) })
@@ -134,11 +153,15 @@ describe('createSample', () => {
     expect(git('branch', '--show-current')).toBe('main')
     expect(git('status', '--porcelain')).toBe('')
 
-    const store = readStore(storeOf(result.project.id))
-    const tickets = Object.values(store.tickets)
+    const tickets = cardsOf(result.project.id)
     expect(tickets).toHaveLength(3)
-    expect(tickets.map((t) => t.title)).toContain('Añadir un botón Reiniciar')
+    expect(tickets[0]).toMatchObject({ title: 'Añadir un botón para volver a empezar', short_summary: 'Permite empezar una partida nueva sin recargar la página.', priority: 'high', labels: ['sample', 'ui'] })
+    expect(tickets.map(origin)).toEqual([MADE_HERE, MADE_HERE, MADE_HERE])
     expect(tickets.every((t) => t.status === 'todo')).toBe(true)
+    // The board shows what changed last first: written at once, they stay in their own order.
+    expect(new Set(tickets.map((t) => t.updated_at)).size).toBe(1)
+    // A window reads the project as soon as it hears of it.
+    expect(told.at(-1)).toBe('project p-1 with 3 specs, recorded')
     expect(result.record.specIds).toEqual(tickets.map((t) => t.id))
 
     expect(registered.get(result.project.id)?.path).toBe(result.record.path)
@@ -146,6 +169,32 @@ describe('createSample', () => {
     // Nothing of Specrails is written into the repository: the specs live in the project's store.
     expect(fs.existsSync(resolveTicketStoragePath(result.record.path))).toBe(false)
     expect(fs.existsSync(path.join(result.record.path, '.specrails'))).toBe(false)
+  })
+
+  it.each(SAMPLE_LOCALES)('its specs can be built as they are, and say what a well defined one does (%s)', async (locale) => {
+    const { project, record } = await createSample(deps, { sampleId: 'tic-tac-toe', locale })
+    const env = envOf(project.id)
+    const specs = record.specIds.map((id) => buildableSpec(env, id))
+    for (const [index, spec] of specs.entries()) {
+      const { places } = TIC_TAC_TOE.specs[index]!
+      expect(spec).toMatchObject({ state: 'saved', openQuestions: [], marks: [], decisions: [{ defining: true, otherwise: { text: expect.any(String) } }], found: { places, commands: ['npm test'], today: expect.any(String), commits: [{ repositoryId: 'primary', sha: expect.stringMatching(/^[0-9a-f]{40}$/) }] }, seeing: expect.stringContaining('index.html') })
+      expect(spec.criteria.length).toBeGreaterThanOrEqual(3)
+      for (const criterion of spec.criteria) expect(criterion).toMatchObject({ accepted: true, shown: expect.any(String) })
+      for (const place of places) expect(fs.readFileSync(path.join(project.path, place.path), 'utf8')).toContain(place.symbol ?? 'board')
+    }
+    expect(specs.map(isSmall)).toEqual([true, true, false])
+    expect(specs.flatMap((spec) => spec.criteria.filter((criterion) => criterion.kind === 'judgement').map((criterion) => `${spec.id}.${criterion.id}`))).toEqual(['2.C4'])
+  })
+
+  it('leaves a game whose own tests pass, and whose page needs no server', async () => {
+    const { project } = await createSample(deps, { sampleId: 'tic-tac-toe', locale: 'en' })
+    const { execFileSync } = await import('child_process')
+    expect(JSON.parse(fs.readFileSync(path.join(project.path, 'package.json'), 'utf8')).scripts.test).toBe('node --test')
+    const report = execFileSync(process.execPath, ['--test'], { cwd: project.path, encoding: 'utf8' })
+    expect(report).toMatch(/pass 6\b/)
+    expect(report).toMatch(/fail 0\b/)
+    // A browser does not load modules from a file that is opened with a double click.
+    expect(fs.readFileSync(path.join(project.path, 'index.html'), 'utf8')).not.toContain('type="module"')
   })
 
   it('is idempotent: a second run reuses the sample and writes nothing', async () => {
@@ -206,6 +255,57 @@ describe('createSample', () => {
     const second = await createSample(deps, { sampleId: 'tic-tac-toe', locale: 'en' })
     expect(second.reused).toBe(false)
     expect(second.record.path).toBe(`${first.record.path}-2`)
+  })
+})
+
+describe('completeSample', () => {
+  /** The sample as an older version left it: its cards, and no spec behind them. */
+  async function olderSample(locale: 'en' | 'es' = 'es'): Promise<{ projectId: string; ids: number[]; projectPath: string }> {
+    const { project, record } = await createSample(deps, { sampleId: 'tic-tac-toe', locale })
+    const env = envOf(project.id)
+    fs.rmSync(path.join(env.projectHome, 'specs'), { recursive: true, force: true })
+    fs.rmSync(path.join(project.path, 'open-page.js'))
+    mutateStore(SPECRAILS, env.ticketStorePath, (store) => {
+      for (const id of record.specIds) Object.assign(store.tickets[String(id)]!, { title: `Old title ${id}`, description: 'Old text.', metadata: { effort_level: 'small', area: 'tic-tac-toe' }, created_by: 'specrails', source: 'manual', updated_at: store.tickets[String(id)]!.created_at })
+    })
+    for (const id of record.specIds) expect(() => buildableSpec(env, id)).toThrowError(/has to be saved/)
+    return { projectId: project.id, ids: record.specIds, projectPath: project.path }
+  }
+
+  it('gives the specs of an older sample what they lack, in the language they were written in', async () => {
+    const { projectId, ids } = await olderSample()
+    told = []
+    await completeSample(deps)
+    expect(told).toEqual(ids.map((id) => `spec ${id} todo`))
+    const specs = ids.map((id) => buildableSpec(envOf(projectId), id))
+    expect(specs.map((spec) => spec.title)).toEqual(['Añadir un botón para volver a empezar', 'Resaltar la línea ganadora', 'Llevar la puntuación entre partidas'])
+    expect(cardsOf(projectId)[0]).toMatchObject({ id: ids[0], title: specs[0]!.title, status: 'todo', priority: 'high' })
+    expect(cardsOf(projectId).map(origin)).toEqual([MADE_HERE, MADE_HERE, MADE_HERE])
+    // Only what is there: that sample has nothing that opens its page.
+    expect(specs[0]!.found?.places.map((place) => place.path)).toEqual(['index.html', 'game.js', 'logic.js'])
+    expect(specs[0]!.seeing).toBeUndefined()
+  })
+
+  it('touches nothing that somebody changed, built or deleted, nor a sample that is already complete', async () => {
+    const { projectId, ids } = await olderSample('en')
+    const env = envOf(projectId)
+    mutateStore(SPECRAILS, env.ticketStorePath, (store) => {
+      Object.assign(store.tickets[String(ids[0])]!, { description: 'My own words.', updated_at: '2026-10-26T10:00:00.000Z' })
+      delete store.tickets[String(ids[1])]
+    })
+    await completeSample(deps)
+    expect(readSpecRecord(env.projectHome, ids[0]!)).toBeUndefined()
+    expect(cardsOf(projectId).map((card) => card.description)).toContain('My own words.')
+    expect(readSpecRecord(env.projectHome, ids[1]!)).toBeUndefined()
+    expect(readSpecRecord(env.projectHome, ids[2]!)?.state).toBe('saved')
+
+    changeSpec(PERSON, env, ids[2]!, (spec) => ({ ...spec, title: 'Mine now' }))
+    await completeSample(deps)
+    expect(readSpecRecord(env.projectHome, ids[2]!)?.title).toBe('Mine now')
+  })
+
+  it('does nothing without a sample', async () => {
+    await expect(completeSample(deps)).resolves.toBeUndefined()
   })
 })
 

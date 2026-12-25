@@ -18,17 +18,24 @@ import { randomUUID } from 'crypto'
 import path from 'path'
 import fs from 'fs'
 import { cloneGithubRepository, type CloneProgress } from './github-clone'
+import { commitsSeen } from './modules/harness/runtime/intent-host'
+import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { registerOnboardingRoutes } from './modules/onboarding/adapters/http'
 import { loadPresetCandidates } from './modules/onboarding/adapters/providers'
 import { createSampleFiles, createSampleGit, createSampleSpecs, createSampleState } from './modules/onboarding/adapters/runtime'
+import { completeSample, type SampleDeps } from './modules/onboarding/application'
 import { SAMPLE_CATALOG } from './modules/onboarding/catalog'
 import type { WsMessage } from './types'
-import type { ProjectRegistry } from './project-registry'
+import type { ProjectContext, ProjectRegistry } from './project-registry'
 import { RepositoryValidationError, inspectRepositoryPath, assertDistinctRepositories, getProjectRepositories, resolveRepositoryProject, type ProjectRepositoryInput } from './project-repositories'
 import { getDesktopSetting, setDesktopSetting, listProjects, setProjectOrder } from './desktop-db'
 import { getAdapter, hasAdapter, listAdapters } from './providers'
 import { getDetectedIdsSync, refreshDetection, isCodexBetaDisabled, isGeminiBetaDisabled } from './provider-detection'
 import { detectProviderReadiness } from './desktop-router-providers'
+import { projectHomeDir } from './install-config-path'
+import { buildableRepositoriesOf } from './project-router-tickets-build'
+import { announceSpec } from './project-router-tickets-shared'
+import { specStateEffects } from './spec-state-effects'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 
 function slugify(name: string): string {
@@ -68,24 +75,30 @@ function canonicalizePath(resolvedPath: string): string {
   }
 }
 
-/** Sample-project first run (modules/onboarding): create/remove the bundled
- *  sample project and report launch readiness. */
-export function registerSampleProjectRoutes(router: Router, deps: { registry: ProjectRegistry; broadcast: (msg: WsMessage) => void }): void {
-  const { registry, broadcast } = deps
-  // Sample-project first run (modules/onboarding): create/remove the bundled
-  // sample project and report launch readiness. Registered before the
-  // `/projects` routes below; it shares their registration side effects.
-  registerOnboardingRoutes(router, {
+/** What the sample project (modules/onboarding) is made of here: this server's disk, git, projects and Specs. */
+function sampleDeps({ registry, broadcast }: { registry: ProjectRegistry; broadcast: (msg: WsMessage) => void }): SampleDeps {
+  const contextOf = (projectId: string): ProjectContext => {
+    const context = registry.getContext(projectId)
+    if (!context) throw new Error(`The sample project ${projectId} is not loaded`)
+    return context
+  }
+  return {
     samples: SAMPLE_CATALOG,
     files: createSampleFiles(),
     git: createSampleGit(),
-    // The store every project route resolves for this project (its workspace store for a new project).
-    specs: createSampleSpecs((project) => resolveProjectTicketsPath({ slug: registry.getProjectRow(project.id)?.slug, path: project.path })),
+    specs: createSampleSpecs({
+      // As every route of the project composes it.
+      specsOf: ({ id }) => {
+        const context = contextOf(id), { project } = context
+        return { projectHome: projectHomeDir(project.slug), ticketStorePath: resolveProjectTicketsPath(project), onStateMoved: specStateEffects(context), ownership: ownershipOf(id), repositories: () => buildableRepositoriesOf(project) }
+      },
+      commitsOf: ({ id }, places) => commitsSeen(places, getProjectRepositories(contextOf(id).project)),
+      changed: ({ id }, env, change) => announceSpec(contextOf(id), env, change),
+    }),
     state: createSampleState({
       get: (key) => getDesktopSetting(registry.desktopDb, key),
       set: (key, value) => setDesktopSetting(registry.desktopDb, key, value),
     }),
-    providers: ({ refresh }) => loadPresetCandidates(refresh),
     projects: {
       register: ({ path: projectPath, name }) => {
         const canonicalPath = canonicalizePath(path.resolve(projectPath))
@@ -94,9 +107,9 @@ export function registerSampleProjectRoutes(router: Router, deps: { registry: Pr
         const slug = allocateSlug(name, new Set(listProjects(registry.desktopDb).map((p) => p.slug)))
         const id = randomUUID()
         const ctx = registry.addProject({ id, slug, name, path: canonicalPath, provider: providers[0], providers, repositories: [], workspacePaths: undefined })
-        broadcast({ type: 'desktop.project_added', project: ctx.project, timestamp: new Date().toISOString() })
         return { id, name: ctx.project.name, path: canonicalPath }
       },
+      announce: (projectId) => broadcast({ type: 'desktop.project_added', project: contextOf(projectId).project, timestamp: new Date().toISOString() }),
       unregister: (projectId) => {
         registry.removeProject(projectId)
         broadcast({ type: 'desktop.project_removed', projectId, timestamp: new Date().toISOString() })
@@ -107,8 +120,18 @@ export function registerSampleProjectRoutes(router: Router, deps: { registry: Pr
         return row ? { id: row.id, name: row.name, path: row.path } : null
       },
     },
-  })
+  }
 }
+
+type SampleHost = Parameters<typeof sampleDeps>[0]
+
+/** Sample-project first run: create or remove the bundled sample project, and report launch readiness. */
+export function registerSampleProjectRoutes(router: Router, host: SampleHost): void {
+  registerOnboardingRoutes(router, { ...sampleDeps(host), providers: ({ refresh }) => loadPresetCandidates(refresh) })
+}
+
+/** Once the projects are loaded: a sample that an older version created gets Specs that can be built. */
+export function completeSampleProject(host: SampleHost): Promise<void> { return completeSample(sampleDeps(host)) }
 
 export function registerProjectRoutes(router: Router, deps: {
   registry: ProjectRegistry
