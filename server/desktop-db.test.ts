@@ -23,6 +23,7 @@ import {
   setProjectProvidersMirror,
 } from './desktop-db'
 import type { DbInstance } from './db'
+import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
 import { createNoticeLedger, NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { createOrderLedger, ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -106,7 +107,7 @@ describe('desktop-db', () => {
       expect(changes()).toEqual([0])
     })
 
-    it('migration 61 numbers the search index as its messages, and takes out of it what the app writes', () => {
+    it('migration 61 numbers the search index as its messages, and takes out of it what the app writes, once the app is open', async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-desktop-v61-')), file = path.join(dir, 'desktop.sqlite')
       let connection: DbInstance | undefined
       try {
@@ -122,6 +123,9 @@ describe('desktop-db', () => {
         connection.close()
         connection = initDesktopDb(file)
         const index = (): unknown[] => connection!.prepare('SELECT f.message_id AS id, f.rowid = m.rowid AS isIts FROM agent_messages_fts f LEFT JOIN agent_messages m ON m.id = f.message_id').all()
+        // Opening does not wait for what there is to read.
+        expect(index()).toEqual([])
+        await fillSearchIndex(connection, 0)
         expect(index()).toEqual([{ id: 'said', isIts: 1 }])
         connection.exec("DELETE FROM agent_conversations WHERE id = 'one'")
         expect(index()).toEqual([])

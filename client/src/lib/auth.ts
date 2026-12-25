@@ -4,6 +4,8 @@ import { API_ORIGIN } from './origin'
 let _token: string | null = null
 let _rawFetch: typeof fetch | null = null
 let _refresh: Promise<boolean> | null = null
+/** Whether the last read of the token was answered without one. A server that is starting, or the proxy in front of it, says 5xx. */
+let _isRefused = false
 let _installed = false
 
 function waitForRetry(ms: number, signal?: AbortSignal | null): Promise<void> {
@@ -29,9 +31,11 @@ export function refreshDesktopToken(): Promise<boolean> {
   _refresh = (async () => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 3000)
+    _isRefused = false
     try {
       const fetchToken = _rawFetch ?? window.fetch.bind(window)
       const res = await fetchToken(`${API_ORIGIN}/api/token`, { signal: controller.signal })
+      _isRefused = res.status < 500
       if (!res.ok) return false
       const data = await res.json() as { token?: unknown }
       if (typeof data.token !== 'string' || !data.token.trim()) return false
@@ -46,13 +50,21 @@ export function refreshDesktopToken(): Promise<boolean> {
   return _refresh
 }
 
-/** Keep the initial splash brief. A slower sidecar can still recover through
- * API 401 handling and authenticated WebSocket reconnection after mounting. */
-export async function initAuth(): Promise<void> {
-  for (let i = 0; i < 20; i++) {
-    if (await refreshDesktopToken()) return
-    if (i < 19) await new Promise((resolve) => setTimeout(resolve, 300))
-  }
+/** A home with a lot in it takes long the first time a new version opens it, and until it answers the shell has nothing to show. */
+const PATIENCE_MS = 10 * 60_000
+
+/** Waits for the server to answer, which the splash explains (`splash.ts`). False: it did not, it answers without a token, or
+ * `gaveUp` says it will not start. The shell opens all the same: a slower sidecar can still recover through API 401 handling and
+ * authenticated WebSocket reconnection. */
+export async function initAuth(gaveUp?: AbortSignal): Promise<boolean> {
+  const until = Date.now() + PATIENCE_MS
+  let refusals = 0
+  do {
+    if (await refreshDesktopToken()) return true
+    if (_isRefused) refusals++
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  } while (refusals < 20 && !gaveUp?.aborted && Date.now() < until)
+  return false
 }
 
 export function getDesktopToken(): string | null { return _token }

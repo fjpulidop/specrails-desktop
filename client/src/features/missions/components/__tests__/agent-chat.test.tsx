@@ -777,8 +777,8 @@ describe('AgentChatProvider', () => {
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'q-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], deliveryMode: 'steer' })
     })
     expect(screen.getByTestId('queued-data')).toHaveTextContent('att-1')
-    const delivered = { type: 'agent_steered', conversationId: 'c1', queueId: 'q-steer', messageId: 'user-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], timestamp: new Date(Date.now() + 5).toISOString() }
-    await act(async () => { turn.close('said-1'); wsHandler!(delivered) })
+    const delivered = { type: 'agent_steered', conversationId: 'c1', queueId: 'q-steer', messageId: 'user-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], timestamp: '' }
+    await act(async () => { turn.close('said-1'); delivered.timestamp = new Date(Date.now() + 5).toISOString(); wsHandler!(delivered) })
     expect(screen.getByTestId('queued')).toHaveTextContent('0')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
     expect(screen.getByTestId('stream')).toBeEmptyDOMElement()

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -458,6 +458,21 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)
+    })
+
+    it('offers nothing to merge while another computer has what it delivered, until this one goes on with it', async () => {
+      let isHere = false, reads = 0
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        reads++
+        return { body: { merge: { state: 'ready', ...(isHere ? {} : { elsewhere: 'Studio' }), pullRequests: [pr('ready')] } } }
+      })
+      await waitFor(() => expect(reads).toBe(1))
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+      isHere = true
+      act(() => { specStandingStore.apply('p1', 7, standingOf({ ...delivered().record, updatedAt: '2026-12-25T10:00:00.000Z' })) })
+      expect(await screen.findByTestId('spec-merge')).toHaveTextContent('#28 can be merged into main')
     })
 
     it('says why it cannot be merged yet, and keeps the button off', async () => {
