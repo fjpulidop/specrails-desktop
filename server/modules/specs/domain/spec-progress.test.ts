@@ -21,6 +21,11 @@ describe('how a Spec goes on each computer', () => {
       .toEqual({ a: { workedMs: 1, spentUsd: null, turns: 0 }, d: { workedMs: 2, spentUsd: 1, turns: 3, step, limitSpent: true } })
     expect([null, [], 'x', undefined].map(readProgress)).toEqual([{}, {}, {}, {}])
   })
+  it('reads the better reason of a wait when it knows it, and is left with the one that every version knows when it does not', () => {
+    const read = (why: unknown) => readProgress({ a: { workedMs: 1, spentUsd: null, turns: 0, held: 'network', why } }).a
+    for (const why of ['provider', 'signin', 'engine']) expect(read(why)).toMatchObject({ held: 'network', why })
+    for (const why of ['quota', 'other', 7, undefined]) expect(read(why)).toEqual({ workedMs: 1, spentUsd: null, turns: 0, held: 'network' })
+  })
   it('reads what can be decided from elsewhere, and leaves out what cannot be answered', () => {
     const read = (asks: unknown) => readProgress({ a: { workedMs: 1, spentUsd: null, turns: 0, asks } }).a!.asks
     const whole = { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } }
