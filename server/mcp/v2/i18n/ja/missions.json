@@ -12,6 +12,7 @@
   "error.no_messages": "このミッションにはまだメッセージがありません。",
   "error.not_in_project": "{{mission}} はこのプロジェクトにありません。",
   "error.nothing_to_update": "更新するものがありません: title、provider、model、effort、またはオプションを渡してください。",
+  "error.question_passed": "その質問のあと、ミッションは先に進んでいます。もう一度読んでから回答してください。",
   "error.self": "ミッションは自分自身の会話にメッセージを送ったり、停止したり、質問したりできません。",
   "hold.cards": "{{count}} 枚のカードがあなたの判断を待っています。",
   "hold.input_waiting": "メッセージはエージェントに届きましたが、まだ着手されていません。",

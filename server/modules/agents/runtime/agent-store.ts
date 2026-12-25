@@ -487,6 +487,11 @@ export function listAgentMessages(db: DbInstance, conversationId: string): Agent
   ).map(mapMessage)
 }
 
+/** The last thing said in a conversation, by the person or by the agent. */
+export function lastSaidId(db: DbInstance, conversationId: string): string | undefined {
+  return db.prepare("SELECT id FROM agent_messages WHERE conversation_id = ? AND role <> 'system' ORDER BY created_at DESC, rowid DESC LIMIT 1").pluck().get(conversationId) as string | undefined
+}
+
 /**
  * Every `system`-role message in a conversation whose content satisfies
  * `predicate` (oldest first). The store stays payload-agnostic — callers own

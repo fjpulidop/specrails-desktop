@@ -12,6 +12,7 @@
   "error.no_messages": "此任务还没有消息。",
   "error.not_in_project": "{{mission}} 不在此项目中。",
   "error.nothing_to_update": "没有可更新的内容：请传入 title、provider、model、effort 或某个选项。",
+  "error.question_passed": "提出该问题之后，任务又有了新的进展。请重新查看后再回答。",
   "error.self": "任务不能向自己的对话发送消息、停止或提问。",
   "hold.cards": "{{count}} 张卡片等待你的决定。",
   "hold.input_waiting": "你的消息已送达智能体，但它尚未开始处理。",

@@ -35,6 +35,7 @@ import {
   listDeletedAgentConversations,
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
+  lastSaidId,
   listAgentMessages,
   addAgentMessage,
   setAgentMessageIntent,
@@ -966,6 +967,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
     // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
     const byAgent = body.byAgent === true
+    // A quick reply names the message whose question it answers.
+    const questionId = typeof body.questionId === 'string' && body.questionId ? body.questionId : undefined
     // The mark says it, never the body: the person wrote it in front of another computer, or of a phone.
     const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined
     // The app's (or MCP session's) language: the agent writes its intent card in it.
@@ -977,7 +980,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const queued = manager.isBusy(conversation.id)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, ...(byOrder ? { byOrder } : {}) }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, ...(byOrder ? { byOrder } : {}), ...(questionId ? { questionId } : {}) }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -992,11 +995,17 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       })
       return
     }
+    const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
+    // Whoever was away may have in front a question that is not asked any more: answered there meanwhile, or left behind
+    // by an agent that is at work again. Its yes would be taken for the answer to the next one.
+    if (questionId && !previous && (lastSaidId(desktopDb, conversation.id) !== questionId || (queued && deliveryMode !== 'steer'))) {
+      res.status(409).json({ error: 'The mission has gone on since that question.', code: 'QUESTION_PASSED' })
+      return
+    }
     try {
-      const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
       // They are not present here: a build that goes on alone still does.
       if (!byOrder) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
