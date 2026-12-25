@@ -328,8 +328,15 @@ export async function unattended(options: UnattendedOptions = {}) {
     /** The hours go by with the computer awake. */
     async goesBy({ hours = 0, minutes = 0, seconds = 0 }: { hours?: number; minutes?: number; seconds?: number }): Promise<void> {
       const end = Date.now() + ((hours * 60 + minutes) * 60 + seconds) * 1000
+      // It goes to the next thing that the clock has to do, which is never past the end. Between two looks there is seldom any.
+      setTimeout(() => {}, end - Date.now())
       await settle()
-      while (Date.now() < end) { await vi.advanceTimersByTimeAsync(Math.min(everyMs / 3, end - Date.now())); await settle() }
+      while (Date.now() < end) {
+        const least = Math.min(Date.now() + everyMs / 3, end)
+        await vi.advanceTimersToNextTimerAsync()
+        await vi.advanceTimersByTimeAsync(Math.max(0, least - Date.now()))
+        await settle()
+      }
     },
     /** The lid is closed: the clock on the wall goes on and nothing runs. */
     async sleeps({ hours = 0, minutes = 0 }: { hours?: number; minutes?: number }): Promise<void> { vi.setSystemTime(Date.now() + (hours * 60 + minutes) * 60_000); await settle() },
