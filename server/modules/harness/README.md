@@ -181,7 +181,8 @@ agent settles the marks before the person has to look at any of it.
   each word they wrote, three at least, counted from the Intent as they had it when they
   wrote them (`changedInPassing` in [`intent-card.ts`](../specs/domain/intent-card.ts)).
   Settling what the reader marks in those is part of it, and they are looked at once. With
-  more than that, or a question or warning they have not seen, they have to say yes again.
+  more than that, a question or warning they have not seen, or a change by anybody who is
+  not the agent they write to, they have to say yes again.
 - [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
   answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
   was found, the project's guides and what is already decided, so it does not ask it again. A

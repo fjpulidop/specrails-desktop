@@ -185,6 +185,13 @@ describe('presenting an Intent', () => {
     expect(['Yes, go ahead', 'Yes, but only when it is sent home', '好，保存吧', '好，不过只在送货上门时显示'].map(on)).toEqual([T2, T0, T2, T0])
   })
 
+  it('takes nothing with their yes of what somebody else changes, who is not the agent they wrote to', () => {
+    const front = { said, record: defined() }, passed = defineIntent(defined(), { keep: true, criteria: [{ text: 'The header is in bold.' }] }, 'agent', T1, { said, front })
+    const then = (knows: Parameters<typeof defineIntent>[4]): SpecRecord => defineIntent(passed, { keep: true, criteria: [{ text: 'It has the date.' }] }, 'agent', T2, { ...knows, front })
+    expect(then({})).toMatchObject({ passed: 2, wordedAt: T0 })
+    const others = then({ said: null })
+    expect([others.passed, others.wordedAt]).toEqual([undefined, T2])
+  })
   it('counts all that changed on their words since they had it in front, also what goes and what is turned over', () => {
     const lines = ['One.', 'Two.', 'Three.', 'Four.', 'Five.'].map(text => ({ text })), whole = defined({ criteria: lines, decisions: ['A.', 'B.', 'C.', 'D.'].map(text => ({ text, reason: 'It is usual.' })) })
     const after = (...calls: DefineInput[]): string | undefined => calls.reduce((record, more) => defineIntent(record, { keep: true, ...more }, 'agent', T2, { said: yes, front: { said: yes, record: whole } }), whole).wordedAt

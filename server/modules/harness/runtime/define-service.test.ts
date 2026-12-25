@@ -77,6 +77,9 @@ describe('an agent presents an Intent', () => {
     expect((await send({ intent: { keep: true, criteria: [{ id: 'C4', text: 'Four. It is red.' }] } }, says('8'))).intents[0]).toMatchObject({ said: true, left: [] })
     expect(now(1).passed).toBe(1)
     const wordedAt = now(1).wordedAt
+    // Somebody else has a word on it without changing anything: there is no yes of theirs to pass on.
+    expect((await send({ intent: { keep: true, found: { places: [] } } }, { isOutside: () => true })).intents[0]).not.toHaveProperty('said')
+    expect(now(1).wordedAt).toBe(wordedAt)
     const own = await send({ intent: { keep: true, criteria: [{ text: 'The header is blue.' }] } }, { said: () => null })
     expect(own.intents[0]!.left).toEqual([expect.stringContaining('Those words are not something they wrote')])
     expect(now(1).criteria.map(item => item.text)).toContain('The header is blue.')
