@@ -62,7 +62,7 @@ export interface SharedDelivery {
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome =
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
-  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true }
+  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true }
 
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
 
@@ -145,7 +145,10 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     const last = record.reviews[record.reviews.length - 1]
     const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
     /** Something blocks. What the review left beside it goes too: whoever puts the first right has the second at hand. */
-    const blocked = (reason: string, forPerson = false): DeliverOutcome => refused('review', reason, { findings: blocking(), remarks: remarksOf(loadSpec(env, id).record), ...(forPerson ? { forPerson: true as const } : {}) })
+    const blocked = (reason: string, forPerson = false): DeliverOutcome => {
+      const { record: now } = loadSpec(env, id), findings = blocking(), read = now.reviews.at(-1)
+      return refused('review', reason, { findings, ...(read && findings.some(finding => finding.openedIn < read.round) ? { stillOpen: read.summary } : {}), remarks: remarksOf(now), ...(forPerson ? { forPerson: true as const } : {}) })
+    }
     const USED_UP = 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.'
     /** The person lets out what blocks now. */
     const isLetOut = (): boolean => options.acceptFindings ? blocking().every(({ id: finding }) => options.acceptFindings!.includes(finding)) : options.acceptOpenFindings === true

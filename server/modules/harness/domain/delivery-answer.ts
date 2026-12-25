@@ -26,6 +26,8 @@ export type DeliveryAnswer = {
   refused?: Array<{ criterionId: string; detail: string; details?: string[] }>
   verification?: unknown
   findings?: Finding[]
+  /** What the reviewer said, when something it had already asked for is still open. */
+  stillOpen?: string
   /** It is the person's to decide. */
   forPerson?: boolean
 })
@@ -63,6 +65,6 @@ export const deliverySummary = (answer: DeliveryAnswer): string => answer.delive
 /** The same for a turn that carries nothing else: with what the review and the proofs said. */
 export function deliveryEnded(answer: DeliveryAnswer): string {
   const line = ({ id, text, file, line: at }: Finding): string => `- ${id}: ${text}${file ? ` [${file}${at ? `:${at}` : ''}]` : ''}`
-  const said = [...(answer.delivered ? [] : [...(answer.refused ?? []).map(item => `- ${item.detail}`), ...(answer.findings ?? []).map(line)]), ...(answer.remarks ?? []).map(line)]
+  const said = [...(answer.delivered ? [] : [...(answer.refused ?? []).map(item => `- ${item.detail}`), ...(answer.findings ?? []).map(line), ...(answer.stillOpen ? [`- What is still open, in the reviewer's words: ${answer.stillOpen}`] : [])]), ...(answer.remarks ?? []).map(line)]
   return [`The delivery you asked for has ended. ${deliverySummary(answer)}`, ...said].join('\n')
 }

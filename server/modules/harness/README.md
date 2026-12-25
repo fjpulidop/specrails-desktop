@@ -265,7 +265,8 @@ in turns of the agent. What keeps it so:
   work left out or wrong, never something that would have to be added to it to get past the tests: any test
   can be got past that way, and a review that asks for it never ends.
 - **What does not block travels with what does.** The remarks of the review come in the answer, so they
-  are put right in the same go or said in a line each.
+  are put right in the same go or said in a line each. A finding that is still open after a correction stays
+  as it was written, so the reviewer's words about what it still lacks come with it (`stillOpen`).
 - **A call waits for its work** up to four minutes ([running-jobs.ts](runtime/running-jobs.ts)), less for a
   Codex whose own settings cut before ([codex-tool-limit.ts](../../mcp/connect/codex-tool-limit.ts)). A command
   in the agent's shell may hold its turn for a minute, a minute and a half if it asks for more; past it, it goes
