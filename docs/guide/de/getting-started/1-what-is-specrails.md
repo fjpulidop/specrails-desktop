@@ -5,7 +5,7 @@ Specrails macht aus dem, was du willst, eine Änderung, die du prüfen kannst. D
 ## Der Weg einer Änderung
 
 1. **Reden.** Öffne eine Mission und sag, was du willst. Der Agent liest dein Projekt und fragt, was er wissen muss. Siehe [deine erste Mission](../missions/1-first-mission.md).
-2. **Festlegen.** Der Agent schreibt es als **Intent** auf: was stimmt, wenn es fertig ist, und wie sich jedes davon zeigt. Du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja: Er wird zu einer **Spec**. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+2. **Festlegen.** Der Agent schreibt es als **Intent** auf: was stimmt, wenn es fertig ist, und wie jeder Punkt geprüft wird. Du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja: Damit wird der Intent zu einer **Spec**. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
 3. **Bauen.** Ein Agent baut die Spec auf ihrem eigenen Branch, in ihrer eigenen Arbeitskopie: **live**, mit dir im Gespräch, oder **allein, auf einem Rail**, innerhalb der Regeln, die du festlegst. Siehe [live oder allein](../building/1-live-or-alone.md).
 4. **Liefern.** Der Agent belegt jedes Kriterium, Specrails führt die Checks des Projekts aus, ein anderer Agent prüft die Änderung, und die Arbeit wird als Pull-Request-Entwurf geliefert. Siehe [Verifizierung, Review und Lieferung](../building/3-verification-review-and-delivery.md).
 5. **Entscheiden.** Du mergst den Pull Request oder schließt oder verwirfst die Spec. Was auf dich wartet, steht im [Posteingang](7-the-inbox.md).

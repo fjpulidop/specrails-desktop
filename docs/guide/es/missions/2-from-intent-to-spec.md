@@ -17,7 +17,7 @@ Di lo que quieres. El agente mira tu proyecto y lo pone por escrito como un **In
 | El título y la primera línea | Qué podrás hacer cuando esté terminado |
 | **Esto lo decides tú** | Lo que solo tú puedes responder, tres preguntas como mucho |
 | **Cuando esté terminado** | Los criterios: lo que tiene que ser cierto, una línea cada uno, y cómo se comprueba |
-| **Esto haré si no dices nada** | Lo que el agente ha decidido por ti, por qué, y la otra forma de hacerlo |
+| **Lo que haré si no dices nada** | Lo que el agente ha decidido por ti, por qué, y la otra forma de hacerlo |
 | **Cómo lo verás** | Lo primero que hay que hacer para verlo funcionar |
 | **Ojo** | Encima de los botones: lo que no se puede deshacer o lo que otras personas van a notar |
 | Al final, plegado | **Problema**, **Lo que dejo fuera**, **Lo que hay que respetar**, **Lo que he encontrado** en el proyecto y lo que dijo **Auto Check** |
@@ -32,7 +32,7 @@ Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con c
 
 ## Cambia lo que no te guste
 
-- **Lo que decidió el agente**: elige la otra forma, o escribe qué quieres en su lugar. **Dejarlo como estaba** lo devuelve.
+- **Lo que decidió el agente**: elige la otra forma, o escribe qué quieres en su lugar. **Dejarlo como estaba** vuelve a lo que decidió el agente.
 - **Un criterio**: escribe encima, quítalo o usa **Añadir un criterio**.
 - **Todo lo demás**: escribe encima en la tarjeta, o díselo al agente en la conversación.
 
@@ -56,9 +56,9 @@ También vale decirlo en la conversación: «adelante», «déjalo construyéndo
 
 Auto Check es un segundo lector, que no ha visto tu conversación. Lee el Intent como lo leería un agente que tuviera que construirlo solo, y señala lo que es vago, lo que ningún criterio cubre y lo que tendría que adivinar. El agente de tu misión contesta lo que tu proyecto ya responde y corrige lo demás; lo que solo sabes tú pasa a ser una pregunta de la tarjeta. Lee dos veces como mucho, y la segunda solo lo que ha cambiado. Si no se puede leer, la tarjeta lo dice y ofrece **Volver a intentarlo**.
 
-Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún cambiaría algo, elige **Usarla**, **Que lo resuelva el agente** o **Así está bien**. También puedes decir que sí con eso pendiente. Si sale mientras tu sí espera a la lectura, la tarjeta te lo enseña antes y te pide una segunda pulsación.
+Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún cambiaría algo, elige **Usar la sugerencia**, **Que lo resuelva el agente** o **Así está bien**. También puedes decir que sí con eso pendiente. Si sale mientras tu sí espera a la lectura, la tarjeta te lo enseña antes y te pide una segunda pulsación.
 
-**Pasar Auto Check**, en **Más acciones** mientras quede algo, sigue sin ti: toma las respuestas recomendadas, resuelve lo señalado y guarda la Spec. No empieza a construir, y se para si queda algo que solo tú puedes responder.
+**Pasar Auto Check y guardarlo**, en **Más acciones** mientras quede algo, sigue sin ti: toma las respuestas recomendadas, resuelve lo señalado y guarda la Spec. No empieza a construir, y se para si queda algo que solo tú puedes responder.
 
 ## Cambios pequeños
 

@@ -18,7 +18,7 @@ Eine Mission ist dein Chat: ein Gespräch mit einem Agenten, an ein Projekt gebu
 
 ## Intent {#intent}
 
-Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: was stimmt, wenn es fertig ist, wie sich jedes davon zeigt und was für dich entschieden wurde. Der Agent schreibt ihn, nachdem er sich dein Projekt angesehen hat; du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja. Auto Check liest ihn vorher, damit ihn auch jemand bauen könnte, der das Gespräch nie gesehen hat. Mit deinem Ja wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: was stimmt, wenn es fertig ist, wie jeder Punkt geprüft wird und was für dich entschieden wurde. Der Agent schreibt ihn, nachdem er sich dein Projekt angesehen hat; du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja. Auto Check liest ihn vorher, damit ihn auch jemand bauen könnte, der das Gespräch nie gesehen hat. Mit deinem Ja wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

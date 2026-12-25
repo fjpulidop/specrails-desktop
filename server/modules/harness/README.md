@@ -50,10 +50,15 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   the first step that fails and says exactly what. With the person present it stops before
   publishing: their yes counts for the content they were asked about, and only with what they wrote
   after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
-  and nobody reviewed it. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
+  and nobody reviewed it. So does anything written in a checkout meanwhile: only what was checked goes out.
+  Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/left-apart.ts](runtime/left-apart.ts): what the app being built writes in the checkout while the person
+  tries it is nobody's work. What changed while the agent did nothing (its actions are in the
+  [audit](../audit/README.md)) stays where it is and out of what is verified, reviewed and delivered, and the answer
+  names it. A file that the work has too stays in the work, and is looked at again.
 - [domain/delivery-answer.ts](domain/delivery-answer.ts): what the agent is told of a delivery,
   and what comes next. [runtime/unheard-delivery.ts](runtime/unheard-delivery.ts): one that ended when
   nobody was waiting for its answer is told in a turn of its own, so a finding is never left unsaid.
@@ -153,6 +158,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
 - [runtime/core-verification.ts](runtime/core-verification.ts): runs a verification in
   Core as a process of its own (`specrails-core runtime verify --stdin`). Core
   classifies every command: passed, new, preexisting, flaky, environment, not-run.
+- [runtime/unchanged-code.ts](runtime/unchanged-code.ts): the baseline is measured in the checkout as soon as there is
+  one, and the agent starts writing some seconds later, which can spoil it. A check that fails and of which nothing is
+  known on the code the work started from is measured then, in a copy of that code cut for it, so an old failure is
+  never the work's.
 - [runtime/spec-workspace.ts](runtime/spec-workspace.ts): where a Spec is being built
   (one checkout per repository) and what its verifications left. All of it in the
   Spec's own folder under the project's home: nothing is written inside a checkout.
@@ -219,20 +228,31 @@ Routes: [`project-router-tickets-define.ts`](../../project-router-tickets-define
 One gesture accepts an Intent, saves it and, when they say so, starts its building.
 
 - [runtime/agree-service.ts](runtime/agree-service.ts): agreeing to an Intent, or to a whole plan. Everything is
-  checked before anything is written, what nobody has read is read first, and what they had in front (`seen`) is
-  compared again in the write that saves. The recommended answers they did not touch are taken and what the reader
+  checked before anything is written, what nobody has read is read first (the yes waits for it, below), and what they
+  had in front (`seen`) is compared again in the write that saves. The recommended answers they did not touch are taken and what the reader
   still marks is set aside. What has to be decided before it can start (commands written elsewhere, a place on a
   rail, a limit, the repositories) is said before anything is saved (`to-decide`); what stops the start afterwards
   leaves it saved and says why (`notStarted`). A plan is agreed to whole or not at all. `foreseeAgreement` says all
   that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
-- [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes given while the Intent is being read waits here and
-  goes on by itself when the reading ends, unless by then it says something else or something of it is theirs to
-  answer. Every view of a Spec or of a chain says it (`kept`), and taking it back lets go of it.
+- [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes to what nobody has read yet, or is being read, is
+  answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
+  else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
+  closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
+  Every view of a Spec or of a chain says it, and taking it back lets go of it.
+- [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many
+  times it is sent. One that is known is answered with how the Spec stands, also after it was taken back: a phone that
+  never heard the answer, or a window that lost the connection, does not agree twice.
+- [runtime/about-to-start.ts](runtime/about-to-start.ts): fetching and cutting the checkouts takes a while. A start
+  that closing Specrails cut there is told on opening, on the Spec that stayed saved.
 - [runtime/undo-service.ts](runtime/undo-service.ts): taking it back takes back their last gesture. A start that came
   apart from the yes goes back to saved; a yes, to an Intent with everything they had answered. Only while nothing is
   done: a proof, a decision or an amendment of the build is work, and so is anything in its checkout that measuring
-  the project's checks did not leave there. What is left in a checkout is kept in a branch before it goes. A plan is
-  taken back whole or not at all.
+  the project's checks did not leave there. A plan is taken back whole or not at all, and a step with nothing done can be
+  taken back by itself; what comes after it is held until they launch it again. Taken back twice, it answers how it stands.
+- [runtime/taken-back.ts](runtime/taken-back.ts): its checkouts go once nobody is in them: at once, when the turn of
+  the agent that passed on their words ends, or on opening. What was not committed is set aside in a branch, and a
+  folder with something that is in no branch stays; the answer says where (`keptIn`). A start that comes meanwhile gets
+  checkouts of its own.
 - [runtime/agreements-of-mission.ts](runtime/agreements-of-mission.ts): what somebody can be talking about when they
   say yes in a mission, or take it back.
 

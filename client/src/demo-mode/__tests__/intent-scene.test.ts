@@ -137,6 +137,21 @@ describe('the Intent scene', () => {
     await until(async () => (await specApi.standing(project, id)).summary.intent!.stage === 'ready')
   })
 
+  it('keeps a yes given while it is read, and goes on with it by itself, unless they think better of it', async () => {
+    demoServer.open(sceneFor('intent', 'es'), { pace: 0.03 })
+    const changed = async (title: string) => { await specApi.editIntent(project, id, { title }); expect((await specApi.standing(project, id)).summary.intent!.stage).not.toBe('ready') }
+    await changed('Exportar los clientes')
+    expect(await agree('live')).toMatchObject({ kept: { then: 'live' }, record: { state: 'intent' } })
+    expect((await specApi.undoAgree(project, id, { waiting: true })).kept).toBeNull()
+    await until(async () => (await specApi.standing(project, id)).summary.intent!.stage === 'ready')
+    expect((await intentNow()).state).toBe('intent')
+
+    await changed('Exportar clientes a un archivo')
+    expect(await agree('live')).toMatchObject({ kept: { then: 'live' } })
+    await until(async () => (await intentNow()).state === 'building')
+    expect(await specApi.standing(project, id)).toMatchObject({ kept: null, record: { title: 'Exportar clientes a un archivo', mode: 'live' } })
+  })
+
   it('puts what the person asks after the delivery in the Spec, in their words, before it is built', async () => {
     await agree('alone')
     await until(async () => (await specApi.rails(project)).rails[0]!.standing === 'delivered')

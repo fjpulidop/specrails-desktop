@@ -7,7 +7,7 @@ import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore } from '../../specs/runtime/ticket-store'
-import { agreeByPerson, type AgreeAsk, type AgreeHost } from './agree-service'
+import { agreeByPerson, goOnWithKept, type AgreeAsk, type AgreeHost } from './agree-service'
 import { agreementsOf } from './agreements-of-mission'
 import type { BuildEnv } from './build-service'
 import { createChain, dissolveChain, loadChain } from './chain-service'
@@ -16,6 +16,7 @@ import { presentIntent, type ReaderDeps } from './intent-service'
 import { noteUnderWay, summaryOf } from './intent-shown'
 import { dropKept, keptAgreement } from './kept-agreements'
 import { startPlanAutoCheck, stopPlanAutoCheck } from './plan-auto-check-service'
+import { readNotes, writeNotes } from './spec-workspace'
 
 const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
 const INTENT: IntentInput = { title: 'Export the customers', problem: 'They are copied by hand.', outcome: 'A file with every customer is downloaded.', criteria: [{ text: 'There is an Export button.' }] }
@@ -136,9 +137,64 @@ describe('a yes in words that waits for the reading', () => {
     mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(alone)] })
     noteUnderWay('reading', env, steps[0]!, false)
     rewrite(steps[0]!, record => ({ ...record, reading: reading('done') }))
-    await vi.waitFor(() => expect(keptAgreement(env, { chain })).toBeNull())
-    expect(dropKept(env, { spec: alone })).toBe(true)
-    expect([now(steps[0]!).state, told]).toEqual(['intent', []])
+    await vi.waitFor(() => expect([keptAgreement(env, { chain }), keptAgreement(env, { spec: alone })]).toEqual([null, null]))
+    expect([now(steps[0]!).state, now(alone).state, told]).toEqual(['intent', 'intent', []])
+  })
+})
+
+describe('a yes that was waiting when Specrails closed', () => {
+  const written = (): unknown[] => readNotes(env.projectHome, 'kept-agreements')
+  /** What was in memory is gone, and nobody is reading: only what is on the disk is there on opening. */
+  const closes = (...ids: number[]): void => {
+    const notes = written()
+    for (const { item } of notes as Array<{ item: { spec: number } }>) dropKept(env, item)
+    for (const id of ids) noteUnderWay('reading', env, id, false)
+    expect([notes.length > 0, written()]).toEqual([true, []])
+    writeNotes(env.projectHome, 'kept-agreements', notes)
+  }
+  const waits = async (ask: Partial<AgreeAsk> = {}, mission = 'm1'): Promise<number> => {
+    const id = await intent({}, mission)
+    noteUnderWay('reading', env, id, true)
+    rewrite(id, record => ({ ...record, readerSeen: undefined, reading: reading('reading') }))
+    expect((await yes({ spec: id }, { then: 'alone', later: 'always', ...ask, ...(ask.said === undefined && 'said' in ask ? { via: 'app', seen: summaryOf(env, now(id)).intent!.version } : {}) })).kept).toEqual({ then: 'alone' })
+    return id
+  }
+
+  it.each([['pressed', { said: undefined }], ['said', {}]] as const)('goes on on opening, once what was being read then is read (%s)', async (_how, ask) => {
+    const id = await waits(ask)
+    closes(id)
+    goOnWithKept(env, () => host)
+    expect(keptAgreement(env, { spec: id })).toEqual({ then: 'alone' })
+    await vi.waitFor(() => expect(now(id)).toMatchObject({ state: 'building', mode: 'alone' }))
+    expect([written(), keptAgreement(env, { spec: id }), told]).toEqual([[], null, []])
+  })
+
+  it('does not when it says something else by then, or something of it is theirs to answer', async () => {
+    const changed = await waits({ said: undefined }), asks = await waits({}, 'm2')
+    closes(changed, asks)
+    rewrite(changed, record => defineIntent(record, { outcome: 'A file with the customers of this month.' }, 'agent', record.createdAt))
+    rewrite(asks, record => ({ ...record, openQuestions: [{ question: 'Who may export?' }] }))
+    goOnWithKept(env, () => host)
+    await vi.waitFor(() => expect([keptAgreement(env, { spec: changed }), keptAgreement(env, { spec: asks })]).toEqual([null, null]))
+    expect([now(changed).state, now(asks).state, written()]).toEqual(['intent', 'intent', []])
+    // Its agent, that heard it, tells them. A press is on the card, which waits for another one.
+    expect(told).toEqual([expect.stringMatching(/^m2: .*something only they can answer: "Who may export\?"/)])
+  })
+
+  it('is one for a whole plan, and leaves nothing of what is not there any more, or was said again', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id, gone = await waits({}, 'm2'), again = await waits({}, 'm3')
+    rewrite(steps[1]!, record => ({ ...record, readerSeen: undefined }))
+    await yes({ chain }, { then: 'alone', later: 'always' })
+    closes(gone, again)
+    mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(gone)] })
+    await yes({ spec: again }, { then: 'save', later: 'always', said: { ...SAID, messageId: 'said-2' } })
+    const read = vi.spyOn(host, 'read')
+    goOnWithKept(env, () => host)
+    expect([keptAgreement(env, { chain }), keptAgreement(env, { spec: again })]).toEqual([{ then: 'alone' }, { then: 'save' }])
+    await vi.waitFor(() => expect(keptAgreement(env, { spec: gone })).toBeNull())
+    expect(read).not.toHaveBeenCalledWith(gone)
+    await vi.waitFor(() => expect([...steps, again].map(id => now(id).agreed)).toEqual([expect.objectContaining({ then: 'alone' }), expect.objectContaining({ then: 'alone' }), expect.objectContaining({ then: 'save', said: expect.objectContaining({ messageId: 'said-2' }) })]))
+    expect(written()).toEqual([])
   })
 })
 

@@ -5,7 +5,7 @@ Specrails turns what you want into a change you can check. You talk with an agen
 ## The path of a change
 
 1. **Talk.** Open a mission and say what you want. The agent reads your project and asks what it needs. See [your first mission](../missions/1-first-mission.md).
-2. **Define.** The agent writes it down as an **Intent**: what will be true when it is done, and how each thing is shown. You answer what only you can decide and say yes once: it becomes a **Spec**. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
+2. **Define.** The agent writes it down as an **Intent**: what will be true when it is done, and how each thing is checked. You answer what only you can decide and say yes once: it becomes a **Spec**. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
 3. **Build.** One agent builds the Spec on its own branch, in its own checkout: **live**, with you in the conversation, or **alone, on a rail**, within the rules you set. See [live or alone](../building/1-live-or-alone.md).
 4. **Deliver.** The agent proves each criterion, Specrails runs the project's checks, another agent reviews the change, and the work is delivered as a draft pull request. See [verification, review and delivery](../building/3-verification-review-and-delivery.md).
 5. **Decide.** You merge the pull request, or close or discard the Spec. What waits for you shows in the [inbox](7-the-inbox.md).

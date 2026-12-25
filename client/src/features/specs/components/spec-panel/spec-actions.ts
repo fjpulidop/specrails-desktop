@@ -62,9 +62,9 @@ export function useTellNeeds(): (needs: AgreeNeeds, specs: readonly number[]) =>
 
 /**
  * Runs the person's actions on a Spec one at a time. `busy` names the one in flight (its
- * button spins, the rest wait).
+ * button spins, the rest wait), until what it did is in front: `onDone` may be the reading of it.
  */
-export function useSpecAction(onDone?: () => void): { busy: string | null; run: <T>(name: string, action: () => Promise<T>) => Promise<T | undefined> } {
+export function useSpecAction(onDone?: () => void | Promise<void>): { busy: string | null; run: <T>(name: string, action: () => Promise<T>) => Promise<T | undefined> } {
   const tell = useTellRefusal()
   const [busy, setBusy] = useState<string | null>(null)
   const inFlight = useRef(false)
@@ -74,15 +74,16 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
     if (inFlight.current) return undefined
     inFlight.current = true
     setBusy(name)
+    const rest = (): void => { inFlight.current = false; setBusy(null) }
     try {
       return await action()
     } catch (error) {
       tell(name, error)
       return undefined
     } finally {
-      inFlight.current = false
-      setBusy(null)
-      done.current?.()
+      const shown = done.current?.()
+      if (shown) void shown.then(rest, rest)
+      else rest()
     }
   }, [tell])
   return { busy, run }

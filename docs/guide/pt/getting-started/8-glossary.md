@@ -18,7 +18,7 @@ Uma missão é o seu chat: uma conversa com um agente, fixada a um projeto, como
 
 ## Intent {#intent}
 
-Um Intent é o que quer, escrito antes de se construir o que quer que seja: o que será verdade quando estiver pronto, como se comprova cada coisa e o que foi decidido em seu lugar. O agente escreve-o depois de ver o seu projeto; você responde ao que só a si cabe decidir e diz que sim uma só vez. O Auto Check lê-o antes, para garantir que o poderia construir alguém que nunca viu a conversa. Com o seu sim torna-se uma Spec. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
+Um Intent é aquilo que você quer, escrito antes de se construir seja o que for: o que será verdade quando estiver pronto, como se comprova cada coisa e o que foi decidido em seu lugar. O agente escreve-o depois de ver o seu projeto; você responde ao que só a si cabe decidir e diz que sim uma só vez. O Auto Check lê-o antes, para garantir que o poderia construir alguém que nunca viu a conversa. Com o seu sim torna-se uma Spec. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

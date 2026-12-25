@@ -764,7 +764,7 @@ describe('in a project the person\'s computers share', () => {
     setAgentChatManager({ startAutomaticTurn, notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
     try {
       const id = await orphan()
-      prepareMock.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 30)); fs.mkdirSync(path.join(tmpDir, 'wt')); return { worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' } })
+      prepareMock.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 30)); fs.mkdirSync(path.join(tmpDir, 'wt'), { recursive: true }); return { worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' } })
       const [first, second] = await Promise.all([started(id, { mode: 'live' }), started(id, { mode: 'live' })])
       expect([first.status, second.status]).toEqual([200, 200])
       expect(first.body.record.conversationId).toBe(second.body.record.conversationId)

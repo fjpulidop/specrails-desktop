@@ -1,11 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
-const socket = vi.hoisted(() => {
-  const handlers = new Map<string, (raw: unknown) => void>()
-  return { handlers, value: { registerHandler: (id: string, handler: (raw: unknown) => void) => { handlers.set(id, handler) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' } }
-})
-vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => socket.value }))
+vi.mock('../../../../../hooks/useSharedWebSocket', async () => ({ useSharedWebSocket: (await import('../../intent-card/__tests__/fake-socket')).useFakeSocket }))
 const notifyError = vi.fn()
 vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unknown[]) => notifyError(...args) }))
 
@@ -14,35 +10,28 @@ import type { AttentionEvent } from '../../../../../lib/attention/attention-cent
 import { cloudStore } from '../../../../cloud-profiles/lib/cloud-store'
 import { useSpecChains, useSpecChainsSync } from '../../../hooks/useSpecChains'
 import { agreementStore } from '../../../lib/agreement-store'
-import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
-import type { IntentView, ReaderMark, SpecRecord, SpecStanding } from '../../../lib/spec-record'
-import { archived, eyes, intentRecord, intentStanding, separator } from '../../intent-card/__tests__/intent-fixtures'
+import type { IntentView, ReaderMark, SpecRecord } from '../../../lib/spec-record'
+import { begin, end, leave, note, person, press, reading, settled, typeIn, wait } from '../../intent-card/__tests__/card-harness'
+import { fakeSocket } from '../../intent-card/__tests__/fake-socket'
+import { archived, intentRecord, intentStanding, separator } from '../../intent-card/__tests__/intent-fixtures'
 import { KeptAgreements } from '../../intent-card/KeptAgreements'
-import { resetFreshParts } from '../../intent-card/use-fresh-parts'
 import { specRecord, standingOf } from '../../spec-panel/__tests__/spec-panel-fixtures'
 import { PlanPanel } from '../PlanPanel'
 import { planHost, type PlanHost } from './chain-fixtures'
 
-let see: (inFront: boolean) => void
 let told: AttentionEvent[]
-/** What the clock is ahead: between two presses of a person there is a moment. */
-let ahead = 0
-const now = Date.now.bind(Date)
 beforeEach(() => {
-  specStandingStore.reset(); specChainsStore.reset(); agreementStore.reset(); cloudStore.reset(); resetFreshParts()
-  notifyError.mockReset(); localStorage.clear()
-  see = eyes(); told = []; ahead = 0
-  vi.spyOn(Date, 'now').mockImplementation(() => now() + ahead)
+  begin(); notifyError.mockReset(); told = []
   vi.spyOn(appAttention, 'dispatch').mockImplementation(async (event) => { told.push(event); return 'none' })
 })
+afterEach(end)
 
 const one = (over: Partial<SpecRecord> = {}): SpecRecord => intentRecord({ id: 11, ...over })
 const two = (over: Partial<SpecRecord> = {}): SpecRecord => intentRecord({
   id: 12, title: 'Import the customers', outcome: 'A file fills the list.', decisions: [], found: undefined, outOfScope: [], constraints: [], seeing: 'Choose a file and see the list.',
   criteria: [{ id: 'C1', text: 'Repeated customers are not added twice.', kind: 'checkable', accepted: false, proposedBy: 'agent' }], ...over,
 })
-const reading = { state: 'reading' as const, round: 1, startedAt: '' }
 const words = (item: Element | null): string | undefined => item?.textContent?.replace(/\s+/g, ' ')
 const mark: ReaderMark = { id: 'M1', about: 'coverage', text: 'Nothing says what a wrong file does.', state: 'open', at: '' }
 
@@ -58,32 +47,46 @@ async function plan(records: SpecRecord[], view: Partial<IntentView> = {}, answe
   await waitFor(() => expect(screen.getAllByTestId('plan-step').filter((step) => step.hasAttribute('data-stage') || step.hasAttribute('data-spec-state'))).toHaveLength(records.length))
   return host
 }
-const settled = (): Promise<void> => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 20) }))
 /** The host says that the plan, and every step of it, changed. */
 async function becomes(host: PlanHost, records: SpecRecord[], view: Partial<IntentView>): Promise<void> {
   host.view = { ...host.view, ...view }
   host.specs = records.map((record) => intentStanding(record, { stage: host.view.stage }))
-  act(() => {
-    for (const handler of [...socket.handlers.values()]) {
-      for (const { record, summary } of host.specs) handler({ type: 'spec_record_updated', projectId: 'p1', ticketId: record.id, summary })
-      handler({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
-    }
-  })
+  for (const { record, summary } of host.specs) fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: record.id, summary })
+  fakeSocket.send({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
   await settled()
 }
-const press = (testId: string): void => { ahead += 1_000; fireEvent.click(screen.getByTestId(testId)) }
-const note = () => screen.getByTestId('spec-intent-gesture-note')
-const agreed = (host: PlanHost): unknown[] => host.calls.filter((call) => call.path === '/spec-chains/K1/agree').map((call) => call.body)
+/** What was agreed to, without the names of the presses. */
+const agreed = (host: PlanHost): unknown[] => host.calls.filter((call) => call.path === '/spec-chains/K1/agree').map((call) => ({ ...(call.body as object), press: undefined }))
+const takenBack = (host: PlanHost): unknown[] => host.calls.filter((call) => call.path === '/spec-chains/K1/undo').map((call) => call.body)
 const step = (id: number): HTMLElement => screen.getAllByTestId('plan-step').find((item) => item.getAttribute('data-spec-id') === String(id))!
-const openStep = (id: number): void => { fireEvent.click(within(step(id)).getByTestId('plan-step-toggle')) }
+const openStep = (id: number): void => press(within(step(id)).getByTestId('plan-step-toggle'))
+const moveUp = async (id: number): Promise<void> => { press(`chain-member-more-${id}`); fireEvent.click(await screen.findByTestId(`chain-member-up-${id}`)) }
 
-/** What the host does with the gesture when nothing stands in its way. */
+/**
+ * What the host does with the gesture when nothing stands in its way. While a step is being read, or nobody has read it, it
+ * keeps it (`goesOn` is when it has been read), and it lets go of it when they think better of it.
+ */
 const accepts: NonNullable<Parameters<typeof planHost>[2]> = (call, host) => {
+  if (call.path === '/spec-chains/K1/undo' && (call.body as { waiting?: true }).waiting) { host.over = { ...host.over, kept: null }; return { body: { chain: host.chain() } } }
   if (call.path !== '/spec-chains/K1/agree') return undefined
-  const goes = (call.body as { then: string }).then === 'alone'
+  const { then } = call.body as { then: 'alone' | 'save' }
+  if (['checking', 'unread'].includes(host.view.stage)) { host.over = { ...host.over, kept: { then } }; return { body: { chain: host.chain(), kept: { then } } } }
+  agree(host, then)
+  return { body: { chain: host.chain() } }
+}
+function agree(host: PlanHost, then: 'alone' | 'save'): void {
+  const goes = then === 'alone'
   host.specs = host.specs.map(({ record }, index) => standingOf(goes && index === 0 ? { ...record, state: 'building', mode: 'alone', conversationId: 'conv-9' } : { ...record, state: 'saved' }))
   host.over = goes ? { state: 'running', standing: 'working', current: host.specs[0]!.record.id } : {}
-  return { body: { chain: host.chain() } }
+}
+/** It has been read and says the same: the host goes on with the yes it kept. */
+async function goesOn(host: PlanHost): Promise<void> {
+  const kept = host.over.kept
+  expect(kept).toBeTruthy()
+  agree(host, kept!.then as 'alone' | 'save')
+  for (const { record, summary } of host.specs) fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: record.id, summary })
+  fakeSocket.send({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
+  await settled()
 }
 
 describe('a plan they have not agreed to', () => {
@@ -106,23 +109,29 @@ describe('a plan they have not agreed to', () => {
     openStep(12)
     expect(within(step(12)).getByTestId('spec-intent-criterion')).toHaveTextContent('Repeated customers are not added twice.')
     expect(within(step(12)).getByTestId('spec-intent-seeing')).toHaveTextContent('Choose a file and see the list.')
-    const outcome = within(step(12)).getByTestId('spec-intent-outcome')
-    act(() => outcome.focus())
-    fireEvent.change(outcome, { target: { value: 'A file adds customers.' } })
-    act(() => outcome.blur())
+    leave(typeIn(within(step(12)).getByTestId<HTMLTextAreaElement>('spec-intent-outcome'), 'A file adds customers.'))
     await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent', body: { outcome: 'A file adds customers.' } }]))
+  })
+
+  it('shows how a step will look without opening it', async () => {
+    const drawing: Parameters<typeof planHost>[2] = (call) => call.path === '/tickets/12/record/sketch' ? { body: { html: '<h1>Import</h1>', hash: 'h1' } } : undefined
+    await plan([one(), two({ sketch: { hash: 'h1', at: '', note: 'Where the file goes' } })], {}, drawing)
+    expect(step(12)).toHaveAttribute('data-open', 'false')
+    expect(within(await within(step(12)).findByTestId('spec-intent-sketch')).getByTitle('Where the file goes')).toBeInTheDocument()
+    expect(within(step(11)).queryByTestId('spec-intent-sketch')).not.toBeInTheDocument()
+    openStep(12)
+    expect(within(step(12)).getAllByTestId('spec-intent-sketch')).toHaveLength(1)
   })
 
   it('answers a question in the step it belongs to', async () => {
     const host = await plan([one(), two({ openQuestions: [archived()] })], { stage: 'asks' })
     fireEvent.click(screen.getAllByTestId('spec-intent-option')[1]!)
-    await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent/item', body: { question: 0, asked: 'Do the archived customers go in the file?', option: 1 } }]))
+    await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent/item', body: { question: 0, asked: 'Do the archived customers go in the file?', option: 1, chosen: 'All of them' } }]))
   })
 
   it('has its order changed, and a step taken out, before anything of it is built', async () => {
     const host = await plan([one(), two()])
-    fireEvent.click(screen.getByTestId('chain-member-more-12'))
-    fireEvent.click(await screen.findByTestId('chain-member-up-12'))
+    await moveUp(12)
     await waitFor(() => expect(host.calls.at(-1)).toEqual({ method: 'PUT', path: '/spec-chains/K1', body: { specs: [12, 11] } }))
     fireEvent.click(screen.getByTestId('chain-member-more-11'))
     fireEvent.click(await screen.findByTestId('chain-member-out-11'))
@@ -183,34 +192,30 @@ describe('the one gesture of a plan', () => {
     expect(within(step(12)).getByTestId('spec-intent-outcome')).toHaveFocus()
   })
 
-  it('waits while any step is being read, and goes on by itself', async () => {
+  it('waits in Specrails while any step is being read, and is done when all of them have been', async () => {
     const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, accepts)
     press('spec-intent-alone'); await settled()
-    expect(agreed(host)).toEqual([])
+    expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p1' }])
     expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read')
-    await becomes(host, [one(), two()], { stage: 'ready', version: 'p2' })
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p2' }]))
+    await goesOn(host)
+    await waitFor(() => expect(screen.queryByTestId('spec-plan-card')).not.toBeInTheDocument())
+    expect([agreed(host).length, agreementStore.read('p1', 'K1'), told]).toEqual([1, null, []])
   })
 
   it('is shown here too when they gave it on the phone or in words, and taken back with the same button', async () => {
-    const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, (call, host) => {
-      if (call.path !== '/spec-chains/K1/undo') return undefined
-      host.over = { kept: null }
-      return { body: { chain: host.chain() } }
-    }, { kept: { then: 'alone' } })
+    const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, accepts, { kept: { then: 'alone' } })
     expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read')
     press('spec-intent-alone')
-    await waitFor(() => expect(host.calls).toEqual([{ method: 'POST', path: '/spec-chains/K1/undo', body: {} }]))
-    await becomes(host, [one({ reading }), two({ reading })], {})
-    expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Build the plan')
+    await waitFor(() => expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Build the plan'))
+    expect([takenBack(host), agreed(host)]).toEqual([[{ waiting: true }], []])
   })
 
   it('is not done with a step that changed meanwhile: it says which, here or wherever they are', async () => {
     const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, accepts)
     press('spec-intent-alone'); await settled()
-    act(() => see(false))
+    person.see(false)
+    host.over = { kept: null }
     await becomes(host, [one(), two({ outcome: 'A file fills the list, and says how many.' })], { stage: 'ready', version: 'p2' })
-    expect(agreed(host)).toEqual([])
     expect(note()).toHaveTextContent('It has just changed. Read it again before you go on')
     expect(step(12)).toHaveTextContent('Changed')
     expect(step(11)).not.toHaveTextContent('Changed')
@@ -221,36 +226,53 @@ describe('the one gesture of a plan', () => {
     const waits = [one({ reading }), two({ reading })], three = intentRecord({ id: 13, title: 'Merge the repeated ones', careful: ['it cannot be undone.'] })
     const host = await plan(waits, { stage: 'checking' }, accepts)
     const fresh = (): string[] => screen.getAllByTestId('plan-step').map((item) => within(item).getByTestId('plan-step-toggle').dataset.fresh ?? '')
+    /** It has been read, and it is not what they agreed to: the host lets go of their yes. */
+    const isRead = (records: SpecRecord[], version: string): Promise<void> => { host.over = { kept: null }; return becomes(host, records, { stage: 'ready', version }) }
     press('spec-intent-alone'); await settled()
-    await becomes(host, [two(), one()], { stage: 'ready', version: 'p2' })
-    expect([agreed(host), fresh()]).toEqual([[], ['changed', 'changed']])
+    await isRead([two(), one()], 'p2')
+    expect(fresh()).toEqual(['changed', 'changed'])
     expect(note()).toHaveTextContent('It has just changed. Read it again before you go on')
     expect(within(step(12)).getByTestId('plan-step-toggle')).toHaveFocus()
     await becomes(host, [two({ reading }), one({ reading })], { stage: 'checking' })
     press('spec-intent-alone'); await settled()
     expect(fresh()).toEqual(['', ''])
-    await becomes(host, [two(), one(), three], { stage: 'ready', version: 'p3' })
-    expect([agreed(host), fresh()]).toEqual([[], ['', '', 'new']])
+    await isRead([two(), one(), three], 'p3')
+    expect(fresh()).toEqual(['', '', 'new'])
     await becomes(host, [two({ reading }), one({ reading }), three], { stage: 'checking' })
     press('spec-intent-alone'); await settled()
-    await becomes(host, [two(), three], { stage: 'ready', version: 'p4' })
-    expect([agreed(host), fresh()]).toEqual([[], ['', '']])
+    await isRead([two(), three], 'p4')
+    expect(fresh()).toEqual(['', ''])
     expect(note()).toHaveTextContent('Something was taken out of it. Read it again before you go on')
+    expect(agreed(host)).toHaveLength(3)
   })
 
   it('goes on when it was them who moved a step while it was being read', async () => {
     const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, (call, host) => {
       if (call.path !== '/spec-chains/K1' || call.method !== 'PUT') return accepts(call, host)
       host.specs = (call.body as { specs: number[] }).specs.map((id) => host.specs.find(({ record }) => record.id === id)!)
+      host.over = { kept: null }
       return undefined
     })
     press('spec-intent-alone'); await settled()
-    fireEvent.click(screen.getByTestId('chain-member-more-12'))
-    fireEvent.click(await screen.findByTestId('chain-member-up-12'))
+    await moveUp(12)
     await waitFor(() => expect(screen.getAllByTestId('plan-step').map((item) => item.dataset.specId)).toEqual(['12', '11']))
     expect(screen.getByTestId('spec-plan-card').querySelector('[data-fresh]')).toBeNull()
-    await becomes(host, [two(), one()], { stage: 'ready', version: 'p2' })
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p2' }]))
+    // It comes back before the change gets there, and goes again with it.
+    await waitFor(() => expect(host.calls.map((call) => call.path)).toEqual(['/spec-chains/K1/agree', '/spec-chains/K1/undo', '/spec-chains/K1', '/spec-chains/K1/agree']))
+    await goesOn(host)
+    await waitFor(() => expect(screen.queryByTestId('spec-plan-card')).not.toBeInTheDocument())
+  })
+
+  it('is not given with a step that could not be read again: it may say something else by now', async () => {
+    let isBusy = false
+    const host = await plan([one(), two()], {}, (call, host) => isBusy && call.method === 'GET' && call.path === '/tickets/12/build/state' ? { status: 503, body: { error: 'busy' } } : accepts(call, host))
+    isBusy = true
+    host.view = { ...host.view, version: 'p2' }
+    host.specs = [intentStanding(one()), intentStanding(two({ outcome: 'A file REPLACES the list.' }))]
+    fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: 12, summary: host.specs[1]!.summary })
+    await wait(60)
+    press('spec-intent-alone'); await wait(80)
+    expect(agreed(host)).toEqual([])
   })
 
   it('says at its foot a danger that a step has now', async () => {
@@ -260,15 +282,10 @@ describe('the one gesture of a plan', () => {
   })
 
   it('opens what the reading left, in each step that has something, and the same press goes on without it', async () => {
-    let refused = false
-    const host = await plan([one(), two()], { stage: 'unread' }, (call, host) => {
-      if (call.path !== '/spec-chains/K1/agree' || refused) return accepts(call, host)
-      refused = true
-      host.view = { ...host.view, stage: 'ready', version: 'p2' }
-      host.specs = [intentStanding(one()), intentStanding(two({ marks: [mark], readerSeen: {} }))]
-      return { status: 409, body: { error: 'not-sufficient', detail: '' } }
-    })
-    press('spec-intent-alone')
+    const host = await plan([one(), two()], { stage: 'unread' }, accepts)
+    press('spec-intent-alone'); await settled()
+    host.over = { kept: null }
+    await becomes(host, [one(), two({ marks: [mark], readerSeen: {} })], { stage: 'ready', version: 'p2' })
     await waitFor(() => expect(note()).toHaveTextContent('Auto Check would still change one thing. Press again to go on with it as it is'))
     expect(within(step(12)).getByTestId('spec-mark')).toHaveTextContent('Nothing says what a wrong file does.')
     expect(step(11)).toHaveAttribute('data-open', 'false')
@@ -313,7 +330,7 @@ describe('Auto Check of a plan', () => {
     await waitFor(() => expect(host.calls).toEqual([{ method: 'POST', path: '/spec-chains/K1/auto-check', body: {} }]))
     await becomes(host, [one(), two()], {})
     expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('Auto Check · Spec 1 of 2')
-    expect(note()).toHaveTextContent('Auto Check is on it: it saves it when it ends')
+    expect(note()).toHaveTextContent('Auto Check is on it, and saves it when it ends')
     press('spec-intent-alone'); await settled()
     press('chain-auto-check-stop')
     await waitFor(() => expect(host.calls.map((call) => call.path)).toEqual(['/spec-chains/K1/auto-check', '/spec-chains/K1/auto-check/stop']))
@@ -332,6 +349,35 @@ describe('Auto Check of a plan', () => {
     expect(screen.getByTestId('spec-intent-state')).toHaveTextContent('The model did not answer.')
     press('chain-check')
     await waitFor(() => expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/12/record/check', body: {} }]))
+  })
+})
+
+describe('what they do to a plan while something else happens to it', () => {
+  it('moves a step, or cannot be asked to, while a step is being read again', async () => {
+    let over: () => void = () => undefined
+    const isOver = new Promise<void>((resolve) => { over = resolve }), failed = { state: 'failed' as const, round: 1, startedAt: '', detail: '' }
+    const host = await plan([one(), two({ reading: failed })], { stage: 'failed' }, (call, host) => {
+      if (call.method === 'PUT' && call.path === '/spec-chains/K1') host.specs = (call.body as { specs: number[] }).specs.map((id) => host.specs.find(({ record }) => record.id === id)!)
+      return undefined
+    }), served = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => { if (String(input).endsWith('/record/check')) await isOver; return served(input, init) }))
+    press('chain-check'); await settled()
+    if (!screen.getByTestId<HTMLButtonElement>('chain-member-more-12').disabled) {
+      await moveUp(12)
+      await waitFor(() => expect(host.calls.filter((call) => call.path === '/spec-chains/K1').map((call) => call.body)).toEqual([{ specs: [12, 11] }]))
+    }
+    over(); await settled()
+  })
+
+  it('says that an answer was not taken when its question has gone', async () => {
+    await plan([one(), two({ openQuestions: [archived()] })], { stage: 'asks', asks: 1 }, (call, host) => {
+      if (!call.path.endsWith('/intent/item')) return undefined
+      host.specs = [host.specs[0]!, intentStanding(two())]
+      host.view = { ...host.view, stage: 'ready', asks: 0, version: 'p2' }
+      return { status: 409, body: { error: 'changed-since', detail: '' } }
+    })
+    press(screen.getAllByTestId('spec-intent-option')[0]!)
+    await waitFor(() => expect(note()).toHaveTextContent('It has just changed. Read it again before you go on'))
   })
 })
 
@@ -372,7 +418,7 @@ describe('the chain of a conversation, once it is launched', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open #13' }))
     await shown('13')
     host.over = running(13)
-    act(() => { for (const handler of [...socket.handlers.values()]) handler({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() }) })
+    fakeSocket.send({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
     fireEvent.click(screen.getByRole('button', { name: 'Open #11' }))
     await shown('11')
   })

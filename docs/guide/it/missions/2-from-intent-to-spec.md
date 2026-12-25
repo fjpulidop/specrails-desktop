@@ -1,14 +1,14 @@
 # Dall’Intent alla Spec
 
-Di’ cosa vuoi. L’agente guarda il tuo progetto e lo mette per iscritto come **Intent**: cosa potrai fare e come saprai che è finito. Leggi una scheda e premi un pulsante. Da quel momento è una **Spec**: ciò che l’agente costruisce e ciò con cui si verifica il suo lavoro.
+Di’ cosa vuoi. L’agente guarda il tuo progetto e mette per iscritto la tua richiesta come **Intent**: cosa potrai fare e come saprai che è finito. Leggi una scheda e premi un pulsante. Da quel momento è una **Spec**: ciò che l’agente costruisce e ciò con cui si verifica il suo lavoro.
 
 ## Cosa succede
 
 1. **Dici cosa vuoi**, con parole tue, in una missione.
-2. **L’agente guarda il tuo progetto.** Mentre definisce, si limita a leggere: non può modificare nulla.
+2. **L’agente guarda il tuo progetto.** Mentre definisce cosa costruire, si limita a leggere: non può modificare nulla.
 3. **Presenta l’Intent** su una scheda. Una riga sopra la casella del messaggio lo mostra, e il pannello si apre da solo la prima volta; **Esc** lo chiude.
 4. **Auto Check lo legge** con occhi nuovi, e l’agente risolve ciò che emerge.
-5. **Dici di sì.** Non serve aspettare la lettura: premi, e si va avanti appena è stato letto. Se emerge qualcosa a cui solo tu puoi rispondere, si ferma e te lo dice.
+5. **Dici di sì.** Non serve aspettare la lettura: premi, e si va avanti appena l’Intent è stato letto. Se emerge qualcosa a cui solo tu puoi rispondere, tutto si ferma e la scheda te lo dice.
 
 ## Cosa dice la scheda
 
@@ -28,11 +28,11 @@ Un Intent dice cosa e perché, mai come. Se una parte del come ti sta a cuore, d
 
 Ogni domanda arriva con le risposte adatte al tuo progetto, e con un esempio in cifre quando serve. Scegline una, scrivi la tua in **Qualcos’altro…** oppure scegli **Lascia decidere all’agente**. I criteri cambiano con la tua risposta, e la scheda segnala ciò che è nuovo.
 
-**Consigliata** è la risposta che sceglierebbe l’agente. Se non tocchi la domanda, il tuo sì prende quella, e la scheda lo dice accanto ai pulsanti. Una domanda senza risposta consigliata ti aspetta: finché non rispondi, non si salva né si costruisce nulla.
+**Consigliata** è la risposta che sceglierebbe l’agente. Se non tocchi la domanda, con il tuo sì accetti quella, e la scheda lo dice accanto ai pulsanti. Una domanda senza risposta consigliata ti aspetta: finché non rispondi, non si salva né si costruisce nulla.
 
 ## Cambia ciò che non ti piace
 
-- **Ciò che ha deciso l’agente**: scegli l’altro modo, o scrivi cosa vuoi al suo posto. **Lascialo com’era** torna indietro.
+- **Ciò che ha deciso l’agente**: scegli l’altro modo, o scrivi cosa vuoi al suo posto. **Lascialo com’era** torna a ciò che aveva deciso l’agente.
 - **Un criterio**: riscrivilo, toglilo, oppure usa **Aggiungi un criterio**.
 - **Tutto il resto**: riscrivilo sulla scheda, o dillo all’agente nella conversazione.
 
@@ -42,27 +42,27 @@ Alcuni criteri puoi giudicarli solo tu, per esempio “trasmette calma”. Ripor
 
 ## Di’ di sì
 
-Basta premere una volta per accettare l’intera scheda e salvarla come Spec. Non c’è nulla da accettare uno per uno.
+Basta premere una volta per accettare l’intera scheda e salvarla come Spec. Non devi accettare nulla punto per punto.
 
 - **Costruisci ora**: l’agente la costruisce in questa conversazione, con te.
 - **Lascia che si costruisca da solo**: va su un rail, in una missione tutta sua, e tu continui con altro. **Limiti…** stabilisce quanto tempo e quanto denaro può usare al massimo.
 - **Salva e basta**: per costruirla un altro giorno.
 
-Vale anche dirlo nella conversazione: “vai”, “lascialo costruire”. La Spec conserva le parole con cui hai detto di sì.
+Vale anche dirlo nella conversazione: “vai”, “lascia che si costruisca da solo”. La Spec conserva le parole con cui hai detto di sì.
 
 **Annulla** ritira il tuo sì finché non è stato costruito nulla. Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
 
 ## Cosa fa Auto Check
 
-Auto Check è un secondo lettore, che non ha visto la tua conversazione. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde a ciò che il progetto dice già e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggerlo, la scheda lo dice e offre **Riprova**.
+Auto Check è un secondo lettore, che non ha visto la tua conversazione. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde alle domande la cui risposta è già nel progetto e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Auto Check legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggere l’Intent, la scheda lo dice e offre **Riprova**.
 
-Ciò che ha risolto si trova in fondo alla scheda, sotto **Auto Check**. Se cambierebbe ancora qualcosa, scegli **Usalo**, **Lascia che lo risolva l’agente** oppure **Va bene così**. Puoi anche dire di sì con questo in sospeso. Se emerge mentre il tuo sì aspetta la lettura, la scheda te lo mostra prima e chiede di premere una seconda volta.
+Ciò che ha risolto si trova in fondo alla scheda, sotto **Auto Check**. Se c’è ancora qualcosa che cambierebbe, scegli **Usalo**, **Lascia che lo risolva l’agente** oppure **Va bene così**. Puoi anche dire di sì con questo in sospeso. Se emerge mentre il tuo sì aspetta la lettura, la scheda te lo mostra prima e chiede di premere una seconda volta.
 
-**Avvia Auto Check**, in **Altre azioni** finché resta qualcosa, va avanti senza di te: prende le risposte consigliate, risolve ciò che è segnalato e salva la Spec. Non comincia a costruire, e si ferma se resta qualcosa a cui solo tu puoi rispondere.
+**Avvia Auto Check e salvalo**, in **Altre azioni** finché resta qualcosa da risolvere, va avanti senza di te: prende le risposte consigliate, risolve ciò che è segnalato e salva la Spec. Non comincia a costruire, e si ferma se resta qualcosa a cui solo tu puoi rispondere.
 
 ## Piccole modifiche
 
-Quando l’agente vede che c’è poco da fare, la scheda dice **Piccola modifica** ed è più corta, con il resto sotto **Dettagli**. Viene letta una volta e costruita con meno cerimonie, ma con le stesse garanzie: il proprio checkout, una prova di ogni criterio, una revisione indipendente e una pull request. **Guardalo più a fondo** la tratta come qualsiasi altra.
+Quando l’agente vede che il lavoro è poco, la scheda dice **Piccola modifica** ed è più corta, con il resto sotto **Dettagli**. Viene letta una volta e costruita con meno cerimonie, ma con le stesse garanzie: il proprio checkout, una prova di ogni criterio, una revisione indipendente e una pull request. **Guardalo più a fondo** la tratta come qualsiasi altra.
 
 ## Un piano di più Spec
 

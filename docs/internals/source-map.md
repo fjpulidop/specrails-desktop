@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1739 source/build files. Nearby tests are linked where names
+Includes 1743 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -943,9 +943,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [Unplaced.tsx](../../client/src/features/specs/components/intent-card/Unplaced.tsx)
 - [card-parts.tsx](../../client/src/features/specs/components/intent-card/card-parts.tsx)
 - [missing.ts](../../client/src/features/specs/components/intent-card/missing.ts)
+- [use-foot.ts](../../client/src/features/specs/components/intent-card/use-foot.ts)
 - [use-fresh-parts.ts](../../client/src/features/specs/components/intent-card/use-fresh-parts.ts)
 - [use-go-to.ts](../../client/src/features/specs/components/intent-card/use-go-to.ts)
 - [use-intent-acts.ts](../../client/src/features/specs/components/intent-card/use-intent-acts.ts)
+- [use-noticed.ts](../../client/src/features/specs/components/intent-card/use-noticed.ts)
+- [use-one-press.ts](../../client/src/features/specs/components/intent-card/use-one-press.ts)
 - [use-question-places.ts](../../client/src/features/specs/components/intent-card/use-question-places.ts)
 
 ## client/src/features/specs/components/spec-chain
@@ -1012,6 +1015,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [board-selection.ts](../../client/src/features/specs/lib/board-selection.ts) · [test](../../client/src/features/specs/lib/__tests__/board-selection.test.ts)
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
+- [card-drafts.ts](../../client/src/features/specs/lib/card-drafts.ts) · [test](../../client/src/features/specs/lib/__tests__/card-drafts.test.ts)
 - [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
 - [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)
 - [refusal-words.ts](../../client/src/features/specs/lib/refusal-words.ts)

@@ -14,7 +14,7 @@ import { buildWorld, DemoRefusal, takenReason } from './build-world'
 import { chainItem, computers, specItem } from './computers'
 import { broadcast } from './live'
 import { projectWorld } from './project-world'
-import { demoHash, specWorld, summarize } from './spec-world'
+import { demoHash, keptYes, specWorld, summarize } from './spec-world'
 
 const chains = new Map<string, SpecChain>()
 /** The number of the last chain: that of one that is gone is not used again. */
@@ -59,7 +59,7 @@ function view(chain: SpecChain) {
   const intents = chain.state === 'draft' ? records.filter(record => record.state === 'intent').map(record => intentView(record, demoHash)) : []
   return {
     ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' }, ...(walks.has(chain.id) ? { autoCheck: walks.get(chain.id)! } : {}),
-    ...(intents.length ? { intent: planView(intents, demoHash) } : {}),
+    ...(intents.length ? { intent: planView(intents, demoHash) } : {}), kept: keptYes.get(chain.id) ?? null,
     members: records.map((record, index) => {
       const { criteria } = summarize(record), standing = buildWorld.standing(record), waitsFor = chainPlace(chain, members, record.id)?.waitsFor
       return {
@@ -118,6 +118,8 @@ export const chainWorld = {
   intentsOf: (id: string): number[] => intentsOf(load(id)),
   views: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).map(view).sort(chainListOrder),
   view: (id: string) => view(load(id)),
+  /** Something around the chain moved: the screens read it again. */
+  touch: (id: string): void => { if (chains.has(id)) write(load(id)) },
   ofConversation(conversationId: string) {
     const chain = [...chains.values()].find(item => item.conversationId === conversationId)
     return chain ? view(chain) : null

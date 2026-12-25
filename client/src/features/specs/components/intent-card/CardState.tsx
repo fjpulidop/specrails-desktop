@@ -10,9 +10,10 @@ import type { ChangedMeanwhile } from '../../lib/agreement-store'
 import { isBlank, unanswered } from '../../lib/intent-card'
 import { specApi } from '../../lib/spec-record-api'
 import type { IntentStage, IntentView, SpecRecord } from '../../lib/spec-record'
+import { useSpecAction } from '../spec-panel/spec-actions'
 import type { SpecT } from '../spec-panel/spec-words'
 import { QUIET } from './card-parts'
-import type { IntentActs } from './use-intent-acts'
+import { useActs } from './use-intent-acts'
 
 /** Each stage in the app's status vocabulary. */
 export const STAGE_STATE: Record<IntentStage, RunState> = { incomplete: 'queued', checking: 'working', failed: 'blocked', asks: 'needs-input', unread: 'queued', ready: 'review' }
@@ -50,14 +51,18 @@ export function StateLine({ stage, state, words, reason, looked = true, children
     </div>
   )
 }
-const ACTION = cn(QUIET, '-mx-1.5')
+// It takes no more height than the words beside it: what comes under them stays where it is when it comes and goes.
+const ACTION = cn(QUIET, '-mx-1.5 -my-0.5')
 /** Something that can be done about how it stands. */
 export function StateAction({ busy, label, title, testId, onClick }: { busy: boolean; label: string; title?: string; testId: string; onClick: () => void }) {
   return <button type="button" disabled={busy} title={title} data-testid={testId} onClick={onClick} className={`${ACTION} text-foreground`}>{busy && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}{label}</button>
 }
 
-export function CardState({ projectId, record, view, acts, turnRunning, readOnly }: { projectId: string; record: SpecRecord; view: IntentView; acts: IntentActs; /** The agent of its conversation is at work. */ turnRunning: boolean; readOnly: boolean }) {
+export function CardState({ projectId, record, view, turnRunning, readOnly, onChanged }: { projectId: string; record: SpecRecord; view: IntentView; /** The agent of its conversation is at work. */ turnRunning: boolean; readOnly: boolean; onChanged: () => void }) {
   const { t } = useTranslation('specPanel')
+  const acts = useActs()
+  // It answers when the whole reading is over: what they do on the card meanwhile does not wait for it.
+  const again = useSpecAction(onChanged)
   const isLooking = turnRunning && isBlank(record)
   const isAuto = record.autoCheck?.state === 'running'
   const words = isLooking ? t('card.state.looking') : `${stageWords(t, view, record)}${view.small ? ` · ${t('card.small.name')}` : ''}`
@@ -67,7 +72,7 @@ export function CardState({ projectId, record, view, acts, turnRunning, readOnly
     <StateLine stage={isLooking ? 'looking' : view.stage} state={isLooking || isAuto ? 'working' : STAGE_STATE[view.stage]} words={words} looked={view.looked || view.stage === 'checking' || isLooking}
       reason={record.reading?.detail ?? record.autoCheck?.detail}>
       {isAuto && !readOnly && action('stop-auto-check', t('autoCheck.stop'), 'spec-auto-check-stop', () => specApi.stopAutoCheck(projectId, record.id))}
-      {canCheck && view.stage === 'failed' && action('check', t('card.retry'), 'spec-intent-check', () => specApi.check(projectId, record.id))}
+      {canCheck && view.stage === 'failed' && <StateAction busy={again.busy !== null} label={t('card.retry')} testId="spec-intent-check" onClick={() => void again.run('check', () => specApi.check(projectId, record.id))} />}
       {canCheck && view.stage === 'unread' && action('auto-check', t('card.check.run'), 'spec-auto-check', () => specApi.autoCheck(projectId, record.id), t('autoCheck.explain'))}
       {!readOnly && !isLooking && (view.small || (record.small?.by === 'person' && !record.small.on)) && (
         <button type="button" data-testid="spec-intent-small" onClick={() => acts.change({ small: !view.small })} className={ACTION}>{t(view.small ? 'card.small.full' : 'card.small.back')}</button>

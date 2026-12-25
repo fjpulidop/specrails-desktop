@@ -43,7 +43,7 @@
   "summary.webhooks_test": "Ping de test mis en file pour le webhook {{id}}.",
   "summary.mobile": "Passerelle mobile {{state}} ; {{devices}} appareils appairés.",
   "search.time": "elle durait trop longtemps",
-  "search.size": "il y a plus que ce qu’une recherche lit",
+  "search.size": "il y a plus à lire que ce que permet une recherche",
   "search.repository": "un dépôt n’a pas pu être lu",
   "search.files": "certains fichiers n’ont pas pu être lus",
   "word.ok": "ok",

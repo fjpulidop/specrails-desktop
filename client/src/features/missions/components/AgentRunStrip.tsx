@@ -246,26 +246,29 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
   const panelsRef = useRef<HTMLDivElement | null>(null)
   const stripRef = useRef<HTMLDivElement | null>(null)
   const panelOpen = open && !!selected?.panel
-  const [focusPanel, setFocusPanel] = useState(0)
+  /** The panel takes the focus as soon as it shows: once for each time that it is asked for. */
+  const [takesFocus, setTakesFocus] = useState(false)
   const [pendingOutward, setPendingOutward] = useState<string | null>(null)
 
   const openPanel = useCallback((key: string, focus = true) => {
     setOpenKey(key)
-    if (focus) setFocusPanel((n) => n + 1)
+    setTakesFocus(focus)
   }, [])
   const closePanel = useCallback((restoreFocus: boolean) => {
     setOpenKey(null)
+    setTakesFocus(false)
     if (restoreFocus) toggleRef.current?.focus()
   }, [])
 
   // Focus moves into the panel, unless it opened by itself while they were writing.
   useEffect(() => {
-    if (!focusPanel || !panelOpen) return
+    if (!takesFocus || !panelOpen) return
     const frame = requestAnimationFrame(() => {
+      setTakesFocus(false)
       try { panelRef.current?.focus({ preventScroll: true }) } catch { panelRef.current?.focus() }
     })
     return () => cancelAnimationFrame(frame)
-  }, [focusPanel, panelOpen])
+  }, [takesFocus, panelOpen])
 
   // Auto-open (a run whose panel asks to be seen): once per token.
   const seenTokens = useRef(new Set<string>())
@@ -330,7 +333,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
       setPendingOutward(null)
       const action = primaryOf(key)
       if (action) action.focus()
-      else setFocusPanel((n) => n + 1)
+      else setTakesFocus(true)
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- primaryOf reads the live registry
@@ -406,7 +409,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     togglePanel: () => {
       const key = live.current.selectedKey
       if (!key) return
-      if (live.current.panelOpen) { setOpenKey(null); toggleRef.current?.focus() } else { setOpenKey(key); setFocusPanel((n) => n + 1) }
+      if (live.current.panelOpen) { setOpenKey(null); toggleRef.current?.focus() } else { setOpenKey(key); setTakesFocus(true) }
     },
     closePanel: () => {
       if (!live.current.panelOpen) return false
@@ -556,7 +559,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           data-open={panelOpen ? 'true' : 'false'}
           style={{ maxHeight }}
           className={cn(
-            'absolute inset-x-0 bottom-full z-20 mb-2 scroll-pb-32 scroll-pt-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-[0_-12px_32px_-10px_rgb(0_0_0/0.55),0_14px_36px_-14px_rgb(0_0_0/0.5)] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'absolute inset-x-0 bottom-full z-20 mb-2 scroll-pb-[var(--foot,8rem)] scroll-pt-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-2 outline-none',
             'origin-bottom duration-200 ease-out motion-reduce:transition-none',
             // Visible from the first frame when it opens, or the focus could not go in; hidden only once it has faded.
             panelOpen ? 'visible translate-y-0 opacity-100 transition-[opacity,transform]' : 'pointer-events-none invisible translate-y-1 opacity-0 transition-[opacity,transform,visibility]',
@@ -578,7 +581,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           transition={{ duration: 0.18, ease: 'easeOut' }}
           data-testid="mission-run-strip-bar"
           className={cn(
-            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-[0_6px_18px_-12px_rgb(0_0_0/0.45)]',
+            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-1',
             // A run waiting for the person outlines the bar in its state's tone.
             selected.tone === 'decision' ? runStateLook(selected.state).border : 'border-border/60',
           )}

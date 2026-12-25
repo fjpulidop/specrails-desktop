@@ -41,7 +41,7 @@
   "hold.limit": "Das Ausgabenlimit ist erreicht ({{scope}}, {{period}}): {{spent}} von {{limit}} USD; es wird am {{resetsAt}} zurückgesetzt.",
   "hold.intent_ready": "Er ist bereit und wartet auf dein Ja.",
   "hold.plan_ready": "Der Plan ist bereit und wartet auf dein Ja.",
-  "hold.intent_failed": "Er konnte nicht gelesen werden: Stimme ihm so zu, wie er ist, oder lass ihn noch einmal lesen.",
+  "hold.intent_failed": "Er konnte nicht gelesen werden: Nimm ihn so an, wie er ist, oder lass ihn noch einmal lesen.",
   "hold.not_started": "Gespeichert, konnte aber nicht starten: {{reason}}",
   "hold.not_started_closed": "Gespeichert, aber Specrails wurde geschlossen, bevor der Bau starten konnte.",
   "hold.intent_question": "Es fehlt eine Antwort, die nur du geben kannst.",

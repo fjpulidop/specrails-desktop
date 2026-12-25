@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { useStandingsOf } from '../../hooks/useStandingsOf'
 import type { SpecChain } from '../../lib/spec-record'
 import { useBeginning } from '../intent-card/use-go-to'
+import { useOnePress } from '../intent-card/use-one-press'
 import { SpecPanel } from '../spec-panel/SpecPanel'
 import { ChainCard } from './ChainCard'
 import { PlanCard } from './PlanCard'
@@ -20,6 +21,7 @@ export function PlanPanel({ projectId, chain, conversationId, className }: { pro
   const shown = isPlan ? (picked && picked.state !== 'intent' ? picked.id : null) : picked?.id ?? chain.current ?? chain.members[0]?.id ?? null
   const panel = useRef<HTMLDivElement>(null)
   useBeginning(panel, isPlan ? 'plan' : 'chain')
+  useOnePress(panel)
   return (
     <div ref={panel} className={className} data-testid="spec-plan-panel" data-chain-id={chain.id}>
       {isPlan ? <PlanCard projectId={projectId} chain={chain} onOpenSpec={setChosen} /> : <ChainCard projectId={projectId} chain={chain} conversationId={conversationId} onOpenSpec={setChosen} selectedSpecId={shown} undoable={undoable} className="-mx-3" />}

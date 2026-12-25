@@ -92,6 +92,8 @@
       "notLooked": "Se ha escrito sin mirar el proyecto"
     },
     "retry": "Volver a intentarlo",
+    "notSaved": "Esto no está guardado",
+    "saysNow": "Ahora dice: {{text}}",
     "small": {
       "name": "Cambio pequeño",
       "full": "Mirarlo más a fondo",
@@ -108,33 +110,36 @@
     "shown": "Cómo se comprueba: {{how}}",
     "shownLabel": "Cómo se comprueba:",
     "shownOf": "Cómo se comprueba {{id}}",
-    "shownPlaceholder": "Qué harás, y qué verás",
+    "shownPlaceholder": "Qué harás y qué verás",
     "before": "Antes decía: {{text}}",
     "renamed": "Antes se llamaba: {{text}}",
     "fromRecommended": "Por la respuesta recomendada",
-    "decisions": "Esto haré si no dices nada",
+    "decisions": "Lo que haré si no dices nada",
     "why": "Por qué",
     "instead": "En vez de eso: {{text}}",
     "insteadOf": "Qué quieres en vez de: {{text}}",
     "whatInstead": "Qué quieres en su lugar",
     "asYouAsked": "Como has pedido",
-    "turned": "Era: {{text}}",
+    "turned": "Antes era: {{text}}",
     "back": "Dejarlo como estaba",
-    "decidedLater": "Lo decido al construir",
+    "decidedLater": "Lo decidiré al construir",
     "seeing": "Cómo lo verás: {{how}}",
     "sketch": "Un boceto",
     "sketchLarge": "Verlo en grande",
+    "sketchUnread": "Hay un boceto de cómo quedará, pero no se ha podido mostrar",
     "careful": "Ojo: {{text}}",
+    "carefulAbove_one": "Hay una cosa con la que tener cuidado, justo encima",
+    "carefulAbove_other": "Hay {{count}} cosas con las que tener cuidado, justo encima",
     "fresh": {
       "new": "Nuevo",
-      "changed": "Cambiado"
+      "changed": "Ha cambiado"
     },
     "details": "Detalles",
     "outOfScope": "Lo que dejo fuera",
     "constraints": "Lo que hay que respetar",
     "found": "Lo que he encontrado",
     "foundParts": {
-      "places": "Dónde está el trabajo",
+      "places": "Dónde hay que trabajar",
       "today": "Cómo funciona hoy",
       "reuse": "Lo que ya hay y sirve",
       "commands": "Cómo se comprueba",
@@ -147,8 +152,8 @@
       "nothingHint": "Lo ha leído entero y no cambiaría nada.",
       "open_one": "Auto Check: aún cambiaría una cosa",
       "open_other": "Auto Check: aún cambiaría {{count}} cosas",
-      "after": "Redactado después de la última lectura",
-      "run": "Pasar Auto Check",
+      "after": "Reescrito después de la última lectura",
+      "run": "Pasar Auto Check y guardarlo",
       "about": "Sobre: {{text}}",
       "suggests": "Propone: {{text}}",
       "with": "Resuelto con: {{text}}",
@@ -156,13 +161,15 @@
       "left": "Lo has dejado como está",
       "toBuilder": "El agente lo decide al construir, y dice por qué"
     },
-    "useIt": "Usarla",
+    "useIt": "Usar la sugerencia",
     "fine": "Así está bien",
     "sortItOut": "Que lo resuelva el agente",
     "sent": "Enviado al agente",
     "unplaced": {
-      "title": "Escribiste esto, y aquello de lo que hablaba ya no está",
+      "title": "Escribiste esto, pero aquello a lo que se refería ya no está",
+      "late": "Escribiste esto, y no forma parte de la Spec",
       "send": "Enviárselo al agente",
+      "message": "Ponerlo en tu mensaje",
       "drop": "Descartarlo"
     },
     "agree": {
@@ -171,21 +178,26 @@
       "save": "Solo guardar",
       "plan": "Construir el plan",
       "whenRead": "En cuanto esté leído",
+      "whileWriting": "Espera a que termines de escribir. Vuelve a pulsar si te lo piensas mejor",
       "kept": "Vuelve a pulsar si te lo piensas mejor",
       "recommended_one": "Con la respuesta recomendada en una pregunta",
       "recommended_other": "Con la respuesta recomendada en {{count}} preguntas"
     },
     "off": {
       "autoCheck": "Auto Check está con él: lo guarda al terminar",
+      "notSaved": "Hay algo tuyo sin guardar",
       "asks_one": "Espera tu respuesta a una pregunta",
       "asks_other": "Espera tu respuesta a {{count}} preguntas",
       "needsGit": "Para construirlo, este proyecto necesita un repositorio Git. Añádelo en los ajustes del proyecto",
-      "building": "Esta misión está construyendo la #{{id}}: entrégala antes, o que este se construya solo"
+      "building": "Esta misión está construyendo la #{{id}}: entrégala antes o deja que este se construya solo"
     },
     "limits": "Límites…",
     "marksLeft_one": "Auto Check aún cambiaría una cosa. Vuelve a pulsar para seguir tal como está",
     "marksLeft_other": "Auto Check aún cambiaría {{count}} cosas. Vuelve a pulsar para seguir tal como está",
     "changedSince": "Acaba de cambiar. Vuelve a leerlo antes de seguir",
+    "news_one": "Hay una cosa nueva o cambiada que no tienes a la vista",
+    "news_other": "Hay {{count}} cosas nuevas o cambiadas que no tienes a la vista",
+    "notWritten": "Tu último cambio no se ha guardado. Míralo antes de seguir",
     "takenOut": "Se ha quitado algo. Vuelve a leerlo antes de seguir",
     "notice": {
       "changed": "Un Intent ha cambiado mientras se leía",
@@ -196,7 +208,7 @@
     "undoKept": "Mientras empezaba ya se había escrito algo",
     "undoKeptIn": "Está guardado en {{places}}.",
     "youSaid": "Dijiste: «{{words}}»",
-    "notStarted": "Está guardada, pero no ha podido empezar: {{reason}}",
+    "notStarted": "Se ha guardado, pero no ha podido empezar: {{reason}}",
     "noPlace": "Todos los rails están ocupados ({{running}} de {{most}}). Empezará cuando se libere uno",
     "step": {
       "name": "Paso {{step}}",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "Toma las respuestas recomendadas, resuelve lo que marca el lector y lo guarda. Si queda algo que solo tú puedes responder, se para y te pregunta.",
+    "explain": "Toma las respuestas recomendadas, resuelve lo que marca el lector y guarda la Spec. Si queda algo que solo tú puedes responder, se para y te pregunta.",
     "running": "Auto Check · pasada {{pass}} de {{max}}",
     "stop": "Parar",
     "before": "Antes",
@@ -246,7 +258,7 @@
       "retired": "Retirado por {{amendment}}"
     },
     "since": {
-      "added": "Lo añadió el agente después de que lo aceptaras",
+      "added": "Lo añadió el agente cuando ya habías aceptado el Intent",
       "changed": "Lo reescribió el agente después de que lo aceptaras"
     }
   },
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "No se ha podido hacer",
+    "tooLong": "Es demasiado largo: {{most}} caracteres como máximo",
     "limitSpent": "Se ha agotado un límite de gasto",
     "specrailsFailed": "Ha fallado el propio Specrails. No es por nada que hayas hecho.",
     "unreachable": "No se ha podido leer la Spec",
@@ -613,7 +626,7 @@
     "heading": "Cadenas",
     "standing": {
       "plan": "Plan",
-      "ready": "Lista para lanzar",
+      "ready": "Guardada",
       "working": "Trabajando",
       "checks": "Esperando sus comprobaciones",
       "stopped": "Una Spec se ha parado",
@@ -632,7 +645,7 @@
     "planHint_other": "{{count}} Intents sin guardar todavía.",
     "autoCheck": {
       "start": "Auto Check de los {{count}}",
-      "explain": "Recorre todos los Intents del plan, uno tras otro: toma las respuestas recomendadas, resuelve lo que marca el lector y guarda cada uno. Se para donde solo tú puedes responder, y no lanza el plan.",
+      "explain": "Recorre todos los Intents del plan, uno tras otro: toma las respuestas recomendadas, resuelve lo que marca el lector y guarda cada uno. Te deja los que tengan algo que solo tú puedes responder, y no lanza el plan.",
       "running": "Auto Check · Spec {{position}} de {{total}}",
       "pass": "pasada {{pass}} de {{max}}",
       "needsYou": "Te necesita",
@@ -645,7 +658,7 @@
       "left_other": "Quedan {{count}} Intents para ti: {{specs}}."
     },
     "empty": "Esta cadena no tiene ninguna Spec todavía.",
-    "launch": "Lanzar…",
+    "launch": "Construir el plan…",
     "launchAgain": "Lanzar de nuevo",
     "hold": "Pausar",
     "more": "Más acciones de esta cadena",
@@ -660,9 +673,9 @@
     "open": "Abrir #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Lanzar la cadena",
+      "title": "Construir el plan",
       "description": "El agente construye cada Spec solo, una tras otra: la siguiente arranca cuando la anterior está entregada y sus comprobaciones pasan. Comparten una rama y acaban en una sola pull request. Estas reglas valen para todas las Specs.",
-      "confirm": "Lanzar",
+      "confirm": "Construir el plan",
       "engine": "Quién construye sus Specs",
       "engineHint": "Para empezar, el agente de la misión que la planeó. Vale para cada Spec que no ha empezado."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Lista para lanzar"
+      "ready": "Guardado"
     },
     "startsItself": "La cadena «{{name}}» la arranca cuando le toque.",
-    "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: lanza la cadena y sus Specs se construyen en orden.",
+    "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: sus Specs se construyen en orden.",
     "startsChain": "Es la primera de su cadena «{{name}}»: al construirla, la cadena se pone en marcha y las siguientes van en la misma rama.",
     "prClosed": {
       "standing": "Parada · Pull request cerrada",

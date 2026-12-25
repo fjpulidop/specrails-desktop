@@ -644,9 +644,9 @@
     "heldReason": "待っている理由",
     "retiredBy": "有効か取り下げ済みか",
     "shown": "確かめ方",
-    "seeing": "どう見えるか",
+    "seeing": "実際に見る方法",
     "completes": "あとで補う内容",
-    "careful": "気をつけること"
+    "careful": "注意すること"
   },
   "errors": {
     "unreachable": "Specrails が応答しません。もう一度お試しください。",

@@ -10,7 +10,7 @@
 import { changeIntentPart, defineIntent, intentView } from '../../../../server/modules/specs/domain/intent-card'
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, deliveryGaps, dismissMark, effectiveRules, mechanicalProblems, openFindings, openMarks, pendingAmendments, readerScope, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
-  type ReaderFinding, type SpecRecord, type SpecRules,
+  type AgreedNext, type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
 import type { SpecProgress, TotalProgress } from '../../../../server/modules/specs/domain/spec-progress'
@@ -31,6 +31,8 @@ const deleted = new Set<number>()
 let projectRules: SpecRules | undefined
 /** What the person changed of them. */
 let changedRules: Partial<SpecRules> = {}
+/** The yes that waits until what it is about is read: to an Intent, by its number, or to a whole plan, by the name of its chain. */
+export const keptYes = new Map<number | string, { then: AgreedNext }>()
 const listeners = new Set<(record: SpecRecord) => void>()
 
 export const specWorld = {
@@ -38,6 +40,7 @@ export const specWorld = {
     records.clear()
     cards.clear()
     deleted.clear()
+    keptYes.clear()
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
     changedRules = {}
@@ -48,7 +51,7 @@ export const specWorld = {
   get: (id: number): SpecRecord | undefined => records.get(id) ?? cards.get(id),
   persisted: (id: number): boolean => records.has(id),
   all: (): SpecRecord[] => [...records.values()].filter(({ id }) => !deleted.has(id)),
-  delete(id: number): void { deleted.add(id) },
+  delete(id: number): void { deleted.add(id); keptYes.delete(id) },
   undelete(id: number): void { deleted.delete(id) },
   ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),
   onChange(listener: (record: SpecRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) },
@@ -78,7 +81,7 @@ export const specWorld = {
 
 /** What GET …/record and every change of a record answer. */
 export function recordView(record: SpecRecord) {
-  return { record, persisted: specWorld.persisted(record.id), summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules) }
+  return { record, persisted: specWorld.persisted(record.id), summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules), kept: keptYes.get(record.id) ?? null }
 }
 
 /** What is on disk and in the ledger around a Spec being built: the server reads it, the scene plays it. */
@@ -95,7 +98,7 @@ export interface BuildFacts {
   log?: RailLogLine[]
 }
 
-/** Something in the Intent has not been read by the fresh reader yet. */
+/** Something in the Intent has not been read by Auto Check yet. */
 export function unread(record: SpecRecord): boolean {
   if (record.state !== 'intent') return false
   const scope = readerScope(record, demoHash)
@@ -114,7 +117,7 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
     gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification, notAccepted),
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
-    ...(record.state === 'intent' ? { unread: unread(record) } : {}),
+    ...(record.state === 'intent' ? { unread: unread(record) } : {}), kept: keptYes.get(record.id) ?? null,
     ...(undeliveredChanges(record, candidateHash) ? { undelivered: true } : {}),
   }
 }

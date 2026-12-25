@@ -23,7 +23,7 @@ En el cuadro de mensaje:
 
 Mientras defines qué construir, el agente solo lee: puede mirar tu código pero no cambiarlo. Cuando sabe lo suficiente, te enseña un **Intent** en una tarjeta: qué será cierto cuando esté terminado, qué te toca decidir y qué hará si no dices nada. Cambias lo que quieras y dices que sí una sola vez. Consulta [del Intent a la Spec](2-from-intent-to-spec.md).
 
-Tu sí lo guarda como Spec y lo pone a construir. **Construir ahora** lo hace en esta misma conversación, contigo; **Que se construya solo** lo deja en un rail, y tú sigues aquí con otra cosa. Consulta [en vivo o solo](../building/1-live-or-alone.md).
+Tu sí lo guarda como Spec y hace que se construya. **Construir ahora** lo hace en esta misma conversación, contigo; **Que se construya solo** lo deja en un rail, y tú sigues aquí con otra cosa. Consulta [en vivo o solo](../building/1-live-or-alone.md).
 
 ## Mientras el agente trabaja
 

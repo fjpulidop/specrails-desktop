@@ -615,7 +615,7 @@ export const specsTool = defineTool({
     search: { tier: 'read', required: ['query'], handler: searchSpecs, doc: 'Ranked text search over title, summary, body, labels, comments (≤ 30). With filter it narrows list instead.' },
     create: {
       tier: 'write', oneOf: ['title', 'body'],
-      doc: 'A card from text (title, body; options.labels, priority, repositoryIds). It reads as an Intent until its fields are complete: shape it with record (op edit, item), let a fresh reader check it (op check), then save it (op save). An Intent is usually defined in a mission instead.',
+      doc: 'A card from text (title, body; options.labels, priority, repositoryIds). It reads as an Intent until its fields are complete: shape it with record (op edit, item), have Auto Check read it (op check), then save it (op save). An Intent is usually defined in a mission instead.',
       handler: createSpec,
     },
     update: {

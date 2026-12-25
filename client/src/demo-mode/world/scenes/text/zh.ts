@@ -150,7 +150,7 @@ export const zh: SceneTexts = {
       already: '这个 Intent 已经写好了，可以在看板上看到：“{spec}”。',
     },
     build: {
-      onRail: '它已经在 Rail 上了。代理会在项目的上限内独自构建，我等它完成。',
+      onRail: '这个 Spec 已经在 Rail 上了。代理会在项目的上限内独自构建，我等它完成。',
       done: '“{spec}”已就绪，在拉取请求 #{pull} 中：每条标准都有证明。要合并吗？',
       already: '这个 Spec 已经启动了。你可以在 Rail 中查看进展。',
       declined: '好的，先不构建。Intent 保持原样。',

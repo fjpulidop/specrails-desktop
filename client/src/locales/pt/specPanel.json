@@ -38,7 +38,7 @@
     "criteria": "Critérios",
     "constraints": "Restrições",
     "outOfScope": "Fora do âmbito",
-    "careful": "Atenção a",
+    "careful": "A ter em atenção",
     "found": "O que se encontrou no projeto"
   },
   "strip": {
@@ -92,6 +92,8 @@
       "notLooked": "Escrito sem ver o projeto"
     },
     "retry": "Tentar novamente",
+    "notSaved": "Isto não está guardado",
+    "saysNow": "Agora diz: {{text}}",
     "small": {
       "name": "Pequena alteração",
       "full": "Ver com mais atenção",
@@ -104,7 +106,7 @@
     "answerFirst": "Responda a isto primeiro",
     "answerTo": "A sua resposta a: {{question}}",
     "yourAnswer": "A sua resposta",
-    "criteria": "Quando estiver pronto",
+    "criteria": "Quando estiver feito",
     "shown": "Como se comprova: {{how}}",
     "shownLabel": "Como se comprova:",
     "shownOf": "Como se comprova {{id}}",
@@ -124,7 +126,10 @@
     "seeing": "Como o vai ver: {{how}}",
     "sketch": "Um esboço",
     "sketchLarge": "Ver em grande",
+    "sketchUnread": "Há um esboço de como vai ficar, mas não foi possível mostrá-lo",
     "careful": "Atenção: {{text}}",
+    "carefulAbove_one": "Há uma coisa a ter em atenção, logo acima",
+    "carefulAbove_other": "Há {{count}} coisas a ter em atenção, logo acima",
     "fresh": {
       "new": "Novo",
       "changed": "Alterado"
@@ -148,7 +153,7 @@
       "open_one": "Auto Check: ainda mudaria uma coisa",
       "open_other": "Auto Check: ainda mudaria {{count}} coisas",
       "after": "Reescrito depois da última leitura",
-      "run": "Lançar o Auto Check",
+      "run": "Lançar o Auto Check e guardá-lo",
       "about": "Sobre: {{text}}",
       "suggests": "Sugere: {{text}}",
       "with": "Resolvido com: {{text}}",
@@ -162,30 +167,37 @@
     "sent": "Enviado ao agente",
     "unplaced": {
       "title": "Escreveu isto, mas aquilo de que falava já não existe",
+      "late": "Escreveu isto, e não faz parte da Spec",
       "send": "Enviar ao agente",
+      "message": "Pôr na sua mensagem",
       "drop": "Descartar"
     },
     "agree": {
       "live": "Construir agora",
-      "alone": "Que se construa sozinho",
+      "alone": "Deixá-lo construir sozinho",
       "save": "Só guardar",
       "plan": "Construir o plano",
       "whenRead": "Assim que for lido",
-      "kept": "Carregue de novo se mudar de ideias",
+      "whileWriting": "Espera que acabe de escrever. Prima de novo se mudar de ideias",
+      "kept": "Prima de novo se mudar de ideias",
       "recommended_one": "Com a resposta recomendada a uma pergunta",
       "recommended_other": "Com a resposta recomendada a {{count}} perguntas"
     },
     "off": {
       "autoCheck": "O Auto Check está a tratar dele: guarda-o quando terminar",
+      "notSaved": "Há algo que escreveu e não está guardado",
       "asks_one": "Espera a sua resposta a uma pergunta",
       "asks_other": "Espera a sua resposta a {{count}} perguntas",
       "needsGit": "Para o construir, este projeto precisa de um repositório Git. Adicione um nas definições do projeto",
-      "building": "Esta missão está a construir a #{{id}}: entregue-a primeiro, ou deixe este construir-se sozinho"
+      "building": "Esta missão está a construir a #{{id}}: entregue-a primeiro, ou deixe o agente construir este sozinho"
     },
     "limits": "Limites…",
-    "marksLeft_one": "O Auto Check ainda mudaria uma coisa. Carregue de novo para continuar tal como está",
-    "marksLeft_other": "O Auto Check ainda mudaria {{count}} coisas. Carregue de novo para continuar tal como está",
+    "marksLeft_one": "O Auto Check ainda mudaria uma coisa. Prima de novo para continuar tal como está",
+    "marksLeft_other": "O Auto Check ainda mudaria {{count}} coisas. Prima de novo para continuar tal como está",
     "changedSince": "Acabou de mudar. Leia-o de novo antes de continuar",
+    "news_one": "Há uma coisa nova ou alterada que não está à vista",
+    "news_other": "Há {{count}} coisas novas ou alteradas que não estão à vista",
+    "notWritten": "A sua última alteração não foi guardada. Veja-a antes de continuar",
     "takenOut": "Alguma coisa foi retirada. Leia-o de novo antes de continuar",
     "notice": {
       "changed": "Um Intent mudou enquanto era lido",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "Usa as respostas recomendadas, resolve o que o leitor assinala e guarda-o. Se ficar algo que só a si cabe responder, para e pergunta-lhe.",
+    "explain": "Usa as respostas recomendadas, resolve o que o leitor assinala e guarda o Intent. Se ficar algo que só a si cabe decidir, detém-se e pergunta-lhe.",
     "running": "Auto Check · passagem {{pass}} de {{max}}",
     "stop": "Parar",
     "before": "Antes",
@@ -333,7 +345,7 @@
     "answer": {
       "person": "A sua resposta",
       "recommended": "A resposta recomendada",
-      "delegated": "Deixado ao agente"
+      "delegated": "Deixada ao agente"
     }
   },
   "rules": {
@@ -497,13 +509,13 @@
   "build": {
     "prompt": "Guardada. Construa-a com o agente, ou deixe o agente construí-la sozinho.",
     "live": "Construir agora",
-    "alone": "Que se construa sozinha…"
+    "alone": "Deixá-lo construir sozinho…"
   },
   "launch": {
     "moreRules": "Mais regras",
     "forProject": "Usar também estas regras nas próximas Specs deste projeto",
     "title": {
-      "launch": "Que se construa sozinha, num rail",
+      "launch": "Deixá-lo construir sozinho, num rail",
       "relaunch": "Relançar com mais margem",
       "rules": "As regras desta Spec"
     },
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "Não foi possível fazer isso",
+    "tooLong": "É demasiado longo: {{most}} caracteres no máximo",
     "limitSpent": "Um limite de gastos foi esgotado",
     "specrailsFailed": "Foi o próprio Specrails que falhou. Não foi por nada que tenha feito.",
     "unreachable": "Não foi possível ler a Spec",
@@ -613,7 +626,7 @@
     "heading": "Cadeias",
     "standing": {
       "plan": "Plano",
-      "ready": "Pronta a lançar",
+      "ready": "Guardada",
       "working": "A trabalhar",
       "checks": "À espera das suas verificações",
       "stopped": "Uma Spec parou",
@@ -632,7 +645,7 @@
     "planHint_other": "{{count}} Intents ainda por guardar.",
     "autoCheck": {
       "start": "Auto Check dos {{count}}",
-      "explain": "Percorre todos os Intents do plano, um após outro: usa as respostas recomendadas, resolve o que o leitor assinala e guarda cada um. Para onde só a si cabe responder, e não lança o plano.",
+      "explain": "Percorre todos os Intents do plano, um após outro: usa as respostas recomendadas, resolve o que o leitor assinala e guarda cada um. Detém-se onde só a si cabe responder, e não lança o plano.",
       "running": "Auto Check · Spec {{position}} de {{total}}",
       "pass": "passagem {{pass}} de {{max}}",
       "needsYou": "Precisa de si",
@@ -645,7 +658,7 @@
       "left_other": "Restam {{count}} Intents para si: {{specs}}."
     },
     "empty": "Esta cadeia ainda não tem nenhuma Spec.",
-    "launch": "Lançar…",
+    "launch": "Construir o plano…",
     "launchAgain": "Lançar de novo",
     "hold": "Pausar",
     "more": "Mais ações desta cadeia",
@@ -660,9 +673,9 @@
     "open": "Abrir #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Lançar a cadeia",
+      "title": "Construir o plano",
       "description": "O agente constrói cada Spec sozinho, uma após a outra: a seguinte arranca quando a anterior está entregue e as suas verificações passam. Partilham um ramo e acabam numa só pull request. Estas regras valem para todas as Specs.",
-      "confirm": "Lançar",
+      "confirm": "Construir o plano",
       "engine": "Quem constrói as suas Specs",
       "engineHint": "De início, o agente da missão que a planeou. Vale para cada Spec que ainda não começou."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Plano de {{count}} Spec",
       "headline_other": "Plano de {{count}} Specs",
-      "ready": "Pronta a lançar"
+      "ready": "Guardado"
     },
     "startsItself": "A cadeia «{{name}}» inicia-a quando chegar a sua vez.",
-    "waitsForFirst": "Vem depois de #{{id}} na sua cadeia «{{name}}»: lance a cadeia, e as suas Specs são construídas por ordem.",
+    "waitsForFirst": "Vem depois de #{{id}} na sua cadeia «{{name}}»: as suas Specs são construídas por ordem.",
     "startsChain": "É a primeira da sua cadeia «{{name}}»: construí-la põe a cadeia em marcha, e as Specs seguintes vão no mesmo branch.",
     "prClosed": {
       "standing": "Parada · Pull request fechada",

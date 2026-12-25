@@ -48,7 +48,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'the yes is theirs': ['Agreeing is theirs', '`specrails_mission(agree)` with those words', 'A yes to something else is not one', 'all they wrote, copied'],
     'what is not an Intent': ['diagnosis first, never a restart', 'they never become specs'],
     'reporting': ['Be concise', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the problem report'],
-    'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'never for the questions of an Intent'],
+    'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'never about an Intent: its questions go on its card'],
     'building': ['## Building', 'Until one starts you only read'],
   }
   for (const [rule, phrases] of Object.entries(rules)) {
@@ -157,7 +157,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt once the rail launch cards, runs, loops and PR cards left it.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('96b637c4ebfc5281bab843a662fea0d07c981cc0d47b1524ed88b2e9099624ec')
+      expect(digest).toBe('98fd991f9a88a7bb2d09ff40045611102532e1d7b68b3e2dea4037e182718321')
     }
   })
 

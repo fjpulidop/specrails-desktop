@@ -10,7 +10,7 @@ Scegli **Costruisci ora**, sull’Intent o su una Spec salvata. Resti nella conv
 - correggere qualcosa fuori dalla Spec,
 - aprire la pull request: quando tutto passa, **Tutto passa. La consegno?** aspetta il tuo **Consegna**.
 
-Ti chiede dei dubbi che cambierebbero il risultato. Ciò che chiedi strada facendo entra nella Spec con le tue parole, e si verifica come il resto. Per impostazione predefinita non c’è nessun limite di tempo né di spesa: stai guardando tu.
+Ti chiede chiarimenti sui dubbi che cambierebbero il risultato. Ciò che chiedi strada facendo entra nella Spec con le tue parole, e si verifica come il resto. Per impostazione predefinita non c’è nessun limite di tempo né di spesa: stai guardando tu.
 
 ## Da sola, su un rail
 

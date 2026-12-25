@@ -475,7 +475,7 @@ export function turnDecision(record: SpecRecord, id: string, given: DecisionTurn
 }
 
 const PART_FORM = 'One part of an Intent is sent as { question: <its position, from 0>, option: <position> | answer | delegated: true | open: true }, { decision: "D1", turn: true | instead | back: true }, { criterion: "C1", shown }, { criterion: "C1", text?, kind? }, { criterion: "C1", remove: true }, { text } to add a criterion or { small: true | false }.'
-/** The person changes one part of the Intent and leaves every other as it is written. `asked`: the question as they see it. */
+/** The person changes one part of the Intent and leaves every other as it is written. `asked`: the question as they see it; `chosen`: the words of the option they press. */
 export function changeIntentPart(record: SpecRecord, change: unknown, now: string, said?: Said): SpecRecord {
   requireIntent(record)
   const item = fields(change)
@@ -483,7 +483,8 @@ export function changeIntentPart(record: SpecRecord, change: unknown, now: strin
   if (item.question !== undefined) {
     const position = item.question
     if (typeof position !== 'number' || !Number.isInteger(position) || !record.openQuestions[position]) refuse('missing-field', `There is no open question at position ${String(position)}. ${PART_FORM}`)
-    if (item.asked !== undefined && item.asked !== record.openQuestions[position].question) refuse('changed-since', 'The questions changed since you saw them.')
+    const { question, options } = record.openQuestions[position]
+    if ((item.asked !== undefined && item.asked !== question) || (item.chosen !== undefined && item.chosen !== options?.[Number(item.option)]?.text)) refuse('changed-since', 'The questions changed since you saw them.')
     const given: QuestionAnswer = typeof item.option === 'number' ? { option: item.option } : typeof item.answer === 'string' && item.answer.trim() ? { answer: item.answer } : item.delegated === true ? { delegated: true } : { open: true }
     return answerQuestion(record, position, given, now, said)
   }

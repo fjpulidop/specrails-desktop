@@ -10,11 +10,11 @@ Escolha **Construir agora**, no Intent ou numa Spec guardada. Fica na conversa (
 - corrigir algo fora da Spec,
 - abrir o pull request: quando tudo passa, **Tudo passa. Entregar?** espera pelo seu **Entregar**.
 
-Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho entra na Spec com as suas palavras, e é comprovado como o resto. Por omissão não há limite de tempo nem de gastos: está a acompanhar.
+Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho entra na Spec com as suas palavras, e é comprovado como o resto. Por omissão não há limite de tempo nem de gastos: você está a acompanhar.
 
 ## Sozinha, num rail
 
-Escolha **Que se construa sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Que se construa sozinha…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
+Escolha **Deixá-lo construir sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Deixá-lo construir sozinho…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
 
 Se tiver mais de um computador e o projeto estiver num perfil na nuvem, a janela tem também **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#where).
 

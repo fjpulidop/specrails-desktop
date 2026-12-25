@@ -142,7 +142,7 @@
   "summary.sketch": "El boceto de {{ref}}.",
   "summary.asked_agent": "Enviado al agente de su misión. Lo que cambie se verá en {{ref}}.",
   "refused.agree.changed-since": "Acaba de cambiar. Míralo otra vez antes de aceptarlo.",
-  "refused.agree.not-sufficient": "Aún no se acepta. Esto va primero:",
+  "refused.agree.not-sufficient": "Aún no se puede aceptar. Esto va primero:",
   "refused.agree.auto-checking": "Auto Check está con él, y lo guarda al terminar. Espera a que acabe, o páralo antes.",
   "refused.agree.to-decide": "No se ha hecho nada: la persona tiene que decidir algo antes.",
   "refused.agree.no-repository": "Para construirlo, este proyecto necesita un repositorio Git. Guardarlo sí se puede.",

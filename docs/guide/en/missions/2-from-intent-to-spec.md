@@ -1,11 +1,11 @@
 # From Intent to Spec
 
-Say what you want. The agent looks at your project and writes it down as an **Intent**: what you will be able to do, and how you will know that it is done. You read one card and press one button. From then on it is a **Spec**: what the agent builds, and what its work is checked against.
+Say what you want. The agent looks at your project and writes your request down as an **Intent**: what you will be able to do, and how you will know that it is done. You read one card and press one button. From then on it is a **Spec**: what the agent builds, and what its work is checked against.
 
 ## What happens
 
 1. **You say what you want**, in your own words, in a mission.
-2. **The agent looks at your project.** While it defines, it only reads: it cannot change anything.
+2. **The agent looks at your project.** While it defines what to build, it only reads: it cannot change anything.
 3. **It presents the Intent** on one card. A row above the message box shows it, and the panel opens by itself the first time; **Esc** closes it.
 4. **Auto Check reads it** with fresh eyes, and the agent settles what comes up.
 5. **You say yes.** There is no need to wait for the reading: press, and it goes ahead as soon as it is read. If something comes up that only you can answer, it stops and tells you.
@@ -16,7 +16,7 @@ Say what you want. The agent looks at your project and writes it down as an **In
 | --- | --- |
 | The title and the first line | What you will be able to do when it is done |
 | **Yours to decide** | What only you can answer, three questions at most |
-| **When it is done** | The criteria: what has to be true, one line each, and how each one is shown |
+| **When it is done** | The criteria: what has to be true, one line each, and how each one is checked |
 | **What I will do if you say nothing** | What the agent decided for you, why, and the other way of doing it |
 | **How you will see it** | What to do first to see it working |
 | **Careful** | Above the buttons: what cannot be undone, or what other people will notice |
@@ -32,7 +32,7 @@ Each question comes with the answers that fit your project, and with an example 
 
 ## Change what you do not like
 
-- **What the agent decided**: choose the other way, or write what you want instead. **Leave it as it was** goes back.
+- **What the agent decided**: choose the other way, or write what you want instead. **Leave it as it was** goes back to what the agent decided.
 - **A criterion**: write over it, remove it, or **Add a criterion**.
 - **Everything else**: write over it on the card, or tell the agent in the conversation.
 
@@ -48,17 +48,17 @@ One press accepts the whole card and saves it as a Spec. There is nothing to acc
 - **Leave it to build alone**: it goes to a rail, in a mission of its own, and you go on with something else. **Limits…** sets the most time and money it may use.
 - **Just save it**: to build it another day.
 
-Saying it in the conversation counts too: “go ahead”, “leave it building”. The Spec keeps the words you said yes with.
+Saying it in the conversation counts too: “go ahead”, “leave it to build alone”. The Spec keeps the words you said yes with.
 
 **Undo** takes your yes back while nothing is built. See [live or alone](../building/1-live-or-alone.md).
 
 ## What Auto Check does
 
-Auto Check is a second reader, which has not seen your conversation. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If it cannot be read, the card says so and offers **Try again**.
+Auto Check is a second reader, which has not seen your conversation. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If the Intent cannot be read, the card says so and offers **Try again**.
 
-What it settled is at the end of the card, under **Auto Check**. If it would still change something, choose **Use it**, **Let the agent sort it out** or **It is fine as it is**. You can also say yes with that pending. If it comes up while your yes waits for the reading, the card shows it to you first and asks for a second press.
+What it settled is at the end of the card, under **Auto Check**. If it would still change something, choose **Use it**, **Let the agent sort it out** or **It is fine as it is**. You can also say yes with that pending. If something comes up while your yes waits for the reading, the card shows it to you first and asks for a second press.
 
-**Run Auto Check**, under **More actions** while something is left, goes on without you: it takes the recommended answers, settles what is marked and saves the Spec. It does not start building, and it stops if there is something only you can answer.
+**Run Auto Check and save it**, under **More actions** while there is something left to settle, goes on without you: it takes the recommended answers, settles what is marked and saves the Spec. It does not start building, and it stops if there is something only you can answer.
 
 ## Small changes
 

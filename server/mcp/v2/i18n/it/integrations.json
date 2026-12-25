@@ -43,7 +43,7 @@
   "summary.webhooks_test": "Ping di test messo in coda per il webhook {{id}}.",
   "summary.mobile": "Gateway mobile {{state}}; {{devices}} dispositivi associati.",
   "search.time": "durava troppo",
-  "search.size": "c’è più di quanto legge una ricerca",
+  "search.size": "c’è più da leggere di quanto permetta una ricerca",
   "search.repository": "non è stato possibile leggere un repository",
   "search.files": "non è stato possibile leggere alcuni file",
   "word.ok": "ok",

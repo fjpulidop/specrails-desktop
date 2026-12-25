@@ -11,7 +11,7 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 | **Pedida alteração de um critério** | O agente pede para acrescentar, alterar ou retirar um critério. Aceite ou rejeite |
 | **Pronta: aguarda a sua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
 | **Achados da revisão ainda o bloqueiam** | As revisões esgotaram-se com constatações que bloqueiam. Entregue com as constatações à vista, ou continue a trabalhar |
-| **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar até agir |
+| **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar sem que você intervenha |
 | **Já ninguém a constrói** | O computador que estava a construir uma Spec ou uma cadeia já não é um dos seus. Pode [continuá-la neste](../cloud/2-several-computers.md#continue-here) |
 | Um limite de gastos atingido | Os rails aguardam até o limite ser reposto ou o aumentar. Veja [os limites de gastos](../insights/1-spend-and-limits.md#daily-budget) |
 | **Falha na sincronização com o Jira** | A mudança de uma Spec não chegou ao respetivo ticket do Jira. Veja [Jira](../integrations/3-jira-integration.md) |

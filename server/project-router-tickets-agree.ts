@@ -10,7 +10,7 @@ import { chainOf, chainView, loadChain } from './modules/harness/runtime/chain-s
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { askAgent } from './modules/harness/runtime/intent-reading'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { dropKept, keptAgreement } from './modules/harness/runtime/kept-agreements'
+import { dropKept, keptAgreement, noteAgreement } from './modules/harness/runtime/kept-agreements'
 import { isUndoable, undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
 import { PERSON } from './modules/specs/domain/spec-history'
 import type { Buildable } from './modules/specs/domain/spec-ownership'
@@ -58,19 +58,20 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
         then: then as AgreedNext, via: VIA[kind] ?? 'app', later: kind === 'mcp' ? 'being-read' : 'always', ...(typeof seen === 'string' && seen ? { seen } : {}), ...(words ? { said: words.said } : {}),
         ...(typeof press === 'string' && press && press.length <= 100 ? { press } : {}), ...(decided === true ? { decided: true } : {}), ...(engine === undefined ? {} : { engine }),
       }
-    }, agreeHostOf(acting, registry, id => loadChain(acting.env, id)))
+    }, agreeHostOf(acting, registry))
     return { outcome, ...(words ? { words } : {}) }
   }
   /** What a yes would take with it, for whoever has to ask the person first. */
   const foreseen = (req: Request, item: Buildable): AgreeForeseen => {
     const { then, seen } = req.query, acting = actingFor(req)
     if (!NEXT.includes(then)) refuse('missing-field', 'then is live, alone or save.')
-    return foreseeAgreement(acting.env, item, { then: then as AgreedNext, ...(typeof seen === 'string' && seen ? { seen } : {}) }, agreeHostOf(acting, registry, id => loadChain(acting.env, id)))
+    return foreseeAgreement(acting.env, item, { then: then as AgreedNext, ...(typeof seen === 'string' && seen ? { seen } : {}) }, agreeHostOf(acting, registry))
   }
   /** They go on writing, or think better of it, before it is read. */
   const onlyWaiting = (req: Request, env: BuildEnv, item: Buildable): boolean => {
     if (callerOf(req).kind === 'agent' || bodyOf(req).waiting !== true) return false
-    dropKept(env, item)
+    // One that Specrails closed on and has not taken up yet waits too.
+    if (!dropKept(env, item)) noteAgreement(env.projectHome, item, null)
     return true
   }
   const told = ({ outcome: { started, queued, notStarted, kept, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
@@ -145,7 +146,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   router.get('/:projectId/spec-chains/:chainId/agree', (req: Request, res: Response) => {
     try { res.json(foreseen(req, { chain: String(req.params.chainId) })) } catch (error) { specFailure(res, error, 'look at agreeing to') }
   })
-  // POST /:projectId/spec-chains/:chainId/agree { then: alone | save, seen, decided?, engine? } | { then, words }: the same for
+  // POST /:projectId/spec-chains/:chainId/agree { then: alone | save, seen, press?, decided?, engine? } | { then, words }: the same for
   // all the Intents of a plan at once, which is then launched. All of them are saved, or none.
   router.post('/:projectId/spec-chains/:chainId/agree', onlyPersonOrTheirWords, async (req: Request, res: Response) => {
     try {

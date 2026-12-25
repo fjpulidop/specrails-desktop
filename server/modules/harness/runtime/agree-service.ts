@@ -4,21 +4,21 @@
  *
  * Everything is checked before anything is written, and what nobody has read is read first. A yes given while it is
  * being read is kept here and goes on by itself when the reading ends, unless it says something else by then than what
- * they had in front, or something of it is theirs to answer. What is kept is lost when Specrails closes.
+ * they had in front, or something of it is theirs to answer. If Specrails closes before that, it goes on on opening.
  */
 import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
-import { buildOfConversation, changeSpec, loadSpec, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import { buildOfConversation, changeSpec, loadSpec, onBoard, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { aboutToStart } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
 import { intentUnread } from './intent-service'
 import { shownIntent } from './intent-shown'
-import { agreementKey, dropKept, endKept, isKept, keepAgreement, keptAgreement, type KeptAgreement } from './kept-agreements'
+import { agreementKey, dropKept, endKept, isKept, keepAgreement, keptAgreement, noteAgreement, notedAgreements, type KeptAgreement } from './kept-agreements'
 import type { CommandToAccept } from './launch-commands'
 import { planAutoCheckOf } from './plan-auto-check-runs'
 import { notePress, wasPressed } from './presses'
@@ -330,17 +330,42 @@ interface Kept extends KeptAgreement { author: ChangeAuthor; ask: AgreeAsk; host
 const LOOK_AGAIN_MS = 5_000
 
 function keep(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, covered: Covered, front: Front): AgreeOutcome {
+  const at = env.now?.() ?? new Date().toISOString()
+  noteAgreement<KeptNote>(env.projectHome, item, { item, at, author, ask, front: { words: front.words, marks: [...front.marks], worded: [...front.worded] } })
+  notePress(env.projectHome, ask.press)
+  hold(env, item, { at, author, ask, host, front }, covered)
+  return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, ...goesWith(covered.intents), setAside: [] }
+}
+
+function hold(env: BuildEnv, item: Buildable, yes: Pick<Kept, 'at' | 'author' | 'ask' | 'host' | 'front'>, { intents }: Covered): void {
   const look = (): void => { void goOn(env, item, kept) }
-  const watched = covered.intents.map(({ id }) => watchSpec(env, id, look)), timer = setInterval(look, LOOK_AGAIN_MS)
+  const watched = intents.map(({ id }) => watchSpec(env, id, look)), timer = setInterval(look, LOOK_AGAIN_MS)
   timer.unref()
   // Its card can be deleted meanwhile, or its plan taken apart: then nobody shows it.
-  const moved = (): void => { try { host.moved(item) } catch (error) { console.warn('[harness] a yes that was waiting has nothing to be shown on:', error instanceof Error ? error.message : error) } }
-  const kept: Kept = { then: ask.then, at: env.now?.() ?? new Date().toISOString(), stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, author, ask, host, front, busy: false, asked: false }
+  const moved = (): void => { try { yes.host.moved(item) } catch (error) { console.warn('[harness] a yes that was waiting has nothing to be shown on:', error instanceof Error ? error.message : error) } }
+  const kept: Kept = { ...yes, then: yes.ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, busy: false, asked: false }
   keepAgreement(env, item, kept)
-  notePress(env.projectHome, ask.press)
   setImmediate(look)
   moved()
-  return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, ...goesWith(covered.intents), setAside: [] }
+}
+
+/** What is written of a yes that waits. */
+interface KeptNote extends Pick<Kept, 'at' | 'author' | 'ask'> { item: Buildable; front: { words: string; marks: string[]; worded: Array<[number, string | undefined | null]> } }
+/**
+ * Once a project is open, and it is known which computer has each of its Specs: the yeses that were waiting when
+ * Specrails closed go on from where they were. What was being read then is read again, and they hold as they would have.
+ */
+export function goOnWithKept(env: BuildEnv, hostFor: (author: ChangeAuthor) => AgreeHost): void {
+  for (const { item, at, author, ask, front } of notedAgreements<KeptNote>(env.projectHome)) {
+    // They have said it again since.
+    if (keptAgreement(env, item)) continue
+    try {
+      hold(env, item, { at, author, ask, host: hostFor(author), front: { words: front.words, marks: new Set(front.marks), worded: new Map(front.worded.map(([id, worded]) => [id, worded ?? undefined])) } }, coveredBy(env, item))
+    } catch (error) {
+      noteAgreement(env.projectHome, item, null)
+      console.warn('[harness] a yes that was waiting when Specrails closed is about something that is not there:', error instanceof Error ? error.message : error)
+    }
+  }
 }
 
 /** Looks whether what a yes waited for has ended: it goes on, waits some more, or no longer holds. */
@@ -352,7 +377,7 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
   try {
     for (;;) {
       const covered = coveredBy(env, item)
-      if (!covered.view) { dropKept(env, item); return }
+      if (!covered.view || !covered.intents.every(onBoard(env))) { dropKept(env, item); return }
       refuseUnready(covered, env.repositories?.(), !!kept.ask.said)
       const waits = covered.intents.map(record => ({ id: record.id, why: waitsFor(record, kept.ask) })), unread = waits.filter(({ why }) => why === 'unread')
       const isRead = waits.every(({ why }) => !why), stray = strayed(covered, kept.front, kept.ask, isRead)

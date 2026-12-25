@@ -1847,7 +1847,8 @@
       "runtime/kept-agreements.ts": [
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
-        "../../specs/runtime/spec-records"
+        "../../specs/runtime/spec-records",
+        "./spec-workspace"
       ],
       "runtime/launch-commands.ts": [
         "../../accepted-commands/domain/command-hash",

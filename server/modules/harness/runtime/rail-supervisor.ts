@@ -21,7 +21,7 @@ import { coreWorkspace, type BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
 /** `checks`: what those of its pull request said when it ended without them passing. Still running, how they end is written later (`noteLateChecks`). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string; checks?: CiState }
 export interface RailState {

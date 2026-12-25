@@ -10,7 +10,7 @@ Choose **Build it now**, on the Intent or on a saved Spec. You stay in the conve
 - fixes something outside the Spec,
 - opens the pull request: when everything passes, **Everything passes. Deliver it?** waits for your **Deliver**.
 
-It asks about doubts that would change the result. What you ask for on the way goes into the Spec in your own words, and is shown to be met like the rest. There is no limit on time or spend by default: you are watching.
+It asks about doubts that would change the result. What you ask for along the way goes into the Spec in your own words, and is shown to be met like the rest. There is no limit on time or spend by default: you are watching.
 
 ## Alone, on a rail
 

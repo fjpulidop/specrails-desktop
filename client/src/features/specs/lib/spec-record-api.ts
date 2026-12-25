@@ -65,21 +65,24 @@ export interface IntentPatch {
 }
 /**
  * One part of an Intent, and only that one. A question and its options are named by their position, from 0; `asked`: the
- * question as it is on the screen. `answers`: the reader's marks that writing it settles.
+ * question as it is on the screen, and `chosen` the words of the option. `answers`: the reader's marks that writing it settles.
  */
 export type IntentItem =
-  | ({ question: number; asked: string } & ({ option: number } | { answer: string } | { delegated: true } | { open: true }))
+  | ({ question: number; asked: string } & ({ option: number; chosen?: string } | { answer: string } | { delegated: true } | { open: true }))
   | ({ decision: string } & ({ turn: true } | { instead: string } | { back: true }))
   | { criterion: string; text?: string; kind?: CriterionKind; shown?: string; answers?: string[] }
   | { criterion: string; remove: true }
   | { text: string; answers?: string[] }
   | { small: boolean }
-/** `seen`: the version of the Intent the person had in front (`IntentView.version`). `decided`: they were shown what had to be decided before it starts. */
-export interface AgreeInput { then: AgreedNext; seen: string; decided?: true; engine?: { provider: string; model?: string; effort?: string } }
-/** `notStarted`: it is saved, and its building could not start. */
-export interface AgreeAnswer { record: SpecRecord; summary: SpecSummary; started?: { mode: SpecMode; conversationId: string }; queued?: true; notStarted?: { mode: SpecMode } & NotStartedWhy }
+/** `seen`: the version of the Intent the person had in front (`IntentView.version`). `press`: the name of their press, the same however many times it is sent. `decided`: they were shown what had to be decided before it starts. */
+export interface AgreeInput { then: AgreedNext; seen: string; press: string; decided?: true }
+/** What came of a yes. `kept`: it is read first, and Specrails goes on with it by itself. `notStarted`: it is saved, and its building could not start. */
+interface Agreed { kept?: { then: AgreedNext }; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
+export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecSummary; queued?: true }
 /** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
 export interface TakenBack { keptIn?: string[] }
+/** Only a yes that waits: one that has gone on already stays as it is. */
+export interface OnlyWaiting { waiting: true }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
@@ -108,8 +111,7 @@ export const specApi = {
   createChain: async (projectId: string, input: { name: string; specs: number[]; conversationId?: string }) => (await call<{ chain: SpecChain }>(projectId, '/spec-chains', 'POST', input)).chain,
   /** Only what is sent changes; `specs` is the whole order. */
   changeChain: async (projectId: string, chainId: string, input: { name?: string; specs?: number[] }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'PUT', input)).chain,
-  /** `rules`: set on every Spec of the chain that has not started. */
-  /** `engine`: who builds its Specs (provider, model, effort); absent leaves it as it is. */
+  /** `rules`: set on every Spec of the chain that has not started. `engine`: who builds them (provider, model, effort); absent leaves it as it is. */
   launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>, engine?: { provider: string; model?: string; effort?: string }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', { ...(rules ? { rules } : {}), ...(engine ? { engine } : {}) })).chain,
   /** Every Intent of the plan settled and saved, one after another. It answers at once and goes on in the server. */
   autoCheckChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/auto-check`, 'POST')).chain,
@@ -136,13 +138,13 @@ export const specApi = {
   /** The person's one gesture: accepts and saves the Intent, and starts building it when they ask for it. */
   agree: (projectId: string, id: number, input: AgreeInput) => call<AgreeAnswer>(projectId, `${ticket(id)}/record/agree`, 'POST', input),
   /** Takes back what agreeing did, while nothing is built: an Intent again. A yes that Specrails holds only stops waiting. */
-  undoAgree: (projectId: string, id: number) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST'),
+  undoAgree: (projectId: string, id: number, only?: OnlyWaiting) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST', only),
   /** The page the agent drew to agree on how it looks. */
   sketch: (projectId: string, id: number) => call<{ html: string; note?: string; hash: string }>(projectId, `${ticket(id)}/record/sketch`),
   /** The same gesture for a whole plan. */
-  agreeChain: (projectId: string, chainId: string, input: { then: 'alone' | 'save'; seen: string; decided?: true }) => call<{ chain: SpecChain; notStarted?: NotStartedWhy }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
+  agreeChain: (projectId: string, chainId: string, input: Omit<AgreeInput, 'then'> & { then: 'alone' | 'save' }) => call<{ chain: SpecChain } & Agreed>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
   /** Takes back what agreeing to the plan did, or only its launch when it was launched apart, while nothing of it is built. */
-  undoPlan: (projectId: string, chainId: string) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST'),
+  undoPlan: (projectId: string, chainId: string, only?: OnlyWaiting) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST', only),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
   repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),
 

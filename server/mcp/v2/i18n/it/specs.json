@@ -123,7 +123,7 @@
   "agree.took": "Ne fanno parte le risposte consigliate che hai lasciato com’erano: {{answers}}.",
   "agree.careful": "Attenzione: {{text}}",
   "agree.set_aside": "Si lascia da parte ciò che il lettore segnala ancora: {{marks}}.",
-  "agree.unread": "Non è ancora stato letto tutto. Questo viene prima, e poi prosegue da solo, a meno che resti qualcosa a cui devi rispondere.",
+  "agree.unread": "Non è ancora stato letto tutto. Prima si finisce la lettura, poi prosegue da solo, a meno che resti qualcosa a cui devi rispondere.",
   "agree.commands": "Parte senza questi comandi, scritti altrove e non accettati su questo computer: {{commands}}. Se vuoi che vengano eseguiti, accettali prima.",
   "agree.place": "Tutti i rail sono occupati ({{running}} di {{most}}). Partirà quando se ne libera uno.",
   "agree.limit": "Un limite di spesa è esaurito. Partirà quando il limite si azzera o viene alzato.",

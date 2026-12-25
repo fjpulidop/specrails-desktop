@@ -144,7 +144,7 @@ describe('from a phone, with the card in front', () => {
 describe('what comes after a yes, and beside it', () => {
   it('takes it back at once, and says what that leaves', async () => {
     desktop.on('POST', `${CARD}/record/undo`, spec('intent'))
-    expect(await record({ op: 'undo' })).toMatchObject({ ok: true, summary: 'spec:shop-api/7 is again as it was before it was agreed to.', data: { record: { state: 'intent' } }, state: { recommended: 'agree.live' } })
+    expect(await record({ op: 'undo' })).toMatchObject({ ok: true, summary: 'spec:shop-api/7 is back to how it was before it was agreed to.', data: { record: { state: 'intent' } }, state: { recommended: 'agree.live' } })
     desktop.on('POST', `${CARD}/record/undo`, spec('saved'))
     expect((await record({ op: 'undo' })).summary).toBe('spec:shop-api/7 is saved and has not started, as before.')
     // Something had been written while it was starting, and it was a step of a plan that was under way.
@@ -181,7 +181,7 @@ describe('a whole plan', () => {
     expect([preview.version, preview.effect]).toEqual(['p1', expect.stringMatching(/chain:shop-api\/K1[\s\S]*#7 “Export the customers”[\s\S]*#8 “Import”: They come in\.\n- A file is read\./)])
     expect(done).toMatchObject({ ok: true, summary: 'chain:shop-api/K1 is saved, and it is being built by itself.', data: { kept: null, chain: { members: [{ ref: 'spec:shop-api/7' }, {}] } } })
     desktop.on('POST', `${PLAN}/undo`, { chain: chain('intent') })
-    expect(await record({ op: 'undo_chain', chain: 'K1' })).toMatchObject({ ok: true, summary: 'chain:shop-api/K1 is again as it was before it was agreed to.' })
+    expect(await record({ op: 'undo_chain', chain: 'K1' })).toMatchObject({ ok: true, summary: 'chain:shop-api/K1 is back to how it was before it was agreed to.' })
     expect(writes()).toEqual([{ path: `${PLAN}/agree`, body: { then: 'alone', seen: 'p1' } }, { path: `${PLAN}/undo`, body: {} }])
     expect((await record({ op: 'agree_chain', chain: 'K1', then: 'live' })).error.code).toBe('invalid_input')
   })

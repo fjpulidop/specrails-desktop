@@ -7,13 +7,13 @@ A chain is several saved Specs, in order, launched at once. They are built one a
 - **From a plan.** In a mission, the agent can present several Intents in order. **Build the plan** accepts them all and launches the chain; **Just save it** leaves it ready to launch.
 - **By hand.** On a saved Spec, choose **Add to a chain…**, then pick a **Chain** or a **New chain** with its name.
 
-Chains show above the [rails](1-live-or-alone.md#rails-list), each as a card: its Specs in order, how many are finished and where it stands (**Ready to launch**, **Working**, **Waiting for its checks**, **A Spec stopped**, **Held** or **Done**). Each Spec shows its place, such as **2/3**, and the one waiting says **Waits for #12**. A Spec on a rail shows in its row what the rails list shows (how its rail stands, the supervisor's last line, time and spend), and is not listed again below.
+Chains show above the [rails](1-live-or-alone.md#rails-list), each as a card: its Specs in order, how many are finished and where it stands (**Saved**, **Working**, **Waiting for its checks**, **A Spec stopped**, **Held** or **Done**). Each Spec shows its place, such as **2/3**, and the one waiting says **Waits for #12**. A Spec on a rail shows in its row what the rails list shows (how its rail stands, the supervisor's last line, time and spend), and is not listed again below.
 
 On the card you can **Rename** it, **Move up** or **Move down** a Spec, **Take out of the chain** a Spec, or **Dissolve** the chain: its Specs stay as they are, each on its own.
 
 ## Launch it
 
-**Launch…** opens one sheet with who builds its Specs and the rules for every Spec that has not started yet. **Who builds its Specs** starts from the agent of the mission that planned the chain (its provider, model and effort), or the project's for a chain made by hand; change it as you would a mission's. There is no limit for the whole chain: each Spec has its own. Then:
+**Build the plan…** opens one sheet with who builds its Specs and the rules for every Spec that has not started yet. **Who builds its Specs** starts from the agent of the mission that planned the chain (its provider, model and effort), or the project's for a chain made by hand; change it as you would a mission's. There is no limit for the whole chain: each Spec has its own. Then:
 
 - Each Spec is built alone by a new agent that receives only that Spec, in its own conversation.
 - The next one starts when the one before it is delivered and its checks pass (or it has none). It does not wait for you to merge.

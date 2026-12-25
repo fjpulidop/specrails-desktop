@@ -35,7 +35,7 @@ export interface McpSceneText {
 
 const en: McpSceneText = {
   ask: {
-    launch: 'Launch the "Order notices" chain and tell me as each Spec is ready', idea: 'I want customers to be able to repeat an order with one click', build: 'Yes, have it built by itself',
+    launch: 'Launch the "Order notices" chain and tell me as each Spec is ready', idea: 'I want customers to be able to repeat an order with one click', build: 'Yes, leave it to build alone',
     waiting: 'What is waiting for me?', mergeChain: 'Merge the pull request of the chain', mergeAgain: 'Merge that pull request', mergeInvoice: 'Merge the invoice pull request',
   },
   no: 'No',
@@ -49,10 +49,10 @@ const en: McpSceneText = {
   },
   idea: {
     message: 'Customers should be able to repeat an earlier order with one click.',
-    looks: 'First I look at how orders and the cart work today.',
+    looks: 'First I will look at how orders and the cart work today.',
     found: 'The cart already knows how to add several products at once, and repeating an order can use that. The Intent is ready: there is nothing in it you have to decide.',
     relay: 'The mission looked at the code and wrote the Intent. This is how we will know it is done:',
-    question: 'Shall I have it built by itself?',
+    question: 'Shall I leave it to build alone?',
     already: 'That Intent is already written. You can see it on the board: "{spec}".',
   },
   build: {
@@ -77,7 +77,7 @@ const en: McpSceneText = {
 
 const es: McpSceneText = {
   ask: {
-    launch: 'Lanza la cadena «Avisos de pedidos» y avísame cuando cada Spec esté lista', idea: 'Quiero que los clientes puedan repetir un pedido con un clic', build: 'Sí, que se construya sola',
+    launch: 'Lanza la cadena «Avisos de pedidos» y avísame cuando cada Spec esté lista', idea: 'Quiero que los clientes puedan repetir un pedido con un clic', build: 'Sí, que se construya solo',
     waiting: '¿Qué me está esperando?', mergeChain: 'Fusiona la pull request de la cadena', mergeAgain: 'Fusiona esa pull request', mergeInvoice: 'Fusiona la pull request de la factura',
   },
   no: 'No',
@@ -94,7 +94,7 @@ const es: McpSceneText = {
     looks: 'Primero miro cómo funcionan hoy los pedidos y el carrito.',
     found: 'El carrito ya sabe añadir varios productos a la vez, y repetir un pedido puede aprovecharlo. El Intent está listo: no tienes que decidir nada.',
     relay: 'La misión ha mirado el código y ha escrito el Intent. Así sabremos que está hecho:',
-    question: '¿Hago que se construya sola?',
+    question: '¿Dejo que se construya solo?',
     already: 'Ese Intent ya está escrito. Lo tienes en el tablero: «{spec}».',
   },
   build: {

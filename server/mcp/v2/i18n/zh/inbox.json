@@ -41,7 +41,7 @@
   "hold.limit": "已达到支出上限（{{scope}}，{{period}}）：{{spent}} / {{limit}} USD；将于 {{resetsAt}} 重置。",
   "hold.intent_ready": "已就绪，等你同意。",
   "hold.plan_ready": "计划已就绪，等你同意。",
-  "hold.intent_failed": "没能读完它：可以就这样同意，也可以让它再读一遍。",
+  "hold.intent_failed": "没能读取：可以就这样同意，也可以让自动检查再读一遍。",
   "hold.not_started": "已保存，但未能启动：{{reason}}",
   "hold.not_started_closed": "已保存，但 Specrails 在它开始之前就关闭了。",
   "hold.intent_question": "还差一个只有你能给出的回答。",

@@ -38,7 +38,7 @@
     "criteria": "Criteria",
     "constraints": "Constraints",
     "outOfScope": "Out of scope",
-    "careful": "Careful with",
+    "careful": "What to be careful with",
     "found": "What was found in the project"
   },
   "strip": {
@@ -85,13 +85,15 @@
       "asks_one": "One question waits for you",
       "asks_other": "{{count}} questions wait for you",
       "unread": "Auto Check has not read it yet. That is done first",
-      "changed": "It changed since Auto Check read it. What changed is read first",
+      "changed": "It has changed since Auto Check read it. What changed is read first",
       "failed": "Auto Check could not read it",
       "failedWhy": "Nothing you did caused it. {{reason}}",
       "incomplete": "It is not complete yet",
       "notLooked": "Nobody looked at the project to write this"
     },
     "retry": "Try again",
+    "notSaved": "This is not saved",
+    "saysNow": "It says now: {{text}}",
     "small": {
       "name": "Small change",
       "full": "Take a closer look",
@@ -109,8 +111,8 @@
     "shownLabel": "How it is shown:",
     "shownOf": "How {{id}} is shown",
     "shownPlaceholder": "What you will do, and what you will see",
-    "before": "Before it said: {{text}}",
-    "renamed": "Before it was called: {{text}}",
+    "before": "It used to say: {{text}}",
+    "renamed": "It used to be called: {{text}}",
     "fromRecommended": "From the recommended answer",
     "decisions": "What I will do if you say nothing",
     "why": "Why",
@@ -120,11 +122,14 @@
     "asYouAsked": "As you asked",
     "turned": "It was: {{text}}",
     "back": "Leave it as it was",
-    "decidedLater": "I decide it as I build",
+    "decidedLater": "I will decide it as I build",
     "seeing": "How you will see it: {{how}}",
     "sketch": "A sketch",
-    "sketchLarge": "See it large",
+    "sketchLarge": "See it larger",
+    "sketchUnread": "There is a sketch of how it will look, and it could not be shown",
     "careful": "Careful: {{text}}",
+    "carefulAbove_one": "One thing to be careful with, right above",
+    "carefulAbove_other": "{{count}} things to be careful with, right above",
     "fresh": {
       "new": "New",
       "changed": "Changed"
@@ -144,11 +149,11 @@
       "settled_one": "Auto Check: one thing settled",
       "settled_other": "Auto Check: {{count}} things settled",
       "nothing": "Auto Check: nothing to change",
-      "nothingHint": "It read it whole and would change nothing.",
+      "nothingHint": "It read the whole Intent and would change nothing.",
       "open_one": "Auto Check: one thing it would still change",
       "open_other": "Auto Check: {{count}} things it would still change",
       "after": "Reworded after the last reading",
-      "run": "Run Auto Check",
+      "run": "Run Auto Check and save it",
       "about": "About: {{text}}",
       "suggests": "It suggests: {{text}}",
       "with": "Settled with: {{text}}",
@@ -162,7 +167,9 @@
     "sent": "Sent to the agent",
     "unplaced": {
       "title": "You wrote this, and what it was about has gone",
+      "late": "You wrote this, and it is not part of the Spec",
       "send": "Send it to the agent",
+      "message": "Put it in your message",
       "drop": "Throw it away"
     },
     "agree": {
@@ -171,12 +178,14 @@
       "save": "Just save it",
       "plan": "Build the plan",
       "whenRead": "As soon as it is read",
+      "whileWriting": "It waits for you to finish writing. Press again if you think better of it",
       "kept": "Press again if you think better of it",
       "recommended_one": "With the recommended answer to one question",
       "recommended_other": "With the recommended answer to {{count}} questions"
     },
     "off": {
-      "autoCheck": "Auto Check is on it: it saves it when it ends",
+      "autoCheck": "Auto Check is on it, and saves it when it ends",
+      "notSaved": "Something you wrote is not saved",
       "asks_one": "It waits for your answer to one question",
       "asks_other": "It waits for your answer to {{count}} questions",
       "needsGit": "To build it, this project needs a Git repository. Add one in the project’s settings",
@@ -186,6 +195,9 @@
     "marksLeft_one": "Auto Check would still change one thing. Press again to go on with it as it is",
     "marksLeft_other": "Auto Check would still change {{count}} things. Press again to go on with it as it is",
     "changedSince": "It has just changed. Read it again before you go on",
+    "news_one": "One thing is new or has changed where you cannot see it",
+    "news_other": "{{count}} things are new or have changed where you cannot see them",
+    "notWritten": "Your last change was not saved. Look at it before you go on",
     "takenOut": "Something was taken out of it. Read it again before you go on",
     "notice": {
       "changed": "An Intent changed while it was being read",
@@ -206,7 +218,7 @@
     }
   },
   "autoCheck": {
-    "explain": "It takes the recommended answers, settles what the reader marks and saves it. If something only you can answer is left, it stops and asks you.",
+    "explain": "It takes the recommended answers, settles what the reader marks and saves the Spec. If something only you can answer is left, it stops and asks you.",
     "running": "Auto Check · pass {{pass}} of {{max}}",
     "stop": "Stop",
     "before": "Before",
@@ -579,6 +591,7 @@
   },
   "errors": {
     "refused": "That could not be done",
+    "tooLong": "It is too long: {{most}} characters at most",
     "limitSpent": "A spending limit is used up",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
     "unreachable": "The Spec could not be read",
@@ -613,7 +626,7 @@
     "heading": "Chains",
     "standing": {
       "plan": "Plan",
-      "ready": "Ready to launch",
+      "ready": "Saved",
       "working": "Working",
       "checks": "Waiting for its checks",
       "stopped": "A Spec stopped",
@@ -632,7 +645,7 @@
     "planHint_other": "{{count}} Intents are not saved yet.",
     "autoCheck": {
       "start": "Auto Check all {{count}}",
-      "explain": "Goes through every Intent of the plan, one after another: it takes the recommended answers, settles what the reader marks and saves each one. It stops where only you can answer, and it does not launch the plan.",
+      "explain": "Goes through every Intent of the plan, one after another: it takes the recommended answers, settles what the reader marks and saves each one. It leaves you the ones with something only you can answer, and it does not launch the plan.",
       "running": "Auto Check · Spec {{position}} of {{total}}",
       "pass": "pass {{pass}} of {{max}}",
       "needsYou": "Needs you",
@@ -645,7 +658,7 @@
       "left_other": "{{count}} Intents are left for you: {{specs}}."
     },
     "empty": "No Spec in this chain yet.",
-    "launch": "Launch…",
+    "launch": "Build the plan…",
     "launchAgain": "Launch again",
     "hold": "Hold",
     "more": "More actions for this chain",
@@ -660,9 +673,9 @@
     "open": "Open #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Launch the chain",
+      "title": "Build the plan",
       "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and end in one pull request. These rules go for every Spec.",
-      "confirm": "Launch",
+      "confirm": "Build the plan",
       "engine": "Who builds its Specs",
       "engineHint": "To begin with, the agent of the mission that planned it. It goes for every Spec that has not started."
     },
@@ -691,10 +704,10 @@
     "strip": {
       "headline_one": "Plan of {{count}} Spec",
       "headline_other": "Plan of {{count}} Specs",
-      "ready": "Ready to launch"
+      "ready": "Saved"
     },
     "startsItself": "The chain «{{name}}» starts it when its turn comes.",
-    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: launch the chain, and its Specs are built in order.",
+    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: its Specs are built in order.",
     "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch.",
     "prClosed": {
       "standing": "Stopped · Pull request closed",

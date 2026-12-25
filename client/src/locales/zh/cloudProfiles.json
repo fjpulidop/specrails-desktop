@@ -643,10 +643,10 @@
     "autoCheck": "Auto Check",
     "heldReason": "等待原因",
     "retiredBy": "有效或已停用",
-    "shown": "如何验证",
-    "seeing": "将会看到什么样子",
+    "shown": "如何确认",
+    "seeing": "如何看到效果",
     "completes": "之后再补充的内容",
-    "careful": "需要留意的事"
+    "careful": "需要注意"
   },
   "errors": {
     "unreachable": "Specrails 没有响应。请再试一次。",

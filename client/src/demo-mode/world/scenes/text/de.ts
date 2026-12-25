@@ -24,14 +24,14 @@ export const de: SceneTexts = {
       },
       decisions: [
         { text: 'Die Werte sind durch Semikolons getrennt.', reason: 'Deutsche Tabellenprogramme öffnen die Datei so direkt in Spalten, ohne etwas zu fragen.', otherwise: { text: 'Sie sind durch Kommas getrennt.', criterion: 'Die Werte sind durch Kommas getrennt.', shown: 'Ein Test liest die erste Zeile der Datei.' } },
-        { text: 'Gibt es niemanden zu exportieren, ist der Button ausgeschaltet.', reason: 'Eine Datei ohne Kunden sähe nach einem Fehler aus.', otherwise: { text: 'Er lädt eine Datei herunter, in der nur die Kopfzeile steht.', criterion: 'Gibt es niemanden zu exportieren, steht in der Datei nur die Kopfzeile.', shown: 'Ein Test filtert, bis niemand übrig ist, und öffnet die Datei.' } },
+        { text: 'Gibt es niemanden zu exportieren, ist der Button deaktiviert.', reason: 'Eine Datei ohne Kunden sähe nach einem Fehler aus.', otherwise: { text: 'Er lädt eine Datei herunter, in der nur die Kopfzeile steht.', criterion: 'Gibt es niemanden zu exportieren, steht in der Datei nur die Kopfzeile.', shown: 'Ein Test filtert, bis niemand übrig ist, und öffnet die Datei.' } },
       ],
       found: { page: 'Die Seite mit ihren Filtern und ihrer Werkzeugleiste.', filters: 'Hier liegen die sichtbaren Zeilen.', today: 'Die Seite lädt alle Kunden und filtert sie im Browser.' },
     },
     settled: { asks: 'Gibt es eine Obergrenze für die Zahl der Kunden, die exportiert werden können?', answer: 'Nein: Die Seite lädt schon heute alle auf einmal.' },
     build: {
       look: 'Die Seite „Kunden“ und ihre Filter lesen', button: 'Den Button „CSV exportieren“ hinzufügen', file: 'Die Datei schreiben, eine Zeile pro Kunde', check: 'Tests ausführen und das Ergebnis ansehen',
-      lookSays: 'Ich fange mit der Seite und ihren Filtern an, um zu sehen, wo die Kunden liegen.',
+      lookSays: 'Ich fange mit der Seite und ihren Filtern an, um zu sehen, wo die Kundendaten liegen.',
       buttonSays: 'Sie liegen schon alle an einer Stelle. Von dort kann der Button sie lesen.',
       fileSays: 'Jetzt die Datei selbst: eine Zeile pro Kunde, mit Anführungszeichen, wo ein Wert sie braucht.',
       judgementNote: 'Öffne „Kunden“ und sieh dir die Werkzeugleiste an: Der Button hat dieselbe Größe und denselben Stil wie die Filter daneben.',
@@ -44,9 +44,9 @@ export const de: SceneTexts = {
       correctionSays: 'Ich habe es in die Spec aufgenommen. Der Export hat schon alles, was er braucht: Nur der Name der Datei ändert sich.',
       correctionReady: 'Erledigt, und die Tests laufen durch. Das ist neuer als das, was schon draußen ist: Liefere noch einmal, dann kommt es in denselben Pull Request.',
       conflictSays: 'Jemand anderes hat dieselbe Leiste in main geändert. Ich hole das in den Branch und behalte beide Änderungen.',
-      conflictReady: 'Der Konflikt ist gelöst: Beide Schaltflächen sind in der Leiste, und die Tests laufen durch. Es ist noch einmal geliefert, im selben Pull Request.',
+      conflictReady: 'Der Konflikt ist gelöst: Beide Buttons sind in der Leiste, und die Tests laufen durch. Es ist noch einmal geliefert, im selben Pull Request.',
     },
-    anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Alles andere ist echt: Öffne den Intent, wähle die andere Antwort, ändere eine Entscheidung und lass die Spec jetzt oder allein bauen.',
+    anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Alles andere ist echt: Öffne den Intent, wähle die andere Antwort, ändere eine Entscheidung und klick auf „Jetzt bauen“ oder „Allein bauen lassen“.',
     others: ['Schnellere Suche auf der Bestellseite', 'Dunkles Design für die öffentliche Website'],
   },
   rails: {
@@ -150,7 +150,7 @@ export const de: SceneTexts = {
       already: 'Diesen Intent gibt es schon. Du findest ihn auf dem Board: „{spec}“.',
     },
     build: {
-      onRail: 'Sie ist auf einem Rail. Der Agent baut sie allein, innerhalb der Limits des Projekts. Ich warte, bis er fertig ist.',
+      onRail: 'Die Spec ist auf einem Rail. Der Agent baut sie allein, innerhalb der Limits des Projekts. Ich warte, bis er fertig ist.',
       done: '„{spec}“ ist fertig, im Pull Request #{pull}: Jedes Kriterium hat seinen Nachweis. Soll ich ihn mergen?',
       already: 'Diese Spec wurde schon gestartet. Du kannst sie in den Rails verfolgen.',
       declined: 'In Ordnung, es wird nichts gebaut. Der Intent bleibt, wie er ist.',

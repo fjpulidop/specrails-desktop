@@ -46,7 +46,7 @@ export const pt: SceneTexts = {
       conflictSays: 'Alguém alterou a mesma barra em main. Trago isso para o ramo e mantenho as duas alterações.',
       conflictReady: 'O conflito está resolvido: os dois botões estão na barra e os testes passam. Está entregue de novo, no mesmo pull request.',
     },
-    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e mande construir a Spec agora ou sozinha.',
+    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e prima «Construir agora» ou «Deixá-lo construir sozinho».',
     others: ['Pesquisa mais rápida na página de encomendas', 'Tema escuro para o site público'],
   },
   rails: {
@@ -103,7 +103,7 @@ export const pt: SceneTexts = {
     project: 'Mapa de entregas',
     reason: 'Para acompanhar uma entrega são precisas a posição da encomenda, a página que o cliente abre e um mapa para a mostrar.',
     why: { orders: 'Sabe o estado e a posição de cada encomenda.', web: 'A página onde os clientes veem as suas encomendas.', map: 'O mapa: ainda não existe nada parecido.' },
-    ready: 'O projeto está pronto e esta missão já trabalha nele. O `orders-api` já guarda onde está cada encomenda, por isso quase todo o trabalho é mostrá-lo.\n\nO Intent também está pronto: não tem de decidir nada.',
+    ready: 'O projeto está pronto e esta missão já trabalha nele. O `orders-api` já guarda onde está cada encomenda, por isso quase todo o trabalho é mostrá-lo.\n\nO Intent também está pronto: não há nada que tenha de decidir.',
     intent: {
       title: 'Acompanhar uma entrega num mapa', problem: 'Os clientes ligam para o apoio ao cliente a perguntar onde está a encomenda.', outcome: 'A partir da encomenda, o cliente vê num mapa onde está a entrega e quando chega.',
       criteria: ['Uma encomenda a caminho tem uma ligação «Acompanhar entrega».', 'O mapa mostra a última posição conhecida e a hora prevista.', 'A posição no mapa nunca tem mais de um minuto.'], shown: ['Um teste abre uma encomenda a caminho e encontra a ligação.', 'Um teste dá uma posição ao mapa e vê o que ele desenha.', 'Um teste adianta o relógio um minuto e vê de quando é a posição.'], outOfScope: ['Mensagens para o estafeta.'],
@@ -129,7 +129,7 @@ export const pt: SceneTexts = {
   },
   mcp: {
     ask: {
-      launch: 'Lance a cadeia «Avisos de encomendas» e avise-me à medida que cada Spec ficar pronta', idea: 'Quero que os clientes possam repetir uma encomenda com um clique', build: 'Sim, deixe o agente construí-la sozinho',
+      launch: 'Lance a cadeia «Avisos de encomendas» e avise-me à medida que cada Spec ficar pronta', idea: 'Quero que os clientes possam repetir uma encomenda com um clique', build: 'Sim, deixe o agente construir sozinho',
       waiting: 'O que está à minha espera?', mergeChain: 'Integre o pull request da cadeia', mergeAgain: 'Integre esse pull request', mergeInvoice: 'Integre o pull request da fatura',
     },
     no: 'Não',
@@ -144,16 +144,16 @@ export const pt: SceneTexts = {
     idea: {
       message: 'Os clientes devem poder repetir uma encomenda anterior com um clique.',
       looks: 'Primeiro vejo como funcionam hoje as encomendas e o carrinho.',
-      found: 'O carrinho já sabe adicionar vários produtos de uma vez, e repetir uma encomenda pode aproveitar isso. O Intent está pronto: não tem de decidir nada.',
+      found: 'O carrinho já sabe adicionar vários produtos de uma vez, e isso serve para repetir uma encomenda. O Intent está pronto: não há nada que tenha de decidir.',
       relay: 'A missão analisou o código e escreveu o Intent. É assim que saberemos que está feito:',
-      question: 'Quer que deixe o agente construí-la sozinho?',
+      question: 'Quer que deixe o agente construir sozinho?',
       already: 'Esse Intent já está escrito. Pode vê-lo no Quadro: «{spec}».',
     },
     build: {
-      onRail: 'Já está num rail. O agente constrói-a sozinho, dentro dos limites do projeto. Fico à espera que termine.',
+      onRail: 'A Spec já está num rail. O agente constrói-a sozinho, dentro dos limites do projeto. Fico à espera que termine.',
       done: '«{spec}» está pronta, no pull request #{pull}: cada critério tem a sua prova. Quer que o integre?',
       already: 'Essa Spec já foi lançada. Pode acompanhá-la nos rails.',
-      declined: 'Muito bem, nada é construído. O Intent fica como está.',
+      declined: 'Muito bem, não se constrói nada. O Intent fica como está.',
     },
     waiting: {
       stopped: '«{spec}» parou e precisa de si: {reason}', ready: 'Além disso, «{spec}» está entregue e as verificações passam: o pull request #{pull} pode ser integrado.', nothing: 'Neste momento, não há nada à sua espera.',
@@ -171,8 +171,8 @@ export const pt: SceneTexts = {
   companion: {
     asked: 'Os clientes devem poder repetir uma encomenda anterior com um clique.',
     question: 'Estive a ver a página de encomendas e o carrinho. Há uma coisa que só pode ser decidida por si: se um produto custar agora mais do que quando foi encomendado, usamos o preço de hoje ou o antigo?',
-    price: 'Se um produto custar agora mais, que preço usamos?',
-    understood: 'Entendido. O Intent está pronto, já com essa decisão. Se disser o que pretende, deixe-o comigo: construo-o sozinho enquanto está fora.',
+    price: 'Se um produto custar mais agora, que preço usamos?',
+    understood: 'Entendido. O Intent está pronto, já com essa decisão. Se corresponder ao que pretende, deixe-o comigo: construo-o sozinho enquanto está fora.',
     anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: lance a cadeia, veja a Spec que parou ou integre o pull request, aqui ou no computador.',
     talks: ['Porque é que o carrinho se esvazia sozinho', 'Ideias para a página de encomendas', 'O que mudou na última versão'],
   },

@@ -188,7 +188,7 @@ async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, 
   const launchedApart = chain.state !== 'draft' && agreed.every(record => record.agreed?.then !== 'alone')
   const worked: string[] = []
   for (const record of agreed) if (!await isUndoable(env, record, ports)) worked.push(`#${record.id}`)
-  if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done is taken back by itself.`, worked)
+  if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done can be taken back on its own.`, worked)
   // Held first, so that it starts nothing while its steps are taken back.
   if (chain.state === 'running') saveChain(env, holdChain(chain, now(env)))
   try {

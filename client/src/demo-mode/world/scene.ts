@@ -1,6 +1,6 @@
 /**
  * A scene: a real screen of the app with the project, missions and Specs it needs, and what the
- * agent, the fresh reader and the repository do in it. The app itself is never staged: the scene
+ * agent, Auto Check and the repository do in it. The app itself is never staged: the scene
  * only gives the answers the server would.
  */
 import type { LocalTicket } from '../../types'
@@ -82,7 +82,7 @@ export interface Scene {
   missions: Array<{ conversation: AgentConversation; messages: AgentMessage[] }>
   records: SpecRecord[]
   tickets: LocalTicket[]
-  /** What the fresh reader finds in this content, and how the agent settles it before the person has to look. */
+  /** What Auto Check finds in this content, and how the agent settles it before the person has to look. */
   reader: (record: SpecRecord) => ReaderFinding[]
   settles?: (record: SpecRecord, now: string) => SpecRecord
   builds: Record<number, BuildScript>
