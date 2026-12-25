@@ -63,9 +63,9 @@
     }
   },
   "repositories": {
-    "title": "Workspaces y carpetas de contexto del proyecto",
+    "title": "Repositorios y carpetas",
     "additional": "Carpetas adicionales",
-    "sharedBacklog": "Un proyecto tiene un backlog compartido y uno o varios workspaces de código. Un workspace puede ser la carpeta del proyecto o una carpeta dentro de un repositorio.",
+    "sharedBacklog": "Todas las Specs del proyecto comparten un Tablero, y cada una puede cambiar uno o varios de sus repositorios.",
     "folderNumber": "Carpeta {{number}}",
     "removeFolder": "Quitar carpeta",
     "addFolder": "Añadir carpeta",
@@ -73,7 +73,7 @@
     "contextOnly": "Solo contexto",
     "unavailable": "No disponible",
     "detach": "Desvincular",
-    "detachHint": "Desvincular elimina la asociación; los archivos permanecen en disco. Primero deben liberarse las referencias de Specs y entregas pendientes.",
+    "detachHint": "Desvincular saca la carpeta del proyecto; sus archivos siguen en el disco. No se puede mientras la use alguna Spec.",
     "name": "Nombre",
     "path": "Ruta de la carpeta",
     "browse": "Seleccionar carpeta",
@@ -81,8 +81,8 @@
     "branchDefault": "Usar la predeterminada del repositorio",
     "invalidSelection": "Un repositorio seleccionado ya no está registrado. Actualiza la selección antes de guardar.",
     "select": "Repositorio",
-    "workspacePath": "Ruta del workspace de código",
-    "workspaceHint": "Opcional. Un directorio por línea, absoluto o relativo a este repositorio. Vacío usa la carpeta del repositorio. Las Specs construidas aquí verifican cada espacio de código indicado.",
+    "workspacePath": "Carpetas con el código",
+    "workspaceHint": "Opcional. Una carpeta por línea, absoluta o relativa a este repositorio; vacío significa la carpeta del repositorio. Una Spec que se construya aquí se verifica en cada una.",
     "advanced": "Configuración multirrepositorio",
     "clone": {
       "title": "Clonar desde GitHub",

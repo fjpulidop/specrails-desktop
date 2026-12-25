@@ -17,7 +17,7 @@ No cartão pode **Renomear** a cadeia, **Subir** ou **Descer** uma Spec, **Tirar
 
 - Cada Spec é construída sozinha por um agente novo que recebe só essa Spec, na sua própria conversa.
 - A seguinte começa quando a anterior está entregue e as suas verificações passam (ou não tem nenhuma). Não espera que você a integre.
-- Todas partilham o mesmo checkout e o mesmo branch, por isso nada é reinstalado entre elas. Tudo o que uma Spec deixou sem commit é guardado à parte num branch próprio antes de a seguinte começar.
+- Todas partilham a mesma cópia e o mesmo branch, por isso nada é reinstalado entre elas. Tudo o que uma Spec deixou sem commit é guardado à parte num branch próprio antes de a seguinte começar.
 - Cada Spec passa pela sua própria porta: as suas provas, uma verificação de tudo e uma revisão do que alterou.
 - Um só computador constrói a cadeia inteira. Num projeto de um perfil na nuvem, [escolhe qual](../cloud/3-ask-another-computer.md#where).
 

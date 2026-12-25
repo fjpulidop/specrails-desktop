@@ -1,12 +1,12 @@
 # Dar aos agentes o ambiente de que precisam {#project-environment}
 
-Alguns projetos precisam de credenciais ou de ficheiros locais para compilar e testar, por exemplo um token para um registo de pacotes privado. Uma Spec é construída num checkout separado do seu código, por isso diga ao Specrails o que deve passar. Nunca faça commit de segredos para isto.
+Alguns projetos precisam de credenciais ou de ficheiros locais para compilar e testar, por exemplo um token para um registo de pacotes privado. Uma Spec é construída numa cópia separada do seu código, por isso diga ao Specrails o que deve passar. Nunca faça commit de segredos para isto.
 
 Tudo nesta página está em **Definições do projeto**.
 
 ## Indicar os nomes das variáveis
 
-Em **Ambiente ▸ Ambiente dos worktrees**, adicione os **nomes** das variáveis de que os agentes precisam e escolha **Guardar ambiente**. O Specrails guarda apenas os nomes. Quando um agente arranca, lê cada valor do seu computador. Uma app aberta a partir do Dock ou do Finder não vê as variáveis da sua shell, por isso o Specrails procura também na sua shell de login. Mantenha o valor real no perfil da sua shell.
+Em **Ambiente ▸ Variáveis de ambiente nas cópias das Specs**, adicione os **nomes** das variáveis de que os agentes precisam e escolha **Guardar ambiente**. O Specrails guarda apenas os nomes. Quando um agente arranca, lê cada valor do seu computador. Uma app aberta a partir do Dock ou do Finder não vê as variáveis da sua shell, por isso o Specrails procura também na sua shell de login. Mantenha o valor real no perfil da sua shell.
 
 | Estado | O que fazer |
 | --- | --- |
@@ -17,9 +17,9 @@ Em **Ambiente ▸ Ambiente dos worktrees**, adicione os **nomes** das variáveis
 
 Depois de corrigir o perfil, escolha **Verificar novamente**. Os valores nunca são mostrados. No Windows, o Specrails usa apenas o ambiente com que foi iniciado.
 
-## Copiar ficheiros .env para os checkouts
+## Ficheiros .env nas cópias das Specs
 
-Em **Ambiente ▸ Ficheiros de ambiente nas cópias das Specs**, **Copiar os ficheiros .env deste projeto para as cópias das Specs** copia os ficheiros `.env` ignorados de cada repositório para o checkout de cada Spec. Os agentes aí podem lê-los; nunca entram num commit nem aparecem numa revisão. Vem desativado por predefinição.
+Em **Ambiente ▸ Ficheiros de ambiente nas cópias das Specs**, **Copiar os ficheiros .env deste projeto para as cópias das Specs** copia os ficheiros `.env` ignorados de cada repositório para a cópia de cada Spec. Os agentes aí podem lê-los; nunca entram num commit nem aparecem numa revisão. Vem desativado por predefinição.
 
 ## Escolher o que os agentes podem ver
 

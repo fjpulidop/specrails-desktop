@@ -37,7 +37,7 @@ Nella conversazione che la costruisce, la riga sopra la casella del messaggio ap
 
 Una Spec consegnata offre **Unisci** quando GitHub accetta la sua pull request, e si chiude appena viene unita; quando qualcosa la trattiene, si può chiedere al suo agente di sistemarlo. Vedi [l’unione](../building/3-verification-review-and-delivery.md#merging).
 
-Un giorno dopo che una Spec è stata chiusa o scartata, il suo checkout viene tolto dal disco; tutto ciò che non è in un commit viene prima messo da parte su un branch. Ripristinare la Spec e costruirla di nuovo lo rimonta. Vedi [checkout e porte](../building/5-checkouts-and-ports.md).
+Un giorno dopo che una Spec è stata chiusa o scartata, la sua copia di lavoro viene tolta dal disco; tutto ciò che non è in un commit viene prima messo da parte su un branch. Ripristinare la Spec e costruirla di nuovo la rimonta. Vedi [copie di lavoro e porte](../building/5-checkouts-and-ports.md).
 
 ## La sua cronologia
 

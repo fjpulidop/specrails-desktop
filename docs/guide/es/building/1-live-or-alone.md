@@ -1,6 +1,6 @@
 # Construye una Spec en vivo o sola
 
-Un agente construye una Spec, desde el principio hasta la entrega, en la propia conversación de la Spec. Trabaja en un checkout propio, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
+Un agente construye una Spec, desde el principio hasta la entrega, en la propia conversación de la Spec. Trabaja en su propia copia del código, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
 
 ## En vivo
 
@@ -33,12 +33,12 @@ Solo trabajan a la vez un número limitado de rails; el resto muestra **Esperand
 
 ## Cambia de uno a otro
 
-- **De en vivo a sola**: **Que siga solo…**. La misma conversación, el mismo checkout; el agente sigue sin preguntar.
+- **De en vivo a sola**: **Que siga solo…**. La misma conversación, la misma copia; el agente sigue sin preguntar.
 - **De sola a en vivo**: escribe en su conversación, o elige **Trabajar con él en vivo**. El supervisor deja de empujar y el agente te responde.
 
 ## Cuando un rail se para
 
-Una Spec construida sola solo se para cuando una regla la para, o cuando necesita algo que solo tiene una persona (una clave, una cuenta, un permiso). Se para limpiamente: el agente deja registrado dónde está, el trabajo se queda en su checkout y la Spec dice **Parada por** y la regla. Aparece en Pendientes, con tres opciones:
+Una Spec construida sola solo se para cuando una regla la para, o cuando necesita algo que solo tiene una persona (una clave, una cuenta, un permiso). Se para limpiamente: el agente deja registrado dónde está, el trabajo se queda en su copia y la Spec dice **Parada por** y la regla. Aparece en Pendientes, con tres opciones:
 
 - **Retomarla en vivo**: sigue con el agente en la conversación.
 - **Relanzar con más margen…**: dale lo que le faltaba, como un límite más alto, y lánzala de nuevo. Sigue donde se paró: el mismo trabajo, las mismas decisiones y los mismos hallazgos.

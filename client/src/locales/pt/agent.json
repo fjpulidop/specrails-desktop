@@ -617,7 +617,7 @@
     "processes": "Processos",
     "agentSession": "Sessão do agente",
     "notRunning": "parado",
-    "worktree": "Disco do worktree",
+    "worktree": "Disco ocupado pela cópia",
     "notScanned": "Não verificado",
     "scanning": "A verificar…",
     "scanFailed": "Falha na verificação",
@@ -1097,7 +1097,7 @@
     "compact": {
       "description": "Começar uma sessão nova a partir de um resumo desta",
       "running": "A escrever o resumo para uma sessão nova…",
-      "done": "Sessão nova pronta: a próxima mensagem a inicia.",
+      "done": "Sessão nova pronta: a próxima mensagem inicia-a.",
       "failed": "Não foi possível começar uma sessão nova"
     },
     "interrupt": {

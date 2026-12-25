@@ -83,12 +83,12 @@
       "deleted": "Eliminato"
     },
     "fallback": {
-      "created": "Questo file è stato creato durante l'implementazione di questa Spec.",
-      "modified": "Questo file è stato modificato durante l'implementazione di questa Spec.",
-      "deleted": "Questo file è stato eliminato durante l'implementazione di questa Spec.",
-      "createdNoSpec": "Questo file è stato creato da un job di IA precedente.",
-      "modifiedNoSpec": "Questo file è stato modificato da un job di IA precedente.",
-      "deletedNoSpec": "Questo file è stato eliminato da un job di IA precedente."
+      "created": "Questo file è stato creato costruendo questa Spec.",
+      "modified": "Questo file è stato modificato costruendo questa Spec.",
+      "deleted": "Questo file è stato eliminato costruendo questa Spec.",
+      "createdNoSpec": "Questo file è stato creato da un lavoro precedente dell’IA.",
+      "modifiedNoSpec": "Questo file è stato modificato da un lavoro precedente dell’IA.",
+      "deletedNoSpec": "Questo file è stato eliminato da un lavoro precedente dell’IA."
     },
     "explain": "Spiega questa modifica",
     "explaining": "Spiegazione in corso…",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} file toccato dall'AI in questa cartella",
     "folderTouched_other": "{{count}} file toccati dall'AI in questa cartella",
     "jobTitle": "Job precedente {{jobId}}",
-    "createdBySpec": "Creato durante l'implementazione della Spec #{{id}}",
-    "modifiedBySpec": "Modificato durante l'implementazione della Spec #{{id}}",
+    "createdBySpec": "Creato costruendo la Spec #{{id}}",
+    "modifiedBySpec": "Modificato costruendo la Spec #{{id}}",
     "latestTitleCreated": "L’ultima modifica IA registrata ha aggiunto questo file",
     "latestTitleModified": "L’ultima modifica IA registrata ha modificato questo file",
     "latestTitleDeleted": "L’ultima modifica IA registrata ha eliminato questo file",

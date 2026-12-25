@@ -63,9 +63,9 @@
     }
   },
   "repositories": {
-    "title": "Project workspaces and context folders",
+    "title": "Repositories and folders",
     "additional": "Additional folders",
-    "sharedBacklog": "A project has one shared backlog and one or more code workspaces. A workspace may be the project folder or a folder inside a repository.",
+    "sharedBacklog": "All the project's Specs share one Board, and each can change one or more of its repositories.",
     "folderNumber": "Folder {{number}}",
     "removeFolder": "Remove folder",
     "addFolder": "Add folder",
@@ -73,7 +73,7 @@
     "contextOnly": "Context only",
     "unavailable": "Unavailable",
     "detach": "Detach",
-    "detachHint": "Detaching removes the association only. Files stay on disk. Specs and unfinished deliveries must release their references first.",
+    "detachHint": "Detaching takes the folder out of the project; its files stay on disk. It can't be done while a Spec uses it.",
     "name": "Name",
     "path": "Folder path",
     "browse": "Choose folder",
@@ -81,8 +81,8 @@
     "branchDefault": "Use repository default",
     "invalidSelection": "A selected repository is no longer registered. Update the selection before saving.",
     "select": "Repository",
-    "workspacePath": "Code workspace path",
-    "workspaceHint": "Optional. One directory per line, absolute or relative to this repository. Empty uses the repository folder. Specs built here verify each listed code workspace.",
+    "workspacePath": "Folders with the code",
+    "workspaceHint": "Optional. One folder per line, absolute or relative to this repository; empty means the repository's own folder. A Spec built here is verified in each of them.",
     "advanced": "Multi-repository setup",
     "clone": {
       "title": "Clone from GitHub",

@@ -1,6 +1,6 @@
 # Construir uma Spec em direto ou sozinha
 
-Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio branch, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
+Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha na sua própria cópia do código, no seu próprio branch, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
 
 ## Em direto
 
@@ -33,12 +33,12 @@ Só um número limitado de rails trabalha ao mesmo tempo; os restantes mostram *
 
 ## Alternar entre os dois
 
-- **De em direto para sozinha**: **Deixá-lo continuar sozinho…**. A mesma conversa, o mesmo checkout; o agente continua sem perguntar.
+- **De em direto para sozinha**: **Deixá-lo continuar sozinho…**. A mesma conversa, a mesma cópia; o agente continua sem perguntar.
 - **De sozinha para em direto**: escreva na sua conversa, ou escolha **Trabalhar com ele em direto**. O supervisor deixa de o empurrar e o agente responde-lhe.
 
 ## Quando um rail para
 
-Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa de algo que só uma pessoa tem (uma chave, uma conta, uma permissão). Para de forma limpa: o agente regista onde está, o trabalho fica no seu checkout e a Spec diz **Parada por** e a regra. As Pendências mostram-na, com três opções:
+Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa de algo que só uma pessoa tem (uma chave, uma conta, uma permissão). Para de forma limpa: o agente regista onde está, o trabalho fica na sua cópia e a Spec diz **Parada por** e a regra. As Pendências mostram-na, com três opções:
 
 - **Retomá-la em direto**: continuar com o agente na conversa.
 - **Relançar com mais margem…**: dar-lhe o que lhe faltou, como um limite mais alto, e lançá-la de novo. Continua de onde parou: o mesmo trabalho, as mesmas decisões e constatações.

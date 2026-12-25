@@ -9,7 +9,7 @@
   "effect.change": "{{project}} の {{section}} を変更します：{{changes}}。",
   "effect.accept_checks": "{{from}}が書いたチェックをこのコンピューターで承認します：{{commands}}。今後はこれまでのもの（{{inUse}}）の代わりにここで実行されます。",
   "risk.subagents_on": "エージェントがサブエージェントを起動でき、サブエージェントは独自に支出します。",
-  "risk.env_files_on": "すべての作業コピーのエージェントがプロジェクトの .env ファイルを読めるようになります。",
+  "risk.env_files_on": "すべてのチェックアウトのエージェントがプロジェクトの .env ファイルを読めるようになります。",
   "risk.env_inherit": "エージェントはシークレットを含む Desktop の環境全体を受け取ります。",
   "risk.mcp_server": "ミッションのエージェントがこの MCP サーバーのプログラムを起動します。",
   "risk.threshold_change": "エージェントが支出前にあなたに確認すべきタイミングが変わります。",

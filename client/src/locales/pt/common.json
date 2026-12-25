@@ -65,7 +65,7 @@
   "repositories": {
     "title": "Repositórios e pastas",
     "additional": "Pastas adicionais",
-    "sharedBacklog": "Um projeto, um backlog partilhado. Cada Spec pode selecionar um ou vários repositórios.",
+    "sharedBacklog": "Todas as Specs do projeto partilham um Quadro, e cada uma pode alterar um ou vários dos seus repositórios.",
     "folderNumber": "Pasta {{number}}",
     "removeFolder": "Remover pasta",
     "addFolder": "Adicionar pasta",
@@ -73,7 +73,7 @@
     "contextOnly": "Apenas contexto",
     "unavailable": "Indisponível",
     "detach": "Desvincular",
-    "detachHint": "Desvincular remove apenas a associação. Os ficheiros permanecem no disco. As Specs e as entregas pendentes devem primeiro libertar as suas referências.",
+    "detachHint": "Desvincular retira a pasta do projeto; os ficheiros ficam no disco. Não é possível enquanto alguma Spec a usar.",
     "name": "Nome",
     "path": "Caminho da pasta",
     "browse": "Escolher pasta",
@@ -81,8 +81,8 @@
     "branchDefault": "Usar o branch predefinido do repositório",
     "invalidSelection": "Um repositório selecionado já não está registado. Atualize a seleção antes de guardar.",
     "select": "Repositório",
-    "workspacePath": "Pastas de código",
-    "workspaceHint": "Opcional. Uma pasta por linha, absoluta ou relativa a este repositório. Vazio usa a pasta do repositório. As Specs construídas aqui verificam cada espaço de código indicado.",
+    "workspacePath": "Pastas com o código",
+    "workspaceHint": "Opcional. Uma pasta por linha, absoluta ou relativa a este repositório; vazio significa a pasta do repositório. Uma Spec construída aqui é verificada em cada uma.",
     "advanced": "Configuração multirrepositório",
     "clone": {
       "title": "Clonar do GitHub",

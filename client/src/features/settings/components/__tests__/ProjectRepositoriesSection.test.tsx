@@ -56,7 +56,7 @@ describe('ProjectRepositoriesSection', () => {
     render(<ProjectRepositoriesSection />)
     expect(screen.getByText('Integration branch: develop')).toBeInTheDocument()
     await user.click(within(screen.getByText('API').parentElement!).getByRole('button', { name: 'Edit' }))
-    expect(screen.getAllByRole('textbox').map(field => field.closest('label')!.firstChild!.textContent)).toEqual(['Name', 'Folder path', 'Code workspace path', 'Integration branch'])
+    expect(screen.getAllByRole('textbox').map(field => field.closest('label')!.firstChild!.textContent)).toEqual(['Name', 'Folder path', 'Folders with the code', 'Integration branch'])
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 

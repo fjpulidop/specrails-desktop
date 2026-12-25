@@ -37,7 +37,7 @@ En la conversación que la construye, la fila de encima del cuadro de mensaje ab
 
 Una Spec entregada ofrece **Fusionar** cuando GitHub deja entrar su pull request, y se cierra en cuanto se fusiona; si algo la frena, puedes pedirle a su agente que lo arregle. Consulta [fusionar](../building/3-verification-review-and-delivery.md#merging).
 
-Un día después de cerrar o descartar una Spec, su checkout se quita del disco; antes, lo que no se haya confirmado se aparta en una rama. Restaurar la Spec y volver a construirla lo monta de nuevo. Consulta [checkouts y puertos](../building/5-checkouts-and-ports.md).
+Un día después de cerrar o descartar una Spec, su copia de trabajo se quita del disco; antes, lo que no se haya confirmado se aparta en una rama. Restaurar la Spec y volver a construirla la monta de nuevo. Consulta [copias de trabajo y puertos](../building/5-checkouts-and-ports.md).
 
 ## Su historial
 

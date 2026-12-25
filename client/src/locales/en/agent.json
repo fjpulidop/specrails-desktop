@@ -617,7 +617,7 @@
     "processes": "Processes",
     "agentSession": "Agent session",
     "notRunning": "not running",
-    "worktree": "Worktree disk",
+    "worktree": "Disk space of its checkout",
     "notScanned": "Not scanned",
     "scanning": "Scanning…",
     "scanFailed": "Scan failed",

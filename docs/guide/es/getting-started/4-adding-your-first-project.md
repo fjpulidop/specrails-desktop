@@ -33,7 +33,7 @@ Pulsa **Proyecto nuevo**, ponle un **Nombre**, elige **Dónde crearlo** y, si qu
 
 ## Cámbialo más tarde
 
-Abre **Ajustes del proyecto ▸ General ▸ Workspaces y carpetas de contexto del proyecto** para añadir, editar o desvincular carpetas y elegir la rama de integración de cada repositorio. Una carpeta sin Git es **Solo contexto**: los agentes pueden leerla, pero ninguna Spec puede cambiarla.
+Abre **Ajustes del proyecto ▸ General ▸ Repositorios y carpetas** para añadir, editar o desvincular carpetas y elegir la rama de integración de cada repositorio. Una carpeta sin Git es **Solo contexto**: los agentes pueden leerla, pero ninguna Spec puede cambiarla.
 
 ## Varios proyectos sobre un mismo repositorio
 

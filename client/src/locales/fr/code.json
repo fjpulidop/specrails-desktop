@@ -83,12 +83,12 @@
       "deleted": "Supprimé"
     },
     "fallback": {
-      "created": "Ce fichier a été créé lors de l'implémentation de cette Spec.",
-      "modified": "Ce fichier a été modifié lors de l'implémentation de cette Spec.",
-      "deleted": "Ce fichier a été supprimé lors de l'implémentation de cette Spec.",
-      "createdNoSpec": "Ce fichier a été créé par un ancien job d’IA.",
-      "modifiedNoSpec": "Ce fichier a été modifié par un ancien job d’IA.",
-      "deletedNoSpec": "Ce fichier a été supprimé par un ancien job d’IA."
+      "created": "Ce fichier a été créé pendant la construction de cette Spec.",
+      "modified": "Ce fichier a été modifié pendant la construction de cette Spec.",
+      "deleted": "Ce fichier a été supprimé pendant la construction de cette Spec.",
+      "createdNoSpec": "Ce fichier a été créé par un travail antérieur de l’IA.",
+      "modifiedNoSpec": "Ce fichier a été modifié par un travail antérieur de l’IA.",
+      "deletedNoSpec": "Ce fichier a été supprimé par un travail antérieur de l’IA."
     },
     "explain": "Expliquer ce changement",
     "explaining": "Explication en cours…",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} fichier touché par l'IA sous ce dossier",
     "folderTouched_other": "{{count}} fichiers touchés par l'IA sous ce dossier",
     "jobTitle": "Ancien job {{jobId}}",
-    "createdBySpec": "Créé lors de l'implémentation de la Spec #{{id}}",
-    "modifiedBySpec": "Modifié lors de l'implémentation de la Spec #{{id}}",
+    "createdBySpec": "Créé pendant la construction de la Spec #{{id}}",
+    "modifiedBySpec": "Modifié pendant la construction de la Spec #{{id}}",
     "latestTitleCreated": "Le dernier changement IA enregistré a ajouté ce fichier",
     "latestTitleModified": "Le dernier changement IA enregistré a modifié ce fichier",
     "latestTitleDeleted": "Le dernier changement IA enregistré a supprimé ce fichier",

@@ -7,7 +7,7 @@
   "summary.selected": "{{name}} ist jetzt das Standardprojekt dieser Sitzung.",
   "summary.cleared": "Diese Sitzung hat jetzt kein Standardprojekt.",
   "summary.added": "{{name}} ist als {{slug}} registriert und bereit: Gespräche, Intents und Specs funktionieren jetzt (Specrails hält seinen eigenen Arbeitsbereich außerhalb deiner Repositorys).",
-  "summary.added_shared": "Seine Repositorys nutzt auch {{projects}}: Jedes Projekt behält eigene Specs und Arbeitsstände, sie kommen sich also nicht in die Quere, aber Arbeit in beiden berührt denselben Code.",
+  "summary.added_shared": "Seine Repositorys nutzt auch {{projects}}: Jedes Projekt behält eigene Specs und Arbeitskopien, sie kommen sich also nicht in die Quere, aber Arbeit in beiden berührt denselben Code.",
   "summary.cloned": "Nach {{path}} geklont.",
   "summary.cloned_added": "Nach {{path}} geklont und als {{slug}} registriert.",
   "summary.repositories": "{{name}} hat {{count}} Repositorys.",
