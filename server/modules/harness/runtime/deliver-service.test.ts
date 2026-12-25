@@ -4,8 +4,8 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reviewMock = vi.fn(), besideMock = vi.fn()
-let baseMoved = false
-vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved }))
+let baseMoved = false, criteriaSince: string[] = []
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -48,7 +48,7 @@ function building(mode: SpecMode = 'alone', proofs = true): number {
 }
 
 beforeEach(() => {
-  baseMoved = false
+  baseMoved = false; criteriaSince = []
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'h1'; failing = false; reviews = []
@@ -345,6 +345,33 @@ describe('delivering a Spec', () => {
     failing = false
     changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
     expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'] })
+  })
+
+  it('does not deliver past what was asked for while it was being checked: nothing shows it and nobody reviewed it', async () => {
+    const id = building(), d = deps(), settle = vi.fn(), drop = vi.fn(), review = reviewMock.getMockImplementation()!
+    const ask = (text: string): void => { changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'added', text, reason: 'They asked.', by: 'person' }, 'alone', at).record) }
+    const everyProof = async (request: VerificationRequest): ReturnType<BuildEnv['verification']['verify']> => ({ result: { ...verification(), checks: request.proofs!.map(proof => ({ ...verification().checks[0]!, key: proof.key! })) }, state: {} })
+    vi.mocked(env.verification.verify).mockImplementation(everyProof)
+    besideMock.mockImplementationOnce(() => ({ settle, drop }))
+    vi.mocked(env.verification.verify).mockImplementationOnce(async request => { ask('The file has a header.'); return everyProof(request) })
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C3'], reason: expect.stringContaining('C3 was added or changed while this was being checked') })
+    // Whoever was reading it stops: there is more to read.
+    expect([settle, drop].map(done => done.mock.calls.length)).toEqual([0, 1])
+    reviewMock.mockImplementationOnce(async (...args: unknown[]) => { ask('The file has the date.'); return review(...args) })
+    expect(await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C3', kind: 'test', command }] })).toMatchObject({ delivered: false, step: 'proofs', refs: ['C4'] })
+    expect([d.commit, d.publish].map(done => vi.mocked(done).mock.calls.length)).toEqual([0, 0])
+    content = 'h2'
+    expect(await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C4', kind: 'test', command }] })).toMatchObject({ delivered: true })
+  })
+
+  it('has the same content reviewed again when what is asked for changed since it was', async () => {
+    const id = building('live')
+    await deliver(PERSON, env, id, deps())
+    await deliver(PERSON, env, id, deps())
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+    criteriaSince = ['C1']
+    await deliver(PERSON, env, id, deps())
+    expect(reviewMock).toHaveBeenCalledTimes(2)
   })
 
   it('has the review read while everything runs, and takes it when it counts', async () => {

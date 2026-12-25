@@ -11,7 +11,7 @@ import { execFileSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import { SpecRecordError, applyReview, nextReview, openFindings, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReview, nextReview, openFindings, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
@@ -43,8 +43,11 @@ export interface ReviewDeps {
 }
 interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
-/** `bases`: the commit each repository's work was measured from (see effectiveBase); a round without them used the checkout's start. */
-interface RoundFile { round: number; trees: Record<string, string>; bases?: Record<string, string> }
+/**
+ * `bases`: the commit each repository's work was measured from (see effectiveBase); a round without them used the checkout's
+ * start. `criteria`: what the Spec asked for as its reviewer read it; a round without them is from before they were kept.
+ */
+interface RoundFile { round: number; trees: Record<string, string>; bases?: Record<string, string>; criteria?: Record<string, string> }
 const roundsDir = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'reviews')
 function readRound(env: BuildEnv, id: number, round: number): RoundFile | undefined {
   try { return JSON.parse(fs.readFileSync(path.join(roundsDir(env, id), String(round), 'round.json'), 'utf8')) as RoundFile } catch { return undefined }
@@ -59,6 +62,13 @@ export function baseMovedSinceReview(env: BuildEnv, id: number, reviews: number 
   const last = readRound(env, id, reviews)
   if (!last) return false
   return workspace.repositories.some(repository => (last.bases?.[repository.id] ?? repository.baseSha) !== effectiveBase(repository))
+}
+
+const asRead = (record: SpecRecord): Record<string, string> => Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, criterion.text]))
+/** The criteria that the last review did not read as they are now, added or changed since: it says nothing of them, whatever the content. */
+export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecord): string[] {
+  const read = readRound(env, id, record.reviews.length)?.criteria
+  return read ? activeCriteria(record).filter(criterion => read[criterion.id] !== criterion.text).map(criterion => criterion.id) : []
 }
 
 function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false): string {
@@ -120,7 +130,7 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
   const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
   return { kind: next, round, directory, cwd: workspace.repositories[0]!.path, trees, bases,
     material: { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
-      ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)] } : {}) } }
+      ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria: criteriaSinceReview(env, id, record) } : {}) } }
 }
 
 interface ReviewAnswer { parsed: NonNullable<ReturnType<typeof parseReview>>; usage?: unknown }
@@ -157,9 +167,9 @@ async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, r
 }
 
 /** Writes in the Spec what the reviewer said of `candidateHash`: the round is used, and its findings are open. */
-function writeReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, directory, trees, bases }: PreparedReview, { parsed, usage }: ReviewAnswer, candidateHash: string): ReviewOutcome {
+function writeReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, directory, trees, bases, material }: PreparedReview, { parsed, usage }: ReviewAnswer, candidateHash: string): ReviewOutcome {
   const change = changeSpec<ReviewRound>(SPECRAILS, env, id, (current, at) => { const applied = applyReview(current, { kind, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
-  fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
+  fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases, criteria: asRead(material.record) } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
   env.ownership?.publish()
   return { change, round: change.value!, dropped: parsed.dropped, usage }
 }
@@ -199,7 +209,7 @@ export function reviewBeside(env: BuildEnv, id: number, deps: ReviewDeps, candid
   if (nextReview(candidate) === 'exhausted' && !moved) return undefined
   const prepared = prepareReview(env, id, workspace, deps, { record: candidate, beside: running }), last = rounds ? readRound(env, id, rounds) : undefined
   const isRead = (trees: Record<string, string>): boolean => Object.entries(prepared.trees).every(([repository, tree]) => trees[repository] === tree)
-  if (last && !moved && isRead(last.trees)) return undefined
+  if (last && !moved && isRead(last.trees) && !criteriaSinceReview(env, id, candidate).length) return undefined
   const cut = new AbortController(), stop = (): void => cut.abort(signal!.reason)
   if (signal?.aborted) return undefined
   signal?.addEventListener('abort', stop, { once: true })

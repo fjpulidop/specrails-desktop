@@ -27,7 +27,7 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   reviewer is told (the Spec as agreed and as amended, the work, the tests that
   existed and were touched, the verification) and how its answer is read. One full
   review, then rounds that only check: a new finding then counts only when it names
-  a file that changed since. An amendment never blocks.
+  a file that changed since, or a criterion that was added or changed since. An amendment never blocks.
 - [runtime/agent-run.ts](runtime/agent-run.ts): one agent, one task, one answer. A Core
   session of its own, opened, given a single prompt, awaited and closed. Read-only
   the way each driver allows: only the reading tools where tools can be filtered, a
@@ -47,7 +47,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   that are still to be registered, and runs them in that same verification. It stops at
   the first step that fails and says exactly what. With the person present it stops before
   publishing: their yes counts for the content they were asked about, and only with what they wrote
-  after being asked. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
+  after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
+  and nobody reviewed it. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.

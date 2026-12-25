@@ -3,14 +3,14 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecModelCall } from '../../specs/runtime/spec-records'
 import type { ProjectionOp, ProjectionSink, PumpListener } from '../../agent-sessions'
 import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { baseMovedSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { VerificationResult } from '../domain/verification'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -131,6 +131,23 @@ describe('reviewing a Spec’s work', () => {
     await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'invalid-state' })
     // Only the person can open the door to another full review.
     expect((await reviewSpec(env, id, deps(), { full: true })).round).toMatchObject({ round: 4, kind: 'full' })
+  })
+
+  it('judges in its checks what is asked for since, though no file that shows it changed', async () => {
+    const id = building(), since = (): string[] => criteriaSinceReview(env, id, loadSpec(env, id).record)
+    write('src/export.ts', 'one\n')
+    await reviewSpec(env, id, deps())
+    expect(since()).toEqual([])
+    changeSpec(PERSON, env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'The Export button is above the list.', reason: 'They asked.', by: 'person' }, 'alone', at).record)
+    expect(since()).toEqual(['C1'])
+    // The content it read is the same, and it counts for nothing here: it is read again.
+    const beside = reviewBeside(env, id, deps(), loadSpec(env, id).record, [])
+    expect(beside).toBeDefined(); beside!.drop()
+    answers = ['{"summary":"s","findings":[{"blocking":true,"about":"criterion","ref":"C1","text":"It is below the list."},{"blocking":true,"about":"defect","text":"I also dislike the list.","file":"src/list.ts"}]}']
+    const second = await reviewSpec(env, id, deps())
+    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review: nobody has judged them as they are now:\n- C1')
+    expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
+    expect(since()).toEqual([])
   })
 
   it('after the branch took its base in, reviews only the Spec’s own work, as the pull request reads it', async () => {

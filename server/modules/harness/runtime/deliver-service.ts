@@ -15,14 +15,14 @@
  *
  * "Done" is this gate letting the work through, never the agent saying so.
  */
-import { SpecRecordError, foreignPullRequest, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, unprovenCriteria, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, unprovenCriteria, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { VerificationResult } from '../domain/verification'
 import { keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
-import { baseMovedSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -121,6 +121,12 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   const elsewhere = proofsNotAccepted(env, candidate).filter(criterion => !own.includes(criterion))
   if (elsewhere.length) return refused('proofs', notAcceptedText(elsewhere), { refs: elsewhere })
 
+  /** What the Spec asks for now and did not when this began: nothing shows it, and nobody reviewed it. */
+  const askedSince = (): DeliverOutcome | undefined => {
+    const before = new Map(activeCriteria(candidate).map(criterion => [criterion.id, criterion.text])), refs = activeCriteria(loadSpec(env, id).record).filter(criterion => before.get(criterion.id) !== criterion.text).map(criterion => criterion.id)
+    return refs.length ? refused('proofs', `${names(refs, 'was', 'were')} added or changed while this was being checked: build what ${refs.length === 1 ? 'it asks' : 'they ask'} for now, and show it.`, { refs }) : undefined
+  }
+
   // The review reads the content while the machine runs everything on it, unless something says that it would not count.
   const beside = ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
   options.onProgress?.(beside ? 'Verifying the content as it is, while an independent reviewer reads it.' : 'Verifying the content as it is.')
@@ -132,6 +138,8 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
       const refs = unprovenCriteria(record)
       return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { verification, ...(refs.length ? { refs } : {}) })
     }
+    const more = askedSince()
+    if (more) return more
 
     // The review, on exactly the content that was just verified.
     const last = record.reviews[record.reviews.length - 1]
@@ -144,7 +152,7 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
-    if (last && last.candidateHash === verification.candidateHash && !moved) {
+    if (last && last.candidateHash === verification.candidateHash && !moved && !criteriaSinceReview(env, id, record).length) {
       if (blocking().length && !isLetOut()) return blocked('The review of this same content left findings that block. Nothing changed since.')
       withOpenFindings = blocking().length > 0
     } else if (nextReview(record) === 'exhausted' && !moved) {
@@ -163,6 +171,8 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
       }
     }
   } finally { beside?.drop() }
+  const more = askedSince()
+  if (more) return more
   record = loadSpec(env, id).record
 
   // With the person present, opening a pull request is theirs to say, and their yes is about the content they were asked about.
