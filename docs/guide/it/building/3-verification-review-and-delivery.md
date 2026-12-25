@@ -63,6 +63,11 @@ Una volta consegnata, il pannello della Spec dice se GitHub accetta adesso la su
 - Ciò che il suo agente può sistemare, il pulsante glielo chiede, nella missione stessa della Spec: **Risolvi i conflitti** (il branch di base è andato avanti), **Sistema i controlli** (un controllo fallisce) o **Aggiorna** (il repository lo chiede prima dell’unione). L’agente integra il branch di base con un merge, mai con un rebase, sistema il problema e consegna di nuovo nella stessa pull request; premere il pulsante è il tuo sì a quella consegna. Finché la pull request non cambia, la riga dice che l’agente ci sta lavorando.
 - Un’approvazione che il repository richiede, o un’altra delle sue regole, spetta a una persona: la riga lo dice, senza pulsante.
 
+Un repository senza remoto non ha una pull request: **Unisci** porta il branch consegnato in quello da cui è partito, qui, sul tuo computer. Entra così com’è stato consegnato, e non si pubblica nulla.
+
+- Quello che hai senza commit resta com’è. Se hai modifiche negli stessi file, o un merge a metà, non si tocca nulla e la riga lo dice.
+- Quando prima c’è qualcosa da risolvere, la riga ha anche il comando per unirlo da te. Anche un branch che unisci a mano chiude la sua Spec, qualche minuto dopo.
+
 Anche una pull request unita su GitHub chiude la sua Spec, qualche minuto dopo. **Ritira la consegna** chiude la pull request; il lavoro resta e la Spec aspetta, ferma, di essere ripresa.
 
 Una pull request chiusa su GitHub senza essere unita ferma le sue Spec qualche minuto dopo (**Pull request chiusa**): rilanciale per una nuova pull request, oppure scartale.

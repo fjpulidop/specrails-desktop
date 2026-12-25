@@ -120,6 +120,15 @@ describe('a chain, as it is shown', () => {
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/spec-chains/K1/merge', body: {} }))
   })
 
+  it('offers it too where there is no remote: the branch its Specs share', async () => {
+    const done = chainOf({ state: 'done', standing: 'done', done: 2, branch: 'feat/11-12', members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
+    chains = [done]
+    fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/merge'
+      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }] } } } : undefined)
+    render(<ChainCard projectId="p1" chain={done} />)
+    expect(await screen.findByTestId('spec-merge')).toHaveTextContent('feat/11-12 can be merged into main')
+  })
+
   it('offers no merge while a Spec of it is still being built or watched', () => {
     fakeChainServer(() => [])
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'checks', current: 11, prUrl: 'https://github.com/acme/app/pull/9', members: [member(11, 'delivered', { standing: 'watching-ci' }), member(12, 'saved', { waitsFor: 11 })] })} />)

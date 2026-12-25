@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1744 source/build files. Nearby tests are linked where names
+Includes 1747 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1353,6 +1353,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [repo-lock.ts](../../server/repo-lock.ts) · [test](../../server/repo-lock.test.ts)
 - [semver-lite.ts](../../server/semver-lite.ts) · [test](../../server/semver-lite.test.ts)
 - [setup-prerequisites.ts](../../server/setup-prerequisites.ts) · [test](../../server/setup-prerequisites.test.ts)
+- [spec-branch-merge.ts](../../server/spec-branch-merge.ts)
 - [spec-chain-host.ts](../../server/spec-chain-host.ts) · [test](../../server/spec-chain-host.test.ts)
 - [spec-checkout-release.ts](../../server/spec-checkout-release.ts) · [test](../../server/spec-checkout-release.test.ts)
 - [spec-model-calls.ts](../../server/spec-model-calls.ts) · [test](../../server/spec-model-calls.test.ts)
@@ -1826,6 +1827,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [pr-publisher.ts](../../server/modules/delivery/runtime/pr-publisher.ts) · [test](../../server/modules/delivery/runtime/pr-publisher.test.ts)
 - [pr-repository.ts](../../server/modules/delivery/runtime/pr-repository.ts) · [test](../../server/modules/delivery/runtime/pr-repository.test.ts)
 - [worktree-preparation-pool.ts](../../server/modules/delivery/runtime/worktree-preparation-pool.ts) · [test](../../server/modules/delivery/runtime/worktree-preparation-pool.test.ts)
+
+## server/modules/delivery/runtime/branch-merge
+
+- [branch-merge.ts](../../server/modules/delivery/runtime/branch-merge/branch-merge.ts) · [test](../../server/modules/delivery/runtime/branch-merge/branch-merge.test.ts)
 
 ## server/modules/delivery/runtime/pr-ci
 
@@ -2352,6 +2357,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [search-snippet.ts](../../server/util/search-snippet.ts) · [test](../../server/util/search-snippet.test.ts)
 - [secure-fs.ts](../../server/util/secure-fs.ts) · [test](../../server/util/secure-fs.test.ts)
 - [secure-token-file.ts](../../server/util/secure-token-file.ts) · [test](../../server/util/secure-token-file.test.ts)
+- [shell-quote.ts](../../server/util/shell-quote.ts)
 - [specrails-home.ts](../../server/util/specrails-home.ts) · [test](../../server/util/specrails-home.test.ts)
 - [sqlite-migrations.ts](../../server/util/sqlite-migrations.ts) · [test](../../server/util/sqlite-migrations.test.ts)
 - [sync-timing.ts](../../server/util/sync-timing.ts) · [test](../../server/util/sync-timing.test.ts)

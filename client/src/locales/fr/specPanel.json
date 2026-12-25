@@ -457,6 +457,7 @@
     "woken-conflict": "La pull request ne peut plus être fusionnée sans conflit : il a réveillé l’agent pour le résoudre.",
     "stopped": "Il a arrêté le travail.",
     "finished": "Livrée et ses checks sont au vert : le rail est terminé.",
+    "finished-unchecked": "Livrée, et il n’y a pas de checks à attendre : le rail est terminé.",
     "ended-budget": "Sa limite s’est épuisée après la livraison : le rail est terminé et la livraison reste en place.",
     "ended-failure": "Specrails lui-même continuait d’échouer après la livraison : le rail est terminé et la livraison reste en place.",
     "ended-mission": "Les checks de la pull request échouent, et sa mission n’est pas ici ou est archivée : personne ne peut les corriger. Le rail est terminé et la livraison reste en place.",
@@ -496,8 +497,8 @@
       "discard": "Abandonner"
     },
     "redeliver": {
-      "ready": "Il y a du travail depuis la livraison qui n’est pas encore dans la pull request.",
-      "detail": "Livrer à nouveau le vérifie, fait relire la nouveauté par la revue et l’ajoute à la même pull request.",
+      "ready": "Il y a du travail postérieur à la livraison qui n’en fait pas encore partie.",
+      "detail": "Livrer à nouveau le vérifie, fait relire la nouveauté par la revue et l’ajoute à ce qui a été livré.",
       "action": "Livrer à nouveau"
     }
   },
@@ -635,6 +636,7 @@
     "renumbered": "C’est maintenant la Spec #{{number}} : un autre ordinateur avait déjà pris ce numéro.",
     "earlierWorkElsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Intégrez sa pull request et réessayez.",
     "foreignPullRequest": "Sa pull request n’appartient à aucun dépôt de ce projet : elle n’a pas été touchée.",
+    "notMergeable": "Impossible de fusionner en l’état. La Spec dit pourquoi.",
     "openPullRequest": "Ouvrir la pull request",
     "missionElsewhere": "La mission est maintenant sur {{computer}}. Ouvrez-la pour continuer ici."
   },
@@ -691,7 +693,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Construire le plan",
-      "description": "L’agent construit chaque Spec seul, l’une après l’autre : la suivante démarre quand la précédente est livrée et que ses vérifications passent. Elles partagent une branche et aboutissent à une seule pull request. Ces règles valent pour toutes les Specs.",
+      "description": "L’agent construit chaque Spec seul, l’une après l’autre : la suivante démarre quand la précédente est livrée et que ses vérifications passent. Elles partagent une branche et, si le dépôt a un dépôt distant, aboutissent à une seule pull request. Ces règles valent pour toutes les Specs.",
       "confirm": "Construire le plan",
       "engine": "Qui construit ses Specs",
       "engineHint": "Au départ, l’agent de la mission qui l’a planifiée. Vaut pour chaque Spec qui n’a pas commencé."
@@ -709,7 +711,7 @@
       "action": "Ajouter à une chaîne…",
       "hint": "La construire après d’autres, sur la même branche",
       "title": "Ajouter à une chaîne",
-      "description": "Les Specs d’une chaîne se construisent l’une après l’autre, sur une branche, et aboutissent à une seule pull request.",
+      "description": "Les Specs d’une chaîne se construisent l’une après l’autre, sur une branche, et aboutissent à une seule pull request si le dépôt a un dépôt distant.",
       "existing": "Chaîne",
       "newChain": "Nouvelle chaîne",
       "name": "Nom de la chaîne",
@@ -740,6 +742,7 @@
     "merging": "Fusion…",
     "ready": "{{prs}} peut être fusionnée dans {{base}}",
     "readyDetail": "Ses vérifications passent et GitHub l’accepte. Specrails la fusionne telle qu’elles sont passées ; un brouillon est d’abord marqué prêt.",
+    "readyDetailHere": "Ce dépôt n’a pas de dépôt distant : la fusion se fait ici, sur cet ordinateur. Ce que vous n’avez pas commité reste tel quel.",
     "waiting": "{{prs}} ne peut pas encore être fusionnée",
     "reason": {
       "checks-pending": "Ses vérifications sont encore en cours.",
@@ -756,11 +759,22 @@
       "in-chain": "Elle est fusionnée avec sa chaîne.",
       "chain-not-done": "La chaîne n’est pas encore terminée."
     },
+    "reasonHere": {
+      "conflict": "Elle est en conflit avec {{base}} dans {{files}}.",
+      "undelivered": "La branche a des commits postérieurs à la livraison. Demandez à son agent de les livrer aussi.",
+      "uncommitted": "Vous avez des changements non commités dans des fichiers qu’elle modifie aussi : {{files}}. Commitez-les ou mettez-les de côté d’abord.",
+      "busy": "Un merge ou un rebase est en cours dans ce dépôt. Terminez-le d’abord.",
+      "gone": "L’une des deux branches n’existe plus. Si le travail est déjà intégré, fermez la Spec depuis son menu.",
+      "unknown": "Git n’a pas pu dire si elle s’intègre sans conflit."
+    },
+    "byHand": "Pour la fusionner vous-même :",
     "confirmTitle": "Fusionner {{prs}} dans {{base}} ?",
     "confirmBody": "Specrails fusionne {{prs}} dans {{base}} telle que ses vérifications sont passées. Impossible d’annuler d’ici.",
+    "confirmBodyHere": "Specrails fusionne {{prs}} dans {{base}} sur cet ordinateur, telle qu’elle a été livrée. Rien n’est publié. Impossible d’annuler d’ici.",
     "done": "{{prs}} fusionnée dans {{base}}.",
     "queued": "GitHub a accepté {{prs}} : elle sera fusionnée dès que sa file le permettra.",
     "withChain": "Avec sa chaîne « {{name}} » : une seule pull request pour toutes ses Specs.",
+    "withChainHere": "Avec sa chaîne « {{name}} » : une seule branche pour toutes ses Specs.",
     "chainNotDone": "Elle est fusionnée avec sa chaîne « {{name}} » une fois toutes ses Specs terminées.",
     "resolve": {
       "conflict": "Résoudre les conflits",

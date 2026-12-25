@@ -58,6 +58,7 @@ import { answersFrom, personSaid, personWroteSince } from './modules/missions/ru
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
+import { branchMergePorts } from './spec-branch-merge'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
@@ -198,7 +199,7 @@ async function renameIfPublished(worktreePath: string, branch: string): Promise<
 
 /**
  * The answer to a merge the person asked for: the Specs it closed are announced first. 409 when GitHub
- * refused one of the pull requests (the ones before it stay merged, and are listed).
+ * refused one of the pull requests, or Git one of the branches (the ones before it stay merged, and are listed).
  */
 export function answerMerge(res: Response, result: MergeResult, announce: (change: SpecChange) => void): void {
   for (const change of result.changes) announce(change)
@@ -216,11 +217,13 @@ export function pullRequestsOf(project: RepositoryProject): (prUrl: string) => P
 
 /**
  * Reading, merging and asking an agent to put a delivered pull request of the project right: GitHub through `gh`,
- * the agent through an automatic turn in its own conversation (queued behind a turn that runs).
+ * the agent through an automatic turn in its own conversation (queued behind a turn that runs). What stayed on a
+ * branch of this computer, through Git.
  */
 export function mergePortsFor(project: RepositoryProject, desktopDb: DbInstance): ResolvePorts {
   return {
     ...prMergePorts(defaultExec, project.path, pullRequestsOf(project)),
+    branches: branchMergePorts(project),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
     away: conversationId => unreachable(getAgentConversation(desktopDb, conversationId)) !== null,
     say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
@@ -589,7 +592,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'review') }
   })
 
-  // GET /:projectId/tickets/:id/build/merge: whether what the Spec delivered can be merged now, read from GitHub.
+  // GET /:projectId/tickets/:id/build/merge: whether what the Spec delivered can be merged now, read from GitHub, or from Git where there is no remote.
   router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
@@ -601,7 +604,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path, pullRequestsOf(ctx(req).project))
+      const env = envOf(req), ports = mergePortsFor(ctx(req).project, registry.desktopDb)
       const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announce(req, change))

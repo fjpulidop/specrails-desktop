@@ -411,7 +411,7 @@ describe('the supervisor, running over the rails', () => {
   it.each([
     ['fail', async () => ({ state: 'failing' as const }), { code: 'ended-budget', checks: 'failing' }], ['still run', async () => ({ state: 'pending' as const }), { code: 'ended-budget', checks: 'pending' }],
     ['cannot be read', async () => { throw new Error('no network') }, { code: 'ended-budget', checks: 'pending' }],
-    ['pass', async () => ({ state: 'passing' as const }), { code: 'finished' }], ['are none', async () => ({ state: 'none' as const }), { code: 'finished' }],
+    ['pass', async () => ({ state: 'passing' as const }), { code: 'finished' }], ['are none', async () => ({ state: 'none' as const }), { code: 'finished', checks: 'none' }],
   ])('cuts the turn of a delivered rail that is still working when its limit runs out, and then looks at its checks: they %s', async (_how, ci, last) => {
     const id = rail('conv-1')
     const p = ports()
@@ -684,7 +684,24 @@ describe('closing what was merged', () => {
     expect(p.chainMoved).not.toHaveBeenCalled()
   })
 
-  it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {
+  it('closes what stayed on a branch of this computer once it is in the branch it goes into, and with a pull request too only when both are', async () => {
+    const alone = rail('conv-1'), both = rail('conv-2'), unread = rail('conv-3')
+    deliver(alone, [{ repositoryId: 'app', branch: 'spec/x', local: true }])
+    deliver(both, [{ repositoryId: 'app', branch: 'spec/y', local: true }, { repositoryId: 'api', branch: 'spec/y', prUrl: 'https://example.test/pr/2' }])
+    deliver(unread, [{ repositoryId: 'app', branch: 'spec/z', local: true }])
+    const isIn = new Set<number>(), branches = vi.fn(async (_project: string, { id }: { id: number }) => { if (id === unread) throw new Error('no such repository'); return [isIn.has(id) ? 'merged' as const : 'open' as const] })
+    const p = { ...ports(), branches }
+    expect(await closeMergedSpecs(p)).toEqual([])
+    // The person merged them by hand.
+    isIn.add(alone).add(both)
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: alone, state: 'closed' }])
+    expect(loadSpec(env, both).record.state).toBe('delivered')
+    mergedUrls.add('https://example.test/pr/2')
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: both, state: 'closed' }])
+    expect(loadSpec(env, unread).record.state).toBe('delivered')
+  })
+
+  it('leaves alone a delivery whose branch cannot be looked at, and one GitHub cannot be asked about', async () => {
     const local = rail('conv-1'), unknown = rail('conv-2')
     deliver(local, [{ repositoryId: 'app', branch: 'spec/x', local: true }])
     deliver(unknown, [{ repositoryId: 'app', branch: 'spec/y', prUrl: 'https://example.test/pr/9' }])

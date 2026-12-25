@@ -11,6 +11,8 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
     case 'closed-before-start': return t('specPanel:errors.closedBeforeStart')
     // How much fits comes only in what the server says.
     case 'too-long': { const most = /(\d+) characters/.exec(said)?.[1]; return most ? t('specPanel:errors.tooLong', { most: Number(most).toLocaleString(i18n.language) }) : null }
+    // Something moved since they looked: the row they pressed is read again, and says what.
+    case 'not-mergeable': return t('specPanel:errors.notMergeable')
     // A Spec that does not say where it is built: which ones; they choose on the Spec.
     case 'no-repository': return details.length ? t('specPanel:errors.noRepository', { count: details.length, specs: details.map((id) => `#${id}`).join(', ') }) : t('specPanel:errors.noGitRepository')
     default: return ownershipWords(t, code, details, said)

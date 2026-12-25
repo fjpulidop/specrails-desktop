@@ -55,6 +55,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/spec-merge.ts](runtime/spec-merge.ts): merging what a Spec, or a chain, delivered,
+  when the person asks: whether each pull request can be merged now, or each branch where the
+  repository has no remote, and what its agent can be asked to put right first. What is merged is
+  what was delivered: a branch that moved on since (`undelivered`) waits for its next delivery.
 - [runtime/left-apart.ts](runtime/left-apart.ts): what the app being built writes in the checkout while the person
   tries it is nobody's work. What changed while the agent did nothing (its actions are in the
   [audit](../audit/README.md)) stays where it is and out of what is verified, reviewed and delivered, and the answer

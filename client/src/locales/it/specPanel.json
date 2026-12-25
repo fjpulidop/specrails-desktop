@@ -457,6 +457,7 @@
     "woken-conflict": "La pull request non si unisce più senza conflitti: ha svegliato l’agente per risolverli.",
     "stopped": "Ha fermato il lavoro.",
     "finished": "Consegnata e i suoi controlli passano: il rail è finito.",
+    "finished-unchecked": "Consegnata, e non ci sono controlli da aspettare: il rail è finito.",
     "ended-budget": "Il suo limite si è esaurito dopo la consegna: il rail è finito e la consegna resta com’è.",
     "ended-failure": "Specrails stesso continuava a fallire dopo la consegna: il rail è finito e la consegna resta com’è.",
     "ended-mission": "I controlli della pull request falliscono e la sua missione non è qui o è archiviata, quindi nessuno può sistemarli: il rail è finito e la consegna resta com’è.",
@@ -496,8 +497,8 @@
       "discard": "Scarta"
     },
     "redeliver": {
-      "ready": "C’è lavoro dalla consegna che non è ancora nella pull request.",
-      "detail": "Consegnare di nuovo lo verifica, fa guardare alla review ciò che è nuovo e lo aggiunge alla stessa pull request.",
+      "ready": "C’è lavoro successivo alla consegna che non ne fa ancora parte.",
+      "detail": "Consegnare di nuovo lo verifica, fa guardare alla review ciò che è nuovo e lo aggiunge a quanto già consegnato.",
       "action": "Consegna di nuovo"
     }
   },
@@ -635,6 +636,7 @@
     "renumbered": "Ora è la Spec #{{number}}: un altro computer aveva già usato quel numero.",
     "earlierWorkElsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Integra la sua pull request e riprova.",
     "foreignPullRequest": "La sua pull request non è di nessun repository di questo progetto, quindi non è stata toccata.",
+    "notMergeable": "Così com’è ora non si può unire. La Spec dice perché.",
     "openPullRequest": "Apri la pull request",
     "missionElsewhere": "La missione ora è su {{computer}}. Aprila per continuare qui."
   },
@@ -691,7 +693,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Costruisci il piano",
-      "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
+      "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e, se il repository ha un remoto, finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
       "confirm": "Costruisci il piano",
       "engine": "Chi costruisce le sue Spec",
       "engineHint": "All’inizio, l’agente della missione che l’ha pianificata. Vale per ogni Spec non ancora iniziata."
@@ -709,7 +711,7 @@
       "action": "Aggiungi a una catena…",
       "hint": "Costruirla dopo altre, sullo stesso ramo",
       "title": "Aggiungi a una catena",
-      "description": "Le Spec di una catena si costruiscono una dopo l’altra, su un ramo, e finiscono in un’unica pull request.",
+      "description": "Le Spec di una catena si costruiscono una dopo l’altra, su un ramo, e finiscono in un’unica pull request se il repository ha un remoto.",
       "existing": "Catena",
       "newChain": "Nuova catena",
       "name": "Nome della catena",
@@ -738,8 +740,9 @@
   "merge": {
     "action": "Unisci",
     "merging": "Unione…",
-    "ready": "{{prs}} può essere unita in {{base}}",
+    "ready": "{{prs}} si può unire a {{base}}",
     "readyDetail": "I controlli passano e GitHub la accetta. Specrails la unisce così come sono passati; una bozza viene prima segnata come pronta.",
+    "readyDetailHere": "Questo repository non ha un remoto, quindi si unisce qui, su questo computer. Quello che hai senza commit resta com’è.",
     "waiting": "{{prs}} non si può ancora unire",
     "reason": {
       "checks-pending": "I suoi controlli sono ancora in corso.",
@@ -756,11 +759,22 @@
       "in-chain": "Viene unita con la sua catena.",
       "chain-not-done": "La catena non è ancora finita."
     },
+    "reasonHere": {
+      "conflict": "Ha conflitti con {{base}} in {{files}}.",
+      "undelivered": "Il branch ha commit successivi alla consegna. Chiedi al suo agente di consegnare anche quelli.",
+      "uncommitted": "Hai modifiche senza commit in file che cambia anche lui: {{files}}. Prima fai il commit o mettile da parte.",
+      "busy": "In quel repository c’è un merge o un rebase a metà. Prima portalo a termine.",
+      "gone": "Uno dei due branch non c’è più. Se il lavoro è già integrato, chiudi la Spec dal suo menu.",
+      "unknown": "Git non ha saputo dire se si unisce senza conflitti."
+    },
+    "byHand": "Per unirlo da te:",
     "confirmTitle": "Unire {{prs}} in {{base}}?",
     "confirmBody": "Specrails unisce {{prs}} in {{base}} così come i suoi controlli sono passati. Da qui non si può annullare.",
-    "done": "{{prs}} unita in {{base}}.",
+    "confirmBodyHere": "Specrails unisce {{prs}} a {{base}} su questo computer, così com’è stato consegnato. Non si pubblica nulla. Da qui non si può annullare.",
+    "done": "{{prs}} è ora in {{base}}.",
     "queued": "GitHub ha accettato {{prs}}: verrà unita appena la sua coda lo consente.",
     "withChain": "Con la sua catena «{{name}}»: una sola pull request per tutte le sue Spec.",
+    "withChainHere": "Con la sua catena «{{name}}»: un solo branch per tutte le sue Spec.",
     "chainNotDone": "Viene unita con la sua catena «{{name}}» quando tutte le sue Spec sono finite.",
     "resolve": {
       "conflict": "Risolvi i conflitti",

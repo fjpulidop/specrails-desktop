@@ -63,6 +63,11 @@ Una vez entregada, el panel de la Spec dice si GitHub deja entrar ya su pull req
 - Lo que su agente puede arreglar, el botón se lo pide, en la propia misión de la Spec: **Resolver conflictos** (la rama base ha avanzado), **Arreglar comprobaciones** (falla una comprobación) o **Poner al día** (el repositorio lo pide antes de fusionar). El agente trae la rama base con una fusión, nunca con un rebase, lo arregla y vuelve a entregar a la misma pull request; pulsar el botón es tu sí a esa entrega. Hasta que la pull request cambie, la fila dice que el agente está en ello.
 - Una aprobación que pide el repositorio, u otra de sus reglas, le toca a una persona: la fila lo dice, sin botón.
 
+Un repositorio sin remoto no tiene pull request: **Fusionar** mete la rama entregada en la rama de la que salió, aquí, en tu ordenador. Entra tal como se entregó, y no se publica nada.
+
+- Lo que tengas sin commit se queda como está. Si tienes cambios en los mismos archivos, o un merge a medias, no se toca nada y la fila lo dice.
+- Cuando antes hay algo que resolver, la fila tiene también el comando para fusionarla tú. Una rama que fusionas a mano también cierra su Spec, unos minutos después.
+
 Una pull request fusionada en GitHub también cierra su Spec, unos minutos después. **Retirar la entrega** cierra la pull request; el trabajo se queda y la Spec espera, parada, a que la retomen.
 
 Una pull request cerrada en GitHub sin fusionar para sus Specs unos minutos después (**Pull request cerrada**): relánzalas para abrir otra pull request, o descártalas.

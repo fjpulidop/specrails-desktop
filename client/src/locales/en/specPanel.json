@@ -457,6 +457,7 @@
     "woken-conflict": "The pull request no longer merges cleanly: it woke the agent to resolve it.",
     "stopped": "It stopped the work.",
     "finished": "Delivered and its checks pass: the rail is over.",
+    "finished-unchecked": "Delivered, and there are no checks to wait for: the rail is over.",
     "ended-budget": "Its limit ran out after the delivery: the rail is over and the delivery stands.",
     "ended-failure": "Specrails itself kept failing after the delivery: the rail is over and the delivery stands.",
     "ended-mission": "The checks of the pull request fail, and its mission is not here or is archived, so nobody can put them right: the rail is over and the delivery stands.",
@@ -496,8 +497,8 @@
       "discard": "Discard"
     },
     "redeliver": {
-      "ready": "There is work since the delivery that is not in the pull request yet.",
-      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to the same pull request.",
+      "ready": "There is work since the delivery that is not part of it yet.",
+      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to what was delivered.",
       "action": "Deliver again"
     }
   },
@@ -635,6 +636,7 @@
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
     "foreignPullRequest": "Its pull request is not of any repository of this project, so nothing was done to it.",
+    "notMergeable": "It cannot be merged as it is now. The Spec says why.",
     "openPullRequest": "Open the pull request",
     "missionElsewhere": "The mission is on {{computer}} now. Open it to continue here."
   },
@@ -691,7 +693,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Build the plan",
-      "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and end in one pull request. These rules go for every Spec.",
+      "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and, if the repository has a remote, end in one pull request. These rules go for every Spec.",
       "confirm": "Build the plan",
       "engine": "Who builds its Specs",
       "engineHint": "To begin with, the agent of the mission that planned it. It goes for every Spec that has not started."
@@ -709,7 +711,7 @@
       "action": "Add to a chain…",
       "hint": "Build it after others, on the same branch",
       "title": "Add to a chain",
-      "description": "The Specs of a chain are built one after another, on one branch, and end in one pull request.",
+      "description": "The Specs of a chain are built one after another, on one branch, and end in one pull request if the repository has a remote.",
       "existing": "Chain",
       "newChain": "New chain",
       "name": "Name of the chain",
@@ -740,6 +742,7 @@
     "merging": "Merging…",
     "ready": "{{prs}} can be merged into {{base}}",
     "readyDetail": "Its checks pass and GitHub lets it in. Specrails merges it exactly as they passed; a draft is marked ready first.",
+    "readyDetailHere": "This repository has no remote, so it goes in here, on this computer. What you have not committed stays as it is.",
     "waiting": "{{prs}} cannot be merged yet",
     "reason": {
       "checks-pending": "Its checks are still running.",
@@ -756,11 +759,22 @@
       "in-chain": "It is merged with its chain.",
       "chain-not-done": "The chain has not finished yet."
     },
+    "reasonHere": {
+      "conflict": "It conflicts with {{base}} in {{files}}.",
+      "undelivered": "The branch has commits made after the delivery. Ask its agent to deliver them too.",
+      "uncommitted": "You have uncommitted changes in files it changes too: {{files}}. Commit them or put them aside first.",
+      "busy": "A merge or a rebase is halfway in that repository. Finish it first.",
+      "gone": "One of the two branches is not there any more. If the work is already in, close the Spec from its menu.",
+      "unknown": "Git could not say whether it goes in without conflicts."
+    },
+    "byHand": "To merge it yourself:",
     "confirmTitle": "Merge {{prs}} into {{base}}?",
     "confirmBody": "Specrails merges {{prs}} into {{base}} exactly as its checks passed. It cannot be undone from here.",
+    "confirmBodyHere": "Specrails merges {{prs}} into {{base}} on this computer, exactly as it was delivered. Nothing is published. It cannot be undone from here.",
     "done": "{{prs}} merged into {{base}}.",
     "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
     "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
+    "withChainHere": "With its chain «{{name}}»: one branch for all its Specs.",
     "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished.",
     "resolve": {
       "conflict": "Resolve conflicts",
