@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
 import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { deliverAgentInput, enqueueAgentInput } from './agent-input-store'
-import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, wholeMessage } from './person-messages'
+import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, saidInPart, wholeMessage } from './person-messages'
 
 const SHOWN = '2026-12-25T10:00:00.400Z'
 const at = (second: number): string => `2026-12-25 10:00:${String(second).padStart(2, '0')}`
@@ -40,6 +40,18 @@ describe('the words an agent copies from the person', () => {
     // A question is not the order it would be without its mark.
     expect(said('Lo guardo ya')).toBeUndefined()
     expect(said('¿lo guardo ya?')).toBe('¿Lo guardo ya?')
+  })
+
+  it('that are only a part of what they wrote are told apart from the ones they never wrote', () => {
+    const inPart = (quote: string): boolean => saidInPart(db, mission, answersFrom(SHOWN), quote)
+    send('Sí, pero obligatorio si es envío a casa. Guárdala.')
+    send('¿Lo dejo ya?')
+    for (const quote of ['Guárdala.', 'sí', 'Obligatorio si es envío', 'Lo dejo ya']) { expect(said(quote)).toBeUndefined(); expect(inPart(quote)).toBe(true) }
+    for (const quote of ['Constrúyela', 'guarda', 'sí guárdala', '?', '']) expect(inPart(quote)).toBe(false)
+    send('> Save it and build it alone.')
+    send('Build it', 10, { surface: 'mcp' })
+    send('Do it now', 0)
+    for (const quote of ['Save it', 'Build', 'Do it']) expect(inPart(quote)).toBe(false)
   })
 
   it('may be one character, or a picture, where that is a whole answer', () => {

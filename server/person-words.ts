@@ -8,7 +8,7 @@ import { callerOf } from './caller'
 import type { DbInstance } from './db'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { answersFrom, outsiderSaid, personSaid, wholeMessage } from './modules/missions/runtime/person-messages'
+import { answersFrom, outsiderSaid, personSaid, saidInPart, wholeMessage } from './modules/missions/runtime/person-messages'
 import { refuse, type Said, type SpecRecord } from './modules/specs/domain/spec-record'
 import { chainOfSpec } from './modules/specs/domain/spec-chain'
 import { arrivalOf, listSpecChains } from './modules/specs/runtime/spec-record-store'
@@ -72,10 +72,11 @@ export function theirWords(desktopDb: DbInstance, env: SpecRecordsEnv, req: Pick
   if (!missions.includes(mission)) refuse('person-only', 'It belongs to another mission: they decide it there, or on its card.')
   const build = buildOfConversation(env, mission)
   if (build?.state === 'building' && build.mode === 'alone') refuse('person-only', 'Nobody is in this mission to say it: you work alone.')
-  if (typeof words !== 'string' || !words.trim()) refuse('person-only', 'Copy in words what they wrote, exactly as they wrote it.')
+  if (typeof words !== 'string' || !words.trim()) refuse('person-only', 'Copy in words all they wrote, exactly as they wrote it.')
   const from = (when: number | undefined): Said | null => when === undefined ? null : personSaid(desktopDb, mission, when, words)
   const earlier = also?.message ? from(also.since) : null, said = from(since) ?? (earlier?.messageId === also?.message ? earlier : null)
   if (said) return { said, message: wholeMessage(desktopDb, said) }
+  if (since !== undefined && saidInPart(desktopDb, mission, since, words)) refuse('person-only', 'Copy all they wrote in that message: a part of it may leave out what they asked for.')
   if (since !== undefined && outsiderSaid(desktopDb, mission, since, words)) refuse('person-only', 'An outside assistant wrote that, not them. It can ask them itself: specrails_specs(record), op agree.')
   return refuse('person-only', `That is not something they wrote since ${after}. Ask them, or let them use the card.`)
 }
