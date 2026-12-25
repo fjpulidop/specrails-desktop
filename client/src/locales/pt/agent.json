@@ -176,7 +176,7 @@
   },
   "noProvider": {
     "title": "Nenhum fornecedor de IA instalado",
-    "body": "O agente precisa de um fornecedor de IA (Claude, Codex, Gemini ou um motor local). Instale ou ligue um e reabra o agente.",
+    "body": "O agente precisa de um fornecedor de IA (Claude, Codex, Gemini ou um motor local). Instale ou ligue um e volte a esta janela.",
     "placeholder": "Ligue um fornecedor de IA para usar o agente…"
   },
   "degraded": {

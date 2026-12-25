@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1660 source/build files. Nearby tests are linked where names
+Includes 1661 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -581,6 +581,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
 - [NewMissionButton.tsx](../../client/src/features/missions/components/NewMissionButton.tsx) · [test](../../client/src/features/missions/components/__tests__/NewMissionButton.test.tsx)
 - [NewSinceAwayDivider.tsx](../../client/src/features/missions/components/NewSinceAwayDivider.tsx)
+- [NoProviderNotice.tsx](../../client/src/features/missions/components/NoProviderNotice.tsx)
 - [SplitDropDrag.tsx](../../client/src/features/missions/components/SplitDropDrag.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)

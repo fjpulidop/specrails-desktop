@@ -176,7 +176,7 @@
   },
   "noProvider": {
     "title": "未安装 AI 提供商",
-    "body": "代理需要一个 AI 提供商（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，重新打开代理。",
+    "body": "代理需要一个 AI 提供商（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，回到此窗口即可。",
     "placeholder": "连接一个 AI 提供商以使用代理…"
   },
   "degraded": {

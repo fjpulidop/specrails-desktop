@@ -176,7 +176,7 @@
   },
   "noProvider": {
     "title": "No AI provider installed",
-    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one, then reopen the agent.",
+    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one and come back to this window.",
     "placeholder": "Connect an AI provider to use the agent…"
   },
   "degraded": {

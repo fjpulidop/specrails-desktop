@@ -208,17 +208,7 @@ export function registerProjectRoutes(router: Router, deps: {
     // provider-auto-detection). The refresh runs in the BACKGROUND so
     // registration latency never pays for CLI probes; the defaulting below uses
     // the last cached snapshot (null before the first startup detection).
-    refreshDetection()
-      .then(({ snapshot, changed }) => {
-        if (!changed) return
-        broadcast({
-          type: 'providers.detected_changed',
-          detected: snapshot.detected,
-          providers: snapshot.providers,
-          timestamp: new Date().toISOString(),
-        } as unknown as WsMessage)
-      })
-      .catch(() => { /* detection failure never blocks registration */ })
+    refreshDetection().catch(() => { /* detection failure never blocks registration */ })
     const detectedNow: string[] = getDetectedIdsSync() ?? []
     // Normalise to a providers list. Wire compat: `providers`/`provider` are
     // still accepted and recorded, but the DETECTED set is authoritative for

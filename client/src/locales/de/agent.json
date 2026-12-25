@@ -176,7 +176,7 @@
   },
   "noProvider": {
     "title": "Kein KI-Anbieter installiert",
-    "body": "Der Agent braucht einen KI-Anbieter (Claude, Codex, Gemini oder eine lokale Engine). Installiere oder verbinde einen und öffne den Agenten erneut.",
+    "body": "Der Agent braucht einen KI-Anbieter (Claude, Codex, Gemini oder eine lokale Engine). Installiere oder verbinde einen und komm in dieses Fenster zurück.",
     "placeholder": "Verbinde einen KI-Anbieter, um den Agenten zu nutzen…"
   },
   "degraded": {

@@ -176,7 +176,7 @@
   },
   "noProvider": {
     "title": "Aucun fournisseur d'IA installé",
-    "body": "L’agent a besoin d’un fournisseur d’IA (Claude, Codex, Gemini ou un moteur local). Installez-en ou connectez-en un, puis rouvrez l’agent.",
+    "body": "L’agent a besoin d’un fournisseur d’IA (Claude, Codex, Gemini ou un moteur local). Installez-en ou connectez-en un, puis revenez à cette fenêtre.",
     "placeholder": "Connectez un fournisseur d’IA pour utiliser l’agent…"
   },
   "degraded": {

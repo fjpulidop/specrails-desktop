@@ -82,7 +82,7 @@ export function createDesktopRouter(
   // Cloud profiles (modules/cloud-profiles): Specs and settings kept in step between the person's computers.
   registerCloudRoutes(router, options.cloudProfiles ?? (() => null))
   registerOrderRoutes(router, options.cloudProfiles ?? (() => null))
-  registerRuntimeProviderRoutes(router, { broadcast })
+  registerRuntimeProviderRoutes(router)
   registerCoreUpdateRoutes(router, { registry, broadcast, autoUpdate: options.coreAutoUpdate })
   // Desktop app updates over HTTP (MCP): manifest check + relay to the window's updater.
   registerDesktopUpdateRoutes(router, { desktopDb: registry.desktopDb, broadcast })
