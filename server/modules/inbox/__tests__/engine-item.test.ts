@@ -26,6 +26,9 @@ describe('Specs on rails that wait for something only the person can put right',
     ['gemini', 'signin', 'API key not valid', undefined],
     ['codex', 'engine', 'spawn codex ENOENT', undefined],
     ['git', 'signin', 'To get started with GitHub CLI, please run: gh auth login', 'gh auth login'],
+    ['git', 'signin', "fatal: could not read Username for 'https://github.com': terminal prompts disabled", 'gh auth login'],
+    // Another server has its own way to sign in, which nobody knows here.
+    ['git', 'signin', "fatal: could not read Username for 'https://git.example': terminal prompts disabled", undefined],
     // Signing in again does not unlock the key it signs with: only what git said tells what to do.
     ['git', 'signin', 'error: gpg failed to sign the data', undefined],
   ] as const)('is asked by one of them, with what to type when there is something: %s, %s, “%s”', (of, why, said, command) => {
