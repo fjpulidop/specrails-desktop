@@ -864,10 +864,6 @@
     "dismissed": "Workspace plan dismissed.",
     "readyCreated": "Workspace ready: created project “{{project}}” with {{repositories}}.",
     "readyExtended": "Workspace ready: added {{repositories}} to “{{project}}”.",
-    "replyCreated": "Workspace ready: created project “{{project}}” (projectId {{projectId}}) with {{repositories}}. The mission is pinned to it; continue.",
-    "replyExtended": "Workspace ready: added to project “{{project}}” (projectId {{projectId}}): {{repositories}}. Continue.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Added to spec #{{id}}.",
     "creating": "Creating the repository…",
     "newRepository": "New repository",
     "elsewhere": "This plan is decided on the computer that has the mission."

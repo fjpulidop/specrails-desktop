@@ -864,10 +864,6 @@
     "dismissed": "Arbeitsbereichsplan verworfen.",
     "readyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ mit {{repositories}} erstellt.",
     "readyExtended": "Arbeitsbereich bereit: {{repositories}} zu „{{project}}“ hinzugefügt.",
-    "replyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ (projectId {{projectId}}) mit {{repositories}} erstellt. Die Mission ist daran gebunden; mach weiter.",
-    "replyExtended": "Arbeitsbereich bereit: zum Projekt „{{project}}“ (projectId {{projectId}}) hinzugefügt: {{repositories}}. Mach weiter.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Zur Spec #{{id}} hinzugefügt.",
     "creating": "Repository wird erstellt…",
     "newRepository": "Neues Repository",
     "elsewhere": "Über diesen Plan wird auf dem Computer entschieden, der die Mission hat."

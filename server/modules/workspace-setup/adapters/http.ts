@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express'
-import type { WorkspaceSetup } from '../application'
+import type { WorkspaceApplied, WorkspaceSetup } from '../application'
 import { parseWorkspacePlan, type PlanSelection, type WorkspacePlan } from '../domain'
 import { WorkspaceSetupError } from '../ports'
 
@@ -18,6 +18,8 @@ interface WorkspacePlanRouterDeps {
   planBlocks: (content: string) => unknown[]
   /** Persists the accepted decision; false when the card was already decided. */
   recordAccepted: (messageId: string, proposalIndex: number, config: Record<string, unknown>) => boolean
+  /** The mission goes on in the project that was set up: it is pinned to it and its agent is told, in a turn of the app's own. */
+  goOn: (conversationId: string, turnKey: string, applied: WorkspaceApplied) => { queueId: string; queued: boolean }
 }
 
 function selectionOf(body: Record<string, unknown>): PlanSelection {
@@ -99,9 +101,9 @@ export function createWorkspacePlanRouter(deps: WorkspacePlanRouterDeps): Router
     try {
       const applied = await deps.setup.apply(found.plan, selectionOf(body), cloneIdsOf(body))
       const config = { projectId: applied.projectId, projectName: applied.projectName, created: applied.created, specId: applied.specId, repositories: applied.repositories }
-      // Recorded only after success; a concurrent second apply finds its own work already there and records nothing new.
-      deps.recordAccepted(String(req.params.messageId), found.proposalIndex, config)
-      res.json({ applied })
+      // Recorded only after success; a concurrent second apply finds its own work already there, records nothing new and tells the agent nothing.
+      const messageId = String(req.params.messageId), first = deps.recordAccepted(messageId, found.proposalIndex, config)
+      res.json({ applied, turn: first ? deps.goOn(String(req.params.id), `workspace:${messageId}:${found.proposalIndex}`, applied) : null })
     } catch (error) { sendError(res, error) }
   })
 

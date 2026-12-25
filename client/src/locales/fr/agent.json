@@ -864,10 +864,6 @@
     "dismissed": "Plan d'espace de travail ignoré.",
     "readyCreated": "Espace de travail prêt : projet « {{project}} » créé avec {{repositories}}.",
     "readyExtended": "Espace de travail prêt : {{repositories}} ajouté à « {{project}} ».",
-    "replyCreated": "Espace de travail prêt : projet « {{project}} » créé (projectId {{projectId}}) avec {{repositories}}. La mission y est rattachée ; continue.",
-    "replyExtended": "Espace de travail prêt : ajouté au projet « {{project}} » (projectId {{projectId}}) : {{repositories}}. Continue.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Ajouté à la spec #{{id}}.",
     "creating": "Création du dépôt…",
     "newRepository": "Nouveau dépôt",
     "elsewhere": "Ce plan se décide sur l’ordinateur qui a la mission."

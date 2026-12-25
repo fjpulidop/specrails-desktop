@@ -864,10 +864,6 @@
     "dismissed": "ワークスペースプランを却下しました。",
     "readyCreated": "ワークスペース準備完了: {{repositories}} でプロジェクト「{{project}}」を作成しました。",
     "readyExtended": "ワークスペース準備完了: {{repositories}} を「{{project}}」に追加しました。",
-    "replyCreated": "ワークスペース準備完了: {{repositories}} でプロジェクト「{{project}}」(projectId {{projectId}}) を作成しました。ミッションはこのプロジェクトに固定されています。続けてください。",
-    "replyExtended": "ワークスペース準備完了: プロジェクト「{{project}}」(projectId {{projectId}}) に追加: {{repositories}}。続けてください。",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Spec #{{id}} に追加しました。",
     "creating": "リポジトリを作成しています…",
     "newRepository": "新しいリポジトリ",
     "elsewhere": "このプランは、ミッションのあるコンピューターで決定します。"

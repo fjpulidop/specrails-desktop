@@ -379,6 +379,9 @@ function waitMsOf(args: Row): number {
   return Math.min(Math.max(0, Math.floor(raw)), WAIT_MAX_MS)
 }
 
+/** What says that a turn began, answered or failed. */
+const TURN_EVENTS = { done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] }
+
 /**
  * Starts a turn and waits (bounded) for its settling event. The listener is
  * attached before the request so a fast reply is never missed. A queued input
@@ -403,8 +406,8 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
     response = await start()
-    // The same text within seconds is the message already admitted: follow that one.
-    if (typeof response.duplicateOf === 'string') options.queueId = response.duplicateOf
+    // The input the server admitted: the same text within seconds is the message already there, and a turn of the app's own has its own.
+    options.queueId = str(response.duplicateOf) ?? str(response.queueId) ?? options.queueId
     started = response.queued !== true
     for (const msg of early.splice(0)) handle(msg)
     if (!unsubscribe || options.waitsFor?.() === false) return { response, settled: { status: 'pending' } }
@@ -539,7 +542,7 @@ async function workspacePreview(ctx: V2CallContext, id: string, card: MissionCar
   return record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/preview`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) })).preview)
 }
 
-/** Approve: clone/create what is missing, create or extend the project, pin the mission, tell the agent (a turn). */
+/** Approve: the app clones/creates what is missing, creates or extends the project, moves the mission to it and tells its agent, whose turn this waits for. */
 async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, ref: Ref, card: MissionCard): Promise<unknown> {
   const decision = String(args.decision)
   if (decision === 'dismiss') {
@@ -547,18 +550,18 @@ async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, re
     return result({ mission: ref, card: card.id, decision }, { summary: ctx.v2.t('missions.summary.card_dismissed', { card: card.id, mission: ref }), refs: { mission: ref } })
   }
   if (decision !== 'approve') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.card_decided', { card: card.id, decisions: 'approve, dismiss' }))
-  // Clones can take minutes: the app route holds the request until every clone and registration settled.
-  const applied = record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 })).applied)
-  const projectId = String(applied.projectId)
-  await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, { pinnedProjectId: projectId })
+  let done: Row = {}
+  const { settled } = await sendAndWait(ctx, id, async () => {
+    // Clones can take minutes: the app route holds the request until every clone and registration settled.
+    done = record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 }))
+    // Counted from the start of its own turn: what the agent was still saying meanwhile answers something else.
+    return { ...record(done.turn), queued: true }
+  }, { waitMs: waitMsOf(args), queueId: null, ...TURN_EVENTS, waitsFor: () => done.turn !== null })
+  const applied = record(done.applied), projectId = String(applied.projectId)
   const repositories = (Array.isArray(applied.repositories) ? applied.repositories : []).map(record)
-  const list = repositories.map((repository) => ctx.v2.t('missions.reply.workspace_repository', { name: String(repository.name), id: String(repository.repositoryId), path: String(repository.path) })).join('; ')
-  const vars = { project: String(applied.projectName), projectId, repositories: list }
-  const reply = `${ctx.v2.t(applied.created === true ? 'missions.reply.workspace_created' : 'missions.reply.workspace_extended', vars)}${typeof applied.specId === 'number' ? ` ${ctx.v2.t('missions.reply.workspace_spec', { id: applied.specId })}` : ''}`
   const row = ctx.registry.getProjectRow(projectId)
   const projectRefValue = row ? formatRef('project', row.slug) : null
-  // The agent continues from the person's reply, exactly as after the card in the app.
-  const sent = await sendMessage(ctx, { ref, message: reply, options: optionsOf(args) }, { skipSelf: true })
+  const turn = record(done.turn), sent = await turnResult(ctx, id, ref, { accepted: true, ...turn }, settled, { queueId: str(turn.queueId) ?? undefined })
   if (!isV2Result(sent)) return sent
   return result({ ...(sent.data as Row), workspace: { project: projectRefValue, projectId, created: applied.created === true, repositories: repositories.map((repository) => ({ name: repository.name, repositoryId: repository.repositoryId, path: repository.path, action: repository.action })) } }, {
     ...sent,
@@ -649,7 +652,7 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     ...(ctx.firstPartyAgent ? { byAgent: true } : {}),
     // The session language (or the app's): the mission writes its cards in it.
     language: ctx.v2.lang,
-  })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
+  })), { waitMs: waitMsOf(args), queueId, ...TURN_EVENTS })
   return turnResult(ctx, id, ref, response, settled, { queueId: str(response.duplicateOf) ?? queueId })
 }
 

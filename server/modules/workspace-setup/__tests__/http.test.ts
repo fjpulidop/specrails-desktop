@@ -15,11 +15,12 @@ function app(over: { message?: PlanMessage | null; setup?: Partial<WorkspaceSetu
     ...over.setup,
   } as WorkspaceSetup
   const recordAccepted = vi.fn(over.recordAccepted ?? (() => true))
+  const goOn = vi.fn((_conversationId: string, queueId: string) => ({ queueId, queued: false }))
   const message = over.message === undefined ? { role: 'assistant', content: `Plan:\n${block}`, intents: [] } : over.message
   const server = express()
   server.use(express.json())
-  server.use(createWorkspacePlanRouter({ setup, message: () => message, planBlocks: extractWorkspacePlanBlocks, recordAccepted }))
-  return { server, setup, recordAccepted }
+  server.use(createWorkspacePlanRouter({ setup, message: () => message, planBlocks: extractWorkspacePlanBlocks, recordAccepted, goOn }))
+  return { server, setup, recordAccepted, goOn }
 }
 
 const url = (action: string) => `/conversations/c1/messages/m1/workspace-plan/${action}`
@@ -33,12 +34,21 @@ describe('workspace plan routes', () => {
     expect(setup.preview).toHaveBeenCalledWith(expect.objectContaining({ project: { mode: 'create', name: 'Checkout' } }), { include: [0], destinations: { 0: '/d' }, projectName: 'Shop' })
   })
 
-  it('applies, then records the decision', async () => {
-    const { server, setup, recordAccepted } = app()
+  it('applies, then records the decision and lets the mission go on', async () => {
+    const { server, setup, recordAccepted, goOn } = app()
     const res = await request(server).post(url('apply')).send({ proposalIndex: 0, cloneIds: { 0: 'abcdef12-3456', 1: 'bad id' } })
     expect(res.status).toBe(200)
     expect(setup.apply).toHaveBeenCalledWith(expect.anything(), { destinations: {} }, { 0: 'abcdef12-3456' })
     expect(recordAccepted).toHaveBeenCalledWith('m1', 0, expect.objectContaining({ projectId: 'p1', created: true }))
+    expect(goOn).toHaveBeenCalledWith('c1', 'workspace:m1:0', expect.objectContaining({ projectId: 'p1' }))
+    expect(res.body.turn).toEqual({ queueId: 'workspace:m1:0', queued: false })
+  })
+
+  it('tells the agent once when the same plan is approved twice at the same time', async () => {
+    const { server, goOn } = app({ recordAccepted: () => false })
+    const res = await request(server).post(url('apply')).send({ proposalIndex: 0 })
+    expect(res.body).toMatchObject({ applied: { projectId: 'p1' }, turn: null })
+    expect(goOn).not.toHaveBeenCalled()
   })
 
   it('refuses a decided plan', async () => {
@@ -49,11 +59,12 @@ describe('workspace plan routes', () => {
   })
 
   it('answers the setup error and records nothing', async () => {
-    const { server, recordAccepted } = app({ setup: { apply: vi.fn(async () => { throw new WorkspaceSetupError('clone_failed', 'web: failed', 502) }) } })
+    const { server, recordAccepted, goOn } = app({ setup: { apply: vi.fn(async () => { throw new WorkspaceSetupError('clone_failed', 'web: failed', 502) }) } })
     const res = await request(server).post(url('apply')).send({ proposalIndex: 0 })
     expect(res.status).toBe(502)
     expect(res.body).toEqual({ error: 'clone_failed', message: 'web: failed' })
     expect(recordAccepted).not.toHaveBeenCalled()
+    expect(goOn).not.toHaveBeenCalled()
   })
 
   it.each([

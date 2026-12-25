@@ -864,10 +864,6 @@
     "dismissed": "Piano dello spazio di lavoro ignorato.",
     "readyCreated": "Spazio di lavoro pronto: progetto «{{project}}» creato con {{repositories}}.",
     "readyExtended": "Spazio di lavoro pronto: {{repositories}} aggiunto a «{{project}}».",
-    "replyCreated": "Spazio di lavoro pronto: creato il progetto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La missione è collegata a esso; continua.",
-    "replyExtended": "Spazio di lavoro pronto: aggiunto al progetto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continua.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Aggiunto alla spec #{{id}}.",
     "creating": "Creazione del repository…",
     "newRepository": "Nuovo repository",
     "elsewhere": "Questo piano si decide sul computer che ha la missione."

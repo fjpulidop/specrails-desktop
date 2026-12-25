@@ -864,10 +864,6 @@
     "dismissed": "已忽略工作区计划。",
     "readyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”。",
     "readyExtended": "工作区就绪：已将 {{repositories}} 添加到“{{project}}”。",
-    "replyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”(projectId {{projectId}})。任务已固定到该项目；请继续。",
-    "replyExtended": "工作区就绪：已添加到项目“{{project}}”(projectId {{projectId}})：{{repositories}}。请继续。",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "已添加到 Spec #{{id}}。",
     "creating": "正在创建仓库…",
     "newRepository": "新仓库",
     "elsewhere": "这个计划在拥有该任务的电脑上决定。"

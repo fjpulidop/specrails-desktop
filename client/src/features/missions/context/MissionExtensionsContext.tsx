@@ -42,8 +42,6 @@ export interface MissionFenceCardProps {
   isStreaming: boolean
   /** Another computer has the mission: what is not decided yet is decided there. */
   elsewhere?: boolean
-  /** Sends a user reply (the composer's send). */
-  onSend?: (text: string) => void
 }
 
 /** A mode marker an extension shows on a run: icon + text, never color alone. */

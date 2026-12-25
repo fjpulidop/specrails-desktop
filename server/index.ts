@@ -94,12 +94,12 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
-import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
-import { createWorkspaceSetup, extractWorkspacePlanBlocks } from './modules/workspace-setup'
+import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
 import { createAppWorkspacePort } from './modules/workspace-setup/adapters/app'
 import { createWorkspacePlanRouter } from './modules/workspace-setup/adapters/http'
 import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-host-registry'
@@ -1139,6 +1139,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
       kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
     }).ok,
+    goOn: (conversationId, turnKey, applied) => {
+      updateAgentConversation(registry.desktopDb, conversationId, { pinned_project_id: applied.projectId })
+      const queued = agentChatManager.isBusy(conversationId)
+      void agentChatManager.startAutomaticTurn(conversationId, workspaceReadyNote(applied), { turnKey, label: 'Specrails' }).catch(logRejection('workspace plan turn'))
+      return { queueId: turnKey, queued }
+    },
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
