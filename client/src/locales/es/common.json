@@ -115,6 +115,7 @@
       "aiProviders": "los proveedores de IA",
       "mcpServer": "el servidor MCP",
       "mobileCompanion": "la app móvil complementaria",
+      "cloudProfiles": "los perfiles en la nube",
       "existingProjects": "las verificaciones y reglas de tu proyecto",
       "updates": "las actualizaciones",
       "dailyBudget": "los límites de gasto",

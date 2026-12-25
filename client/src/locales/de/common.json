@@ -115,6 +115,7 @@
       "aiProviders": "KI-Anbieter",
       "mcpServer": "den MCP-Server",
       "mobileCompanion": "die mobile Begleit-App",
+      "cloudProfiles": "Cloud-Profile",
       "existingProjects": "die Prüfungen und Regeln deines Projekts",
       "updates": "Updates",
       "dailyBudget": "Ausgabenlimits",

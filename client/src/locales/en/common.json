@@ -115,6 +115,7 @@
       "aiProviders": "AI providers",
       "mcpServer": "the MCP server",
       "mobileCompanion": "the mobile companion",
+      "cloudProfiles": "cloud profiles",
       "existingProjects": "your project's checks and rules",
       "updates": "updates",
       "dailyBudget": "spending limits",
