@@ -1142,10 +1142,18 @@
     "interruptingHint": "Erneut Esc stoppt ihn sofort."
   },
   "automaticTurn": {
-    "generic": "Automatischer Zug",
+    "automatic": "Automatischer Zug",
     "network": "Automatischer Zug · Weiter nach dem Ausfall",
-    "rail": "Automatischer Zug · Aufsicht des Rails",
-    "intent": "Automatischer Zug · Neues zum Intent"
+    "continued": "Automatischer Zug · Selbstständig fortgesetzt",
+    "session": "Automatischer Zug · Weiter in einer neuen Sitzung",
+    "workspace": "Automatischer Zug · Der Arbeitsbereich ist bereit",
+    "intent": "Automatischer Zug · Neues zum Intent",
+    "agreement": "Automatischer Zug · Zu deiner Zustimmung",
+    "build": "Automatischer Zug · Der Bau der Spec beginnt",
+    "delivery": "Automatischer Zug · Ergebnis der Lieferung",
+    "checks": "Automatischer Zug · Checks fehlgeschlagen",
+    "merge": "Automatischer Zug · Pull Request muss aktualisiert werden",
+    "rail": "Automatischer Zug · Aufsicht des Rails"
   },
   "terminalTabs": {
     "mission": "Mission",

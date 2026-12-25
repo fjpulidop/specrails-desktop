@@ -151,6 +151,10 @@ first word the id of the row that it becomes, so it is one element from then on:
   ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
   duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
   not, the line is plain text.
+- **What Specrails says to the agent** is not a message of the person: a quiet line
+  ([`AgentAutomaticTurn`](components/AgentAutomaticTurn.tsx)) says what it is about ("Automatic turn · The checks failed") and opens its
+  text, also while it waits. What each is about comes from its key
+  ([`automatic-turns.ts`](../../../../server/modules/missions/runtime/automatic-turns.ts)), and its words are `automaticTurn.*` in `agent.json`.
 - **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
   pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
   a message is sent until the last word is out.

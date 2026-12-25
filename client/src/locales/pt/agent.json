@@ -1142,10 +1142,18 @@
     "interruptingHint": "Esc de novo para agora."
   },
   "automaticTurn": {
-    "generic": "Turno automático",
+    "automatic": "Turno automático",
     "network": "Turno automático · Retoma após a queda",
-    "rail": "Turno automático · Supervisor do rail",
-    "intent": "Turno automático · Novidades do Intent"
+    "continued": "Turno automático · Continuou sozinha",
+    "session": "Turno automático · Continua numa nova sessão",
+    "workspace": "Turno automático · O espaço de trabalho está pronto",
+    "intent": "Turno automático · Novidades do Intent",
+    "agreement": "Turno automático · Sobre o seu acordo",
+    "build": "Turno automático · Começa a construir a Spec",
+    "delivery": "Turno automático · Como terminou a entrega",
+    "checks": "Turno automático · Os checks falharam",
+    "merge": "Turno automático · É preciso atualizar o pull request",
+    "rail": "Turno automático · Supervisor do rail"
   },
   "terminalTabs": {
     "mission": "Missão",

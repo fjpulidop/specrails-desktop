@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { AgentMessage } from '../../lib/agent-api'
 import { __resetNewSinceAway, firstNewRow, useNewSinceAway } from '../useNewSinceAway'
 
-type Row = { id: string; role: string; content: string; conversation_id: string }
+type Row = { id: string; role: string; content: string; conversation_id: string; context_refs?: AgentMessage['context_refs'] }
 const row = (id: string, role = 'assistant', conversation = 'c1'): Row => ({ id, role, content: id, conversation_id: conversation })
 const shows = () => true
 
@@ -43,7 +44,11 @@ it('clears the line once the person writes in the mission', () => {
   rerender({ rows: [row('a1'), row('a2')] })
   comeBack()
   expect(result.current).toBe('a2')
-  rerender({ rows: [row('a1'), row('a2'), row('u2', 'user')] })
+  // What Specrails says to the agent is on their side too, and they have not written it.
+  const said = { ...row('u2', 'user'), context_refs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::' }] as unknown as Row['context_refs'] }
+  rerender({ rows: [row('a1'), row('a2'), said] })
+  expect(result.current).toBe('a2')
+  rerender({ rows: [row('a1'), row('a2'), said, row('u3', 'user')] })
   expect(result.current).toBeNull()
 })
 

@@ -113,6 +113,8 @@ beforeEach(() => {
   vi.mocked(agentApi.listAgentConversations).mockResolvedValue([])
   vi.mocked(agentApi.createAgentConversation).mockResolvedValue(api.conv)
   vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv, messages: [] })
+  // Whole: what a test before was to be answered once may be left.
+  vi.mocked(agentApi.sendAgentMessage).mockReset().mockResolvedValue({ queued: false })
   vi.mocked(agentApi.getMcpStatus).mockResolvedValue({ enabled: true, running: true })
   vi.mocked(agentApi.editQueuedAgentMessage).mockResolvedValue('saved')
   vi.mocked(agentApi.steerQueuedAgentMessage).mockResolvedValue('saved')
@@ -664,6 +666,8 @@ describe('AgentChatProvider', () => {
       messages: [
         { id: 'u1', conversation_id: 'c1', role: 'user', content: 'first prompt', created_at: '' },
         { id: 'u2', conversation_id: 'c1', role: 'user', content: 'second prompt', created_at: '' },
+        // What Specrails says to the agent is none of theirs.
+        { id: 'u3', conversation_id: 'c1', role: 'user', content: 'The checks failed.', context_refs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::' } as never], created_at: '' },
       ],
     })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
@@ -1514,6 +1518,17 @@ describe('AgentComposer queue-edit mode', () => {
     expect(agentApi.abortAgentTurn).not.toHaveBeenCalled()
   })
 
+  it('shows what Specrails has for the agent as a line of its own while it waits, and does not offer it as a message of theirs', async () => {
+    const box = await openWithQueuedMessages(['mine'])
+    const key = 'rail:p1:7:ci:2::'
+    await act(async () => { wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: key, text: 'The checks of the pull request you delivered failed.', contextRefs: [{ kind: 'system-briefing', id: key, label: 'Specrails', token: '', metadata: { automatic: true } }], deliveryMode: 'queue', timestamp: new Date().toISOString() }) })
+    expect(screen.getByTestId('queued')).toHaveTextContent('2')
+    expect(screen.getAllByTestId('agent-queued-message')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Automatic turn · The checks failed' })).toBeInTheDocument()
+    fireEvent.keyDown(box, { key: 'ArrowUp' })
+    expect(editorText(box)).toBe('mine')
+  })
+
   it('edits the chosen queued message from its menu using the composer without losing an existing draft', async () => {
     const box = await openWithQueuedMessages(['first queued', 'second queued'])
     inputEditor(box, 'Unsent draft')
@@ -1813,6 +1828,7 @@ describe('Mission conversation accessibility and navigation', () => {
     await act(async () => { fireEvent.click(screen.getByText('send')) })
     const turn = turnOf('c1')
     await act(async () => { turn.say('First', 'said-1'); turn.close('said-1') })
+    expect(await within(log).findByText('First')).toBeInTheDocument()
     expect(log.scrollTop).toBe(800)
     act(goUp)
     const pill = await screen.findByTestId('agent-jump-to-latest')
@@ -1828,6 +1844,22 @@ describe('Mission conversation accessibility and navigation', () => {
     await act(async () => { fireEvent.click(pill) })
     expect(log.scrollTop).toBe(800)
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
+  })
+
+  it('leaves them there too when Specrails says something to the agent, as it waits and as its turn begins', async () => {
+    const { log, goUp } = await openTall()
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { turnOf('c1').say('First', 'said-1') })
+    act(goUp)
+    const key = 'rail:p1:7:ci:2::'
+    const said = { conversationId: 'c1', queueId: key, text: 'The checks of the pull request failed.', contextRefs: [{ kind: 'system-briefing', id: key, label: 'Specrails', token: '', metadata: { automatic: true } }], timestamp: new Date().toISOString() }
+    await act(async () => { wsHandler!({ type: 'agent_queued', deliveryMode: 'queue', ...said }) })
+    expect(within(log).getByTestId('agent-queued-messages')).toHaveTextContent('Automatic turn · The checks failed')
+    expect(log.scrollTop).toBe(300)
+    await act(async () => { wsHandler!({ type: 'agent_dequeued', messageId: 'said-by-specrails', ...said }) })
+    expect(screen.queryByTestId('agent-queued-messages')).toBeNull()
+    expect(within(log).getByRole('button', { name: 'Automatic turn · The checks failed' })).toBeInTheDocument()
+    expect(log.scrollTop).toBe(300)
   })
 
   it('stays at the end when something as tall comes in the place of what goes, and the browser had made the scroll fit', async () => {

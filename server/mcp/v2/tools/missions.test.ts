@@ -363,6 +363,16 @@ describe('specrails_missions: send and wait', () => {
     expect(after.envelope.data.messageList).toEqual([expect.objectContaining({ role: 'assistant', text: 'Done: long task' })])
   })
 
+  it('tells what Specrails wrote by itself from what the person wrote', async () => {
+    const id = mission()
+    say(id, 'user', 'Export the clients')
+    addAgentMessage(h.db, { conversationId: id, role: 'user', content: 'The checks of the pull request you delivered failed.', contextRefs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::', label: 'Specrails', token: '', metadata: { automatic: true } }] as never })
+    queue.set(id, [{ queueId: 'spec-delivery:p1:7:1', text: 'The delivery you asked for ended without a result.', deliveryMode: 'queue', timestamp: 't', contextRefs: [{ kind: 'system-briefing', id: 'spec-delivery:p1:7:1', metadata: { automatic: true } }] }])
+    const read = await missions({ action: 'get', ref: `mission:${id}`, fields: ['messages', 'queue'] })
+    expect(read.envelope.data.messageList.map(({ role, automatic }: Row) => [role, automatic])).toEqual([['user', undefined], ['user', 'checks']])
+    expect(read.envelope.data.queue).toMatchObject([{ automatic: 'delivery' }])
+  })
+
   it('queues while busy and reports a failed turn', async () => {
     const id = mission()
     busy.add(id)

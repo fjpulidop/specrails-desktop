@@ -75,8 +75,14 @@ describe('mobile mission view', () => {
       { id: 'e', role: 'user', content: 'Build this Spec alone…', context_refs: ref('rail:p1:7:start:0:', { automatic: true }) },
       { id: 'f', role: 'user', content: 'A note for the builder…', context_refs: ref('rail-note:c1:20:A note', { automatic: true }) },
     ] })
+    // One that waits behind what the agent is doing is not the person's either.
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [
+      { queueId: 'q1', text: 'And the prices', deliveryMode: 'queue', contextRefs: [] },
+      { queueId: 'resolve:p1:7:checks-failing:c0ffee', text: 'The person asked you to fix…', deliveryMode: 'queue', contextRefs: ref('resolve:p1:7:checks-failing:c0ffee', { automatic: true }) },
+    ] })
+    expect(waiting.pendingMessages.map(m => m.automatic)).toEqual([undefined, 'checks'])
     // An opening turn of the old Intent reads as an ordinary automatic turn; a reference without `automatic` is a briefing an older version posted.
-    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'rail', 'rail'])
+    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'build', 'rail'])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
 

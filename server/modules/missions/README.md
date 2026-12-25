@@ -224,6 +224,12 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
   that was away, or a window of a computer that has just woken up, may still show
   it. The same words to another question are not a repeat. Whoever sends what the
   person tapped sends it; what they write does not carry it.
+- **Turns that Specrails starts** (`startAutomaticTurn`: the checks of a pull request
+  failed, a delivery ended, something came up on the card of an Intent) are rows of the
+  person's side that they did not write. The key of each says what it is about
+  ([automatic-turns.ts](runtime/automatic-turns.ts), which also runs in a page): the
+  window and the phone put it in words, and MCP gives it as `automatic`. A key with a
+  new name goes there, with its words, or reads only "Automatic turn".
 - **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure;
   `superviseNow()` every 15 s): heals a Desktop turn Core does not run for 60 s,
   delivers input nothing holds, steers waiting input into the agent's own turn

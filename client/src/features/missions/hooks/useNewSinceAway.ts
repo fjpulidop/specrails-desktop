@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import type { AgentMessage } from '../lib/agent-api'
+import { isFromThePerson } from '../components/AgentAutomaticTurn'
 
-interface Row { id: string; role: string; content: string; conversation_id?: string }
+interface Row extends Pick<AgentMessage, 'context_refs'> { id: string; role: string; content: string; conversation_id?: string }
 
 /** The last message the person saw in each mission (while the window was in front and the mission open). */
 const lastSeen = new Map<string, string>()
@@ -87,7 +89,7 @@ export function useNewSinceAway<T extends Row>(conversationId: string | null | u
     const marked = markers.get(conversationId)
     if (marked) {
       const at = rows.findIndex((row) => row.id === marked)
-      if (at >= 0 && rows.slice(at + 1).some((row) => row.role === 'user')) {
+      if (at >= 0 && rows.slice(at + 1).some(isFromThePerson)) {
         markers.delete(conversationId)
         setMarker(null)
       }
