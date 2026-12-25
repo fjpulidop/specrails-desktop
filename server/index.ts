@@ -125,6 +125,7 @@ import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
 import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
 import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
@@ -725,6 +726,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
   // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
   void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+  // What an earlier version left in the missions is put in the search index now, not before answering (server/modules/agents).
+  void registry.whenWarm().then(() => fillSearchIndex(registry.desktopDb)).catch(logRejection('mission search index'))
   // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
   void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
