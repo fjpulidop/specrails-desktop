@@ -616,6 +616,7 @@
         "./merge"
       ],
       "domain/merge.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-record",
         "./contract"
       ],
