@@ -48,6 +48,16 @@ export function inboxItemOnScreen(item: InboxItem, location: { pathname: string;
   return specId !== null && params.get(SPEC_PARAM) === String(specId)
 }
 
+/**
+ * What an item is about: of the same subject only one notice is given. A Spec that stopped, or that asks to change a criterion,
+ * is named as in `useSpecNotifications`, which tells of it too. Every project numbers its own Specs and chains; a limit of the
+ * whole app is one, whichever project tells of it.
+ */
+function subjectOf(item: InboxItem, category: string): string {
+  if (item.kind === 'stopped' || item.kind === 'amendment') return `${item.kind === 'stopped' ? 'stopped' : 'question'}:spec:${item.projectId}:${item.subjectId}`
+  return `${category}:${item.kind}:${item.limit?.scope === 'desktop' ? '' : `${item.projectId}:`}${item.subjectId}`
+}
+
 interface InboxAttentionInput {
   status: 'loading' | 'ready' | 'error'
   /** Every item of the last snapshot (snoozed / done included). */
@@ -81,7 +91,7 @@ export function useInboxAttention({ status, snapshot, visible, locationRef, open
       const category = attentionCategoryOf(item)
       const event: AttentionEvent = {
         key: `inbox:${inboxItemKey(item)}`,
-        subjectKey: `${category}:${item.kind}:${item.subjectId}`,
+        subjectKey: subjectOf(item, category),
         category,
         projectId: item.projectId,
         title,
