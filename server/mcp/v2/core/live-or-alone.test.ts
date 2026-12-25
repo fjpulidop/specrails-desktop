@@ -7,7 +7,7 @@ import { addAgentMessage, createAgentConversation } from '../../../modules/agent
 import { createHarness, type Harness } from '../__fixtures__/harness'
 import { V2_TOOLS } from '../tools'
 import { ConfirmationLedger } from './confirm'
-import { createCatalog, defineTool, v2ToolCallback, PERSON_YES_MISSING, PERSON_YES_REQUIRED, type V2Callback } from './registry'
+import { createCatalog, defineTool, v2ToolCallback, PERSON_YES_MISCOPIED, PERSON_YES_MISSING, PERSON_YES_REQUIRED, type V2Callback } from './registry'
 import { WRITE_FIELDS } from './views'
 
 // The in-app agent's permissions (design "live or alone", Dec 18): read, write and ai-spawn run in both
@@ -187,6 +187,18 @@ describe('in-app agent: live or alone', () => {
     expect((await invoke({ action: 'erase', confirm: token })).envelope.error).toMatchObject({ code: 'stale', reason: 'expired' })
     expect((await invoke({ action: 'erase', confirm: 'ct1.garbage' })).envelope.error.reason).toBe('malformed')
     expect(ran.erase).toBe(0)
+  })
+
+  it('live: a token copied badly is asked for again, whole, and the yes the person has given counts', async () => {
+    const token = (await invoke({ action: 'erase' })).envelope.error.confirmToken as string
+    message({ at: T0 + 20_000, input: { at: T0 + 20_000 } })
+    clock.now += 30_000
+    const cut = await invoke({ action: 'erase', confirm: token.slice(0, -10) + token.slice(-7) })
+    expect(cut.envelope.error).toMatchObject({ code: 'confirmation_required', message: PERSON_YES_MISCOPIED, reason: 'malformed' })
+    // A new one would be later than their answer.
+    expect(cut.envelope.error).not.toHaveProperty('confirmToken')
+    expect(ran.erase).toBe(0)
+    expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
   })
 
   it('keeps an action\'s own exception as it is, live and alone', async () => {
