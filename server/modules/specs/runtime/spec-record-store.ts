@@ -11,6 +11,7 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { DEFAULT_SPEC_RULES, SPEC_RECORD_SCHEMA_VERSION, SPEC_RULE_NAMES, effectiveRules, validateRule, type SpecRecord, type SpecRuleOverrides, type SpecRules } from '../domain/spec-record'
+import { withReaderQuestions } from '../domain/intent-card'
 import { renderSpecMarkdown } from '../domain/spec-markdown'
 import type { SpecChain } from '../domain/spec-chain'
 
@@ -72,7 +73,7 @@ function isRecord(value: unknown): value is SpecRecord {
 
 export function readSpecRecord(projectHome: string, id: number): SpecRecord | undefined {
   const value = readJson(path.join(specRecordDir(projectHome, id), RECORD_FILE))
-  return isRecord(value) && value.id === id ? value : undefined
+  return isRecord(value) && value.id === id ? withReaderQuestions(value) : undefined
 }
 export function writeSpecRecord(projectHome: string, record: SpecRecord): SpecRecord {
   const directory = specRecordDir(projectHome, record.id)

@@ -557,6 +557,13 @@ export function leaveToBuilder(record: SpecRecord, markId: string, now: string):
   const mark = openMarks(record).find(each => each.id === markId)
   return mark ? place(record, mark, { delegated: true }, { by: 'builder', text: '', at: now }) : record
 }
+/**
+ * What an earlier version had the reader ask the person is still in front of them: it waited for their answer, and the Intent
+ * was not saved without it.
+ */
+export function withReaderQuestions(record: SpecRecord): SpecRecord {
+  return record.state !== 'intent' ? record : openMarks(record).filter(mark => mark.about === 'question' && !mark.who).reduce((next, mark) => place(next, mark, {}), record)
+}
 
 /**
  * The Intent as agreeing to it would leave it: with the recommended answer of every question nobody touched, and the

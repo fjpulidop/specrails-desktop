@@ -3,9 +3,10 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
-import { defineIntent, undoGesture } from '../../specs/domain/intent-card'
+import { answerQuestion, defineIntent, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
+import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore } from '../../specs/runtime/ticket-store'
 import { agreeByPerson, goOnWithKept, type AgreeAsk, type AgreeHost } from './agree-service'
@@ -59,6 +60,15 @@ describe('a yes that cannot be taken yet', () => {
     await expect(yes({ spec: id }, { said: undefined, seen: summaryOf(env, now(id)).intent!.version, decided: true })).rejects.toMatchObject({ code: 'to-decide', needs: { repositories } })
     await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringMatching(/repositor/i)] })
     expect(now(id).state).toBe('intent')
+  })
+  it('waits for what an earlier version had asked the person, and does not leave it to the agent for them', async () => {
+    const id = await intent(), { reading: _reading, ...old } = now(id)
+    writeSpecRecord(env.projectHome, { ...old, marks: [{ id: 'M1', about: 'question', text: 'Who pays when a card is refused?', state: 'open', at: old.updatedAt }] })
+    expect(summaryOf(env, now(id)).intent).toMatchObject({ stage: 'asks', asks: 1 })
+    await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringContaining('Who pays when a card is refused?')] })
+    expect(now(id)).toMatchObject({ state: 'intent', openQuestions: [{ question: 'Who pays when a card is refused?' }] })
+    rewrite(id, record => answerQuestion(record, 0, { answer: 'The shop.' }, record.updatedAt))
+    expect((await yes({ spec: id })).records).toMatchObject([{ state: 'saved', openQuestions: [{ question: 'Who pays when a card is refused?', answer: 'The shop.' }] }])
   })
   it('says that Specrails closed, when that is what cut its start', async () => {
     const id = await intent()

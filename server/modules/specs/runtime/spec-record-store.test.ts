@@ -25,6 +25,14 @@ describe('the Spec store', () => {
     expect(listSpecRecords(home).map(item => item.id)).toEqual([3, 11])
   })
 
+  it('reads the question an earlier version had for the person as a question of the Intent, and writes nothing by reading it', () => {
+    const home = projectHome(), record = proposeIntent(newIntent(4, NOW), { title: 'Refused cards', problem: 'P', outcome: 'O', criteria: [{ text: 'It says that the card was refused.' }] }, 'person', NOW)
+    writeSpecRecord(home, { ...record, marks: [{ id: 'M1', about: 'question', text: 'Who pays when a card is refused?', state: 'open', at: NOW }] })
+    const file = path.join(specRecordDir(home, 4), 'spec.json'), written = fs.readFileSync(file, 'utf8')
+    for (const read of [readSpecRecord(home, 4)!, listSpecRecords(home)[0]]) expect(read).toMatchObject({ openQuestions: [{ question: 'Who pays when a card is refused?' }], marks: [{ id: 'M1', state: 'resolved' }] })
+    expect(fs.readFileSync(file, 'utf8')).toBe(written)
+  })
+
   it('ignores a file that is not a record', () => {
     const home = projectHome()
     fs.mkdirSync(specRecordDir(home, 5), { recursive: true })

@@ -27,7 +27,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
-import { deleteSpecChain, noteArrival, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { deleteSpecChain, noteArrival, readSpecChain, readSpecRecord, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
@@ -372,7 +372,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const numberTaken = (id: number): boolean => board().next_id > id
 
   /** What a Spec says here, in the words of this computer. */
-  const saidHere = (id: number): SpecDefinition | undefined => { const card = cardOf(id); return card && definitionOf(card, recordOf(id)) }
+  const saidHere = (id: number): SpecDefinition | undefined => { const card = cardOf(id); return card && definitionOf(card, readSpecRecord(projectHome, id)) }
   /** Its history is told what it says now and where that comes from. Nobody changed it here, unless the person chose it or it comes out of two that were apart. */
   function tellItsHistory(id: number, content: SpecDocument, before: { here: SpecDefinition; travelled: SpecDocument; at: string } | undefined, origin: WriteOrigin | undefined): void {
     const ticket = cardOf(id), here = saidHere(id)
