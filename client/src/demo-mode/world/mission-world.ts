@@ -50,6 +50,8 @@ export interface TurnStage {
 }
 
 const nextId = (kind: string): string => `demo-${kind}-${++sequence}`
+/** For a mission opened in the page: a scene numbers its own after their Specs, and none of them is to be lost. */
+function nextMission(): string { const id = nextId('mission'); return conversations.has(id) ? nextMission() : id }
 
 function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversation_id' | 'created_at'> & { id?: string }): AgentMessage {
   const message: AgentMessage = { id: row.id ?? nextId('message'), conversation_id: conversationId, created_at: new Date().toISOString(), ...row }
@@ -76,7 +78,7 @@ export const missionWorld = {
   /** A new mission; the open screens learn of it as from the server. `opening`: the agent's first words, written by the app. */
   open(title: string | null, options: { projectId?: string | null; opening?: string; /** The MCP client that made it. */ client?: string } = {}): AgentConversation {
     const at = new Date().toISOString()
-    const conversation = { ...newMission(nextId('mission'), title, at, options.projectId), ...(options.client ? { origin: 'mcp' as const, origin_client: options.client } : {}) }
+    const conversation = { ...newMission(nextMission(), title, at, options.projectId), ...(options.client ? { origin: 'mcp' as const, origin_client: options.client } : {}) }
     missionWorld.add(conversation, [])
     if (options.opening) append(conversation.id, { role: 'assistant', content: options.opening })
     broadcast({ type: 'agent_conversation_created', conversationId: conversation.id })

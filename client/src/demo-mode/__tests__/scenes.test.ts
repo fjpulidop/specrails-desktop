@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LANGUAGE_IDS } from '../../lib/i18n'
 import { installDemoFetchInterceptor } from '../demo-api'
 import { demoServer } from '../world/demo-server'
-import { missionWorld } from '../world/mission-world'
+import { missionWorld, newMission } from '../world/mission-world'
 import { DEMO_PROJECT } from '../world/project'
 import { openedOn, type Scene } from '../world/scene'
 import { sceneFor, sceneIds } from '../world/scenes'
@@ -54,6 +54,14 @@ describe('the scenes', () => {
       const same = here.filter((text, index) => text.length > 24 && text === there[index])
       expect(same, `${id} in ${language}`).toEqual([])
     }
+  })
+
+  it('names a mission opened in the page as none that is there already', () => {
+    demoServer.open(sceneFor('rails', 'en'), { pace: 0 })
+    const before = missionWorld.list().length, { id } = missionWorld.open('One'), next = id.replace(/\d+$/, number => `${Number(number) + 1}`)
+    missionWorld.add(newMission(next, 'One of the scene', new Date().toISOString()), [])
+    expect(missionWorld.open('Another').id).not.toBe(next)
+    expect(missionWorld.list()).toHaveLength(before + 3)
   })
 
   it.each(sceneIds())('%s answers what its screens ask, about its own work', async id => {
