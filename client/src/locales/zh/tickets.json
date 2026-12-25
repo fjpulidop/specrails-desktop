@@ -90,8 +90,8 @@
   },
   "toasts": {
     "newTicket": "新 Spec：{{title}}",
-    "newTicketsAdded_one": "已从产品发现新增 {{count}} 个 Spec",
-    "newTicketsAdded_other": "已从产品发现新增 {{count}} 个 Spec"
+    "newTicketsAdded_one": "已新增 {{count}} 个 Spec",
+    "newTicketsAdded_other": "已新增 {{count}} 个 Spec"
   },
   "intent": {
     "title": "Intent",

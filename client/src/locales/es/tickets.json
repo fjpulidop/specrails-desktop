@@ -90,8 +90,8 @@
   },
   "toasts": {
     "newTicket": "Nueva spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} spec nueva añadida desde product discovery",
-    "newTicketsAdded_other": "{{count}} specs nuevas añadidas desde product discovery"
+    "newTicketsAdded_one": "{{count}} spec nueva añadida",
+    "newTicketsAdded_other": "{{count}} specs nuevas añadidas"
   },
   "intent": {
     "title": "Intent",
