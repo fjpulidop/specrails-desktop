@@ -845,6 +845,61 @@ describe('revisiting a mission (stale-while-revalidate)', () => {
   })
 })
 
+describe('opening a mission whose agent is at work', () => {
+  type Read = Awaited<ReturnType<typeof agentApi.getAgentConversation>>
+  /** The answer reaches the window, which has not drawn it yet. */
+  const answers = async (opening: ReturnType<typeof deferred<Read>>, read: Read): Promise<void> => {
+    opening.resolve(read)
+    await new Promise((resolve) => { setTimeout(resolve) })
+  }
+
+  it('puts what is heard before the mission is drawn in it, and nothing of the one that they leave', async () => {
+    const opening = deferred<Read>()
+    vi.mocked(agentApi.getAgentConversation).mockImplementation((id) => id === 'c2' ? opening.promise : Promise.resolve({ conversation: api.conv1, messages: [] }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    await act(async () => { fireEvent.click(screen.getByText('select-c2')) })
+    await act(async () => {
+      await answers(opening, { conversation: api.conv2, messages: [] })
+      const left = turnOf('c1', 'turn-1'), open = turnOf('c2', 'turn-2')
+      left.say('I look at the cart first.')
+      left.close()
+      open.say('The letter is written.')
+      open.close()
+      wsHandler!({ type: 'agent_steered', conversationId: 'c2', queueId: 'phone-q', messageId: 'phone-row', text: 'And send it' })
+    })
+    expect(screen.getByTestId('message-text').textContent).toBe('The letter is written.|And send it')
+  })
+
+  it('leaves nothing of a mission in the new one that takes its place', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    await act(async () => {
+      fireEvent.click(screen.getByText('new-mission'))
+      const left = turnOf('c1')
+      left.say('I look at the cart first.')
+      left.close()
+    })
+    expect(screen.getByTestId('active-id').textContent).toBe('')
+    expect(screen.getByTestId('message-text').textContent).toBe('')
+  })
+
+  it('reads it again when the connection came up while it was opening', async () => {
+    const opening = deferred<Read>()
+    const ended: Read = { conversation: api.conv1, messages: [{ id: 'said-now', conversation_id: 'c1', role: 'assistant', content: 'The total is right now.', core_turn_id: 'turn-1', created_at: '2026-12-01T10:00:01.000Z' }], live: { isStreaming: false, streamingText: '', turn: null, background: null } }
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(opening.promise).mockResolvedValue(ended)
+    wsConnectionStatus = 'connecting'
+    const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    wsConnectionStatus = 'connected'
+    await act(async () => { view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>) })
+    // The turn ended after this was asked for and before there was a connection to hear it.
+    await act(async () => { await answers(opening, { conversation: api.conv1, messages: [], live: saying('The total ') }) })
+    expect(screen.getByTestId('message-text').textContent).toBe('The total is right now.')
+    expect(screen.getByTestId('streaming')).toHaveTextContent('false')
+  })
+})
+
 describe('describeAgentError (known Core turn failures)', () => {
   it('reads the inactivity limits in the person\'s language and keeps unknown server text', async () => {
     const { describeAgentError } = await import('./AgentChatContext')

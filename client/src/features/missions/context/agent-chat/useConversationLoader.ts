@@ -30,15 +30,13 @@ export function useConversationLoader(core: AgentChatCore, opts: {
 }) {
   const {
     secondaryWindow, active, setActive, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
-    liveStore, showRows, inputMessageIdsRef, withReceipt, stillQueued, deliveredMessageIdsRef,
+    liveStore, openMission, showRows, inputMessageIdsRef, withReceipt, stillQueued, deliveredMessageIdsRef,
     archiveVersionsRef, changeVersionsRef, conversationCacheRef, inflightConversationRef, heardRowsRef,
     viewVersionRef, conversationLoadEpochRef,
   } = core
   const { fixedConversationId, clearUnread, setConversations } = opts
   /** What of other computers the open mission already shows (see `changeVersionsRef`). */
   const changeReadRef = useRef(new Map<string, number>())
-  const shownIdRef = useRef<string | null>(null)
-  useEffect(() => { shownIdRef.current = null }, [active?.id])
 
   /** An answer is right up to when it was asked for: what was heard after it goes on top. */
   const persistedRows = (id: string, snapshot: ConversationSnapshot, asked: number) =>
@@ -74,17 +72,12 @@ export function useConversationLoader(core: AgentChatCore, opts: {
   const showConversation = useCallback((id: string, snapshot: ConversationSnapshot, asked: number) => {
     viewVersionRef.current++
     const merged = persistedRows(id, snapshot, asked)
-    // `shownIdRef` leads `active` by a render: a cached paint followed at once by
-    // its revalidation must still see that this mission is the one on screen.
-    const optimistic = (shownIdRef.current ?? activeRef.current?.id) === id ? retainOptimisticRows(messagesRef.current, merged, (queueId) => inputMessageIdsRef.current.get(`${id}:q:${queueId}`)) : []
+    const optimistic = activeIdRef.current === id ? retainOptimisticRows(messagesRef.current, merged, (queueId) => inputMessageIdsRef.current.get(`${id}:q:${queueId}`)) : []
     const msgs = optimistic.length ? placeOptimisticRows(merged, optimistic) : merged
     for (const message of msgs) if (message.delivery_status === 'delivered' || message.delivery_status === 'interrupted') deliveredMessageIdsRef.current.add(message.id)
-    shownIdRef.current = id
-    setActive(snapshot.conversation)
-    messagesRef.current = msgs
-    setMessages(msgs)
+    openMission(snapshot.conversation, msgs)
     clearUnread(id)
-  }, [clearUnread])
+  }, [clearUnread, openMission])
 
   const loadConversation = useCallback(async (id: string, signal?: AbortSignal) => {
     const epoch = ++conversationLoadEpochRef.current
@@ -124,6 +117,8 @@ export function useConversationLoader(core: AgentChatCore, opts: {
   // Re-read the open mission after events may have been missed: its identity,
   // its transcript, the receipts of what the person sent and the queue.
   const resyncActiveConversation = useCallback(async (): Promise<boolean> => {
+    // One that is still opening was asked for before: it is read again when it comes.
+    for (const id of inflightConversationRef.current.keys()) changeVersionsRef.current.set(id, (changeVersionsRef.current.get(id) ?? 0) + 1)
     const conversationId = activeIdRef.current
     if (!conversationId) return true
     const version = viewVersionRef.current
@@ -148,14 +143,13 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     } catch (error) {
       // Deleted on another computer while it was open here.
       if (changed && error instanceof ApiResponseError && error.status === 404 && activeIdRef.current === conversationId) {
-        setActive(null)
-        setMessages([])
+        openMission(null)
         return true
       }
       /* Advisory convergence path; the next focus or reconnect retries. */
       return false
     }
-  }, [liveStore])
+  }, [liveStore, openMission])
 
   // Visibility, focus and system resume re-read the open mission, so a missed
   // broadcast never needs a reload.

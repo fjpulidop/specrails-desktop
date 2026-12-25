@@ -55,8 +55,8 @@ export function useAgentChatCore() {
   const deliveredMessageIdsRef = useRef(new Set<string>())
   // Revisit cache (stale-while-revalidate, see loadConversation) and the reads in flight.
   const archiveVersionsRef = useRef(new Map<string, number>())
-  // Bumped when something of a mission came from another computer, or it changed hands: a read
-  // that started before is old, though no event of a turn says so.
+  // Bumped when something of a mission came from another computer, it changed hands or events of it may
+  // have been missed: a read that started before is old, though no event of a turn says so.
   const changeVersionsRef = useRef(new Map<string, number>())
   const conversationCacheRef = useRef(new Map<string, CachedConversation>())
   const inflightConversationRef = useRef(new Map<string, InflightSnapshot>())
@@ -75,6 +75,15 @@ export function useAgentChatCore() {
   const activeRef = useRef(active)
   activeRef.current = active
 
+  /** Another mission is the open one (null: none) from now, not from when it is drawn: what comes meanwhile is for it. */
+  const openMission = useCallback((conversation: AgentConversation | null, rows: AgentMessage[] = []) => {
+    activeRef.current = conversation
+    activeIdRef.current = conversation?.id ?? null
+    messagesRef.current = rows
+    setActive(conversation)
+    setMessages(rows)
+  }, [])
+
   /** Rows on the open mission, each in its place. */
   const showRows = useCallback((rows: AgentMessage[]) => {
     messagesRef.current = mergeTranscriptRows(messagesRef.current, rows)
@@ -89,7 +98,7 @@ export function useAgentChatCore() {
   return {
     windowsRef, secondaryWindow, editable,
     active, setActive, messages, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
-    liveStore, patchLive, showRows, appendRows,
+    liveStore, patchLive, openMission, showRows, appendRows,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt, stillQueued,
     deliveredMessageIdsRef, archiveVersionsRef, changeVersionsRef, conversationCacheRef, inflightConversationRef,
     queueClearVersionRef, heardRowsRef, draftMaterializeRef, viewVersionRef, conversationLoadEpochRef,

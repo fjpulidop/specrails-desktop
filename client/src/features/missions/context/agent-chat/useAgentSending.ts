@@ -35,7 +35,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
   setMissionPlace: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }) {
   const {
-    editable, active, setActive, setMessages, activeIdRef, liveStore, patchLive, appendRows,
+    editable, active, setActive, openMission, setMessages, activeIdRef, liveStore, patchLive, appendRows,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
     queueClearVersionRef, draftMaterializeRef,
   } = core
@@ -60,8 +60,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // (e.g. a browser capture from the workspace sidebar).
         migrateNewMissionComposerDrafts(created.id)
         setConversations((c) => [created, ...c.filter((row) => row.id !== created.id)])
-        setActive(created)
-        setMessages([])
+        openMission(created)
         return created
       })
       .finally(() => {
