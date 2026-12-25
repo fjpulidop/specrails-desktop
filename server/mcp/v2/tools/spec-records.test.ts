@@ -47,6 +47,17 @@ describe('specrails_specs(record)', () => {
     expect([await read('delivered', { ...mission, originConversationId: 'builder' }), await read('saved', mission), await read('delivered', {})]).toEqual([undefined, undefined, undefined])
   })
 
+  it('leaves what is the person’s to them, and tells the agent of their mission how it passes on what they said', async () => {
+    const agent = ctx({ firstPartyAgent: true, originConversationId: 'm1', v2: { t: (key: string, values: Record<string, unknown> = {}) => [key, ...Object.values(values)].join(' ') } })
+    const refused = async (op: string) => (await action.handler(agent, { ref: 'spec:proj/7', options: { op, chain: 'K1' } }).then(() => { throw new Error('it went through') }, (error: V2ToolError) => error)).message
+    expect(await refused('check')).toBe('specs.error.person_only specs.error.in_their_words specrails_mission(agree)')
+    expect(await refused('undo')).toContain('specrails_mission(undo)')
+    expect(await refused('edit')).toContain('specrails_mission(intent)')
+    // A rule is never passed on.
+    expect(await refused('rule')).toBe('specs.error.person_only')
+    expect(api).not.toHaveBeenCalled()
+  })
+
   it('sends each change to its route', async () => {
     // A launch asks afterwards what it goes on without.
     const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls.filter(([, , path]) => !String(path).endsWith('/commands')).at(-1)!.slice(1) }

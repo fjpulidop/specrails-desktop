@@ -364,6 +364,6 @@ function tellAgent(env: BuildEnv, item: Buildable, { ask, host }: Kept, error: u
   const theirs = records.filter(record => record.state === 'intent').flatMap(record => unanswered(record).map(({ question }) => `"${question}"`))
   const why = theirs.length ? `the reading left something only they can answer: ${theirs.join(', ')}. Ask them`
     : code === 'changed-since' ? 'it changed after they said it. Tell them what is different, and ask them again'
-      : `it could not be read (${error instanceof Error ? error.message : String(error)}). Tell them: they can have it read again from its card`
+      : `it could not be read (${error instanceof Error ? error.message : String(error)}). Their yes is not kept. Tell them: it is read again when they say yes again, here or on its card`
   host.tell(mission, `They said yes to ${what}, and it is not agreed: ${why}.`, `agree-kept:${chain ? chain.id : records[0].id}:${ask.said.messageId}`)
 }

@@ -8,6 +8,7 @@
 import type { ProjectRow } from '../../../desktop-db'
 import { McpApiError } from '../../tools/types'
 import { cloudOf, elsewhereHold, minute } from '../core/cloud'
+import { personOnly } from '../core/person-only'
 import { shortHash } from '../core/canonical'
 import type { ConfirmClass } from '../core/decision-state'
 import { PreviewOutdated, V2ToolError, result } from '../core/envelope'
@@ -90,7 +91,6 @@ export function specHistoryOps(target: Target) {
     })
   }
 
-  const personOnly = (ctx: V2CallContext): void => { if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only')) }
   /** Nobody is asked about what another computer has: here it is only read. */
   const refuseElsewhere = async (ctx: V2CallContext, row: ProjectRow, id: number): Promise<void> => {
     const { hold } = elsewhereHold(ctx, (await (await cloudOf(ctx)).project(row.id)).spec(id))

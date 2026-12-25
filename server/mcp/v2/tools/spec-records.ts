@@ -8,6 +8,7 @@
  * every write is refused for it: above all the rules, which it must never set.
  */
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
+import { personOnly } from '../core/person-only'
 import { api } from '../core/loopback'
 import { asRecord, type Row } from '../core/text'
 import { optionsOf } from '../core/views'
@@ -34,9 +35,6 @@ const base = (row: ProjectRow): string => `/projects/${encodeURIComponent(row.id
 const counted = (ctx: V2CallContext, key: 'specs.summary.rails' | 'specs.summary.records' | 'specs.summary.chains', row: ProjectRow, count: number): string =>
   ctx.v2.t(count === 1 ? `${key}_one` : key, { project: row.name, ...(count === 1 ? {} : { count: String(count) }) })
 
-function personOnly(ctx: V2CallContext): void {
-  if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only'))
-}
 /** For the agent of a mission, of a Spec that another conversation builds: how what the person asks for here gets into it. */
 function askedHere(ctx: V2CallContext, { id, state, conversationId }: Row): Row {
   if (ctx.firstPartyAgent !== true || !conversationId || conversationId === ctx.originConversationId || !['building', 'delivered', 'stopped'].includes(String(state))) return {}
@@ -177,7 +175,7 @@ export function specRecordActions(target: Target) {
   }
   /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
   const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {
-    personOnly(ctx)
+    personOnly(ctx, name)
     const row = ctx.v2.project(args), options = optionsOf(args)
     const id = typeof options.chain === 'string' && options.chain ? encodeURIComponent(options.chain) : undefined
     if (name !== 'chain' && !id) throw new V2ToolError('invalid_input', 'Pass options.chain: the id of the chain (K1…).')
@@ -282,7 +280,7 @@ export function specRecordActions(target: Target) {
     if (name === 'resolve') return resolveOp(ctx, args)
     const operation = operations[name]
     if (!operation) throw new V2ToolError('invalid_input', `options.op is one of ${[...Object.keys(operations), ...AGREE_OPS, 'rails', 'summaries', 'chains', ...CHAIN_OPS, 'merge_state', 'merge', 'resolve', 'commands', 'accept_commands', ...HISTORY_OPS].join(', ')}.`)
-    if (!operation.open) personOnly(ctx)
+    if (!operation.open) personOnly(ctx, name)
     if (args.ref === undefined) {
       if (name !== 'rule') throw new V2ToolError('invalid_input', 'Without a spec ref only op rule applies: it changes the project\'s own rule.')
       return projectRules(ctx, args, true)

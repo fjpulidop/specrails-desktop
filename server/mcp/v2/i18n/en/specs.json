@@ -42,6 +42,7 @@
   "summary.chain": "Chain {{chain}}: {{done}} of {{total}} Specs finished.",
   "summary.chain_dissolved": "Chain {{chain}} was dissolved; its Specs stay.",
   "error.person_only": "Only the person can change this.",
+  "error.in_their_words": "If they told you so, pass on what they wrote with {{action}}.",
   "offer.check": "Check it with a reader",
   "offer.auto_check": "Auto Check until saved",
   "offer.stop_auto_check": "Stop Auto Check",

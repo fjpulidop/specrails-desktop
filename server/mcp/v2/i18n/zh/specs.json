@@ -42,6 +42,7 @@
   "summary.chain": "链 {{chain}}：{{total}} 个 Spec 中已完成 {{done}} 个。",
   "summary.chain_dissolved": "链 {{chain}} 已解散；其中的 Spec 保留。",
   "error.person_only": "只有本人可以更改此项。",
+  "error.in_their_words": "如果本人这样说过，请用 {{action}} 转达其原话。",
   "offer.check": "让读者检查",
   "offer.auto_check": "自动检查并保存",
   "offer.stop_auto_check": "停止自动检查",

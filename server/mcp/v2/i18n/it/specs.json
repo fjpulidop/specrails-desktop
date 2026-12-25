@@ -42,6 +42,7 @@
   "summary.chain": "Catena {{chain}}: {{done}} Specs finite su {{total}}.",
   "summary.chain_dissolved": "La catena {{chain}} è stata sciolta; le sue Specs restano.",
   "error.person_only": "Solo la persona può modificarlo.",
+  "error.in_their_words": "Se te lo ha detto, riporta quello che ha scritto con {{action}}.",
   "offer.check": "Farla rileggere",
   "offer.auto_check": "Auto Check fino al salvataggio",
   "offer.stop_auto_check": "Fermare Auto Check",

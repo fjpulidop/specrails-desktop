@@ -10,6 +10,7 @@ import type { ProjectRow } from '../../../desktop-db'
 import { McpApiError } from '../../tools/types'
 import type { McpTier } from '../../mcp-tiers'
 import { shortHash } from '../core/canonical'
+import { personOnly } from '../core/person-only'
 import { commandLines, leftOut, leftWaiting } from '../core/commands-elsewhere'
 import { bindingArgs } from '../core/confirm'
 import type { ConfirmClass } from '../core/decision-state'
@@ -68,7 +69,6 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     return then
   }
   const seenBy = (args: Row): string | undefined => { const { seen } = optionsOf(args); return typeof seen === 'string' && seen ? seen : undefined }
-  const personOnly = (ctx: V2CallContext): void => { if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only')) }
   /** A refusal of a yes, in the person's words, with what it is about. */
   const inWords = (ctx: V2CallContext, what: keyof typeof REFUSALS, error: unknown): unknown => {
     const code = codeOf(error)
@@ -90,7 +90,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   ].join(' ')
 
   const preview = async (ctx: V2CallContext, args: Row, op: AgreeOp): Promise<PreviewInput> => {
-    personOnly(ctx)
+    personOnly(ctx, op)
     const { ref, path } = place(ctx, args, op), then = nextOf(args, op), seen = seenBy(args), t = ctx.v2.t
     let body: Row
     try { body = await api(ctx, 'GET', `${path}/agree?${new URLSearchParams({ then, ...(seen ? { seen } : {}) }).toString()}`) } catch (error) {
@@ -146,7 +146,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   return {
     preview,
     handler: async (ctx: V2CallContext, args: Row, op: AgreeOp): Promise<unknown> => {
-      personOnly(ctx)
+      personOnly(ctx, op)
       if (op === 'agree' || op === 'agree_chain') return agreed(ctx, args, op)
       if (op === 'undo' || op === 'undo_chain') return undone(ctx, args, op)
       const { ref, path } = place(ctx, args, op)

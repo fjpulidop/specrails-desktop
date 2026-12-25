@@ -42,6 +42,7 @@
   "summary.chain": "Cadena {{chain}}: {{done}} de {{total}} Specs terminadas.",
   "summary.chain_dissolved": "La cadena {{chain}} se ha deshecho; sus Specs siguen.",
   "error.person_only": "Esto solo puede cambiarlo la persona.",
+  "error.in_their_words": "Si te lo ha dicho, pasa lo que escribió con {{action}}.",
   "offer.check": "Revisarla con un lector",
   "offer.auto_check": "Auto Check hasta guardarla",
   "offer.stop_auto_check": "Parar Auto Check",

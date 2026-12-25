@@ -42,6 +42,7 @@
   "summary.chain": "Kette {{chain}}: {{done}} von {{total}} Specs fertig.",
   "summary.chain_dissolved": "Die Kette {{chain}} wurde aufgelöst; ihre Specs bleiben.",
   "error.person_only": "Das kann nur die Person ändern.",
+  "error.in_their_words": "Wenn sie es dir gesagt hat, gib mit {{action}} weiter, was sie geschrieben hat.",
   "offer.check": "Von einem Leser prüfen",
   "offer.auto_check": "Auto Check bis zum Speichern",
   "offer.stop_auto_check": "Auto Check stoppen",

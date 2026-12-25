@@ -42,6 +42,7 @@
   "summary.chain": "チェーン {{chain}}：{{total}} 件中 {{done}} 件の Spec が完了。",
   "summary.chain_dissolved": "チェーン {{chain}} を解散しました。Spec は残ります。",
   "error.person_only": "これを変更できるのは本人だけです。",
+  "error.in_their_words": "本人がそう伝えた場合は、本人が書いた言葉を {{action}} で渡してください。",
   "offer.check": "読み手に確認させる",
   "offer.auto_check": "自動チェックで保存",
   "offer.stop_auto_check": "自動チェックを停止",

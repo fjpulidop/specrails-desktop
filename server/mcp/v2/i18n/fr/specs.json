@@ -42,6 +42,7 @@
   "summary.chain": "Chaîne {{chain}} : {{done}} Specs terminées sur {{total}}.",
   "summary.chain_dissolved": "La chaîne {{chain}} a été dissoute ; ses Specs restent.",
   "error.person_only": "Seule la personne peut modifier cela.",
+  "error.in_their_words": "Si elle vous l’a dit, transmettez ce qu’elle a écrit avec {{action}}.",
   "offer.check": "La faire relire",
   "offer.auto_check": "Auto Check jusqu’à l’enregistrement",
   "offer.stop_auto_check": "Arrêter Auto Check",
