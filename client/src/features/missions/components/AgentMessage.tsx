@@ -551,8 +551,7 @@ interface Props {
    *  actions so a click can't queue a duplicate concurrent reply. */
   isStreaming?: boolean
   /** Sends the clicked option label as the user's reply (the same send() the
-   *  composer's submit() calls). */
-  /** `messageId`: the message that asks. */
+   *  composer's submit() calls). `messageId`: the message that asks. */
   onPickOption?: (option: string, messageId: string) => void
   /** Project scope for Spec ref chips: the mission's pinned project.
    *  null/undefined (Home / app-global conversations) ⇒ refs stay plain text. */
