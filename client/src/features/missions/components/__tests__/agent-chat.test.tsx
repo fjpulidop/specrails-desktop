@@ -1260,17 +1260,32 @@ describe('AgentChatProvider', () => {
     expect(secondRestored.querySelector('[data-inline-reference]')).toBeNull()
   })
 
-  it('whoever opens a mission with the mouse goes on in its composer, and with the keyboard, in the list', async () => {
+  it('whoever opens a mission with the mouse goes on in its composer; with the keyboard, in the list; and nobody when the page loads', async () => {
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
-    render(<AgentChatProvider><Harness /><AgentComposer focusShortcut /></AgentChatProvider>)
     const composer = () => screen.getByRole('textbox', { name: /message to the agent/i })
+    const nextFrame = () => act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)) })
+    const surface = (isOpen: boolean) => <AgentChatProvider><Harness />{isOpen && <AgentComposer focusShortcut />}</AgentChatProvider>
+    const { rerender } = render(surface(false))
     await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    rerender(surface(true))
+    await nextFrame()
+    expect(document.body).toHaveFocus()
+
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
     await waitFor(() => expect(composer()).toHaveFocus())
-    const next = screen.getByText('go-c2')
-    next.focus()
-    await act(async () => { fireEvent.click(next) })
-    await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)) })
-    expect(next).toHaveFocus()
+    const back = screen.getByText('go-c1')
+    back.focus()
+    await act(async () => { fireEvent.click(back) })
+    await nextFrame()
+    expect(back).toHaveFocus()
+
+    back.blur()
+    rerender(surface(false))
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } })
+    try {
+      rerender(surface(true))
+      await waitFor(() => expect(composer()).toHaveFocus())
+    } finally { Reflect.deleteProperty(navigator, 'userActivation') }
   })
 
   it('materializes a new mission before uploading an attachment from the empty composer', async () => {

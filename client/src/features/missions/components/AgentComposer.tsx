@@ -551,13 +551,15 @@ export function AgentComposer({
       editorRef.current?.setSelectionRange(caret, caret)
     })
   }
-  // Whoever opens a mission with the mouse goes on writing in it. With the keyboard they go on along the list, and on a
-  // touch screen its keyboard would cover what they came to read.
-  const openedId = useRef(activeId)
+  // Whoever opens a mission with the mouse goes on writing in it. With the keyboard they go on along the list, on a touch
+  // screen its keyboard would cover what they came to read, and nobody asked for it when the page loads.
+  const openedId = useRef<string | null>(null)
   useEffect(() => {
     if (openedId.current === activeId) return
+    const isMounting = openedId.current === null
     openedId.current = activeId
-    if (!activeId || !ownsFocusChord || document.activeElement?.matches(':focus-visible') || window.matchMedia?.('(pointer: coarse)').matches) return
+    if (!activeId || !ownsFocusChord || (isMounting && !navigator.userActivation?.isActive)) return
+    if (document.activeElement?.matches(':focus-visible') || window.matchMedia?.('(pointer: coarse)').matches) return
     focusEditorAt((composerDrafts.get(activeId) ?? '').length)
   }, [activeId, ownsFocusChord])
   // Continued here: the editor is back, and it is where the person goes on.
