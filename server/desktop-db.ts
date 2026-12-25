@@ -1,3 +1,4 @@
+import { renewSearchIndex } from './modules/agents/runtime/search-index'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -140,62 +141,6 @@ function migrateLegacyDbFile(dbPath: string): void {
 
 function getProjectDbPath(slug: string): string {
   return path.join(resolveSpecrailsHome(), '.specrails', 'projects', slug, 'jobs.sqlite')
-}
-
-// ─── Mission search index ─────────────────────────────────────────────────────
-
-/**
- * The mission full-text index, made anew. The column order matters: `content`
- * is column 3, which is what `snippet()` and `highlight()` address in
- * `agent-store.ts`.
- *
- * A row of the index has the number (rowid) of its message: found by its id it
- * would be looked for in the whole index, once for each message that is written
- * again or deleted. The number follows a message that changes its place
- * (`UPDATE OF rowid`), and a VACUUM keeps it while `agent_messages` has an index.
- * The rows of the system are not in it: no search gives them back.
- */
-const AGENT_SEARCH_INDEX_DDL = `
-  DROP TRIGGER IF EXISTS agent_messages_fts_ai;
-  DROP TRIGGER IF EXISTS agent_messages_fts_ad;
-  DROP TRIGGER IF EXISTS agent_messages_fts_au;
-  DROP TABLE IF EXISTS agent_messages_fts;
-  CREATE VIRTUAL TABLE agent_messages_fts USING fts5(
-    conversation_id UNINDEXED,
-    message_id UNINDEXED,
-    role UNINDEXED,
-    content,
-    tokenize='trigram remove_diacritics 1'
-  );
-  CREATE TRIGGER agent_messages_fts_ai AFTER INSERT ON agent_messages WHEN new.role <> 'system' BEGIN
-    INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
-    VALUES (new.rowid, new.conversation_id, new.id, new.role, new.content);
-  END;
-  CREATE TRIGGER agent_messages_fts_ad AFTER DELETE ON agent_messages WHEN old.role <> 'system' BEGIN
-    DELETE FROM agent_messages_fts WHERE rowid = old.rowid AND message_id = old.id;
-  END;
-  CREATE TRIGGER agent_messages_fts_au AFTER UPDATE OF content, role, conversation_id, rowid ON agent_messages WHEN old.role <> 'system' OR new.role <> 'system' BEGIN
-    DELETE FROM agent_messages_fts WHERE rowid = old.rowid AND message_id = old.id;
-    INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
-    SELECT new.rowid, new.conversation_id, new.id, new.role, new.content WHERE new.role <> 'system';
-  END;
-`
-
-/**
- * Re-derive the whole mission search index from `agent_messages`. Idempotent;
- * the migrations call it, and any future bulk writer that bypasses SQL triggers
- * (an import, a repair tool) must call it afterwards. Runs in one transaction
- * so a reader never observes a half-empty index.
- */
-export function rebuildAgentSearchIndex(db: DbInstance): void {
-  const tx = db.transaction(() => {
-    db.exec(AGENT_SEARCH_INDEX_DDL)
-    db.exec(`
-      INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
-      SELECT rowid, conversation_id, id, role, content FROM agent_messages WHERE role <> 'system'
-    `)
-  })
-  tx()
 }
 
 // ─── Schema migrations ────────────────────────────────────────────────────────
@@ -594,9 +539,9 @@ function applyDesktopMigrations(db: DbInstance): void {
     // search never has to join back. The trigram tokenizer gives substring
     // semantics ("etris" finds "Tetris") with an index and `snippet()`;
     // `remove_diacritics 1` makes "mision" find "misión". Three triggers keep
-    // it in sync so every existing writer stays untouched; the one-off rebuild
-    // indexes the history already on disk.
-    () => { rebuildAgentSearchIndex(db) },
+    // it in sync so every existing writer stays untouched; the history already
+    // on disk is indexed once the app answers.
+    () => { renewSearchIndex(db) },
     // 25: Builder decision cards (premium-milestone-progress follow-up): a user
     // turn sent from a one-click card ("surprise me", "approve") keeps its
     // intent so the thread renders the settled decision card in place of the
@@ -1091,7 +1036,8 @@ function applyDesktopMigrations(db: DbInstance): void {
     },
     // 61: the mission search finds a message in its index by its number, and leaves out what the app writes: with a row for
     // each thing said and done, deleting a mission stopped the app for as long as it takes to read the whole index once a row.
-    () => { rebuildAgentSearchIndex(db) },
+    // The messages that are there are put in it once the app answers (server/modules/agents/runtime/search-index.ts).
+    () => { renewSearchIndex(db) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

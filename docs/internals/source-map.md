@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1743 source/build files. Nearby tests are linked where names
+Includes 1744 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1696,6 +1696,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
 - [mission-home.ts](../../server/modules/agents/runtime/mission-home.ts) · [test](../../server/modules/agents/runtime/mission-home.test.ts)
+- [search-index.ts](../../server/modules/agents/runtime/search-index.ts)
 
 ## server/modules/audit
 

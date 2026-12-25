@@ -427,7 +427,8 @@
     "publicEntries": [
       "runtime/agent-store.ts",
       "runtime/conversation-context-usage.ts",
-      "runtime/mission-home.ts"
+      "runtime/mission-home.ts",
+      "runtime/search-index.ts"
     ],
     "dependencies": {
       "runtime/agent-store.ts": [
@@ -435,10 +436,14 @@
         "../../../util/search-snippet",
         "./conversation-context-usage",
         "./mission-home",
+        "./search-index",
         "crypto"
       ],
       "runtime/conversation-context-usage.ts": [],
       "runtime/mission-home.ts": [
+        "../../../db"
+      ],
+      "runtime/search-index.ts": [
         "../../../db"
       ]
     }
@@ -616,6 +621,7 @@
         "./merge"
       ],
       "domain/merge.ts": [
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-record",
         "./contract"
       ],
@@ -2894,6 +2900,7 @@
         "../../../providers/types"
       ],
       "runtime/spec-record-store.ts": [
+        "../domain/intent-card",
         "../domain/spec-chain",
         "../domain/spec-markdown",
         "../domain/spec-record",
