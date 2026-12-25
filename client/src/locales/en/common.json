@@ -28,6 +28,10 @@
     "saving": "Saving…",
     "error": "Error"
   },
+  "starting": {
+    "title": "Getting your missions and projects ready",
+    "body": "The first time after an update this can take a while if you have many missions. You do not have to do anything: Specrails opens by itself."
+  },
   "runState": {
     "queued": "Waiting to start",
     "working": "Running",

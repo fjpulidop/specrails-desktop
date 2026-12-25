@@ -28,6 +28,10 @@
     "saving": "Salvataggio…",
     "error": "Errore"
   },
+  "starting": {
+    "title": "Sto preparando le tue missioni e i tuoi progetti",
+    "body": "La prima volta dopo un aggiornamento può volerci un po’, se hai molte missioni. Non devi fare nulla: Specrails si apre da solo."
+  },
   "runState": {
     "queued": "In attesa di partire",
     "working": "In corso",

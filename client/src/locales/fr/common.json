@@ -28,6 +28,10 @@
     "saving": "Enregistrement…",
     "error": "Erreur"
   },
+  "starting": {
+    "title": "Préparation de vos missions et de vos projets",
+    "body": "La première fois après une mise à jour, cela peut prendre un moment si vous avez beaucoup de missions. Vous n’avez rien à faire : Specrails s’ouvre tout seul."
+  },
   "runState": {
     "queued": "En attente de démarrage",
     "working": "En cours",
