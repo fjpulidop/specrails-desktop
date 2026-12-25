@@ -48,6 +48,14 @@
   "emptyTitle": "Qual é a missão?",
   "emptyHint": "Pergunte qualquer coisa sobre este projeto — o agente pode ler, planear specs e iniciar rails.",
   "thinking": "A pensar…",
+  "turnStatus": {
+    "writing": "A escrever…",
+    "working": "A trabalhar…",
+    "stillThinking": "Ainda a pensar…",
+    "stillWorking": "Ainda a trabalhar…",
+    "retrying": "Sem ligação. A tentar novamente…",
+    "stopping": "A parar…"
+  },
   "connecting": "A ligar…",
   "model": {
     "label": "Modelo",
@@ -265,16 +273,6 @@
   },
   "emptyTitleCodeRain": "O que devemos construir agora?",
   "activity": {
-    "title": "Registo de atividade",
-    "live": "Em direto",
-    "empty": "Ainda não há atividade de ferramentas neste turno.",
-    "output": "Saída",
-    "error": "Erro",
-    "copyAll": "Copiar log completo",
-    "copyEntry": "Copiar entrada",
-    "copySuccess": "Log copiado para a área de transferência",
-    "copyFailed": "Não foi possível copiar o log",
-    "openLog": "Ver o registo de atividade",
     "tool": {
       "terminal": "Terminal",
       "reading": "A ler",
@@ -282,12 +280,10 @@
       "editing": "A editar",
       "web": "Web",
       "agent": "Agente",
-      "agentNamed": "Agente · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "Ferramenta MCP",
       "specs": "Specs",
       "rails": "Rails",
-      "git": "Git",
       "working": "A trabalhar"
     }
   },
@@ -475,7 +471,6 @@
     "relaunchDraft": "Por favor, relança o agente em segundo plano para: {{description}}",
     "continuation": "Continuou após os agentes em segundo plano",
     "continuationSystem": "Continuou após o trabalho em segundo plano",
-    "backgroundTurn": "O agente está a rever os resultados em segundo plano…",
     "deferred": "A alteração das definições será aplicada quando os agentes em segundo plano terminarem.",
     "applyNow": "Parar agentes e aplicar agora",
     "policyUnenforceable": "{{provider}} não consegue desativar os subagentes. Ative “Permitir subagentes” nas definições do projeto ou use outro fornecedor nesta missão.",
@@ -483,8 +478,7 @@
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
     "finishedIn": "concluídos em {{elapsed}}",
-    "delegatedHint": "Iniciado pelo Specrails em {{provider}} ({{model}}); o seu custo é contabilizado à parte.",
-    "answeringYou": "Respondendo à sua mensagem"
+    "delegatedHint": "Iniciado pelo Specrails em {{provider}} ({{model}}); o seu custo é contabilizado à parte."
   },
   "sessionNotice": {
     "host_degraded": "As sessões do Core estão indisponíveis para este projeto após falhas repetidas, pelo que este turno usou o transporte clássico (sem subagentes em segundo plano). Tente de novo quando a causa estiver resolvida.",
@@ -509,6 +503,12 @@
     "providerInactivity": "O fornecedor deixou de responder durante demasiado tempo, pelo que o turno terminou. Envie a mensagem novamente para continuar.",
     "toolInactivity": "Uma ferramenta ficou demasiado tempo sem atividade do fornecedor, pelo que o turno terminou. Envie a mensagem novamente para continuar ou peça ao agente para dividir o passo.",
     "generic": "O turno do agente falhou."
+  },
+  "turnEnd": {
+    "stopped": "Parado por si",
+    "closed": "O Specrails foi fechado enquanto respondia",
+    "notStarted": "Não foi possível iniciar {{provider}}",
+    "noAnswer": "Terminou sem resposta"
   },
   "runStrip": {
     "decision": {
@@ -569,7 +569,9 @@
     "ariaLabel": "Conversa da missão",
     "agentWorking": "O agente está a trabalhar…",
     "agentReplied": "O agente respondeu",
-    "newMessages": "Novas mensagens",
+    "newMessages_one": "{{count}} mensagem nova",
+    "newMessages_other": "{{count}} mensagens novas",
+    "toEnd": "Ir para o fim",
     "emptyElsewhere": "Ainda não chegou nenhuma mensagem de lá."
   },
   "message": {
@@ -1014,42 +1016,54 @@
   },
   "toolRow": {
     "status": {
-      "running": "Em andamento",
+      "running": "Em curso",
       "done": "Concluído",
       "failed": "Falhou",
-      "asked": "Pediu sua permissão",
-      "noResult": "Nenhum resultado informado"
+      "asked": "Pediu a sua permissão",
+      "noResult": "Sem resultado indicado"
     },
     "mcp": "MCP",
     "input": "Entrada",
     "output": "Saída",
     "error": "Erro",
     "noOutput": "Sem saída",
-    "waitingOutput": "Aguardando o resultado…",
-    "noOutputReported": "Este provedor não informou resultado para a chamada.",
-    "inputClipped": "Valores longos aparecem encurtados aqui; o agente os recebeu inteiros.",
+    "waitingOutput": "À espera do resultado…",
+    "noOutputReported": "Este fornecedor não indicou um resultado para a chamada.",
+    "inputClipped": "Os valores longos aparecem aqui encurtados; o agente recebeu-os inteiros.",
     "earlier_one": "{{count}} chamada anterior",
     "earlier_other": "{{count}} chamadas anteriores",
     "summary": {
-      "tools_one": "Usou {{count}} ferramenta",
-      "tools_other": "Usou {{count}} ferramentas",
-      "files_one": "editou {{count}} arquivo",
-      "files_other": "editou {{count}} arquivos",
-      "asked_one": "{{count}} pediu sua permissão",
-      "asked_other": "{{count}} pediram sua permissão",
+      "read_one": "leu {{count}} ficheiro",
+      "read_other": "leu {{count}} ficheiros",
+      "search_one": "pesquisou {{count}} vez",
+      "search_other": "pesquisou {{count}} vezes",
+      "files_one": "editou {{count}} ficheiro",
+      "files_other": "editou {{count}} ficheiros",
+      "run_one": "executou {{count}} comando",
+      "run_other": "executou {{count}} comandos",
+      "web_one": "consultou a web {{count}} vez",
+      "web_other": "consultou a web {{count}} vezes",
+      "agent_one": "usou {{count}} subagente",
+      "agent_other": "usou {{count}} subagentes",
+      "app_one": "{{count}} passo no Specrails",
+      "app_other": "{{count}} passos no Specrails",
+      "tools_one": "usou {{count}} ferramenta",
+      "tools_other": "usou {{count}} ferramentas",
+      "asked_one": "{{count}} pediu a sua permissão",
+      "asked_other": "{{count}} pediram a sua permissão",
       "failed_one": "{{count}} falhou",
       "failed_other": "{{count}} falharam"
     },
     "diff": {
       "label": "Alterações em {{path}}",
       "newContent": "Conteúdo novo",
-      "deleted": "Excluído",
+      "deleted": "Eliminado",
       "added": "Adicionado:",
       "removed": "Removido:",
       "showMore_one": "Mostrar mais {{count}} linha",
       "showMore_other": "Mostrar mais {{count}} linhas",
       "showLess": "Mostrar menos",
-      "partial": "Parte da alteração (valores longos foram encurtados)."
+      "partial": "Parte da alteração (os valores longos foram encurtados)."
     }
   },
   "slash": {

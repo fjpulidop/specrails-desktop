@@ -1,10 +1,11 @@
 /**
- * The mission chat's WebSocket `agent_*` frame shape, the window-wide live
- * id counters, and how a turn failure reads for the person: known Core
+ * The mission chat's WebSocket `agent_*` frame shape, the window-wide counter
+ * of queue ids, and how a turn failure reads for the person: known Core
  * failures localized, others keep the server's own text.
  */
 import i18n from '../../../lib/i18n'
 import type { AgentContextReference, AgentDeliveryReceipt, AgentMessage } from './agent-api'
+import type { TurnWork, WorkKind } from './turn-work'
 
 /**
  * Known Core turn failures, matched on Core's own (English) wording, read in
@@ -35,7 +36,21 @@ export function describeAgentError(msg: Pick<WsAgentMsg, 'error' | 'code' | 'pro
 export interface WsAgentMsg {
   type: string
   conversationId?: string
+  /** `agent_stream`: more of what `messageId` says, from `offset` on. */
   delta?: string
+  offset?: number
+  /** When that piece began. */
+  startedAt?: string
+  /** `agent_message`: the row of a piece, or of a group of calls that was written again. */
+  message?: AgentMessage
+  /** `agent_tool`, `agent_tool_result`: the group the call is in, as it is now. Without it, the call is being written. */
+  workId?: string
+  work?: TurnWork
+  do?: WorkKind | 'plan'
+  /** `agent_error`: the conversation says it in a row of its own. */
+  stored?: boolean
+  /** `agent_live`: a turn of the person's runs, or it is over. */
+  live?: boolean
   fullText?: string
   /** Core session turn a user turn settled (agent_done). */
   coreTurnId?: string
@@ -62,17 +77,14 @@ export interface WsAgentMsg {
   deliveryReceipt?: AgentDeliveryReceipt
   receipt?: 'received' | 'read'
   messageId?: string
-  assistantSegment?: { id: string; content: string; created_at: string }
   messages?: AgentMessage[]
   /** The other computer, or the phone, the person wrote it on. */
   byOrder?: string
-  /** Core agent sessions: set on events of turns the agent runs after background work. */
+  /** The turn it is of. */
   turnId?: string
   origin?: 'user' | 'subagent' | 'system'
 }
 
-let _toolSeq = 0
 let _queueSeq = 0
-/** Window-wide id counters for live tool chips and client-side queue ids. */
-export const nextToolSeq = (): number => _toolSeq++
+/** Window-wide counter for client-side queue ids. */
 export const nextQueueSeq = (): number => _queueSeq++

@@ -1,23 +1,26 @@
 /**
  * The mission chat's app-global WebSocket handler (`agent_*` events, no
  * projectId filter): titles and context usage for the list, per-conversation
- * live turn state (stream, tools, queue, receipts) for every conversation, and
- * transcript rows for the ACTIVE thread only.
+ * live turn state (what is being said and done, queue, receipts) and the rows
+ * of every conversation, drawn on the ACTIVE thread only.
  */
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSharedWebSocket } from '../../../../hooks/useSharedWebSocket'
 import { FEATURE_AGENT_CHAT } from '../../../../lib/feature-flags'
 import { notifyError } from '../../../../lib/notify-error'
-import { EMPTY_LIVE } from '../../lib/live-store'
+import { isMissionOnScreen } from '../../../../lib/attention/mission-screen'
+import { readWindowFocus } from '../../../../lib/attention/window-focus'
 import type { AgentConversation, AgentContextUsage, AgentMessage } from '../../lib/agent-api'
 import { isMissionUsage, type MissionUsage } from '../../lib/mission-usage'
-import { latestReceipt, mergeTranscriptRows, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
-import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
+import { latestReceipt, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
+import { describeAgentError, describeAgentErrorToast, nextQueueSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
+import type { ToolCallView } from '../../lib/tool-activity'
 import type { AgentChatCore } from './useAgentChatCore'
 
-/** Hard cap on retained activity entries per turn — the modal is a preview
- *  surface, not an archive; unbounded pushes would leak on very long turns. */
-const MAX_ACTIVITY_ENTRIES = 200
+/** Kinds that are not a message to read: the person's own action, a plan step, quiet lines of what goes on by itself. */
+const QUIET_ROWS = new Set<unknown>(['session-summary', 'session-handoff', 'mission-plan', 'mission-healed', 'mission-auto-continue', 'turn-end'])
+/** Failures that the conversation tells in a card of its own. */
+const TOLD_IN_A_CARD = new Set<string | undefined>(['provider_limit', 'provider_unavailable'])
 const sentFrom = ({ byOrder }: WsAgentMsg): Pick<AgentMessage, 'by_order'> => (byOrder ? { by_order: byOrder } : {})
 
 export function useAgentWsEvents(core: AgentChatCore, opts: {
@@ -29,10 +32,9 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
   conversationChanged: (conversationId: string) => void
 }) {
   const {
-    setActive, setMessages, messagesRef, activeIdRef, liveStore, patchLive,
+    setActive, setMessages, messagesRef, activeIdRef, liveStore, patchLive, appendRows,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
-    deliveredMessageIdsRef, conversationEventVersionRef, conversationCacheRef, queueClearVersionRef,
-    transcriptEventsRef, localTurnStartedAtRef,
+    deliveredMessageIdsRef, conversationCacheRef, queueClearVersionRef, heardRowsRef,
   } = core
   const { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread, conversationChanged } = opts
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
@@ -87,15 +89,13 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, usage } })
         return
       }
-      // The phone follows a mission's turns by this; here the turn's own events already tell.
-      if (msg.type === 'agent_live') return
       // A card of this mission was decided somewhere else (another window, the phone).
       if (msg.type === 'agent_message_updated' && msg.conversationId) {
         const { messageId, intents } = msg as { messageId?: string; intents?: AgentMessage['intents'] }
         if (!messageId || !Array.isArray(intents)) return
         const patch = (messages: AgentMessage[]) => withIntents(messages, messageId, intents)
-        const held = transcriptEventsRef.current.get(msg.conversationId)
-        if (held) transcriptEventsRef.current.set(msg.conversationId, patch(held))
+        const held = heardRowsRef.current.get(msg.conversationId)
+        if (held) heardRowsRef.current.set(msg.conversationId, held.map(({ at, row }) => ({ at, row: patch([row])[0] })))
         const cached = conversationCacheRef.current.get(msg.conversationId)
         if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, messages: patch(cached.messages) })
         if (msg.conversationId === activeIdRef.current) {
@@ -106,18 +106,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       }
       const convId = msg.conversationId
       if (!convId) return
-      conversationEventVersionRef.current.set(convId, (conversationEventVersionRef.current.get(convId) ?? 0) + 1)
-      // NO active-conversation filter for live state: background turns keep
-      // accumulating in their own slice so a switch-back shows the full stream.
-      // Only the `messages` list (the active thread) is gated on isActive.
+      liveStore.heard(convId)
       const isActive = convId === activeIdRef.current
-      const appendTranscript = (rows: AgentMessage[]) => {
-        transcriptEventsRef.current.set(convId, mergeTranscriptRows(transcriptEventsRef.current.get(convId) ?? [], rows).slice(-500))
-        if (isActive) {
-          messagesRef.current = mergeTranscriptRows(messagesRef.current, rows)
-          setMessages((current) => mergeTranscriptRows(current, rows))
-        }
-      }
       if (msg.type === 'agent_input_receipt') {
         if (msg.receipt !== 'received' && msg.receipt !== 'read') return
         const queueKey = `${convId}:q:${msg.queueId}`
@@ -126,115 +116,65 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         if (messageId) {
           const key = `${convId}:m:${messageId}`
           inputReceiptsRef.current.set(key, latestReceipt(inputReceiptsRef.current.get(key), msg.receipt)!)
-          const rows = isActive ? messagesRef.current : transcriptEventsRef.current.get(convId) ?? []
+          const rows = isActive ? messagesRef.current : (heardRowsRef.current.get(convId) ?? []).map(({ row }) => row)
           const existing = rows.find((row) => row.id === messageId)
-          if (existing) appendTranscript([withReceipt(existing)])
+          if (existing) appendRows(convId, [withReceipt(existing)])
         }
         patchLive(convId, (previous) => ({ ...previous, queued: previous.queued.map((item) => item.queueId === msg.queueId
           ? { ...item, deliveryReceipt: latestReceipt(item.deliveryReceipt, msg.receipt) } : item) }))
-      } else if (msg.turnId && (msg.type === 'agent_stream' || msg.type === 'agent_tool' || msg.type === 'agent_tool_result')) {
-        // A turn the agent started after sub-agents finished: rendered by
-        // MissionSessionsContext, never mixed into the user turn's live state.
-        if (msg.type === 'agent_stream') markUnread(convId)
-      } else if (msg.type === 'agent_turn_done') {
-        markUnread(convId)
-        if (msg.messageId && (msg.fullText || msg.attachmentIds?.length)) {
-          appendTranscript([{ id: msg.messageId, conversation_id: convId, role: 'assistant', content: msg.fullText ?? '', created_at: msg.timestamp ?? new Date().toISOString(),
-            ...(msg.attachmentIds?.length ? { attachment_ids: msg.attachmentIds } : {}),
-            ...(msg.turnId ? { core_turn_id: msg.turnId } : {}), ...(msg.origin ? { turn_origin: msg.origin } : {}) }])
-        }
+      } else if (msg.type === 'agent_live') {
+        if (msg.live) liveStore.begin(convId, msg.timestamp ?? new Date().toISOString())
+        else liveStore.end(convId, { at: msg.timestamp })
       } else if (msg.type === 'agent_stream') {
+        if (!msg.turnId || !msg.messageId || !msg.startedAt) return
         markUnread(convId)
-        liveStore.appendStream(convId, msg.delta ?? '')
-      } else if (msg.type === 'agent_tool') {
-        patchLive(convId, (p) => ({
-          ...p,
-          isStreaming: true,
-          liveTools: [
-            ...p.liveTools,
-            {
-              id: `t${nextToolSeq()}`,
-              tool: msg.tool ?? 'tool',
+        liveStore.hearText(convId, { turnId: msg.turnId, origin: msg.origin ?? 'user', id: msg.messageId, startedAt: msg.startedAt, offset: msg.offset ?? 0, delta: msg.delta ?? '' })
+      } else if (msg.type === 'agent_tool' || msg.type === 'agent_tool_result') {
+        if (!msg.turnId || !msg.toolId) return
+        if (!msg.workId || !msg.work) { liveStore.hearCallComing(convId); return }
+        const call: Partial<ToolCallView> & { id: string } = msg.type === 'agent_tool'
+          ? {
+              id: msg.toolId, tool: msg.tool ?? 'tool',
+              ...(msg.do && msg.do !== 'plan' ? { do: msg.do } : {}),
               ...(msg.input ? { input: msg.input } : {}),
               ...(msg.detail ? { detail: msg.detail, ...(msg.detailTruncated ? { detailTruncated: true } : {}) } : {}),
-              ...(msg.toolId ? { toolId: msg.toolId } : {}),
               ...(msg.timestamp ? { at: msg.timestamp } : {}),
-            },
-          ].slice(-MAX_ACTIVITY_ENTRIES),
-        }))
-      } else if (msg.type === 'agent_tool_result') {
-        // Merge the output into its originating entry: by toolId when the
-        // provider correlates, else onto the LAST entry still missing output.
-        patchLive(convId, (p) => {
-          const tools = [...p.liveTools]
-          let idx = msg.toolId ? tools.findIndex((t) => t.toolId === msg.toolId) : -1
-          if (idx === -1) {
-            for (let i = tools.length - 1; i >= 0; i--) {
-              if (tools[i].output === undefined) { idx = i; break }
             }
-          }
-          if (idx === -1) return p
-          tools[idx] = {
-            ...tools[idx],
-            output: msg.output ?? '',
-            ...(msg.isError ? { isError: true } : {}),
-            ...(msg.timestamp ? { doneAt: msg.timestamp } : {}),
-          }
-          return { ...p, liveTools: tools }
-        })
-      } else if (msg.type === 'agent_partial') {
-        const partial = msg.fullText ?? ''
-        if (partial) {
-          appendTranscript([{ id: msg.messageId ?? `partial-${convId}-${msg.timestamp ?? Date.now()}`, conversation_id: convId, role: 'assistant', content: partial, created_at: msg.timestamp ?? new Date().toISOString() }])
-        }
-      } else if (msg.type === 'agent_done') {
-        localTurnStartedAtRef.current.delete(convId)
+          : { id: msg.toolId, output: msg.output ?? '', ...(msg.isError ? { isError: true } : {}), ...(msg.timestamp ? { doneAt: msg.timestamp } : {}) }
+        // A call that only moves the plan has its own place on the screen: it only separates what is said.
+        liveStore.hearCall(convId, { turnId: msg.turnId, origin: msg.origin ?? 'user', id: msg.workId, startedAt: msg.work.startedAt, work: msg.work, call: msg.do === 'plan' ? null : call })
+      } else if (msg.type === 'agent_message') {
+        if (!msg.message) return
+        if (msg.message.role === 'assistant') markUnread(convId)
+        appendRows(convId, [withReceipt(msg.message)])
+        liveStore.hearRow(convId, msg.message)
+      } else if (msg.type === 'agent_turn_started') {
+        // The agent goes on by itself after its sub-agents ended, or runs what was said to it meanwhile.
+        if (msg.turnId) liveStore.beginBackground(convId, { id: msg.turnId, origin: msg.origin ?? 'system', startedAt: msg.timestamp ?? new Date().toISOString() })
+      } else if (msg.type === 'agent_turn_done') {
         markUnread(convId)
-        const full = msg.fullText ?? ''
-        // The turn's tool calls stay above the reply they led to (this session).
-        if (msg.messageId) liveStore.anchorTools(msg.messageId, liveStore.get(convId)?.liveTools ?? [])
-        if (msg.messageId && (full || msg.attachmentIds?.length)) {
-          // `coreTurnId` anchors the sub-agents this turn launched under this reply.
-          appendTranscript([{ id: msg.messageId, conversation_id: convId, role: 'assistant', content: full, created_at: msg.timestamp ?? new Date().toISOString(),
-            ...(msg.attachmentIds?.length ? { attachment_ids: msg.attachmentIds } : {}),
-            ...(msg.coreTurnId ? { core_turn_id: msg.coreTurnId, turn_origin: 'user' as const } : {}) }])
-        } else if (isActive && full) {
-          setMessages((m) => {
-            // A switch-back refetch can already contain this reply (it is
-            // persisted before the broadcast) — don't append it twice. Only
-            // server-fetched rows (non-local ids) dedupe: two legitimately
-            // identical consecutive replies both arrive as local appends.
-            const last = m[m.length - 1]
-            if (last && last.role === 'assistant' && last.content === full && !last.id.startsWith('local-')) return m
-            return [
-              ...m,
-              { id: `local-${Date.now()}`, conversation_id: convId, role: 'assistant', content: full, created_at: new Date().toISOString() },
-            ]
+        if (msg.turnId) liveStore.endBackground(convId, msg.turnId)
+      } else if (msg.type === 'agent_session_notice') {
+        if (msg.code === 'provider.retrying') liveStore.hearRetrying(convId)
+      } else if (msg.type === 'agent_done') {
+        markUnread(convId)
+        // The messages that wait stay: the turn of the next one is about to begin (`agent_dequeued` follows).
+        liveStore.end(convId, { turnId: msg.coreTurnId, at: msg.timestamp })
+      } else if (msg.type === 'agent_error') {
+        markUnread(convId)
+        liveStore.end(convId, { at: msg.timestamp })
+        if (!fixedConversationId) {
+          void readWindowFocus().then((focus) => {
+            if (isMissionOnScreen(convId, focus)) return
+            const { title, detail } = describeAgentErrorToast(msg)
+            notifyError(title, { detail })
           })
         }
-        // Keep queued chips: with a non-empty queue the next drained turn is
-        // about to start (agent_dequeued follows). The finished turn's tool
-        // activity survives as `turnTools` so the log modal outlives settle.
-        patchLive(convId, (p) => ({
-          ...EMPTY_LIVE,
-          queued: p.queued,
-          turnTools: p.liveTools.length ? p.liveTools : p.turnTools,
-        }))
-      } else if (msg.type === 'agent_error') {
-        localTurnStartedAtRef.current.delete(convId)
-        markUnread(convId)
-        patchLive(convId, (p) => ({
-          ...EMPTY_LIVE,
-          queued: p.queued,
-          turnTools: p.liveTools.length ? p.liveTools : p.turnTools,
-        }))
-        const err = describeAgentError(msg)
-        if (!fixedConversationId) { const { title, detail } = describeAgentErrorToast(msg); notifyError(title, { detail }) }
-        // Also surface it inline so it's visible in the conversation.
-        if (isActive) {
+        // The conversation says it itself, in a row of its own or in a card; a failure that left no row is said only here.
+        if (isActive && !msg.stored && !TOLD_IN_A_CARD.has(msg.code)) {
           setMessages((m) => [
             ...m,
-            { id: `err-${Date.now()}`, conversation_id: convId, role: 'assistant', content: `⚠️ ${err}`, client_after_id: m[m.length - 1]?.id ?? null, created_at: new Date().toISOString() },
+            { id: `err-${Date.now()}`, conversation_id: convId, role: 'assistant', content: `⚠️ ${describeAgentError(msg)}`, client_after_id: m[m.length - 1]?.id ?? null, created_at: new Date().toISOString() },
           ])
         }
       } else if (msg.type === 'agent_queued') {
@@ -262,17 +202,10 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         if (msg.queueId) consumedQueueIdsRef.current.add(msg.queueId)
         inputMessageIdsRef.current.set(`${convId}:q:${msg.queueId}`, msg.messageId)
         const receipt = latestReceipt(msg.delivery_receipt ?? msg.deliveryReceipt, inputReceiptsRef.current.get(`${convId}:q:${msg.queueId}`))
-        const rows: AgentMessage[] = []
-        if (msg.assistantSegment) {
-          rows.push({ ...msg.assistantSegment, conversation_id: convId, role: 'assistant' })
-          // The calls so far led to the persisted segment; later ones stay live.
-          liveStore.anchorTools(msg.assistantSegment.id, liveStore.get(convId)?.liveTools ?? [])
-        }
-        rows.push(withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', ...sentFrom(msg), context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() }))
-        appendTranscript(rows)
-        // Settling input delivery (including an unconfirmed native write) does
-        // not end the turn. Only the persisted assistant segment resets.
-        patchLive(convId, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== msg.queueId), streamingText: msg.assistantSegment ? '' : p.streamingText }))
+        appendRows(convId, [withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', ...sentFrom(msg), context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], ...(msg.queueId ? { queue_id: msg.queueId } : {}), delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() })])
+        // The turn goes on: what it was saying stops here, and is seen whole.
+        liveStore.showAll(convId)
+        patchLive(convId, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== msg.queueId) }))
       } else if (msg.type === 'agent_dequeued' || msg.type === 'agent_input_started') {
         if (isActive && msg.queueId) {
           messagesRef.current = messagesRef.current.filter(row => row.id !== `local-u-${msg.queueId}`)
@@ -281,13 +214,14 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // The queued message's turn starts now: chip → real user bubble.
         if (msg.queueId && consumedQueueIdsRef.current.has(msg.queueId)) return
         if (msg.queueId) consumedQueueIdsRef.current.add(msg.queueId)
-        patchLive(convId, (p) => {
-          return { ...p, queued: msg.queueId ? p.queued.filter((q) => q.queueId !== msg.queueId) : p.queued.slice(1), isStreaming: true, streamingText: '', liveTools: [] }
-        })
+        // What waited goes when the turn before it is over, whether or not its end was heard.
+        if (msg.type === 'agent_dequeued') liveStore.end(convId, { at: msg.timestamp })
+        liveStore.begin(convId, msg.timestamp ?? new Date().toISOString())
+        patchLive(convId, (p) => ({ ...p, queued: msg.queueId ? p.queued.filter((q) => q.queueId !== msg.queueId) : p.queued.slice(1) }))
         if (msg.text) {
           if (msg.messageId) inputMessageIdsRef.current.set(`${convId}:q:${msg.queueId}`, msg.messageId)
           const receipt = latestReceipt(msg.delivery_receipt ?? msg.deliveryReceipt, inputReceiptsRef.current.get(`${convId}:q:${msg.queueId}`))
-          appendTranscript([
+          appendRows(convId, [
             withReceipt({
               id: msg.messageId ?? `local-u-${Date.now()}`,
               conversation_id: convId,
@@ -295,6 +229,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
               content: msg.text!,
               context_refs: msg.contextRefs ?? [],
               attachment_ids: msg.attachmentIds ?? [],
+              ...(msg.queueId ? { queue_id: msg.queueId } : {}),
               ...(msg.messageId ? { delivery_status: 'delivered' as const } : {}),
               ...(receipt ? { delivery_receipt: receipt } : {}),
               ...((msg as { surface?: unknown }).surface === 'mcp' ? { surface: 'mcp' as const } : {}),
@@ -305,7 +240,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         }
       } else if (msg.type === 'agent_queue_cleared') {
         queueClearVersionRef.current.set(convId, (queueClearVersionRef.current.get(convId) ?? 0) + 1)
-        if (msg.messages?.length) appendTranscript(msg.messages)
+        if (msg.messages?.length) appendRows(convId, msg.messages)
         patchLive(convId, (p) => ({ ...p, queued: [] }))
       } else if (msg.type === 'agent_queue_removed') {
         if (!msg.queueId) return
@@ -324,31 +259,18 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
           )),
         }))
       } else if (msg.type === 'agent_system_row') {
-        // The server persisted a system row and broadcast it: append it to the
-        // ACTIVE thread so its card or line appears live (background threads
-        // rehydrate on select).
-        // A session renewal marker is the person's own action: never an unread mark,
-        // nor a plan step moving (the Plan pill shows it; it is not a message to read).
-        const rowKind = (msg as { kind?: unknown }).kind
-        // Heals and automatic continuations are quiet bookkeeping lines, never an unread mark.
-        if (rowKind !== 'session-summary' && rowKind !== 'session-handoff' && rowKind !== 'mission-plan' && rowKind !== 'mission-healed' && rowKind !== 'mission-auto-continue') markUnread(convId)
-        if (isActive) {
-          const { type: _t, conversationId: _c, messageId, timestamp, ...row } = msg as unknown as { type: string; conversationId: string; messageId: string; timestamp: string } & Record<string, unknown>
-          if (typeof messageId === 'string') {
-            const systemRow: AgentMessage = { id: messageId, conversation_id: convId, role: 'system', content: JSON.stringify(row), created_at: typeof timestamp === 'string' ? timestamp : new Date().toISOString() }
-            // A row re-broadcast with a known id was updated in place (a card
-            // filling in as its work goes on): replace it where it stands.
-            const upsert = (list: AgentMessage[]): AgentMessage[] =>
-              list.some((m) => m.id === messageId) ? list.map((m) => (m.id === messageId ? { ...m, content: systemRow.content } : m)) : [...list, systemRow]
-            messagesRef.current = upsert(messagesRef.current)
-            setMessages(upsert)
-          }
-        }
+        // A row re-sent with a known id was updated in place (a card filling in as its work goes on).
+        const { type: _t, conversationId: _c, messageId, timestamp, ...row } = msg as unknown as { type: string; conversationId: string; messageId: string; timestamp: string } & Record<string, unknown>
+        if (!QUIET_ROWS.has(row.kind)) markUnread(convId)
+        if (typeof messageId !== 'string') return
+        const systemRow: AgentMessage = { id: messageId, conversation_id: convId, role: 'system', content: JSON.stringify(row), ...(typeof row.turnId === 'string' ? { core_turn_id: row.turnId } : {}), created_at: typeof timestamp === 'string' ? timestamp : new Date().toISOString() }
+        appendRows(convId, [systemRow])
+        liveStore.hearRow(convId, systemRow)
       }
     }
     registerHandler(handlerId, handler)
     return () => unregisterHandler(handlerId)
-  }, [registerHandler, unregisterHandler, patchLive, liveStore, markUnread, refreshConversations, handlerId, fixedConversationId])
+  }, [registerHandler, unregisterHandler, patchLive, appendRows, liveStore, markUnread, refreshConversations, handlerId, fixedConversationId])
 
   return { projectRecoveryRevision }
 }

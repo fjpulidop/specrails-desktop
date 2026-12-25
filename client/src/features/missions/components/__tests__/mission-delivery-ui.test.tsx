@@ -52,7 +52,7 @@ vi.mock('../../context/MissionSessionsContext', async (orig) => {
     ...actual,
     useMissionSession: (id: string | null | undefined) => {
       const view = actual.useMissionSession(id)
-      return id === 'c1' && agentTurn ? { ...(view ?? emptySession()), backgroundTurn: { turnId: 'cli-1', origin: 'subagent', triggeredBy: [], text: 'Checking the suite…' } } : view
+      return id === 'c1' && agentTurn ? { ...(view ?? emptySession()), backgroundTurn: { turnId: 'cli-1', origin: 'subagent', triggeredBy: [] } } : view
     },
   }
 })

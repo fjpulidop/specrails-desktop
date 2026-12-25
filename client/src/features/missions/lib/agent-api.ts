@@ -1,4 +1,6 @@
 import type { MissionUsage } from './mission-usage'
+import type { ToolCallView } from './tool-activity'
+import type { TurnWork, WorkKind } from './turn-work'
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, readApiJson as json, requestJson } from '../../../lib/api-response'
 import i18n, { getActiveLanguage } from '../../../lib/i18n'
@@ -110,11 +112,33 @@ export interface AgentPendingMessage {
   timestamp?: string
 }
 
+/** A turn that runs, and what of it is open: one thing it is saying, the calls it is making, or nothing yet. */
+export interface AgentLiveTurn {
+  id: string
+  origin: 'user' | 'subagent' | 'system'
+  startedAt: string
+  /** The text of a `said` one travels beside the turn. `now`: the newest of the calls that run. */
+  piece:
+    | { kind: 'said'; id: string; startedAt: string }
+    | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: { toolId: string; tool: string; do?: WorkKind; input?: string; startedAt: string } | null }
+    | null
+}
+
+/** What the agent of a mission is doing now, as the server has it. */
+export interface AgentLive {
+  isStreaming: boolean
+  streamingText: string
+  startedAt?: string
+  turn?: AgentLiveTurn | null
+  /** A turn that the agent runs on its own. */
+  background?: { turnId: string; startedAt: string; text: string; turn: AgentLiveTurn | null } | null
+}
+
 export interface AgentConversationSnapshot {
   conversation: AgentConversation
   messages: AgentMessage[]
   pendingMessages?: AgentPendingMessage[]
-  live?: { streamingText: string; isStreaming: boolean; startedAt?: string }
+  live?: AgentLive
 }
 
 export interface AgentSendResponse {
@@ -234,7 +258,7 @@ export async function searchMissions(q: string, limit = 20, signal?: AbortSignal
 interface AgentActiveTurnsSnapshot {
   snapshotVersion: number
   capturedAt: string
-  turns: Array<{ conversationId: string; startedAt: string; pendingMessages?: AgentPendingMessage[]; streamingText?: string }>
+  turns: Array<{ conversationId: string; startedAt: string; pendingMessages?: AgentPendingMessage[]; streamingText?: string; turn?: AgentLiveTurn | null }>
   /** Missions whose Core agent session still has background work. */
   sessions?: Array<AgentSessionState & { conversationId: string }>
 }
@@ -581,8 +605,14 @@ export async function deleteAgentAttachment(conversationId: string, attachmentId
   await requestJson(`${base}/conversations/${conversationId}/attachments/${attachmentId}`, { method: 'DELETE' })
 }
 
-export async function abortAgentTurn(id: string): Promise<void> {
-  await requestJson(`${base}/conversations/${id}/abort`, { method: 'POST' })
+/** `aborted: false`: nothing was running. */
+/** The calls of a group of a turn (a `turn-work` row, or the one that is open), whole. */
+export async function getWorkCalls(id: string, workId: string): Promise<ToolCallView[]> {
+  return (await requestJson<{ calls: ToolCallView[] }>(`${base}/conversations/${id}/work/${encodeURIComponent(workId)}`)).calls
+}
+
+export async function abortAgentTurn(id: string): Promise<{ aborted?: boolean }> {
+  return requestJson<{ aborted?: boolean }>(`${base}/conversations/${id}/abort`, { method: 'POST' })
 }
 
 /**

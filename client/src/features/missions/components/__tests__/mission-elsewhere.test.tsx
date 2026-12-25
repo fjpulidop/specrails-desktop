@@ -373,6 +373,8 @@ describe('losing it while it is open here', () => {
     Object.defineProperties(log, { scrollHeight: { configurable: true, value: 2_000 }, clientHeight: { configurable: true, value: 400 } })
     const scrollTo = vi.fn()
     log.scrollTo = scrollTo as typeof log.scrollTo
+    log.scrollTop = 1_600
+    fireEvent.wheel(log, { deltaY: -40 })
     log.scrollTop = 300
     fireEvent.scroll(log)
     const first = screen.getByText('Add an export')

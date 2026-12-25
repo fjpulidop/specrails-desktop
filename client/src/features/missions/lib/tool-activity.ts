@@ -8,10 +8,13 @@
  * input object itself). Nothing here renders or fetches.
  */
 import { diffWordsWithSpace, parsePatch, structuredPatch } from 'diff'
+import type { WorkKind } from './turn-work'
 
 export interface ToolCallView {
   id: string
   tool: string
+  /** The kind of work it is, when the server says it. */
+  do?: WorkKind
   /** Bounded preview of the input (JSON text, maybe cut). */
   input?: string
   /** The whole input as JSON (string fields maybe clipped, still parseable). */
@@ -60,16 +63,21 @@ export function formatToolDuration(ms: number): string {
   return `${minutes}m ${String(seconds).padStart(2, '0')}s`
 }
 
-/** The input as an object, when the whole of it (or an uncut preview) parses. */
+/** The input as an object, when the whole of it (or an uncut preview) parses. Codex gives the changes of files as a bare list. */
 export function toolCallInput(call: Pick<ToolCallView, 'input' | 'detail'>): Record<string, unknown> | null {
   for (const text of [call.detail, call.input]) {
-    if (!text || !text.trimStart().startsWith('{')) continue
+    if (!text || !/^\s*[{[]/.test(text)) continue
     try {
-      const value = JSON.parse(text) as unknown
-      if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+      const value = JSON.parse(text) as Record<string, unknown> | unknown[]
+      return Array.isArray(value) ? { changes: value } : value
     } catch { /* a cut preview: try the next source */ }
   }
   return null
+}
+
+/** The changes of files that a Codex call brings, one for each file. */
+function changesOf(input: Record<string, unknown>): Array<Record<string, unknown>> {
+  return Array.isArray(input.changes) ? input.changes.filter((change): change is Record<string, unknown> => !!change && typeof change === 'object') : []
 }
 
 /** The whole input as readable text (pretty JSON when it parses). */
@@ -133,8 +141,8 @@ export function toolCallSummary(call: Pick<ToolCallView, 'tool' | 'input' | 'det
     const action = typeof input.action === 'string' ? input.action : null
     const ref = typeof input.ref === 'string' ? input.ref : typeof input.project === 'string' ? input.project : null
     if (action) return clipLine([action, ref].filter(Boolean).join(' '))
-    const patch = typeof input.input === 'string' ? patchFiles(input.input) : []
-    if (patch.length) return clipLine(patch.map((entry) => shortPath(entry, 2)).join(', '))
+    const files = typeof input.input === 'string' ? patchFiles(input.input) : changesOf(input).flatMap((change) => str(change, 'path', 'file') ?? [])
+    if (files.length) return clipLine(files.map((entry) => shortPath(entry, 2)).join(', '))
     const text = firstString(input, TEXT_KEYS)
     if (text) return clipLine(text)
     for (const value of Object.values(input)) if (typeof value === 'string' && value.trim()) return clipLine(value)
@@ -238,9 +246,10 @@ function hunksBetween(before: string, after: string): ToolDiffHunk[] {
   }))
 }
 
-function addedOnly(content: string): ToolDiffHunk[] {
+/** The whole of a new file, or of one that was deleted. */
+function wholeFile(content: string, type: 'add' | 'delete' = 'add'): ToolDiffHunk[] {
   const lines = content.replace(/\n$/, '').split('\n')
-  return [{ header: `@@ -0,0 +1,${lines.length} @@`, lines: lines.map((text) => ({ type: 'add' as const, text })) }]
+  return [{ header: type === 'add' ? `@@ -0,0 +1,${lines.length} @@` : `@@ -1,${lines.length} +0,0 @@`, lines: lines.map((text) => ({ type, text })) }]
 }
 
 const CLIPPED_MARK = /\n… \[\d+ more characters\]$/
@@ -347,7 +356,7 @@ export function toolCallFileEdits(call: Pick<ToolCallView, 'tool' | 'input' | 'd
   // Write / create: the whole new content.
   const content = str(input, 'content', 'file_text', 'contents', 'text')
   if (content !== null && path) {
-    const hunks = addedOnly(clean(content))
+    const hunks = wholeFile(clean(content))
     return [{ path, kind: 'write', hunks, ...countLines(hunks), partial: partial || CLIPPED_MARK.test(content) }]
   }
   // apply_patch: Codex envelope or a unified diff, in `input`/`patch`.
@@ -356,21 +365,16 @@ export function toolCallFileEdits(call: Pick<ToolCallView, 'tool' | 'input' | 'd
     const edits = patch.includes('*** Begin Patch') ? codexPatchEdits(patch) : unifiedPatchEdits(patch)
     return edits.map((entry) => ({ ...entry, partial: entry.partial || partial }))
   }
-  // Codex fileChange items: [{ path, kind, diff }].
-  if (Array.isArray(input.changes)) {
-    const edits: ToolFileEdit[] = []
-    for (const raw of input.changes.slice(0, 50)) {
-      if (!raw || typeof raw !== 'object') continue
-      const change = raw as Record<string, unknown>
-      const diff = str(change, 'diff', 'unified_diff', 'patch')
-      const file = str(change, 'path', 'file') ?? ''
-      if (!diff) continue
-      const parsed = unifiedPatchEdits(diff.startsWith('---') ? diff : `--- a/${file}\n+++ b/${file}\n${diff}`)
-      edits.push(...parsed.map((entry) => ({ ...entry, path: entry.path || file, partial })))
-    }
-    return edits
-  }
-  return []
+  // Codex: one change for each file. A new or a deleted one comes as its content, the others as a patch.
+  return changesOf(input).slice(0, 50).flatMap((change) => {
+    const diff = str(change, 'diff', 'unified_diff', 'patch')
+    const file = str(change, 'path', 'file') ?? ''
+    if (!diff) return []
+    if (/^@@/m.test(diff)) return unifiedPatchEdits(diff.startsWith('---') ? diff : `--- a/${file}\n+++ b/${file}\n${diff}`).map((entry) => ({ ...entry, path: entry.path || file, partial }))
+    const isDeleted = (typeof change.kind === 'object' ? (change.kind as { type?: unknown } | null)?.type : change.kind) === 'delete'
+    const hunks = wholeFile(clean(diff), isDeleted ? 'delete' : 'add')
+    return [{ path: file, kind: isDeleted ? 'delete' as const : 'write' as const, hunks, ...countLines(hunks), partial: partial || CLIPPED_MARK.test(diff) }]
+  })
 }
 
 /** Lines a diff shows in all (hunk headers excluded). */
@@ -417,29 +421,4 @@ export function pairSubagentToolEvents(events: ReadonlyArray<{ seq: number; chan
     }
   }
   return [...calls.values()]
-}
-
-/** "4 tools · 2 files (+12 −3)" style totals for a settled turn's summary line. */
-export function summarizeToolCalls(calls: readonly ToolCallView[]): { tools: number; files: number; added: number; removed: number; errors: number; asked: number; durationMs: number | null } {
-  const files = new Set<string>()
-  let added = 0
-  let removed = 0
-  let errors = 0
-  let asked = 0
-  let start = Infinity
-  let end = -Infinity
-  for (const call of calls) {
-    if (askedForPermission(call)) asked++
-    else if (call.isError) errors++
-    for (const edit of toolCallFileEdits(call)) {
-      files.add(edit.path)
-      added += edit.added
-      removed += edit.removed
-    }
-    const at = call.at ? Date.parse(call.at) : NaN
-    const done = call.doneAt ? Date.parse(call.doneAt) : NaN
-    if (!Number.isNaN(at)) { start = Math.min(start, at); end = Math.max(end, at) }
-    if (!Number.isNaN(done)) end = Math.max(end, done)
-  }
-  return { tools: calls.length, files: files.size, added, removed, errors, asked, durationMs: Number.isFinite(start) && Number.isFinite(end) ? end - start : null }
 }

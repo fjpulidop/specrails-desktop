@@ -1,25 +1,28 @@
 /**
  * Subscriptions to the per-conversation live-turn store (lib/live-store.ts).
  *
- * `useAgentChat()` deliberately carries NO streaming state: a token must not
- * re-render every consumer of the chat context. Read the live state through
- * these hooks, each subscribing to exactly what it renders:
+ * `useAgentChat()` deliberately carries NO state of the turn that runs: a word
+ * must not re-render every consumer of the chat context. Read it through these
+ * hooks, each subscribing to exactly what it renders:
  *
- * - `useActiveLive()`        the open mission's whole slice (text included) — the
- *                            streaming tail only.
+ * - `useActiveLive()`        what runs in the open mission: its open pieces (without
+ *                            their text), what waits to be drawn, its status line.
+ * - `usePieceText(id)`       what is seen of a text that grows: only its message.
+ * - `usePieceCalls(id)`      the calls of a group: only its line.
  * - `useIsStreaming()`       is the open mission working (boolean; flips rarely).
  * - `useActiveQueued()`      the open mission's queued inputs.
  * - `useStreamingConversationIds()` / `useQueuedCounts()` / `useIsConversationStreaming(id)`
  *                            aggregates for lists and palettes; stable identity while
- *                            their content is unchanged, so tokens never re-render them.
+ *                            their content is unchanged, so what is said never re-renders them.
  *
  * Without a provider (isolated component tests that mock `useAgentChat`) the hooks
  * fall back to the legacy fields on the mocked chat object.
  */
-import { useContext, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { LiveStoreContext } from '../context/LiveStoreContext'
-import { EMPTY_LIVE, type AgentConvLive, type AgentLiveTool, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
+import { EMPTY_LIVE, type AgentConvLive, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
+import type { ToolCallView } from '../lib/tool-activity'
 
 const noopSubscribe = () => () => {}
 const NO_QUEUE: readonly AgentQueuedItem[] = []
@@ -68,24 +71,29 @@ function useLiveSelect<T>(
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-/** One mission's whole live slice, text included (re-renders per flushed frame). */
-function useConversationLive(id: string | null | undefined): AgentConvLive {
+/** What runs in the open mission. */
+export function useActiveLive(): AgentConvLive {
   const chat = useAgentChat()
-  return useLiveSelect(
-    id ?? null,
-    (map) => (id ? map.get(id) : undefined) ?? EMPTY_LIVE,
-    Object.is,
-    () => (id && chat.active?.id === id ? {
-      streamingText: chat.streamingText ?? '', isStreaming: chat.isStreaming ?? false,
-      liveTools: chat.liveTools ?? [], turnTools: chat.turnTools ?? [], queued: chat.queuedMessages ?? [],
-    } : chat.liveByConversation?.get(id ?? '') ?? EMPTY_LIVE),
-  )
+  const id = chat.active?.id ?? null
+  const legacy = useRef(EMPTY_LIVE)
+  return useLiveSelect(id, (map) => (id ? map.get(id) : undefined) ?? EMPTY_LIVE, Object.is, () => {
+    const isStreaming = chat.isStreaming ?? false
+    if (legacy.current.isStreaming !== isStreaming) legacy.current = { ...EMPTY_LIVE, isStreaming, status: isStreaming ? 'thinking' : null }
+    return legacy.current
+  })
 }
 
-/** The open mission's slice. Only the streaming tail should call this. */
-export function useActiveLive(): AgentConvLive {
-  const { active } = useAgentChat()
-  return useConversationLive(active?.id)
+/** What is seen of a text that grows or is still coming out; undefined when all of it is in its row. */
+export function usePieceText(id: string): string | undefined {
+  const store = useLiveStore()
+  return useSyncExternalStore(useCallback((listener) => store?.subscribePiece(id, listener) ?? noopSubscribe(), [store, id]), () => store?.textOf(id))
+}
+
+const NO_CALLS: readonly ToolCallView[] = []
+/** The calls of a group that this window has seen. */
+export function usePieceCalls(id: string): readonly ToolCallView[] {
+  const store = useLiveStore()
+  return useSyncExternalStore(useCallback((listener) => store?.subscribePiece(id, listener) ?? noopSubscribe(), [store, id]), () => store?.callsOf(id) ?? NO_CALLS)
 }
 
 /** Is the open mission working? Notified on structural changes only. */
@@ -135,22 +143,4 @@ export function useQueuedCounts(): ReadonlyMap<string, number> {
     for (const [id, live] of chat.liveByConversation ?? []) if (live.queued.length > 0) counts.set(id, live.queued.length)
     return counts
   })
-}
-
-const noSettled = (): undefined => undefined
-const NO_ANCHORS = 0
-
-/** The tool calls a settled reply led to (this session), or undefined. Re-renders only when its own anchor changes. */
-export function useSettledTools(messageId: string | null | undefined): readonly AgentLiveTool[] | undefined {
-  const store = useLiveStore()
-  const subscribe = store && messageId ? store.subscribeSettled : noopSubscribe
-  const read = store && messageId ? () => store.settledTools(messageId) : noSettled
-  return useSyncExternalStore(subscribe, read, read)
-}
-
-/** Bumps whenever a turn anchors its tool calls (the live tail re-filters what it still shows). */
-export function useSettledToolsRevision(): number {
-  const store = useLiveStore()
-  const read = store ? store.settledRevision : () => NO_ANCHORS
-  return useSyncExternalStore(store ? store.subscribeSettled : noopSubscribe, read, read)
 }

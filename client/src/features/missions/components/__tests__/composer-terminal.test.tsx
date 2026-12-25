@@ -59,6 +59,7 @@ import { AgentWorkspaceProvider } from '../../context/AgentWorkspaceContext'
 import { UiModeProvider } from '../../../../context/UiModeContext'
 import { AgentModeSurface } from '../AgentModeSurface'
 import { __clearComposerDrafts } from '../../lib/agent-composer-drafts'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { editorText, inputEditor } from './editor-harness'
 
 let chat: ReturnType<typeof useAgentChat> | null = null
@@ -84,7 +85,7 @@ async function openMission(): Promise<HTMLElement> {
   await waitFor(() => expect(agentApi.getAgentModels).toHaveBeenCalled())
   return box
 }
-const busy = () => ws({ type: 'agent_stream', conversationId: 'c1', delta: 'Working…' })
+const busy = () => turnEvents(ws, 'c1').say('On it.')
 const palette = () => screen.getByTestId('agent-context-palette')
 const options = () => within(palette()).getAllByRole('option').map((option) => option.textContent ?? '')
 
