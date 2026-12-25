@@ -156,6 +156,16 @@ describe('the messages of a turn', () => {
     expect(spent()).toHaveLength(1)
   })
 
+  it('say that a call is coming before what it is on; looking for its own tools is not work', async () => {
+    const coming = (turnId: string, toolUseId: string, name: string): Body => ({ type: 'turn.tool-input', turnId, toolUseId, name })
+    await ask('Check the rules', (turn) => [
+      coming(turn, 's', 'ToolSearch'), { type: 'turn.tool', turnId: turn, toolUseId: 's', name: 'ToolSearch', phase: 'started', input: { query: 'calendar' } }, { type: 'turn.tool', turnId: turn, toolUseId: 's', name: 'ToolSearch', phase: 'completed', output: 'ok' },
+      coming(turn, 'a', 'Read'), ...reads(turn, 'a', 'notes.md'), says(turn, 'They hold.'), ...ends(turn),
+    ])
+    expect(rows()).toEqual([['user', 'Check the rules'], ['turn-work', 'read 1'], ['assistant', 'They hold.']])
+    expect(heard('agent_tool').map(({ toolId, do: kind }) => [toolId, kind])).toEqual([['a', undefined], ['a', 'read']])
+  })
+
   it('of a message sent in the middle: what the agent was saying is not cut, and what it says once it has read it is another thing', async () => {
     core.script = (turn) => [says(turn, 'I will use ')]
     const turn = manager.sendMessage(mission, 'Pick a colour')
