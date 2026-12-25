@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  chosenOption, criterionStanding, definingDecisions, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
+  carefulOf, chosenOption, criterionStanding, definingDecisions, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
   untouchedQuestions, type ReviewRound, type SpecQuestion, type SpecRecord, type SpecStanding,
 } from '../spec-record'
 
@@ -23,6 +23,13 @@ describe('what an Intent lacks before it can be saved', () => {
 
 describe('what the card of an Intent asks and decides', () => {
   const question: SpecQuestion = { question: 'Which separator?', options: [{ text: 'Comma' }, { text: 'Semicolon', recommended: true }] }
+  it('says what the choices that stand may collide with, once each', () => {
+    const options = [{ text: 'Comma', careful: 'Names with commas break it.' }, { text: 'Semicolon', recommended: true as const, careful: 'Old spreadsheets open it badly.' }]
+    const decision = { id: 'D1', text: 'Included.', reason: '', at: '', by: 'person' as const, defining: true as const, otherwise: { text: 'Included.', careful: 'They asked to be forgotten.' }, turned: { text: 'Left out.', reason: 'r', at: '' } }
+    const intent = record({ careful: ['They asked to be forgotten.'], openQuestions: [{ ...question, options }], decisions: [decision] })
+    expect(carefulOf(intent)).toEqual(['They asked to be forgotten.', 'Old spreadsheets open it badly.'])
+    expect(carefulOf({ ...intent, careful: undefined, openQuestions: [{ ...question, options, delegated: true }], decisions: [{ ...decision, text: 'Left out.', turned: undefined }] })).toEqual([])
+  })
   it('shows the recommended option as chosen until the person says otherwise', () => {
     expect(chosenOption(question)).toBe(1)
     expect(chosenOption({ ...question, answer: 'Comma', settledBy: 'person' })).toBe(0)

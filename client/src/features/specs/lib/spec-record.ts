@@ -14,7 +14,8 @@ export interface Said { text: string; at: string; messageId?: string }
 export interface PreparedCriterion { id?: string; text: string; kind?: CriterionKind; shown?: string }
 /** `shown`: how it will be shown to be met. `before`: what it said when the person wrote or accepted it, while an agent's rewording waits for them. */
 export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string; shown?: string; before?: string }
-export interface QuestionOption { text: string; recommended?: true; criteria?: PreparedCriterion[] }
+/** `careful`: what choosing it may collide with, said beside it. */
+export interface QuestionOption { text: string; recommended?: true; criteria?: PreparedCriterion[]; careful?: string }
 /** `answer`: the text of the option chosen, or what the person wrote. `settledBy` `recommended`: taken by agreeing, without touching it. */
 export interface SpecQuestion { question: string; answer?: string; delegated?: boolean; options?: QuestionOption[]; changes?: string; settledBy?: 'person' | 'recommended'; said?: Said }
 /** `settled`: how it was settled without a change, and where the answer already was. */
@@ -23,7 +24,7 @@ export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'de
 /** The readings of an Intent settled without the person, up to the save; `pass` counts the readings, the one in progress included. */
 export interface AutoCheck { state: 'running' | 'saved' | 'needs-you' | 'stopped' | 'failed'; pass: number; maxPasses: number; startedAt: string; endedAt?: string; reason?: 'marks' | 'passes' | 'person' | 'edited' | 'interrupted' | 'specrails'; detail?: string; changes: AutoCheckChange[] }
 /** `defining`: taken while the Intent was defined. `turned`: what the agent had decided, when the person wanted something else (`text`). */
-export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; defining?: true; otherwise?: { text: string; criteria?: PreparedCriterion[] }; turned?: { text: string; reason: string; at: string; said?: Said } }
+export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; defining?: true; otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }; turned?: { text: string; reason: string; at: string; said?: Said } }
 export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; said?: Said }
 /** What was seen in the project while defining: where to start, never what to do. */
 export interface SpecFound { at: string; places: Array<{ repositoryId?: string; path: string; symbol?: string; why: string }>; today?: string; reuse?: string[]; commands?: string[]; discarded?: string[] }
@@ -74,6 +75,10 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** Whether it goes the light way of a small change, and who said so last. `IntentView.small` says if it does. */
+  small?: { on: boolean; by: SpecActor }
+  /** What it may collide with: the law, money, safety, other people's data. */
+  careful?: string[]
   agreed?: { at: string; via: 'app' | 'companion' | 'mcp' | 'words'; then: AgreedNext; said?: Said }
   /** Agreed and saved, and its building could not start. */
   notStarted?: { mode: SpecMode; reason: string; at: string }
@@ -182,6 +187,12 @@ export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): S
 export function chosenOption(question: SpecQuestion): number | null {
   const position = question.options?.findIndex((option) => question.answer === undefined ? !question.delegated && option.recommended : option.text === question.answer) ?? -1
   return position < 0 ? null : position
+}
+/** What has to be said before agreeing: of the whole Intent, or of what was chosen or would be taken by agreeing. */
+export function carefulOf(record: Pick<SpecRecord, 'openQuestions' | 'decisions' | 'careful'>): string[] {
+  const chosen = record.openQuestions.map((item) => { const position = chosenOption(item); return position === null ? undefined : item.options?.[position] })
+  const turned = record.decisions.filter((item) => item.turned && item.otherwise?.text === item.text).map((item) => item.otherwise)
+  return [...new Set([...(record.careful ?? []), ...[...chosen, ...turned].flatMap((item) => (item?.careful ? [item.careful] : []))])]
 }
 /** What the agent decided while defining, as the person can turn it over. */
 export const definingDecisions = (record: Pick<SpecRecord, 'decisions'>): SpecDecision[] => record.decisions.filter((item) => item.defining)

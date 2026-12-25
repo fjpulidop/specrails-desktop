@@ -43,7 +43,9 @@ readable `spec.md` written on every change.
   to it, pure too, on top of the record: questions with options and what each one
   writes, decisions they can turn over, what was found in the project, where the
   reading stands, and one gesture that accepts and saves (`agree`), undone while
-  nothing was built (`reopenIntent`). `intentView` is how the card stands, in every
+  nothing was built (`reopenIntent`). `isSmall` is the light way of a small change and
+  `carefulOf` what the person has to be told before they agree. An agent corrects it
+  with `keep` and `drop`, naming only what changes. `intentView` is how the card stands, in every
   summary of an Intent; its `version` is what a gesture sends back, so that nobody
   agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
   stays 1, because a profile's other computers may run an older version.

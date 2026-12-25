@@ -9,7 +9,7 @@
  */
 import {
   SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, clean, cleanList, fields, mechanicalProblems, nextId, openMarks, proposeIntent,
-  readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
+  readCareful, readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
   type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecQuestion, type SpecRecord, type WrittenCriterion,
 } from './spec-record'
 
@@ -17,9 +17,9 @@ export const CARD_LIMITS = {
   /** Questions that may wait for the person in what an agent presents. */
   asked: 3,
   decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: 300, completes: 600,
-  answer: 600, pictures: 12, sketchNote: 300, sketchBytes: 65_536,
-  /** An Intent with this many criteria, and nothing asked or marked, is shown without headings. */
-  small: 2,
+  answer: 600, pictures: 12, sketchNote: 300, sketchBytes: 65_536, careful: 3,
+  /** A small change stays one while it has no more than this. */
+  smallCriteria: 4, smallQuestions: 2,
 } as const
 
 type Hash = (text: string) => string
@@ -28,18 +28,26 @@ type Hash = (text: string) => string
 export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
   openQuestions?: Array<Omit<SpecQuestion, 'settledBy' | 'wrote' | 'said'> & { /** Reader's marks it answers. */ answers?: string[] }>
   /** The whole list as it should stand. An entry with the `id`, or the words, of one that exists is that one. */
-  decisions?: Array<{ id?: string; text: string; reason: string; otherwise?: string | { text: string; criteria?: PreparedCriterion[] }; answers?: string[] }>
+  decisions?: Array<{ id?: string; text: string; reason: string; otherwise?: string | { text: string; criteria?: PreparedCriterion[]; careful?: string }; answers?: string[] }>
   found?: Omit<SpecFound, 'at' | 'commits'>
   seeing?: string
   completes?: string
   /** Reader's marks that what is known already answers, and where. */
   marks?: Array<{ id: string; answer: string; where: string }>
+  /** A small change, or not after all. */
+  small?: boolean
+  careful?: string[]
+  /** The lists name only what changes or is new, and the rest stays. Without it, a list is the whole list. */
+  keep?: boolean
+  /** What goes: the ids of criteria and decisions, the text of questions. The rest stays, as with `keep`. */
+  drop?: string[]
 }
 /** What only the host knows. `said`: the person's own message that asked for this change. */
 export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; sketch?: SpecRecord['sketch'] }
 
 const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
 const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
+const DROP_FORM = 'What goes is named in drop: the ids of criteria and decisions, and the text of questions.'
 const MARK_FORM = 'A mark that is already answered is sent as { id: "M1", answer, where: a path of the project, or "conversation" }.'
 
 function requireIntent(record: SpecRecord): void { if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved: its criteria change only through an amendment.') }
@@ -55,7 +63,7 @@ const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ?
  */
 export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecActor, now: string, knows: HostKnows = {}): SpecRecord {
   requireIntent(record)
-  const { openQuestions, decisions, found, seeing, completes, marks, ...rest } = input
+  const { openQuestions, decisions, found, seeing, completes, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
   const asked = openQuestions === undefined ? undefined : list(openQuestions, 'The open questions must be a list.')
   const theirs = by === 'agent' && !knows.said
   let next = proposeIntent(record, {
@@ -69,8 +77,8 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     const waiting = untouchedQuestions(next).length
     if (waiting > CARD_LIMITS.asked) refuse('too-many', `${waiting} questions would wait for the person, and ${CARD_LIMITS.asked} is the most. Decide what has a sensible answer (decisions, with otherwise), and find out what the project can tell.`)
   }
-  // What a choice writes is written with it, unless the call brings the criteria already as they should stand.
-  const writes = rest.criteria === undefined
+  // What a choice writes is written with it, unless the call brings the whole list of criteria as it should stand.
+  const writes = input.criteria === undefined || Boolean(keep)
   if (asked && knows.said) {
     for (const [position, item] of next.openQuestions.entries()) {
       const known = record.openQuestions.find(each => each.question === item.question)
@@ -88,6 +96,11 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   if (found !== undefined) next = { ...next, found: { ...readFound(found, now), ...(knows.commits?.length ? { commits: knows.commits } : {}) } }
   if (seeing !== undefined) next = withText(next, 'seeing', clean(seeing ?? '', CARD_LIMITS.seeing, 'How the person will see it'))
   if (completes !== undefined) next = withText(next, 'completes', clean(completes ?? '', CARD_LIMITS.completes, 'What it completes later'))
+  if (small !== undefined && (!theirs || record.small?.by !== 'person')) next = { ...next, small: { on: small === true, by: theirs ? 'agent' : 'person' } }
+  if (careful !== undefined) {
+    const { careful: _careful, ...others } = next, lines = cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful)
+    next = lines.length ? { ...others, careful: lines } : others
+  }
   if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
   if (knows.sketch) next = { ...next, sketch: knows.sketch }
   for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
@@ -95,7 +108,49 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     if (!item || typeof item.id !== 'string') refuse('missing-field', MARK_FORM)
     next = settleMark(next, item.id, { answer: item.answer, where: item.where }, now)
   }
+  next = withOwnNumbers(next)
   return touch(next, now, theirs && wording(next) !== wording(record) ? { wordedAt: now } : {})
+}
+
+const nameOf = (entry: unknown): string => { const item = fields(entry); return String(item ? item.id ?? item.question ?? item.text ?? '' : entry).trim() }
+/** The lists of a correction (`keep`, `drop`) made whole: what it does not name stays as it is written, in its place. */
+function withTheRest(record: SpecRecord, input: DefineInput): DefineInput {
+  const gone = new Set(list(input.drop, DROP_FORM).map(item => String(item).trim()))
+  const numbered = input.criteria === undefined ? input : { ...input, criteria: list(input.criteria, 'The criteria must be a list.').map(entry => newWhenUnknown(record, entry)) as DefineInput['criteria'] }
+  if (!input.keep && !gone.size) return numbered
+  const whole = (known: ReadonlyArray<{ names: string[]; as: Record<string, unknown> }>, sent: unknown, form: string): unknown[] | undefined => {
+    if (sent === undefined && !known.some(item => item.names.some(name => gone.has(name)))) return undefined
+    const given = list(sent, form)
+    const kept = known.filter(item => !item.names.some(name => gone.has(name))).map(item => {
+      const at = given.findIndex(entry => item.names.includes(nameOf(entry)))
+      if (at < 0) return item.as
+      const [entry] = given.splice(at, 1)
+      return { ...item.as, ...(fields(entry) ?? {}) }
+    })
+    return [...kept, ...given]
+  }
+  const lists = {
+    criteria: whole(activeCriteria(record).map(item => ({ names: [item.id, item.text], as: { id: item.id, text: item.text } })), numbered.criteria, 'The criteria must be a list.'),
+    openQuestions: whole(record.openQuestions.map(item => ({ names: [item.question], as: { question: item.question, ...(item.answer ? { answer: item.answer } : {}), ...(item.delegated ? { delegated: true } : {}) } })), input.openQuestions, 'The open questions must be a list.'),
+    decisions: whole(record.decisions.filter(item => item.defining).map(item => ({ names: [item.id, item.text], as: { id: item.id, text: item.text, reason: item.reason } })), input.decisions, DECISION_FORM),
+  }
+  return { ...numbered, keep: true, ...Object.fromEntries(Object.entries(lists).filter(([, sent]) => sent !== undefined)) }
+}
+/** A number nobody was given is not a criterion that is missing, it is a new one: whoever wrote it counted ahead. */
+const neverIssued = (record: SpecRecord, id: unknown): boolean => { const number = typeof id === 'string' ? /^C(\d+)$/.exec(id.trim()) : null; return Boolean(number && Number(number[1]) > record.counters.C) }
+function newWhenUnknown(record: SpecRecord, entry: unknown): unknown {
+  const item = fields(entry)
+  if (!item || !neverIssued(record, item.id)) return entry
+  const { id: _id, ...rest } = item
+  return rest
+}
+function withOwnNumbers(record: SpecRecord): SpecRecord {
+  const own = <T extends { criteria?: PreparedCriterion[] }>(choice: T): T => choice.criteria?.some(item => neverIssued(record, item.id)) ? { ...choice, criteria: choice.criteria.map(item => newWhenUnknown(record, item) as PreparedCriterion) } : choice
+  return {
+    ...record,
+    openQuestions: record.openQuestions.map(question => question.options ? { ...question, options: question.options.map(own) } : question),
+    decisions: record.decisions.map(decision => decision.otherwise ? { ...decision, otherwise: own(decision.otherwise) } : decision),
+  }
 }
 
 /** The criteria sent, with the ones the person wrote that the list left out. */
@@ -165,8 +220,8 @@ function readOtherwise(written: unknown): SpecDecision['otherwise'] {
   if (written === null || written === '') return undefined
   const item = typeof written === 'string' ? { text: written } : fields(written)
   if (!item) refuse('missing-field', DECISION_FORM)
-  const text = clean(item.text, CARD_LIMITS.otherwise, 'The other way'), criteria = readPrepared((item as { criteria?: unknown }).criteria)
-  return text ? { text, ...(criteria.length ? { criteria } : {}) } : undefined
+  const text = clean(item.text, CARD_LIMITS.otherwise, 'The other way'), criteria = readPrepared((item as { criteria?: unknown }).criteria), careful = readCareful((item as { careful?: unknown }).careful)
+  return text ? { text, ...(criteria.length ? { criteria } : {}), ...(careful ? { careful } : {}) } : undefined
 }
 
 /** A path inside its repository, with forward slashes. Another one names something of this machine, not of the project. */
@@ -286,7 +341,7 @@ export function turnDecision(record: SpecRecord, id: string, given: DecisionTurn
   return touch({ ...next, decisions: next.decisions.map(item => item.id === id ? decision : item) }, now, {})
 }
 
-const PART_FORM = 'One part of an Intent is sent as { question: <its position, from 0>, option: <position> | answer | delegated: true | open: true }, { decision: "D1", turn: true | instead | back: true }, { criterion: "C1", shown }, { criterion: "C1", text?, kind? }, { criterion: "C1", remove: true } or { text } to add a criterion.'
+const PART_FORM = 'One part of an Intent is sent as { question: <its position, from 0>, option: <position> | answer | delegated: true | open: true }, { decision: "D1", turn: true | instead | back: true }, { criterion: "C1", shown }, { criterion: "C1", text?, kind? }, { criterion: "C1", remove: true }, { text } to add a criterion or { small: true | false }.'
 /** The person changes one part of the Intent and leaves every other as it is written. `asked`: the question as they see it. */
 export function changeIntentPart(record: SpecRecord, change: unknown, now: string, said?: Said): SpecRecord {
   requireIntent(record)
@@ -303,6 +358,7 @@ export function changeIntentPart(record: SpecRecord, change: unknown, now: strin
     const given: DecisionTurn = item.back === true ? { back: true } : typeof item.instead === 'string' ? { instead: item.instead } : item.turn === true ? { turn: true } : refuse('missing-field', PART_FORM)
     return turnDecision(record, item.decision, given, now, said)
   }
+  if (typeof item.small === 'boolean') return touch(record, now, { small: { on: item.small, by: 'person' } })
   if (typeof item.criterion === 'string' && item.shown !== undefined && item.remove !== true) {
     const existing = activeCriteria(record).find(criterion => criterion.id === item.criterion)
     if (!existing) refuse('unknown-criterion', `There is no criterion ${item.criterion}`)
@@ -386,7 +442,17 @@ export function reopenIntent(record: SpecRecord, now: string): SpecRecord {
 function wording(record: SpecRecord): string {
   return JSON.stringify([record.title, record.problem, record.outcome, activeCriteria(record).map(item => [item.id, item.text, item.kind, item.shown ?? '']), record.constraints, record.outOfScope, record.repositoryIds ?? [],
     record.openQuestions.map(item => [item.question, item.options ?? [], item.changes ?? '', item.answer ?? '', item.delegated ?? false]), record.decisions.filter(item => item.defining).map(item => [item.id, item.text, item.reason, item.otherwise ?? null]),
-    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? ''])
+    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record)])
+}
+/** A small change, while it stays within what one is: it is read once, nobody adds criteria to it, and it is built lightly. */
+export function isSmall(record: SpecRecord): boolean {
+  return record.small?.on === true && activeCriteria(record).length <= CARD_LIMITS.smallCriteria && record.openQuestions.length <= CARD_LIMITS.smallQuestions && (record.repositoryIds?.length ?? 0) <= 1 && !record.completes
+}
+/** What it may collide with as it stands: said of the whole, or of what was chosen or would be taken by agreeing. */
+export function carefulOf(record: SpecRecord): string[] {
+  const chosen = record.openQuestions.map(item => item.delegated ? undefined : item.options?.find(option => item.answer ? option.text === item.answer : option.recommended))
+  const turned = record.decisions.filter(item => item.turned && item.otherwise?.text === item.text).map(item => item.otherwise)
+  return [...new Set([...(record.careful ?? []), ...[...chosen, ...turned].flatMap(item => item?.careful ? [item.careful] : [])])]
 }
 /**
  * Which Intent the person has in front: what it says and what the reader left marked, since agreeing sets that aside.
@@ -401,6 +467,7 @@ export interface IntentView {
   stage: IntentStage
   /** Questions nobody has touched, with a recommended answer or without. */
   asks: number
+  /** The light way of a small change (`isSmall`). */
   small: boolean
   /** False: it was written without opening the project. */
   looked: boolean
@@ -408,13 +475,13 @@ export interface IntentView {
 }
 /** How an Intent stands, for every screen. `repositories`: the project's, when they have to be named. */
 export function intentView(record: SpecRecord, hash: Hash, repositories?: readonly BuildableRepository[]): IntentView {
-  const untouched = untouchedQuestions(record), criteria = activeCriteria(record), scope = readerScope(record, hash)
+  const untouched = untouchedQuestions(record), scope = readerScope(record, hash)
   // What only code can tell is missing, leaving out what agreeing itself does.
   const lacks = mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
   const reading = record.reading?.state, checking = reading === 'reading' || reading === 'settling' || record.autoCheck?.state === 'running'
   const stage: IntentStage = lacks.length ? 'incomplete' : checking ? 'checking' : reading === 'failed' ? 'failed'
     : untouched.some(item => recommendedOf(item) < 0) ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
-  return { stage, asks: untouched.length, small: criteria.length <= CARD_LIMITS.small && !untouched.length && !openMarks(record).length, looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash) }
+  return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash) }
 }
 /** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */
 export function planView(steps: readonly IntentView[], hash: Hash): IntentView {

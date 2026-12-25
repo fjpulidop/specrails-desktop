@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerQuestion, beginReading, cardVersion, changeIntentPart, closeReading, defineIntent, intentView, lookedAtProject, noteReading, planView, reopenIntent, settleMark, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerQuestion, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, lookedAtProject, noteReading, planView, reopenIntent, settleMark, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, readerScope, recordDecision, startBuilding, type ReaderFinding, type Said, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -44,6 +44,57 @@ describe('presenting an Intent', () => {
     expect(defineIntent(next, { openQuestions: [{ question: SEPARATOR }] }, 'agent', T1).openQuestions).toEqual(defined().openQuestions)
     expect(defineIntent(next, { seeing: '', decisions: [], criteria: [{ id: 'C1', text: 'With 2 active customers, the file has 2 rows.', shown: null }] }, 'agent', T1)).toMatchObject({ decisions: [], criteria: [{ id: 'C1' }] })
     expect(defineIntent(next, { seeing: '' }, 'agent', T1)).not.toHaveProperty('seeing')
+  })
+
+  it('takes a correction that names only what changes and what goes', () => {
+    const record = changeIntentPart(defined(), { text: 'The file name has the date.' }, T1)
+    const next = defineIntent(record, { keep: true, criteria: [{ id: 'C2', shown: 'By opening it.' } as { id: string; text: string }, { text: 'It takes the list as it is filtered.' }], openQuestions: [{ question: 'Who can export?' }], decisions: [{ text: 'The button is on the list.', reason: 'Where it is looked for.' }] }, 'agent', T2)
+    expect(texts(next)).toEqual([...texts(record), 'C4: It takes the list as it is filtered.'])
+    expect(next.criteria[1]).toMatchObject({ id: 'C2', shown: 'By opening it.' })
+    expect(next.openQuestions).toEqual([...record.openQuestions, { question: 'Who can export?' }])
+    expect(next.decisions).toEqual([...record.decisions, expect.objectContaining({ id: 'D2', text: 'The button is on the list.' })])
+    // What goes is named too; what the person wrote stays whoever leaves it out.
+    const less = defineIntent(next, { drop: ['C2', 'C3', 'D2', 'Who can export?'] }, 'agent', T2)
+    expect(texts(less)).toEqual(['C1: With 2 active customers, the file has 2 rows.', 'C4: It takes the list as it is filtered.', 'C3: The file name has the date.'])
+    expect(less).toMatchObject({ openQuestions: record.openQuestions, decisions: record.decisions })
+    // An answer in their words writes what it carries beside what the call changes.
+    const answered = defineIntent(defined(), { keep: true, openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }], criteria: [{ id: 'C1', text: 'With 2 active customers, the file has 3 lines.' }] }, 'agent', T2, { said })
+    expect(texts(answered)).toEqual(['C1: With 2 active customers, the file has 3 lines.', 'C2: With no customers, the file has the header, with semicolons.', 'C3: The columns are separated by semicolons.'])
+  })
+
+  it('takes a criterion with a number nobody has as a new one, and still refuses one that went', () => {
+    const next = defineIntent(defined(), { keep: true, criteria: [{ id: 'C9', text: 'The file name has the date.' }] }, 'agent', T1)
+    expect(texts(next)[2]).toBe('C3: The file name has the date.')
+    const prepared = defined({ openQuestions: [{ question: SEPARATOR, options: [{ text: 'Comma', criteria: [{ id: 'C9', text: 'The columns are separated by commas.' }] }, { text: 'Semicolon' }] }] })
+    expect(texts(answerQuestion(prepared, 0, { option: 0 }, T1))[2]).toBe('C3: The columns are separated by commas.')
+    expect(code(() => defineIntent(defineIntent(next, { drop: ['C3'] }, 'agent', T1), { keep: true, criteria: [{ id: 'C3', text: 'The file name has the date.' }] }, 'agent', T1))).toBe('unknown-criterion')
+  })
+
+  it('goes the light way when it is small, for as long as it is and the person does not say otherwise', () => {
+    const small = defined({ small: true }), light = (record: SpecRecord): boolean => intentView(record, hash).small
+    expect([light(small), light(defined())]).toEqual([true, false])
+    const lines = (count: number): DefineInput => ({ criteria: Array.from({ length: count }, (_, index) => ({ text: `Criterion ${index + 1}.` })) })
+    expect([light(defined({ small: true, ...lines(CARD_LIMITS.smallCriteria) })), light(defined({ small: true, ...lines(CARD_LIMITS.smallCriteria + 1) }))]).toEqual([true, false])
+    const full = changeIntentPart(small, { small: false }, T1)
+    expect(light(full)).toBe(false)
+    expect(light(defineIntent(full, { small: true }, 'agent', T2))).toBe(false)
+    expect(light(defineIntent(full, { small: true }, 'agent', T2, { said }))).toBe(true)
+    // Which way it goes is nothing to read again.
+    expect(unread(changeIntentPart(read(small), { small: false }, T1))).toBe(false)
+  })
+
+  it('says what a choice may collide with while it stands, and what the whole does until it is taken out', () => {
+    const LAW = 'Names of customers leave the company.', other = 'Old spreadsheets open it badly.'
+    const record = defined({ careful: [LAW], openQuestions: [{ question: SEPARATOR, options: [{ text: 'Comma', recommended: true }, { text: 'Semicolon', careful: other }] }], decisions: [{ text: 'Archived customers are left out.', reason: 'r', otherwise: { text: 'They are included.', careful: 'They asked to be forgotten.' } }] })
+    expect(carefulOf(record)).toEqual([LAW])
+    expect(carefulOf(answerQuestion(record, 0, { option: 1 }, T1))).toEqual([LAW, other])
+    expect(carefulOf(turnDecision(record, 'D1', { turn: true }, T1))).toEqual([LAW, 'They asked to be forgotten.'])
+    // A yes given before it was said does not cover it, and saying it leaves nothing new to read.
+    const later = defineIntent(read(defined()), { careful: [LAW] }, 'agent', T2)
+    expect(later.wordedAt).toBe(T2)
+    expect(unread(later)).toBe(false)
+    expect(defineIntent(later, { careful: [] }, 'agent', T2)).not.toHaveProperty('careful')
+    expect(code(() => defined({ careful: ['1', '2', '3', '4'] }))).toBe('too-many')
   })
 
   it('refuses more questions than the person should meet, and what cannot be read', () => {
@@ -282,7 +333,7 @@ describe('how the card stands', () => {
     expect(view(read(defined())).stage).toBe('ready')
     expect(view({ ...read(defined()), autoCheck: { state: 'running', pass: 1, maxPasses: 2, startedAt: T0, changes: [] } }).stage).toBe('checking')
     expect(view(read(defined({ openQuestions: [{ question: 'Who can export?' }] })))).toMatchObject({ stage: 'asks', asks: 1 })
-    expect(view(read(defined({ openQuestions: [], decisions: [] })))).toMatchObject({ stage: 'ready', asks: 0, small: true })
+    expect(view(read(defined({ openQuestions: [], small: true })))).toMatchObject({ stage: 'ready', asks: 0, small: true })
     expect(intentView(read(defined()), hash, [{ id: 'r1', name: 'web' }, { id: 'r2', name: 'api' }]).stage).toBe('incomplete')
   })
 

@@ -12,7 +12,7 @@
 
 export const SPEC_RECORD_SCHEMA_VERSION = 1
 
-export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500, shown: 300, options: 4, option: 200, prepared: 6, changes: 300 } as const
+export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500, shown: 300, options: 4, option: 200, prepared: 6, changes: 300, careful: 300 } as const
 export const MOST_CRITERIA = SPEC_LIMITS.criteria
 
 export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
@@ -41,7 +41,8 @@ export interface SpecCriterion {
   /** What it said when the person wrote or accepted it, while an agent's rewording waits for them. */
   before?: string
 }
-export interface QuestionOption { text: string; recommended?: true; /** What choosing it writes. */ criteria?: PreparedCriterion[] }
+/** `criteria`: what choosing it writes. `careful`: what choosing it may collide with, said beside it. */
+export interface QuestionOption { text: string; recommended?: true; criteria?: PreparedCriterion[]; careful?: string }
 export interface SpecQuestion {
   question: string
   /** The text of the option chosen, or what the person wrote. */
@@ -108,8 +109,8 @@ export interface SpecDecision {
   outsideSpec?: boolean
   /** Taken while the Intent was defined: the person agreed to it with the rest. */
   defining?: true
-  /** Another reasonable way, and the criteria it would change. */
-  otherwise?: { text: string; criteria?: PreparedCriterion[] }
+  /** Another reasonable way, the criteria it would change and what it may collide with. */
+  otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }
   /** The person wanted something else: `text` says it, and this is what the agent had decided. */
   turned?: { text: string; reason: string; at: string; wrote?: WrittenCriterion[]; said?: Said }
 }
@@ -255,6 +256,10 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** A small change, to be read and built lightly: whether it is one, and who said so last. */
+  small?: { on: boolean; by: SpecActor }
+  /** What it may collide with: the law, money, safety, other people's data. Said once, before the person agrees. */
+  careful?: string[]
   /** The last time someone other than the person changed what the Intent says: a yes in words has to come after it. */
   wordedAt?: string
   /** The person's one gesture: it accepted and saved the Intent, and said what follows. */
@@ -369,11 +374,12 @@ function readOptions(written: unknown): QuestionOption[] {
     if (!item) refuse('missing-field', QUESTION_FORM)
     const text = clean(item.text, SPEC_LIMITS.option, 'An option'), criteria = readPrepared((item as { criteria?: unknown }).criteria)
     if (!text || options.some(option => option.text === text)) continue
-    const recommended = (item as { recommended?: unknown }).recommended === true && !options.some(option => option.recommended)
-    options.push({ text, ...(recommended ? { recommended: true as const } : {}), ...(criteria.length ? { criteria } : {}) })
+    const recommended = (item as { recommended?: unknown }).recommended === true && !options.some(option => option.recommended), careful = readCareful((item as { careful?: unknown }).careful)
+    options.push({ text, ...(recommended ? { recommended: true as const } : {}), ...(criteria.length ? { criteria } : {}), ...(careful ? { careful } : {}) })
   }
   return options.length > 1 ? options : []
 }
+export const readCareful = (written: unknown): string => clean(written ?? '', SPEC_LIMITS.careful, 'What to be careful with')
 /** The criteria that choosing something writes. */
 export function readPrepared(written: unknown): PreparedCriterion[] {
   if (written === undefined || written === null) return []
