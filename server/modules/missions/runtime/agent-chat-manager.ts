@@ -712,6 +712,9 @@ export class AgentChatManager {
       await Promise.race([turn.settled, new Promise<void>((resolve) => { timer = setTimeout(resolve, LEAVE_BUILD_WAIT_MS); timer.unref?.() })])
       clearTimeout(timer)
     }
+    // One that the agent runs there by itself ends with the session.
+    const own = liveTurnOf(conversationId, 'background')
+    if (own?.coreSessionId === build.coreSessionId) this._cutOwnTurns.set(own.turnId, by)
     await this._coreSessions.closeFlowSession({ id: conversationId, pinned_project_id: build.projectId }, build.coreSessionId, by === 'mission' ? 'built_by_another_mission' : 'build_taken_back')
   }
 

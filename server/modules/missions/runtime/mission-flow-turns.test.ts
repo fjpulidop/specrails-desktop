@@ -1243,15 +1243,16 @@ describe('Intent turns in missions', () => {
       expect(hosts.shop!.requests.filter((request) => request.method === 'session.send').at(-1)!.params.sessionId).toBe(first.id)
     })
 
-    it('ends a turn its agent started by itself there too', async () => {
+    it.each([['mission', 'other_mission'], ['person', 'stopped']] as const)('ends a turn its agent started by itself there too, and says who ended it: %s', async (by, code) => {
       const first = mission()
       builds = { [first.id]: building('flow:spec-1:a') }
       await manager.sendMessage(first.id, 'build the basket')
       hosts.shop!.emit('flow:spec-1:a', [{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] } as Body, { type: 'turn.output', turnId: 'own', channel: 'text', delta: 'More' } as Body])
       await waitFor(() => manager.isBusy(first.id))
-      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' }, by)
       await waitFor(() => !manager.isBusy(first.id))
       expect(hosts.shop!.closed.has('flow:spec-1:a')).toBe(true)
+      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code })
     })
 
     it.each([
