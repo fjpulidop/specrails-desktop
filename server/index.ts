@@ -1,6 +1,6 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
-import { runningJob } from './modules/harness/runtime/running-jobs'
+import { isDelivering } from './modules/harness/runtime/running-jobs'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
 import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
@@ -1039,8 +1039,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     moved: (projectId, record) => {
       if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
-    // The same key the delivery route runs its work under (project-router-tickets-build.ts).
-    delivering: (projectId, id) => runningJob(`${projectId}:${id}:deliver`) !== undefined,
+    delivering: isDelivering,
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)

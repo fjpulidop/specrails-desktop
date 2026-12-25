@@ -1833,6 +1833,7 @@
         "../../harness/runtime/chain-service",
         "../../harness/runtime/delivery-waiting",
         "../../harness/runtime/rail-view",
+        "../../harness/runtime/running-jobs",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",

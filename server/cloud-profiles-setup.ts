@@ -151,8 +151,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     return projectCards(messages, { busy: false }).filter(({ pending, kind, messageId }) => pending && (kind !== 'options' || !isAnswered(messageId))).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
   }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
-    // While it goes out nobody's word is missing.
-    const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, delivering ? null : deliveryWaiting(env, rails.conversation, record)) : undefined
+    const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record, delivering)) : undefined
     const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId) })
     return progress && asks ? { ...progress, asks } : progress
   }

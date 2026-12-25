@@ -23,7 +23,7 @@ every item is projected from state other capabilities already persist, one proje
 - `amendment`: a change to a criterion the agent asked for and the person has not answered.
 - `delivery`: a Spec built live whose last verification and review leave nothing
   between it and a delivery (`waits: 'word'`), or whose reviews ran out with only
-  findings left (`waits: 'findings'`). Never while its agent is in a turn.
+  findings left (`waits: 'findings'`). Never while its agent is in a turn, or while it is going out.
 - `chain`: a chain Specrails held (with its reason), or one that waits on a stopped
   Spec with others still behind it. A chain the person held themselves is not listed.
 - `abandoned`: a Spec being built, or a launched chain between two of them, whose computer (`computer`) is not in the

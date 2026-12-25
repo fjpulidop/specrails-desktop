@@ -6,6 +6,7 @@ import { chainViews } from '../../harness/runtime/chain-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
+import { isDelivering } from '../../harness/runtime/running-jobs'
 import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../domain'
 
 /**
@@ -17,7 +18,8 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  * - a Spec built with the person present whose last verification and review
  *   leave nothing between it and a delivery: publishing waits for their word.
  *   When the reviews ran out and findings still block, only the person can let
- *   it out as it is. Not while its agent is in a turn: it is still working;
+ *   it out as it is. Not while its agent is in a turn, still working, nor while
+ *   it is going out;
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
  *
@@ -70,7 +72,7 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): I
       amendment: { id: amendment.id, change: amendment.change, criterionId: amendment.criterionId, ...(amendment.after ? { text: amendment.after } : {}), reason: amendment.reason },
     })
   }
-  const waiting = deliveryWaiting(handle.env, handle.facts, record)
+  const waiting = deliveryWaiting(handle.env, handle.facts, record, isDelivering(handle.project.id, record.id))
   if (waiting) {
     const { content, ...delivery } = waiting
     items.push({
