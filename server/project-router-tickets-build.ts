@@ -59,7 +59,7 @@ import { endMissionPlan } from './modules/missions/runtime/mission-plan'
 import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
-import { resolveIntegrationBranch } from './integration-branch'
+import { hasOrigin, resolveIntegrationBranch } from './integration-branch'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
@@ -320,7 +320,7 @@ function deliverDeps(starter: BuildStarter, id: number): DeliverDeps {
     review: reviewDeps(starter, id),
     commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)),
     head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
-    hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
+    hasRemote: checkout => hasOrigin(defaultGitRunner, checkout.path),
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
     push: checkout => pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }),
     pullRequest: async (checkout, prUrl) => await isPullRequestOf([checkout.path], prUrl) ? readPrLifecycle(defaultExec, checkout.path, prUrl) : 'foreign',

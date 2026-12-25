@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { passingDeliveryFailure } from '../../../delivery-failure'
 import { PR_COMMAND_TIMEOUT_MS, createBoundedExec, publishDraftPr, parsePrUrl, pushBranch, type Exec, type ExecResult } from './pr-publisher'
 
 function fakeExec(handlers: {
@@ -141,6 +142,28 @@ describe('publishDraftPr degradation ladder', () => {
     const { exec, calls } = fakeExec({ pr: { code: 0, stdout: 'https://github.com/o/r/pull/9', stderr: '' } })
     await publishDraftPr(exec, { ...input, remote: 'upstream' })
     expect(calls[0].args).toEqual(['push', '-u', 'upstream', 'sr/p/ticket-1'])
+  })
+})
+
+describe('a session that `gh` asks for', () => {
+  // What it says once it is signed in to GitHub, and when it never was: then it does not look at the repository.
+  const ELSEWHERE = 'none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`\n'
+  const SIGNED_OUT = 'To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\n'
+  /** Why the pull request of a repository at that address waits, once its branch is there. */
+  const waitsFor = async (address: string, stderr: string) => {
+    const { state, reason } = await publishDraftPr({ run: async (cmd, args) => cmd === 'gh' ? { code: 4, stdout: '', stderr } : { code: 0, stdout: args[0] === 'remote' ? `${address}\n` : '', stderr: '' } }, input)
+    expect(state).toBe('pushed')
+    return passingDeliveryFailure(reason!)
+  }
+
+  it('is waited for when the repository is on GitHub', async () => {
+    for (const address of ['https://github.com/acme/shop.git', 'git@github.com:acme/shop.git']) expect(await waitsFor(address, SIGNED_OUT), address).toBe('signin')
+  })
+
+  it('opens nothing for one that is somewhere else: its branch is the delivery', async () => {
+    for (const address of ['/srv/git/shop.git', 'https://git.example/acme/shop.git', 'git@git.example:acme/shop.git']) {
+      for (const said of [ELSEWHERE, SIGNED_OUT]) expect(await waitsFor(address, said), `${address}: ${said}`).toBeNull()
+    }
   })
 })
 
