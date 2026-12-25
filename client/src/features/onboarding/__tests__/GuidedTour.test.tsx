@@ -1,4 +1,5 @@
-import { act } from 'react'
+import { act, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
@@ -7,7 +8,7 @@ import { readTours, tourRunning, type TourId } from '../lib/tour-model'
 import { replayTour } from '../../../lib/onboarding-events'
 import { resetStartupQueueForTests, startupQueue } from '../../../lib/startup-queue'
 
-vi.mock('../components/SampleProjectEntry', () => ({ SampleProjectEntry: () => <button type="button">Sample</button> }))
+vi.mock('../components/SampleProjectEntry', () => ({ SampleProjectEntry: () => { const [open, setOpen] = useState(false); return <><button type="button" onClick={() => setOpen(true)}>Sample</button>{open && createPortal(<div role="dialog">Create the sample</div>, document.body)}</> } }))
 
 const props: { hasProjects: boolean; boardShown?: boolean; guided?: boolean; onAddProject: () => void; onOpenBoard: () => void; onReplay: () => void } = { hasProjects: true, onAddProject: vi.fn(), onOpenBoard: vi.fn(), onReplay: vi.fn() }
 const tour = (surface: TourId | null, over: Partial<typeof props> = {}) => <GuidedTour surface={surface} {...props} {...over} />
@@ -127,10 +128,26 @@ describe('GuidedTour', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       show('<div role="dialog"></div>')
       act(() => { vi.advanceTimersByTime(300) })
-      expect(screen.queryByTestId('guided-tour')).not.toBeInTheDocument()
+      expect(screen.getByTestId('guided-tour')).not.toBeVisible()
+      expect(screen.queryByTestId('tour-highlight')).not.toBeInTheDocument()
       document.querySelector('[role="dialog"]')!.remove()
       act(() => { vi.advanceTimersByTime(300) })
-      expect(screen.getByTestId('guided-tour')).toBeInTheDocument()
+      expect(screen.getByTestId('guided-tour')).toBeVisible()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps open the dialog of the sample project, which is opened from its own card', () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.setItem('specrails-desktop:onboarding:tours', JSON.stringify({ mission: { step: 5, done: false } }))
+      cleanLaunch()
+      const { unmount } = render(tour('mission', { hasProjects: false }))
+      expect(step()).toBe('projects')
+      act(() => { screen.getByRole('button', { name: 'Sample' }).click() })
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(screen.getByRole('dialog')).toHaveTextContent('Create the sample')
+      expect(screen.getByTestId('guided-tour')).not.toBeVisible()
+      unmount()
     } finally { vi.useRealTimers() }
   })
 

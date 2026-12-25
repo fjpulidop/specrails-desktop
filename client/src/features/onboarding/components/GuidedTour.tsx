@@ -123,7 +123,7 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
       const rect = findAnchor(current)
       setTarget((prev) => (JSON.stringify(prev) === JSON.stringify(rect) ? prev : rect))
       const card = cardRef.current
-      if (!card) return
+      if (!card || card.hidden) return
       const next = placeCard(rect, { width: card.offsetWidth, height: card.offsetHeight }, { width: window.innerWidth, height: window.innerHeight })
       setPlace((prev) => (prev?.top === next.top && prev.left === next.left ? prev : next))
     }
@@ -138,8 +138,6 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
     }
   }, [current, aside])
 
-  if (aside) return null
-
   const onScreen = (candidate: typeof current): boolean => findAnchor(candidate) !== null
   const forward = nextStep(id, step, 1, onScreen)
   const back = nextStep(id, step, -1, onScreen)
@@ -150,7 +148,7 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
 
   return (
     <>
-      {target && (
+      {target && !aside && (
         <div
           aria-hidden
           data-testid="tour-highlight"
@@ -158,8 +156,10 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
           style={{ top: target.top - 4, left: target.left - 4, width: target.width + 8, height: target.height + 8 }}
         />
       )}
+      {/* Out of sight and not unmounted: the sample project's dialog is opened from this card, and lives in it. */}
       <section
         ref={cardRef}
+        hidden={aside}
         aria-labelledby={titleId}
         data-testid="guided-tour"
         data-tour-id={id}
