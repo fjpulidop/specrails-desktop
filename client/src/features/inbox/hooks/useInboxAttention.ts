@@ -81,7 +81,7 @@ export function useInboxAttention({ status, snapshot, visible, locationRef, open
       const category = attentionCategoryOf(item)
       const event: AttentionEvent = {
         key: `inbox:${inboxItemKey(item)}`,
-        subjectKey: `${category}:${item.kind}:${item.subjectId}`,
+        subjectKey: `${category}:${item.kind}:${item.engine?.of ?? item.subjectId}`,
         category,
         projectId: item.projectId,
         title,

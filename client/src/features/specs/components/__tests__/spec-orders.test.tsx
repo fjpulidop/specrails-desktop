@@ -97,8 +97,9 @@ describe('a Spec that another computer builds', () => {
     await waitFor(() => expect(asked()).toEqual([{ ...ofSpec, kind: 'spec.deliver', seen: 'S6', acceptFindings: ['R1'] }]))
   })
   it('that stopped is discarded, or built again there with the rules it has', async () => {
-    const { orders, asked, ofProject } = shown(askableView({ builds: [there()] }), { state: 'stopped', mode: 'alone', stop: { rule: 'person', reason: 'The person stopped the build.', at: '' } })
+    const { orders, asked, ofProject } = shown(askableView({ builds: [there()] }), { state: 'stopped', mode: 'alone', stop: { rule: 'person', reason: 'The person stopped the build.', at: '', said: 'API Error: 500' } })
     expect(await screen.findByTestId('spec-order-stopped')).toHaveTextContent('You stopped it.')
+    expect(screen.getByTestId('spec-order-stopped')).toHaveTextContent('Its last turn failed: API Error: 500')
     // Nothing here says that it is still being built.
     expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('This Spec is stopped on Office.')
     expect(screen.getByTestId('built-elsewhere')).toHaveTextContent(/^On Office$/)

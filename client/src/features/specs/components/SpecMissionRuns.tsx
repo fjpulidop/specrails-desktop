@@ -42,7 +42,7 @@ import { useStandingsOf } from '../hooks/useStandingsOf'
 import { isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainPause, chainRunState, personTasks, railRunState, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
@@ -76,18 +76,18 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
  */
 function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
   const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, stop = stoppedAt(agreement, view?.stage, asks.first)
-  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
+  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks', pause = chainPause(chain)
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined
-  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : pause || chain.standing === 'held' ? 'paused' : moves ? 'running' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     tone,
-    state: view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
-    working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    state: view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : pause ? 'paused' : chainRunState(chain.standing),
+    working: chain.standing === 'working' && !pause && (!there || there.seen === null),
+    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(pause ? `standing.${pause}` : `chain.standing.${chain.standing}`)}`}</span>,
     meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
       : view ? pressed(t, pressedOn(agreement, chain.kept), view.stage, true) || (view.stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, view, null))
         : draft ? t('chain.strip.ready') : t('chain.progress', { done: chain.done, total: chain.total }),
@@ -106,7 +106,7 @@ const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-inp
 function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, tasks: PersonTask[]): string {
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
   if (summary.state === 'intent') return summary.intent && summary.criteria.total ? stageWords(t, summary.intent, standing?.record ?? null) : t('strip.intentEmpty')
-  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t('strip.building') : stateLabel(t, 'delivered')
+  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t(summary.mode === 'alone' ? 'board.onRail' : 'strip.building') : stateLabel(t, 'delivered')
   return stateLabel(t, summary.state)
 }
 
@@ -160,7 +160,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing && railRunState(known.standing) === 'paused' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.intent && summary.criteria.total > 0 ? STAGE_STATE[summary.intent.stage] : specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)

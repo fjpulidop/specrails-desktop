@@ -55,11 +55,11 @@ The rules of **The machine** and **What only a person has** are shown on the pho
 
 ### Board, rails and chains
 
-The bar at the bottom of a mission switches between the chat, **Board** and **Analytics**. On **Board**, each card shows the state of its Spec. **Rails** lists the Specs the agent builds alone, with time and spend against their limit. Chains show above them: launch one with who builds its Specs and a limit for all of them, **Hold** it, **Launch again** and, once it has finished, **Merge** it. Ordering, renaming and dissolving a chain are done on Desktop.
+The bar at the bottom of a mission switches between the chat, **Board** and **Analytics**. On **Board**, each card shows the state of its Spec. **Rails** lists the Specs the agent builds alone, with time and spend against their limit, and what the paused ones wait for. Chains show above them: launch one with who builds its Specs and a limit for all of them, **Hold** it, **Launch again** and, once it has finished, **Merge** it. Ordering, renaming and dissolving a chain are done on Desktop.
 
 ### Needs you
 
-**Needs you** groups by project everything waiting for you, as the Desktop [inbox](../getting-started/7-the-inbox.md) does. You can snooze a row or mark it as done; Desktop sees the same.
+**Needs you** groups by project everything waiting for you, as the Desktop [inbox](../getting-started/7-the-inbox.md) does. You can snooze a row or mark it as done; Desktop sees the same. When the Specs on your rails wait for you to sign in, the row says to which service and on which computer. You do it there, and they go on by themselves.
 
 ### Project options
 

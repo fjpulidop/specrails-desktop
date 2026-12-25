@@ -55,11 +55,11 @@ Les règles de **La machine** et de **Ce que seule une personne possède** s'aff
 
 ### Tableau, rails et chaînes
 
-La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
+La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite, et ce qu'attendent celles qui sont en pause. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
 
 ### Votre décision est attendue
 
-**Votre décision est attendue** regroupe par projet tout ce qui vous attend, comme la liste [À traiter](../getting-started/7-the-inbox.md) dans Desktop. Vous pouvez reporter une ligne ou la marquer comme faite ; Desktop voit la même chose.
+**Votre décision est attendue** regroupe par projet tout ce qui vous attend, comme la liste [À traiter](../getting-started/7-the-inbox.md) dans Desktop. Vous pouvez reporter une ligne ou la marquer comme faite ; Desktop voit la même chose. Quand les Specs de vos rails attendent que vous vous connectiez, la ligne indique à quel service et sur quel ordinateur. Vous le faites là-bas, et elles continuent d'elles-mêmes.
 
 ### Options du projet
 

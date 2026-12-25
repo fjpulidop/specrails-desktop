@@ -3,10 +3,15 @@ import { act, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 
 let wsHandler: ((msg: unknown) => void) | null = null
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((_id: string, fn: (msg: unknown) => void) => { wsHandler = fn }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('../../../../lib/notify-error', () => ({ notifyError }))
 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
+import { shortTime } from '../../../../lib/relative-time'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specChainsStore } from '../../../specs/lib/spec-chains-store'
+import { specRailsStore } from '../../../specs/lib/spec-rails-store'
+import { specRetries } from '../../../specs/lib/spec-retries'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
 import { SpecRailsList } from '../SpecRailsList'
@@ -20,7 +25,7 @@ const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.p
 
 beforeEach(() => {
   rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
-  specChainsStore.reset(); cloudStore.reset()
+  specChainsStore.reset(); specRailsStore.reset(); cloudStore.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
@@ -68,6 +73,86 @@ describe('the rails of a project', () => {
     expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
     fireEvent.click(there!)
     expect(onOpenSpec).toHaveBeenCalledWith(7)
+  })
+
+  describe('one that waits for what its agent needs', () => {
+    const NOW = Date.parse('2026-12-25T23:00:00.000Z'), SINCE = '2026-12-25T22:40:00.000Z', NEXT = '2026-12-25T23:14:00.000Z'
+    const waiting = (over: Partial<RailRow> = {}): RailRow => row({ standing: 'paused-provider', wait: { since: SINCE, next: NEXT, said: 'It answers 529.' }, last: { at: SINCE, code: 'waiting-provider', detail: 'It answers 529.' }, ...over })
+    const tick = (ms: number): void => act(() => { vi.advanceTimersByTime(ms) })
+    let asked: string[], answer: () => Response
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW })
+      specRetries.reset(); notifyError.mockReset()
+      asked = []; answer = () => new Response(JSON.stringify({ retrying: 'claude' }), { status: 202 })
+      const read = fetch
+      vi.stubGlobal('fetch', async (...given: Parameters<typeof fetch>) => { if (given[1]?.method !== 'POST') return read(...given); asked.push(String(given[0]).replace(/^.*\/api/, '')); return answer() })
+    })
+
+    it('says when it is tried again, and is tried now when they ask: for a minute it says so, and then when they last did', async () => {
+      rails = [waiting()]
+      render(<SpecRailsList projectId="p1" />)
+      expect(await screen.findByTestId('spec-rail-row')).toHaveTextContent("Waiting for the provider's service to work again.")
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(`Next try at ${shortTime(NEXT)}`)
+      fireEvent.click(screen.getByTestId('spec-rail-retry'))
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(/^Retrying…$/)
+      await waitFor(() => expect(asked).toEqual(['/projects/p1/tickets/7/build/retry']))
+      tick(55_000)
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(/^Retrying…$/)
+      tick(10_000)
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(`Last try: ${shortTime(NOW)}Next try at ${shortTime(NEXT)}`)
+      expect(screen.getByTestId('spec-rail-retry')).toBeEnabled()
+      // It went on, and later it waits again: of this wait nobody has asked anything.
+      rails = [waiting({ wait: { since: new Date(NOW + 60_000).toISOString(), next: NEXT } })]
+      tick(15_000)
+      await waitFor(() => expect(screen.getByTestId('spec-rail-wait')).not.toHaveTextContent('Last try'))
+      rails = [row()]
+      tick(15_000)
+      await waitFor(() => expect(screen.queryByTestId('spec-rail-wait')).toBeNull())
+      expect(opened).toEqual([])
+    })
+
+    it('says no hour that has passed: until that try ends there is no other', async () => {
+      rails = [waiting({ wait: { since: SINCE, next: new Date(NOW + 20_000).toISOString() } })]
+      render(<SpecRailsList projectId="p1" />)
+      expect(await screen.findByTestId('spec-rail-wait')).toHaveTextContent('Next try at')
+      tick(20_000)
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(/^Retry$/)
+    })
+
+    it('has no hour while it is the person who has to sign in, and says why it could not be asked', async () => {
+      rails = [waiting({ standing: 'paused-signin', wait: { since: SINCE } })]
+      render(<SpecRailsList projectId="p1" />)
+      expect(await screen.findByTestId('spec-rail-wait')).toHaveTextContent(/^Retry$/)
+      answer = () => new Response(JSON.stringify({ error: 'specrails_failure', detail: 'The store is closed.' }), { status: 502 })
+      fireEvent.click(screen.getByTestId('spec-rail-retry'))
+      await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ detail: 'The store is closed.' })))
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(/^Retry$/)
+      // By then it went on by itself.
+      answer = () => new Response(JSON.stringify({ error: 'invalid-state', detail: 'It waits for nothing that can be tried again.' }), { status: 409 })
+      fireEvent.click(screen.getByTestId('spec-rail-retry'))
+      await waitFor(() => expect(asked).toHaveLength(2))
+      expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(/^Retrying…$/)
+      expect(notifyError).toHaveBeenCalledTimes(1)
+    })
+
+    it('says the same in the row of its chain', async () => {
+      chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 1, done: 0, current: 7, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'Export', state: 'building', standing: 'paused-provider', criteria: { total: 4, proven: 0 }, finished: false }] }]
+      rails = [waiting()]
+      render(<SpecRailsList projectId="p1" />)
+      const member = await screen.findByTestId('chain-member')
+      await waitFor(() => expect(member).toHaveTextContent(`Next try at ${shortTime(NEXT)}`))
+      fireEvent.click(screen.getByTestId('spec-rail-retry'))
+      await waitFor(() => expect(asked).toEqual(['/projects/p1/tickets/7/build/retry']))
+      expect(member).toHaveTextContent('Retrying…')
+    })
+  })
+
+  it('says under a stop what its last turn failed with', async () => {
+    rails = [row({ standing: 'stopped', stop: { rule: 'noProgress', reason: 'r', at: '', said: 'API Error: 500' } }), row({ id: 8, standing: 'stopped', stop: { rule: 'budget', reason: 'r', at: '' } })]
+    render(<SpecRailsList projectId="p1" />)
+    const [failed, spent] = await screen.findAllByTestId('spec-rail-row')
+    expect(failed).toHaveTextContent('Its last turn failed: API Error: 500')
+    expect(spent).not.toHaveTextContent('Its last turn failed')
   })
 
   describe('one that another computer builds', () => {

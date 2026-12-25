@@ -20,9 +20,10 @@ import { cardBoardStatus, cardSpecState, SpecStateBadge } from '../../specs/comp
 import { ChainChip } from '../../specs/components/spec-chain/ChainChip'
 import { SpecElsewhereMark } from '../../specs/components/SpecElsewhereMark'
 import { useTicketDetailModal } from '../../specs/context/TicketDetailModalContext'
+import { useSpecRails } from '../../specs/hooks/useSpecRails'
 import { useSpecSummaries } from '../../specs/hooks/useSpecSummaries'
 import { useTickets } from '../../specs/hooks/useTickets'
-import { specRunState, summaryNeedsPerson, type SpecState, type SpecSummary } from '../../specs/lib/spec-record'
+import { specRunState, summaryNeedsPerson, type RailStanding, type SpecState, type SpecSummary } from '../../specs/lib/spec-record'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { ConceptHint } from '../../../components/ConceptHint'
 
@@ -50,15 +51,15 @@ export function groupSpecs(tickets: readonly LocalTicket[], summaries: ReadonlyM
 const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 'building', 'stopped', 'delivered'])
 
 /**
- * The tone a row is outlined in, when its Spec is being built or waits for the person;
+ * The tone a row is outlined in, when its Spec is being built (alone: as its rail stands) or waits for the person;
  * null for one at rest (its badge already says where it stands). One that another computer builds (`there`) waits for
  * the person there, and is being built for as long as that computer is seen (`useLastSeen`). Once that one is not in the
  * account any more (`left`) it waits here, also when it is only half built: nobody goes on with it.
  */
-export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
-  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state) : null
+export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null, standing?: RailStanding): RunState | null {
+  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state, standing) : null
   if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
-  return state !== 'building' ? null : there ? 'blocked' : specRunState(state)
+  return state !== 'building' ? null : there ? 'blocked' : specRunState(state, standing)
 }
 
 function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentConversationId, onOpenMission, onPrefetchMission }: {
@@ -71,7 +72,8 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
   const dragged = useRef(false)
   const state = cardSpecState(ticket.status, summary)
   const there = useCloud((cloud) => builtElsewhere(cloud, projectId, { spec: ticket.id })), seen = useLastSeen(there), hasLeft = useHasLeft()
-  const tone = specRowTone(state, summary, there && { seen, left: hasLeft(there.computer.id) })
+  const rail = useSpecRails(state === 'building' && summary?.mode === 'alone' ? projectId : null).rails.find(({ id }) => id === ticket.id)
+  const tone = specRowTone(state, summary, there && { seen, left: hasLeft(there.computer.id) }, rail?.standing)
   // Its conversation, when that is another one than the one being looked at.
   const elsewhere = summary?.conversationId && summary.conversationId !== currentConversationId && HAS_WORK.has(state) ? summary.conversationId : null
   return (
@@ -102,10 +104,11 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
         }}
         onPointerDown={() => { dragged.current = false }}
         onClick={(event) => { if (!dragged.current || event.detail === 0) onOpen(ticket.id) }}
-        className="flex min-w-0 flex-1 cursor-grab items-center gap-2 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary active:cursor-grabbing"
+        className="flex min-w-0 flex-1 cursor-grab flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary active:cursor-grabbing"
       >
         <span className="shrink-0 font-mono text-caption text-muted-foreground">#{ticket.id}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-foreground" title={ticket.title}>{ticket.title}</span>
+        {/* What says how it stands goes under the title before the title is cut to nothing. */}
+        <span className="min-w-0 flex-1 basis-24 truncate text-xs text-foreground" title={ticket.title}>{ticket.title}</span>
         <ChainChip projectId={projectId} specId={ticket.id} compact className="shrink-0" />
         <SpecElsewhereMark projectId={projectId} specId={ticket.id} narrow="hidden" className="shrink-0" />
         <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="shrink-0" />

@@ -6,7 +6,7 @@ Lets a user see the whole backlog of the mission's project and each spec's statu
 ## Requirements
 
 ### Requirement: Specs pane lists the project backlog with status
-Mission mode SHALL provide a Specs side pane, opened from the right toolbar, listing every Spec of the mission's project with its id, title and where it stands: Intent, Saved, Being built (On a rail when the agent builds it alone), Stopped with the rule that stopped it, Delivered, Closed or Discarded. The state SHALL come from the Spec's record, not from the card's stored status; a card with no record reads as an Intent unless it is already done or cancelled. Open Specs SHALL appear first ordered being built or stopped, delivered, saved, intent; closed and discarded Specs SHALL be folded by default.
+Mission mode SHALL provide a Specs side pane, opened from the right toolbar, listing every Spec of the mission's project with its id, title and where it stands: Intent, Saved, Being built (what its rail says of it when the agent builds it alone: working, or what it waits for), Stopped with the rule that stopped it, Delivered, Closed or Discarded. The state SHALL come from the Spec's record, not from the card's stored status; a card with no record reads as an Intent unless it is already done or cancelled. Open Specs SHALL appear first ordered being built or stopped, delivered, saved, intent; closed and discarded Specs SHALL be folded by default.
 
 #### Scenario: Open and closed specs
 - **WHEN** the user opens the Specs pane in a mission whose project has open and closed Specs
@@ -39,7 +39,11 @@ A row SHALL be outlined in its state's tone while its Spec is being built, is st
 
 #### Scenario: Built from another mission
 - **WHEN** Spec #15 is being built alone from another mission
-- **THEN** its row is outlined as working, reads "On a rail", and its shortcut opens that mission
+- **THEN** its row is outlined as working, reads "Working alone", and its shortcut opens that mission
+
+#### Scenario: Built alone and waiting
+- **WHEN** Spec #15 is built alone and waits for its plan's usage limit, the network or a sign-in
+- **THEN** its row is outlined as paused and reads what it waits for, as its row in Rails does
 
 #### Scenario: Waits for the person
 - **WHEN** a rule stopped a Spec, or its agent proposed an amendment

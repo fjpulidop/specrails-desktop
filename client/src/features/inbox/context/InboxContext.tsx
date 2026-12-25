@@ -11,6 +11,8 @@ import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
 import { useComputersLeft } from '../../cloud-profiles/hooks/useLastSeen'
+import { useTellRefusal } from '../../specs/components/spec-panel/spec-actions'
+import { specRetries } from '../../specs/lib/spec-retries'
 import { fetchInbox, retryInboxJira } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
@@ -60,7 +62,7 @@ export interface InboxValue {
   /** Item ids whose primary action is in flight. */
   busy: ReadonlySet<string>
   refresh: () => Promise<void>
-  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit, retry the Jira write. */
+  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit, retry the Jira write, try the engine again. */
   runPrimary: (item: InboxItem) => Promise<void>
   snooze: (item: InboxItem, choice: SnoozeChoice) => void
   done: (item: InboxItem) => void
@@ -220,6 +222,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   }, [activeProjectId])
 
   // ── Primary action: open where the decision is made, or the same call the existing buttons make
+  const tellRefusal = useTellRefusal()
   const runPrimary = useCallback(async (item: InboxItem) => {
     markReadRef.current(item)
     // A mission card, and a chain (its plan lives in the mission that holds it), are seen in their mission:
@@ -227,6 +230,11 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     if ((item.action === 'open-mission' || item.action === 'open-chain') && item.conversationId) {
       closePlace()
       requestOpenMission(item.conversationId)
+      return
+    }
+    if (item.action === 'retry-engine') {
+      // Its row says that it is being tried, and it goes by itself when it is there again.
+      if (item.specId) await specRetries.ask(item.projectId, item.specId).catch((error: unknown) => tellRefusal('retry', error))
       return
     }
     if (item.action !== 'retry-jira') { openItem(item); return }
@@ -239,7 +247,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
       if (alive.current) setBusy((current) => { const next = new Set(current); next.delete(item.id); return next })
     }
     void refresh()
-  }, [openItem, closePlace, refresh, t])
+  }, [openItem, closePlace, refresh, tellRefusal, t])
 
   // ── Seen / unseen (per viewer, keyed by id and version like Snooze / Done)
   const persistSeen = useCallback((updater: (current: SeenMarks) => SeenMarks) => {
@@ -322,7 +330,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   // ── Announcements: new item versions go through the attention pipeline once.
   const openFromAttention = useCallback((item: InboxItem) => {
     // An open-type item lands on its place; one whose primary acts (Retry) opens the inbox instead.
-    if (item.action === 'retry-jira') openPlace('1')
+    if (item.action === 'retry-jira' || item.action === 'retry-engine') openPlace('1')
     else void runPrimary(item)
   }, [runPrimary, openPlace])
   useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: openFromAttention })

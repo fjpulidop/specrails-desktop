@@ -55,11 +55,11 @@ As regras de **A máquina** e **O que só uma pessoa tem** são mostradas no tel
 
 ### Quadro, rails e cadeias
 
-A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análises**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite. As cadeias aparecem por cima: lance uma escolhendo quem constrói as suas Specs e um limite para todas elas, **Pausar**, **Lançar de novo** e, quando tiver terminado, **Integrar**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
+A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análises**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite, e o que esperam as que estão em pausa. As cadeias aparecem por cima: lance uma escolhendo quem constrói as suas Specs e um limite para todas elas, **Pausar**, **Lançar de novo** e, quando tiver terminado, **Integrar**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
 
 ### Precisa de si
 
-**Precisa de si** agrupa por projeto tudo o que está à sua espera, como as [Pendências](../getting-started/7-the-inbox.md) do Desktop. Pode adiar uma linha ou marcá-la como feita; o Desktop vê o mesmo.
+**Precisa de si** agrupa por projeto tudo o que está à sua espera, como as [Pendências](../getting-started/7-the-inbox.md) do Desktop. Pode adiar uma linha ou marcá-la como feita; o Desktop vê o mesmo. Quando as Specs dos seus rails esperam que inicie sessão, a linha diz em que serviço e em que computador. Fá-lo lá, e elas continuam sozinhas.
 
 ### Opções do projeto
 

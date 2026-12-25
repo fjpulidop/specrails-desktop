@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "Fallos",
-        "hint": "Una Spec construida sola se ha parado"
+        "hint": "Una Spec construida sola se ha parado o no puede seguir sin ti"
       },
       "budget": {
         "label": "Límites de gasto",

@@ -11,15 +11,18 @@ import { notStartedWords } from '../../specs/lib/refusal-words'
 import type { InboxItem } from './inbox-model'
 
 export interface InboxItemText {
-  /** The item's title (a reached limit is worded here, in the app's language). */
+  /** The item's title (a reached limit is worded here, in the app's language; an engine is called as the app calls it). */
   title: string
   /** The kind's words ("Spec stopped", "Waiting for your word"…). */
   kindLabel: string
-  /** One line of why: the server's plain-language detail, the limit's figures, the chain's progress, the computer that left. */
+  /** Why, or what to do: the server's plain-language detail, the limit's figures, the chain's progress, the computer that left, how to sign in. */
   detail: string | null
 }
 
 type Translate = TFunction | ((key: string, options?: Record<string, unknown>) => string)
+
+/** What a delivery needs, among the engines. */
+export const GIT = 'git'
 
 function kindLabelOf(item: InboxItem, t: Translate): string {
   switch (item.kind) {
@@ -28,6 +31,7 @@ function kindLabelOf(item: InboxItem, t: Translate): string {
     case 'chain': return String(t(item.chain?.standing === 'held' ? 'inbox:kinds.chainHeld' : 'inbox:kinds.chainStopped'))
     case 'limit': return String(t('inbox:kinds.capReached'))
     case 'mission': return String(t('inbox:missionCard.networkWait'))
+    case 'engine': return String(t(item.engine?.of === GIT ? 'inbox:kinds.engineGit' : item.engine?.why === 'signin' ? 'inbox:kinds.engineSignin' : 'inbox:kinds.engineFails'))
     default: return String(t(`inbox:kinds.${item.kind}`))
   }
 }
@@ -44,6 +48,11 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
   }
   if (item.kind === 'abandoned' && item.computer) return { title: item.title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
   if (item.start) return { title: item.title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
+  if (item.engine) {
+    // What a provider answers when its session is over is never how to sign in again. Git's own words are, when nothing can be typed.
+    const { of, why, command } = item.engine, isTold = why === 'engine' || (of === GIT && !command)
+    return { title: item.title, kindLabel, detail: isTold ? item.detail : String(command ? t('inbox:engine.signIn', { command }) : t('inbox:engine.signInTo', { engine: item.title })) }
+  }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
   return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }

@@ -19,10 +19,11 @@ import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
-import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
+import { chainPause, chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { UndoButton } from '../spec-panel/Agreed'
 import { useSpecAction, useUndo } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
+import { RailWait } from '../spec-panel/RailWait'
 import { StandingPill } from '../spec-panel/StandingPill'
 import { stopWords } from '../spec-panel/spec-words'
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
@@ -75,9 +76,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const changes = useChainChanges(projectId, chain, run)
   // Another computer builds it: nothing of it is changed from here.
   const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere), left = useHasLeft()(elsewhere?.computer.id ?? '')
-  // Nobody knows whether it goes on there, or that computer says itself that it does not.
-  const halted = !!elsewhere && chain.members.find((member) => member.id === chain.current)?.standing === 'paused-network'
-  const unseen = (seen !== null || halted) && (chain.standing === 'working' || chain.standing === 'checks')
+  // Nobody knows whether it goes on there, or the Spec it is at says what it waits for.
+  const moves = chain.standing === 'working' || chain.standing === 'checks', lastSeen = moves && seen, pause = moves && seen === '' ? 'paused-network' : chainPause(chain)
   const [launching, setLaunching] = useState(false)
   const consent = useCommandConsent(projectId, { chain: chain.id })
   const [discarding, setDiscarding] = useState(false)
@@ -95,9 +95,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   return (
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y) outline-none">
-        <RunStatePill state={unseen ? seen ? 'queued' : 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={unseen ? seen ? tc('elsewhere.seen', { when: seen }) : t('standing.paused-network') : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
-        {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
-        <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
+        <RunStatePill state={lastSeen ? 'queued' : pause ? 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={lastSeen ? tc('elsewhere.seen', { when: lastSeen }) : pause ? t(`standing.${pause}`) : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
+        {/* The name keeps room of its own: in a narrow column it goes under a long state, and what follows it under the name. */}
+        <h3 className="min-w-0 flex-1 basis-40 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
         <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{chain.state === 'draft' ? t('chain.count', { count: chain.total }) : t('chain.progress', { done: chain.done, total: chain.total })}</span>
         {chain.prUrl && <button type="button" onClick={() => void openExternalUrl(chain.prUrl!)} data-testid="chain-pr" className={cn(QUIET, 'text-foreground')}><ExternalLink className="h-3 w-3" aria-hidden />{t('chain.pullRequest')}</button>}
@@ -154,10 +154,10 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {
             const stop = member.stop ? stopWords(t, member.stop) : null
-            const rail = rails?.get(member.id)
+            const rail = member.waitsFor === undefined ? rails?.get(member.id) : undefined
             const actions = elsewhere ? [] : changes.ofMember(index)
             return (
-              <li key={member.id} className="flex min-w-0 items-center gap-1 pr-2" data-testid="chain-member" data-spec-id={member.id} data-spec-state={member.state}>
+              <li key={member.id} className="flex min-w-0 flex-wrap items-center gap-x-1 pr-2" data-testid="chain-member" data-spec-id={member.id} data-spec-state={member.state}>
                 {/* Two lines at any width: what it is, then how it stands. */}
                 <button type="button" onClick={() => open(member)} aria-label={t('chain.open', { id: member.id })} aria-current={selectedSpecId === member.id ? 'true' : undefined}
                   className={cn('flex min-w-0 flex-1 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selectedSpecId === member.id && 'bg-muted/60')}>
@@ -169,7 +169,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
                     <MemberStanding projectId={projectId} member={member} chain={elsewhere} />
                     {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
-                    {rail && member.waitsFor === undefined ? <MemberFacts projectId={projectId} rail={rail} /> : <>
+                    {rail ? <MemberFacts projectId={projectId} rail={rail} /> : <>
                       {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
                       {chain.state === 'draft' && member.autoCheck && member.autoCheck.state !== 'running' && (
                         <span className="min-w-0 break-words" data-testid="chain-member-auto-check">
@@ -177,10 +177,12 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                         </span>
                       )}
                       {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
+                      {stop?.said && <span className="min-w-0 basis-full truncate" title={stop.said} data-testid="spec-rail-said">{stop.said}</span>}
                     </>}
                   </span>
                 </button>
                 {actions.length > 0 && <OverflowActions label={t('chain.memberActions', { id: member.id })} items={actions} disabled={busy !== null} testId={`chain-member-more-${member.id}`} />}
+                {rail?.wait && <RailWait projectId={projectId} specId={member.id} wait={rail.wait} className="basis-full pb-2 pl-9" />}
               </li>
             )
           })}

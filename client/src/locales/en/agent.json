@@ -963,6 +963,7 @@
       "limit": "Its session reached the background time limit; it picked up the open plan where it stopped.",
       "stalled": "Its session stopped making progress; it picked up the open plan where it stopped."
     },
+    "waitOver": "The wait is over",
     "show": "Show why",
     "hide": "Hide",
     "network": {
