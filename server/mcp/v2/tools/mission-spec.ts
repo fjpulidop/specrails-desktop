@@ -5,6 +5,7 @@ import { refusedCommand } from '../../../modules/agent-policy'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import type { DeliveryAnswer } from '../../../modules/harness/domain/delivery-answer'
 import type { ProofInput } from '../../../modules/harness/runtime/build-service'
+import { decisionsInForce, toFillIn, type SpecDecision } from '../../../modules/specs/domain/spec-record'
 import { inLine } from '../core/cloud'
 import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
 import { AGREE_DESCRIPTION, HOW_TO_AGREE, agreeAction, specIdOf } from './mission-agree'
@@ -38,10 +39,10 @@ export const SPEC_FIELDS = {
 
 export const SPEC_DESCRIPTION = INTENT_DESCRIPTION + AGREE_DESCRIPTION
   + 'Building a Spec: it comes whole in the first turn of its build; spec shows it again, with what stands between it and a delivery. '
-  + 'deliver ends the work in one call (input: {proofs: [{command, shows: {C1: the name of the test that shows it}}, {criterion, artifact, note?}, {criterion, note}], decisions: [{text, reason, criteria?, outsideSpec?}]}, with only what you have not sent yet). Specrails writes the decisions, runs every proof and the project\'s checks once on the content as it is, has an independent reviewer read that same content against the Spec, and then commits, pushes and opens the pull request itself. A proof that does not pass is not registered: it is kept and runs again with the next deliver, so it is sent again only to change it. It stops at the first thing that is missing and tells you exactly what: put it right and call it again. With the person present it stops before publishing: once they say yes, input: {confirmed: true, words: what they wrote} publishes what they were shown. What the review left without blocking comes in the answer. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. '
+  + 'deliver ends the work in one call (input: {proofs: [{command, shows: {C1: the name of the test that shows it}}, {criterion, artifact, note?}, {criterion, note}], decisions: [{text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?}], left: [{id, reason}]}, with only what you have not sent yet). Specrails writes the decisions, runs every proof and the project\'s checks once on the content as it is, has an independent reviewer read that same content against the Spec, and then commits, pushes and opens the pull request itself. A proof that does not pass is not registered: it is kept and runs again with the next deliver, so it is sent again only to change it. It stops at the first thing that is missing and tells you exactly what: put it right and call it again. With the person present it stops before publishing: once they say yes, input: {confirmed: true, words: what they wrote} publishes what they were shown. What the review left without blocking comes in the answer; alone, it stops once at what takes a minute: put it right, or say in left why it stays. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. '
   + 'prove (input: {proofs}, or one alone: {criterion, command? | artifact?, note?}) registers proofs before the end. The command is a line, a list or {command, args, cwd?}, with repository beside it when the Spec works in several; it runs first, and one that does not pass is refused. A criterion for the person to judge takes a note saying where to look. '
-  + 'decide (input: {text, reason, criteria?, outsideSpec?}, or {decisions: [...]}) records what you settled and the Spec did not say; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way. '
-  + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, words?}, or several at once in amendments) changes the criteria: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
+  + 'decide (input: {text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?, words?}, or {decisions: [...]}) records what you settled and the Spec did not say; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way; replaces names the earlier decisions it takes the place of (the person\'s own only with their words); beforePublishing true says that something only the person can give (an address, a price, a legal text) stays empty until they fill it in. '
+  + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, replaces?, words?}, or several at once in amendments) changes the criteria: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
   + 'verify (input: {only?: [criterion or check key]}) runs the checks and the proofs without delivering; deliver does not need it. Every failure comes classified as new (yours), preexisting (it already failed), flaky or environment, and content that already passed is not verified again. Run single tests in your own shell. '
   + 'stop (input: {reason, rule?}) is for when you work alone and need something only a person has: it ends the work without a delivery and says why. rule: machine or keepTheBar when going on would break that rule, else personOnly. '
 
@@ -120,7 +121,7 @@ function admitProofs(proofs: readonly ProofInput[], repositories: readonly Check
 
 interface StateBody {
   record: { id: number; state: string; mode?: string; title: string; problem: string; outcome: string; constraints: string[]; outOfScope: string[]; criteria: Array<{ id: string; text: string; kind: string; retiredBy?: string }>; openQuestions: Array<{ question: string; answer?: string; delegated?: boolean }>;
-    proofs: Array<{ criterionId: string; kind: string; passedOn?: string }>; decisions: Array<{ id: string; text: string }>; amendments: Array<{ id: string; state: string; change: string; criterionId: string }>; findings: Array<{ id: string; blocking: boolean; state: string; text: string; ref?: string; file?: string; line?: number }>; stop?: unknown }
+    proofs: Array<{ criterionId: string; kind: string; passedOn?: string }>; decisions: Array<Pick<SpecDecision, 'id' | 'text' | 'replacedBy' | 'beforePublishing' | 'filledIn'>>; amendments: Array<{ id: string; state: string; change: string; criterionId: string }>; findings: Array<{ id: string; blocking: boolean; state: string; text: string; ref?: string; file?: string; line?: number }>; stop?: unknown }
   rules: Record<string, unknown>
   candidateHash?: string
   verification?: { candidateHash: string; deliverable: boolean; status: string; summary: string }
@@ -133,7 +134,7 @@ function stateAnswer(body: StateBody) {
     spec: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), title: record.title, problem: record.problem, outcome: record.outcome, constraints: record.constraints, outOfScope: record.outOfScope,
     criteria: record.criteria.filter(item => !item.retiredBy).map(item => { const proof = record.proofs.find(entry => entry.criterionId === item.id); return { id: item.id, text: item.text, kind: item.kind, proof: proof ? proof.kind + (proof.passedOn && proof.passedOn === body.candidateHash ? ', passed on this content' : proof.passedOn ? ', passed earlier' : '') : 'none' } }),
     leftToYou: record.openQuestions.filter(item => item.delegated).map(item => item.question),
-    decisions: record.decisions.map(item => `${item.id}: ${item.text}`),
+    decisions: decisionsInForce(record).map(item => `${item.id}: ${item.text}`), toFillIn: toFillIn(record).map(item => item.id),
     pendingAmendments: record.amendments.filter(item => item.state === 'pending').map(item => item.id),
     findings: record.findings.filter(item => item.state === 'open').map(item => ({ id: item.id, blocks: item.blocking, text: item.text, ...(item.ref ? { about: item.ref } : {}), ...(item.file ? { file: item.file + (item.line ? ':' + item.line : '') } : {}) })),
     verification: body.verification ? { status: body.verification.status, onThisContent: body.verification.candidateHash === body.candidateHash, deliverable: body.verification.deliverable } : 'none yet',
@@ -157,8 +158,8 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       try { return stateAnswer(await apiCall(ctx, 'GET', `${build}/state`) as StateBody) } catch (error) { throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`) }
     }
     case 'decide': {
-      const decisions = decisionsOf(input, refuse)
-      return decided(await ask(ctx, 'POST', `${build}/decisions`, { decisions }) as { decisions: Array<{ id: string }> })
+      const decisions = decisionsOf(input, refuse), words = str(input.words)
+      return decided(await ask(ctx, 'POST', `${build}/decisions`, { decisions, ...(words ? { words } : {}) }) as { decisions: Array<{ id: string }> })
     }
     case 'amend': {
       const amendments = amendmentsOf(input, refuse), words = str(input.words)

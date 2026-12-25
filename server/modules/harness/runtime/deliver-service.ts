@@ -4,7 +4,8 @@
  *
  *   1. every criterion has its proof;
  *   2. the content as it is passes verification, with nothing new failing;
- *   3. an independent review against the Spec approves it;
+ *   3. an independent review against the Spec approves it. When nobody is there to say so,
+ *      it also stops once at the remarks that take a minute, for its builder to put them right;
  *   4. with the person present, their word;
  *   5. the delivery itself: a clean commit, the push and a draft pull request whose
  *      description Specrails writes from the Spec.
@@ -15,7 +16,7 @@
  *
  * "Done" is this gate letting the work through, never the agent saying so.
  */
-import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, undoDelivery, unprovenCriteria, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, foreignPullRequest, markDelivered, nextReview, notAcceptedText, openFindings, pendingAmendments, stopBuilding, toFillIn, undoDelivery, unprovenCriteria, type ReviewFinding, type SpecDecision, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -67,7 +68,7 @@ export interface SharedDelivery {
 }
 
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
-export type DeliverOutcome = { /** Written in the checkouts by nobody who builds it, and left out of the work (see left-apart). */ apart?: string[] } & (
+export type DeliverOutcome = { /** Written in the checkouts by nobody who builds it, and left out of the work (see left-apart). */ apart?: string[]; /** What stays empty until the person fills it in. */ toFillIn?: SpecDecision[] } & (
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
   | { delivered: false; step: DeliverStep; reason: string; why?: NotDelivered; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
 
@@ -211,6 +212,10 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
         const left = nextReview(reviewed.change.record)
         if (left !== 'exhausted' || (isPersons && !isLetOut())) return left === 'exhausted' ? blocked(USED_UP, true) : blocked('The reviewer left findings that block.')
         withOpenFindings = true
+      } else if (mode === 'alone' && !options.byPerson && reviewed.round.kind === 'full') {
+        // With the person there it stops before publishing anyway. Alone it stops here, once: the same content asked for again goes out.
+        const quick = remarksOf(reviewed.change.record).filter(finding => finding.quick)
+        if (quick.length) return refused('review', 'The reviewer approves the work, and left what takes a minute to put right.', { why: 'remarks', remarks: quick })
       }
     }
   } finally { beside?.drop() }
@@ -230,7 +235,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   if (round || candidateHash !== verification.candidateHash) storeVerification(env.projectHome, id, { standing: { ...standingOf(verification), candidateHash, ...round } })
   if (!isTheirs) {
     if (!isSame) storeVerification(env.projectHome, id, { asked: { candidateHash, at: new Date().toISOString(), ...(checked ? { trees: checked.trees } : {}) } })
-    return refused('confirmation', options.personSaidYes && asked ? 'Everything passes, but the work is not the one they were asked about: tell them what changed since, and ask again. Nothing is published yet.' : 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true, remarks: remarksOf(record) })
+    return refused('confirmation', options.personSaidYes && asked ? 'Everything passes, but the work is not the one they were asked about: tell them what changed since, and ask again. Nothing is published yet.' : 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true, remarks: remarksOf(record), toFillIn: toFillIn(record) })
   }
 
   // The delivery itself. Specrails commits and pushes; the agent never does.
@@ -273,7 +278,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const change = changeSpec(author, env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
   deps.keepSummary?.(summary)
   env.ownership?.publish()
-  return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges, remarks: remarksOf(change.record) }
+  return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges, remarks: remarksOf(change.record), toFillIn: toFillIn(change.record) }
 }
 
 /** A rail ends without a delivery, saying which rule stopped it and why. The work stays in its checkout. */

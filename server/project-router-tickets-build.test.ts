@@ -28,7 +28,7 @@ import type { AgentChatManager } from './modules/missions/runtime/agent-chat-man
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, applyReview, saveSpec } from './modules/specs/domain/spec-record'
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
@@ -319,6 +319,44 @@ describe('building a Spec', () => {
       expect((await send([{ text: 'Semicolons.', reason: 'Their Excel.' }, { text: 'Fixed the linter.', reason: 'It stood in the way.', outsideSpec: true }])).body.decisions).toMatchObject([{ id: 'D1' }, { id: 'D2', outsideSpec: true }])
       expect((await send([{ text: 'Dates as they are.', reason: 'r' }, { text: 'x' }])).body.error).toBe('reason-required')
       expect(loadSpec(envNow(), id).record.decisions.map(item => item.id)).toEqual(['D1', 'D2'])
+    })
+
+    it('takes a decision with the words of the person as theirs, and only then what they settled themselves is replaced', async () => {
+      const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+      setAgentChatManager({ isBusy: () => true, abort: vi.fn(), startAutomaticTurn: vi.fn() } as unknown as AgentChatManager)
+      try {
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        // They have had it in front for a while: what they write now is about it.
+        writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+        const decide = (body: object) => request(app).post(`${api}/tickets/${id}/build/decisions`).set(callerMark({ kind: 'agent', mission })).send(body)
+        await decide({ text: 'Commas.', reason: 'The standard.' })
+        const theirs = { text: 'Semicolons.', reason: 'They asked for it.', replaces: ['D1'], words: 'better with semicolons' }
+        expect((await decide(theirs)).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('That is not something they wrote since') })
+        addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Better with semicolons' })
+        expect((await decide(theirs)).body.decision).toMatchObject({ id: 'D2', by: 'person', replaces: ['D1'], said: { text: 'Better with semicolons' } })
+        expect((await decide({ text: 'Tabs.', reason: 'Shorter.', replaces: ['D2'] })).body.error).toBe('person-only')
+        expect(loadSpec(envNow(), id).record.decisions.map(item => [item.id, item.replacedBy])).toEqual([['D1', 'D2'], ['D2', undefined]])
+      } finally { setAgentChatManager(null) }
+    })
+
+    it('keeps what was left empty until the person, and nobody else, says that it is filled in', async () => {
+      const id = await building(), filledIn = (is: boolean) => request(app).put(`${api}/tickets/${id}/build/decisions/D1/filled-in`)
+      await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'The phone is empty (config/shop.json).', reason: 'Only they know it.', beforePublishing: true })
+      for (const caller of [{ kind: 'agent', mission: 'conv-1' }, { kind: 'app' }] as const) expect((await filledIn(true).set(callerMark(caller)).send({ filledIn: true })).body.error).toBe('person-only')
+      expect((await filledIn(true).send({ filledIn: true })).body.record.decisions[0]).toMatchObject({ beforePublishing: true, filledIn: { at: expect.any(String) } })
+      expect((await filledIn(false).send({ filledIn: false })).body.record.decisions[0]).not.toHaveProperty('filledIn')
+      expect((await request(app).put(`${api}/tickets/${id}/build/decisions/D7/filled-in`).send({ filledIn: true })).status).toBe(404)
+    })
+
+    it('writes why a remark of the review stays before it delivers', async () => {
+      const id = await building()
+      changeSpec(PERSON, envNow() as never, id, (record, at) => applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: false, quick: true, about: 'defect', text: 'The focus is lost.' }] }, at).record)
+      deliverMock.mockResolvedValue({ delivered: false, step: 'verification', reason: 'A check fails.' })
+      const leaving = (left: object[]) => request(app).post(`${api}/tickets/${id}/build/deliver`).send({ left })
+      expect((await leaving([{ id: 'R9', reason: 'x' }])).body.error).toBe('unknown-finding')
+      expect(deliverMock).not.toHaveBeenCalled()
+      expect((await leaving([{ id: 'R1', reason: 'Nothing there takes it.' }])).body.step).toBe('verification')
+      expect(loadSpec(envNow(), id).record.findings[0]).toMatchObject({ left: 'Nothing there takes it.' })
     })
 
     it('registers the proofs that pass, and says of each of the others why not', async () => {

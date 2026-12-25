@@ -11,7 +11,7 @@ import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFi
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
-import type { BuildEnv } from './build-service'
+import { decide, markFilledIn, type BuildEnv } from './build-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './deliver-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
@@ -464,6 +464,41 @@ describe('delivering a Spec', () => {
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }], remarks: [{ id: 'R2', text: 'A typo.' }] })
     // Asked again with nothing changed: the same two.
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
+  })
+
+  it('alone, stops once for what takes a minute to put right, and goes out with what was left after that', async () => {
+    const id = building(), note = { blocking: false, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }, publishing = deps()
+    reviews = [{ findings: [{ ...note, quick: true }, { ...note, text: 'The list could be long one day.' }] }]
+    expect(await deliver(PERSON, env, id, publishing)).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [expect.objectContaining({ id: 'R1', quick: true })] })
+    expect(publishing.publish).not.toHaveBeenCalled()
+    // Nothing changed: whoever builds it leaves it as it is, and it is not held a second time.
+    expect(await deliver(PERSON, env, id, publishing)).toMatchObject({ delivered: true, remarks: [{ id: 'R1' }, { id: 'R2' }] })
+  })
+
+  it('does not stop for them after a check, when the person asks for it, nor when nothing left takes a minute', async () => {
+    const note = { blocking: false, quick: true, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
+    const checked = building()
+    reviews = [{ findings: [blocking] }, { findings: [note], closed: ['R1'] }]
+    expect(await deliver(PERSON, env, checked, deps())).toMatchObject({ step: 'review', why: 'findings' })
+    content = 'h2'
+    expect(await deliver(PERSON, env, checked, deps())).toMatchObject({ delivered: true, remarks: [{ id: 'R2' }] })
+    reviews = [{ findings: [note] }]; content = 'h1'
+    expect(await deliver(PERSON, env, building(), deps(), { byPerson: true })).toMatchObject({ delivered: true })
+    reviews = [{ findings: [{ ...note, quick: false }] }]
+    expect(await deliver(PERSON, env, building(), deps())).toMatchObject({ delivered: true })
+  })
+
+  it('says what is still to be filled in before anybody sees it: with the question, with the delivery and in its text', async () => {
+    const id = building('live'), empty = { text: 'The phone of the shop is empty (config/shop.json).', reason: 'Only they know it.', beforePublishing: true }
+    decide(env, id, [empty])
+    reviews = [{ findings: [] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ step: 'confirmation', toFillIn: [{ id: 'D1' }] })
+    const delivered = await deliver(PERSON, env, id, deps(), { byPerson: true })
+    expect(delivered).toMatchObject({ delivered: true, toFillIn: [{ id: 'D1' }] })
+    expect((delivered as { summary: string }).summary).toContain('### To fill in before it is published\n\n- **D1** The phone of the shop is empty')
+    markFilledIn(PERSON, env, id, 'D1', true); content = 'h2'
+    reviews = [{ findings: [] }]
+    expect(await deliver(PERSON, env, id, deps(), { byPerson: true })).toMatchObject({ delivered: true, toFillIn: [] })
   })
 
   it('hands over what the review left without blocking: with the question, and with the delivery', async () => {

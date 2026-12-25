@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, type SpecRecord } from '../../specs/domain/spec-record'
+import { DEFAULT_SPEC_RULES, HARMS, acceptCriteria, amend, applyReaderPass, applyReview, leaveFindings, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, type SpecRecord } from '../../specs/domain/spec-record'
 import { REVIEW_FINDING_LIMIT, parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from './reviewer'
 
 const NOW = '2026-12-18T10:00:00.000Z'
@@ -46,6 +46,17 @@ describe('the reviewer', () => {
     expect(text).not.toContain('Its name?')
   })
 
+  it('is told of two decisions only the one that holds, beside what it took the place of, and what was left empty on purpose', () => {
+    let record = recordDecision(spec(), { text: 'Semicolon as separator.', reason: 'Their spreadsheet opens it.', by: 'agent', replaces: ['D1'] }, NOW).record
+    record = recordDecision(record, { text: 'The name of the company is empty.', reason: 'Only they know it.', by: 'agent', beforePublishing: true }, NOW).record
+    record = amend(record, { change: 'retired', criterionId: 'C3', reason: 'They will look at it later.', by: 'agent', replaces: ['D2'] }, 'alone', NOW).record
+    const text = reviewUserPrompt(material({ record }))
+    expect(text).not.toContain('- D1: Comma as separator.')
+    expect(text).toContain('retired C3: "It looks tidy.". Reason: They will look at it later. It took the place of D2 (Semicolon as separator.).')
+    expect(text).toContain('- D3 (left empty for the person to fill in): The name of the company is empty.')
+    expect(reviewUserPrompt(material({ record: recordDecision(spec(), { text: 'Semicolon as separator.', reason: 'Their spreadsheet opens it.', by: 'agent', replaces: ['D1'] }, NOW).record }))).toContain('Decisions taken while building:\n- D2: Semicolon as separator. Reason: Their spreadsheet opens it. It took the place of D1 (Comma as separator.).')
+  })
+
   it('has the change in the message when it fits there, and is told what is being run on it meanwhile', () => {
     const text = reviewUserPrompt(material({ verification: undefined, running: [{ repositoryId: 'app', command: 'npm', args: ['test'] }, { key: 'C1', repositoryId: 'app', command: 'npx', args: ['vitest'] }],
       repositories: [{ id: 'app', name: 'App', path: '/work/app', baseSha: 'a'.repeat(40), changedFiles: ['src/export.ts'], diffFile: '/home/app.diff', diff: '+export const a = 1\n' }] }))
@@ -79,6 +90,28 @@ describe('the reviewer', () => {
       expect(reviewSystemPrompt(kind)).toMatch(/A case you had to construct \(.*a value nobody would write.*does not block, whether it is about a criterion or about anything else/)
     }
     expect(reviewSystemPrompt('check')).toContain('So does what a test already let through then: if you see it only now, it is a note.')
+  })
+
+  it('is told what blocks whatever criterion it touches: what whoever uses it would suffer by ordinary steps, never what it would have done another way', () => {
+    for (const kind of ['full', 'check'] as const) {
+      const text = reviewSystemPrompt(kind)
+      for (const harm of HARMS) expect(text).toContain(`\n- ${harm}: `)
+      expect(text).toContain('press a button twice, press Enter in a field, write something and forget the button beside it, go back, reload, have it open twice')
+      expect(text).toContain('what was already so before is a note at most')
+      expect(text).toContain('Style, naming and things you would have done differently are not findings.')
+    }
+  })
+
+  it('blocks at a harm however it is said, also one seen late about what did not change, and never calls quick what blocks', () => {
+    const answer = JSON.stringify({ summary: 's', findings: [
+      { blocking: false, quick: true, harm: 'twice', about: 'defect', text: 'Pressing it twice sends two mails.', file: 'src/other.ts' }, { blocking: false, quick: true, about: 'defect', text: 'The focus is lost.', file: 'src/export.ts' },
+      { blocking: true, harm: 'taste', about: 'defect', text: 'It could be a table.', file: 'src/export.ts' }, { blocking: false, harm: 'money', quick: true, about: 'amendment', ref: 'A1', text: 'It lowers it.', file: 'src/export.ts' }] })
+    const read = [{ blocking: true, harm: 'twice', about: 'defect', text: 'Pressing it twice sends two mails.', file: 'src/other.ts' }, { blocking: false, quick: true, about: 'defect', text: 'The focus is lost.', file: 'src/export.ts' },
+      { blocking: true, about: 'defect', text: 'It could be a table.', file: 'src/export.ts' }, { blocking: false, about: 'amendment', ref: 'A1', text: 'It lowers it.', file: 'src/export.ts' }]
+    expect(parseReview(answer, { kind: 'full' })!.findings).toEqual(read)
+    expect(parseReview(answer, { kind: 'check', openFindings: [], changedSinceLastReview: ['src/export.ts'] })).toMatchObject({ findings: read, dropped: 0 })
+    const left = leaveFindings(applyReview(spec(), { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: false, quick: true, about: 'defect', text: 'The focus is lost.' }] }, NOW).record, [{ id: 'R1', reason: 'Nothing there takes it.' }], NOW)
+    expect(reviewUserPrompt(material({ kind: 'check', record: left, openFindings: left.findings }))).toContain('- R1: The focus is lost. Left as it is by whoever built it: Nothing there takes it.')
   })
 
   it('has its answer read as findings, and an amendment never blocks', () => {
