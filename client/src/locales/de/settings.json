@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "Fehler",
-        "hint": "Eine allein gebaute Spec wurde gestoppt"
+        "hint": "Eine allein gebaute Spec wurde gestoppt oder kommt ohne dich nicht weiter"
       },
       "budget": {
         "label": "Ausgabenlimits",

@@ -125,6 +125,7 @@
     "dependencies": [
       "cloud-profiles",
       "integrations",
+      "providers",
       "specs"
     ]
   },
@@ -301,8 +302,10 @@
       "components/spec-panel/RailFacts.tsx",
       "components/spec-panel/RailWait.tsx",
       "components/spec-panel/StandingPill.tsx",
+      "components/spec-panel/spec-actions.ts",
       "components/spec-panel/spec-words.ts",
       "context/TicketDetailModalContext.tsx",
+      "hooks/useRetry.ts",
       "hooks/useSpecChains.ts",
       "hooks/useSpecNotifications.ts",
       "hooks/useSpecRails.ts",
@@ -315,6 +318,7 @@
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",
       "lib/spec-record.ts",
+      "lib/spec-retries.ts",
       "lib/spec-sort.ts",
       "lib/spec-status-filter.ts",
       "lib/spec-summaries-store.ts",

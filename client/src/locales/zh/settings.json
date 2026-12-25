@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "失败",
-        "hint": "独自构建的 Spec 已停止"
+        "hint": "独自构建的 Spec 已停止，或需要你处理才能继续"
       },
       "budget": {
         "label": "支出上限",
