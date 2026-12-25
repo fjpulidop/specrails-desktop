@@ -25,7 +25,7 @@ export function createInboxSources(registry: Pick<ProjectRegistry, 'listContexts
     : null
   const desktopDb = registry.desktopDb
   const isAway = (conversationId: string): boolean => { const mission = getAgentConversation(desktopDb!, conversationId); return !mission || !!mission.deleted_at || !!mission.archivedAt || !!mission.elsewhere }
-  const specs = desktopDb ? contexts.map((ctx) => ({ env: buildEnvOf(ctx, resolveProjectTicketsPath({ slug: ctx.project.slug, path: ctx.project.path }), desktopDb), facts: getHarnessConversationFacts(), isAway })) : null
+  const specs = desktopDb ? contexts.map((ctx) => ({ project: ctx.project, env: buildEnvOf(ctx, resolveProjectTicketsPath({ slug: ctx.project.slug, path: ctx.project.path }), desktopDb), facts: getHarnessConversationFacts(), isAway })) : null
   // What waits behind an app-wide limit, every project's: read only when such a limit is spent.
   const appWaiting = specs ? (): LimitWaiting => specs.reduce((sum, handle) => {
     try { const one = waitingOnLimit(handle); return { rails: sum.rails + one.rails, chains: sum.chains + one.chains } } catch { return sum }

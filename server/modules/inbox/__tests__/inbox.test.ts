@@ -67,6 +67,13 @@ function readyToDeliver(id: number, findings: Array<{ blocking: boolean; text: s
   storeVerification(env.projectHome, id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
 }
 
+/** Its delivery is going out, until what this answers is called. */
+function goesOut(id: number): () => Promise<void> {
+  let end!: () => void
+  const out = new Promise<void>(resolve => { end = resolve }), delivery = startOrJoin(`${specJobs('p1', id)}deliver`, () => out)
+  return async () => { end(); await delivery }
+}
+
 describe('inbox projection: Specs', () => {
   it('lists a Spec a rule stopped on a rail, with the rule and its reason, and opens the Spec', () => {
     const id = spec('conv-1')
@@ -147,10 +154,9 @@ describe('inbox projection: Specs', () => {
   it('asks for no word while the delivery is going out, and asks again when it ended without doing so', async () => {
     const id = spec('conv-1', 'live')
     readyToDeliver(id)
-    let end!: () => void
-    const goingOut = new Promise<void>(resolve => { end = resolve }), delivery = startOrJoin(`${specJobs('p1', id)}deliver`, () => goingOut)
+    const ends = goesOut(id)
     expect(specItems()).toEqual([])
-    end(); await delivery
+    await ends()
     expect(specItems()).toEqual([expect.objectContaining({ kind: 'delivery', specId: id })])
   })
 
@@ -500,6 +506,13 @@ describe('inbox projection: spend limits', () => {
     conversations['conv-b'] = {}
     const two = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts: (id, since) => facts(id, since) }, caps: () => [cap()] }, () => NOW).collect().find((i) => i.kind === 'limit')
     expect(two?.detail).toBe('2 Specs on rails and 1 chain wait for it.')
+  })
+
+  it('does not count the one that is going out, though the turn of its agent has ended', async () => {
+    const id = spec('conv-1'), said = () => createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts }, caps: () => [cap()] }, () => NOW).collect().map(({ detail }) => detail), ends = goesOut(id)
+    expect(said()).toEqual([null])
+    await ends()
+    expect(said()).toEqual(['1 Spec on a rail waits for it.'])
   })
 
   it('an app-wide limit counts what waits in every project; nothing waiting says nothing', () => {
