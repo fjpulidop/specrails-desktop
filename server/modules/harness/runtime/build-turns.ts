@@ -14,7 +14,7 @@ import type { SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, specRules } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
-import { BUILD_INSTRUCTIONS, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
+import { BUILD_INSTRUCTIONS, GOES_ON_TEXT, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
 import type { BuildEnv } from './build-service'
 import { foundSince } from './found-since'
 import { settledInPlan } from './plan-settled'
@@ -127,7 +127,7 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     const briefing = briefed()
     const first = workspace.repositories[0]!
     const turn: IntentTurn = { flowId: buildFlowId(spec.record), cwd: first.path, branch: first.branch, coreSessionId: sessionName(spec.projectId, spec.record.id, state), systemPrompt: BUILD_INSTRUCTIONS, policy: FLOW_SESSION_BOUNDARY,
-      ...(briefing ? { briefing } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: briefed({ goesOn: true }) } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
+      ...(briefing ? { briefing } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: `${GOES_ON_TEXT}\n\n${briefed({ goesOn: true })}` } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
     if (deps.prepareTurn) { try { deps.prepareTurn({ conversationId, projectId: spec.projectId, turn }) } catch (error) { console.warn(`[harness] could not prepare the build turn of ${conversationId}: ${(error as Error).message}`) } }
     return turn
   }

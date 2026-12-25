@@ -201,8 +201,10 @@ in turns of the agent. What keeps it so:
   (`GOES_ON_TOKENS` in [mission-core-sessions.ts](../missions/runtime/mission-core-sessions.ts)): Core opens
   the build's session from the conversation's own (`providerSessionRef`), in the checkout and with the
   permissions of a build. It is told that its folder changed, and of what it had found only what is no longer
-  so. Anything else (another provider, a Spec left alone, a session that cannot be taken up) starts in a session
-  of its own, with everything handed over.
+  so. The instructions of a build come in that first turn (`GOES_ON_TEXT`): Claude Code sends the ones a
+  conversation was opened with on every resume, whatever it is given, until it compacts. Anything else (another
+  provider, a Spec left alone) starts in a session of its own, with everything handed over; so does, at once and
+  without the person seeing it, a turn that never began because the provider no longer has that conversation.
 - **One call ends it.** `deliver` takes the proofs and the decisions. Each command runs once, inside
   the verification; the proofs that pass stay registered even when the delivery stops.
 - **The review reads while the machine verifies**, on the same content. Not when something says that

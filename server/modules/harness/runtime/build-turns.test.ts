@@ -182,9 +182,11 @@ describe('the session a Spec is built in', () => {
     await startBuild(PERSON, env, here, 'live', deps(), 'conv-1')
     await startBuild(PERSON, env, elsewhere, 'live', deps(), 'conv-4')
     await startBuild(PERSON, env, rail, 'alone', deps())
-    expect(turnOf('conv-1').goesOn).toContain('You defined this Spec here')
-    // Whoever cannot go on is told everything, as anybody else.
-    expect(turnOf('conv-1').briefing).not.toContain('You defined this Spec here')
+    // Its session may keep the instructions it was opened with: the ones for building come in this turn, with the Spec.
+    for (const told of [BUILD_INSTRUCTIONS, `# The Spec you are building (${here})`, 'You defined this Spec here', modeInstructions('live')]) expect(turnOf('conv-1').goesOn).toContain(told)
+    // Whoever cannot go on is told everything, as anybody else, in a session opened with those instructions.
+    for (const only of [BUILD_INSTRUCTIONS, 'You defined this Spec here']) expect(turnOf('conv-1').briefing).not.toContain(only)
+    expect(turnOf('conv-1').systemPrompt).toBe(BUILD_INSTRUCTIONS)
     expect([turnOf('conv-4').goesOn, turnOf('conv-3').goesOn]).toEqual([undefined, undefined])
     await context().briefingDelivered!('conv-1', `spec-${here}`)
     expect(turnOf('conv-1').goesOn).toBeUndefined()

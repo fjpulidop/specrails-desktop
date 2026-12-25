@@ -2223,8 +2223,8 @@ export class AgentChatManager {
         flowTurn &&
         !r.spawnFailed && !r.fullText && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
-        // Nor in one that was to go on in the mission's own provider session, and that provider does not have it any more.
-        (isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && isStaleResumeError(r.error || r.stderrTail)))
+        // Nor in one that was to go on in the mission's own provider session and never began: that provider may not have it any more.
+        (isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && !!r.error && !r.coreTurnId))
       ) {
         const renewed = await this._renewFlowTurn(conversation, flowTurn, 'flow_session_closed')
         if (renewed) {

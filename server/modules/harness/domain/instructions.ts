@@ -49,6 +49,14 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Your checkout holds the work and nothing else: what you only read or keep for yourself (a clone of another repository, notes, logs, helper scripts) goes outside it, in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
 - The Spec has rules, written with it. You cannot change them. If going on would mean breaking one, stop and say which.`
 
+/**
+ * Heads what an agent is told that goes on building the Spec it defined. Its session may keep the instructions it was
+ * opened with, whatever it is given afterwards (Claude Code does, until it compacts), so those of a build come in the turn.
+ */
+export const GOES_ON_TEXT = `The person agreed to the Spec you defined here, and you build it. The instructions below take the place of the ones you had for defining in every turn whose heading names your worktree. In any other turn, those hold again.
+
+${BUILD_INSTRUCTIONS}`
+
 const PLAN_ONCE = 'Unless it is small, send your plan once, beside your first action (specrails_mission plan, with its steps), and say which one you are at as you go.'
 /** The go-ahead a live build starts with: the person agreed, and nothing would move until they also wrote. */
 export const LIVE_START_TEXT = `The person agreed to this Spec and is building it with you. It is above, whole: start from it, there is no need to ask for it. ${PLAN_ONCE} They are here: ask what would change the outcome, before amending a criterion and before delivering.`

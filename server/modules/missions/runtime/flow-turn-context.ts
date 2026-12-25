@@ -24,7 +24,8 @@ export interface IntentTurn {
   briefing?: string
   /**
    * The agent of this conversation defined the Spec, and nobody built it yet: it can go on building it in the provider
-   * session it already has. What it is told then, in place of `briefing`. Absent once delivered, like that one.
+   * session it already has. What it is told then, in place of `briefing`: with the instructions of a build, because that
+   * session may keep the ones it was opened with (`systemPrompt` then counts once it compacts). Absent once delivered, like that one.
    */
   goesOn?: string
   /** A solution across several repositories: every worktree the agent may work

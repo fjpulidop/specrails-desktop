@@ -734,14 +734,22 @@ describe('Intent turns in missions', () => {
       expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
     })
 
-    it('is told everything in a new session, without the person seeing an error, when the provider no longer has that one', async () => {
+    it.each([
+      ['refuses it', 'delivery_failed'],
+      ['ends without a word', 'crashed'],
+    ])('is told everything in a new session, without the person seeing an error, when the provider no longer has that one and %s', async (_how, reason) => {
       const conversation = await defined(48_000)
       flow = goingOn()
       const renewSession = vi.fn(async () => { flow = { ...flowTurn(), coreSessionId: 'flow:f1:g1', briefing: 'THE-WHOLE-SPEC' }; return flow })
       manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
       const request = host.request.bind(host)
       host.request = (async (method: string, params: Record<string, unknown> = {}) => {
-        if (method === 'session.send' && params.sessionId === 'flow:f1') throw new SessionRequestError(`No conversation: session ${REF} not found`, { code: 'driver_failed', retryable: false })
+        if (method === 'session.send' && params.sessionId === 'flow:f1') {
+          // As Core tells it: the input was taken and never became a turn. What the provider said is not in it.
+          const { inputId, text } = params.input as { inputId: string; text: string }
+          host.emit('flow:f1', [{ type: 'input.accepted', inputId, delivery: 'queue', text }, { type: 'input.state', inputId, state: 'interrupted', reason }] as Body[])
+          throw new SessionRequestError('Could not deliver input', { code: 'internal', retryable: false })
+        }
         return request(method, params)
       }) as typeof host.request
       await turn(conversation.id, 'build it')
