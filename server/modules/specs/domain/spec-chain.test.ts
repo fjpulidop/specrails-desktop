@@ -115,7 +115,9 @@ describe('a chain of Specs', () => {
     expect(chainProgress(draft, [])).toEqual({ standing: 'plan', total: 0, done: 0 })
     expect(chainProgress(running, [member(1, 'closed'), member(2, 'building', { mode: 'alone' }), member(3, 'saved'), member(4, 'discarded')])).toEqual({ standing: 'working', total: 3, done: 1, current: 2 })
     expect(chainProgress(running, [member(1, 'closed'), member(2, 'saved')])).toEqual({ standing: 'working', total: 2, done: 1, current: 2 })
-    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'checks', total: 2, done: 0, current: 1 })
+    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone', published: true }), member(2, 'saved')])).toEqual({ standing: 'checks', total: 2, done: 0, current: 1 })
+    // With no pull request there are no checks to wait for: the next one is about to start.
+    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'working', total: 2, done: 0, current: 1 })
     expect(chainProgress(running, [member(1, 'stopped', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'stopped', total: 2, done: 0, current: 1 })
     // Held with a Spec stopped: the stop is what the person has to look at.
     expect(chainProgress({ state: 'held' }, [member(1, 'stopped'), member(2, 'saved')]).standing).toBe('stopped')

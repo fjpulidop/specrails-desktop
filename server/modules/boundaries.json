@@ -1181,6 +1181,7 @@
   },
   "delivery": {
     "publicEntries": [
+      "runtime/branch-merge/branch-merge.ts",
       "runtime/isolated-worktree.ts",
       "runtime/pr-ci/pr-ci-status.ts",
       "runtime/pr-merge/pr-merge.ts",
@@ -1190,6 +1191,13 @@
       "runtime/worktree-preparation-pool.ts"
     ],
     "dependencies": {
+      "runtime/branch-merge/branch-merge.ts": [
+        "../../../../repo-lock",
+        "../../../../util/shell-quote",
+        "../../../../worktree-manager",
+        "fs",
+        "path"
+      ],
       "runtime/isolated-worktree.ts": [
         "../../../artifact-registry",
         "../../../db",
@@ -1998,6 +2006,7 @@
         "path"
       ],
       "runtime/spec-merge.ts": [
+        "../../delivery/runtime/branch-merge/branch-merge",
         "../../delivery/runtime/pr-merge/pr-merge",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -2007,7 +2016,8 @@
         "../domain/supervisor",
         "./build-service",
         "./chain-service",
-        "./rail-supervisor"
+        "./rail-supervisor",
+        "./spec-workspace"
       ],
       "runtime/spec-workspace.ts": [
         "../../../worktree-overlay",

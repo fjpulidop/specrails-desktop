@@ -63,6 +63,11 @@ Sobald sie geliefert ist, sagt das Spec-Panel, ob GitHub ihren Pull Request jetz
 - Was ihr Agent in Ordnung bringen kann, bittet ihn der Knopf in der eigenen Mission der Spec zu erledigen: **Konflikte lösen** (der Basis-Branch hat sich weiterbewegt), **Prüfungen beheben** (ein Check schlägt fehl) oder **Aktualisieren** (das Repository verlangt es vor dem Mergen). Der Agent holt den Basis-Branch mit einem Merge herein, nie mit einem Rebase, bringt es in Ordnung und liefert erneut an denselben Pull Request; der Druck auf den Knopf ist dein Ja zu dieser Lieferung. Bis sich am Pull Request etwas tut, sagt die Zeile, dass der Agent daran arbeitet.
 - Eine Genehmigung, die das Repository verlangt, oder eine andere seiner Regeln ist Sache eines Menschen: Die Zeile sagt das, ohne Knopf.
 
+Ein Repository ohne Remote hat keinen Pull Request: **Mergen** bringt den gelieferten Branch in den, von dem er ausging, hier auf deinem Computer. Er geht genau so hinein, wie er geliefert wurde, und nichts wird veröffentlicht.
+
+- Was du nicht committet hast, bleibt, wie es ist. Hast du Änderungen in denselben Dateien oder ist ein Merge noch nicht abgeschlossen, wird nichts angefasst, und die Zeile sagt das.
+- Muss vorher etwas gelöst werden, steht in der Zeile auch der Befehl, um ihn selbst zu mergen. Ein Branch, den du von Hand mergst, schließt seine Spec ebenfalls, wenige Minuten später.
+
 Ein auf GitHub gemergter Pull Request schließt seine Spec ebenfalls, wenige Minuten später. **Lieferung zurücknehmen** schließt den Pull Request; die Arbeit bleibt, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.
 
 Ein auf GitHub ohne Merge geschlossener Pull Request stoppt seine Specs wenige Minuten später (**Pull Request geschlossen**): Starte sie erneut für einen neuen Pull Request oder verwirf sie.

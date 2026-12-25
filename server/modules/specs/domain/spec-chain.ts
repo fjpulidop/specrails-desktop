@@ -43,6 +43,8 @@ export interface ChainMember {
   mode?: SpecMode
   /** Built alone, delivered, and its rail ended: its checks pass or there are none. */
   railFinished?: boolean
+  /** What it delivered is in a pull request, so there are checks to wait for. */
+  published?: boolean
   /** Stopped because its pull request was closed without being merged: launching the chain again builds it again. */
   prClosed?: boolean
 }
@@ -257,7 +259,7 @@ export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly
   if (first?.state === 'stopped') return { ...base, standing: 'stopped' }
   if (chain.state === 'held') return { ...base, standing: 'held' }
   if (!first) return { ...base, standing: 'done' }
-  return { ...base, standing: first.state === 'delivered' ? 'checks' : 'working' }
+  return { ...base, standing: first.state === 'delivered' && first.published ? 'checks' : 'working' }
 }
 
 /** Where a Spec is in its chain, as its card says it. */

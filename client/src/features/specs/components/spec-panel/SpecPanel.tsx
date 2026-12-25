@@ -110,7 +110,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
   const mode = record.mode ?? 'live'
-  const links = deliveryLinks(record.delivery)
+  const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
+  // The row that merges it names its branch already.
+  const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
   // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
   const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
@@ -199,10 +201,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
-      {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
-      {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
-      {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}
-      {record.state === 'delivered' && inChain && !elsewhere && (inChain.chain.standing === 'done' && inChain.chain.prUrl
+      {/* Delivered to pull requests of its own, or on a branch of this computer: the person merges it here once it can go in. A Spec of a chain is merged with its chain. */}
+      {record.state === 'delivered' && isSomewhere && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
+      {/* A Spec of a chain: what the chain delivered is merged from any of its Specs once all finished; until then, it says so. */}
+      {record.state === 'delivered' && inChain && !elsewhere && (inChain.chain.standing === 'done'
         ? <MergeRow projectId={projectId} target={{ chain: inChain.chain.id }} chainName={inChain.chain.name} refreshKey={`${record.updatedAt}:${inChain.chain.members.map((member) => member.state).join()}`} onMerged={refresh} />
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
@@ -212,9 +214,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       ) : (
         <>
           <LeftOut projectId={projectId} record={record} shownIn={conversationId} />
-          {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
+          {record.delivery && (branchNotes.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
-              {links.localBranches.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
+              {branchNotes.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
               {record.delivery.withOpenFindings && <li>{t('delivery.withOpenFindings')}</li>}
               {record.delivery.unreviewedChanges && <li>{t('delivery.unreviewedChanges')}</li>}
             </ul>

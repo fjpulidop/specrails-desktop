@@ -14,7 +14,7 @@ import { shownIntent } from './intent-shown'
 import { keptAgreement } from './kept-agreements'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
-import { readRailState } from './rail-supervisor'
+import { deliveredPullRequests, readRailState } from './rail-supervisor'
 import { criteriaProven, onRail, railStanding, railStandingThere, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
@@ -26,7 +26,7 @@ function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
   try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
 }
 function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
-  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}),
+  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
     ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}) }
 }
 

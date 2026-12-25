@@ -63,6 +63,11 @@ Depois de entregue, o painel da Spec diz se o GitHub já aceita o seu pull reque
 - O que o seu agente pode corrigir, o botão pede-lhe que o faça, na própria missão da Spec: **Resolver conflitos** (o ramo base avançou), **Corrigir verificações** (uma verificação falha) ou **Atualizar** (o repositório pede-o antes de integrar). O agente traz o ramo base com um merge, nunca com um rebase, corrige o que falta e volta a entregar no mesmo pull request; premir o botão é o seu sim a essa entrega. Até o pull request mudar, a linha diz que o agente está a tratar disso.
 - Uma aprovação que o repositório exige, ou outra das suas regras, cabe a uma pessoa: a linha di-lo, sem botão.
 
+Um repositório sem remoto não tem pull request: **Integrar** leva o ramo entregue para aquele de onde partiu, aqui, no seu computador. Entra tal como foi entregue, e nada é publicado.
+
+- O que tiver sem commit fica como está. Se tiver alterações nos mesmos ficheiros, ou um merge a meio, não se toca em nada e a linha di-lo.
+- Quando há primeiro algo a resolver, a linha tem também o comando para o integrar por si. Um ramo que integre à mão também fecha a sua Spec, alguns minutos depois.
+
 Um pull request integrado no GitHub também fecha a sua Spec, alguns minutos depois. **Retirar a entrega** fecha o pull request; o trabalho fica e a Spec aguarda, parada, para ser retomada.
 
 Um pull request fechado no GitHub sem ser integrado para as suas Specs alguns minutos depois (**Pull request fechada**): relance-as para um novo pull request, ou descarte-as.

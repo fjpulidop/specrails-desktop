@@ -43,6 +43,8 @@ export interface RailPortDeps {
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
   /** Where a pull request stands: merged, closed without being merged, open, or not known. */
   readPullRequest: (cwd: string, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
+  /** Whether each branch that a Spec left on this computer is in the one it goes into. */
+  readBranches?: RailPorts['branches']
   capacity: () => number
   changed: (projectId: string, change: SpecChange) => void
   /** A rail stands somewhere else and its Spec did not change: tell whoever shows it. */
@@ -108,6 +110,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       const project = deps.projects().find(item => item.projectId === projectId)
       return project && await deps.isOurs(projectId, prUrl) ? deps.readPullRequest(project.path, prUrl) : 'unknown'
     },
+    ...(deps.readBranches ? { branches: deps.readBranches } : {}),
     changed: deps.changed,
     moved: deps.moved,
     ...(deps.chainMoved ? { chainMoved: deps.chainMoved } : {}),

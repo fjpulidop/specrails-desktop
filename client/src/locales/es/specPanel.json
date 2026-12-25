@@ -457,6 +457,7 @@
     "woken-conflict": "La pull request ya no se fusiona limpia: despertó al agente para resolverlo.",
     "stopped": "Paró el trabajo.",
     "finished": "Entregada y sus comprobaciones pasan: el rail ha terminado.",
+    "finished-unchecked": "Entregada, y no hay comprobaciones que esperar: el rail ha terminado.",
     "ended-budget": "Su límite se agotó después de entregar: el rail termina y la entrega se queda como está.",
     "ended-failure": "El propio Specrails seguía fallando después de entregar: el rail termina y la entrega se queda como está.",
     "ended-mission": "Las comprobaciones de la pull request fallan, y su misión no está aquí o está archivada, así que nadie puede arreglarlas: el rail termina y la entrega se queda como está.",
@@ -496,8 +497,8 @@
       "discard": "Descartar"
     },
     "redeliver": {
-      "ready": "Hay trabajo desde la entrega que aún no está en la pull request.",
-      "detail": "Entregar de nuevo lo verifica, pide a la review que mire lo nuevo y lo añade a la misma pull request.",
+      "ready": "Hay trabajo posterior a la entrega que aún no forma parte de ella.",
+      "detail": "Entregar de nuevo lo verifica, pide a la review que mire lo nuevo y lo añade a lo ya entregado.",
       "action": "Entregar de nuevo"
     }
   },
@@ -635,6 +636,7 @@
     "renumbered": "Ahora es la Spec #{{number}}: otro ordenador ya había usado ese número.",
     "earlierWorkElsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Integra su pull request y vuelve a intentarlo.",
     "foreignPullRequest": "Su pull request no es de ningún repositorio de este proyecto, así que no se ha tocado.",
+    "notMergeable": "Tal como está ahora no se puede fusionar. La Spec dice por qué.",
     "openPullRequest": "Abrir la pull request",
     "missionElsewhere": "La misión está ahora en {{computer}}. Ábrela para seguir aquí."
   },
@@ -691,7 +693,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Construir el plan",
-      "description": "El agente construye cada Spec solo, una tras otra: la siguiente arranca cuando la anterior está entregada y sus comprobaciones pasan. Comparten una rama y acaban en una sola pull request. Estas reglas valen para todas las Specs.",
+      "description": "El agente construye cada Spec solo, una tras otra: la siguiente arranca cuando la anterior está entregada y sus comprobaciones pasan. Comparten una rama y, si el repositorio tiene remoto, acaban en una sola pull request. Estas reglas valen para todas las Specs.",
       "confirm": "Construir el plan",
       "engine": "Quién construye sus Specs",
       "engineHint": "Para empezar, el agente de la misión que la planeó. Vale para cada Spec que no ha empezado."
@@ -709,7 +711,7 @@
       "action": "Añadir a una cadena…",
       "hint": "Construirla después de otras, en la misma rama",
       "title": "Añadir a una cadena",
-      "description": "Las Specs de una cadena se construyen una tras otra, en una rama, y acaban en una sola pull request.",
+      "description": "Las Specs de una cadena se construyen una tras otra, en una rama, y acaban en una sola pull request si el repositorio tiene remoto.",
       "existing": "Cadena",
       "newChain": "Cadena nueva",
       "name": "Nombre de la cadena",
@@ -740,6 +742,7 @@
     "merging": "Fusionando…",
     "ready": "{{prs}} se puede fusionar en {{base}}",
     "readyDetail": "Sus comprobaciones pasan y GitHub la deja entrar. Specrails la fusiona tal como pasaron; si es un borrador, antes la marca como lista.",
+    "readyDetailHere": "Este repositorio no tiene remoto, así que entra aquí, en este ordenador. Lo que tengas sin commit se queda como está.",
     "waiting": "{{prs}} todavía no se puede fusionar",
     "reason": {
       "checks-pending": "Sus comprobaciones siguen en marcha.",
@@ -756,11 +759,22 @@
       "in-chain": "Se fusiona con su cadena.",
       "chain-not-done": "La cadena todavía no ha terminado."
     },
+    "reasonHere": {
+      "conflict": "Tiene conflictos con {{base}} en {{files}}.",
+      "undelivered": "La rama tiene commits posteriores a la entrega. Pide a su agente que también los entregue.",
+      "uncommitted": "Tienes cambios sin commit en archivos que también cambia: {{files}}. Antes, guárdalos en un commit o apártalos.",
+      "busy": "En ese repositorio hay un merge o un rebase a medias. Termínalo antes.",
+      "gone": "Una de las dos ramas ya no existe. Si el trabajo ya está dentro, cierra la Spec desde su menú.",
+      "unknown": "Git no ha podido decir si entra sin conflictos."
+    },
+    "byHand": "Para fusionarla tú:",
     "confirmTitle": "¿Fusionar {{prs}} en {{base}}?",
     "confirmBody": "Specrails fusiona {{prs}} en {{base}} tal como pasaron sus comprobaciones. Desde aquí no se puede deshacer.",
+    "confirmBodyHere": "Specrails fusiona {{prs}} en {{base}} en este ordenador, tal como se entregó. No se publica nada. Desde aquí no se puede deshacer.",
     "done": "{{prs}} fusionada en {{base}}.",
     "queued": "GitHub ha aceptado {{prs}}: se fusiona en cuanto su cola lo permita.",
     "withChain": "Con su cadena «{{name}}»: una sola pull request para todas sus Specs.",
+    "withChainHere": "Con su cadena «{{name}}»: una sola rama para todas sus Specs.",
     "chainNotDone": "Se fusiona con su cadena «{{name}}» cuando terminen todas sus Specs.",
     "resolve": {
       "conflict": "Resolver conflictos",
