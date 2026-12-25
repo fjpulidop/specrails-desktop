@@ -87,7 +87,7 @@ export function mcpScene(language: string, now?: number): Scene {
     await stage.call('specrails_missions', { action: 'create', project: SLUG, message: text.idea.message }, {
       run: async () => {
         const { id } = missionWorld.open(null, { projectId: PROJECT, client: 'claude-code' })
-        missionWorld.person(id, text.idea.message, undefined, missionTurn(id), 'mcp')
+        missionWorld.person(id, text.idea.message, undefined, missionTurn(id), { surface: 'mcp' })
         await stage.until(async () => missionWorld.busy(id), busy => !busy)
         return `mission:${id}`
       },

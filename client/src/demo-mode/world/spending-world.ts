@@ -5,17 +5,21 @@
  */
 import type { ByModelEntry, ByProviderEntry, DailyEntry, InvocationRow, InvocationsResponse, SpendCategory, SpendingResponse, Surface } from '../../features/analytics/types/spending'
 import { SPEND_CATEGORIES, categoryForSurface } from '../../features/analytics/types/spending'
-import type { DesktopAnalyticsResponse } from '../../types'
+import type { DesktopAnalyticsResponse, Spent } from '../../types'
+import { addSpent, nothingSpent, spendKey, type SpendSum } from '../../../../server/modules/accounting/domain/spend-sum'
 import { estimateCostUsd } from '../../../../server/modules/accounting/runtime/pricing'
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { computers } from './computers'
 import type { PastBuild } from './scene'
 
 const DAY = 86_400_000
 /** A Spec that has cost something: who built it, between when and when, and what it used when its own panel says so. */
 export interface SpentOnSpec { id: number; title: string; conversationId: string; from: string; to: string; usd?: number }
+/** What a computer does in a project. */
+interface Work { /** Share of the work, 0 to 1. */ weight: number; specs: SpentOnSpec[]; missions: string[] }
 /** What the ledger is about: the Specs and missions of each project, by name. */
 export interface SpendingSeed {
-  projects: Array<{ id: string; name: string; /** Share of the work, 0 to 1. */ weight: number; specs: SpentOnSpec[]; missions: string[] }>
+  projects: Array<Work & { id: string; name: string; /** What other computers of the person do in it, by the id of each one. */ elsewhere?: Record<string, Work> }>
 }
 /** Those of a scene that have been built, or are being: one that is only saved has cost nothing yet. */
 export const spentOn = (records: readonly SpecRecord[], past: Record<number, PastBuild> = {}): SpentOnSpec[] =>
@@ -24,7 +28,24 @@ export const spentOn = (records: readonly SpecRecord[], past: Record<number, Pas
     return { id, title, conversationId, to, ...(known ? { from: new Date(Date.parse(to) - known.minutes * 60_000).toISOString(), usd: known.spentUsd } : { from: savedAt ?? createdAt }) }
   })
 
+interface Stretch { from: number; to: number }
+/**
+ * What the person's other computers have spent goes beside what this one answers, by the server's own rule. By pattern, so that the
+ * app's own program does not include that code (`server-code.ts`).
+ */
+interface Beside {
+  /** `between`: what each of them says that it spent in a project between two days (`YYYY-MM-DD`), both included. */
+  bind(source: { isShared(projectId: string): boolean; between(projectId: string, from: string, to: string): Array<{ id: string; name: string; here: boolean; rows: SpendSum[] }> }): void
+  ofProject(projectId: string, filters: ReturnType<typeof filtersIn>, now: Stretch, before: Stretch): Pick<SpendingResponse, 'elsewhere' | 'elsewhereLeftOut'>
+  ofApp(projectIds: string[], now: Stretch): Pick<DesktopAnalyticsResponse, 'elsewhere'>
+  ofLimits(projectIds: string[]): { onlyThisComputer?: true }
+  ofToday(projectIds: string[], inApp: boolean): { onlyThisComputer?: true; elsewhereToday?: Spent }
+}
+const beside = import.meta.glob<Beside>('../companion/spent-elsewhere.ts', { eager: true })['../companion/spent-elsewhere.ts']!
+
 let rows: InvocationRow[] = []
+/** Those of the other computers, by their id: they tell this one their sums, and no more. */
+let others = new Map<string, InvocationRow[]>()
 let names = new Map<string, string>()
 interface Limits { day: number | null; week: number | null; month: number | null }
 /** A project that has limits from the start, and what the person changed in each one. */
@@ -32,6 +53,8 @@ const LIMITS: Limits = { day: null, week: 40, month: 140 }, NONE: Limits = { day
 const limitsOf = new Map<string, Limits>()
 /** Those of the whole app, over every project. */
 let everywhere = NONE
+/** A project, or all of them. */
+const idsOf = (projectId: string | null): string[] => projectId ? [projectId] : [...names.keys()]
 /** The names that the routes give to the limits of a project, and to those of the whole app. */
 const keysOf = (projectId: string | null) => projectId ? { day: 'dailyBudgetUsd', week: 'weeklyBudgetUsd', month: 'monthlyBudgetUsd' } : { day: 'desktopDailyBudgetUsd', week: 'desktopWeeklyBudgetUsd', month: 'desktopMonthlyBudgetUsd' }
 
@@ -57,23 +80,38 @@ const midnightOf = (at: number | Date, days = 0): Date => { const date = new Dat
 /** The person's own calendar day. */
 const dayOf = (at: string | number): string => { const date = new Date(at); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 
-function range(query: URLSearchParams, fallback: string): { from: number; to: number } {
+function range(query: URLSearchParams, fallback: string): Stretch {
   const period = query.get('period') ?? fallback, to = Date.now()
   if (period === 'custom' && query.get('from') && query.get('to')) return { from: Date.parse(`${query.get('from')}T00:00:00`), to: Date.parse(`${query.get('to')}T23:59:59`) }
   if (period === 'all') return { from: rows.reduce((first, row) => Math.min(first, Date.parse(row.started_at)), to), to }
   const days = period === '7d' ? 7 : period === '90d' ? 90 : 30
   return { from: midnightOf(to, 1 - days).getTime(), to }
 }
-const within = (list: readonly InvocationRow[], { from, to }: { from: number; to: number }): InvocationRow[] => list.filter(row => { const at = Date.parse(row.started_at); return at >= from && at <= to })
+const within = (list: readonly InvocationRow[], { from, to }: Stretch): InvocationRow[] => list.filter(row => { const at = Date.parse(row.started_at); return at >= from && at <= to })
 
-/** The rows a project's analytics screen asks for, before its period. */
-function matching(projectId: string, query: URLSearchParams): InvocationRow[] {
+/** What a project's analytics screen asks for, besides its period. */
+const filtersIn = (query: URLSearchParams) => {
   const list = (name: string): string[] => (query.get(name) ?? '').split(',').filter(Boolean)
-  const surfaces = list('surface'), categories = list('category'), providers = list('provider'), models = list('model'), status = query.get('status'), least = Number(query.get('minCostUsd') ?? 0), ticket = Number(query.get('ticketId') ?? 0)
+  return { surface: list('surface'), category: list('category'), provider: list('provider'), model: list('model'), status: query.get('status'), minCostUsd: Number(query.get('minCostUsd') ?? 0), ticketId: Number(query.get('ticketId') ?? 0) || undefined }
+}
+/** The rows of it, before its period. */
+function matching(projectId: string, { surface, category, provider, model, status, minCostUsd, ticketId }: ReturnType<typeof filtersIn>): InvocationRow[] {
   return rows.filter(row => row.project_id === projectId
-    && (!surfaces.length || surfaces.includes(row.surface)) && (!categories.length || categories.includes(categoryForSurface(row.surface)))
-    && (!providers.length || providers.includes(row.provider ?? '')) && (!models.length || models.includes(row.model ?? ''))
-    && (!status || row.status === status) && (row.total_cost_usd ?? 0) >= least && (!ticket || row.ticket_id === ticket))
+    && (!surface.length || surface.includes(row.surface)) && (!category.length || category.includes(categoryForSurface(row.surface)))
+    && (!provider.length || provider.includes(row.provider ?? '')) && (!model.length || model.includes(row.model ?? ''))
+    && (!status || row.status === status) && (row.total_cost_usd ?? 0) >= minCostUsd && (!ticketId || row.ticket_id === ticketId))
+}
+
+/** What a computer tells the others: its rows added up by day, category and model. */
+function told(list: readonly InvocationRow[]): SpendSum[] {
+  const sums = new Map<string, SpendSum>()
+  for (const row of list) {
+    const about = { day: dayOf(row.started_at), category: categoryForSurface(row.surface), provider: row.provider ?? 'claude', model: row.model ?? null }, key = spendKey(about)
+    const spent = sums.get(key) ?? { ...about, ...nothingSpent() }, usd = row.total_cost_usd ?? 0, isEstimated = row.total_cost_usd_estimated === 1
+    addSpent(spent, { usd: isEstimated ? 0 : usd, estimatedUsd: isEstimated ? usd : 0, unpriced: 0, runs: 1, workedMs: row.duration_ms ?? 0, tokensIn: row.tokens_in ?? 0, tokensOut: row.tokens_out ?? 0, cacheRead: row.tokens_cache_read ?? 0, cacheCreate: row.tokens_cache_create ?? 0 })
+    sums.set(key, spent)
+  }
+  return [...sums.values()]
 }
 
 const categoriesOf = (list: readonly InvocationRow[]) => byCost(SPEND_CATEGORIES.map(category => {
@@ -83,7 +121,7 @@ const categoriesOf = (list: readonly InvocationRow[]) => byCost(SPEND_CATEGORIES
     surfaces: byCost([...groups(own, row => row.surface)].map(([surface, group]) => ({ surface: surface as Surface, costUsd: sum(group), count: group.length, tokens: tokens(group) }))),
   }
 }))
-function daysOf(list: readonly InvocationRow[], { from, to }: { from: number; to: number }): Array<{ date: string; own: InvocationRow[] }> {
+function daysOf(list: readonly InvocationRow[], { from, to }: Stretch): Array<{ date: string; own: InvocationRow[] }> {
   const days = groups(list, row => dayOf(row.started_at)), found: Array<{ date: string; own: InvocationRow[] }> = []
   for (let at = from; at <= to; at = midnightOf(at, 1).getTime()) found.push({ date: dayOf(at), own: days.get(dayOf(at)) ?? [] })
   return found
@@ -117,8 +155,12 @@ export const tokensWorth = (usd: number, engine: Engine): Usage => {
 }
 
 export const spendingWorld = {
-  reset(seed: SpendingSeed | undefined, now = Date.now()): void {
+  /** `isShared`: other computers may be working in that project. One that is not in the account any more has no name. */
+  reset(seed: SpendingSeed | undefined, isShared: (projectId: string) => boolean = () => false, now = Date.now()): void {
     rows = []
+    others = new Map()
+    beside.bind({ isShared, between: (projectId, from, to) => !isShared(projectId) ? [] : [...others].map(([id, list]) =>
+      ({ id, name: computers.hasLeft(id) ? '' : computers.name(id), here: false, rows: told(list.filter(row => row.project_id === projectId)).filter(({ day }) => day >= from && day <= to) })) })
     names = new Map(seed?.projects.map(project => [project.id, project.name]))
     limitsOf.clear()
     everywhere = NONE
@@ -126,9 +168,11 @@ export const spendingWorld = {
     const random = generator(41)
     let count = 0
     const pick = (): Engine => random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-6' } : { provider: 'claude', model: 'claude-sonnet-5-6' }
-    const add = (project: string, surface: Surface, at: number, usage: Usage, turns: number, ref: Partial<InvocationRow>, engine: Engine): void => {
+    const ledgerOf = (computer: string): InvocationRow[] => { const ledger = others.get(computer) ?? []; others.set(computer, ledger); return ledger }
+    const works = [...seed.projects.map(project => ({ ...project, ledger: rows })), ...seed.projects.flatMap(({ id, elsewhere = {} }) => Object.entries(elsewhere).map(([computer, work]) => ({ id, ...work, ledger: ledgerOf(computer) })))]
+    const add = ({ id: project, ledger }: { id: string; ledger: InvocationRow[] }, surface: Surface, at: number, usage: Usage, turns: number, ref: Partial<InvocationRow>, engine: Engine): void => {
       const minutes = Math.max(1, Math.round(turns * (0.4 + random() * 0.5)))
-      rows.push({
+      ledger.push({
         id: `demo-turn-${++count}`, project_id: project, surface, surface_ref_id: null, ticket_id: null, conversation_id: null, ticket_title: null,
         status: random() < 0.03 ? 'failed' : 'success', started_at: new Date(at).toISOString(), finished_at: new Date(at + minutes * 60_000).toISOString(), created_at: new Date(at).toISOString(),
         duration_ms: minutes * 60_000, duration_api_ms: minutes * 48_000, session_id: null, ...usage,
@@ -138,7 +182,7 @@ export const spendingWorld = {
     for (let back = 89; back >= 0; back--) {
       const midnight = midnightOf(now, -back)
       const weekend = midnight.getDay() === 0 || midnight.getDay() === 6
-      for (const project of seed.projects) {
+      for (const project of works) {
         // Talk grows over the months, and rests on weekends.
         const pace = project.weight * (weekend ? 0.25 : 1) * (0.55 + 0.5 * (89 - back) / 89)
         for (let turn = 0; turn < 4; turn++) {
@@ -149,13 +193,13 @@ export const spendingWorld = {
           if (random() < 0.76) {
             if (!project.missions.length) continue
             const index = Math.floor(random() * project.missions.length)
-            add(project.id, 'mission', at, tokensFor(0.08 + random() * 0.5, engine), 3 + Math.round(random() * 12), { ticket_title: project.missions[index]!, conversation_id: `demo-talk-${project.id}-${index}`, ledger: 'agent' }, engine)
-          } else add(project.id, 'file-summary', at, { tokens_in: 60_000 + Math.round(random() * 35_000), tokens_out: 3_000, tokens_cache_read: 0, tokens_cache_create: 0 }, 1, {}, { provider: 'claude', model: 'claude-haiku-5-5' })
+            add(project, 'mission', at, tokensFor(0.08 + random() * 0.5, engine), 3 + Math.round(random() * 12), { ticket_title: project.missions[index]!, conversation_id: `demo-talk-${project.id}-${index}`, ledger: 'agent' }, engine)
+          } else add(project, 'file-summary', at, { tokens_in: 60_000 + Math.round(random() * 35_000), tokens_out: 3_000, tokens_cache_read: 0, tokens_cache_create: 0 }, 1, {}, { provider: 'claude', model: 'claude-haiku-5-5' })
         }
       }
     }
     // A build is a few turns of one agent, from its start to its end: together they are what its Spec says it used.
-    for (const { id: project, specs } of seed.projects) for (const { id, title, conversationId, from, to, usd = 1.2 + random() * 2.4 } of specs) {
+    for (const project of works) for (const { id, title, conversationId, from, to, usd = 1.2 + random() * 2.4 } of project.specs) {
       const engine = pick(), shares = Array.from({ length: 3 + Math.floor(random() * 3) }, () => 0.5 + random()), whole = shares.reduce((total, share) => total + share)
       const begun = Date.parse(from), step = (Date.parse(to) - begun) / shares.length
       let left = round(usd)
@@ -170,8 +214,10 @@ export const spendingWorld = {
 
   /** GET …/spending of a project. */
   spending(projectId: string, query: URLSearchParams): SpendingResponse {
-    const window = range(query, '30d'), all = matching(projectId, query), list = within(all, window), before = within(all, { from: window.from - (window.to - window.from), to: window.from - 1 })
+    const window = range(query, '30d'), filters = filtersIn(query), all = matching(projectId, filters), list = within(all, window), before = within(all, { from: window.from - (window.to - window.from), to: window.from - 1 })
     const total = sum(list), previous = sum(before), agent = list.filter(row => row.ledger === 'agent')
+    // The others may have begun before this one did.
+    const since = query.get('period') === 'all' ? 0 : window.from
     const models: ByModelEntry[] = byCost([...groups(list, row => `${row.provider}|${row.model}`)].map(([key, group]) => ({ provider: key.split('|')[0]!, model: key.split('|')[1]!, count: group.length, costUsd: sum(group), estimatedCostUsd: estimated(group) })))
     const providers: ByProviderEntry[] = [...groups(list, row => row.provider ?? 'claude')].sort(([, a], [, b]) => sum(b) - sum(a))
       // Of a provider, what it billed and what was estimated come apart.
@@ -198,11 +244,12 @@ export const spendingWorld = {
         summary: { totalCostUsd: sum(agent), estimatedCostUsd: estimated(agent), prevTotalCostUsd: sum(before.filter(row => row.ledger === 'agent')), turns: agent.length, tokensIn: agent.reduce((all_, row) => all_ + (row.tokens_in ?? 0), 0), tokensOut: agent.reduce((all_, row) => all_ + (row.tokens_out ?? 0), 0) },
         topConversations: byCost([...groups(agent, row => row.conversation_id ?? '')].map(([conversationId, group]) => ({ conversationId, title: group[0]!.ticket_title, costUsd: sum(group), estimatedCostUsd: estimated(group), turns: group.length, lastAt: group[0]!.started_at }))).slice(0, 5),
       },
+      ...beside.ofProject(projectId, filters, { from: since, to: window.to }, { from: 2 * since - window.to, to: since }),
     }
   },
   /** GET …/invocations: the rows themselves, the latest or the costliest first. */
   invocations(projectId: string, query: URLSearchParams): InvocationsResponse {
-    const list = within(matching(projectId, query), range(query, '30d')), limit = Number(query.get('limit') ?? 100)
+    const list = within(matching(projectId, filtersIn(query)), range(query, '30d')), limit = Number(query.get('limit') ?? 100)
     if (query.get('sortBy') === 'cost') list.sort((a, b) => (b.total_cost_usd ?? 0) - (a.total_cost_usd ?? 0))
     return { rows: list.slice(0, limit), total: Math.min(list.length, limit), truncated: list.length > limit, totalAvailable: list.length }
   },
@@ -215,6 +262,7 @@ export const spendingWorld = {
       projectBreakdown: [...groups(list, row => row.project_id)].map(([projectId, group]) => ({ projectId, projectName: names.get(projectId) ?? projectId, totalCostUsd: sum(group), estimatedCostUsd: estimated(group), pricedRuns: group.length, unpricedRuns: 0, agentTurns: group.filter(row => row.ledger === 'agent').length })).sort((a, b) => b.totalCostUsd - a.totalCostUsd),
       costTimeline: daysOf(list, window).map(({ date, own }) => ({ date, costUsd: sum(own), estimatedCostUsd: estimated(own) })),
       byCategory: categoriesOf(list).map(({ surfaces: _surfaces, ...category }) => category),
+      ...beside.ofApp(idsOf(null), window),
     }
   },
   /** GET …/budget/caps: what is spent against the limits, of a project or of the whole app. */
@@ -234,6 +282,7 @@ export const spendingWorld = {
       generatedAt: now.toISOString(), spend,
       projection: { estimate: true, trailingDays: 14, avgDailyUsd: round(average), monthToDateUsd: spend.month.usd, remainingDays: remaining, projectedUsd: round(spend.month.usd + average * remaining) },
       config: projectId ? own : everywhere, ...(projectId ? { appConfig: everywhere } : {}), caps: [...caps('project', own, spend), ...caps('desktop', everywhere, together)],
+      ...beside.ofLimits(idsOf(projectId)),
     }
   },
   /** GET …/budget: what went today, of a project or of the whole app, and its limits by the names each route gives them. */
@@ -243,6 +292,7 @@ export const spendingWorld = {
     return {
       [day]: config.day, [week]: config.week, [month]: config.month,
       costToday: spend.day.usd, pricedRuns: runs, unpricedRuns: 0, budgetUtilizationPct: config.day ? spend.day.usd / config.day * 100 : null,
+      ...beside.ofToday(idsOf(projectId), projectId === null),
     }
   },
   /** The person sets a limit, of a project or of the whole app; null takes it away. */

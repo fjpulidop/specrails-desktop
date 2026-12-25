@@ -16,13 +16,19 @@ function cell(value: unknown): string {
 const table = (columns: string[], rows: readonly object[]): string => [columns.join(','), ...rows.map(row => columns.map(column => cell((row as Record<string, unknown>)[column])).join(','))].join('\n')
 
 function sums(projectId: string, query: URLSearchParams): string {
-  const { summary, dailyTimeline, byCategory, bySurface, byModel, topTickets } = spendingWorld.spending(projectId, query)
+  const { summary, dailyTimeline, byCategory, bySurface, byModel, topTickets, elsewhere } = spendingWorld.spending(projectId, query)
+  const SPENT = ['count', 'costUsd', 'estimatedCostUsd', 'tokens']
   return [
     ['Totals', table(['totalCostUsd', 'totalRuns', 'prevTotalCostUsd', 'deltaPct'], [summary])],
     ['Daily timeline', table(['date', 'fileSummaryCostUsd', 'missionCostUsd', 'totalCostUsd'], dailyTimeline)],
     ['By category', table(['category', 'count', 'costUsd', 'estimatedCostUsd', 'tokens'], byCategory ?? [])],
     ['By surface', table(['surface', 'count', 'costUsd'], bySurface)],
     ['By model', table(['model', 'count', 'costUsd'], byModel)],
+    // Everything above is of this computer; what the others spent is told apart, and adds to it.
+    ...(elsewhere?.computers.length ? [
+      ['Other computers', table(['computer', ...SPENT], elsewhere.computers.map(({ name, ...spent }) => ({ ...spent, computer: name || '(another computer)' })))],
+      ['Other computers by day', table(['date', ...SPENT], elsewhere.byDay)],
+    ] : []),
     ['Top tickets', table(['ticketId', 'ticketTitle', 'totalCostUsd', 'totalRuns'], topTickets)],
   ].map(([title, body]) => `# ${title}\n${body}`).join('\n\n')
 }

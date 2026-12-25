@@ -17,7 +17,7 @@ import { projectsSceneText, type ProjectsSceneText } from './projects-text'
 
 export const WORKSPACE_MISSION = 'demo-mission-workspace'
 const SPEC = 1
-const DOCS: DesktopProject = { ...DEMO_PROJECT, id: 'demo-project-002', slug: 'help-center', name: 'help-center', path: '/Users/demo/code/help-center', db_path: '/Users/demo/.specrails/projects/help-center/jobs.sqlite' }
+export const DOCS: DesktopProject = { ...DEMO_PROJECT, id: 'demo-project-002', slug: 'help-center', name: 'help-center', path: '/Users/demo/code/help-center', db_path: '/Users/demo/.specrails/projects/help-center/jobs.sqlite' }
 
 /** The card the agent writes: which repositories, and why each. */
 const plan = (text: ProjectsSceneText): string => '```workspace-plan\n' + JSON.stringify({

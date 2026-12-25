@@ -4,19 +4,32 @@
  * What a change is, what a version says and how the criteria of a saved Spec go back are the server's own rules
  * (`server/modules/specs/domain/spec-history.ts`); here they are kept in memory instead of in the project's database.
  */
-import { changedFields, criteriaSteps, definitionOf, differingFields, whatHappened, type DefinitionField } from '../../../../server/modules/specs/domain/spec-history'
+import { SPECRAILS, changedFields, criteriaSteps, definitionOf, differingFields, whatHappened, type DefinitionField } from '../../../../server/modules/specs/domain/spec-history'
 import { MOST_CRITERIA, SpecRecordError, activeCriteria, amend, newIntent, proposeIntent, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import type { BringBackPreview, BringBackWay, HistoryLine, HistoryView, SpecVersion } from '../../features/specs/lib/spec-history'
+import { computers, specItem } from './computers'
 import { demoHash, specWorld } from './spec-world'
 
 type Line = Omit<HistoryLine, 'kept' | 'current'> & { said?: SpecVersion }
 const kept = new Map<number, { record?: SpecRecord; lines: Line[] }>()
-/** Whatever moves on its own in a scene is the agent's; what a call of the screen changes is the person's. */
-let actor: 'person' | 'agent' = 'agent'
+/** Whatever moves on its own in a scene is the agent's; what a call of the screen changes, or an order that it gave, is the person's. */
+type Doer = Pick<Line, 'actor' | 'via'>
+const AGENT: Doer = { actor: 'agent', via: 'app' }
+let doer = AGENT
+/** One inside another: once it is done, whoever was at it goes on. */
+function as<T>(who: Doer, act: () => T): T {
+  const before = doer
+  doer = who
+  try { return act() } finally { doer = before }
+}
 let count = 0
 
 const saidBy = (record: SpecRecord): SpecVersion => definitionOf({}, record)
-const write = (id: number, line: Omit<Line, 'id' | 'via' | 'computer'>): void => { kept.get(id)!.lines.unshift({ id: `change-${++count}`, via: 'app', computer: null, ...line }) }
+/** On the computer that has the Spec. */
+function write(id: number, line: Omit<Line, 'id' | 'actor' | 'via' | 'computer'> & Partial<Doer>): void {
+  const holder = computers.of(specItem(id))
+  kept.get(id)!.lines.unshift({ id: `change-${++count}`, ...doer, computer: holder ? { id: holder, name: computers.name(holder) } : null, ...line })
+}
 const linesOf = (id: number): HistoryLine[] => {
   const now = JSON.stringify(saidBy(specWorld.get(id)!)), lines = kept.get(id)?.lines ?? [], current = lines.find(({ said }) => JSON.stringify(said) === now)?.id
   return lines.map(({ said, ...line }) => ({ ...line, kept: !!said, current: line.id === current }))
@@ -40,17 +53,19 @@ function stepOf(id: number, change: string, asNew: boolean): { way: BringBackWay
 
 export const historyWorld = {
   reset(records: readonly SpecRecord[]): void {
-    kept.clear(); actor = 'agent'; count = 0
+    kept.clear(); doer = AGENT; count = 0
     for (const record of records) { kept.set(record.id, { record, lines: [] }); write(record.id, { at: record.updatedAt, actor: 'unknown', op: 'baseline', changed: [], said: saidBy(record) }) }
   },
-  /** What is done meanwhile is the person's. */
-  asPerson<T>(act: () => T): T { actor = 'person'; try { return act() } finally { actor = 'agent' } },
+  /** What is done meanwhile is the person's: from the screen, or by an order that another computer carries out. */
+  asPerson: <T>(act: () => T, via: 'app' | 'order' = 'app'): T => as({ actor: 'person', via }, act),
+  /** What follows by itself from what somebody did. */
+  asSpecrails: <T>(act: () => T): T => as(SPECRAILS, act),
   follow(record: SpecRecord): void {
     const before = kept.get(record.id)?.record, said = saidBy(record), at = new Date().toISOString()
-    if (!before) { kept.set(record.id, { record, lines: [] }); write(record.id, { at, actor, op: 'created', changed: [], said }); return }
+    if (!before) { kept.set(record.id, { record, lines: [] }); write(record.id, { at, op: 'created', changed: [], said }); return }
     kept.get(record.id)!.record = record
     const what = whatHappened(before, record), changed = changedFields(saidBy(before), said)
-    if (what || changed.length) write(record.id, { at, actor, op: what?.op ?? 'edited', changed: what?.changed ?? changed, ...(what?.ref ? { ref: what.ref } : {}), ...(changed.length ? { said } : {}) })
+    if (what || changed.length) write(record.id, { at, op: what?.op ?? 'edited', changed: what?.changed ?? changed, ...(what?.ref ? { ref: what.ref } : {}), ...(changed.length ? { said } : {}) })
   },
   view: (id: number): HistoryView => { const changes = linesOf(id); return { changes, total: changes.length, older: 0, unexplained: false, next: null } },
   preview(id: number, change: string, asNew: boolean): BringBackPreview {
@@ -84,6 +99,6 @@ export const historyWorld = {
   },
   clear(id: number): void {
     kept.set(id, { record: specWorld.get(id)!, lines: [] })
-    write(id, { at: new Date().toISOString(), actor: 'person', op: 'cleared', changed: [] })
+    write(id, { at: new Date().toISOString(), op: 'cleared', changed: [] })
   },
 }

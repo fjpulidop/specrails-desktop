@@ -40,6 +40,33 @@ The demo SHALL open the scene named by `?scene=`, in the language of `?lang=` an
 - **WHEN** a page shows the demo of a release from before a scene was made
 - **THEN** its `scenes.json` does not name that scene, and the page does not offer it
 
+### Requirement: The Cloud scene is one of a person's two computers
+The `cloud` scene SHALL open the app on one of the two computers of a person who has their phone let in too, with a cloud profile open and a project in it. The other computer SHALL be part of the world: what it builds goes on by itself, and what it is asked for from here begins, goes on and ends there, by the rules of the real server. What only an account could do SHALL be refused in the demo's own words, as a note and not as a failure. In every other scene the cloud SHALL be switched off.
+
+#### Scenario: A Spec launched on the other computer
+- **WHEN** a visitor launches a saved Spec and chooses the other computer
+- **THEN** that computer takes it and builds it, and the board, the rails and the Spec show how it goes there
+
+#### Scenario: A mission begun on the other computer
+- **WHEN** a visitor presses "Continue here" in a mission that the other computer has
+- **THEN** they are told what comes with it, and once they confirm both the mission and its Spec are on this one
+
+#### Scenario: A message for an agent at work on the other computer
+- **WHEN** a visitor writes to its agent from its mission, without going on here
+- **THEN** the order is done at once, and the agent hears them at its next pause, answers, and goes on from where it was
+
+#### Scenario: What both computers have spent
+- **WHEN** a visitor opens Analytics, of the project or of the whole app
+- **THEN** the totals have what the other computer has spent too, told apart by computer, and the limits say that they count only what this one spends
+
+#### Scenario: A phone beside this scene
+- **WHEN** a page shows a phone beside the window
+- **THEN** the phone says which Specs and missions the other computer has, and can go on with them on this one
+
+#### Scenario: What needs an account
+- **WHEN** a visitor signs out, deletes the account or asks for a recovery code
+- **THEN** the demo says that there is no account behind it, and nothing changes
+
 ### Requirement: Demos do not touch each other or the visitor's browser
 Each demo SHALL keep what the app stores in its own memory, and SHALL send nothing outside the page.
 

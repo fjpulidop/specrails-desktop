@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { automaticTurnKey } from '../../features/missions/components/AgentAutomaticTurn'
 import { LANGUAGE_IDS } from '../../lib/i18n'
 import { installDemoFetchInterceptor } from '../demo-api'
 import { demoServer } from '../world/demo-server'
@@ -16,7 +17,8 @@ function words(scene: Scene): string[] {
   const list = [
     ...scene.records.flatMap(record => [record.title, record.problem, record.outcome, ...record.criteria.map(({ text }) => text)]),
     ...scene.tickets.map(({ title }) => title),
-    ...scene.missions.flatMap(({ conversation, messages }) => [conversation.title ?? '', ...messages.map(({ content }) => content)]),
+    // What Specrails tells an agent by itself is one quiet line on the screen, in the app's own words.
+    ...scene.missions.flatMap(({ conversation, messages }) => [conversation.title ?? '', ...messages.filter(row => !automaticTurnKey(row)).map(({ content }) => content)]),
     ...(scene.chains ?? []).map(({ name }) => name),
     ...(scene.jira?.issues ?? []).flatMap(({ title, description }) => [title, description]),
   ]

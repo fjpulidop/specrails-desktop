@@ -9,6 +9,8 @@ import { DemoRefusal } from './refusal'
 
 const HOME = '/Users/demo/code'
 let projects: DesktopProject[] = [DEMO_PROJECT]
+/** The ones that were taken off this computer. */
+let removed: DesktopProject[] = []
 /** Which project a card is in, when it is not the demo's main one. */
 let homes: Record<number, string> = {}
 /** Repositories of a plan that are already on this computer. */
@@ -47,6 +49,7 @@ function actionOf(item: PlanRepository, destination: string): WorkspacePreview['
 export const projectWorld = {
   reset(seed?: { projects?: DesktopProject[]; homes?: Record<number, string>; onDisk?: Record<string, string> }): void {
     projects = seed?.projects ?? [DEMO_PROJECT]
+    removed = []
     homes = seed?.homes ?? {}
     onDisk = seed?.onDisk ?? {}
     made = {}
@@ -74,7 +77,18 @@ export const projectWorld = {
     tell()
     return { project: find(id) }
   },
-  remove(id: string): void { find(id); projects = projects.filter(project => project.id !== id); broadcast({ type: 'desktop.project_removed', projectId: id }) },
+  remove(id: string): void { removed = [...removed, find(id)]; projects = projects.filter(project => project.id !== id); broadcast({ type: 'desktop.project_removed', projectId: id }) },
+  /** The one that was taken off this computer and had its files there. */
+  removedFrom: (path: string): string | undefined => removed.find(project => project.path === path)?.id,
+  /** It is on this computer again, in that folder. */
+  bringBack(id: string, path: string): void {
+    const project = removed.find(item => item.id === id)
+    if (!project) return
+    removed = removed.filter(item => item !== project)
+    const back = { ...project, path, ...(project.repositories ? { repositories: project.repositories.map(item => item.isPrimary ? { ...item, path } : item) } : {}) }
+    projects = [...projects, back]
+    broadcast({ type: 'desktop.project_added', project: back })
+  },
   repositories: (id: string) => { const project = find(id); return { repositories: project.repositories ?? [repository(id, { path: project.path, name: project.name }, true)], primaryRepositoryId: project.primaryRepositoryId ?? `primary-${id}` } },
   /** A new repository, in a folder of its own. */
   make(path: string): { path: string } { made = { ...made, [path]: new Date().toISOString() }; return { path } },

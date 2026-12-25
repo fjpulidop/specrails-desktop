@@ -7,6 +7,7 @@ import { demoServer } from '../world/demo-server'
 import { missionWorld } from '../world/mission-world'
 import { specWorld } from '../world/spec-world'
 import { DEMO_PROJECT } from '../world/project'
+import { cloudSceneText } from '../world/scenes/cloud-text'
 import { companionSceneText } from '../world/scenes/companion-text'
 import { sceneFor } from '../world/scenes'
 
@@ -84,6 +85,26 @@ describe('the phone beside the demo', () => {
     const { status, json } = await rpc('GET', '/v1/capabilities')
     expect(status).toBe(200)
     expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: true } })
+  })
+
+  it('knows what another computer of the person has, and goes on here with it', async () => {
+    const elsewhere = async (): Promise<unknown[]> => {
+      const { items } = (await call('specrails_specs', { action: 'list', project, filter: { status: 'all' }, limit: 100 })).data as unknown as { items: Array<{ id: number; hold?: { kind: string; reason: string } }> }
+      return items.flatMap(({ id, hold }) => hold ? [[id, hold.kind, hold.reason.includes(cloudSceneText('es').laptop)]] : [])
+    }
+    expect(await elsewhere()).toEqual([])
+    const scene = sceneFor('cloud', 'es')
+    expect(scene.phone).toBe(true)
+    demoServer.open(scene, { pace: 0 })
+    expect(await elsewhere()).toEqual([[55, 'elsewhere', true], [56, 'elsewhere', true]])
+    const mission = 'mission:demo-mission-56'
+    expect((await call('specrails_missions', { action: 'send', ref: mission, message: 'Lo paga la tienda' })).error).toMatchObject({ code: 'conflict', backendCode: 'mission-elsewhere' })
+    // From the phone too it goes on here, once the person says yes.
+    const asked = (await call('specrails_projects', { action: 'profiles', ref: mission, options: { op: 'continue_mission' } })).error as unknown as { code: string; resend: { tool: string; args: Record<string, unknown> } }
+    expect(asked.code).toBe('confirmation_required')
+    expect((await call(asked.resend.tool, asked.resend.args)).ok).toBe(true)
+    expect(await elsewhere()).toEqual([[55, 'elsewhere', true]])
+    expect((await call('specrails_missions', { action: 'send', ref: mission, message: 'Lo paga la tienda' })).ok).toBe(true)
   })
 
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {

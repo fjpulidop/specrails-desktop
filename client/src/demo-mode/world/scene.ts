@@ -14,12 +14,18 @@ import type { ToolStep, TurnStage } from './mission-world'
 import type { SpendingSeed } from './spending-world'
 import type { SessionScript } from './agent-session'
 import type { JiraSeed } from './jira-world'
+import type { CloudSeed } from './cloud-world'
 
 /** One step of a build: what the agent does, and what it leaves proven. */
 interface BuildStep {
   content: string
   /** What the agent says before the step. */
   says?: string
+  /**
+   * What it has asked the person, and needs to know by now. `decided`: how it writes it down ({answer}: their words), and why; `heard`:
+   * what it says then. `unsaid`: what it takes when it gets here without an answer, why, and how it tells it.
+   */
+  asked?: { decided: string; reason: string; heard: string; unsaid: { answer: string; reason: string; says: string } }
   tools: ToolStep[]
   /** Criteria whose proof is registered when the step ends. */
   proofs?: Array<{ criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { command: string; args: string[] }; note?: string; /** Of which repository, by name: the main one when not said. */ repository?: string }>
@@ -44,7 +50,18 @@ export interface BuildScript {
 export interface AfterDelivery { says: string; tools: ToolStep[]; ready: string }
 
 /** A build that happened before the scene opens: what it used, and how its pull request's checks stand. */
-export interface PastBuild { minutes: number; spentUsd: number; log: RailLogLine[]; checks?: 'passing'; /** Its content is verified, though it has not gone out. */ verified?: true }
+export interface PastBuild {
+  minutes: number
+  spentUsd: number
+  log: RailLogLine[]
+  checks?: 'passing'
+  /** Its content is verified, though it has not gone out. */
+  verified?: true
+  /** The steps its agent had done. */
+  done?: number
+  /** Its agent goes on with it: it has been at it all that time. */
+  atIt?: true
+}
 
 /** What the visitor wrote, and where: a scene may answer it with more than words. */
 export interface SceneTurn {
@@ -82,6 +99,8 @@ export interface Scene {
   session?: SessionScript
   /** The page shows a phone beside the app, paired with it. */
   phone?: boolean
+  /** The person has other computers, in step with this one. Without it, the cloud is switched off. */
+  cloud?: CloudSeed
   /** Given when the scene opens: how an Intent is written down outside the visitor's own turns. */
   defines?: (define: SceneTurn['define']) => void
   language?: string

@@ -17,14 +17,18 @@ import { historyWorld } from './history-world'
 import { inboxNow } from './inbox-world'
 import { broadcast } from './live'
 import { jiraWorld } from './jira-world'
-import { missionWorld } from './mission-world'
+import { missionWorld, type TurnStage } from './mission-world'
 import { onlyAnExample } from './not-in-the-demo'
 import { DEMO_PROJECT, demoSpecRules } from './project'
 import { buildWorld, deliver, DemoRefusal, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
+import { cloudRoutes } from './cloud-routes'
+import { refuseIfElsewhere } from './cloud-turns'
+import { cloudWorld } from './cloud-world'
+import { computers } from './computers'
 import { pluginsWorld } from './plugins-world'
 import { projectWorld } from './project-world'
-import type { Scene, SceneTurn } from './scene'
+import type { Scene } from './scene'
 import { serverCodeRoutes } from './server-code'
 import { settingsRoutes, settingsWorld } from './settings-world'
 import { cardOf } from './spec-seeds'
@@ -112,11 +116,11 @@ function define(record: SpecRecord, home?: string): void {
   specWorld.add(record)
   broadcast({ type: 'ticket_created', projectId: projectWorld.homeOf(record.id), ticket: card })
 }
-async function answerPerson(turn: SceneTurn): Promise<void> {
-  const { reply } = scene!, own = specWorld.ofConversation(turn.conversation.id)
-  // An agent stopped halfway goes on with its build, whatever it is told.
-  if (own && await buildWorld.goOn(own.id, turn.stage)) return
-  if (typeof reply === 'string') await turn.stage.say(reply); else await reply(turn)
+/** The agent of a mission hears the person. With a live build that is not ready it goes on; whatever else they say, the scene answers. */
+async function answerPerson(conversationId: string, text: string, stage: TurnStage): Promise<void> {
+  const { reply } = scene!, built = specWorld.ofConversation(conversationId)
+  const answer = async (): Promise<void> => { if (typeof reply === 'string') await stage.say(reply); else await reply({ conversation: missionWorld.get(conversationId)!, text, stage, define }) }
+  if (!built || !await buildWorld.goOn(built.id, text, stage, answer)) await answer()
 }
 function planReminder(conversationId: string) {
   const defaults = { planNudge: true, planStaleMinutes: 10 }, overrides = reminders.get(conversationId) ?? {}
@@ -157,6 +161,8 @@ const planMessage = (conversationId: string, messageId: string): string => missi
 /** Thirty days in the trash, for cards and missions alike. */
 const RETENTION_DAYS = 30
 const purgeAt = (deletedAt: string): string => new Date(Date.parse(deletedAt) + RETENTION_DAYS * 86_400_000).toISOString()
+
+const accept = (specs: readonly number[], { commands }: Body) => { buildWorld.accept(specs, Array.isArray(commands) ? commands.map(String) : []); return { commands: buildWorld.toAccept(specs) } }
 
 const project = '/api/projects/[^/]+', ours = '/api/projects/([^/]+)', repository = `${ours}/repositories/([^/]+)`, ticket = `${project}/tickets/(\\d+)`, chains = `${project}/spec-chains`, mission = '/api/agent/conversations/([^/]+)'
 
@@ -203,9 +209,11 @@ const routes: Route[] = [
   ['DELETE', `${ticket}/history`, ([id]) => { historyWorld.clear(specOf(id!).id); return { cleared: true } }],
 
   // ── Building and delivering ──
-  // Nothing in this world was written on another computer.
-  ['GET', `${ticket}/build/commands`, () => ({ commands: [] })],
-  ['GET', `${chains}/([^/]+)/commands`, () => ({ commands: [] })],
+  // What another computer wrote runs on this one once the person has read it. Accepting answers with what is left.
+  ['GET', `${ticket}/build/commands`, ([id]) => ({ commands: buildWorld.toAccept([specOf(id!).id]) })],
+  ['POST', `${ticket}/build/commands/accept`, ([id], body) => accept([specOf(id!).id], body)],
+  ['GET', `${chains}/([^/]+)/commands`, ([id]) => ({ commands: buildWorld.toAccept(chainWorld.leftOf(id!)) })],
+  ['POST', `${chains}/([^/]+)/commands/accept`, ([id], body) => accept(chainWorld.leftOf(id!), body)],
   ['POST', `${ticket}/build/start`, ([id], body) => {
     chainWorld.mayStart(Number(id))
     const record = buildWorld.start(Number(id), body.mode === 'alone' ? 'alone' : 'live', typeof body.conversationId === 'string' ? body.conversationId : undefined)
@@ -218,7 +226,7 @@ const routes: Route[] = [
     const { delivery } = await soon(1_800, () => deliver(Number(id), body.acceptOpenFindings === true))
     return { delivered: true, pullRequests: delivery!.pullRequests }
   }],
-  ['POST', `${ticket}/build/stop-by-person`, ([id]) => { const record = buildWorld.stop(Number(id)); return { record, summary: summarize(record) } }],
+  ['POST', `${ticket}/build/stop-by-person`, ([id]) => { const record = buildWorld.stop(specOf(id!).id); return { record, summary: summarize(record) } }],
   ['POST', `${ticket}/build/take-back`, async ([id], body) => { const record = await soon(900, () => buildWorld.takeBack(Number(id), String(body.reason ?? ''))); return { record, summary: summarize(record) } }],
   ['GET', `${ticket}/build/merge`, ([id]) => ({ merge: buildWorld.merge(specOf(id!)) })],
   ['POST', `${ticket}/build/resolve`, async ([id]) => { await thinking(500); return { merge: buildWorld.resolve(Number(id)) } }],
@@ -267,7 +275,7 @@ const routes: Route[] = [
   ['DELETE', `${project}/tickets/trash/(\\d+)`, ([id]) => { if (scene) scene = { ...scene, tickets: scene.tickets.filter(item => item.id !== Number(id)) }; return { ok: true } }],
   ['GET', `${ours}/search/specs`, ([id], _body, query) => ({ results: searchSpecs(tickets().filter(inProject(id!)), query.get('q') ?? '').slice(0, Number(query.get('limit')) || undefined) })],
   ['GET', `${ours}/tickets`, ([id], _body, query) => { asked = true; return ticketList(tickets().filter(inProject(id!)), query) }],
-  ['GET', `${ours}/spec-records`, ([id]) => ({ records: specWorld.all().filter(inProject(id!)).map(summarize) })],
+  ['GET', `${ours}/spec-records`, ([id]) => ({ records: specWorld.all().filter(inProject(id!)).map(record => summarize(record)) })],
   ['GET', `${ours}/spec-rails`, ([id]) => ({ rails: buildWorld.rails(id!), capacity: RAIL_CAPACITY })],
   ['GET', `${project}/conversations/([^/]+)/plan`, ([id]) => ({ chain: chainWorld.ofConversation(id!) })],
   ['GET', `${project}/conversations/([^/]+)/spec`, ([id]) => {
@@ -338,7 +346,6 @@ const routes: Route[] = [
   ['PUT', `${ours}/agent-instructions`, ([id], body) => settingsWorld.setInstructions(id!, String(body.instructions ?? ''))],
 
   // ── The computer it runs on: one that has used Specrails for a while ──
-  ['GET', '/api/cloud', () => ({ cloud: { enabled: false } })],
   ['GET', '/api/onboarding/sample', () => ({ catalog: [{ id: 'tic-tac-toe', name: 'tic-tac-toe', specCount: 3 }], sample: null, defaultParentDir: '/Users/demo/Specrails Samples', launch: { ready: true, preset: { provider: 'claude', model: 'haiku', local: false }, localPreset: null } })],
   ['GET', `(?:/api/terminal-settings|${ours}/terminal-settings)`, () => ({ fontFamily: "'DM Mono', ui-monospace, Menlo, monospace", fontSize: 12, renderMode: 'auto', copyOnSelect: false, shellIntegrationEnabled: true, notifyOnCompletion: true, imageRendering: true, longCommandThresholdMs: 60_000, browserShortcutUrl: 'https://specrails.dev', quickScript: '' })],
 
@@ -369,17 +376,23 @@ const routes: Route[] = [
   ['GET', `${mission}/files`, () => ({ scope: 'none', matches: [] })],
   ['POST', `${mission}/send`, ([id], body) => {
     if (!missionWorld.get(id!)) missing('conversation_not_found')
-    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson({ conversation: missionWorld.get(id!)!, text, stage, define }), undefined, body.deliveryMode === 'steer') }
+    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson(id!, text, stage), undefined, body.deliveryMode === 'steer') }
   }],
   ['POST', `${mission}/abort`, ([id], body) => {
-    const aborted = missionWorld.busy(id!)
-    missionWorld.abort(id!, { keepQueue: body.keepQueue === true })
-    if (aborted) buildWorld.interrupted(id!)
+    // What another computer does is not stopped by this.
+    const aborted = missionWorld.busy(id!) && !missionWorld.get(id!)!.elsewhere
+    if (aborted) {
+      missionWorld.abort(id!, { keepQueue: body.keepQueue === true })
+      buildWorld.interrupted(id!)
+    }
     return { aborted }
   }],
   ['POST', `${mission}/queue/([^/]+)/steer`, ([id, key]) => { if (!missionWorld.tellNow(id!, key!)) dispatched(); return { ok: true } }],
   ['PATCH', `${mission}/queue/([^/]+)`, ([id, key], body) => { if (!missionWorld.rewrite(id!, key!, String(body.text ?? ''))) dispatched(); return { ok: true } }],
   ['DELETE', `${mission}/queue/([^/]+)`, ([id, key]) => { if (!missionWorld.rewrite(id!, key!, null)) dispatched(); return { ok: true } }],
+
+  // ── The cloud: the other computers of the person ──
+  ...cloudRoutes,
 ]
 /** What the work has cost, and its limits. */
 const spendingRoutes: typeof routes = [
@@ -415,6 +428,7 @@ export const demoServer = {
     scene = next
     scenePace = options.pace ?? 1
     asked = false
+    computers.reset(cloudWorld.places(next.cloud))
     missionWorld.reset({ pace: scenePace, onWork: conversationId => broadcast({ type: 'agent_usage', conversationId, usage: usageOf(conversationId) }) })
     projectWorld.reset(next)
     settingsWorld.reset()
@@ -425,7 +439,7 @@ export const demoServer = {
     reminders.clear()
     jiraWorld.reset(next.jira)
     pluginsWorld.reset()
-    spendingWorld.reset(next.spending ?? spendingOf(next))
+    spendingWorld.reset(next.spending ?? spendingOf(next), cloudWorld.isShared)
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages.length ? messages : example(conversation))
     specWorld.reset(next.records, demoSpecRules)
     buildWorld.reset(next.builds, { pace: scenePace, shared: chainWorld.shared, ...(next.past ? { past: next.past } : {}) })
@@ -440,6 +454,7 @@ export const demoServer = {
       const card = tickets().find(item => item.id === record.id)
       if (card) broadcast({ type: 'ticket_updated', projectId: projectWorld.homeOf(record.id), ticket: card })
     })
+    cloudWorld.reset(next.cloud, { pace: scenePace, answer: answerPerson })
   },
   get scene(): Scene | undefined { return scene },
   /** A screen of a project has asked for its cards: the app is past its first moments. */
@@ -452,12 +467,13 @@ export const demoServer = {
       const match = route.method === method ? route.pattern.exec(pathname) : null
       if (!match) continue
       try {
+        refuseIfElsewhere(method, pathname, body)
         return { status: 200, body: await historyWorld.asPerson(() => route.handler(match.slice(1).map(decodeURIComponent), body, searchParams)) }
       } catch (error) {
         if (error instanceof SpecRecordError) return { status: 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }
         if (error instanceof SpecChainError) return { status: error.code.startsWith('unknown') ? 404 : 409, body: { error: error.code, detail: error.message, details: error.details ?? [] } }
         // The routes of a mission give the reason as their `error`, those of a Spec its code.
-        if (error instanceof DemoRefusal) return { status: error.status, body: pathname.startsWith('/api/agent/') ? { error: error.message, code: error.code } : { error: error.code, detail: error.message } }
+        if (error instanceof DemoRefusal) return { status: error.status, body: { ...(pathname.startsWith('/api/agent/') ? { error: error.message, code: error.code } : { error: error.code, detail: error.message }), ...error.more } }
         throw error
       }
     }

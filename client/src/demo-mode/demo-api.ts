@@ -7,9 +7,8 @@
  * `/api/projects/<id>/<thing>` are matched by the same patterns.
  */
 
-import { PROVIDER_MODELS } from '../features/providers/lib/provider-models'
-import { reasoningEffortsForProvider } from '../features/providers/lib/provider-capabilities'
 import { getActiveLanguage } from '../lib/i18n'
+import { demoCatalog, demoModels } from './world/agents'
 import { AGENTS } from './world/computer-world'
 import { demoServer } from './world/demo-server'
 import { notInTheDemo } from './world/not-in-the-demo'
@@ -23,20 +22,6 @@ const demoPrerequisites = {
   prerequisites: [['node', 'Node.js', 'tool', '24.11.0'], ['npm', 'npm', 'tool', '11.6.1'], ['git', 'Git', 'tool', '2.51.0'], ['gh', 'GitHub CLI', 'tool', '2.83.0'], ...AGENTS.map(({ id, displayName, version }) => [id, displayName, 'provider', version] as const)]
     .map(([key, label, kind, version]) => ({ key, label, kind, command: key, version, required: kind === 'tool' && key !== 'gh', installed: true, executable: true, meetsMinimum: true, installUrl: '', installHint: '', ...(key === 'gh' ? { authenticated: true } : {}) })),
 }
-
-/** The app's own catalog: the first model of a provider is its default. */
-const demoModels = (provider: string) => {
-  const models = (PROVIDER_MODELS[provider] ?? []).map((model, index) => ({ ...model, ...(index === 0 ? { default: true } : {}) }))
-  return { provider, model: models[0]?.value ?? null, models, customModelAliases: true, supportsImageInput: true, efforts: ['low', 'medium', 'high', 'xhigh'] }
-}
-
-/** What each connected agent offers (GET /api/provider-models). */
-const demoCatalog = () => ({
-  providers: AGENTS.map(({ id, displayName }) => {
-    const { models, model } = demoModels(id)
-    return { id, displayName, models, defaultModel: model ?? '', supportsEffort: true, customModelAliases: true, effortsByModel: Object.fromEntries(models.map(({ value }) => [value, reasoningEffortsForProvider(id, value)])) }
-  }),
-})
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

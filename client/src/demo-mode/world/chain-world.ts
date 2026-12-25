@@ -9,7 +9,8 @@ import {
   SpecChainError, type ChainInput, type ChainMember, type SpecChain,
 } from '../../../../server/modules/specs/domain/spec-chain'
 import { discardSpec, setRule, SpecRecordError, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
-import { buildWorld, DemoRefusal } from './build-world'
+import { buildWorld, DemoRefusal, takenReason } from './build-world'
+import { chainItem, computers, specItem } from './computers'
 import { broadcast } from './live'
 import { projectWorld } from './project-world'
 import { demoHash, specWorld, summarize } from './spec-world'
@@ -78,10 +79,11 @@ function forget(id: string): void {
   broadcast({ type: 'spec_chain_updated', projectId, chainId: id, chain: null })
 }
 
-/** Each launched chain starts the Spec whose turn it is, or ends when none is left. */
+/** Each launched chain starts the Spec whose turn it is, or ends when none is left. One of a computer that left waits. */
 function supervise(): void {
   for (const chain of [...chains.values()]) {
-    const step = chainStep(chain, membersOf(chain))
+    const holder = computers.of(chainItem(chain.id)), step = chainStep(chain, membersOf(chain))
+    if (holder && computers.hasLeft(holder)) continue
     if (step.kind === 'start') buildWorld.start(step.id, 'alone', undefined)
     else if (step.kind === 'done') write(finishChain(chain, now()))
   }
@@ -160,6 +162,31 @@ export const chainWorld = {
     return view(load(id))
   },
   hold: (id: string) => view(write(holdChain(load(id), now()))),
+  /** It changes hands with every Spec of it that the same computer has and is not over (`null`: it is this computer's now), and waits for the person. */
+  pass(id: string, computer: string | null): void {
+    const chain = load(id), item = chainItem(id), from = computers.of(item) ?? null
+    if (from === computer) return
+    const records = recordsOf(chain).filter(({ id: spec, state }) => state !== 'closed' && state !== 'discarded' && (computers.of(specItem(spec)) ?? null) === from)
+    for (const record of records) buildWorld.pass(record.id, computer)
+    computers.give(item, computer)
+    write(chain.state === 'running' ? holdChain(chain, now(), takenReason(computers.name(from), records.filter(({ state }) => state === 'delivered').pop())) : chain)
+  },
+  /** The same as with a Spec (`buildWorld.apart`): each of its Specs is apart by itself. */
+  apart(id: string, why: string): () => void {
+    const chain = load(id), item = chainItem(id), holder = computers.of(item) ?? null
+    computers.give(item, null)
+    const alone = write(chain.state === 'running' ? holdChain(chain, now(), why) : chain)
+    return () => {
+      if (chains.get(id) !== alone) return
+      computers.give(item, holder)
+      write(chain)
+    }
+  },
+  find: (id: string): SpecChain | undefined => chains.get(id),
+  /** Its Specs that are not over. */
+  leftOf: (id: string): number[] => recordsOf(load(id)).filter(({ state }) => state !== 'closed' && state !== 'discarded').map(({ id: spec }) => spec),
+  /** The one a Spec goes in. */
+  of: (spec: number): SpecChain | undefined => chainOfSpec([...chains.values()], spec),
   dissolve(id: string): void {
     if (load(id).state === 'running') throw new SpecChainError('invalid-state', 'This chain is running: hold it before dissolving it')
     forget(id)
@@ -180,7 +207,9 @@ export const chainWorld = {
   },
   started(id: number): void {
     const chain = chainOfSpec([...chains.values()], id), adopted = chain && adoptChain(chain, membersOf(chain), now())
-    if (adopted) write(adopted)
+    if (!adopted) return
+    computers.give(chainItem(adopted.id), computers.of(specItem(id)) ?? null)
+    write(adopted)
   },
   merge(id: string) {
     const { standing, prUrl } = view(load(id))

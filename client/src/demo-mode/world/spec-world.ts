@@ -9,10 +9,11 @@
  */
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
-  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges, validateRule,
+  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
+import type { SpecProgress, TotalProgress } from '../../../../server/modules/specs/domain/spec-progress'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
 /** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
@@ -85,9 +86,11 @@ export interface BuildFacts {
   /** The content as it is now; it changes with each edit of the agent. */
   candidateHash?: string
   verification?: { status: string; deliverable: boolean; at: string; candidateHash: string; checks: unknown[] }
-  usage?: { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+  usage?: { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network'; /** Of one that another computer builds. */ workingSince?: string; step?: SpecProgress['step']; /** With what the other computers did in it. */ total?: TotalProgress }
   repositories?: Array<{ id: string; name: string; path: string; branch: string; baseBranch?: string }>
   delivering?: boolean
+  /** The criteria proven by commands that another computer wrote and nobody has accepted on this one. */
+  notAccepted?: string[]
   /** What the supervisor of a rail has written down. */
   log?: RailLogLine[]
 }
@@ -101,14 +104,14 @@ export function unread(record: SpecRecord): boolean {
 
 /** What GET …/build/state answers: the Spec, the rules in force and what stands between it and a delivery. */
 export function standingView(record: SpecRecord, facts: BuildFacts = {}, standing?: string) {
-  const { candidateHash, verification } = facts
+  const { candidateHash, verification, notAccepted } = facts
   return {
-    record, summary: summarize(record), rules: effectiveRules(specWorld.rules(), record.rules),
+    record, summary: summarize(record, notAccepted), rules: effectiveRules(specWorld.rules(), record.rules),
     ...(candidateHash ? { candidateHash } : {}),
     ...(verification ? { verification, lastVerification: verification } : {}),
     ...(facts.usage ? { usage: facts.usage } : {}),
     ...(facts.repositories ? { workspace: { repositories: facts.repositories } } : {}),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification, notAccepted),
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
     ...(record.state === 'intent' ? { unread: unread(record) } : {}),
@@ -117,11 +120,11 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
 }
 
 /** The same summary the server's `summarizeSpec` gives (it sits beside file code, so it is repeated here). */
-export function summarize(record: SpecRecord) {
-  const criteria = activeCriteria(record)
+export function summarize(record: SpecRecord, notAccepted: readonly string[] = []) {
+  const criteria = activeCriteria(record), unproven = unprovenCriteria(record, notAccepted)
   return {
     id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
-    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
+    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unproven.length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}),

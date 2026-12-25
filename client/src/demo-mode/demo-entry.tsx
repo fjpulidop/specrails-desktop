@@ -22,6 +22,7 @@ import { onBroadcast } from './world/live'
 import { demoServer } from './world/demo-server'
 import { missionWorld } from './world/mission-world'
 import { projectWorld } from './world/project-world'
+import { tellOwnWordsAsNotes } from './own-words'
 import { terminalWorld } from './world/terminal-world'
 import { stayOnThisPage } from './other-pages'
 import { noOtherPages } from './world/not-in-the-demo'
@@ -31,6 +32,7 @@ import { welcomePhone } from './phone-bridge'
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
 
 installDemoFetchInterceptor()
+tellOwnWordsAsNotes()
 stayOnThisPage(() => { toast(noOtherPages(), { id: 'other-pages' }) })
 
 // ─── 2. Mock WebSocket ──────────────────────────────────────────────────────

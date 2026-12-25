@@ -24,6 +24,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MissionWindowBindings.tsx](components/MissionWindowBindings.tsx)
 - [components/MissionWindowSurface.tsx](components/MissionWindowSurface.tsx)
 - [components/NewMissionButton.tsx](components/NewMissionButton.tsx)
+- [components/agent-options.ts](components/agent-options.ts)
 - [components/run-primary.tsx](components/run-primary.tsx)
 - [components/useAgentProviderCatalog.ts](components/useAgentProviderCatalog.ts)
 - [context/AgentChatContext.tsx](context/AgentChatContext.tsx)

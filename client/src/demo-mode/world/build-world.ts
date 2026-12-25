@@ -1,23 +1,31 @@
 /** The build of a demo Spec: the scene's script played against the real Spec rules, up to its pull request. */
 import {
-  applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, stopBuilding, undoDelivery, SpecRecordError, type SpecRecord,
+  applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, pendingAmendments, recordDecision, stopBuilding, undoDelivery, SpecRecordError, type SpecRecord,
 } from '../../../../server/modules/specs/domain/spec-record'
+import { totalProgress, type SpecAsks, type SpecDone, type SpecProgress, type TotalProgress } from '../../../../server/modules/specs/domain/spec-progress'
+import { commandLine } from '../../../../server/modules/accepted-commands/domain/command-line'
 import { LIVE_START_TEXT } from '../../../../server/modules/harness/domain/instructions'
 import { RAIL_TEXTS } from '../../../../server/modules/harness/domain/supervisor'
-import type { RailLogLine } from '../../features/specs/lib/spec-record'
+import type { CommandElsewhere, RailLogLine, RailStanding } from '../../features/specs/lib/spec-record'
 import { anyBuild, proofOf } from './any-build'
+import { minutesAgo, sinceThen, tookMs } from './clock'
+import { computers, specItem } from './computers'
+import { historyWorld } from './history-world'
 import { projectWorld } from './project-world'
 import { DemoRefusal } from './refusal'
 import { missionWorld, type PlanStep, type TurnStage } from './mission-world'
 import type { AfterDelivery, BuildScript, PastBuild } from './scene'
 import { demoHash, specWorld, summarize, type BuildFacts } from './spec-world'
 
-type RailStanding = 'queued' | 'working' | 'delivering' | 'watching-ci' | 'delivered' | 'stopped'
 interface Build {
   facts: BuildFacts
   script?: BuildScript
   /** The steps of the script that its agent has done. */
   done: number
+  /** Of the step it is at, what it had done when the person called it from another computer. */
+  within?: number
+  /** What its agent had asked the person is settled. */
+  settled?: true
   /** What it had used before the work seen here. */
   before: { workedMs: number; spentUsd: number }
   startedAt: number
@@ -32,6 +40,9 @@ interface Build {
   /** The change the person asked for after the delivery was made. */
   corrected?: boolean
   log: RailLogLine[]
+  /** What another computer did in it before it came to the one that has it. Until `isIdle` ends, nobody has worked on it since. */
+  others?: TotalProgress
+  isIdle?: boolean
 }
 /** The branch and the pull request a Spec shares with the others of its chain. */
 type Shared = { chain: string; branch: string; prUrl: string }
@@ -42,7 +53,11 @@ let sharedOf: (id: number) => Shared | undefined = () => undefined
 let pace = 1
 /** Rails that wait for a place, in the order they came. */
 let waiting: Array<{ id: number; go: () => void }> = []
+/** The commands of proofs that were written or accepted on this computer: one of another computer runs here only once the person says so. */
+const accepted = new Set<string>()
 export const RAIL_CAPACITY = 2
+/** The numbers are those of a build of this size. */
+const DOLLARS_A_MINUTE = 0.07
 /** What the client says in the words of the person (`spec-words.ts`), as the server writes it (`stop-build.ts`). */
 const STOPPED_BY_PERSON = 'The person stopped the build.'
 
@@ -67,18 +82,47 @@ const buildOf = (id: number): Build => {
   return fresh
 }
 
-function usage(build: Build, live: boolean): NonNullable<BuildFacts['usage']> {
-  // The demo's minute lasts seconds: the numbers are those of a build of this size.
-  const worked = build.queued ? 0 : Math.round(((build.restedAt ?? performance.now()) - build.startedAt) * 12)
-  return { workedMs: build.before.workedMs + worked, spentUsd: Math.round((build.before.spentUsd + worked / 60_000 * 0.07) * 100) / 100, turns: 1, turnLive: live, held: 'no' }
+/** What the computer that has it has used. */
+function used({ queued, startedAt, restedAt, before, isIdle }: Build): SpecDone {
+  if (isIdle) return { workedMs: 0, spentUsd: null, turns: 0 }
+  const worked = queued ? 0 : tookMs(startedAt, restedAt)
+  return { workedMs: before.workedMs + worked, spentUsd: Math.round((before.spentUsd + worked / 60_000 * DOLLARS_A_MINUTE) * 100) / 100, turns: 1 }
 }
-
 /** Its agent begins to work, now: what it rested does not count. */
 function begin(build: Build): void {
-  const { workedMs, spentUsd } = usage(build, false)
+  const { workedMs, spentUsd } = used(build)
   build.before = { workedMs, spentUsd: spentUsd ?? 0 }
   build.startedAt = performance.now()
   delete build.restedAt
+  delete build.isIdle
+}
+const holderOf = (id: number): string | undefined => computers.of(specItem(id))
+/** Why it waits once another computer has it, and where what was done can be found: the words of the server (`ownership-handover.ts`). */
+export const takenReason = (computer: string, { delivery }: Pick<SpecRecord, 'delivery'> = {}): string => `Taken over from ${computer}. ${delivery?.prUrl ? `Its work so far is in ${delivery.prUrl}.` : 'What it had not delivered stays on that computer.'}`
+
+type Command = NonNullable<SpecRecord['proofs'][number]['command']>
+const hashOf = (command: Command): string => demoHash(JSON.stringify([command.repositoryId, command.command, command.args]))
+/** Of the proofs of a Spec, the ones whose command nobody has accepted here. */
+const notAccepted = (record: SpecRecord) => record.proofs.flatMap(({ criterionId, command }) => command && !accepted.has(hashOf(command)) ? [{ criterionId, command, hash: hashOf(command) }] : [])
+/** Its agent proves a criterion. Its commands are of the computer where they are written. */
+function prove(id: number, proof: Omit<Parameters<typeof registerProof>[1], 'command'>, command: { command: string; args: string[] } | undefined, repository?: string): void {
+  const own = command && { repositoryId: repositoryOf(id, repository).id, ...command }
+  if (own && !holderOf(id)) accepted.add(hashOf(own))
+  specWorld.change(id, (record, now) => registerProof(record, { ...proof, ...(own ? { command: own } : {}) }, now))
+}
+/** The computer that has it is not in the account any more: nobody goes on with it there. */
+const isGone = (id: number): boolean => { const holder = holderOf(id); return !!holder && computers.hasLeft(holder) }
+/** Its agent is at it now, on whichever computer it is. */
+const isAtIt = (record: SpecRecord): boolean => (record.state === 'building' || record.state === 'delivered') && !!record.conversationId && missionWorld.busy(record.conversationId)
+/** The step of its plan the agent is on. */
+function stepOf({ script, done }: Build): SpecProgress['step'] {
+  const steps = script?.steps ?? [], at = Math.min(done, steps.length - 1)
+  return steps[at] && { number: at + 1, of: steps.length, text: steps[at].content }
+}
+/** What another computer tells of the build is what its agent does now; of this one, only what it has used. */
+function usage(record: SpecRecord, build: Build): NonNullable<BuildFacts['usage']> {
+  const own = used(build), live = record.state === 'building' && isAtIt(record), step = record.state === 'building' ? stepOf(build) : undefined
+  return { ...own, turnLive: live, held: 'no', ...(holderOf(record.id) ? { ...(live ? { workingSince: sinceThen(build.startedAt) } : {}), ...(step ? { step } : {}) } : {}), ...(build.others ? { total: totalProgress([own, build.others]) } : {}) }
 }
 
 /** What the supervisor of a rail writes down. */
@@ -121,46 +165,83 @@ function review(id: number): void {
 }
 
 const isAlone = (id: number): boolean => specWorld.get(id)?.mode === 'alone'
-
-/** Its agent does what is left of it, and rests however its turn ends. */
-async function play(id: number, stage: TurnStage): Promise<void> {
-  const build = buildOf(id)
-  if (!build.script) return
-  try { await work(id, build.script, build, stage) } finally { build.restedAt = performance.now() }
-  if (isAlone(id)) { deliver(id); note(id, 'waiting-ci') }
+/** What its agent had asked is settled: the Spec keeps it. */
+function settle(id: number, decided: string, answer: string, reason: string): void {
+  buildOf(id).settled = true
+  specWorld.change(id, (record, now) => recordDecision(record, { text: decided.replace('{answer}', () => answer.slice(0, 2_000)), reason, by: 'agent' }, now).record)
 }
-async function work(id: number, script: BuildScript, build: Build, stage: TurnStage): Promise<void> {
-  const plan = (current: number): PlanStep[] => script.steps.map((step, index) => ({ id: `s${index + 1}`, content: step.content, status: index < current ? 'completed' : index === current ? 'in_progress' : 'pending' }))
-  for (const [index, step] of script.steps.entries()) {
-    // What it had done before the person stopped it is done.
-    if (index < build.done) continue
-    stage.plan(plan(index))
-    if (step.says) await stage.say(step.says)
-    for (const tool of step.tools) {
-      await stage.tool(tool)
-      if (tool.tool === 'Edit' || tool.tool === 'Write') edited(id)
+/** The person answers what its agent asked them, whether it is being built or it waits. */
+async function hear(id: number, said: string, stage: TurnStage): Promise<void> {
+  const { settled, script } = buildOf(id), asked = script?.steps.find(step => step.asked)?.asked
+  if (settled || !asked) return
+  settle(id, asked.decided, said.trim(), asked.reason)
+  await stage.say(asked.heard)
+}
+
+/** The plan of its agent once it has done some of its steps. */
+export const planOf = ({ steps }: BuildScript, done: number): PlanStep[] => steps.map((step, index) => ({ id: `s${index + 1}`, content: step.content, status: index < done ? 'completed' : index === done ? 'in_progress' : 'pending' }))
+
+/** On a rail its supervisor makes it go on. */
+function carryOn(id: number, conversationId: string): void {
+  void missionWorld.automatic(conversationId, `rail-continue:${id}:${buildOf(id).log.length}`, RAIL_TEXTS.continue, stage => { note(id, 'continued'); return play(id, stage) })
+}
+/**
+ * Its agent does what is left of it, after what it has to say to the person (`first`). With them there, it goes no further than ready.
+ * What they write to one on another computer is not seen here while it waits, so its turn ends at its next pause: it hears them, and goes on.
+ */
+async function play(id: number, stage: TurnStage, first?: () => Promise<void>): Promise<void> {
+  const build = buildOf(id), { script } = build
+  if (!script) return
+  delete build.restedAt
+  try {
+    await first?.()
+    for (const [index, step] of script.steps.entries()) {
+      if (index < build.done) continue
+      const { within = 0 } = build
+      delete build.within
+      if (!within) {
+        stage.plan(planOf(script, index))
+        // How far it is, is all that is seen from another computer.
+        if (holderOf(id)) specWorld.touch(id)
+        if (step.asked && !build.settled) {
+          const { decided, unsaid: { answer, reason, says } } = step.asked
+          settle(id, decided, answer, reason)
+          await stage.say(says)
+        }
+        if (step.says) await stage.say(step.says)
+      }
+      for (const [at, tool] of step.tools.entries()) {
+        if (at < within) continue
+        await stage.tool(tool)
+        if (tool.tool === 'Edit' || tool.tool === 'Write') edited(id)
+        if (!holderOf(id) || !stage.called()) continue
+        build.within = at + 1
+        if (isAlone(id)) carryOn(id, specWorld.get(id)!.conversationId!)
+        return
+      }
+      for (const { criterionId, kind, command, note, repository } of step.proofs ?? []) {
+        // A criterion the visitor changed or removed is no longer the script's to prove, nor one that is theirs to judge now.
+        const criterion = activeCriteria(specWorld.get(id)!).find(item => item.id === criterionId)
+        if (!criterion || (criterion.kind === 'judgement') !== (kind === 'note')) continue
+        await stage.pause(350)
+        prove(id, { criterionId, kind, ...(note ? { note } : {}) }, command, repository)
+      }
+      build.done = index + 1
     }
-    for (const { criterionId, kind, command, note, repository } of step.proofs ?? []) {
-      // A criterion the visitor changed or removed is no longer the script's to prove, nor one that is theirs to judge now.
-      const criterion = activeCriteria(specWorld.get(id)!).find(item => item.id === criterionId)
-      if (!criterion || (criterion.kind === 'judgement') !== (kind === 'note')) continue
-      await stage.pause(350)
-      specWorld.change(id, (record, now) => registerProof(record, { criterionId, kind, ...(command ? { command: { repositoryId: repositoryOf(id, repository).id, ...command } } : {}), ...(note ? { note } : {}) }, now))
+    // What the visitor added on the way is proven too, as the agent would: nothing goes out without its proof.
+    for (const criterion of activeCriteria(specWorld.get(id)!)) {
+      if (specWorld.get(id)!.proofs.some(proof => proof.criterionId === criterion.id)) continue
+      const { command, ...proof } = proofOf(criterion, (script.checks[script.checks.length - 1]?.command ?? 'npm test').split(' '))
+      prove(id, { criterionId: criterion.id, ...proof }, command)
     }
-    build.done = index + 1
-  }
-  // What the visitor added on the way is proven too, as the agent would: nothing goes out without its proof.
-  for (const criterion of activeCriteria(specWorld.get(id)!)) {
-    if (specWorld.get(id)!.proofs.some(proof => proof.criterionId === criterion.id)) continue
-    const { command, ...proof } = proofOf(criterion, (script.checks[script.checks.length - 1]?.command ?? 'npm test').split(' '))
-    specWorld.change(id, (record, now) => registerProof(record, { criterionId: criterion.id, ...proof, ...(command ? { command: { repositoryId: repositoryOf(id).id, ...command } } : {}) }, now))
-  }
-  await verify(id)
-  await stage.pause(700)
-  review(id)
-  stage.plan(plan(script.steps.length))
-  await stage.pause(500)
-  await stage.say(isAlone(id) ? script.ready.alone : script.ready.live)
+    await verify(id)
+    await stage.pause(700)
+    review(id)
+    stage.plan(planOf(script, script.steps.length))
+    await stage.pause(500)
+    await stage.say(isAlone(id) ? script.ready.alone : script.ready.live)
+  } finally { build.restedAt = performance.now() }
+  if (isAlone(id)) { deliver(id); note(id, 'waiting-ci') }
 }
 
 /** Work after a delivery: it is verified, and waits to go out again. */
@@ -173,10 +254,23 @@ async function putRight(id: number, stage: TurnStage, { says, tools }: AfterDeli
   await verify(id)
 }
 
-const working = (): number => specWorld.all().filter(record => record.mode === 'alone' && record.state === 'building' && !builds.get(record.id)?.queued).length
-/** A place on the rails came free: the first that waits takes it. */
+/** The rails with an agent at them, on this computer or on another one: each has its own places. */
+const working = (computer: string | undefined): number => specWorld.all().filter(record => record.mode === 'alone' && record.state === 'building' && !builds.get(record.id)?.queued && holderOf(record.id) === computer).length
+/** A place on the rails came free: the first that waits for it takes it. */
 function nextInLine(): void {
-  while (waiting.length && working() < RAIL_CAPACITY) waiting.shift()!.go()
+  for (const next of [...waiting]) {
+    if (working(holderOf(next.id)) >= RAIL_CAPACITY) continue
+    waiting = waiting.filter(other => other !== next)
+    next.go()
+  }
+}
+/** Its agent stops where it is, and it does not wait for a place any more. */
+function leave(id: number): void {
+  const { conversationId } = specWorld.get(id)!
+  waiting = waiting.filter(other => other.id !== id)
+  buildOf(id).queued = false
+  if (conversationId) missionWorld.abort(conversationId)
+  nextInLine()
 }
 
 export function deliver(id: number, acceptOpenFindings = false): SpecRecord {
@@ -197,19 +291,29 @@ export function deliver(id: number, acceptOpenFindings = false): SpecRecord {
   const { conflict } = build.script ?? {}
   if (conflict && !build.resolving && delivered.delivery!.commits.length === conflict.deliveries) build.merge = 'conflict'
   else if (again || record.mode === 'live') build.merge = 'ready'
-  else window.setTimeout(() => { if (builds.get(id) === build && build.merge === 'pending') { build.merge = 'ready'; note(id, 'finished') } }, pace * 6_000)
+  else window.setTimeout(() => { if (builds.get(id) === build && build.merge === 'pending' && !isGone(id)) { build.merge = 'ready'; note(id, 'finished') } }, pace * 6_000)
   nextInLine()
   return delivered
 }
 
+/** What is missing before it can go out, as the computer that has it knows. */
+const gapsOf = (record: SpecRecord) => { const { candidateHash, verification } = buildOf(record.id).facts; return deliveryGaps(record, candidateHash, verification) }
+/** Of what another computer lets the person decide: what was there when it said so. An answer to something else does nothing. */
+const seenOf = (what: string, record: SpecRecord): string => demoHash(`${what}:${record.id}:${record.state}:${buildOf(record.id).edits}`)
+
 const pullsOf = ({ delivery }: SpecRecord): string[] => delivery!.pullRequests?.length ? delivery!.pullRequests.map(item => item.prUrl!) : [delivery!.prUrl!]
 
+/** Somebody has worked on it, and it is not over. */
+export const isBegun = (state: SpecRecord['state']): boolean => state === 'building' || state === 'stopped' || state === 'delivered'
+
 /** What needs the person first, then what works, then what is over. */
-const STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'queued', 'watching-ci', 'delivered']
+const STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'paused-network', 'queued', 'watching-ci', 'delivered']
 
 export const buildWorld = {
   reset(next: Record<number, BuildScript>, options: { pace?: number; past?: Record<number, PastBuild>; shared?: (id: number) => Shared | undefined } = {}): void {
     builds.clear()
+    accepted.clear()
+    for (const record of specWorld.all()) if (!holderOf(record.id)) for (const { hash } of notAccepted(record)) accepted.add(hash)
     waiting = []
     scripts = next
     pace = options.pace ?? 1
@@ -217,26 +321,36 @@ export const buildWorld = {
     for (const [key, past] of Object.entries(options.past ?? {})) {
       const id = Number(key), record = specWorld.get(id)!, build = buildOf(id), { delivery } = record
       build.before = { workedMs: past.minutes * 60_000, spentUsd: past.spentUsd }
+      build.done = past.done ?? 0
+      build.edits = past.done ?? 0
       build.log = past.log
       build.merge = past.checks === 'passing' ? 'ready' : 'pending'
       build.facts = { candidateHash: demoHash(`${id}:past`), repositories: worktrees(id, delivery?.branch ?? build.script?.branch ?? `spec-${id}`) }
       if (delivery) build.facts.verification = passed(id, record, scriptOf(id), build.facts.candidateHash!, delivery.deliveredAt)
       else if (past.verified) void verify(id)
+      if (!past.atIt) continue
+      // Its agent has been at it all that time, and goes on.
+      build.before = { workedMs: 0, spentUsd: past.spentUsd - past.minutes * DOLLARS_A_MINUTE }
+      build.startedAt = minutesAgo(past.minutes)
+      void missionWorld.goOn(record.conversationId!, build.startedAt, stage => play(id, stage))
     }
   },
+  /** On the computer that has the Spec, which has its mission too from then on. */
   start(id: number, mode: 'live' | 'alone', conversationId: string | undefined): SpecRecord {
-    const before = specWorld.get(id)?.state
+    const { state: before, title, conversationId: own } = specWorld.get(id) ?? {}, holder = holderOf(id)
     // A Spec that has no mission yet gets one, named after it, as the server does.
-    const conversation = conversationId ?? specWorld.get(id)?.conversationId ?? missionWorld.open(specWorld.get(id)?.title ?? null).id
+    const conversation = conversationId ?? own ?? missionWorld.open(title ?? null, { projectId: projectWorld.homeOf(id), ...(holder ? { computer: holder } : {}) }).id
+    missionWorld.move(conversation, holder ?? null)
     const mission = missionWorld.get(conversation)
     if (mission && !mission.title) missionWorld.update(conversation, { title: specWorld.get(id)!.title })
     const alone = mode === 'alone', build = buildOf(id)
     scriptOf(id)
-    build.queued = alone && before !== 'building' && working() >= RAIL_CAPACITY
+    build.queued = alone && before !== 'building' && working(holder) >= RAIL_CAPACITY
     const record = specWorld.start(id, mode, conversation)
-    if (before === 'building' || before === 'delivered') return record
+    // One that waited for the person goes on by itself once they leave it alone.
+    if (before === 'delivered' || (before === 'building' && !(alone && !missionWorld.busy(conversation)))) return record
     begin(build)
-    build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
+    if (!holder) build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
     const go = (): void => {
       build.queued = false
       build.startedAt = performance.now()
@@ -248,36 +362,75 @@ export const buildWorld = {
   },
   /** The person stops it. Its work stays where it is: started again, it goes on from there. */
   stop(id: number): SpecRecord {
-    const stopped = specWorld.change(id, (record, now) => {
-      if (record.state !== 'building') throw new SpecRecordError('not-building', 'Nothing is being built for this Spec.')
-      return stopBuilding(record, { rule: 'person', reason: STOPPED_BY_PERSON }, now)
-    })
-    buildOf(id).queued = false
-    waiting = waiting.filter(other => other.id !== id)
-    if (stopped.conversationId) missionWorld.abort(stopped.conversationId)
+    if (specWorld.get(id)?.state !== 'building') throw new SpecRecordError('not-building', 'Nothing is being built for this Spec.')
+    const stopped = specWorld.change(id, (record, now) => stopBuilding(record, { rule: 'person', reason: STOPPED_BY_PERSON }, now))
+    leave(id)
     if (stopped.mode === 'alone') note(id, 'stopped')
-    nextInLine()
     return stopped
   },
+  leave,
   /** The person cut its agent's turn, in its mission. On a rail its supervisor makes it go on; with them there, it waits for what they say (`goOn`). */
   interrupted(conversationId: string): void {
-    const found = [...builds].find(([id]) => specWorld.get(id)?.conversationId === conversationId && specWorld.get(id)?.state === 'building')
-    if (!found || !isAlone(found[0]) || found[1].queued) return
-    const [id, build] = found
+    const build = [...builds].find(([id]) => specWorld.get(id)?.conversationId === conversationId && specWorld.get(id)?.state === 'building')
+    if (!build || !isAlone(build[0]) || build[1].queued) return
+    const [id, own] = build
     window.setTimeout(() => {
-      if (builds.get(id) !== build || specWorld.get(id)?.state !== 'building' || !isAlone(id) || missionWorld.busy(conversationId)) return
-      begin(build)
-      note(id, 'continued')
-      void missionWorld.automatic(conversationId, `rail-continue:${id}:${build.log.length}`, RAIL_TEXTS.continue, stage => play(id, stage))
+      if (builds.get(id) !== own || specWorld.get(id)?.state !== 'building' || !isAlone(id) || missionWorld.busy(conversationId)) return
+      begin(own)
+      carryOn(id, conversationId)
     }, pace * 2_500)
   },
-  /** The person writes in the mission of a live build that is not ready: its agent goes on with it. False: there is nothing left to do in it. */
-  async goOn(id: number, stage: TurnStage): Promise<boolean> {
+  /** The person writes in the mission of a live build that is not ready: the answer to what its agent asked, or only that it goes on. `answer`: what it says when it was called from what it was doing. False: there is nothing left to do in it. */
+  async goOn(id: number, said: string, stage: TurnStage, answer: () => Promise<void>): Promise<boolean> {
     const record = specWorld.get(id), build = buildOf(id)
-    if (record?.state !== 'building' || !build.script || isAlone(id) || !deliveryGaps(record, build.facts.candidateHash, build.facts.verification).length) return false
+    if (record?.state !== 'building' || !build.script || isAlone(id) || !gapsOf(record).length) return false
     begin(build)
-    await play(id, stage)
+    await play(id, stage, async () => {
+      await hear(id, said, stage)
+      if (build.within !== undefined) await answer()
+    })
     return true
+  },
+  hear,
+  /**
+   * It changes hands (`null`: it is this computer's now). Of what was not delivered nothing goes with it, so whoever has it now begins
+   * from the beginning, and what was done until then is told apart. `why`: what it says when it was being built, and waits now.
+   */
+  pass(id: number, computer: string | null, why?: string): void {
+    const item = specItem(id), from = computers.of(item) ?? null, { state } = specWorld.get(id)!
+    if (from === computer) return
+    computers.give(item, computer)
+    if (state === 'building') historyWorld.asSpecrails(() => specWorld.change(id, (record, now) => stopBuilding(record, { rule: 'person', reason: why ?? takenReason(computers.name(from), record) }, now)))
+    if (isBegun(state)) {
+      const build = buildOf(id)
+      build.others = totalProgress([used(build), ...(build.others ? [build.others] : [])])
+      Object.assign(build, { isIdle: true, done: 0, within: undefined, before: { workedMs: 0, spentUsd: 0 }, facts: {} })
+      leave(id)
+    }
+    specWorld.touch(id)
+  },
+  /**
+   * This copy of its project goes on alone, while the computer that has the Spec goes on there: here it waits, and `why` says so.
+   * Answers how it is again what that computer has, unless somebody has touched it here since.
+   */
+  apart(id: number, why: string): () => void {
+    const item = specItem(id), holder = computers.of(item) ?? null, record = specWorld.get(id)!, { conversationId } = record, build = { ...buildOf(id) }, goesOn = !!build.queued || isAtIt(record)
+    buildWorld.pass(id, null, why)
+    const alone = specWorld.get(id)
+    return () => {
+      if (specWorld.get(id) !== alone) return
+      computers.give(item, holder)
+      builds.set(id, { ...build, queued: false })
+      if (conversationId) missionWorld.move(conversationId, holder)
+      historyWorld.asSpecrails(() => specWorld.change(id, () => record))
+      if (goesOn) void missionWorld.goOn(conversationId!, build.startedAt, stage => play(id, stage))
+    }
+  },
+  /** The commands of their proofs that nobody has accepted on this computer, as the person reads them. */
+  toAccept: (ids: readonly number[]): CommandElsewhere[] => ids.flatMap(id => notAccepted(specWorld.get(id)!).map(({ criterionId, command, hash }) => ({ hash, kind: 'proof' as const, spec: id, criterionId, line: commandLine(command) }))),
+  accept(ids: readonly number[], hashes: readonly string[]): void {
+    for (const { hash } of buildWorld.toAccept(ids)) if (hashes.includes(hash)) accepted.add(hash)
+    for (const id of ids) specWorld.touch(id)
   },
   /** The person takes a delivery back: its pull request is closed and the Spec waits, stopped. */
   takeBack(id: number, reason: string): SpecRecord {
@@ -320,28 +473,62 @@ export const buildWorld = {
   facts(record: SpecRecord): BuildFacts {
     const build = builds.get(record.id)
     if (!build) return {}
-    const live = !!record.conversationId && missionWorld.busy(record.conversationId)
-    return { ...build.facts, log: build.log, ...(record.state === 'intent' || record.state === 'saved' ? {} : { usage: usage(build, live && record.state === 'building') }) }
+    const { delivering, ...own } = build.facts, isUsed = record.state !== 'intent' && record.state !== 'saved', unaccepted = own.repositories ? notAccepted(record).map(({ criterionId }) => criterionId) : []
+    return {
+      // Of its checkout, and of what was verified in it, only the computer that has it knows.
+      ...(holderOf(record.id) ? {} : { ...own, ...(unaccepted.length ? { notAccepted: unaccepted } : {}) }),
+      ...(delivering ? { delivering } : {}), log: build.log, ...(isUsed ? { usage: usage(record, build) } : {}),
+    }
+  },
+  /** It is being verified and put in its pull request. */
+  delivering(id: number, is: boolean): void { buildOf(id).facts.delivering = is; specWorld.touch(id) },
+  /** Built with the person: nothing is left between it and its delivery but their word. */
+  waitsForWord(record: SpecRecord): boolean {
+    const build = builds.get(record.id)
+    return record.state === 'building' && record.mode !== 'alone' && !!build?.facts.verification && !build.facts.delivering && !isAtIt(record) && !gapsOf(record).length
+  },
+  /** How it goes on the computer that has it, as that one tells the others, with what all of them have worked and spent. */
+  progress(record: SpecRecord): SpecProgress {
+    const build = buildOf(record.id), { workedMs, spentUsd, turns } = used(build), live = isAtIt(record), step = record.state === 'building' ? stepOf(build) : undefined
+    const changes = pendingAmendments(record).map(({ id }) => ({ id, seen: seenOf(id, record) }))
+    const asks: SpecAsks = {
+      ...(record.state === 'building' ? { build: seenOf('stop', record) } : {}), ...(changes.length ? { changes } : {}),
+      ...(buildWorld.waitsForWord(record) ? { delivery: { waits: 'word', seen: seenOf('deliver', record) } } : {}),
+    }
+    const own: SpecProgress = live ? { workedMs: build.before.workedMs, spentUsd, turns: turns - 1, workingSince: sinceThen(build.startedAt) } : { workedMs, spentUsd, turns }
+    return {
+      ...own, ...(build.others ? totalProgress([own, build.others]) : {}),
+      ...(build.facts.delivering ? { delivering: true } : {}), ...(step ? { step } : {}), ...(Object.keys(asks).length ? { asks } : {}),
+    }
   },
   standing(record: SpecRecord): RailStanding | undefined {
     if (record.mode !== 'alone') return undefined
-    if (record.state === 'building') return builds.get(record.id)?.queued ? 'queued' : 'working'
+    const build = builds.get(record.id)
     if (record.state === 'stopped') return 'stopped'
-    if (record.state === 'delivered') return buildOf(record.id).merge === 'pending' ? 'watching-ci' : 'delivered'
-    return undefined
+    if (record.state !== 'building' && record.state !== 'delivered') return undefined
+    if (build?.facts.delivering) return 'delivering'
+    // A computer that is not there neither works nor follows its pull request.
+    if (isGone(record.id) && (record.state === 'building' || build?.merge === 'pending')) return 'paused-network'
+    if (record.state === 'building') return build?.queued ? 'queued' : 'working'
+    return buildOf(record.id).merge === 'pending' ? 'watching-ci' : 'delivered'
   },
   rails: (projectId: string) => specWorld.all().filter(record => projectWorld.homeOf(record.id) === projectId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).flatMap(record => {
     const standing = buildWorld.standing(record)
     if (!standing) return []
-    const { criteria } = summarize(record), facts = buildWorld.facts(record), rules = specWorld.rules()
-    return [{ id: record.id, title: record.title, standing, ...(record.conversationId ? { conversationId: record.conversationId } : {}), ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: facts.usage?.workedMs ?? 0, spentUsd: facts.usage?.spentUsd ?? null,
+    const facts = buildWorld.facts(record), { criteria } = summarize(record, facts.notAccepted), rules = specWorld.rules(), { workedMs = 0, spentUsd = null, workingSince, step, total } = facts.usage ?? {}
+    return [{ id: record.id, title: record.title, standing, ...(record.conversationId ? { conversationId: record.conversationId } : {}), ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs, spentUsd,
+      ...(workingSince ? { workingSince } : {}), ...(total ? { total } : {}), ...(step ? { step } : {}),
       limit: rules.budget, criteria: { total: criteria.total, proven: criteria.proven }, ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt }]
   }).sort((a, b) => STANDINGS.indexOf(a.standing) - STANDINGS.indexOf(b.standing)),
-  /** The files its agent has written so far: those of the steps whose criterion has its proof. */
+  /** How many rails have an agent at them on a computer: this one when none is said. */
+  working,
+  /** The files its agent has written so far on this computer: those of the steps whose criterion has its proof. */
   touched(record: SpecRecord) {
-    const proven = new Set(record.proofs.map(proof => proof.criterionId)), at = Date.parse(record.updatedAt)
+    if (holderOf(record.id)) return []
+    const { script, others, done } = buildOf(record.id), proven = new Set(record.proofs.map(proof => proof.criterionId)), at = Date.parse(record.updatedAt)
     const files = new Map<string, { step: BuildScript['steps'][number]; kind: 'created' | 'modified' }>()
-    for (const step of (buildOf(record.id).script?.steps ?? []).filter(({ proofs }) => proofs?.some(proof => proven.has(proof.criterionId)))) {
+    // Of one that came from another computer, what was proven there says nothing of what is written here.
+    for (const step of (script?.steps ?? []).filter(({ proofs }, index) => others ? index < done : proofs?.some(proof => proven.has(proof.criterionId)))) {
       // One it wrote is still new when it comes back to it.
       for (const { tool, input } of step.tools) if ((tool === 'Edit' || tool === 'Write') && !files.has(input)) files.set(input, { step, kind: tool === 'Write' ? 'created' : 'modified' })
     }
