@@ -62,11 +62,11 @@ export async function inTurn<T>(env: Pick<SpecRecordsEnv, 'projectHome'>, item: 
 export function withTurn<T>(env: SpecRecordsEnv, item: Buildable, work: (turn: { kept: boolean; giveBack: () => void }) => T | Promise<T>): Promise<T> {
   const stillIt = refuseRenumbered(env, item)
   return inTurn(env, item, async () => {
-    const kept = buildsHere(env, item), turn = await env.ownership?.claim(item)
+    const kept = buildsHere(env, item), turn = await env.ownership?.claim(item), giveBack = (): void => turn?.abandon()
     try {
       stillIt()
-      return await work({ kept, giveBack: () => turn?.abandon('earlier') })
-    } catch (error) { turn?.abandon(); throw error }
+      return await work({ kept, giveBack })
+    } catch (error) { giveBack(); throw error }
   })
 }
 

@@ -34,10 +34,9 @@ export interface SpecOwnership {
   abandoned?(item: Buildable): boolean
   /**
    * Before a build starts or a chain is launched: publishes what is pending, takes the turn and brings the latest.
-   * Refuses with `OwnershipError`. `abandon`: the start failed after all, so nobody has to wait for this computer;
-   * with `earlier`, nor for a start of before that no round has seen under way yet: it was taken back.
+   * Refuses with `OwnershipError`. `abandon`: the start failed after all, so nobody has to wait for this computer.
    */
-  claim(item: Buildable): Promise<{ abandon(earlier?: 'earlier'): void }>
+  claim(item: Buildable): Promise<{ abandon(): void }>
   /** Before anything leaves this computer (a push, a pull request, a merge): the turn is still its own, asked of the server. */
   confirm(item: Buildable): Promise<void>
   /** What just happened should reach the other computers now, not at the next round. Never fails, never waits. */
