@@ -90,6 +90,8 @@ import {
   getAgentInput,
   setAgentInputReceipt,
   findRecentDuplicateAgentInput,
+  wordedAgain,
+  type WordedBy,
 } from './agent-input-store'
 import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteering } from './agent-steering'
 import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
@@ -790,6 +792,7 @@ export class AgentChatManager {
       attachmentIds: item.options.attachmentIds ?? [],
       deliveryMode: item.options.deliveryMode ?? 'queue',
       ...(item.options.interrupt ? { interrupt: true } : {}),
+      ...(item.options.surface ? { surface: item.options.surface } : {}),
       timestamp: item.timestamp,
     }))
   }
@@ -1001,6 +1004,7 @@ export class AgentChatManager {
         attachmentIds: options.attachmentIds ?? [],
         deliveryMode: options.deliveryMode ?? 'queue',
         ...(options.byOrder ? { byOrder: options.byOrder } : {}),
+        ...(options.surface ? { surface: options.surface } : {}),
         ...(options.interrupt ? { interrupt: true } : {}),
         position: pending.length,
         timestamp: new Date().toISOString(),
@@ -1021,11 +1025,12 @@ export class AgentChatManager {
    * references within 10 s, not yet removed), or null. A retry with an already
    * known queue id is not a repeat: admission handles it idempotently.
    */
-  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs' | 'byOrder'> = {}): string | null {
+  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs'> & WordedBy = {}): string | null {
     if (this._disposed) return null
     if (options.queueId && getAgentInput(this._db, conversationId, options.queueId)) return null
     try {
-      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds: options.attachmentIds ?? [], contextRefs: options.contextRefs ?? [], ...(options.byOrder ? { byOrder: options.byOrder } : {}) } })?.queueId ?? null
+      const { attachmentIds = [], contextRefs = [], surface, byAgent, byOrder } = options
+      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds, contextRefs, surface, byAgent, byOrder } })?.queueId ?? null
     } catch { return null }
   }
 
@@ -2663,20 +2668,23 @@ export class AgentChatManager {
    * `shift()`s an item synchronously before spawning its turn, so a false here
    * means "already dispatched (or cleared)" and the router maps it to 409.
    * Success broadcasts `agent_queue_edited` so every open window updates its chip.
+   * `by`: who words it now, when it is not the person here.
    */
-  editQueued(conversationId: string, queueId: string, text: string): boolean {
+  editQueued(conversationId: string, queueId: string, text: string, by: WordedBy = {}): boolean {
     if (this._disposed) return false
     const pending = this._queue.get(conversationId)
     const item = pending?.find((q) => q.queueId === queueId)
     if (!item || item.claimed || item.nativeSubmitted) return false
-    if (!editPendingAgentInput(this._db, conversationId, queueId, text)) return false
+    if (!editPendingAgentInput(this._db, conversationId, queueId, text, by)) return false
     item.text = text
+    item.options = wordedAgain(item.options, by)
     this._turnSnapshotVersion += 1
     this._broadcast({
       type: 'agent_queue_edited',
       conversationId,
       queueId,
       text,
+      surface: by.surface ?? null,
       contextRefs: item.options.contextRefs ?? [],
       timestamp: new Date().toISOString(),
     })

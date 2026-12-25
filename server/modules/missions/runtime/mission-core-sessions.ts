@@ -6,7 +6,8 @@ import { hostSupportsFlowSessions, hostSupportsSessionEnv, hostSupportsFreshProv
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
-import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
+import type { ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
+import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionContextUsage, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -97,6 +98,8 @@ export class MissionCoreSessions {
   private readonly current = new Map<string, string>()
   /** The provider session each build session started from (null: a new one), decided once: its first turn may take more than one try. */
   private readonly startedFrom = new Map<string, string | null>()
+  /** Core sessions whose provider session another one has spoken in since: what that cost would be counted again as theirs, so they take no other turn. */
+  private readonly takenOver = new Set<string>()
   /** Core sessions closed (Intent pause/hand-off/renewal, mission generation renewal): never sent another turn. */
   private readonly closedSessions = new Set<string>()
   /** Every Core session projected so far (every mission generation and Intent session), and the conversation that owns it. */
@@ -220,6 +223,9 @@ export class MissionCoreSessions {
     if (!renewed && !(await this.onlyWriter(client, conversationId, sessionId))) {
       sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_still_running')
       renewed = true
+    } else if (!renewed && this.takenOver.has(missionSessionKey(conversationId, sessionId))) {
+      // It goes on where the build left it, in a session opened there now: it knows what was counted by then.
+      sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_went_on_there')
     }
     if (!this.isTracked(conversationId, sessionId)) await this.track(scope, conversationId, sessionId, this.deps.broadcast)
     this.current.set(conversationId, sessionId)
@@ -357,20 +363,33 @@ export class MissionCoreSessions {
 
   /**
    * The provider session a build goes on in: the one this mission defined the Spec in, so that nothing it read is read
-   * again. The mission's own process lets go of it first, since only one may write in it; the mission's next turn of its
+   * again. The process open there lets go of it first, since only one may write in it; the mission's next turn of its
    * own takes it up where the build leaves it. Null, and the build gets a session of its own, when there is none of this
    * provider, it holds too much to go on with (or nobody knows how much), or something of it still runs.
    */
   private async letGoOn(conversation: AgentConversation, provider: string, client: Requests): Promise<string | null> {
-    const { session_id: ref, contextUsage: context } = getAgentConversation(this.deps.db, conversation.id) ?? conversation
-    const most = Math.min(GOES_ON_TOKENS, (context?.windowTokens ?? GOES_ON_TOKENS * 3) / 3)
-    if (!ref || !context?.usedTokens || context.usedTokens > most || getMissionCoreSession(this.deps.db, conversation.id).provider !== provider) return null
+    const { id, session_id: ref, contextUsage } = getAgentConversation(this.deps.db, conversation.id) ?? conversation
+    const last = this.lastReading(id, contextUsage ?? null), most = Math.min(GOES_ON_TOKENS, (last?.held.windowTokens ?? GOES_ON_TOKENS * 3) / 3)
+    if (!ref || !last?.held.usedTokens || last.held.usedTokens > most || getMissionCoreSession(this.deps.db, id).provider !== provider) return null
     try {
-      return await this.letGo(client, this.missionSessionId(conversation.id)) ? ref : null
+      // The next Spec of a mission is defined in the session of the one it built, which may be another one.
+      if (last.sessionId !== this.missionSessionId(id) && (await client.request<{ providerSessionRef?: string | null }>('session.snapshot', { sessionId: last.sessionId })).providerSessionRef !== ref) return null
+      if (!(await this.letGo(client, last.sessionId))) return null
+      this.takenOver.add(missionSessionKey(id, last.sessionId))
+      return ref
     } catch (error) {
-      console.warn(`[agent-chat] mission ${conversation.id} builds in a new session: ${(error as Error).message}`)
+      console.warn(`[agent-chat] mission ${id} builds in a new session: ${(error as Error).message}`)
       return null
     }
+  }
+
+  /** The session a conversation was last spoken to in, its own or the one of a Spec it built, and what it held then. Null when nobody knows. */
+  private lastReading(conversationId: string, own: ContextUsageSnapshot | null): { sessionId: string; held: ContextUsageSnapshot } | null {
+    const mission = this.missionSessionId(conversationId), current = this.current.get(conversationId)
+    const kept = listSessionCursors(this.deps.db, conversationId).filter(({ coreSessionId: id }) => id === mission || !isMissionCoreSessionId(conversationId, id))
+    const [last] = [{ sessionId: mission, held: own }, ...kept.map(({ coreSessionId: id }) => ({ sessionId: id, held: getSessionContextUsage(this.deps.db, conversationId, id) }))]
+      .flatMap(({ sessionId, held }) => held ? [{ sessionId, held }] : []).sort((a, b) => b.held.measuredAt.localeCompare(a.held.measuredAt))
+    return last && (!current || current === last.sessionId) ? last : null
   }
 
   /**
@@ -404,13 +423,14 @@ export class MissionCoreSessions {
   }
 
   /**
-   * Whether an Intent session's Core session can take this turn: not closed, and opened
-   * (if at all in this process) with the same provider — a Core session is
-   * bound to the driver it was opened with.
+   * Whether an Intent session's Core session can take this turn: not closed, nobody has gone on in its provider
+   * session since, and opened (if at all in this process) with the same provider — a Core session is bound to the
+   * driver it was opened with.
    */
   flowSessionUsable(conversationId: string, coreSessionId: string, providerId: string): boolean {
-    if (this.isClosed(conversationId, coreSessionId)) return false
-    const context = this.contexts.get(missionSessionKey(conversationId, coreSessionId))
+    const key = missionSessionKey(conversationId, coreSessionId)
+    if (this.isClosed(conversationId, coreSessionId) || this.takenOver.has(key)) return false
+    const context = this.contexts.get(key)
     return !context || !context.flow || context.provider === providerId
   }
 

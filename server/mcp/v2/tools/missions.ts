@@ -810,7 +810,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     page = paged.page
     marks.push('/data/messageList/*/text')
   }
-  if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
+  if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, ...(item.surface ? { surface: item.surface } : {}), at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
   if (sections.includes('cards')) { data.cards = cards.slice(-20).map((card) => ({ ...brief(card), at: minute(card.at), data: card.data })); marks.push('/data/cards/*/data') }
   if (sections.includes('links')) data.links = linksOf(cards, row?.slug ?? null, spec?.id)
   if (sections.includes('spec') && spec) { data.spec = { ref: spec.ref, state: spec.state, ...spec.summary }; marks.push('/data/spec/title', '/data/spec/stop/reason', '/data/spec/missing') }
@@ -1202,7 +1202,7 @@ export const missionsTool = defineTool({
       },
     },
     queue_edit: {
-      tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched).',
+      tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched; what the person wrote, only they).',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`, { text: String(args.message) })
@@ -1218,7 +1218,7 @@ export const missionsTool = defineTool({
       },
     },
     queue_remove: {
-      tier: 'write', required: ['ref', 'options.queueId'], doc: 'Drops a queued message.',
+      tier: 'write', required: ['ref', 'options.queueId'], doc: 'Drops a queued message (what the person wrote, only they).',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         await apiCall(ctx, 'DELETE', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`)

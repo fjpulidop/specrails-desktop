@@ -146,7 +146,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-10-21T10:00:00.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }
@@ -734,10 +734,20 @@ describe('Intent turns in missions', () => {
       host.requests.length = 0
       flow = null
       await turn(conversation.id, 'thanks')
+      // It is opened there now: the one the mission had would count all that the build cost as its own.
+      const back = `${conversation.id}:g1`
       const order = host.requests.map((request) => [request.method, String((request.params.resume as { sessionId?: string } | undefined)?.sessionId ?? request.params.sessionId)])
       const ended = order.findIndex(([method, session]) => method === 'session.update' && session === 'flow:f1')
       expect(ended).toBeGreaterThan(-1)
-      expect(ended).toBeLessThan(order.findIndex(([method, session]) => method === 'session.send' && session === conversation.id))
+      expect(ended).toBeLessThan(order.findIndex(([method, session]) => method === 'session.open' && session === back))
+      expect(host.closed).toContain(conversation.id)
+      expect(opens()[0]!.params).toMatchObject({ sessionId: back, providerSessionRef: REF })
+      expect(sent()).toHaveLength(1)
+      expect(sent()[0]).toMatchObject({ session: back })
+      for (const known of ['define the export', 'build it']) expect(sent()[0]!.text).not.toContain(known)
+      // And it stays there while nobody else speaks in it.
+      await turn(conversation.id, 'and now?')
+      expect(sent().map(({ session }) => session)).toEqual([back, back])
       // A process that is not there any more needs no ending.
       flow = goingOn()
       await turn(conversation.id, 'once more')
@@ -746,6 +756,44 @@ describe('Intent turns in missions', () => {
       flow = null
       await turn(conversation.id, 'thanks again')
       expect(host.requests.some((request) => request.method === 'session.update' && request.params.sessionId === 'flow:f1')).toBe(false)
+    })
+
+    describe('the next Spec of the same mission', () => {
+      const next = (): IntentTurn => ({ ...goingOn(), flowId: 'f2', coreSessionId: 'flow:f2' })
+      /** The first one was built there, and holds that much by now. */
+      const built = async (usedTokens: number, providerSessionRef = REF) => {
+        const conversation = await defined(48_000)
+        flow = goingOn()
+        host.turnContext = { usedTokens, windowTokens: 1_000_000, model: 'haiku' }
+        await turn(conversation.id, 'build it')
+        host.processes.set('flow:f1', { providerSessionRef, alive: true })
+        host.requests.length = 0
+        flow = next()
+        await turn(conversation.id, 'build the next one')
+        return conversation
+      }
+
+      it('goes on there too, and the first one is told everything in a new session when it has to go on', async () => {
+        const conversation = await built(90_000)
+        expect(opens()[0]!.params).toMatchObject({ sessionId: 'flow:f2', providerSessionRef: REF })
+        expect(host.requests.findIndex(({ method, params }) => method === 'session.update' && params.sessionId === 'flow:f1')).toBeLessThan(host.requests.indexOf(opens()[0]!))
+        flow = flowTurn()
+        const renewSession = vi.fn(async () => { flow = { ...flowTurn(), coreSessionId: 'flow:f1:g1', briefing: 'THE-WHOLE-SPEC' }; return flow })
+        manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+        await turn(conversation.id, 'the checks fail')
+        expect(renewSession).toHaveBeenCalledTimes(1)
+        expect(sent().at(-1)).toMatchObject({ session: 'flow:f1:g1', text: expect.stringContaining('THE-WHOLE-SPEC') })
+      })
+
+      it.each([
+        ['that one holds too much by now', 300_000, REF],
+        ['it was defined in another one, which the first was built in', 90_000, 'provider-session-2'],
+      ])('is built in one of its own when %s', async (_why, usedTokens, ref) => {
+        await built(usedTokens, ref)
+        expect(opens()[0]!.params.sessionId).toBe('flow:f2')
+        expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+        expect(sent()[0]!.text).toContain('THE-WHOLE-SPEC')
+      })
     })
 
     it('leaves the mission a session of its own while something of the build still runs', async () => {

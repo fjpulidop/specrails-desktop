@@ -66,6 +66,8 @@ export interface WsAgentMsg {
   messages?: AgentMessage[]
   /** The other computer, or the phone, the person wrote it on. */
   byOrder?: string
+  /** `mcp`: an assistant outside the app worded it. */
+  surface?: 'mcp' | null
   /** Core agent sessions: set on events of turns the agent runs after background work. */
   turnId?: string
   origin?: 'user' | 'subagent' | 'system'
