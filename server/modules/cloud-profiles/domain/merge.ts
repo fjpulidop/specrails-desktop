@@ -75,6 +75,7 @@ const stands = (side: Side, rule: Rule): Rule => (walk, path, place) => { rule({
 const original: Rule = (_walk, _path, { base, mine, theirs }) => base ?? theirs ?? mine
 const latest: Rule = (_walk, _path, { mine, theirs }) => typeof mine === 'string' && (typeof theirs !== 'string' || mine > theirs) ? mine : theirs
 const moment: Rule = unlessOneSided(latest)
+const larger: Rule = unlessOneSided((_walk, _path, { mine, theirs }) => typeof mine === 'number' && (typeof theirs !== 'number' || mine > theirs) ? mine : theirs)
 
 // `eachField` and `eachElement` look inside whoever changed it, for the rules that depend on something else than this place.
 const eachField = (rules: Record<string, Rule>): Rule => (walk, path, place) => {
@@ -247,7 +248,7 @@ export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck',
 /** What an Intent defines, and saving fixes. An Intent has no other decisions than the ones taken while defining it. */
 const SPEC_TEXT = [
   'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
-  'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'reading',
+  'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'passed', 'reading',
 ] as const
 /** The part of it that the card's description shows. */
 const CARD_TEXT = ['problem', 'outcome', 'criteria', 'constraints', 'outOfScope'] as const
@@ -299,8 +300,8 @@ const RECORD: Record<string, Rule> = {
   // Only fingerprints of what a reader read: one that is not of the present text makes it be read again.
   readerSeen: quiet(anything),
   careful: members, small, found: newest('at'), sketch: newest('at'), reading: newest('endedAt', 'startedAt'), pictures: quiet(elements('pictures', whole)),
-  // A yes in words has to come after the last change of either.
-  wordedAt: latest,
+  // A yes in words has to come after the last change of either, and covers no more small ones than it did.
+  wordedAt: latest, passed: larger,
 }
 
 const isIntent = (state: Value): boolean => state === 'intent'

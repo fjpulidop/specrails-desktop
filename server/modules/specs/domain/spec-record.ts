@@ -21,7 +21,7 @@ export type SpecActor = 'agent' | 'person'
 
 /** `checkable`: a test or an evidence can show it. `judgement`: only the person can say whether it is met. */
 export type CriterionKind = 'checkable' | 'judgement'
-/** What the person wrote that an act of theirs came from: their whole message, as they wrote it. */
+/** The words of the person that an act of theirs came from, as they wrote them. All that message said stays in its conversation. */
 export interface Said { text: string; at: string; messageId?: string }
 /** A criterion worded before it is needed: what choosing something adds (no `id`) or rewords. */
 export interface PreparedCriterion { id?: string; text: string; kind?: CriterionKind; shown?: string }
@@ -127,8 +127,8 @@ export interface SpecFound {
   commands?: string[]
   /** What was looked at and ruled out. */
   discarded?: string[]
-  /** The commit each repository was at, so that whoever builds it knows what changed since. */
-  commits?: Array<{ repositoryId: string; sha: string }>
+  /** The commit each repository was at, so that whoever builds it knows what changed since. `uncommitted`: the places seen with changes that no commit has. */
+  commits?: Array<{ repositoryId: string; sha: string; uncommitted?: string[] }>
 }
 
 /**

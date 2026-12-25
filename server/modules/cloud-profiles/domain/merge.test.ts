@@ -550,6 +550,12 @@ describe('an Intent as the person agrees to it', () => {
     expect(merged.record.decisions[0]).toMatchObject({ text: 'They start an hour from now', by: 'person', turned: { text: 'Slots start at the next half hour' } })
     expect(merged.record.criteria.map(criterion => criterion.text)).toEqual(['Checkout offers six slots from an hour from now', 'A full slot cannot be chosen', 'The choice of slot is easy to understand', 'With the shop closed at two, no slot after two is offered'])
   })
+  it('counts what one yes in words has let through as the side that let more through', () => {
+    const words = { text: 'Yes, with a break at noon', at: at(20), messageId: 'm' }, corrected = (minute: number, ...seeing: string[]): Json => document(seeing.reduce((record, text) => defineIntent(record, { keep: true, constraints: [...record.constraints, text] }, 'agent', at(minute), { said: words }), defined))
+    const [one, two] = [corrected(31, 'No break'), corrected(32, 'A break at noon', 'And another at six')]
+    expect([doc(one).record.passed, doc(two).record.passed]).toEqual([1, 2])
+    for (const { result, merged } of [spec(INTENT, one, two), spec(INTENT, two, one), spec(INTENT, INTENT, two)]) expect([result.conflicts, merged.record.passed]).toEqual([[], 2])
+  })
   it('renames what a choice wrote and what it would write, wherever they are named', () => {
     const added = (from: Json, text: string): Json => document(changeIntentPart(doc(from).record, { text }, at(33)))
     const mine = document(defineIntent(doc(change({ question: 2, option: 0 }, 31)).record, { keep: true, decisions: [{ text: 'One line each', reason: 'Room', otherwise: { text: 'Two', criteria: [{ id: 'C5', text: 'Two lines' }] } }] }, 'agent', at(32)))
