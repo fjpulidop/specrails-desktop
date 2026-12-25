@@ -172,6 +172,15 @@ describe('AgentConversationHeader', () => {
     expect(renameConversation).toHaveBeenCalledWith('created', 'Ship the CLI')
   })
 
+  it('gives the focus back to ⋮ when its menu closes, and takes it from nobody when it is mounted', async () => {
+    render(<AgentConversationHeader />)
+    const trigger = screen.getByTestId('agent-conv-menu-trigger')
+    expect(document.body).toHaveFocus()
+    fireEvent.click(trigger)
+    fireEvent.click(trigger)
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
   it('opens the ⋮ menu with Rename + copy items', () => {
     render(<AgentConversationHeader />)
     expect(screen.queryByTestId('agent-conv-menu')).toBeNull()

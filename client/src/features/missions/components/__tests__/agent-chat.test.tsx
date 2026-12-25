@@ -1260,6 +1260,19 @@ describe('AgentChatProvider', () => {
     expect(secondRestored.querySelector('[data-inline-reference]')).toBeNull()
   })
 
+  it('whoever opens a mission with the mouse goes on in its composer, and with the keyboard, in the list', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    render(<AgentChatProvider><Harness /><AgentComposer focusShortcut /></AgentChatProvider>)
+    const composer = () => screen.getByRole('textbox', { name: /message to the agent/i })
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    await waitFor(() => expect(composer()).toHaveFocus())
+    const next = screen.getByText('go-c2')
+    next.focus()
+    await act(async () => { fireEvent.click(next) })
+    await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)) })
+    expect(next).toHaveFocus()
+  })
+
   it('materializes a new mission before uploading an attachment from the empty composer', async () => {
     render(<StrictMode><AgentChatProvider><AgentComposer /></AgentChatProvider></StrictMode>)
     const box = await screen.findByRole('textbox', { name: /message to the agent/i })

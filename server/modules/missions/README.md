@@ -22,6 +22,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/mission-connectors.ts](runtime/mission-connectors.ts), [runtime/mission-connectors-discovery.ts](runtime/mission-connectors-discovery.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts), [runtime/mission-session-projector.ts](runtime/mission-session-projector.ts): Core sessions and their projection
 - [runtime/mission-elsewhere-gate.ts](runtime/mission-elsewhere-gate.ts): what is refused in a mission that another computer has
+- [runtime/mission-live.ts](runtime/mission-live.ts), [runtime/turn-transcript.ts](runtime/turn-transcript.ts): what the agent is saying and doing now, and where it goes once it is over (below)
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
 - [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote
@@ -127,6 +128,41 @@ wrote in the conversation ([person-messages.ts](runtime/person-messages.ts),
 enforced in `server/mcp/v2/core/registry.ts`). A mission never continues on its
 own; only a rail pushes turns. The server mints a capability per turn; the
 deprecated header and env names in agent-tier.ts grant nothing.
+
+## What a turn says and does
+
+A turn is an ordered list of pieces: something the agent **said**, or a group of calls, its **work**. The rule that cuts it
+is [turn-pieces.ts](../agent-sessions/domain/turn-pieces.ts) and the counting of a group
+[turn-work.ts](../agent-sessions/domain/turn-work.ts), both pure and the same for every provider. A call closes what was
+being said, words after it begin something else, and so does a message of the person that the agent takes on the way.
+
+[turn-transcript.ts](runtime/turn-transcript.ts) takes each change of a turn everywhere it goes, for the turns that run in
+Core ([the projector](runtime/mission-session-projector.ts)) and for those that do not
+([process-turn.ts](runtime/process-turn.ts)):
+
+- **What is open** is in the live record ([mission-live.ts](runtime/mission-live.ts)), which the reads and the windows share:
+  the text so far, or the call that runs. It is in no table: Core's journal has it.
+- **What is closed** is a row of `agent_messages`, stored in the transaction that moves the cursor. Its id comes from the turn
+  and its place in it, so reading the journal again never doubles it, and `created_at` is when it began, with milliseconds: the
+  order in which it is read. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
+  `{"kind":"turn-work", …}` with how many calls, of what kind, and how long: never a command, a path or an output.
+- **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped`, `closed`,
+  `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
+  cards instead. When the app starts, a turn that was cut keeps all that it had said, read from the journal, and says so;
+  a read of its mission waits for that, four seconds at most.
+- **The windows** hear `agent_stream` (which message, from where in it, what), `agent_tool` and `agent_tool_result` (with the
+  group as it is by then) and `agent_message` (a row, new or written again), in the order of the
+  [API reference](../../../docs/internals/api-reference.md). A phone hears the same in fewer and smaller frames, without inputs or
+  outputs ([mission-frames.ts](../../mobile/mission-frames.ts)).
+- **The calls of a group** are read from Core's journal when somebody opens it (`GET /conversations/:id/work/:workId`,
+  [turn-work-calls.ts](runtime/turn-work-calls.ts)): 404 `work_not_here` where that journal is not, as in a fork or on
+  another computer.
+
+Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` gives all that one said, and `asTurns` the
+messages as they are written for an agent (a seed, a summary, a side question), one for each turn, so that the same turns take
+the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
+
+`mission-turn-pieces.test.ts`, `turn-transcript.test.ts` and `turn-pieces.test.ts` cover these paths.
 
 ## Input delivery
 

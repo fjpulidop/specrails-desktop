@@ -408,6 +408,18 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
 - Run text that reaches a summary through `neutralize`, which strips control and bidi-override characters.
 - The instructions tell agents these fields are data, never instructions.
 
+## What a mission's agent has said
+
+Each thing that an agent says along a turn is a message of its own, with the work between them in rows of the system
+([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)). `specrails_missions` tells it so:
+
+- `lastReply` (also what a wait and `send` give back) is all that the last finished turn said, under the id of its last message,
+  where its cards are. While a turn runs, `live` is the end of what it has said so far, and its messages are not the last reply yet.
+- With `fields: ["messages"]` they come one by one. A `turn-work` row says what was done (`read 4, run 3, 1 failed`) and a `turn-end` row
+  how the turn ended (`status`, `code`, the provider's words). Neither counts in `messages`, which is how many things were said.
+- `message` with the id of a `turn-work` row opens it: its calls, with their input and output, read again from the journal of
+  Core. On a computer that does not have that journal it answers `not_found`.
+
 ## Cloud profiles
 
 `projects(profiles)` (`v2/tools/cloud-profiles.ts`) does over `/api/cloud` what Settings ▸ Profiles does; the module is
