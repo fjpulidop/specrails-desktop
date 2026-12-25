@@ -320,7 +320,10 @@ export default function PluginsPage({ onWindowOpened, inDialog = false }: { onWi
     return () => unregisterHandler('plugins-page')
   }, [registerHandler, unregisterHandler, refreshHeadroom])
 
+  // Read again when the dialog that connects a project closes: what was done in it shows in the page.
+  const connecting = projectWizard !== null
   useEffect(() => {
+    if (connecting) return
     let cancelled = false
     async function loadProjectSummary() {
       const rows = await Promise.all(projects.map(async (project) => {
@@ -347,7 +350,7 @@ export default function PluginsPage({ onWindowOpened, inDialog = false }: { onWi
     }
     void loadProjectSummary()
     return () => { cancelled = true }
-  }, [projects])
+  }, [projects, connecting])
 
   async function headroomAction(label: string, run: () => Promise<unknown>) {
     setHeadroomBusy(label)
