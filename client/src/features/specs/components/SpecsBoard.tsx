@@ -30,7 +30,7 @@ import {
   BoardToolbarSpacer,
   BoardToolbarTitle,
 } from '../../../components/ui/board-toolbar'
-import { useElementWidth } from '../../../hooks/useElementWidth'
+import { useRowWithWords } from '../../../hooks/useRowWithWords'
 import { normalizeSpecQuery, specMatchesQuery } from '../lib/spec-search'
 import {
   isSpecStatusFilterValue,
@@ -130,7 +130,7 @@ export function SpecsBoard({
   onTicketPriorityChange,
   bulk,
 }: SpecsBoardProps) {
-  const { t } = useTranslation('specs')
+  const { t, i18n } = useTranslation('specs')
   const [jiggleMode, setJiggleMode] = useState(false)
   // Exit jiggle mode when clicking outside any card or pressing Escape.
   useEffect(() => {
@@ -412,13 +412,13 @@ export function SpecsBoard({
     return () => window.removeEventListener('keydown', handleSlash)
   }, [])
 
+  const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
   // Width tiers for the command row (measured on the row, not the viewport).
-  const [row1Ref, row1W] = useElementWidth<HTMLDivElement>()
-  const compactControls = row1W !== null && row1W < 560
+  const [row1Ref, row1W, wordsFit] = useRowWithWords<HTMLDivElement>([i18n.language, sortMode, sortDir, filterCount].join())
+  const compactControls = !wordsFit || (row1W !== null && row1W < 560)
   const iconOnlyNew = row1W !== null && row1W < 420
   const hideTitleIcon = row1W !== null && row1W < 400
 
-  const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
   const narrowed = filterCount > 0 || q !== ''
   const { isOver, setNodeRef } = useDroppable({ id: 'specs' })
   const { isOver: isOverDone, active: dragged, setNodeRef: setDoneNodeRef } = useDroppable({ id: 'done-specs' })
