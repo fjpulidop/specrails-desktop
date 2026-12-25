@@ -38,9 +38,10 @@ function Row({ projectId, rail, elsewhere, onOpen }: { projectId: string; rail: 
     <li>
       <button type="button" onClick={onOpen} data-testid="spec-rail-row" data-spec-id={rail.id} data-standing={elsewhere ? 'elsewhere' : rail.standing}
         className="flex w-full min-w-0 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
-        <span className="flex min-w-0 items-center gap-2">
+        {/* What a rail waits for takes some words: its title goes under them before it is cut to nothing. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {known && <StandingPill state="building" standing={rail.standing} seen={seen} quiet={rail.standing === 'watching-ci'} />}
-          <span className="min-w-0 flex-1 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
+          <span className="min-w-0 flex-1 basis-40 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
           <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{rail.id}</span>
         </span>
         <span className={cn('flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground', elsewhere ? 'items-center' : 'items-baseline')}>

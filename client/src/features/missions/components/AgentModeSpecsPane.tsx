@@ -104,10 +104,11 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
         }}
         onPointerDown={() => { dragged.current = false }}
         onClick={(event) => { if (!dragged.current || event.detail === 0) onOpen(ticket.id) }}
-        className="flex min-w-0 flex-1 cursor-grab items-center gap-2 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary active:cursor-grabbing"
+        className="flex min-w-0 flex-1 cursor-grab flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary active:cursor-grabbing"
       >
         <span className="shrink-0 font-mono text-caption text-muted-foreground">#{ticket.id}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-foreground" title={ticket.title}>{ticket.title}</span>
+        {/* What says how it stands goes under the title before the title is cut to nothing. */}
+        <span className="min-w-0 flex-1 basis-24 truncate text-xs text-foreground" title={ticket.title}>{ticket.title}</span>
         <ChainChip projectId={projectId} specId={ticket.id} compact className="shrink-0" />
         <SpecElsewhereMark projectId={projectId} specId={ticket.id} narrow="hidden" className="shrink-0" />
         <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="shrink-0" />

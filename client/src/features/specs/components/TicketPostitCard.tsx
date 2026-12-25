@@ -179,7 +179,7 @@ export function TicketPostitCard({
         />
       )}
       {/* Header: id + parent-epic chip (left) · priority pills (right) */}
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         {/* The number always shows whole; only the name of a parent epic gives way. */}
         <div className={`flex items-center gap-1.5 ${isChildOfEpic && parentEpicTitle ? 'min-w-0' : 'shrink-0'}`}>
           <span className="text-caption font-mono num text-muted-foreground shrink-0">#{ticket.id}</span>
@@ -209,8 +209,8 @@ export function TicketPostitCard({
             </button>
           )}
         </div>
-        {/* What does not fit is cut by the state's words, never by leaving the card. */}
-        <div className="flex min-w-0 items-center justify-end gap-1.5">
+        {/* What does not fit beside the number goes under it; what does not fit there either is cut by the state's words, never by leaving the card. */}
+        <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-1.5">
           {isEpic && (
             <Badge variant="outline" className="h-5 gap-1 px-1.5 text-caption border-accent-highlight/40 text-accent-highlight">
               <Crown className="w-2.5 h-2.5" aria-hidden />

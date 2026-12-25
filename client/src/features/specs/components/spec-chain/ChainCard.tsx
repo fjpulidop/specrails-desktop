@@ -96,8 +96,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y) outline-none">
         <RunStatePill state={lastSeen ? 'queued' : pause ? 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={lastSeen ? tc('elsewhere.seen', { when: lastSeen }) : pause ? t(`standing.${pause}`) : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
-        {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
-        <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
+        {/* The name keeps room of its own: in a narrow column it goes under a long state, and what follows it under the name. */}
+        <h3 className="min-w-0 flex-1 basis-40 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
         <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{chain.state === 'draft' ? t('chain.count', { count: chain.total }) : t('chain.progress', { done: chain.done, total: chain.total })}</span>
         {chain.prUrl && <button type="button" onClick={() => void openExternalUrl(chain.prUrl!)} data-testid="chain-pr" className={cn(QUIET, 'text-foreground')}><ExternalLink className="h-3 w-3" aria-hidden />{t('chain.pullRequest')}</button>}
