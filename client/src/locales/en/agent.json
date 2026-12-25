@@ -65,7 +65,7 @@
     "archived": "Archived"
   },
   "history": {
-    "hint": "Browsing prompt history — type to edit, ↑↓ to navigate"
+    "hint": "Your earlier messages — type to edit, ↑↓ to move between them"
   },
   "queue": {
     "send": "Queue message",
@@ -142,7 +142,7 @@
         "hint": "@ files, Specs, projects · @spec: @file: narrow it"
       },
       "trace": {
-        "title": "Trace",
+        "title": "Spec",
         "hint": "# a Spec by its number"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "Reference",
       "referenceHint": "Projects, Specs, missions",
-      "trace": "Trace",
+      "trace": "Spec",
       "traceHint": "A Spec by its number",
       "action": "Action",
       "actionHint": "Create, launch, inspect",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "Add docs, images, logs",
       "browserCapture": "Browser capture",
       "browserCaptureHint": "Capture a page region into this mission"
+    },
+    "group": {
+      "project": "This mission's project",
+      "mission": "This mission",
+      "added": "Already in the message",
+      "underWay": "Under way",
+      "specs": "Specs",
+      "files": "Files",
+      "openProject": "The open project",
+      "projects": "Projects",
+      "create": "Create",
+      "refine": "Refine",
+      "review": "Review",
+      "navigate": "Find and open",
+      "integrate": "Connect",
+      "configure": "Set up"
+    },
+    "mayCost": "May cost",
+    "actions": {
+      "createSpec": {
+        "title": "Create a Spec",
+        "subtitle": "Turn this into a Spec"
+      },
+      "updateSpec": {
+        "title": "Update a Spec",
+        "subtitle": "Change the Spec you chose"
+      },
+      "status": {
+        "title": "Show status",
+        "subtitle": "Sum up where the project stands"
+      },
+      "diagnose": {
+        "title": "Diagnose",
+        "subtitle": "Look into Git, the setup, Jira and what failed"
+      },
+      "compare": {
+        "title": "Compare",
+        "subtitle": "Compare the Specs, changes or costs you chose"
+      },
+      "summarize": {
+        "title": "Summarize",
+        "subtitle": "Shorten what you chose"
+      },
+      "saveAsSpec": {
+        "title": "Save as a Spec",
+        "subtitle": "Keep what you chose as a Spec"
+      },
+      "generateReport": {
+        "title": "Write a report",
+        "subtitle": "Make a document from what you chose"
+      },
+      "showSpend": {
+        "title": "Show spend",
+        "subtitle": "See the cost and the limits"
+      },
+      "search": {
+        "title": "Search this project",
+        "subtitle": "Find Specs, files or missions"
+      },
+      "searchAll": {
+        "title": "Search all projects",
+        "subtitle": "Look in every project"
+      },
+      "open": {
+        "title": "Open",
+        "subtitle": "Open what you chose in Specrails"
+      },
+      "showDiff": {
+        "title": "Show changes",
+        "subtitle": "See what the work you chose changed"
+      },
+      "filesTouched": {
+        "title": "Show files touched",
+        "subtitle": "See which files the work you chose touched"
+      },
+      "connectJira": {
+        "title": "Connect Jira",
+        "subtitle": "Tie the project to a Jira board"
+      },
+      "syncJira": {
+        "title": "Sync Jira",
+        "subtitle": "Bring the Specs up to date with Jira"
+      },
+      "installPlugin": {
+        "title": "Install a plugin",
+        "subtitle": "See what it changes, then install it"
+      },
+      "setLimit": {
+        "title": "Set a limit",
+        "subtitle": "Change the spending limits"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "Search all projects",
+        "subtitle": "Look for “{{query}}” in every project",
+        "text": "Look for “{{query}}” in all my projects"
+      },
+      "create": {
+        "title": "Create “{{query}}”",
+        "subtitle": "Turn it into a Spec",
+        "text": "Create a Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Include closed ones",
+        "subtitle": "Look for “{{query}}” in closed and discarded Specs",
+        "text": "Look for “{{query}}” in closed and discarded Specs too"
+      },
+      "ask": {
+        "title": "Ask the agent about “{{query}}”",
+        "subtitle": "Leave it as you wrote it; the agent works it out"
+      }
     }
   },
   "mission": {
@@ -596,7 +708,7 @@
     "plan": "Start from a problem",
     "planSpec": "I want to solve this problem: "
   },
-  "emptyLegend": "↑ recalls your last prompt",
+  "emptyLegend": "↑ brings back your last message",
   "missionHome": {
     "greeting": "What should ship next in {{project}}?",
     "greetingNoProject": "What should ship next?",

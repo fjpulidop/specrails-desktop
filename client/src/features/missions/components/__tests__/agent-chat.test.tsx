@@ -1405,15 +1405,15 @@ describe('AgentChatProvider', () => {
     fireEvent.click(screen.getByLabelText('Add context or action'))
     fireEvent.click(screen.getByText('Action'))
     expect(editorText(box)).toBe('/')
-    expect(await screen.findByText('Create Spec')).toBeInTheDocument()
-    await act(async () => { fireEvent.click(screen.getByText('Create Spec')) })
+    expect(await screen.findByText('Create a Spec')).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByText('Create a Spec')) })
     await waitFor(() => expect(editorText(box)).toBe('/create spec'))
-    expect(screen.getByText('Create Spec')).toBeInTheDocument()
+    expect(screen.getByText('Create a Spec')).toBeInTheDocument()
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
     const call = vi.mocked(agentApi.sendAgentMessage).mock.calls.at(-1)!
     expect(call[1]).toBe('/create spec')
     expect(call[2]).toMatchObject({
-      contextRefs: [{ kind: 'action', id: 'action:create-spec', label: 'Create Spec', token: '/create spec' }],
+      contextRefs: [{ kind: 'action', id: 'action:create-spec', label: 'Create a Spec', token: '/create spec' }],
     })
   })
 
@@ -1451,10 +1451,10 @@ describe('AgentChatProvider', () => {
     const box = await screen.findByRole('textbox', { name: /message to the agent/i })
 
     inputEditor(box, '@missing-x', 10)
-    expect(await screen.findByText('Search all Specrails')).toBeInTheDocument()
-    expect(screen.getByText('Create "missing-x"')).toBeInTheDocument()
+    expect(await screen.findByText('Search all projects')).toBeInTheDocument()
+    expect(screen.getByText('Create “missing-x”')).toBeInTheDocument()
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
-    await waitFor(() => expect(editorText(box)).toBe('/search all projects missing-x'))
+    await waitFor(() => expect(editorText(box)).toBe('Look for “missing-x” in all my projects'))
   })
 
   it('Shift+Tab inside the panel is not intercepted and patches nothing', async () => {
