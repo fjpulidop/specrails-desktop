@@ -200,12 +200,12 @@ describe('a saved Spec in the panel', () => {
     expect(createAgentConversation).not.toHaveBeenCalled()
   })
 
-  it('gets a conversation of its own when it never had one', async () => {
+  it('gets a conversation of its own, with its name, when it never had one', async () => {
     createAgentConversation.mockResolvedValue({ id: 'conv-new' })
     const { calls } = await panel(standingOf(specRecord({ conversationId: undefined })))
     fireEvent.click(screen.getByTestId('spec-build-live'))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1' })
+    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1', title: specRecord().title })
     expect(calls[0]!.body).toEqual({ mode: 'live', conversationId: 'conv-new' })
     await waitFor(() => expect(opened).toEqual(['conv-new']))
   })
