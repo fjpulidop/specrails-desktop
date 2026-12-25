@@ -23,8 +23,7 @@ export interface TurnPieces {
   note: { text: string; at: string } | null
   /** Closed ones with a call still running: its end is still theirs. */
   unfinished: WorkPiece[]
-  /** The last thing said, whole, and how to tell the others by. */
-  lastSaid: string
+  /** Each thing it has said, whole, without the notes: the provider does not count them as what the agent says. */
   said: string[]
   images: string[]
   /** The time of the last event, and when the last piece began: the pieces of a turn never go back, and no two begin at once. */
@@ -44,10 +43,10 @@ type Step = [TurnPieces, PieceChange[]]
 
 /** What the CLI leaves in the place of a note that was cut before it was finished. */
 const CUT_NOTE = 'This part of the response was interrupted before it finished.'
-const markOf = (text: string): string => `${text.length}:${text.slice(0, 48)}:${text.slice(-48)}`
+const bare = (text: string): string => text.replace(/\s/g, '')
 const later = (turn: TurnPieces, at: string): string => at > turn.at ? at : turn.at
 
-export const newTurn = (turnId: string, at: string): TurnPieces => ({ turnId, next: 0, open: null, note: null, unfinished: [], lastSaid: '', said: [], images: [], at, began: '' })
+export const newTurn = (turnId: string, at: string): TurnPieces => ({ turnId, next: 0, open: null, note: null, unfinished: [], said: [], images: [], at, began: '' })
 
 function beginning(turn: TurnPieces, at: string): string {
   const now = later(turn, at)
@@ -67,18 +66,18 @@ export function boundary(turn: TurnPieces, at: string): Step {
     return [{ ...rest, unfinished: isRunning ? [...turn.unfinished, open] : turn.unfinished }, [{ change: 'closed', piece: open, endedAt: now, work: workOf(turn.turnId, open, now) }]]
   }
   const piece = { ...open, text: open.text.trimEnd() }
-  return [{ ...rest, lastSaid: piece.text, said: [...turn.said, markOf(piece.text.trim())] }, [{ change: 'closed', piece, endedAt: now }]]
+  return [{ ...rest, said: [...turn.said, piece.text.trim()] }, [{ change: 'closed', piece, endedAt: now }]]
 }
 
 export function said(turn: TurnPieces, { messageId = null, delta, at }: { messageId?: string | null; delta: string; at: string }): Step {
   const { open } = turn
   if (open?.kind === 'said' && (messageId === null || open.messageId === null || open.messageId === messageId)) {
     const grown = { ...open, messageId: open.messageId ?? messageId, text: open.text + delta }
-    return [{ ...turn, open: grown, note: null, at: later(turn, at) }, delta ? [{ change: 'grew', piece: grown, offset: open.text.length, delta }] : []]
+    return [{ ...turn, open: grown, note: delta.trim() ? null : turn.note, at: later(turn, at) }, delta ? [{ change: 'grew', piece: grown, offset: open.text.length, delta }] : []]
   }
   // Empty lines are the space in front of a message, not one.
   const text = delta.replace(/^(?:[^\S\n]*\n)+/, '')
-  if (!text.trim()) return [{ ...turn, note: null }, []]
+  if (!text.trim()) return [turn, []]
   const [closed, changes] = boundary(turn, at)
   const piece: SaidPiece = { kind: 'said', index: closed.next, messageId, startedAt: beginning(closed, at), text }
   return [{ ...closed, next: closed.next + 1, open: piece, began: piece.startedAt }, [...changes, { change: 'grew', piece, offset: 0, delta: text }]]
@@ -106,8 +105,10 @@ export function callStarted(turn: TurnPieces, { id, tool, input, at, seq }: { id
     // What it writes for whoever is watching comes as thinking right in front of the call it introduces.
     const { note } = turn
     move(boundary(turn, note.at))
+    const spoken = turn.said
     move(said(turn, { delta: note.text, at: note.at }))
     move(boundary(turn, at))
+    turn = { ...turn, said: spoken }
   }
   if (turn.open?.kind === 'said') move(boundary(turn, at))
   const before = turn.open as WorkPiece | null
@@ -145,31 +146,33 @@ export function callEnded(turn: TurnPieces, { id, state, at, seq }: { id: string
   ]
 }
 
-/** What of `whole` was not streamed: `already` is how it begins, give or take the space around it. */
-function missing(already: string, whole: string): { kept: string; delta: string } | null {
-  const known = already.trim()
-  if (whole.length <= known.length || !whole.startsWith(known)) return null
-  const rest = whole.slice(known.length)
-  const space = already.slice(already.trimEnd().length)
-  return rest.startsWith(space) ? { kept: already, delta: rest.slice(space.length) } : { kept: already.trimEnd(), delta: rest }
+/** What of `whole` comes after `known`, give or take the space in them; null when it does not begin with it. */
+function after(known: string, whole: string): string | null {
+  const start = bare(known)
+  if (!start || !bare(whole).startsWith(start)) return null
+  let end = 0
+  for (let left = start.length; left > 0; end++) if (bare(whole[end]!)) left--
+  return whole.slice(end)
 }
 
 /**
- * What the provider says of the turn at its end is what was streamed, or its last part. It counts only where that fell
- * short, or where nothing was.
+ * What of the final text was not streamed. A provider gives there its last message or all of them joined, and of a turn that
+ * was cut never more than what had come. All that was said is compared, as what is open can begin as the first thing did.
  */
+function missing(turn: TurnPieces, whole: string, isCompleted: boolean): string {
+  const open = turn.open?.kind === 'said' ? turn.open.text : ''
+  const all = turn.said.join('') + open
+  if (!bare(all)) return whole
+  if (!isCompleted || bare(all).endsWith(bare(whole))) return ''
+  return after(all, whole) ?? after(open, whole) ?? (open || turn.said.includes(whole) ? '' : whole)
+}
+
 export function ended(turn: TurnPieces, { text, isCompleted, at }: { text: string; isCompleted: boolean; at: string }): Step {
-  const whole = text.trim()
   const changes: PieceChange[] = []
   const move = ([next, more]: Step): void => { turn = next; changes.push(...more) }
-  if (turn.open?.kind === 'said') {
-    const more = missing(turn.open.text, whole)
-    if (more) move(said({ ...turn, open: { ...turn.open, text: more.kept } }, { delta: more.delta, at }))
-  } else if (whole) {
-    const last = turn.lastSaid.trim()
-    const isKnown = turn.said.includes(markOf(whole)) || (last !== '' && (whole.endsWith(last) || last.endsWith(whole)))
-    if (!turn.said.length || (isCompleted && !isKnown)) move(said(turn, { delta: whole, at }))
-  }
+  const rest = missing(turn, text.trim(), isCompleted)
+  if (rest && turn.open?.kind === 'said') turn = { ...turn, open: { ...turn.open, text: turn.open.text.trimEnd() } }
+  move(said(turn, { delta: rest, at }))
   // Nothing goes on running in a turn that is over, and that a call has no end does not say that it failed.
   const now = later(turn, at)
   const over = (piece: WorkPiece): WorkPiece => ({ ...piece, calls: piece.calls.map((call) => call.endedAt === null ? { ...call, endedAt: now, state: 'done' as const } : call) })
