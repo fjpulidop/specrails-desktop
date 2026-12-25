@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1659 source/build files. Nearby tests are linked where names
+Includes 1660 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -304,6 +304,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [AnnotationEditor.tsx](../../client/src/features/browser/components/browser-capture/AnnotationEditor.tsx) · [test](../../client/src/features/browser/components/browser-capture/AnnotationEditor.test.tsx)
 - [BrowserCaptureModal.tsx](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.test.tsx)
+- [BrowserUnavailable.tsx](../../client/src/features/browser/components/browser-capture/BrowserUnavailable.tsx)
 - [NativeBrowserPane.tsx](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.tsx) · [test](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.test.tsx)
 - [WebViewModal.tsx](../../client/src/features/browser/components/browser-capture/WebViewModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/WebViewModal.test.tsx)
 - [useBrowserCaptureSession.ts](../../client/src/features/browser/components/browser-capture/useBrowserCaptureSession.ts)
@@ -1091,7 +1092,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [tauri-shell.ts](../../client/src/lib/tauri-shell.ts)
 - [terminal-placement.ts](../../client/src/lib/terminal-placement.ts) · [test](../../client/src/lib/__tests__/terminal-placement.test.ts)
 - [titlebar-tools-inset.ts](../../client/src/lib/titlebar-tools-inset.ts)
-- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts) · [test](../../client/src/lib/__tests__/toast-class-names.test.ts)
+- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts)
 - [toasts-over-modals.ts](../../client/src/lib/toasts-over-modals.ts)
 - [ui-mode-storage.ts](../../client/src/lib/ui-mode-storage.ts)
 - [utils.ts](../../client/src/lib/utils.ts) · [test](../../client/src/lib/__tests__/utils.test.ts)

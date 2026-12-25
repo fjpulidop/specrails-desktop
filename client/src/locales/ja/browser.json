@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "ブラウザを利用できません。",
-      "devHint": "開発環境では <cmd>npx playwright install chromium</cmd> を一度実行してください。デスクトップアプリには Chromium が同梱されています。"
+      "help": "もう一度お試しください。繰り返し起きる場合は、Specrails を終了して開き直してください。"
     },
     "breadcrumb": {
       "hint": "↑ 親 · ↓ 子"
@@ -77,9 +77,9 @@
   },
   "session": {
     "connectionError": "接続エラー",
-    "lostConnection": "ブラウザとの接続が切れました。「ウェブサイトから」を閉じて開き直してください。",
+    "lostConnection": "ブラウザとの接続が切れました。",
     "tooManySessions": "開いているブラウザセッションが多すぎます。1 つ閉じてから再試行してください。",
-    "launchFailed": "サーバーでブラウザの起動に失敗しました。",
+    "launchFailed": "ブラウザが起動しませんでした。",
     "openFailed": "ブラウザを開けませんでした。"
   },
   "popup": {

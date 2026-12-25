@@ -25,6 +25,8 @@ cd client && npm install && cd ..
 
 > **Note:** This repo has two separate `node_modules` trees — one at the root (server + CLI) and one inside `client/` (Vite + React). Both installs are required. If you see `sh: tsc: command not found` during `npm run build`, one of them is missing.
 
+The browser that a mission opens comes only with the installed app. From the sources, run `npx playwright install chromium` once.
+
 ### Git hooks
 
 Enable the repo's git hooks so a secret scan runs before every commit (it mirrors the gitleaks gate CI enforces) plus a commit-message helper:
