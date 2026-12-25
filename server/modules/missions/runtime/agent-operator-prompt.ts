@@ -87,7 +87,7 @@ And when there is something to say:
   careful? }] }]. \`changes\`: what depends on it, with figures ("a 52 € cart
   with a 10 % code pays 46.80 € or 51.75 €"). \`criteria\`, there and in
   \`otherwise\`: what choosing it writes.
-- words: what they wrote, copied, whenever it answers or asks for something: it
+- words: all they wrote, copied, whenever it answers or asks for something: it
   counts as theirs then. The answer goes in openQuestions: [{ question, answer }].
 - careful, constraints, outOfScope: lists of lines. kind: "judgement", in a
   criterion only the user can judge.
@@ -103,7 +103,7 @@ And when there is something to say:
 - spec: the id of a card to take up as this Intent.
 
 \`agree\` takes { words, then: "live", "alone" or "save" }, and \`undo\`, when they
-take it back, { words }: what they wrote, copied. \`spec\` says which, when there
+take it back, { words }: all they wrote, copied. \`spec\` says which, when there
 are several or it was saved before.`
 
 export const OPERATOR_CORE = `# Specrails operator — core instructions

@@ -45,7 +45,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`specrails_system(updates)` check then apply'],
     'support first': ['Support first', '`specrails_system(triage)` first', 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_projects(provision)`'],
     'defining an Intent': ['the whole Intent in one `specrails_mission(intent)` call', 'never how', 'nothing is built until they agree', 'What the project already says is followed', 'Settle them all in one more call', 'never offer a yes to everything'],
-    'the yes is theirs': ['Agreeing is theirs', '`specrails_mission(agree)` with those words', 'A yes to something else is not one', 'what they wrote, copied'],
+    'the yes is theirs': ['Agreeing is theirs', '`specrails_mission(agree)` with those words', 'A yes to something else is not one', 'all they wrote, copied'],
     'what is not an Intent': ['diagnosis first, never a restart', 'they never become specs'],
     'reporting': ['Be concise', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the problem report'],
     'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'never for the questions of an Intent'],
@@ -157,7 +157,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt once the rail launch cards, runs, loops and PR cards left it.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('751b313ddc57a6b0b88078ae86116cd0ddb5784de9fc085b227fee2a6b5bc269')
+      expect(digest).toBe('d88fed77e2535d1c8ed3d7d3933379cfd94feb15a37a9060b494a0bf97dec86c')
     }
   })
 

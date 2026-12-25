@@ -4,7 +4,7 @@ import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newInten
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
 const hash = (text: string): string => 'h' + text.length + ':' + text
-const said: Said = { text: 'Yes, but with a semicolon', at: T1, messageId: '12' }
+const said: Said = { text: 'Yes, but with a semicolon', at: T1, messageId: '12' }, yes: Said = { ...said, text: 'Yes, go ahead' }
 function code(run: () => unknown): string { try { run() } catch (error) { if (error instanceof SpecRecordError) return error.code; throw error } return 'no error' }
 
 const SEPARATOR = 'Which separator?'
@@ -167,25 +167,61 @@ describe('presenting an Intent', () => {
     const first = defineIntent(newIntent(7, T0), input, 'agent', T1, { said })
     expect(first.wordedAt).toBe(T1)
     expect(untouchedQuestions(first)).toHaveLength(1)
-    const passing = (more: DefineInput): string | undefined => defineIntent(defined(), { keep: true, ...more }, 'agent', T2, { said }).wordedAt
+    const passing = (more: DefineInput): string | undefined => defineIntent(defined(), { keep: true, ...more }, 'agent', T2, { said: yes }).wordedAt
     const lines = (count: number): DefineInput['criteria'] => Array.from({ length: count }, (_, index) => ({ text: `Line ${index + 1}.` }))
-    expect(passing({ openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }], drop: ['C1'], small: true, criteria: lines(2) })).toBe(T0)
-    expect(passing({ criteria: [{ id: 'C1', text: 'With 3 active customers, the file has 3 rows.' }], constraints: ['Only for the owner.'] })).toBe(T0)
-    expect(passing({ criteria: lines(3) })).toBe(T2)
-    expect(passing({ outcome: 'Another thing altogether.' })).toBe(T2)
+    expect(passing({ openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }], drop: ['C1'], small: true, criteria: lines(3) })).toBe(T0)
+    // What it is called and how it will be seen follow what changes.
+    expect(passing({ title: 'Export active customers', outcome: 'The active ones can be exported.', seeing: 'Press Export.', criteria: [{ id: 'C1', text: 'With 3 active customers, the file has 3 rows.' }], constraints: ['Only for the owner.'] })).toBe(T0)
+    expect(passing({ criteria: lines(4) })).toBe(T2)
+    expect(passing({ problem: 'Another one.', outcome: 'Another thing altogether.', criteria: lines(2) })).toBe(T2)
     expect(passing({ openQuestions: [{ question: 'Who can export?' }] })).toBe(T2)
+    expect(passing({ careful: ['The file has personal data.'] })).toBe(T2)
   })
 
-  it('counts all that changed on their words since they last had it in front, also what goes and what is turned over', () => {
-    const lines = ['One.', 'Two.', 'Three.', 'Four.'].map(text => ({ text })), whole = defined({ criteria: lines, decisions: ['A.', 'B.', 'C.'].map(text => ({ text, reason: 'It is usual.' })) })
-    const after = (...calls: DefineInput[]): string | undefined => calls.reduce((record, more) => defineIntent(record, { keep: true, ...more }, 'agent', T2, { said }), whole).wordedAt
-    expect([after({ drop: ['C1', 'C2'] }), after({ drop: ['C1', 'C2', 'C3'] })]).toEqual([T0, T2])
-    const turned = (count: number): DefineInput['decisions'] => ['D1', 'D2', 'D3'].slice(0, count).map(id => ({ id, text: `Not ${id}.`, reason: '' }))
-    expect([after({ decisions: turned(2) }), after({ decisions: turned(3) })]).toEqual([T0, T2])
+  it('takes more changes with that yes the more they wrote in it: what a sentence asks for can be in every criterion', () => {
+    const whole = defined({ criteria: ['One.', 'Two.', 'Three.', 'Four.'].map(text => ({ text })) })
+    const changed: DefineInput = { keep: true, outcome: 'Both are seen.', criteria: ['First.', 'Second.', 'Third.', 'Fourth.'].map((text, index) => ({ id: `C${index + 1}`, text })) }
+    const on = (text: string): string | undefined => { const theirs = { ...yes, text }; return defineIntent(whole, changed, 'agent', T2, { said: theirs, front: { said: theirs, record: whole } }).wordedAt }
+    expect(['Yes, go ahead', 'Yes, but only when it is sent home', '好，保存吧', '好，不过只在送货上门时显示'].map(on)).toEqual([T2, T0, T2, T0])
+  })
+
+  it('counts all that changed on their words since they had it in front, also what goes and what is turned over', () => {
+    const lines = ['One.', 'Two.', 'Three.', 'Four.', 'Five.'].map(text => ({ text })), whole = defined({ criteria: lines, decisions: ['A.', 'B.', 'C.', 'D.'].map(text => ({ text, reason: 'It is usual.' })) })
+    const after = (...calls: DefineInput[]): string | undefined => calls.reduce((record, more) => defineIntent(record, { keep: true, ...more }, 'agent', T2, { said: yes, front: { said: yes, record: whole } }), whole).wordedAt
+    expect([after({ drop: ['C1', 'C2', 'C3'] }), after({ drop: ['C1', 'C2', 'C3', 'C4'] })]).toEqual([T0, T2])
+    const turned = (count: number): DefineInput['decisions'] => ['D1', 'D2', 'D3', 'D4'].slice(0, count).map(id => ({ id, text: `Not ${id}.`, reason: '' }))
+    expect([after({ decisions: turned(3) }), after({ decisions: turned(4) })]).toEqual([T0, T2])
     // One in each call, on the same words.
-    expect([after({ drop: ['C1'] }, { drop: ['C2'] }), after({ drop: ['C1'] }, { drop: ['C2'] }, { drop: ['C3'] })]).toEqual([T0, T2])
+    expect([after({ drop: ['C1'] }, { drop: ['C2'] }, { drop: ['C3'] }), after({ drop: ['C1', 'C2'] }, { drop: ['C3'] }, { drop: ['C4'] })]).toEqual([T0, T2])
+    // The same piece worded again, or put back, is not one more.
+    const worded = (text: string): DefineInput => ({ criteria: [{ id: 'C1', text }, { id: 'C2', text: `${text} too` }, { id: 'C3', text }] })
+    expect(after(worded('First.'), worded('Second.'), { criteria: [{ id: 'C3', text: 'Three.' }], drop: ['C4'] })).toBe(T0)
+    // An amount that is in every example, or a name, is one change wherever it is.
+    const amount = (figure: number, called = 'free delivery'): DefineInput => ({
+      outcome: `There is ${called} from ${figure} €.`, constraints: [`The ${figure} € are after discounts.`],
+      criteria: [`With ${figure} € there is ${called}.`, `With ${figure - 1},50 € there is no ${called}.`, `The basket says «${called} from ${figure} €».`, `So does the catalogue: «${called} from ${figure} €».`].map((text, index) => ({ id: `C${index + 1}`, text })),
+    })
+    const priced = defined(amount(40)), repriced = (input: DefineInput): string | undefined => defineIntent(priced, { keep: true, ...input }, 'agent', T2, { said: yes, front: { said: yes, record: priced } }).wordedAt
+    expect([repriced(amount(45)), repriced(amount(40, 'no charge')), repriced(amount(45, 'no charge'))]).toEqual([T0, T0, T0])
     // What they choose is not the agent's to count.
-    expect(after({ drop: ['C1'] }, { drop: ['C2'] }, { small: true, openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }] })).toBe(T0)
+    expect(after({ drop: ['C1', 'C2'] }, { drop: ['C3'] }, { small: true, openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }] })).toBe(T0)
+    // Nobody knows any more how they had it: each call counts.
+    const blind = (...calls: DefineInput[]): string | undefined => calls.reduce((record, more) => defineIntent(record, { keep: true, ...more }, 'agent', T2, { said: yes }), whole).wordedAt
+    expect([blind(worded('First.')), blind(worded('First.'), { criteria: [{ id: 'C1', text: 'Second.' }] })]).toEqual([T0, T2])
+  })
+
+  it('holds that yes while what was marked in what they asked for is settled, also without their words again', () => {
+    const front = { said: yes, record: read(defined()) }, asked = defineIntent(front.record, { keep: true, criteria: [{ id: 'C1', text: 'With 3 active customers, the file has 3 rows.' }, { text: 'The header is in bold.' }] }, 'agent', T2, { said: yes, front })
+    const marked = read(asked, [{ about: 'criterion', criterionId: 'C1', text: 'Which customers?' }, { about: 'question', text: 'Is the total in bold too?', who: 'person' }, { about: 'coverage', text: 'Nobody in the list.' }])
+    const settling: DefineInput = { criteria: [{ id: 'C1', text: 'With 3 active customers and 1 archived, the file has 3 rows.' }, { text: 'With nobody, it says so.', answers: ['M3'] }], decisions: [{ text: 'Only the header is in bold.', reason: 'It is what they asked for.', answers: ['M2'] }] }
+    const wordedAt = (record: SpecRecord, more: DefineInput, since = front): string | undefined => defineIntent(record, { keep: true, ...more }, 'agent', T2, { front: since }).wordedAt
+    expect(wordedAt(marked, settling)).toBe(T0)
+    // What is tidied with it counts with what they asked for, and a question is something they have not seen.
+    expect([wordedAt(marked, { ...settling, outOfScope: ['Printing it.'] }), wordedAt(marked, { ...settling, outOfScope: ['Printing it.', 'Sending it.'] })]).toEqual([T0, T2])
+    expect(wordedAt(marked, { openQuestions: [{ question: 'Is the total in bold too?', answers: ['M2'] }] } as DefineInput)).toBe(T2)
+    // Nothing was changed on their words yet: settling it is the agent's own.
+    const before = read(defined(), [{ about: 'criterion', criterionId: 'C1', text: 'Which customers?' }])
+    expect(wordedAt(before, { criteria: settling.criteria!.slice(0, 1) }, { said: yes, record: before })).toBe(T2)
   })
 
   it('says what a criterion was when the person had accepted it, until they accept it again or it goes back', () => {

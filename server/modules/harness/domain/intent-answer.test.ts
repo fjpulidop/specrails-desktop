@@ -22,8 +22,10 @@ describe('what an agent is answered when it presents an Intent', () => {
   })
   it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
     expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')
-    expect(said({ said: true })).toContain('call agree now with the same words')
+    expect(said({ said: true })).toBe('Spec 12: corrected.\nRead and ready. If what they wrote was their yes too, call agree now with all they wrote, and tell them what you decided since. If not, give your short reply: the user has the card.')
     expect(said({ said: true, missing: ['It has no title.'], next: 'incomplete' })).not.toContain('agree')
+    // One thing is next, also when there is something to settle before.
+    expect(said({ said: true, next: 'settle', marks: [mark] })).toMatch(/\nA reader who was not here marked this\. Settle all of it in one more call, .* and then call agree with all they wrote\.$/)
   })
   it('speaks for a whole plan with what is most behind, and says which steps were not taken', () => {
     const steps: AnsweredIntent[] = [{ id: 1, step: 1, next: 'done' }, { id: 2, step: 2, next: 'settle', marks: [mark] }, { id: 3, step: 3, next: 'incomplete', missing: ['It has no title.'] }]
