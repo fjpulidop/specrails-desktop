@@ -34,6 +34,8 @@ describe('what the agent building a Spec is told', () => {
     // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.
     expect(BUILD_INSTRUCTIONS).toContain('When the tests have nothing that drives what the person uses')
     expect(BUILD_INSTRUCTIONS).toContain('with what the project already runs on: never a new dependency for it, nor a program the project does not ask for')
+    // Inside an assistant's sandbox a browser may start and never open a page: the machine runs that test, its shell does not.
+    expect(BUILD_INSTRUCTIONS).toContain('prove runs that test outside of it')
   })
 
   it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {

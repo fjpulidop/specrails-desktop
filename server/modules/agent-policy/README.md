@@ -92,6 +92,9 @@ Stack-neutral: the project's own declaration is the only list of commands.
   other settings key (the connectors' `deniedMcpServers`, the person's own hooks
   and plugins that [user-environment](../user-environment/README.md) chains
   beside ours) is kept.
+- A command of a build's shell holds its turn 60 seconds, and 90 when the agent asks
+  for more; then Claude goes on with it in the background. Whoever sets either limit,
+  in the project or on their computer, keeps theirs.
 - The hook never answers `allow`; it fails open except for deny-list shapes.
 - Steering is agent-facing only: never a marker, a spooled report or a
   `systemMessage`.
