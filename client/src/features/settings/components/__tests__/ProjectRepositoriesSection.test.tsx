@@ -30,7 +30,7 @@ describe('ProjectRepositoriesSection', () => {
     await user.type(screen.getByRole('textbox', { name: 'Integration branch' }), 'main')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(desktop.refreshProjects).toHaveBeenCalled())
-    expect(fetch).toHaveBeenCalledWith('/api/projects/p1/repositories/primary-p1', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Renamed app', integrationBranch: 'main', workspacePath: null, workspacePaths: null, pushAfterLocalMerge: false }) }))
+    expect(fetch).toHaveBeenCalledWith('/api/projects/p1/repositories/primary-p1', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Renamed app', integrationBranch: 'main', workspacePath: null, workspacePaths: null }) }))
   })
 
   it('adds a member, refreshes the inventory and preserves IDs when only renaming a referenced secondary', async () => {
@@ -48,34 +48,15 @@ describe('ProjectRepositoriesSection', () => {
     await user.clear(screen.getByRole('textbox', { name: 'Name' }))
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Backend')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/projects/p1/repositories/api', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Backend', integrationBranch: 'develop', workspacePath: null, workspacePaths: null, pushAfterLocalMerge: false }) })))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/projects/p1/repositories/api', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Backend', integrationBranch: 'develop', workspacePath: null, workspacePaths: null }) })))
   })
 
-  it('turns on pushing after a local integration for a Git repository and shows it in the list', async () => {
+  it('asks of a repository only what a build uses, and shows the branch it starts from', async () => {
     const user = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValue(response({ repositories: [primary, { ...api, pushAfterLocalMerge: true }] }) as Response)
     render(<ProjectRepositoriesSection />)
-    expect(screen.queryByText('Pushes to origin')).not.toBeInTheDocument()
+    expect(screen.getByText('Integration branch: develop')).toBeInTheDocument()
     await user.click(within(screen.getByText('API').parentElement!).getByRole('button', { name: 'Edit' }))
-    const toggle = screen.getByRole('switch', { name: 'Push after integrating locally' })
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(toggle).toHaveAccessibleDescription(/never forced/i)
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Pushes to origin')
-    expect(fetch).toHaveBeenCalledWith('/api/projects/p1/repositories/api', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'API', integrationBranch: 'develop', workspacePath: null, workspacePaths: null, pushAfterLocalMerge: true }) }))
-  })
-
-  it('offers no push choice for context-only folders or while adding', async () => {
-    const user = userEvent.setup()
-    const notes: ProjectRepository = { ...api, id: 'notes', name: 'Notes', path: '/projects/notes', kind: 'folder', integrationBranch: null }
-    desktop.projects = [makeProject('p1', [primary, notes])]
-    render(<ProjectRepositoriesSection />)
-    await user.click(within(screen.getByText('Notes').parentElement!).getByRole('button', { name: 'Edit' }))
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Add folder' }))
+    expect(screen.getAllByRole('textbox').map(field => field.closest('label')!.firstChild!.textContent)).toEqual(['Name', 'Folder path', 'Code workspace path', 'Integration branch'])
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 

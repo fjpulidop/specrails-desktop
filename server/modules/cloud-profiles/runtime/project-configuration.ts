@@ -93,7 +93,7 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
     .map(folder => path.relative(repository.path, folder).split(path.sep).join('/')).filter(Boolean)
   const describe = (repository: ProjectRepository): JsonObject => {
     const workspacePaths = workspacesOf(repository)
-    return { ...(repository.integrationBranch ? { integrationBranch: repository.integrationBranch } : {}), ...(repository.pushAfterLocalMerge ? { pushAfterLocalMerge: true } : {}), ...(workspacePaths.length ? { workspacePaths } : {}) }
+    return { ...(repository.integrationBranch ? { integrationBranch: repository.integrationBranch } : {}), ...(workspacePaths.length ? { workspacePaths } : {}) }
   }
   function settingsHere(): JsonObject {
     const settings = service.getSettings() as unknown as JsonObject
@@ -126,7 +126,6 @@ export function createProjectConfiguration(deps: ProjectConfigurationDeps) {
       const there = part(part(wanted, 'repositories'), deps.sharedOf(repository.id)), here = describe(repository)
       const change = (key: string, patch: () => Partial<ProjectRepositoryInput>): void => set('repositories', here[key], there[key], () => deps.updateRepository(repository.id, patch()))
       change('integrationBranch', () => ({ integrationBranch: (there.integrationBranch ?? null) as string | null }))
-      change('pushAfterLocalMerge', () => ({ pushAfterLocalMerge: typeof (there.pushAfterLocalMerge ?? false) === 'boolean' ? there.pushAfterLocalMerge === true : refuse() }))
       change('workspacePaths', () => there.workspacePaths === undefined ? { workspacePath: null, workspacePaths: null } : { workspacePaths: there.workspacePaths as string[] })
     }
     return [...changed]

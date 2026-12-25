@@ -1210,14 +1210,12 @@ export function addProject(
 interface ProjectRepositoryRaw {
   id: string; project_id: string; name: string; path: string; is_primary: number
   kind: 'git' | 'folder'; integration_branch: string | null; added_at: string; workspace_path: string | null; workspace_paths: string | null
-  push_after_local_merge?: number | null
 }
 
 export function listProjectRepositories(db: DbInstance, projectId: string): ProjectRepository[] {
   return (db.prepare('SELECT * FROM project_repositories WHERE project_id = ? ORDER BY is_primary DESC, added_at, rowid').all(projectId) as ProjectRepositoryRaw[]).map((row) => ({
     id: row.id, projectId: row.project_id, name: row.name, path: row.path,
     isPrimary: row.is_primary === 1, kind: row.kind, integrationBranch: row.integration_branch,
-    pushAfterLocalMerge: row.push_after_local_merge === 1,
     addedAt: row.added_at, available: repositoryAvailable(row.path) && (row.workspace_paths ? (JSON.parse(row.workspace_paths) as string[]).every(repositoryAvailable) : repositoryAvailable(row.workspace_path ?? row.path)),
     ...(row.workspace_path ? { workspacePath: row.workspace_path } : {}),
     ...(row.workspace_paths ? { workspacePaths: JSON.parse(row.workspace_paths) as string[] } : {}),
@@ -1260,10 +1258,8 @@ export function updateProjectRepository(db: DbInstance, projectId: string, repos
     root.gitIdentity = (db.prepare('SELECT git_identity FROM project_repositories WHERE id = ?').get(repositoryId) as { git_identity: string | null }).git_identity
   }
   assertDistinctRepositories([...repositories.filter((repo) => repo.id !== repositoryId).map(asRegistered), root])
-  if (input.pushAfterLocalMerge !== undefined && typeof input.pushAfterLocalMerge !== 'boolean') throw new RepositoryValidationError('pushAfterLocalMerge must be true or false')
-  const pushAfterLocalMerge = input.pushAfterLocalMerge ?? current.pushAfterLocalMerge ?? false
-  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ?, push_after_local_merge = ? WHERE project_id = ? AND id = ?')
-    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, pushAfterLocalMerge ? 1 : 0, projectId, repositoryId)
+  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ? WHERE project_id = ? AND id = ?')
+    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, projectId, repositoryId)
   return listProjectRepositories(db, projectId).find((repo) => repo.id === repositoryId)!
 }
 

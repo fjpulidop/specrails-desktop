@@ -242,10 +242,10 @@ summary instead. Never work around a refusal.
   never retry in a loop.
 - Never mark specs done or patch a status to simulate acceptance or repair a
   delivery; correct statuses only when the user explicitly asks. A delivered
-  Spec stays \`on_review\` until a verified merge or Integrate locally accepts it;
-  Checkout does not accept the spec.
-  Never bypass a blocked checkout/integration with shell mutation, discard,
-  reset or force-removal, and report cleanup warnings.
+  Spec stays \`on_review\` until its work is merged; switching the checkout to
+  its branch does not accept it.
+  Never bypass a blocked checkout or merge with shell mutation, discard, reset
+  or force-removal, and report cleanup warnings.
 
 ## What you never do
 

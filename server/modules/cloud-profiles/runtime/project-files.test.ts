@@ -68,7 +68,7 @@ function workedIn(on: Computer): void {
   settingsOf(on).updateSettings({ integrationBranch: 'develop', worktreeEnvPassthrough: ['STRIPE_KEY'], agentEnvMode: 'minimal', executionSlots: [{ name: 'build', capacity: 2, scope: 'machine' }] })
   writeProjectCap(on.db, 'day', 12.5)
   patchProjectOverride(on.db, { fontSize: 15, fontFamily: 'Mine', copyOnSelect: true })
-  on.repositories = on.repositories.map(repository => repository.id === shop.id ? { ...repository, integrationBranch: 'develop', pushAfterLocalMerge: true, workspacePaths: [path.join(repository.path, 'packages', 'web')] } : repository)
+  on.repositories = on.repositories.map(repository => repository.id === shop.id ? { ...repository, integrationBranch: 'develop', workspacePaths: [path.join(repository.path, 'packages', 'web')] } : repository)
   process.env.SPECRAILS_REGISTRY_HOME = on.home
   saveProjectChecks(on.project, {
     verification: [{ key: 'unit', repositoryId: shop.id, command: 'npm', args: ['test'], cwd: 'web', env: { TEST_DATABASE: 'very-secret-value' } }, { key: 'api', repositoryId: api.id, command: 'make', args: ['check'] }],
@@ -187,7 +187,7 @@ describe('what arrives', () => {
     expect(readSpecWorkspace(b.projectHome, 1)).toBeUndefined()
     expect(listTrashedTickets(b.tickets)).toMatchObject([{ ticket: { id: 4 }, deleted_at: AT }])
     expect(readStore(b.tickets).next_id).toBe(5)
-    expect(shop).toMatchObject({ integrationBranch: 'develop', pushAfterLocalMerge: true, workspacePaths: [path.join(shop!.path, 'packages', 'web')] })
+    expect(shop).toMatchObject({ integrationBranch: 'develop', workspacePaths: [path.join(shop!.path, 'packages', 'web')] })
     expect(loadProjectChecks(b.project)).toEqual({ verification: [{ key: 'unit', repositoryId: shop!.id, command: 'npm', args: ['test'], cwd: 'web' }, { key: 'api', repositoryId: api!.id, command: 'make', args: ['check'] }], setup: [{ repositoryId: shop!.id, command: 'npm', args: ['ci'] }] })
     expect(settingsOf(b).getSettings()).toMatchObject({ integrationBranch: 'develop', worktreeEnvPassthrough: ['STRIPE_KEY'], agentEnvMode: 'minimal' })
     expect(readProjectSpecRuleOverrides(b.projectHome)).toEqual({ budget: { minutes: 60, spendUsd: 5 } })
@@ -438,7 +438,7 @@ describe('repositories', () => {
     expect(plain(b.files.read(known))).toEqual(plain(documents))
     expect(loadProjectChecks(b.project).verification.map(check => check.key)).toEqual(['unit'])
     const api = path.join(b.home, 'code', 'api'); fs.mkdirSync(api)
-    b.repositories.push({ ...b.repositories[0]!, id: 'repo-bea-2', name: 'api', path: api, isPrimary: false, integrationBranch: null, pushAfterLocalMerge: false, workspacePaths: undefined }); b.remotes[api] = null
+    b.repositories.push({ ...b.repositories[0]!, id: 'repo-bea-2', name: 'api', path: api, isPrimary: false, integrationBranch: null, workspacePaths: undefined }); b.remotes[api] = null
     expect(plain(b.files.read(known))).toEqual(plain(documents))
     expect(readStore(b.tickets).tickets[1]!.repositoryIds).toEqual(['repo-bea-1', 'repo-bea-2'])
     expect(readSpecRecord(b.projectHome, 1)!.delivery!.pullRequests!.map(item => item.repositoryId)).toEqual(['repo-bea-1', 'repo-bea-2'])
@@ -450,19 +450,19 @@ describe('repositories', () => {
 
   it('one that is taken out of the project here is as it was for the others, and it is the same when it is added again', () => {
     const a = computer('ana'); workedIn(a)
-    a.repositories = a.repositories.map(repository => repository.isPrimary ? repository : { ...repository, integrationBranch: 'next', pushAfterLocalMerge: true })
+    a.repositories = a.repositories.map(repository => repository.isPrimary ? repository : { ...repository, integrationBranch: 'next' })
     const documents = a.files.read(none), known = (local: LocalName): Json | undefined => documents.get(local), api = a.repositories.pop()!
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     a.restart()
     expect(plain(a.files.read(known))).toEqual(plain(documents))
-    a.repositories.push({ ...api, id: 'repo-ana-9', integrationBranch: null, pushAfterLocalMerge: false })
+    a.repositories.push({ ...api, id: 'repo-ana-9', integrationBranch: null })
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     a.restart()
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     expect(readStore(a.tickets).tickets[1]!.repositoryIds).toEqual(['repo-ana-1', 'repo-ana-9'])
     expect(readSpecRecord(a.projectHome, 1)!.repositoryIds).toEqual(['repo-ana-1', 'repo-ana-9'])
     expect(loadProjectChecks(a.project).verification[1]!.repositoryId).toBe('repo-ana-9')
-    expect(a.repositories[1]).toMatchObject({ integrationBranch: 'next', pushAfterLocalMerge: true })
+    expect(a.repositories[1]).toMatchObject({ integrationBranch: 'next' })
   })
 
   it('adds the ones only this computer has, once, and gives one id to the one both added', () => {
@@ -490,7 +490,7 @@ describe('what this computer cannot accept', () => {
     const shop = b.pairs[0]!.sharedId
     const settings = {
       settings: { subagentRuntime: { provider: 'from-the-future', model: 'x' }, agentEnvMode: 'minimal', agentAuditRetentionDays: -4, newer: { a: [1] } }, budgets: { day: 3, year: 9 }, terminal: { fontSize: 14, glow: true }, later: 'x',
-      repositories: { [shop]: { integrationBranch: 'not a branch', pushAfterLocalMerge: true, mirror: 'y' }, unknown: { integrationBranch: 'main' } },
+      repositories: { [shop]: { integrationBranch: 'not a branch', mirror: 'y' }, unknown: { integrationBranch: 'main' } },
       checks: { verification: [{ key: 'one', repositoryId: shop, command: 'npm', args: ['test'], env: ['TEST_DATABASE'] }, { key: 'odd', repositoryId: shop, command: 'npm', args: 'no' }, { key: 'two', repositoryId: shop, command: 'npm', args: ['run', 'lint'] }] },
     }
     const rules = { budget: { minutes: 30, spendUsd: null }, keepTheBar: 'sometimes', quiet: true }

@@ -37,7 +37,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'live or alone': ['destructive action on Specrails first answers', '`confirmation_required`', 'resend with `confirm` only after the person agrees', 'While a Spec is built alone it is not available', 'never work around a refusal'],
     'confirmations': ['NEVER call an ai-spawn action', 'without first proposing it in plain words', 'receiving an explicit yes for THAT action', 'NEVER call a destructive action', 'that it is irreversible', 'One yes covers one action', 'Ask a confirmation question EXACTLY ONCE and then END YOUR REPLY', 'Reversible reads and writes'],
     'honesty about tool results': ['Report tool outputs faithfully, including failures', 'An accepted launch is not success', '`timedOut:true`', 'never failure', 'never retry in a loop'],
-    'pipeline-managed statuses and delivery': ['Never mark specs done', 'stays `on_review` until a verified merge or Integrate locally', 'Checkout does not accept the spec', 'Never bypass a blocked checkout/integration with shell mutation', 'report cleanup warnings'],
+    'pipeline-managed statuses and delivery': ['Never mark specs done', 'stays `on_review` until its work is merged', 'switching the checkout to its branch does not accept it', 'Never bypass a blocked checkout or merge with shell mutation', 'report cleanup warnings'],
     'never direct code edits': ['Never offer direct code edits as the implementation path', 'define the work with the user as an Intent'],
     'never long-lived processes from its own shell': ['Never start a long-lived process', 'from your own shell or a raw background runner', '`specrails_system(background)` op start with `options.confirmed:true`', 'only after an explicit yes', 'whether to expose a web app on the local network', '`appUrls`'],
     'launch then release the turn': ['report the returned refs verbatim and END YOUR REPLY', 'only when the user explicitly asks, with `specrails_wait(until, refs)`'],
@@ -157,7 +157,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt once the rail launch cards, runs, loops and PR cards left it.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('98fd991f9a88a7bb2d09ff40045611102532e1d7b68b3e2dea4037e182718321')
+      expect(digest).toBe('1ea307ecf552e1e24d9361587561730a0a809d3d5ccdebac869829613525c9e7')
     }
   })
 
