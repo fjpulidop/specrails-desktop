@@ -1,0 +1,105 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { changeIntentPart, type DefineInput } from '../../specs/domain/intent-card'
+import type { Said, SpecRecord } from '../../specs/domain/spec-record'
+import { PERSON } from '../../specs/domain/spec-history'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import type { BuildEnv } from './build-service'
+import { presentByAgent, type DefiningPorts, type PresentedByAgent, type PresentedFrom, type WhatIsPresented } from './define-service'
+
+const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
+const INTENT: DefineInput = { title: 'Export customers', problem: 'They copy the list.', outcome: 'The list goes out as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It has a row for each one.' }], found: { places: [{ path: 'src/export.ts', why: 'the rows' }], today: 'It cannot be exported.' } }
+let root: string, env: BuildEnv, answers: object[][], seen: string[], reads: number
+/** The person does something while it is being read. */
+let meanwhile: (() => void) | undefined
+const ports: DefiningPorts = {
+  readerOf: () => ({ projectId: 'p', project: { slug: 'p', path: root }, provider: 'claude', model: 'm', runModel: async () => { reads += 1; meanwhile?.(); meanwhile = undefined; return { ...usage, text: JSON.stringify({ marks: answers.shift() ?? [] }) } } }),
+  onStep: () => undefined, onStored: ({ record }, created) => { seen.push(`${created ? 'card' : 'change'} ${record.id}, read ${reads}`) }, onPlan: chain => { seen.push(`plan ${chain.specs.length}`) },
+}
+const now = (id: number): SpecRecord => loadSpec(env, id).record
+const hand = (id: number, change: object): void => { changeSpec(PERSON, env, id, (record, at) => changeIntentPart(record, change, at)) }
+const send = (given: Partial<WhatIsPresented>, from: Partial<PresentedFrom> = {}): Promise<PresentedByAgent> => presentByAgent(PERSON, env, { conversationId: 'conv', intent: {}, ...given }, { repositories: [{ id: 'shop', name: 'shop', path: path.join(root, 'project'), kind: 'folder' }], ...from }, ports)
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'define-service-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'project', 'src')); fs.writeFileSync(path.join(root, 'project', 'src', 'export.ts'), '')
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') } as BuildEnv
+  answers = []; seen = []; reads = 0; meanwhile = undefined
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('an agent presents an Intent', () => {
+  it('is stored and shown before it is read, with its pictures, and its marks come in the answer', async () => {
+    answers = [[{ about: 'criterion', criterion: 'C2', text: 'Which rows?', suggestion: 'It has a row for each customer.' }]]
+    const { records, intents } = await send({ intent: INTENT }, { pictures: [{ id: 'a1', name: 'list.png' }] })
+    expect(seen).toEqual(['card 1, read 0'])
+    expect(intents).toMatchObject([{ id: 1, created: true, next: 'settle', marks: [{ id: 'M1', criterionId: 'C2' }], numbers: 'Its criteria are C1, C2, in the order you sent them.', left: [], meanwhile: '' }])
+    expect(records).toMatchObject([{ id: 1, conversationId: 'conv', pictures: [{ id: 'a1', name: 'list.png' }], found: { places: [{ path: 'src/export.ts' }] } }])
+  })
+  it('leaves what they changed on the card as they have it, before the call and while it is read, and says so', async () => {
+    await send({ intent: INTENT })
+    hand(1, { criterion: 'C1', text: 'It is in the menu.' })
+    meanwhile = () => hand(1, { criterion: 'C2', remove: true })
+    const { intents } = await send({ intent: { ...INTENT, outcome: 'The list goes out as a file.' } })
+    expect(now(1)).toMatchObject({ outcome: 'The list goes out as a file.', criteria: [{ id: 'C1', text: 'It is in the menu.' }] })
+    expect(intents[0]!.meanwhile).toBe('They rewrote C1: "It is in the menu.". They took out C2.')
+    // It knows now.
+    expect((await send({ intent: { keep: true, seeing: 'Open the list.' } })).intents[0]!.meanwhile).toBe('')
+  })
+  it('takes a change made in their words, and as its own one that they did not say', async () => {
+    const theirs: Said = { text: 'And in bold', at: '2026-12-22T10:00:00.000Z', messageId: '7' }
+    // There was nothing in front of them yet: whatever they had said is not about it.
+    const first = await send({ intent: INTENT }, { said: () => { throw new Error('nothing to look up') } })
+    expect(first.intents[0]).not.toHaveProperty('said')
+    const said = await send({ intent: { keep: true, criteria: [{ text: 'The header is in bold.' }] } }, { said: () => theirs })
+    expect(said.intents[0]).toMatchObject({ said: true, left: [] })
+    // More than they said is another Intent: a yes given with those words does not cover it.
+    const more = await send({ intent: { keep: true, criteria: ['One.', 'Two.', 'Three.'] as never } }, { said: () => theirs })
+    expect(more.intents[0]!.left).toEqual(['You changed more than they said: their yes is theirs to give, on the card.'])
+    expect(more.intents[0]).not.toHaveProperty('said')
+    const wordedAt = now(1).wordedAt
+    const own = await send({ intent: { keep: true, criteria: [{ text: 'The header is blue.' }] } }, { said: () => null })
+    expect(own.intents[0]!.left).toEqual([expect.stringContaining('Those words are not something they wrote')])
+    expect(now(1).criteria.map(item => item.text)).toContain('The header is blue.')
+    expect(now(1).wordedAt! >= wordedAt!).toBe(true)
+  })
+  it('is asked which one their words are about when the mission has several Intents', async () => {
+    await send({ intent: INTENT })
+    const other = await send({ intent: { ...INTENT, title: 'Import' }, conversationId: 'elsewhere' })
+    changeSpec(PERSON, env, other.records[0]!.id, record => ({ ...record, conversationId: 'conv' }))
+    await expect(send({ intent: { keep: true } }, { said: () => null })).rejects.toMatchObject({ code: 'missing-field', details: ['1: Export customers', '2: Import'] })
+    expect((await send({ spec: 2, intent: { keep: true, seeing: 'Open it.' } }, { said: () => null })).records[0]!.id).toBe(2)
+  })
+})
+
+describe('an agent presents a plan', () => {
+  it('has all its steps stored and shown before any is read, and answers for each', async () => {
+    answers = [[], [{ about: 'question', text: 'Who may import?', who: 'person' }]]
+    const { intents, chain, refused } = await send({ plan: 'Customers', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })
+    expect(seen).toEqual(['card 1, read 0', 'card 2, read 0', 'plan 2'])
+    expect(chain).toMatchObject({ name: 'Customers', specs: [1, 2], conversationId: 'conv' })
+    expect(refused).toEqual([])
+    expect(intents.map(({ id, step, created }) => [id, step, created])).toEqual([[1, 1, true], [2, 2, true]])
+    expect(intents.map(({ next }) => next).sort()).toEqual(['done', 'settle'])
+    // One of them alone, later.
+    seen = []
+    expect((await send({ step: 2, intent: { keep: true, seeing: 'Open the menu.' } })).intents).toMatchObject([{ id: 2, step: 2, created: false }])
+    expect(seen).toEqual(['change 2, read 2'])
+  })
+  it('takes a correction that does not say its step only where its title is, and never over the first', async () => {
+    await send({ plan: 'Customers', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })
+    const lost = await send({ intent: { keep: true, title: 'Export the list', criteria: [{ id: 'C1', text: 'It has a header.' }] } }, { said: () => null })
+    expect(lost).toMatchObject({ records: [], intents: [], refused: [{ reason: expect.stringContaining('This plan has 2 steps: say in step which one') }] })
+    expect(now(1).title).toBe('Export customers')
+    expect((await send({ intent: { keep: true, title: 'Import customers', seeing: 'Open the menu.' } })).intents).toMatchObject([{ id: 2, step: 2 }])
+    // Nothing of the plan waits for a yes any more: what comes now is something else.
+    for (const id of [1, 2]) changeSpec(PERSON, env, id, record => ({ ...record, state: 'saved' }))
+    expect((await send({ intent: { ...INTENT, title: 'Print customers' } })).intents).toMatchObject([{ id: 3, created: true }])
+  })
+  it('needs the conversation it belongs to', async () => {
+    await expect(presentByAgent(PERSON, env, { step: 2, intent: INTENT }, { repositories: [] }, ports)).rejects.toMatchObject({ code: 'missing-field' })
+  })
+})

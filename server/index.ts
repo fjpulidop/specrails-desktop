@@ -9,6 +9,7 @@ import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runt
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { buildEnvOf, buildStartDeps, pullRequestsOf } from './project-router-tickets-build'
@@ -960,7 +961,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
     },
-    settled: (conversationId, state) => { missionMoved(conversationId); continuity.turnSettled(conversationId, state) },
+    settled: (conversationId, state) => { missionMoved(conversationId); definingTurnEnded(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state) },
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
   // cwd reference it), then drain the hook's denial spool into the audit for
@@ -986,6 +987,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     if (!context) return null
     return buildEnvOf(context, resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), registry.desktopDb, specStateEffects(context))
   }
+  // An Intent is read around the turns of its mission, and its agent hears of it in them.
+  const definingTurnEnded = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv })
+  onBackgroundTurnEnded((conversationId) => definingTurnEnded(conversationId, true))
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     envFor: harnessEnv,

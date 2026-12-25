@@ -114,6 +114,7 @@ export type { AgentContextReference } from './agent-context-resolver'
 
 // The automatic-turn ref and the scheduled continue's text live with the rule of which messages the person wrote.
 import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from './person-messages'
+import { turnNews } from './turn-news'
 export { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT }
 
 /**
@@ -1528,12 +1529,9 @@ export class AgentChatManager {
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
+      // Only the facts of its build and the slot classes (the rules live in the persona).
       ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       : ''
-    // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
-    // Plan v2 rules (as in the tool description): independent steps may run at once, each marked as it starts and ends.
-    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
@@ -1543,11 +1541,11 @@ export class AgentChatManager {
     const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
       ? ' | Public GitHub repos: on'
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
-    // The intent card follows the app's language; spec content stays English.
+    // The app's language, for when the person's message does not say which one to write in.
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
-    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
+    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
     // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
     // what holds for the whole session to what changes every turn: this header (changes only
     // with the configuration; the pin rule is the operator core's, never repeated here), the
@@ -1560,14 +1558,15 @@ export class AgentChatManager {
       desktopDb: this._db,
       registry: this._registry,
       fallbackProjectId: conversation.pinned_project_id,
+      conversationId,
     })
     // The turn's own input needs no agent acknowledgement: the server marks it
     // read once the provider produces output for it (see `turnInputRead`), so
     // the prefix carries no receipt instruction (one model request less per turn).
     // The Spec it builds, once; told another way to the agent that defined it and goes on in that same session.
     const flowBriefing = (goesOn: boolean): string => (goesOn ? flowTurn?.goesOn : flowTurn?.briefing) ?? ''
-    // The plan still open from earlier turns: the agent resumes it as the person sees it.
-    const openPlan = missionPlanNote(conversationId)
+    // The plan still open from earlier turns: the agent resumes it as the person sees it. And what happened meanwhile out of its sight.
+    const openPlan = [missionPlanNote(conversationId), turnNews(conversationId)].filter(Boolean).join('\n\n')
     // Intent: the mission's cost, the session's context and live sub-agents (rounded; the only volatile line).
     const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.

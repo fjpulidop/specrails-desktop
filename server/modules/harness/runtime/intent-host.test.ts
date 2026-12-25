@@ -1,0 +1,55 @@
+import { execFileSync } from 'child_process'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { commitsSeen, hasCode, placeIn, type LookedAtRepository } from './intent-host'
+
+let root: string
+const repository = (name: string, kind: LookedAtRepository['kind'] = 'git'): LookedAtRepository => ({ id: `id-${name}`, name, path: path.join(root, name), kind })
+function write(file: string, text = 'x'): void { const whole = path.join(root, file); fs.mkdirSync(path.dirname(whole), { recursive: true }); fs.writeFileSync(whole, text) }
+const git = (name: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', '-c', 'commit.gpgsign=false', ...args], { cwd: path.join(root, name), encoding: 'utf8' }).trim()
+
+beforeEach(() => { root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'intent-host-'))) })
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('where a path is in the project', () => {
+  beforeEach(() => { write('shop/src/export.ts'); write('shop/src/orders/index.ts'); write('api/src/export.ts') })
+  it('is found however it was written, and only when it is there', () => {
+    const place = placeIn([repository('shop')])
+    for (const written of ['src/export.ts', './src/export.ts', 'src/export.ts:12', 'src/export.ts:12-40', 'src/export.ts#L12', 'shop/src/export.ts', path.join(root, 'shop/src/export.ts'), ' src/export.ts ']) expect(place(written), written).toEqual({ path: 'src/export.ts' })
+    expect(place('src/orders/')).toEqual({ path: 'src/orders' })
+    for (const written of ['src/gone.ts', '../api/src/export.ts', path.join(root, 'api/src/export.ts'), '/etc/hosts', '.', '']) expect(place(written), written).toBeUndefined()
+  })
+  it('says in which repository when the project has several, the one that was named first', () => {
+    const place = placeIn([repository('shop'), repository('api')])
+    expect(place('src/export.ts')).toEqual({ repositoryId: 'id-shop', path: 'src/export.ts' })
+    expect(place('src/export.ts', 'api')).toEqual({ repositoryId: 'id-api', path: 'src/export.ts' })
+    expect(place('api/src/export.ts')).toEqual({ repositoryId: 'id-api', path: 'src/export.ts' })
+    expect(place('src/orders/index.ts', 'id-api')).toEqual({ repositoryId: 'id-shop', path: 'src/orders/index.ts' })
+  })
+})
+
+it('knows a project with nothing to open yet', () => {
+  write('empty/README.md'); write('empty/LICENSE'); write('empty/.gitignore'); fs.mkdirSync(path.join(root, 'empty/src'))
+  expect(hasCode([repository('empty')])).toBe(false)
+  write('empty/src/index.html')
+  expect(hasCode([repository('empty')])).toBe(true)
+  write('flat/main.py')
+  expect(hasCode([repository('gone'), repository('flat')])).toBe(true)
+})
+
+describe('the commit a place was seen at', () => {
+  it('is the one of its repository, with what was not in it as it was seen', async () => {
+    write('shop/src/export.ts'); write('shop/src/list.ts'); git('shop', 'init', '-q'); git('shop', 'add', '.'); git('shop', 'commit', '-qm', 'a')
+    write('shop/src/list.ts', 'changed'); write('shop/src/new file.ts'); write('notes/plan.txt')
+    const repositories = [repository('shop'), repository('notes', 'folder')], at = (file: string) => ({ repositoryId: 'id-shop', path: file, why: '' })
+    expect(await commitsSeen([at('src/export.ts')], repositories)).toEqual([{ repositoryId: 'id-shop', sha: git('shop', 'rev-parse', 'HEAD') }])
+    expect(await commitsSeen([at('src'), { repositoryId: 'id-notes', path: 'plan.txt', why: '' }], repositories)).toEqual([{ repositoryId: 'id-shop', sha: expect.any(String), uncommitted: ['src/list.ts', 'src/new file.ts'] }])
+    expect(await commitsSeen([], repositories)).toEqual([])
+  })
+  it('is not said when the repository has none', async () => {
+    write('shop/a.ts'); git('shop', 'init', '-q')
+    expect(await commitsSeen([{ path: 'a.ts', why: '' }], [repository('shop')])).toEqual([])
+  })
+})

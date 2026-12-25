@@ -32,10 +32,10 @@ then the tool definitions, then the earlier messages. A cache write costs about
 The user turn, in order ([agent-chat-manager.ts](../../server/modules/missions/runtime/agent-chat-manager.ts)):
 
 1. The history seed, only when the provider session is fresh.
-2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts | mission plan rule | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
+2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
 3. The project snapshot ([agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts)), or a one-line pointer to the one the session already holds.
 4. A review the build agent must address, once (rides the next user turn).
-5. The open plan.
+5. The open plan, and what happened out of the agent's sight since its last turn ([turn-news.ts](../../server/modules/missions/runtime/turn-news.ts)).
 6. The telemetry line (build session): the only volatile values.
 7. The person's message, attachments and resolved references.
 
@@ -164,7 +164,7 @@ more than the writes. Run the harness for today's numbers.
   follows the settings' order (spawn arguments are another change's area).
 - **The pointer needs a context measurement.** A provider that reports none
   always gets the whole snapshot (the previous behaviour).
-- **Per-turn rules kept on purpose:** the mission plan rule (~330 B) and the
-  Public GitHub repos note (~150 B, off). They are not in the system prompt.
+- **A per-turn rule kept on purpose:** the Public GitHub repos note (~150 B,
+  off). It is not in the system prompt.
 - **The build session's snapshot** still says the operator cwd is app-owned; a
   build session works in the Spec's checkout.

@@ -12,7 +12,7 @@ import {
   mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
-import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
+import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
 /** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
@@ -130,11 +130,8 @@ export const intentActions = {
   autoCheckSettle(id: number, findings: (record: SpecRecord) => ReaderFinding[]): boolean {
     if (specWorld.get(id)?.autoCheck?.state !== 'running') return false
     const after = specWorld.change(id, (record, now) => {
-      const read = unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record
-      const last = (read.autoCheck?.pass ?? 0) >= AUTO_CHECK_PASSES
-      const settled = settleMarks(read, now, { rewrite: !last })
-      if (openMarks(settled.record).length) return endAutoCheck(settled.record, { state: 'needs-you', reason: last ? 'passes' : 'marks' }, now)
-      return settled.rewrote ? settled.record : saveAutoChecked(settled.record, now)
+      const settled = settleMarks(unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record, now)
+      return unread(settled) && mayReadAgain(settled) ? settled : finishAutoCheck(settled, demoHash, now)
     })
     return after.autoCheck?.state === 'running'
   },

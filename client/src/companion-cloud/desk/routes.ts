@@ -6,15 +6,15 @@
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { DEFAULT_SPEC_RULES, SpecRecordError } from '../../../../server/modules/specs/domain/spec-record'
 import { readProjectSpecRuleOverrides, readProjectSpecRules, listSpecRecords } from '../../../../server/modules/specs/runtime/spec-record-store'
-import { loadSpec, specOfConversation, specRules, summarizeSpec } from '../../../../server/modules/specs/runtime/spec-records'
+import { loadSpec, specOfConversation, specRules } from '../../../../server/modules/specs/runtime/spec-records'
 import { searchSpecs } from '../../../../server/modules/specs/runtime/spec-search'
 import { ticketList } from '../../../../server/modules/specs/runtime/ticket-list'
 import { readStore } from '../../../../server/modules/specs/runtime/ticket-store'
 import { readTrash, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS, trashPathFor } from '../../../../server/modules/specs/runtime/ticket-trash'
-import { shownAutoCheck } from '../../../../server/modules/harness/runtime/auto-check-service'
 import { specState, type BuildEnv } from '../../../../server/modules/harness/runtime/build-service'
 import { chainOfConversation, chainStartRefusal, chainView, chainViews, loadChain, type ChainView } from '../../../../server/modules/harness/runtime/chain-service'
 import { intentUnread } from '../../../../server/modules/harness/runtime/intent-service'
+import { shownIntent, summaryOf } from '../../../../server/modules/harness/runtime/intent-shown'
 import { railLog, readRailState } from '../../../../server/modules/harness/runtime/rail-supervisor'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from '../../../../server/modules/harness/runtime/rail-view'
 import { collectInbox } from '../../../../server/modules/inbox/application'
@@ -55,13 +55,13 @@ export function createRoutes({ projects, computers, missions, spend, account, no
    * builds it: `notKnown` names what is missing, and the gap that is left in its place says why.
    */
   async function stateOf(project: DeskProject, id: number): Promise<unknown> {
-    const env = envOf(project), read = await specState(env, id), record = shownAutoCheck(env, read.record), told = env.ownership!.told!(id), usage = specUsage(record, null, told), rail = readRailState(env, id)
+    const env = envOf(project), read = await specState(env, id), record = shownIntent(env, read.record), told = env.ownership!.told!(id), usage = specUsage(record, null, told), rail = readRailState(env, id)
     const isBuilt = record.state !== 'intent' && record.state !== 'saved', gaps = !isBuilt ? read.gaps : [
       ...read.gaps.filter(({ kind }) => kind !== 'verification' && (kind !== 'review' || !record.reviews.length)),
       { kind: 'verification' as const, notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' },
     ]
     return {
-      record, summary: summarizeSpec(record), rules: read.rules, gaps, supervisor: railLog(env, id), ...(usage ? { usage } : {}),
+      record, summary: summaryOf(env, record), rules: read.rules, gaps, supervisor: railLog(env, id), ...(usage ? { usage } : {}),
       ...(onRail(record) ? { standing: told.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, usage, false) } : {}),
       delivering: !!told.there?.delivering, ...(record.state === 'intent' ? { unread: intentUnread(record) } : {}), ...(isBuilt ? { notKnown: ['lastVerification', 'candidateHash', 'undelivered'] } : {}), ...repositoriesToShow(project),
     }
@@ -77,14 +77,14 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     return { conversation, messages, pendingMessages: [], live: { isStreaming: false }, session: null, supervisor: null, limitContinueAt: null, planReminder: null }
   }
   function specOfMission(project: DeskProject, mission: string): unknown {
-    const record = specOfConversation(envOf(project), mission)
+    const env = envOf(project), record = specOfConversation(env, mission)
     if (!record) throw new Refused(refused(404, 'spec_not_found'))
-    return { id: record.id, state: record.state, summary: summarizeSpec(record) }
+    return { id: record.id, state: record.state, summary: summaryOf(env, record) }
   }
   const planOf = (project: DeskProject, mission: string): unknown => { const env = envOf(project), chain = chainOfConversation(env, mission); return { chain: chain ? chainView(env, chain) : null } }
   function recordOf(project: DeskProject, id: number): unknown {
-    const env = envOf(project), read = loadSpec(env, id), record: SpecRecord = shownAutoCheck(env, read.record)
-    return { record, persisted: read.persisted, summary: summarizeSpec(record), ...specRules(env, record), ...repositoriesToShow(project) }
+    const env = envOf(project), read = loadSpec(env, id), record: SpecRecord = shownIntent(env, read.record)
+    return { record, persisted: read.persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(project) }
   }
   /**
    * The deliveries that wait for the person, as the computer that has each Spec says it: what was verified is there, so nobody
@@ -121,7 +121,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     [`${P}/tickets/([^/]+)`, ([id, spec]) => { const { tickets, revision } = readStore(projectOf(id!).store), ticket = tickets[numberOf(spec!)]; if (!ticket) throw new Refused(refused(404, 'Ticket not found')); return { ticket, revision } }],
     [`${P}/search/specs`, ([id], { q, limit }) => ({ results: searchSpecs(Object.values(readStore(projectOf(id!).store).tickets), q ?? '', limit ? Number(limit) || undefined : undefined) })],
     [`${P}/spec-rules`, ([id]) => { const { home } = projectOf(id!); return { rules: readProjectSpecRules(home), changed: Object.keys(readProjectSpecRuleOverrides(home)), defaults: DEFAULT_SPEC_RULES } }],
-    [`${P}/spec-records`, ([id]) => { const env = envOf(projectOf(id!)); return { records: listSpecRecords(env.projectHome).map(record => summarizeSpec(shownAutoCheck(env, record))) } }],
+    [`${P}/spec-records`, ([id]) => { const env = envOf(projectOf(id!)); return { records: listSpecRecords(env.projectHome).map(record => summaryOf(env, record)) } }],
     [`${P}/tickets/([^/]+)/record`, ([id, spec]) => recordOf(projectOf(id!), numberOf(spec!))],
     [`${P}/tickets/([^/]+)/build/state`, ([id, spec]) => stateOf(projectOf(id!), numberOf(spec!))],
     // How many rails may work at once, and whether a limit is spent, is of each computer.
