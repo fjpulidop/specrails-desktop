@@ -169,7 +169,8 @@ Unknown `/api` and `/hooks` paths answer `404` JSON.
 
 Events: `spec.started`, `spec.delivered`, `spec.stopped`, `spec.closed`,
 `spec.discarded` (`WEBHOOK_EVENTS` in `server/desktop-db.ts`). They fire when a
-Spec moves state, from any surface (`server/spec-state-effects.ts`). The
+Spec moves state, from any surface (`server/spec-state-effects.ts`);
+`spec.stopped` also when the person takes back a build that had started. The
 payload has the Spec id, title, `from`, `to`, the mode, the stop rule and the
 pull request URL when there is one; never the Spec's text or code. Webhooks
 saved with the old `job.*` names are read as their `spec.*` equivalents.
@@ -345,7 +346,9 @@ A card on the board is a ticket; its Spec is a record kept beside it in
 `~/.specrails/projects/<slug>/specs/<id>/` (`server/modules/specs/`). Record
 routes are the person's. Build routes are what the agent asks for while it
 builds (through `specrails_mission`), except `build/start`, which is the
-person's. Answers: `200` done; `404`/`409` refused with a reason
+person's. `agree` and `undo` also take `{ words }` instead of `seen`: what the
+person wrote in the mission whose agent makes the call, copied. They are looked
+for there (`server/person-words.ts`), and without them it is `403 person-only`. Answers: `200` done; `404`/`409` refused with a reason
 (`{ error, detail }`); `502 specrails_failure` when Specrails itself failed.
 
 | Method | Path | What |
@@ -363,15 +366,21 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | GET | `/spec-records` | Every Spec record of the project |
 | GET | `/tickets/:id/record` | The Spec, its summary and rules |
 | GET | `/tickets/:id/record/document` | The Spec as Markdown |
-| PUT | `/tickets/:id/record/intent`, `/record/intent/item` | Change the Intent before it is saved |
-| POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear |
+| PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
+| PUT | `/tickets/:id/record/intent/item` | Change one part of it: `{ question, option \| answer \| delegated \| open, asked? }`, `{ decision, turn \| instead \| back }`, `{ criterion, text?, kind?, shown? }`, `{ criterion, remove }`, `{ text, kind? }` (one more criterion) or `{ small }` |
+| GET | `/tickets/:id/record/sketch` | The page that shows how it will look, as text: `{ html, note?, hash }`. `404 no-sketch` |
+| POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear, of what nobody has read yet |
 | POST | `/tickets/:id/record/auto-check` | Settle every reading for the person, up to the save (answers 202 and goes on; `record.autoCheck` has its progress) |
 | POST | `/tickets/:id/record/auto-check/stop` | Stop it; what it settled stays |
-| POST | `/tickets/:id/record/save` | Save the Intent as a Spec |
+| GET | `/tickets/:id/record/agree?then=&seen=` | What agreeing to it would take with it, with nothing written: `{ version, specs, took, careful, setAside, needs?, unread? }` (the recommended answers that would be taken, what to be careful with, the marks that would be set aside, what has to be decided first). Refused as agreeing would be |
+| POST | `/tickets/:id/record/agree` | The person's yes: accepted, saved and, with `then` `live` or `alone`, started (`save`: only saved). `{ then, seen, decided?, engine? }`, with the `summary.intent.version` they had in front. Answers the Spec with `started`, `queued`, `notStarted` (saved, but it could not start: why) or `kept` (it is being read; it goes on by itself when that ends). `409`: `changed-since`, `not-sufficient` (a question only they can answer), `to-decide` with `needs` (nothing was done; the same again with `decided: true`) |
+| POST | `/tickets/:id/record/undo` | Take back the last thing they said, while nothing is done: an Intent again, or a saved Spec when only the start was apart. A yes that is kept stops waiting. `409 being-built` once there is work |
+| POST | `/tickets/:id/record/ask-agent` | Send something of the card to the agent of its mission: `{ mark }`, or `{ text, question? \| decision? }` |
+| POST | `/tickets/:id/record/save` | Save the Intent as a Spec, with every criterion accepted, every question settled and no mark open |
 | POST | `/tickets/:id/record/accept` | Accept the criteria |
 | POST | `/tickets/:id/record/marks/:markId/dismiss` | Dismiss a reader's mark |
 | POST | `/tickets/:id/record/decisions` | Record a decision |
-| POST | `/tickets/:id/record/amendments` | Amend a criterion |
+| POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason }` |
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard, restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
@@ -383,9 +392,9 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then }` when a yes of theirs waits for the reading, else `null` |
 | POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
-| POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion |
+| POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion. With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
@@ -394,12 +403,15 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
+| GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
 | POST | `/spec-chains/:chainId/auto-check` | Settle and save every Intent of the plan, one after another (answers 202 and goes on; `chain.autoCheck` has its progress) |
 | POST | `/spec-chains/:chainId/auto-check/stop` | Stop it; what it saved stays |
+| GET/POST | `/spec-chains/:chainId/agree` | The same as `/tickets/:id/record/agree`, for a whole plan at once: `then` is `alone` or `save`, `seen` the `intent.version` of the chain. All its Intents are saved, or none |
+| POST | `/spec-chains/:chainId/undo` | The whole plan as it was, or nothing |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 

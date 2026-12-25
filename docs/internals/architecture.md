@@ -8,7 +8,7 @@ the generated [source map](source-map.md).
 ## The product in one paragraph
 
 A mission (a conversation with an agent) defines an **Intent**. A fresh reader
-marks what is unclear, and the person saves it as a **Spec**: acceptance
+marks what is unclear, the person agrees to it, and it is a **Spec**: acceptance
 criteria (`C1`…), later amended only through amendments. One agent builds the
 Spec, either **live** (the person is present in the mission) or **alone on a
 rail** (a supervisor keeps it going within the Spec's rules). Core verifies the

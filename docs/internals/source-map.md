@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1647 source/build files. Nearby tests are linked where names
+Includes 1648 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1462,6 +1462,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [projects.ts](../../server/mcp/v2/tools/projects.ts) · [test](../../server/mcp/v2/tools/projects.test.ts)
 - [providers.ts](../../server/mcp/v2/tools/providers.ts) · [test](../../server/mcp/v2/tools/providers.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
+- [spec-agree.ts](../../server/mcp/v2/tools/spec-agree.ts) · [test](../../server/mcp/v2/tools/spec-agree.test.ts)
 - [spec-history.ts](../../server/mcp/v2/tools/spec-history.ts) · [test](../../server/mcp/v2/tools/spec-history.test.ts)
 - [spec-records.ts](../../server/mcp/v2/tools/spec-records.ts) · [test](../../server/mcp/v2/tools/spec-records.test.ts)
 - [specs.ts](../../server/mcp/v2/tools/specs.ts) · [test](../../server/mcp/v2/tools/specs.test.ts)

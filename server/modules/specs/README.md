@@ -77,6 +77,12 @@ taken, suggestions written as they are, read twice at most (once in a small chan
 saved. What only they can answer is never decided: it stops there. `autoCheck` in the record
 keeps the count and every change it made.
 
+The person says yes to it in one gesture, that saves it and starts its building when they
+want (`POST /tickets/:id/record/agree`), and can take it back while nothing is done
+(`undo`): [the person's yes](../harness/README.md#the-persons-yes). How its card stands and
+which one they had in front (`IntentView`) come from
+[`domain/intent-card.ts`](domain/intent-card.ts), the same for every screen.
+
 What the person settled in earlier Specs is not asked again
 ([`domain/decided-before.ts`](domain/decided-before.ts)): the agent has it with the project,
 and the reader with the Intent.
