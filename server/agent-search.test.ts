@@ -71,6 +71,44 @@ describe('mission search index', () => {
     expect(searchAgentConversations(db, 'ephemeral')).toEqual([])
   })
 
+  it('leaves out what the app writes in a mission, which no search gives back', () => {
+    const c = conversation('Some mission')
+    addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'read the notes' })
+    const work = addAgentMessage(db, { conversationId: c.id, role: 'system', content: '{"kind":"turn-work","calls":1}' })
+    updateAgentMessageContent(db, work.id, '{"kind":"turn-work","calls":2}')
+    expect(ftsRows()).toBe(1)
+    rebuildAgentSearchIndex(db)
+    expect(ftsRows()).toBe(1)
+    deleteAgentMessagesByIds(db, [work.id])
+    expect(ftsRows()).toBe(1)
+  })
+
+  it('goes with a message that changes its place, and stays with it when the database is compacted', () => {
+    const c = conversation('Some mission')
+    const [first, second, third] = ['the notes of the shop', 'the prices of the shop', 'the hours of the shop'].map((content) => addAgentMessage(db, { conversationId: c.id, role: 'user', content }))
+    deleteAgentMessagesByIds(db, [first!.id])
+    db.prepare('UPDATE agent_messages SET rowid = (SELECT MAX(rowid) + 1 FROM agent_messages) WHERE id = ?').run(second!.id)
+    db.exec('VACUUM')
+    expect(ftsRows()).toBe(2)
+    updateAgentMessageContent(db, second!.id, 'the offers of the shop')
+    expect(ftsRows()).toBe(2)
+    expect(searchAgentConversations(db, 'prices')).toEqual([])
+    deleteAgentMessagesByIds(db, [second!.id])
+    expect(searchAgentConversations(db, 'offers')).toEqual([])
+    expect(searchAgentConversations(db, 'hours').map((h) => h.messageId)).toEqual([third!.id])
+  })
+
+  it('takes a mission out in the time of its own messages, however many there are in the app', () => {
+    const others = conversation('Others'), doomed = conversation('Doomed')
+    const insert = db.prepare("INSERT INTO agent_messages (id, conversation_id, role, content) VALUES (?, ?, 'user', ?)")
+    const fill = (id: string, count: number): void => { for (let at = 0; at < count; at++) insert.run(`${id}-${at}`, id, `${at} the table is kept until the shop closes and nobody else can take it`) }
+    db.transaction(() => { fill(others.id, 12_000); fill(doomed.id, 300) })()
+    const at = performance.now()
+    deleteAgentConversation(db, doomed.id)
+    expect(performance.now() - at).toBeLessThan(200)
+    expect(ftsRows()).toBe(12_000)
+  })
+
   it('rebuildAgentSearchIndex re-derives the index from agent_messages', () => {
     const c = conversation('Rebuilt')
     addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'needle in the haystack' })

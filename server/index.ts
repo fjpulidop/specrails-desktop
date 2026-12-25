@@ -1041,7 +1041,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
     quotaResumeAt,
     startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
-    abort: (conversationId) => { agentChatManager.abort(conversationId) },
+    abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },
     isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
     capacity: () => railCapacity(registry.desktopDb),

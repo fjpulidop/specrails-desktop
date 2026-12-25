@@ -72,7 +72,8 @@ export interface RailPorts {
   say(conversationId: string, text: string, key: string): void
   /** A note into the turn that is running. */
   note(conversationId: string, text: string): void
-  interrupt(conversationId: string): Promise<void>
+  /** Cuts the turn that is running. `by`: the rule that ran out, or another computer, which goes on with it. */
+  interrupt(conversationId: string, by: 'budget' | 'specrailsFailure' | 'computer'): Promise<void>
   /** What the checks of the delivered pull request say. */
   ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
   /** How many rails may work at once. */
@@ -247,7 +248,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
       const { rule, reason } = action
-      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      if (action.interrupt) await ports.interrupt(conversationId, action.rule).catch(() => undefined)
       if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
       const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule, reason }, when) : current)
@@ -259,7 +260,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       }
     } else if (action.kind === 'finish') {
       if (action.interrupt) {
-        await ports.interrupt(conversationId).catch(() => undefined)
+        await ports.interrupt(conversationId, action.why).catch(() => undefined)
         // Its checks are not read while a turn runs, and how it ended depends on them.
         ;({ ci, head } = await readChecks())
         if (!buildsHere(env, { spec: record.id })) continue

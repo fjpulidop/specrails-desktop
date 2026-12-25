@@ -69,8 +69,8 @@ describe('desktop-db', () => {
 
     it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(60)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(61)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 61 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -104,6 +104,31 @@ describe('desktop-db', () => {
       // What hangs from a mission goes with it.
       db.exec("INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('n', 'one', 'user', 'Hello'); DELETE FROM agent_conversations WHERE id = 'one'")
       expect(changes()).toEqual([0])
+    })
+
+    it('migration 61 numbers the search index as its messages, and takes out of it what the app writes', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-desktop-v61-')), file = path.join(dir, 'desktop.sqlite')
+      let connection: DbInstance | undefined
+      try {
+        connection = initDesktopDb(file)
+        // As an earlier version left it: each row with the next number, whoever wrote it.
+        connection.exec(`DROP TRIGGER agent_messages_fts_ai; DROP TRIGGER agent_messages_fts_ad; DROP TRIGGER agent_messages_fts_au;
+          INSERT INTO agent_conversations (id, provider) VALUES ('one', 'claude');
+          INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('gone', 'one', 'user', 'Never mind'), ('work', 'one', 'system', '{"kind":"turn-work"}'), ('said', 'one', 'assistant', 'The notes are ready');
+          DELETE FROM agent_messages WHERE id = 'gone';
+          INSERT INTO agent_messages_fts (conversation_id, message_id, role, content) SELECT conversation_id, id, role, content FROM agent_messages;
+          CREATE TRIGGER agent_messages_fts_ad AFTER DELETE ON agent_messages BEGIN DELETE FROM agent_messages_fts WHERE message_id = old.id; END;
+          DELETE FROM schema_migrations WHERE version = 61`)
+        connection.close()
+        connection = initDesktopDb(file)
+        const index = (): unknown[] => connection!.prepare('SELECT f.message_id AS id, f.rowid = m.rowid AS isIts FROM agent_messages_fts f LEFT JOIN agent_messages m ON m.id = f.message_id').all()
+        expect(index()).toEqual([{ id: 'said', isIts: 1 }])
+        connection.exec("DELETE FROM agent_conversations WHERE id = 'one'")
+        expect(index()).toEqual([])
+      } finally {
+        connection?.close()
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
     })
 
     it('migration 43 lets several projects share a path, keeping every repository and webhook', () => {
@@ -225,7 +250,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(60)
+      expect(versions).toHaveLength(61)
     })
   })
 
@@ -737,7 +762,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 60 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -756,7 +781,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 60 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -982,7 +1007,7 @@ it('from version 55, what the cloud was known to have is there, nobody may order
     connection.close()
 
     connection = initDesktopDb(file)
-    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }])
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }, { version: 61 }])
     const store = createCloudStore(connection), ledger = createOrderLedger(connection)
     expect({ profile: store.profile('p1'), claims: store.claims('p1') }).toEqual(kept)
     expect([store.asides('p1'), ledger.senders(), ledger.page(undefined, 10)]).toEqual([[], [], []])

@@ -506,6 +506,10 @@
   },
   "turnEnd": {
     "stopped": "You stopped it",
+    "budget": "The time or the spend set for this Spec was used up",
+    "specrailsFailure": "Specrails itself kept failing",
+    "otherComputer": "Another computer went on with it",
+    "otherMission": "Another mission went on with it",
     "closed": "Specrails was closed while it was answering",
     "notStarted": "{{provider}} could not be started",
     "noAnswer": "It ended without an answer"

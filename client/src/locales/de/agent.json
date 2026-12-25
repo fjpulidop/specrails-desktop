@@ -506,6 +506,10 @@
   },
   "turnEnd": {
     "stopped": "Von dir gestoppt",
+    "budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben waren aufgebraucht",
+    "specrailsFailure": "Specrails selbst hat immer wieder versagt",
+    "otherComputer": "Ein anderer Computer hat weitergemacht",
+    "otherMission": "Eine andere Mission hat weitergemacht",
     "closed": "Specrails wurde während der Antwort geschlossen",
     "notStarted": "{{provider}} konnte nicht gestartet werden",
     "noAnswer": "Ohne Antwort beendet"
