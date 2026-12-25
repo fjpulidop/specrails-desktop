@@ -251,6 +251,16 @@ describe('Intent turns in missions', () => {
     expect(String(opens().at(-1)!.params.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
   })
 
+  it('what Specrails says on its own, always in English, does not decide the language of the answer', async () => {
+    setDesktopSetting(db, 'ui_language', 'es')
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await manager.startAutomaticTurn(conversation.id, 'The person agreed to this Spec.', { turnKey: 'spec-live:1', label: 'Specrails' })
+    await waitFor(() => doneCount() === 1)
+    const sent = host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
+    expect(sent.at(-1)).toContain(' | App language: Spanish (es); this message is from Specrails: write to the person in the language of their Spec or of their own messages')
+    expect(sent.at(-1)).not.toContain("reply in the language of the person's message")
+  })
+
   it('a build session in a Spec\'s checkout gets that checkout\'s port block; a defining session does not', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-build-ports-'))
     const checkout = path.join(home, '.specrails', 'projects', 'shop', 'worktrees', 'spec-7', 'shop')

@@ -359,10 +359,14 @@ export function normalizeAppLanguage(value: unknown): string | null {
   return base in APP_LANGUAGE_NAMES ? base : null
 }
 
-/** ` | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)` for the turn note (mission and Intent turns); empty when unknown. */
-export function appLanguageNote(language: string | null | undefined): string {
+/**
+ * ` | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)` for the turn note (mission and Intent turns); empty when unknown.
+ * What Specrails says on its own is always in English, and answering in the language of that message would be answering them in one that is not theirs.
+ */
+export function appLanguageNote(language: string | null | undefined, isPersons = true): string {
   const code = normalizeAppLanguage(language)
-  return code ? ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code}); reply in the language of the person's message (this one only when unclear)` : ''
+  if (!code) return ''
+  return ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code}); ${isPersons ? "reply in the language of the person's message (this one only when unclear)" : 'this message is from Specrails: write to the person in the language of their Spec or of their own messages (this one when there is neither)'}`
 }
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
