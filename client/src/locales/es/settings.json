@@ -14,9 +14,9 @@
   },
   "budget": {
     "title": "Límites de gasto",
-    "description": "Fija un límite de gasto diario para este proyecto. Los raíles esperan mientras esté agotado.",
+    "description": "Fija un límite de gasto diario para este proyecto. Los rails esperan mientras esté agotado.",
     "dailyLabel": "Límite diario",
-    "dailyHelper": "El gasto se cuenta sobre las últimas 24 horas. Los raíles esperan mientras el límite esté agotado.",
+    "dailyHelper": "El gasto se cuenta sobre las últimas 24 horas. Los rails esperan mientras el límite esté agotado.",
     "invalidNumber": "Introduce un número positivo o déjalo en blanco para desactivar",
     "dailyCurrent": "Ahora mismo: {{amount}} al día",
     "dailyNone": "Sin límite diario"
@@ -46,7 +46,7 @@
     "noProjects": "Aún no hay proyectos registrados",
     "budgetAlertsHeading": "Límites de gasto",
     "dailyBudgetLabel": "Límite diario de toda la app",
-    "dailyBudgetHelper": "Un límite de gasto diario para todos los proyectos. Los raíles esperan mientras esté agotado.",
+    "dailyBudgetHelper": "Un límite de gasto diario para todos los proyectos. Los rails esperan mientras esté agotado.",
     "projectRemoved": "Proyecto eliminado",
     "projectRemoveFailed": "No se pudo eliminar el proyecto",
     "onboardingHeading": "Primeros pasos",
@@ -558,7 +558,7 @@
       },
       "budget": {
         "label": "Límites de gasto",
-        "hint": "Un raíl espera por un límite de gasto o por el límite de uso del proveedor"
+        "hint": "Un rail espera por un límite de gasto o por el límite de uso del proveedor"
       },
       "done": {
         "label": "Specs entregadas",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interfaz",
-    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs y los raíles aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
+    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs y los rails aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
     "auto": "Adaptarse a lo que uso",
     "autoHint": "Los conceptos aparecen cuando son útiles",
     "full": "Mostrar todo",

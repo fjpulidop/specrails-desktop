@@ -34,7 +34,7 @@
     },
     "startedAt": "turno iniciado a las {{time}}",
     "failed": "No se pudo reanudar. Inténtalo de nuevo o ábrela.",
-    "nothingAutomatic": "Solo se reanudan las misiones que selecciones, cada una en su propia sesión. Los raíles se reanudan solos.",
+    "nothingAutomatic": "Solo se reanudan las misiones que selecciones, cada una en su propia sesión. Los rails se reanudan solos.",
     "progress": "Reanudando {{done}} de {{total}}",
     "notNow": "Ahora no",
     "resume_one": "Reanudar {{count}}",

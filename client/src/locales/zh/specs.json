@@ -151,8 +151,8 @@
       "labeled_other": "已更新 {{count}} 个 Spec 的标签",
       "prioritized_one": "已更改 {{count}} 个 Spec 的优先级",
       "prioritized_other": "已更改 {{count}} 个 Spec 的优先级",
-      "railed_one": "已将 {{count}} 个 Spec 加入轨道",
-      "railed_other": "已将 {{count}} 个 Spec 加入轨道",
+      "railed_one": "已将 {{count}} 个 Spec 加入 Rail",
+      "railed_other": "已将 {{count}} 个 Spec 加入 Rail",
       "deleted_one": "已删除 {{count}} 个 Spec",
       "deleted_other": "已删除 {{count}} 个 Spec"
     },

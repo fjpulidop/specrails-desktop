@@ -114,7 +114,7 @@
   "offer.amendment.reject": "保留标准",
   "offer.chain.dissolve": "解散链",
   "choice.spec.open": "显示 Spec:标准、证明、规则和状态;不做任何更改。",
-  "choice.spec.build_alone": "一个智能体在轨道上按其规则单独构建(AI 工作)。",
+  "choice.spec.build_alone": "一个智能体在 Rail 上按其规则单独构建(AI 工作)。",
   "choice.spec.build_live": "一个智能体在对话中构建,你在场(AI 工作)。",
   "choice.spec.deliver": "提交工作；如果有远程仓库，还会打开一个根据 Spec 撰写的草稿拉取请求。",
   "choice.spec.deliver_with_findings": "即使仍有阻塞的问题也交付;由你决定。",

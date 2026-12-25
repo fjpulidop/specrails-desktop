@@ -132,6 +132,16 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
     })
   }
 
+  /** What each language could also call a rail. */
+  const ANOTHER_RAIL: Record<string, RegExp> = {
+    es: /\braíl/i, de: /\bschienen?\b/i, pt: /\btrilhos?\b/i, it: /\bbinari\b|\bun binario\b/i, zh: /轨道/, ja: /(?<![a-z])rails?(?![a-z])/i,
+  }
+  for (const [lang, re] of Object.entries(ANOTHER_RAIL)) {
+    it(`${lang}: a rail has one name, the one on its button`, () => {
+      expect(offenders(lang, re, () => false)).toEqual([])
+    })
+  }
+
   it('Spanish, French, Portuguese and Italian make the Spec feminine', () => {
     const masculine: Record<string, RegExp> = {
       es: /\b(el|un|del|al|este|ese|los|unos) specs?\b|\bspecs? (detenidos?|guardados?|entregados?|parados?)\b/i,

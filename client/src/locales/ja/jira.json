@@ -60,7 +60,7 @@
   "status": {
     "connected": "{{key}} に接続済み",
     "enabledLabel": "同期を有効化",
-    "enabledHelp": "有効にすると、Spec が Jira と同期し、rail の結果がリンクされた課題を更新します。",
+    "enabledHelp": "有効にすると、Spec が Jira と同期し、レールの結果がリンクされた課題を更新します。",
     "pausedHelp": "同期は一時停止中です。Spec はボードに残りますが、Jira は更新されなくなります。",
     "syncNow": "今すぐ同期",
     "syncing": "同期中…",

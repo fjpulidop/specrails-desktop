@@ -114,7 +114,7 @@
   "offer.amendment.reject": "Kriterium behalten",
   "offer.chain.dissolve": "Kette auflösen",
   "choice.spec.open": "Zeigt die Spec: Kriterien, Nachweise, Regeln und Stand; ändert nichts.",
-  "choice.spec.build_alone": "Ein Agent baut sie allein auf einer Schiene, innerhalb ihrer Regeln (KI-Arbeit).",
+  "choice.spec.build_alone": "Ein Agent baut sie allein auf einem Rail, innerhalb ihrer Regeln (KI-Arbeit).",
   "choice.spec.build_live": "Ein Agent baut sie in ihrer Unterhaltung, mit dir dabei (KI-Arbeit).",
   "choice.spec.deliver": "Commit und, falls es ein Remote gibt, ein Pull-Request-Entwurf, aus der Spec geschrieben.",
   "choice.spec.deliver_with_findings": "Liefert sie trotz blockierender Befunde aus; die Entscheidung liegt bei dir.",

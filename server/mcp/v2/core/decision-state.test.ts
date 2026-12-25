@@ -13,7 +13,7 @@ describe('buildDecisionState', () => {
   it('localizes status, hold and labels and fills tier and confirmation facts from the catalog', () => {
     const state = buildDecisionState({ status: 'needs_you', hold: { kind: 'stopped', code: 'noProgress', reasonKey: 'core.hold.stopped', params: { reason: 'sin avances' }, since: '2026-11-21T10:00:00Z' }, offers: [build, purge], recommended: 'build.alone' }, env('es'))
     expect(state).toMatchObject({ status: 'needs_you', appState: 'needs-input', recommended: 'build.alone', hold: { kind: 'stopped', code: 'noProgress', since: '2026-11-21T10:00:00Z' } })
-    expect(state.offers[0]).toMatchObject({ id: 'build.alone', tier: 'ai-spawn', label: 'Construirla sola', effect: 'Un agente la construye solo en un raíl, dentro de sus reglas (trabajo de IA).' })
+    expect(state.offers[0]).toMatchObject({ id: 'build.alone', tier: 'ai-spawn', label: 'Construirla sola', effect: 'Un agente la construye solo en un rail, dentro de sus reglas (trabajo de IA).' })
     // Lean offers: a false flag is left out.
     expect(state.offers[0]).not.toHaveProperty('irreversible')
     expect(state.offers[0]).not.toHaveProperty('external')

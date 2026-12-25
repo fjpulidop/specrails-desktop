@@ -25,7 +25,7 @@
     "write": "Escritura",
     "writeHelp": "Crear y editar specs.",
     "aiSpawn": "Lanzar IA",
-    "aiSpawnHelp": "Construir Specs con tus CLI de IA, en directo o en un raíl.",
+    "aiSpawnHelp": "Construir Specs con tus CLI de IA, en directo o en un rail.",
     "destructive": "Destructivo",
     "destructiveHelp": "Eliminar specs y otros datos del proyecto.",
     "updateFailed": "No se pudieron actualizar los permisos"
@@ -130,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Preguntar antes de gastar",
-    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto, o inicia más de un raíl. Los PR, merges y borrados siempre preguntan.",
+    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto, o inicia más de un rail. Los PR, merges y borrados siempre preguntan.",
     "thresholdInvalid": "Escribe un importe de 0 a {{max}}",
     "v2": "Herramientas MCP simplificadas",
     "v2Help": "15 herramientas con los siguientes pasos ya preparados, espera sin sondeos y respuestas en tu idioma. Activadas por defecto; desactívalas para dar a los clientes el conjunto de herramientas anterior. Se aplica a las sesiones nuevas del cliente.",

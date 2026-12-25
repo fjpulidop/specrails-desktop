@@ -473,7 +473,7 @@
       "title": "还没有 Rail",
       "description": "已保存的 Spec 在 Rail 上启动后会显示在这里，代理独自构建期间可以看到它已工作的时间和花费。"
     },
-    "limitSpent": "轨道正在等待：{{detail}}"
+    "limitSpent": "Rail 正在等待：{{detail}}"
   },
   "board": {
     "stoppedBy": "已停止：{{rule}}",

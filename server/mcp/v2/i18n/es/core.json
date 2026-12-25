@@ -114,7 +114,7 @@
   "offer.amendment.reject": "Mantener el criterio",
   "offer.chain.dissolve": "Deshacer la cadena",
   "choice.spec.open": "Muestra la Spec: criterios, pruebas, reglas y estado; no cambia nada.",
-  "choice.spec.build_alone": "Un agente la construye solo en un raíl, dentro de sus reglas (trabajo de IA).",
+  "choice.spec.build_alone": "Un agente la construye solo en un rail, dentro de sus reglas (trabajo de IA).",
   "choice.spec.build_live": "Un agente la construye en su conversación, contigo presente (trabajo de IA).",
   "choice.spec.deliver": "Hace commit y, si hay remoto, abre un pull request en borrador a partir de la Spec.",
   "choice.spec.deliver_with_findings": "La entrega aunque aún haya hallazgos que bloquean; la decisión es tuya.",
