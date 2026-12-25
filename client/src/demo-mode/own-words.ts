@@ -11,8 +11,9 @@ export function inOwnWords(sentence: string): string { own.add(sentence); return
 /** Installed before the app loads. */
 export function tellOwnWordsAsNotes(): void {
   const { error } = toast
-  toast.error = (title, options) => {
+  const tell: typeof error = (title, options) => {
     const said = options?.description
     return typeof said === 'string' && own.has(said) ? toast.info(said, { ...options, description: undefined }) : error(title, options)
   }
+  Object.assign(toast, { error: tell })
 }
