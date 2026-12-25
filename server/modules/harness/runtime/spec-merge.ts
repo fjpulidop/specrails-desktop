@@ -13,7 +13,7 @@
  * conversation, the person's press being the yes to deliver again. Until the pull request moves on,
  * the view says the agent is at it.
  */
-import { closeSpec, foreignPullRequest, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
+import { closeSpec, foreignPullRequest, SpecRecordError, toFillIn, type SpecRecord } from '../../specs/domain/spec-record'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -62,6 +62,8 @@ export interface MergeView {
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** What was left empty in what goes in, for the person to give before it is published. It does not hold the merge back. */
+  toFillIn?: Array<{ spec: number; id: string; text: string }>
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
@@ -82,7 +84,8 @@ async function readDelivered(env: BuildEnv, records: SpecRecord[], ports: MergeP
   // Several Specs of a chain leave it on one branch: the last one knows how far it goes. One that another computer built is on a branch of that one.
   const stayed = ports.branches ? [...new Map(records.filter(record => workedHere(env, record)).flatMap(record => stayedBranches(env, record)).map(item => [nameOf(item), item])).values()] : []
   if (!urls.length && !stayed.length) return undefined
-  return combineMerge(await Promise.all(urls.map(url => ports.read(url))), await Promise.all(stayed.map(item => ports.branches!.read(item))))
+  const left = records.flatMap(record => toFillIn(record).map(({ id, text }) => ({ spec: record.id, id, text })))
+  return { ...combineMerge(await Promise.all(urls.map(url => ports.read(url))), await Promise.all(stayed.map(item => ports.branches!.read(item)))), ...(left.length ? { toFillIn: left } : {}) }
 }
 
 /** Whether a Spec's delivery can be merged now, and if not, why. */

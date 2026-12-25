@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordError } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordError, type SpecDecision } from '../../specs/domain/spec-record'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BranchMergeability, BranchMergeOutcome, BranchMergeState } from '../../delivery/runtime/branch-merge/branch-merge'
@@ -64,6 +64,16 @@ describe('whether a Spec can be merged', () => {
     expect(combineMerge([pr('checks-pending'), pr('conflict')])).toMatchObject({ state: 'waiting', reason: 'conflict' })
     expect(combineMerge([pr('ready'), pr('needs-review')])).toMatchObject({ state: 'waiting', reason: 'needs-review' })
     expect(combineMerge([pr('closed'), pr('foreign'), pr('merged')])).toMatchObject({ state: 'waiting', reason: 'foreign' })
+  })
+
+  it('says what was left empty in it until the person gives it, and that does not hold it back', async () => {
+    const id = spec('A'), { ports } = github({ [PR(1)]: 'ready' }), empty = { reason: 'Nobody has given one.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    deliver(id, PR(1))
+    const decided = (...decisions: SpecDecision[]): void => { changeSpec(PERSON, env, id, record => ({ ...record, decisions })) }
+    decided({ id: 'D1', text: 'The price goes with taxes.', reason: 'As the rest.', at: '', by: 'agent' }, { ...empty, id: 'D2', text: 'The address for returns is missing in config/shop.json.' })
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready', toFillIn: [{ spec: id, id: 'D2', text: 'The address for returns is missing in config/shop.json.' }] })
+    decided({ ...empty, id: 'D2', text: 'The address for returns is missing in config/shop.json.', filledIn: { at: '2026-01-01T00:00:00.000Z' } }, { ...empty, id: 'D3', text: 'The phone is missing.', replacedBy: 'D4' }, { id: 'D4', text: 'The page has no phone.', reason: 'They asked for it.', at: '', by: 'agent', replaces: ['D3'] })
+    expect(await specMergeView(env, id, ports)).not.toHaveProperty('toFillIn')
   })
 
   it('offers nothing before delivery, without a pull request, or for a Spec of a chain', async () => {

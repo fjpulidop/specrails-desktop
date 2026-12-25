@@ -23,7 +23,9 @@ export interface ReviewMaterial {
   rules: SpecRules
   kind: 'full' | 'check'
   /** One entry per repository: where it is, the commit the work started from and what changed since. */
-  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean; /** The whole diff, in a file the reviewer can read whatever tools it has. */ diffFile?: string; /** The diff itself, when it fits in the message. */ diff?: string }>
+  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean; /** The whole diff, in a file the reviewer can read whatever tools it has. */ diffFile?: string; /** The diff itself, when it fits in the message. */ diff?: string; /** Check rounds: what the message has is only what changed since the last review. */ isSince?: boolean }>
+  /** What opens the pages in its tests, as this app gave it: left out of the diff, and told in its own words. */
+  pageDriver?: { files: readonly string[]; says: string }
   /** Tests that existed before the work and that it modified or removed. */
   touchedTests: string[]
   /** What the other steps of its plan settled. */
@@ -47,7 +49,7 @@ const HARM_SAYS: Record<Harm, string> = {
   lost: 'what they had, or what they wrote, is gone',
   shown: 'somebody sees or changes what is not theirs',
   stuck: 'they cannot go on, or get out, where the outcome says that they can',
-  invented: 'they will read something of the real world (an address, a phone, a price, a legal text) that nobody gave and the project did not have',
+  invented: 'they will read something of the real world (an address, a phone, a price, a legal text) that nobody gave and the project did not have, also when a decision says that it is only an example: they will take it for the real one',
 }
 
 export function reviewSystemPrompt(kind: 'full' | 'check'): string {
@@ -80,7 +82,8 @@ Judge from what you have been given here, and open another file only when a find
 
 const AT_HAND = 'The checkout is there for whatever else you need to look at.'
 /** Where the reviewer has the change: in the message when it fits, else in a file, else in the checkout. */
-function changeOf({ diff, diffFile, baseSha }: ReviewMaterial['repositories'][number]): string {
+function changeOf({ diff, diffFile, baseSha, isSince }: ReviewMaterial['repositories'][number]): string {
+  if (diff !== undefined && isSince) return `What changed since the last review is below${diffFile ? `; the whole diff of the work is in the file ${diffFile}, for when a finding depends on it` : ''}. ${AT_HAND}`
   if (diff !== undefined) return `The whole diff is below${diffFile ? `, and in the file ${diffFile}` : ''}. ${AT_HAND}`
   return diffFile ? `The whole diff is in the file ${diffFile}: read it. ${AT_HAND}` : `Run \`git diff ${baseSha}\` there to see it.`
 }
@@ -114,6 +117,7 @@ export function reviewUserPrompt(material: ReviewMaterial): string {
     list('Amendments made while building', amendments),
     list('Decisions taken while building', building.map(item => `${item.id}${item.outsideSpec ? ' (a repair outside the Spec)' : item.beforePublishing ? ' (left empty for the person to fill in)' : ''}: ${item.text} Reason: ${item.reason}${item.said ? ` The person wrote: "${item.said.text}"` : ''}${before(item)}`)),
     `# The work\n\n` + material.repositories.map(repository => `${repository.name} (${repository.id}) in ${repository.path}, started from ${repository.baseSha}. ${changeOf(repository)}\n` + list('Changed files', repository.changedFiles) + (repository.truncated ? '\n(The list is longer than shown.)' : '') + (repository.diff === undefined ? '' : `\n<diff repository="${repository.id}">\n${repository.diff.trimEnd()}\n</diff>`)).join('\n\n'),
+    ...(material.pageDriver ? [`# What opens its pages in the tests\n\n${material.pageDriver.files.join(', ')}: a file that Specrails gives a project that has none, exactly as it came. It is not work to judge, so do not open it: this is what it does.\n\n${material.pageDriver.says}`] : []),
     list('Tests that existed before and were modified or removed', material.touchedTests) + (material.rules.keepTheBar ? '\nThe rule in force is that nothing passes by deleting or disabling a test or lowering a threshold: judge each of these.' : '\nThe person allowed changing or removing tests for this Spec.'),
     verification,
   ]

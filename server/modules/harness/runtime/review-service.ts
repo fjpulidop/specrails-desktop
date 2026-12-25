@@ -17,6 +17,7 @@ import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
+import { isPageDriver, PAGE_DRIVER_SAYS } from '../../browser/runtime/page-driver'
 import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
 import { failedBefore, isSpotless, type CheckCommand, type VerificationResult } from '../domain/verification'
 import { readOnlyPolicy, runAgentOnce, type AgentRunSpent, type AgentSessionHost } from './agent-run'
@@ -39,8 +40,8 @@ export interface ReviewDeps {
   scope: string
   reviewer: ReviewerChoice
   onOps?: (ops: ProjectionOp[]) => void
-  /** Injectable for tests: the diff of a checkout against a commit, as text. `whole`: with the functions it touches in full. */
-  diff?: (repoPath: string, baseSha: string, tree: string, whole?: boolean) => string
+  /** Injectable for tests: the diff of a checkout against a commit, as text. `whole`: with the functions it touches in full. `paths`: only of these. */
+  diff?: (repoPath: string, baseSha: string, tree: string, whole?: boolean, paths?: readonly string[]) => string
 }
 interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
@@ -75,8 +76,8 @@ export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecor
 /** Whether the last review read the content these trees are of, whatever it was called then. */
 export const hasReadLast = (env: BuildEnv, id: number, record: Pick<SpecRecord, 'reviews'>, trees: Record<string, string>): boolean => { const read = readRound(env, id, record.reviews.length)?.trees; return !!read && Object.entries(trees).every(([repository, tree]) => read[repository] === tree) }
 
-function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false): string {
-  return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', ...(whole ? ['--function-context'] : []), baseSha, tree], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false, paths: readonly string[] = []): string {
+  return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', ...(whole ? ['--function-context'] : []), baseSha, tree, '--', ...paths], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
 /** A review ready to be read: the work as it is now, measured, and what the reviewer is given. */
@@ -105,8 +106,12 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
   const bases: Record<string, string> = {}
   const changedSince: string[] = []
   const repositories: ReviewMaterial['repositories'] = []
-  const touchedTests: string[] = []
-  const diff = deps.diff ?? defaultDiff
+  const touchedTests: string[] = [], pageDrivers: string[] = []
+  const diff = deps.diff ?? defaultDiff, changedCriteria = next === 'check' ? criteriaSinceReview(env, id, record) : []
+  /** What each diff of the message goes from, and what it is of. */
+  const shown: Array<{ from: string; paths: readonly string[] }> = []
+  // A check is about what changed since the last review, unless what that one read was other work, or did not say what this one has to judge.
+  const isAboutWhatChanged = !changedCriteria.length && !baseMovedSinceReview(env, id, record.reviews.length)
   for (const repository of workspace.repositories) {
     const base = effectiveBase(repository)
     bases[repository.id] = base
@@ -115,21 +120,28 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
     const prefix = workspace.repositories.length > 1 ? `${repository.id}/` : ''
     touchedTests.push(...measured.touchedTests.map(file => prefix + file))
     const earlier = previous?.trees[repository.id]
-    const own = measured.files.map(file => file.replace(/ \((added|deleted)\)$/, ''))
+    const nameOf = (file: string): string => file.replace(/ \((added|deleted)\)$/, ''), own = measured.files.map(nameOf)
+    // Hundreds of lines that this same app gave: reading them says nothing of the work.
+    const given = own.filter(file => isPageDriver(repository.path, file)), paths = given.map(file => `:(exclude,literal)${file}`)
+    pageDrivers.push(...given.map(file => prefix + file))
     // What the branch took in from its base since the work started is not what the work changed since the last round.
     const fromBase = base === repository.baseSha ? new Set<string>() : new Set(changesBetween(repository.path, repository.baseSha, base).map(file => file.path))
-    if (next === 'check') changedSince.push(...(earlier ? changesBetween(repository.path, earlier, measured.tree).map(file => file.path).filter(file => own.includes(file) || !fromBase.has(file)).map(file => prefix + file) : own.map(file => prefix + file)))
-    const text = diff(repository.path, base, measured.tree)
+    const since = next !== 'check' ? [] : earlier ? changesBetween(repository.path, earlier, measured.tree).map(file => file.path).filter(file => own.includes(file) || !fromBase.has(file)) : own
+    changedSince.push(...since.map(file => prefix + file))
+    const isSince = !!earlier && isAboutWhatChanged && since.length > 0
+    shown.push(isSince ? { from: earlier, paths: fromBase.size ? since.map(file => `:(literal)${file}`) : paths } : { from: base, paths })
+    const text = diff(repository.path, base, measured.tree, false, paths)
     const diffFile = path.join(directory, `${repository.id}.diff`)
     fs.writeFileSync(diffFile, text.length > DIFF_FILE_LIMIT ? text.slice(0, DIFF_FILE_LIMIT) + '\n[The diff is longer than this file shows: read the changed files in the checkout for the rest.]\n' : text, { mode: 0o600 })
-    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile, diff: text })
+    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files.map(file => given.includes(nameOf(file)) ? `${file}: as Specrails gives it, not in the diff` : file), ...(measured.truncated ? { truncated: true } : {}), diffFile,
+      diff: isSince ? diff(repository.path, earlier, measured.tree, false, shown.at(-1)!.paths) : text, ...(isSince ? { isSince } : {}) })
   }
   const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
-  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
-    ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria: criteriaSinceReview(env, id, record) } : {}) }
+  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(pageDrivers.length ? { pageDriver: { files: pageDrivers, says: PAGE_DRIVER_SAYS } } : {}), plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
+    ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria } : {}) }
   // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
   const size = (texts: string[]): number => texts.reduce((total, text) => total + text.length, 0), plain = repositories.map(repository => repository.diff!)
-  const whole = size(plain) <= WHOLE_FUNCTIONS ? repositories.map(repository => diff(repository.path, bases[repository.id]!, trees[repository.id]!, true)) : []
+  const whole = size(plain) <= WHOLE_FUNCTIONS ? repositories.map((repository, index) => diff(repository.path, shown[index]!.from, trees[repository.id]!, true, shown[index]!.paths)) : []
   const most = hasAdapter(deps.reviewer.driver) ? getAdapter(deps.reviewer.driver).capabilities.messageBytes : undefined
   const isInMessage = [...(whole.length && size(whole) <= WHOLE_FUNCTIONS ? [whole] : []), ...(size(plain) <= DIFF_IN_MESSAGE ? [plain] : [])].some(texts => {
     repositories.forEach((repository, index) => { repository.diff = texts[index]! })

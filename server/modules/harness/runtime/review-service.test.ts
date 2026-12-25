@@ -14,6 +14,7 @@ import { presentIntent } from './intent-service'
 import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { VerificationResult } from '../domain/verification'
+import { PAGE_DRIVER_SOURCE } from '../../browser/tool/page-driver.generated'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -110,6 +111,22 @@ describe('reviewing a Spec’s work', () => {
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
   })
 
+  it('does not give to read what Specrails itself gave the project to open its pages in a test', async () => {
+    const id = building(), diffOf = (round: number): string => fs.readFileSync(path.join(env.projectHome, 'specs', String(id), 'reviews', String(round), 'app.diff'), 'utf8')
+    write('src/export.ts', 'one\n'); write('test/page.mjs', PAGE_DRIVER_SOURCE)
+    await reviewSpec(env, id, deps())
+    expect(prompts[0]!.prompt).toContain('- test/page.mjs (added): as Specrails gives it, not in the diff')
+    for (const given of [prompts[0]!.prompt, diffOf(1)]) { expect(given).toContain('+one'); expect(given).not.toContain('export async function openPage') }
+    // What its steps do is told in its own words, so nobody has to open it.
+    expect(prompts[0]!.prompt).toMatch(/^test\/page\.mjs: a file that Specrails gives[^\n]*\n\nPage driver: opens a page[\s\S]*await page\.press\('Pay', \{ times: 2 \}\)/m)
+    // Changed, it is part of the work like any other file.
+    write('test/page.mjs', PAGE_DRIVER_SOURCE.replace('LIMIT = 10_000', 'LIMIT = 90_000'))
+    await reviewSpec(env, id, deps(), { full: true })
+    expect(prompts[1]!.prompt).toContain('- test/page.mjs (added)\n')
+    expect(prompts[1]!.prompt).not.toContain('# What opens its pages')
+    expect(diffOf(2)).toContain('LIMIT = 90_000')
+  })
+
   it('puts in the message only what the reviewer’s program can be given in one', async () => {
     const id = building(), { capabilities } = getAdapter('kimi'), before = capabilities.messageBytes
     capabilities.messageBytes = 24_000
@@ -139,6 +156,11 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.system).toContain('This is a check after corrections')
     expect(sent.prompt).toContain('# Findings still open:\n- R1 (blocks): Wrong separator. [src/export.ts]')
     expect(sent.prompt).toContain('Files that changed since the last review:\n- src/export.ts\n- src/extra.ts')
+    // The rest was reviewed already: it is in a file, for when something of this depends on it.
+    const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '2', 'app.diff')
+    expect(sent.prompt).toContain(`What changed since the last review is below; the whole diff of the work is in the file ${diffFile}`)
+    expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*-one\n\+two[\s\S]*\+new[\s\S]*<\/diff>/)
+    expect(fs.readFileSync(diffFile, 'utf8')).toMatch(/new file mode[\s\S]*\+two/)
     // A driver whose tools cannot be filtered is confined by its read-only sandbox instead.
     expect(sent.policy).toMatchObject({ permissions: 'read-only', subagents: 'disabled' })
     answers = ['{"summary":"All good.","resolved":["R2"],"findings":[]}']
@@ -161,6 +183,8 @@ describe('reviewing a Spec’s work', () => {
     answers = ['{"summary":"s","findings":[{"blocking":true,"about":"criterion","ref":"C1","text":"It is below the list."},{"blocking":true,"about":"defect","text":"I also dislike the list.","file":"src/list.ts"}]}']
     const second = await reviewSpec(env, id, deps())
     expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review: nobody has judged them as they are now:\n- C1')
+    // All the work has to do with a criterion that nobody has judged yet.
+    expect(prompts.at(-1)!.prompt).toMatch(/The whole diff is below[\s\S]*\+one/)
     expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
     expect(since()).toEqual([])
   })

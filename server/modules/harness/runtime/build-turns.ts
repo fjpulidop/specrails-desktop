@@ -16,9 +16,11 @@ import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { BUILD_INSTRUCTIONS, GOES_ON_TEXT, criteriaNews, modeInstructions, specBriefing, type BriefingFacts, type BuilderStanding } from '../domain/instructions'
 import type { BuildEnv } from './build-service'
+import { pageDriverFor } from '../../browser/runtime/page-driver'
+import { seenToWork } from '../domain/verification'
 import { foundSince } from './found-since'
 import { settledInPlan } from './plan-settled'
-import { checkoutsInUse, type SpecWorkspace } from './spec-workspace'
+import { checkoutsInUse, readStoredVerification, type SpecWorkspace } from './spec-workspace'
 
 interface BuildTurnDeps {
   /** The project a conversation is pinned to, if any. */
@@ -108,7 +110,9 @@ const settledIn = (record: SpecRecord): string[] => record.amendments.filter(ite
 function briefingFacts(env: BuildEnv, record: SpecRecord, workspace: SpecWorkspace): BriefingFacts {
   const told = <T>(read: () => T): T | undefined => { try { return read() } catch (error) { console.warn(`[harness] part of what spec ${record.id} hands over could not be read: ${(error as Error).message}`); return undefined } }
   const place = record.found && told(() => foundSince(record.found, workspace)), plan = told(() => settledInPlan(env, record.id)), files = told(() => env.filesOf?.(record))
-  return { ...(place ? { place } : {}), ...(plan?.length ? { plan } : {}), ...(files?.length ? { files } : {}) }
+  const worked = told(() => seenToWork(readStoredVerification(env.projectHome, record.id), record.found?.commands))
+  const page = told(() => workspace.repositories.map(repository => pageDriverFor(repository.path)).find(Boolean))
+  return { ...(place ? { place } : {}), ...(plan?.length ? { plan } : {}), ...(files?.length ? { files } : {}), ...(worked?.length ? { worked } : {}), ...(page ? { page } : {}) }
 }
 
 export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {

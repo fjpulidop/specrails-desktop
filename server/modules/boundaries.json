@@ -1683,11 +1683,13 @@
         "./unchanged-code"
       ],
       "runtime/build-turns.ts": [
+        "../../browser/runtime/page-driver",
         "../../missions/runtime/flow-turn-context",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
         "../domain/instructions",
+        "../domain/verification",
         "./build-service",
         "./found-since",
         "./plan-settled",
@@ -1990,6 +1992,7 @@
       "runtime/review-service.ts": [
         "../../../providers",
         "../../agent-sessions",
+        "../../browser/runtime/page-driver",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
