@@ -93,6 +93,12 @@ export function nextStep(id: TourId, from: number, direction: 1 | -1, onScreen: 
   return null
 }
 
+/** Which card this one is and of how many, as the person sees them: what is not on screen is passed over. */
+export function countCards(id: TourId, at: number, onScreen: (step: TourStep) => boolean): { current: number; total: number } {
+  const seen = TOURS[id].map((step, i) => i === at || step.anchors.length === 0 || onScreen(step))
+  return { current: seen.slice(0, at + 1).filter(Boolean).length, total: seen.filter(Boolean).length }
+}
+
 const GAP = 14
 const MARGIN = 12
 

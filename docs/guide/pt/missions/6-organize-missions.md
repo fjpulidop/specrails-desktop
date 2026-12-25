@@ -23,7 +23,7 @@ Falar com o agente é a forma principal de trabalhar com o Specrails. Esta pági
 - **Renomear:** clique duas vezes no nome na barra lateral.
 - **Filtrar:** o ícone ao lado de **Projetos** mostra as missões **Todas**, **Ativas** (a trabalhar neste momento) ou **Arquivadas**.
 - **Favoritos:** **Adicionar aos favoritos** mantém uma missão no topo. O seu telemóvel mostra [os mesmos favoritos](../integrations/4-mobile-companion.md).
-- **Arquivar** mantém uma missão concluída só de leitura até a **Restaurar**. As missões eliminadas ficam em **Eliminados recentemente** durante 30 dias.
+- **Arquivar** mantém uma missão concluída só de leitura até a **Restaurar**. As missões eliminadas de um projeto ficam nos seus **Eliminados recentemente** durante 30 dias.
 
 Selecione texto numa missão para o reutilizar: **Perguntar sobre isto** (uma pergunta à parte que não é guardada), **Adicionar à missão** ou **Começar uma missão separada**.
 

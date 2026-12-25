@@ -29,6 +29,6 @@ Il tuo sì lo salva come Spec e lo fa costruire. **Costruisci ora** lo fa in que
 
 Inviare un messaggio mentre l’agente lavora lo mette in coda per il turno successivo. Per correggere l’agente subito, usa **Indirizza** sul messaggio in attesa. **Esc** interrompe il turno. Vedi [coda e indirizzamento](3-steering-and-receipts.md).
 
-**Piano** mostra l’elenco delle attività dell’agente man mano che avanza, e ogni chiamata a uno strumento compare come una riga che puoi aprire.
+**Piano** mostra l’elenco delle attività dell’agente man mano che avanza. Quello che l’agente scrive compare mentre lo scrive, e quello che fa tra un testo e l’altro sta in una sola riga che puoi aprire.
 
 Poi: [dall’Intent alla Spec](2-from-intent-to-spec.md).

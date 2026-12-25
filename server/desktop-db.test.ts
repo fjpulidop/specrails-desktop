@@ -127,6 +127,7 @@ describe('desktop-db', () => {
         expect(index()).toEqual([])
         await fillSearchIndex(connection, 0)
         expect(index()).toEqual([{ id: 'said', isIts: 1 }])
+        expect(connection.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'agent_messages_fts_before%'").all()).toEqual([])
         connection.exec("DELETE FROM agent_conversations WHERE id = 'one'")
         expect(index()).toEqual([])
       } finally {

@@ -29,6 +29,6 @@ Dein Ja speichert ihn als Spec und lässt ihn bauen. **Jetzt bauen** macht es in
 
 Eine Nachricht, die du sendest, während der Agent arbeitet, wird für den nächsten Zug eingereiht. Um den Agenten jetzt zu korrigieren, nutze **Steuern** an der wartenden Nachricht. **Esc** unterbricht den Zug. Siehe [einreihen und steuern](3-steering-and-receipts.md).
 
-**Plan** zeigt die Aufgabenliste des Agenten, während er vorankommt, und jeder Tool-Aufruf erscheint als Zeile, die du öffnen kannst.
+**Plan** zeigt die Aufgabenliste des Agenten, während er vorankommt. Was der Agent schreibt, siehst du, während er es schreibt, und was er zwischen zwei Texten tut, steht in einer einzigen Zeile, die du öffnen kannst.
 
 Weiter: [vom Intent zur Spec](2-from-intent-to-spec.md).

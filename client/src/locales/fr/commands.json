@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Afficher/masquer la barre latérale gauche",
       "toggleTerminal": "Afficher/masquer le panneau du terminal",
       "toggleAgent": "Afficher/masquer le chat de l'agent",
-      "navigateProjectPage": "Aller à une page du projet (Tableau/Statistiques/Paramètres)",
+      "navigateProjectPage": "Aller à une page du projet : Tableau, Statistiques, Code, Intégrations, Paramètres",
       "switchProject": "Changer de projet par position",
       "paletteJumpBackIn": "Ouvrir une ligne de « Reprendre » quand la palette ⌘K est ouverte",
       "goDashboard": "Aller au Tableau",

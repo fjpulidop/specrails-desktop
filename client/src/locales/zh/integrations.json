@@ -250,7 +250,7 @@
       "deactivated": "已停用",
       "not-installed": "未安装",
       "orphan": "孤立",
-      "degraded": "降级"
+      "degraded": "无法正常工作"
     },
     "diagnostics": {
       "title": "Headroom 诊断",

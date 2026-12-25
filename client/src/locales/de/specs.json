@@ -24,7 +24,7 @@
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw-Spec – keine KI-Generierung bei der Erfassung",
+    "rawTitle": "Gespeichert, wie sie geschrieben wurde, ohne KI",
     "openParentEpicTitle": "Übergeordnetes Epic #{{id}} öffnen · {{title}}"
   },
   "card": {

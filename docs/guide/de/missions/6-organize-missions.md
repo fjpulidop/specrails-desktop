@@ -23,7 +23,7 @@ Mit dem Agenten zu sprechen ist der wichtigste Weg, mit Specrails zu arbeiten. D
 - **Umbenennen:** Doppelklicke auf den Namen in der Seitenleiste.
 - **Filtern:** Das Symbol neben **Projekte** zeigt **Alle**, **Aktiv** (arbeiten gerade) oder **Archiviert**.
 - **Favoriten:** **Zu Favoriten hinzufügen** hält eine Mission oben. Dein Telefon zeigt [dieselben Favoriten](../integrations/4-mobile-companion.md).
-- **Archivieren** hält eine fertige Mission schreibgeschützt, bis du sie mit **Wiederherstellen** zurückholst. Gelöschte Missionen bleiben 30 Tage unter **Zuletzt gelöscht**.
+- **Archivieren** hält eine fertige Mission schreibgeschützt, bis du sie mit **Wiederherstellen** zurückholst. Gelöschte Missionen eines Projekts bleiben dort 30 Tage unter **Zuletzt gelöscht**.
 
 Markiere Text in einer Mission, um ihn weiterzuverwenden: **Dazu fragen** (eine Zwischenfrage, die nicht gespeichert wird), **Zur Mission hinzufügen** oder **Separate Mission starten**.
 

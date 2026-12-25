@@ -11,10 +11,6 @@ import type { DbInstance } from '../../../db'
  * `agent_search_left`, of `desktop_settings`: the messages up to that number were there before the index, and are not in it yet.
  */
 const INDEX_DDL = `
-  DROP TRIGGER IF EXISTS agent_messages_fts_ai;
-  DROP TRIGGER IF EXISTS agent_messages_fts_ad;
-  DROP TRIGGER IF EXISTS agent_messages_fts_au;
-  DROP TABLE IF EXISTS agent_messages_fts;
   CREATE VIRTUAL TABLE agent_messages_fts USING fts5(
     conversation_id UNINDEXED,
     message_id UNINDEXED,
@@ -37,14 +33,25 @@ const INDEX_DDL = `
   DELETE FROM desktop_settings WHERE key = 'agent_search_left';
   INSERT INTO desktop_settings (key, value) SELECT 'agent_search_left', rowid FROM agent_messages ORDER BY rowid DESC LIMIT 1;
 `
+/** The index there was before, which nobody reads any more. Dropping it takes as long as reading it. */
+const BEFORE = 'agent_messages_fts_before'
+
+const hasTable = (db: DbInstance, name: string): boolean => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined
 
 /**
- * The index anew, which from now on follows every message that is written. Reading the ones that are there already can take
- * minutes in the home of somebody with a lot of missions: `fillSearchIndex` does it once the app answers. The migrations call
- * this, and so must whatever writes messages without the triggers (an import, a repair).
+ * The index anew, which from now on follows every message that is written. With a lot of missions, reading the ones that are
+ * there already takes minutes and taking the index of before away takes long too: `fillSearchIndex` does both once the app
+ * answers. The migrations call this, and so must whatever writes messages without the triggers (an import, a repair).
  */
 export function renewSearchIndex(db: DbInstance): void {
-  db.transaction(() => { db.exec(INDEX_DDL) })()
+  db.transaction(() => {
+    for (const event of ['ai', 'ad', 'au']) db.exec(`DROP TRIGGER IF EXISTS agent_messages_fts_${event}`)
+    if (db.prepare('SELECT 1 FROM agent_messages LIMIT 1').get() && hasTable(db, 'agent_messages_fts') && !hasTable(db, BEFORE)) {
+      try { db.exec(`ALTER TABLE agent_messages_fts RENAME TO ${BEFORE}`) } catch { /* damaged: it goes now */ }
+    }
+    db.exec('DROP TABLE IF EXISTS agent_messages_fts')
+    db.exec(INDEX_DDL)
+  })()
 }
 
 /** The messages up to this number are not in the index yet. Null: all of them are. */
@@ -79,10 +86,28 @@ function fillSome(db: DbInstance): boolean {
   return true
 }
 
-/** Puts in the index every message that is left, resting in between so that the app goes on. If it closes, the next start goes on from there. */
+/** The tables an index is made of, what tells their rows apart, and how many go at a time: a few milliseconds of work too. */
+const PARTS = [['data', 'id', 200], ['content', 'id', 300], ['docsize', 'id', 2_000], ['idx', 'segid, term', 1_000]] as const
+
+/** Takes some of the index of before away. False: nothing is left of it. */
+function clearSome(db: DbInstance): boolean {
+  if (!hasTable(db, BEFORE)) return false
+  // SQLite keeps everybody's hands off the tables of an index, and nothing reads the ones of this one.
+  db.unsafeMode(true)
+  try {
+    if (PARTS.some(([part, key, rows]) => db.prepare(`DELETE FROM ${BEFORE}_${part} WHERE (${key}) IN (SELECT ${key} FROM ${BEFORE}_${part} LIMIT ${rows})`).run().changes > 0)) return true
+  } finally { db.unsafeMode(false) }
+  db.exec(`DROP TABLE ${BEFORE}`)
+  return false
+}
+
+/**
+ * Takes away the index of before, whose room the new one uses, and puts in this one every message that is left, resting in
+ * between so that the app goes on. If it closes, the next start goes on from there.
+ */
 export async function fillSearchIndex(db: DbInstance, restMs = 15): Promise<void> {
-  if (searchIndexLeft(db) === null) return
+  if (searchIndexLeft(db) === null && !hasTable(db, BEFORE)) return
   const startedAt = Date.now()
-  while (db.open && fillSome(db)) await new Promise<void>((resolve) => { setTimeout(resolve, restMs).unref() })
+  while (db.open && (clearSome(db) || fillSome(db))) await new Promise<void>((resolve) => { setTimeout(resolve, restMs).unref() })
   if (db.open) console.log(`[mission-search] the missions of an earlier version are in the index, ${Math.round((Date.now() - startedAt) / 1000)} s after it began`)
 }

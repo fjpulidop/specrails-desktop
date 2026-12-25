@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../../../hooks/useReducedMotion'
+import { decorationFrames } from './decoration-frames'
 
 interface Star {
   x: number
@@ -53,9 +54,6 @@ export function Starfield() {
     let width = 0
     let height = 0
     let currentDpr = 0
-    let rafId = 0
-    let lastTime = 0
-    let visible = !document.hidden
 
     function resize() {
       const size = getCanvasSize(canvas)
@@ -78,9 +76,11 @@ export function Starfield() {
         const count = Math.min(MAX_STARS, Math.max(MIN_STARS, Math.floor(width * height * STAR_DENSITY)))
         stars = Array.from({ length: count }, () => makeStar(width, height))
       }
+      // A canvas of another size is empty.
+      frames.wake()
     }
 
-    function draw(deltaSeconds: number) {
+    const frames = decorationFrames((deltaSeconds) => {
       ctx.clearRect(0, 0, width, height)
       for (const star of stars) {
         star.x += star.drift * deltaSeconds
@@ -95,25 +95,8 @@ export function Starfield() {
         ctx.fill()
       }
       ctx.globalAlpha = 1
-    }
-
-    function tick(time: number) {
-      if (!visible) return
-      const deltaSeconds = lastTime === 0 ? 0.016 : Math.min(0.05, (time - lastTime) / 1000)
-      lastTime = time
-      draw(deltaSeconds)
-      rafId = requestAnimationFrame(tick)
-    }
-
-    function onVisibility() {
-      visible = !document.hidden
-      if (visible) {
-        lastTime = 0
-        rafId = requestAnimationFrame(tick)
-      } else {
-        cancelAnimationFrame(rafId)
-      }
-    }
+      return true
+    })
 
     // Re-arm a DPR listener each time it changes (matchMedia fires once per
     // threshold), so moving the window between monitors or zooming rebuilds the
@@ -143,15 +126,12 @@ export function Starfield() {
     }
     window.addEventListener('resize', resize)
     watchDpr()
-    document.addEventListener('visibilitychange', onVisibility)
-    if (visible) rafId = requestAnimationFrame(tick)
 
     return () => {
-      cancelAnimationFrame(rafId)
+      frames.stop()
       if (ro) ro.disconnect()
       if (dprMql) dprMql.removeEventListener('change', onDprChange)
       window.removeEventListener('resize', resize)
-      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [reduced])
 

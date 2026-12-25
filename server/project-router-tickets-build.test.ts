@@ -480,9 +480,12 @@ describe('building a Spec', () => {
         ]) {
           const id = await savedSpec(), card = async () => (await request(app).get(`${api}/tickets/${id}`)).body.ticket.status
           await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          broadcast.mockClear()
           expect((await discard(id)).status).toBe(200)
           expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
           expect([loadSpec(envNow(), id).record.state, await card()]).toEqual(['discarded', 'cancelled'])
+          // The windows are told that it was discarded, and not that it stopped.
+          expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => summary.state)).toEqual(['discarded'])
           // Taken back, it is stopped with its work where it was: nobody is building it.
           expect((await move(id, 'in_progress')).status).toBe(200)
           expect(loadSpec(envNow(), id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
