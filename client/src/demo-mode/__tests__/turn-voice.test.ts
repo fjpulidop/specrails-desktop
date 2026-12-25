@@ -50,6 +50,16 @@ describe('a turn of the demo', () => {
     expect(told.find(({ type }) => type === 'agent_done')).toMatchObject({ messageId: last!.id, fullText: 'I look at the notes first.\n\nOlives, and the tests pass.\n\nShall I go on?' })
   })
 
+  it('begins with the words of the person, also on a screen where they were not written', async () => {
+    const reply = (stage: TurnStage): Promise<void> => stage.say('Olives.')
+    missionWorld.person(mission, 'What do we sell?', undefined, reply, { by_order: 'phone' })
+    missionWorld.person(mission, 'And to whom?', 'q1', reply, { by_order: 'phone' })
+    while (missionWorld.busy(mission)) await new Promise(resolve => { setTimeout(resolve, 1) })
+    const [first, second] = missionWorld.messages(mission).filter(({ role }) => role === 'user')
+    expect(told[0]).toMatchObject({ type: 'agent_input_started', queueId: null, messageId: first!.id, text: 'What do we sell?', timestamp: first!.created_at, byOrder: 'phone' })
+    expect(told.find(({ type }) => type === 'agent_dequeued')).toMatchObject({ queueId: 'q1', messageId: second!.id, text: 'And to whom?', byOrder: 'phone' })
+  })
+
   it('can be read in the middle: what is written, and what is being said or done', async () => {
     const seen: Array<ReturnType<typeof missionWorld.snapshot>> = []
     await play(async stage => {

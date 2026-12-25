@@ -34,12 +34,14 @@ import { demoDb, forgetSettings, listProjects } from './stand-ins/databases'
 const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool]
 const PHONE = 'demo-phone'
 
-/** The gateway reads what is being written in the server's own record of the turns that run. Here the news of them fill it. */
+/** The gateway reads which turns run, and what is being written, in the server's own record of them. Here the news of them fill it. */
 function keepLive(message: WsMessage): void {
   if (message.type === 'agent_done') liveTurnEnded(message.conversationId, 'person')
+  if (message.type !== 'agent_stream' && message.type !== 'agent_tool' && message.type !== 'agent_tool_result') return
+  const { conversationId, turnId, origin, timestamp } = message
+  if (liveTurnOf(conversationId, 'person')?.turnId !== turnId) liveTurnStarted(conversationId, 'person', { turnId, origin, startedAt: timestamp })
   if (message.type !== 'agent_stream') return
-  const { conversationId, turnId, origin, messageId, startedAt, offset, delta } = message
-  if (liveTurnOf(conversationId, 'person')?.turnId !== turnId) liveTurnStarted(conversationId, 'person', { turnId, origin, startedAt })
+  const { messageId, startedAt, offset, delta } = message
   liveTurnMoved(conversationId, turnId, messageId, { change: 'grew', offset, delta, piece: { kind: 'said', index: 0, messageId: null, startedAt, text: missionWorld.live(conversationId).streamingText } })
 }
 

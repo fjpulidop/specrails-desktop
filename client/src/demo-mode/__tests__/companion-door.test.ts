@@ -119,6 +119,20 @@ describe('the phone beside the demo', () => {
     expect(parts.map(({ delta }) => delta).join('')).toBe(missionWorld.messages(mission).slice(-1)[0]!.content)
   })
 
+  it('hears each thing that the agent does, also before it has said a word', async () => {
+    const mission = 'demo-mission-55'
+    demoServer.open(sceneFor('companion', 'es'))
+    door.receive({ type: 'subscribe', projects: [project], topics: ['missions'] } as never)
+    door.receive({ type: 'watch_missions', conversationIds: [mission] } as never)
+    void missionWorld.automatic(mission, 'q1', 'Sigue', async stage => {
+      await stage.tool({ tool: 'Read', input: 'src/orders/export.ts', ms: 1 })
+      await stage.tool({ tool: 'Bash', input: 'npm test', ms: 60_000 })
+    })
+    // The second one begins right after the first ends, and lasts.
+    await vi.waitFor(() => expect(sent.filter(({ event }) => event === 'agent_tool').map(({ do: kind }) => kind)).toEqual(['read', 'run']), 3_000)
+    missionWorld.abort(mission)
+  })
+
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {
     const mission = 'demo-mission-55'
     door.receive({ type: 'subscribe', projects: [project], topics: ['missions', 'tickets', 'rails', 'inbox'] } as never)

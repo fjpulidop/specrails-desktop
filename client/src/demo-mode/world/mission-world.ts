@@ -1,8 +1,8 @@
 /**
  * The demo's missions: their messages, and an agent that plays what the scene wrote.
  *
- * A turn reaches the screen by the same events a real one does (`agent_dequeued`, and what `turn-voice.ts`
- * tells of it), so the app draws it with its own components and timing. One that is on another computer of the
+ * A turn reaches the screen by the same events a real one does (`agent_input_started` or `agent_dequeued`, and what
+ * `turn-voice.ts` tells of it), so the app draws it with its own components and timing. One that is on another computer of the
  * person (`elsewhere`) is only heard of: each thing said or done there comes once it is over.
  */
 import type { AgentContextReference, AgentConversation, AgentLive, AgentMessage, AgentMessageIntent, AgentPendingMessage } from '../../features/missions/lib/agent-api'
@@ -76,6 +76,8 @@ function tell(conversationId: string, event: Record<string, unknown>): void {
   if (conversations.get(conversationId)?.elsewhere) changed(conversationId)
   else broadcast({ conversationId, ...event })
 }
+/** How words that were not written in the mission itself came, as the server tells it. */
+const cameBy = ({ surface, by_order }: Pick<AgentMessage, 'surface' | 'by_order'>) => ({ ...(surface ? { surface } : {}), ...(by_order ? { byOrder: by_order } : {}) })
 /** As it is now: what the computer that has it is called, and since when its agent works there. */
 function shown(conversation: AgentConversation): AgentConversation {
   const { id, elsewhere } = conversation, since = away.get(id)
@@ -195,13 +197,14 @@ export const missionWorld = {
         begins: () => {
           if (item.told) return
           const row = append(conversationId, { role: 'user', content: item.text, delivery_status: 'delivered', queue_id: key, ...from })
-          tell(conversationId, { type: 'agent_dequeued', queueId: key, messageId: row.id, text: item.text })
+          tell(conversationId, { type: 'agent_dequeued', queueId: key, messageId: row.id, text: item.text, ...cameBy(from) })
         },
       })
       return { queued: true, ...steers }
     }
     const message = append(conversationId, { role: 'user', content: text, delivery_status: 'delivered', ...(queueId ? { queue_id: queueId } : {}), ...from })
-    if (conversations.get(conversationId)?.elsewhere) changed(conversationId)
+    // Also for a screen where they were not written.
+    tell(conversationId, { type: 'agent_input_started', queueId: queueId ?? null, messageId: message.id, text, timestamp: message.created_at, ...cameBy(from) })
     // A mission without a name takes it from what the person writes first, as in the app.
     if (!conversations.get(conversationId)?.title) missionWorld.name(conversationId, generateAutoTitle([message as { role: 'user'; content: string }]))
     enqueue(conversationId, stage => reply(stage, text))
