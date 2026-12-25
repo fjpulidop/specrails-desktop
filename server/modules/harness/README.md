@@ -214,20 +214,31 @@ Routes: [`project-router-tickets-define.ts`](../../project-router-tickets-define
 One gesture accepts an Intent, saves it and, when they say so, starts its building.
 
 - [runtime/agree-service.ts](runtime/agree-service.ts): agreeing to an Intent, or to a whole plan. Everything is
-  checked before anything is written, what nobody has read is read first, and what they had in front (`seen`) is
-  compared again in the write that saves. The recommended answers they did not touch are taken and what the reader
+  checked before anything is written, what nobody has read is read first (the yes waits for it, below), and what they
+  had in front (`seen`) is compared again in the write that saves. The recommended answers they did not touch are taken and what the reader
   still marks is set aside. What has to be decided before it can start (commands written elsewhere, a place on a
   rail, a limit, the repositories) is said before anything is saved (`to-decide`); what stops the start afterwards
   leaves it saved and says why (`notStarted`). A plan is agreed to whole or not at all. `foreseeAgreement` says all
   that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
-- [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes given while the Intent is being read waits here and
-  goes on by itself when the reading ends, unless by then it says something else or something of it is theirs to
-  answer. Every view of a Spec or of a chain says it (`kept`), and taking it back lets go of it.
+- [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes to what nobody has read yet, or is being read, is
+  answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
+  else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
+  closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
+  Every view of a Spec or of a chain says it, and taking it back lets go of it.
+- [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many
+  times it is sent. One that is known is answered with how the Spec stands, also after it was taken back: a phone that
+  never heard the answer, or a window that lost the connection, does not agree twice.
+- [runtime/about-to-start.ts](runtime/about-to-start.ts): fetching and cutting the checkouts takes a while. A start
+  that closing Specrails cut there is told on opening, on the Spec that stayed saved.
 - [runtime/undo-service.ts](runtime/undo-service.ts): taking it back takes back their last gesture. A start that came
   apart from the yes goes back to saved; a yes, to an Intent with everything they had answered. Only while nothing is
   done: a proof, a decision or an amendment of the build is work, and so is anything in its checkout that measuring
-  the project's checks did not leave there. What is left in a checkout is kept in a branch before it goes. A plan is
-  taken back whole or not at all.
+  the project's checks did not leave there. A plan is taken back whole or not at all, and a step with nothing done can be
+  taken back by itself; what comes after it is held until they launch it again. Taken back twice, it answers how it stands.
+- [runtime/taken-back.ts](runtime/taken-back.ts): its checkouts go once nobody is in them: at once, when the turn of
+  the agent that passed on their words ends, or on opening. What was not committed is set aside in a branch, and a
+  folder with something that is in no branch stays; the answer says where (`keptIn`). A start that comes meanwhile gets
+  checkouts of its own.
 - [runtime/agreements-of-mission.ts](runtime/agreements-of-mission.ts): what somebody can be talking about when they
   say yes in a mission, or take it back.
 

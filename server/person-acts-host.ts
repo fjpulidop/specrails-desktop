@@ -5,8 +5,9 @@
  */
 import { archiveAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import type { AgreeHost } from './modules/harness/runtime/agree-service'
-import { chainView, launchChainByPerson } from './modules/harness/runtime/chain-service'
+import { goOnWithKept, type AgreeHost } from './modules/harness/runtime/agree-service'
+import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { chainView, launchChainByPerson, loadChain } from './modules/harness/runtime/chain-service'
 import { readNow } from './modules/harness/runtime/intent-reading'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
@@ -35,7 +36,15 @@ export function announceChain({ context: { broadcast, project }, env }: Pick<Act
   broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainView(env, chain), timestamp: now() } satisfies SpecChainUpdatedMessage)
 }
 
-export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, 'listContexts'>, loadChain: (id: string) => SpecChain): AgreeHost {
+/** What they had said yes to in each project, and was still being read when Specrails closed, goes on. */
+export function goOnWithWhatTheySaid(registry: Pick<ProjectRegistry, 'listContexts' | 'desktopDb'>, envOf: (projectId: string) => BuildEnv | null): void {
+  for (const context of registry.listContexts()) {
+    const env = envOf(context.project.id)
+    if (env) goOnWithKept(env, author => agreeHostOf({ context, env, desktopDb: registry.desktopDb, author }, registry))
+  }
+}
+
+export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, 'listContexts'>): AgreeHost {
   const { context, env, desktopDb, author } = acting, { broadcast, project } = context
   const changed = (change: SpecChange): void => announceSpec(context, env, change)
   return {
@@ -52,7 +61,7 @@ export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, '
     limit: () => context.dailyBudgetRejection?.() ?? null,
     changed,
     moved: item => {
-      if ('chain' in item) announceChain(acting, loadChain(item.chain))
+      if ('chain' in item) announceChain(acting, loadChain(env, item.chain))
       else broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: item.spec, summary: summaryOf(env, loadSpec(env, item.spec).record), timestamp: now() } satisfies SpecRecordUpdatedMessage)
     },
     tell: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },

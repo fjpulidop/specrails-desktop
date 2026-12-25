@@ -13,6 +13,7 @@ import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './
 import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { goOnWithWhatTheySaid } from './person-acts-host'
 import { buildEnvOf, buildStartDeps, pullRequestsOf } from './project-router-tickets-build'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
@@ -1088,11 +1089,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     now: () => new Date(),
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
+  let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
     const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
+    whoHasEach = inStep
     agentChatManager.holdRestoredWaits(cloudProfiles.isShared, inStep)
   } else bindMissionHomes('all-here')
   startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
@@ -1116,6 +1119,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // post PR-decision cards (safe-pr-review-flow). Left null when agent chat is
   // disabled — the rails callers are null-safe and simply skip the card.
   setAgentChatManager(isAgentChatEnabled() ? agentChatManager : null)
+  void whoHasEach.then(() => goOnWithWhatTheySaid(registry, harnessEnv)).catch(logRejection('agreements that were waiting'))
   // Before the agent router: `/api/agent/session-hosts` is not a conversation route.
   app.use('/api/agent/session-hosts', createSessionHostsRouter(sessionHosts))
   // Workspace plans (mission-workspace-plan): the person approves the agent's plan on its card and the

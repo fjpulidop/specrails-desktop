@@ -69,6 +69,9 @@ function legacyRecord(ticket: Ticket, at: string): SpecRecord {
   return ticket.status === 'done' ? { ...record, state: 'closed' } : ticket.status === 'cancelled' ? { ...record, state: 'discarded' } : record
 }
 
+/** A card that was deleted keeps its record for as long as it can be brought back. */
+export const hasCard = (env: Pick<SpecRecordsEnv, 'ticketStorePath'>, id: number): boolean => !!readStore(env.ticketStorePath).tickets[String(id)]
+
 /** The Spec of a card. `persisted: false` means it is still only the card, read as an Intent. */
 export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord; persisted: boolean } {
   const stored = readSpecRecord(env.projectHome, id)

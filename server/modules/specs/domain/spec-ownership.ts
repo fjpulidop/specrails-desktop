@@ -10,6 +10,7 @@ import { SpecRecordError } from './spec-record'
 
 /** What has a turn. Launching a chain takes its own and the one of every Spec it still has to build; asking about a Spec or about a chain is only about itself. */
 export type Buildable = { spec: number } | { chain: string }
+export const isSameItem = (a: Buildable, b: Buildable): boolean => 'spec' in a ? 'spec' in b && a.spec === b.spec : 'chain' in b && a.chain === b.chain
 
 /** What the other computers say of a Spec. */
 export interface ToldOfSpec {

@@ -4,7 +4,7 @@
  */
 import { noteNotStarted, type NotStartedWhy } from '../../specs/domain/intent-card'
 import { SPECRAILS } from '../../specs/domain/spec-history'
-import type { Buildable } from '../../specs/domain/spec-ownership'
+import { isSameItem, type Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecMode } from '../../specs/domain/spec-record'
 import { readSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
@@ -12,11 +12,10 @@ import { readNotes, writeNotes } from './spec-workspace'
 
 interface AboutToStart { item: Buildable; mode: SpecMode }
 const NOTES = 'about-to-start'
-const isIt = (a: Buildable, b: Buildable): boolean => 'spec' in a ? 'spec' in b && a.spec === b.spec : 'chain' in b && a.chain === b.chain
 
 /** Does `work`, that writes their yes and starts it, with the item written down for as long as it takes. */
 export async function aboutToStart<T>(projectHome: string, item: Buildable, mode: SpecMode, work: () => Promise<T>): Promise<T> {
-  const others = (): AboutToStart[] => readNotes<AboutToStart>(projectHome, NOTES).filter(note => note?.item && !isIt(note.item, item))
+  const others = (): AboutToStart[] => readNotes<AboutToStart>(projectHome, NOTES).filter(note => note?.item && !isSameItem(note.item, item))
   writeNotes(projectHome, NOTES, [...others(), { item, mode }])
   try { return await work() } finally { writeNotes(projectHome, NOTES, others()) }
 }

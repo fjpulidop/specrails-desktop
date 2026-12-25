@@ -43,10 +43,11 @@ import { AGENT, SPECRAILS } from './modules/specs/domain/spec-history'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 import { readSpecChain, readSpecRecord, writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { changeSpec } from './modules/specs/runtime/spec-records'
-import { readSpecWorkspace } from './modules/harness/runtime/spec-workspace'
+import { readNotes, readSpecWorkspace, writeNotes } from './modules/harness/runtime/spec-workspace'
 import { createSpecHistory } from './modules/specs/runtime/spec-history'
 import { bindSpecHistory } from './modules/specs/runtime/spec-history-binding'
 import { resolveTicketStoragePath } from './modules/specs/runtime/ticket-store'
+import { goOnWithWhatTheySaid } from './person-acts-host'
 import type { ProjectContext, ProjectRegistry } from './project-registry'
 import { createProjectRouter } from './project-router'
 import { buildEnvOf, buildStartDeps } from './project-router-tickets-build'
@@ -404,6 +405,30 @@ describe('a yes to what nobody has read', () => {
     second.ends(record => ({ ...record, openQuestions: [{ question: 'Who may import?' }] }))
     await vi.waitFor(async () => expect((await request(app).get(`${api}/tickets/${asks}/build/state`)).body.kept).toBeNull())
     expect([recordOf(changed).state, recordOf(asks).state]).toEqual(['intent', 'intent'])
+  })
+
+  it('goes on when Specrails opens again, when it had closed before it was read, unless they took it back in between', async () => {
+    const phone = { kind: 'phone', device: 'phone-1' } as const, env = buildEnvOf(context, resolveTicketStoragePath(repo), desktopDb)
+    /** What it had in memory is gone, and so is whoever was reading. */
+    const closes = async (id: number, reading: ReturnType<typeof beingRead>): Promise<void> => {
+      const notes = readNotes(env.projectHome, 'kept-agreements')
+      await undo(id, { waiting: true })
+      reading.ends()
+      writeNotes(env.projectHome, 'kept-agreements', notes)
+    }
+    const id = await intent(), first = beingRead(id)
+    await agree(id, 'alone', {}, phone)
+    await closes(id, first)
+    expect([await kept(id), recordOf(id).state]).toEqual([null, 'intent'])
+    goOnWithWhatTheySaid(registry, () => env)
+    await vi.waitFor(() => expect(recordOf(id)).toMatchObject({ state: 'building', mode: 'alone', agreed: { via: 'companion', then: 'alone' } }), { timeout: 10_000 })
+
+    const other = await intent({ title: 'Import' }, createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id), second = beingRead(other)
+    await agree(other, 'alone', {}, phone)
+    await closes(other, second)
+    await undo(other, { waiting: true }, phone)
+    goOnWithWhatTheySaid(registry, () => env)
+    expect([await kept(other), recordOf(other).state]).toEqual([null, 'intent'])
   })
 
   it('is shown on the plan it is of, and its mission is told when what they said no longer holds', async () => {
