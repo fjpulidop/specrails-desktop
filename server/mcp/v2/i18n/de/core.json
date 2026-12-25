@@ -116,7 +116,7 @@
   "choice.spec.open": "Zeigt die Spec: Kriterien, Nachweise, Regeln und Stand; ändert nichts.",
   "choice.spec.build_alone": "Ein Agent baut sie allein auf einer Schiene, innerhalb ihrer Regeln (KI-Arbeit).",
   "choice.spec.build_live": "Ein Agent baut sie in ihrer Unterhaltung, mit dir dabei (KI-Arbeit).",
-  "choice.spec.deliver": "Commit, Push und ein Pull-Request-Entwurf, aus der Spec geschrieben.",
+  "choice.spec.deliver": "Commit und, falls es ein Remote gibt, ein Pull-Request-Entwurf, aus der Spec geschrieben.",
   "choice.spec.deliver_with_findings": "Liefert sie trotz blockierender Befunde aus; die Entscheidung liegt bei dir.",
   "choice.spec.discard": "Verwirft die Spec; ihre Arbeit bleibt, wo sie ist, und sie kann wiederhergestellt werden.",
   "choice.spec.raise_limit": "Setzt ein größeres Zeit- oder Ausgabenlimit für diese Spec, bevor es weitergeht.",

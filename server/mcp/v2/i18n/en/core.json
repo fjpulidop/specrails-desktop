@@ -116,7 +116,7 @@
   "choice.spec.open": "Shows the Spec: criteria, proofs, rules and state; changes nothing.",
   "choice.spec.build_alone": "One agent builds it alone on a rail, within its rules (AI work).",
   "choice.spec.build_live": "One agent builds it in its conversation, with you there (AI work).",
-  "choice.spec.deliver": "Commits, pushes and opens a draft pull request written from the Spec.",
+  "choice.spec.deliver": "Commits the work and, if there is a remote, opens a draft pull request from the Spec.",
   "choice.spec.deliver_with_findings": "Delivers it although review findings still block; you take that call.",
   "choice.spec.discard": "Drops the Spec; its work stays where it is and it can be restored.",
   "choice.spec.raise_limit": "Sets a larger time or spend limit for this Spec before it goes on.",

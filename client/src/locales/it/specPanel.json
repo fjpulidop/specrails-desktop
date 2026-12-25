@@ -367,7 +367,7 @@
     },
     "deliver": {
       "ready": "Tutto passa. La consegno?",
-      "detail": "Ogni criterio ha la sua prova, i controlli passano e la revisione approva. Consegnare fa il commit del lavoro e apre una pull request in bozza.",
+      "detail": "Ogni criterio ha la sua prova, i controlli passano e la revisione approva. Consegnare fa il commit del lavoro e, se il repository ha un remoto, apre una pull request in bozza.",
       "action": "Consegna"
     },
     "findings": {
@@ -447,12 +447,12 @@
     "close": "Chiudila",
     "closeHint": "Il suo lavoro è già integrato: non le succederà più nulla.",
     "takeBack": "Ritira la consegna",
-    "takeBackHint": "Chiude la sua pull request. Il lavoro resta e la Spec aspetta, ferma.",
+    "takeBackHint": "Chiude la sua pull request, se ce n’è una. Il lavoro resta e la Spec aspetta, ferma.",
     "restore": "Ripristina"
   },
   "takeBack": {
     "confirmTitle": "Ritirare la consegna?",
-    "confirmBody": "La sua pull request viene chiusa. Il lavoro resta dov’è e la Spec aspetta, ferma, di essere ripresa.",
+    "confirmBody": "La sua pull request, se ce n’è una, viene chiusa. Il lavoro resta dov’è e la Spec aspetta, ferma, di essere ripresa.",
     "reason": "Perché",
     "reasonPlaceholder": "Perché viene ritirata"
   },

@@ -367,7 +367,7 @@
     },
     "deliver": {
       "ready": "Everything passes. Deliver it?",
-      "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and opens a draft pull request.",
+      "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and, if the repository has a remote, opens a draft pull request.",
       "action": "Deliver"
     },
     "findings": {
@@ -447,12 +447,12 @@
     "close": "Close it",
     "closeHint": "Its work is in: nothing more will happen to it.",
     "takeBack": "Take the delivery back",
-    "takeBackHint": "Closes its pull request. The work stays and the Spec waits, stopped.",
+    "takeBackHint": "Closes its pull request, if it has one. The work stays and the Spec waits, stopped.",
     "restore": "Restore"
   },
   "takeBack": {
     "confirmTitle": "Take the delivery back?",
-    "confirmBody": "Its pull request is closed. The work stays where it is and the Spec waits, stopped, to be taken up again.",
+    "confirmBody": "Its pull request, if it has one, is closed. The work stays where it is and the Spec waits, stopped, to be taken up again.",
     "reason": "Why",
     "reasonPlaceholder": "Why it is taken back"
   },

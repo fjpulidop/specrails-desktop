@@ -116,7 +116,7 @@
   "choice.spec.open": "Affiche la Spec : critères, preuves, règles et état ; ne change rien.",
   "choice.spec.build_alone": "Un agent la construit seul sur un rail, selon ses règles (travail IA).",
   "choice.spec.build_live": "Un agent la construit dans sa conversation, en votre présence (travail IA).",
-  "choice.spec.deliver": "Commit, push et ouverture d’une pull request en brouillon rédigée depuis la Spec.",
+  "choice.spec.deliver": "Commit et, s’il y a un dépôt distant, pull request en brouillon rédigée depuis la Spec.",
   "choice.spec.deliver_with_findings": "La livre malgré des constats encore bloquants ; la décision vous revient.",
   "choice.spec.discard": "Abandonne la Spec ; son travail reste en place et elle peut être restaurée.",
   "choice.spec.raise_limit": "Fixe une limite de temps ou de dépense plus large pour cette Spec avant de continuer.",

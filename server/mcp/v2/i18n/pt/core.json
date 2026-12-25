@@ -116,7 +116,7 @@
   "choice.spec.open": "Mostra a Spec: critérios, provas, regras e estado; não muda nada.",
   "choice.spec.build_alone": "Um agente a constrói sozinho num trilho, dentro das suas regras (trabalho de IA).",
   "choice.spec.build_live": "Um agente a constrói na conversa dela, com você presente (trabalho de IA).",
-  "choice.spec.deliver": "Faz commit, push e abre um pull request em rascunho escrito a partir da Spec.",
+  "choice.spec.deliver": "Faz commit e, se houver remoto, abre um pull request em rascunho a partir da Spec.",
   "choice.spec.deliver_with_findings": "Entrega mesmo com achados que ainda bloqueiam; a decisão é sua.",
   "choice.spec.discard": "Descarta a Spec; o trabalho fica onde está e ela pode ser restaurada.",
   "choice.spec.raise_limit": "Define um limite de tempo ou gasto maior para esta Spec antes de continuar.",

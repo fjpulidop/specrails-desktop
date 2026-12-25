@@ -367,7 +367,7 @@
     },
     "deliver": {
       "ready": "Todo pasa. ¿La entrego?",
-      "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la review aprueba. Entregar hace el commit y abre una pull request en borrador.",
+      "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la review aprueba. Entregar hace el commit y, si el repositorio tiene remoto, abre una pull request en borrador.",
       "action": "Entregar"
     },
     "findings": {
@@ -447,12 +447,12 @@
     "close": "Cerrarla",
     "closeHint": "Su trabajo ya está dentro: no le pasará nada más.",
     "takeBack": "Retirar la entrega",
-    "takeBackHint": "Cierra su pull request. El trabajo se queda y la Spec espera, parada.",
+    "takeBackHint": "Cierra su pull request, si la tiene. El trabajo se queda y la Spec espera, parada.",
     "restore": "Restaurar"
   },
   "takeBack": {
     "confirmTitle": "¿Retirar la entrega?",
-    "confirmBody": "Se cierra su pull request. El trabajo sigue donde está y la Spec espera, parada, a que la retomes.",
+    "confirmBody": "Su pull request, si la tiene, se cierra. El trabajo sigue donde está y la Spec espera, parada, a que la retomes.",
     "reason": "Por qué",
     "reasonPlaceholder": "Por qué se retira"
   },

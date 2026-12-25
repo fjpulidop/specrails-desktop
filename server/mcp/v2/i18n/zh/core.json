@@ -116,7 +116,7 @@
   "choice.spec.open": "显示 Spec:标准、证明、规则和状态;不做任何更改。",
   "choice.spec.build_alone": "一个智能体在轨道上按其规则单独构建(AI 工作)。",
   "choice.spec.build_live": "一个智能体在对话中构建,你在场(AI 工作)。",
-  "choice.spec.deliver": "提交、推送,并打开一个根据 Spec 撰写的草稿拉取请求。",
+  "choice.spec.deliver": "提交工作；如果有远程仓库，还会打开一个根据 Spec 撰写的草稿拉取请求。",
   "choice.spec.deliver_with_findings": "即使仍有阻塞的问题也交付;由你决定。",
   "choice.spec.discard": "丢弃该 Spec;其工作保留原处,可以恢复。",
   "choice.spec.raise_limit": "在继续之前为此 Spec 设置更大的时间或支出上限。",

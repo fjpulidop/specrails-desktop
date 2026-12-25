@@ -116,7 +116,7 @@
   "choice.spec.open": "Spec(基準、証拠、ルール、状態)を表示します。何も変更しません。",
   "choice.spec.build_alone": "エージェントがレール上でルールに従い単独で作ります(AI 作業)。",
   "choice.spec.build_live": "エージェントがあなたの同席のもと会話の中で作ります(AI 作業)。",
-  "choice.spec.deliver": "コミットとプッシュを行い、Spec から書いたドラフトのプルリクエストを開きます。",
+  "choice.spec.deliver": "作業をコミットし、リモートがあれば Spec から書いたドラフトのプルリクエストを開きます。",
   "choice.spec.deliver_with_findings": "ブロックする指摘が残っていても納品します。判断はあなたです。",
   "choice.spec.discard": "Spec を破棄します。作業はそのまま残り、復元できます。",
   "choice.spec.raise_limit": "続行する前にこの Spec の時間または支出の上限を広げます。",
