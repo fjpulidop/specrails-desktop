@@ -9,7 +9,7 @@ import { turnRowOf } from '../lib/turn-work'
 const OVERSCAN = 6
 /** Without layout (jsdom, a pane still 0px tall) the window acts as this tall. */
 const FALLBACK_VIEWPORT_PX = 800
-const GAP_PX: Record<TranscriptItem['gap'], number> = { none: 0, piece: 12, turn: 20 }
+const GAP_PX: Record<TranscriptItem['gap'], number> = { none: 0, work: 4, piece: 12, turn: 20 }
 const LINE_PX = 21
 const LINE_CHARS = 110
 

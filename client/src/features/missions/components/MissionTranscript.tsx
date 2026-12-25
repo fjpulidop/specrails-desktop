@@ -51,8 +51,8 @@ const NO_ROWS: AgentMessageRow[] = []
 const ALL_ROWS: DrawnRows = { from: 0, isVirtual: false }
 /** Older rows skip layout and paint until scrolled near (content-visibility). */
 const RECENT_ROWS_FULL_RENDER = 12
-/** Pieces of a turn are closer together than two turns. */
-const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, piece: 'pt-3', turn: 'pt-5' }
+/** Pieces of a turn are closer together than two turns, and the work closest to the words that it goes with. */
+const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, work: 'pt-1', piece: 'pt-3', turn: 'pt-5' }
 
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
@@ -402,7 +402,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className={cn('absolute bottom-2 left-1/2 z-10 inline-flex h-8 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
+            className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
           >
             <ArrowDown className="h-3.5 w-3.5" aria-hidden />
             {newCount > 0 && t('conversation.newMessages', { count: newCount })}

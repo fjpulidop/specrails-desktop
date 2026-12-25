@@ -124,7 +124,8 @@ first word the id of the row that it becomes, so it is one element from then on:
 
 - **One list** ([`transcriptItems`](lib/transcript-list.ts), pure): the rows and what is open, in the order of their time, each with
   its place in its turn. [`MissionTranscript`](components/MissionTranscript.tsx) draws it; the pieces of a turn are closer together
-  than two turns, and the time and the actions of an answer go once, under the last thing said, when the turn is over.
+  than two turns, a line of work closest to the words above it, and the time and the actions of an answer go once, under the last
+  thing said, when the turn is over.
 - **What is going on is not React state.** The open pieces, what the status line says and the messages that wait live by
   conversation in [`live-store.ts`](lib/live-store.ts) (provided through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it
   through [`useAgentLive.ts`](hooks/useAgentLive.ts), which says what each hook is woken by: `useActiveLive()`, `usePieceText(id)`,
@@ -142,7 +143,8 @@ first word the id of the row that it becomes, so it is one element from then on:
   back and one that is open is closed, so nothing painted is taken back. Only the last chunk is parsed again
   ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)).
 - **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
-  commands · 1 failed · 34s`, and while a call runs, what it is ([`tool-label.ts`](lib/tool-label.ts)). It opens its calls
+  commands · 1 failed · 34s`, with colour only for what failed, and while a call runs, what it is
+  ([`tool-label.ts`](lib/tool-label.ts)). It opens its calls
   ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
   duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
   not, the line is plain text.

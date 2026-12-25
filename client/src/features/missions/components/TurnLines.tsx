@@ -81,8 +81,8 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
           {did.map(({ text, added, removed }, index) => (
             <span key={index}>
               {index > 0 && ' · '}{text}
-              {added && <span className="tabular-nums text-accent-success"> +{added}</span>}
-              {removed && <span className="tabular-nums text-destructive"> −{removed}</span>}
+              {added && <span className="tabular-nums"> +{added}</span>}
+              {removed && <span className="tabular-nums"> −{removed}</span>}
             </span>
           ))}
         </span>

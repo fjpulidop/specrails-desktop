@@ -241,6 +241,14 @@ describe('AgentMessage', () => {
     expect(screen.getByLabelText('Copy')).toBeInTheDocument()
   })
 
+  it('gives what the person wrote 85% of the column, not of a box that is as narrow as its words', () => {
+    render(<AgentMessage role="user" content="Put the date in the name of the file" />)
+    const bubble = screen.getByText('Put the date in the name of the file')
+    expect(bubble).toHaveClass('min-w-0')
+    expect(bubble).not.toHaveClass('max-w-[85%]')
+    expect(bubble.parentElement).toHaveClass('max-w-[85%]')
+  })
+
   it('renders selected @, #, and / refs as inline chips in user bubbles', () => {
     const { container } = render(
       <AgentMessage
@@ -329,7 +337,12 @@ describe('AgentMessage', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const { rerender } = render(<AgentMessage role="assistant" content="First, I look." createdAt="2026-12-01T10:00:00.000Z" hasFooter={false} />)
     expect(document.querySelector('time')).toBeNull()
-    await act(async () => { fireEvent.click(screen.getByLabelText('Copy')) })
+    // Beside its words, and no taller than a line of them.
+    const copy = screen.getByLabelText('Copy')
+    expect(copy).toHaveClass('absolute', 'h-5', 'w-5')
+    expect(copy.parentElement).toHaveClass('relative', 'max-w-[calc(72ch+2rem)]')
+    expect(copy.parentElement).toContainElement(screen.getByText('First, I look.'))
+    await act(async () => { fireEvent.click(copy) })
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('First, I look.'))
     rerender(<AgentMessage role="assistant" content="First, I look." createdAt="2026-12-01T10:00:00.000Z" />)
     expect(document.querySelector('time')).not.toBeNull()
@@ -1727,6 +1740,9 @@ describe('Mission conversation accessibility and navigation', () => {
     act(goUp)
     const pill = await screen.findByTestId('agent-jump-to-latest')
     expect(pill).toHaveAccessibleName('Go to the end')
+    // Where the agent does not write: it covers nothing of what is being read.
+    expect(pill).toHaveClass('absolute', 'right-4')
+    expect(pill).not.toHaveClass('left-1/2')
     await act(async () => { turn.call('r', 'Read', { kind: 'read' }) })
     expect(pill).toHaveAccessibleName('Go to the end')
     await act(async () => { turn.result('r', 'x', { kind: 'read' }); turn.closeWork(); turn.say('Second', 'said-2') })

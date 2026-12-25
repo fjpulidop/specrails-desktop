@@ -48,6 +48,13 @@ describe('what the agent did, in a line', () => {
     expect(row).toHaveAttribute('data-testid', 'agent-turn-tools')
   })
 
+  it('has colour only for what failed: the lines that were changed are as quiet as the rest', () => {
+    render(line({ calls: 3, running: 0, failed: 1, did: [{ do: 'edit', n: 2, added: 41, removed: 12 }, { do: 'run', n: 1 }], endedAt: AT }))
+    const row = screen.getByTestId('agent-turn-tools')
+    expect(row).toHaveTextContent('Edited 2 files +41 −12 · ran 1 command · 1 failed')
+    expect([...row.querySelectorAll('[class*="text-accent-"], [class*="text-destructive"]')].map(({ textContent }) => textContent)).toEqual([' · 1 failed'])
+  })
+
   it('does not say that something runs when its turn is over', () => {
     seen.calls = [call('one')]
     render(line({}, false))
