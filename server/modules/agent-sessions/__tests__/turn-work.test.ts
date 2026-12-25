@@ -4,9 +4,9 @@ import { callOutcome, touchedBy, workKindOf, workOf, type TurnCall } from '../do
 
 describe('what a call did', () => {
   it.each([
-    ['Read', 'read'], ['commandExecution', 'run'], ['fileChange', 'edit'], ['Glob', 'search'], ['WebFetch', 'web'], ['agent.spawnAgent', 'agent'], ['TodoWrite', 'plan'],
+    ['Read', 'read'], ['commandExecution', 'run'], ['fileChange', 'edit'], ['Glob', 'search'], ['WebFetch', 'web'], ['agent.spawnAgent', 'agent'], ['TodoWrite', 'plan'], ['TaskList', 'plan'], ['ToolSearch', 'plan'],
     ['mcp__specrails__specrails_specs', 'app'], ['specrails.specrails_missions', 'app'],
-    ['github.search_issues', 'tool'], ['mcp__web__fetch', 'tool'], ['agent.wait', 'tool'], ['ToolSearch', 'tool'],
+    ['github.search_issues', 'tool'], ['mcp__web__fetch', 'tool'], ['agent.wait', 'tool'],
   ])('%s is %s', (tool, kind) => { expect(workKindOf(tool)).toBe(kind) })
 
   it.each([

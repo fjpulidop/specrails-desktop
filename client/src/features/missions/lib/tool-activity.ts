@@ -125,6 +125,22 @@ function firstString(input: Record<string, unknown>, keys: readonly string[]): s
   return null
 }
 
+/** Codex runs what it writes in the person's shell, `/bin/zsh -lc 'npm test'`: a person knows it by what it runs. */
+function withoutShell(command: string): string {
+  const script = /^(?:\S*\/)?(?:ba|da|k|z)?sh -l?c (.+)$/s.exec(command)?.[1]
+  if (!script) return command
+  const [, single, double] = /^(?:'([^']*)'|"((?:\\.|[^"\\])*)")$/s.exec(script) ?? []
+  return single ?? double?.replace(/\\(["\\$`])/g, '$1') ?? script
+}
+
+/** The command, the file or the words to look for that a call names. */
+function namedIn(input: Record<string, unknown>): string {
+  const command = firstString(input, COMMAND_KEYS)
+  if (command) return clipLine(withoutShell(command))
+  const file = firstString(input, PATH_KEYS)
+  return clipLine([firstString(input, QUERY_KEYS), file && shortPath(file)].filter(Boolean).join(' · '))
+}
+
 /**
  * The few words a terminal shows after the tool name: the file, the command,
  * the pattern, the MCP action. Falls back to the preview's first line.
@@ -132,13 +148,8 @@ function firstString(input: Record<string, unknown>, keys: readonly string[]): s
 export function toolCallSummary(call: Pick<ToolCallView, 'tool' | 'input' | 'detail'>): string {
   const input = toolCallInput(call)
   if (input) {
-    const command = firstString(input, COMMAND_KEYS)
-    if (command) return clipLine(command)
-    const file = firstString(input, PATH_KEYS)
-    const query = firstString(input, QUERY_KEYS)
-    if (query && file) return clipLine(`${query} · ${shortPath(file)}`)
-    if (file) return clipLine(shortPath(file))
-    if (query) return clipLine(query)
+    const named = namedIn(input)
+    if (named) return named
     // Specrails MCP: `action ref` reads like a CLI call.
     const action = typeof input.action === 'string' ? input.action : null
     const ref = typeof input.ref === 'string' ? input.ref : typeof input.project === 'string' ? input.project : null
@@ -150,8 +161,14 @@ export function toolCallSummary(call: Pick<ToolCallView, 'tool' | 'input' | 'det
     for (const value of Object.values(input)) if (typeof value === 'string' && value.trim()) return clipLine(value)
     return ''
   }
-  const raw = call.detail ?? call.input ?? ''
+  const raw = withoutShell(call.detail ?? call.input ?? '')
   return clipLine(raw.split('\n')[0] ?? '')
+}
+
+/** What a call that runs is on, for whoever reads along: the action and the ids of a step in Specrails are for whoever opens it. */
+export function toolCallTarget(call: Pick<ToolCallView, 'tool' | 'input' | 'detail'>): string {
+  const input = toolCallInput(call)
+  return typeof input?.action === 'string' ? namedIn(input) : toolCallSummary(call)
 }
 
 // ── File edits ────────────────────────────────────────────────────────────────

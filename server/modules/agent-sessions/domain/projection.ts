@@ -1,6 +1,6 @@
 import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type TokenCounts, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
 import { boundary, callEnded, callStarted, ended, newTurn, pictured, said, thought, type PieceChange, type TurnPieces } from './turn-pieces'
-import { callOutcome } from './turn-work'
+import { callOutcome, workKindOf } from './turn-work'
 
 /**
  * Surface-neutral read model of one Core session. The reducer turns committed
@@ -38,7 +38,7 @@ export type ProjectionOp =
   | { kind: 'turn.opened'; turnId: string; origin: TurnOrigin; inputIds: string[]; triggeredBy: string[]; at: string }
   | { kind: 'turn.delta'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | { kind: 'turn.tool'; turnId: string; tool: ToolActivity }
-  /** A tool call that the agent is still writing (Core sends it when the provider tells). */
+  /** A tool call that the agent is still writing (Core sends it when the provider tells), unless its name says that nobody counts it as work. */
   | { kind: 'turn.tool-input'; turnId: string; origin: TurnOrigin; toolUseId: string; name: string }
   /** The turn as the pieces it is made of (`turn-pieces.ts`), one change each: after the event's own operation, before `turn.closed`. */
   | { kind: 'turn.piece'; turnId: string; origin: TurnOrigin; change: PieceChange }
@@ -222,7 +222,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
         : thought(pieces, { text: event.delta, at: event.at }))
       break
     case 'turn.tool-input':
-      ops.push({ kind: 'turn.tool-input', turnId: event.turnId, origin: next.openTurn?.origin ?? 'user', toolUseId: event.toolUseId, name: event.name })
+      if (workKindOf(event.name) !== 'plan') ops.push({ kind: 'turn.tool-input', turnId: event.turnId, origin: next.openTurn?.origin ?? 'user', toolUseId: event.toolUseId, name: event.name })
       break
     case 'turn.tool': {
       const { type: _type, at: _at, turnId, ...tool } = event

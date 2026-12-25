@@ -6,7 +6,7 @@ export type CallState = 'running' | 'done' | 'failed' | 'asked'
 export interface TurnCall {
   id: string
   tool: string
-  /** `plan`: it only moves the plan or says that a message was read, which have their own place on the screen. */
+  /** `plan`: nobody counts it as work. It reads or moves the plan, says that a message was read or looks for the agent's own tools. */
   do: WorkKind | 'plan'
   files: string[]
   added: number
@@ -39,7 +39,7 @@ const KINDS: Record<Exclude<WorkKind, 'app' | 'tool'> | 'plan', string[]> = {
   run: ['Bash', 'BashOutput', 'shell', 'local_shell', 'exec', 'exec_command', 'commandExecution', 'run_command'],
   web: ['WebFetch', 'WebSearch', 'webSearch', 'web_search', 'web_fetch'],
   agent: ['Task', 'Agent', 'spawnAgent', 'spawn_agent', 'agent.spawnAgent'],
-  plan: ['TodoWrite', 'TaskCreate', 'TaskUpdate', 'update_plan'],
+  plan: ['TodoWrite', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'update_plan', 'ToolSearch'],
 }
 const BY_TOOL = new Map(Object.entries(KINDS).flatMap(([kind, tools]) => tools.map((tool) => [tool, kind as WorkKind | 'plan'])))
 /** Specrails' own: `mcp__<server>__<tool>` (Claude) or `<server>.<tool>` (Codex). */

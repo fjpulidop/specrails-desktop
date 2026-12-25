@@ -19,8 +19,9 @@ export function toolLabel({ tool, do: kind }: Pick<ToolCallView, 'tool' | 'do'>,
   if (word) return t(`activity.tool.${word}`)
   // An MCP tool: `mcp__<server>__<tool>` (Claude) or `<server>.<tool>` (Codex).
   if (/^mcp__|\./.test(tool)) {
-    const name = tool.split(/__|\./).pop()!.replace(/^specrails_/, '')
-    if (OWN[name]) return t(`activity.tool.${OWN[name]}`)
+    const name = tool.split(/__|\./).pop()!
+    const own = /^specrails_(.+)$/.exec(name)?.[1]
+    if (own) return OWN[own] ? t(`activity.tool.${OWN[own]}`) : 'Specrails'
     return name ? t('activity.tool.mcp', { name }) : t('activity.tool.mcpTool')
   }
   // A tool of the provider that nobody knows here is work, never its raw name.
