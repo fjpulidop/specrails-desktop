@@ -31,8 +31,8 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 | **Your agent has answered** | The agent you wrote to from this phone has finished its answer |
 | **A Spec has stopped** | A rule or a failure stopped it. Not when you stop it yourself |
 | **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass, or it has none. A chain tells you once, at the end |
-| **A Spec ended without passing its checks** | It is delivered, but its checks were failing when its limit ran out, or when Specrails kept failing |
-| **A Spec reached its limit after delivering** | It is delivered, but its limit ran out, or Specrails kept failing, before it was known whether its checks pass |
+| **A Spec ended without passing its checks** | It is delivered, but its limit ran out, or Specrails kept failing, and its checks fail |
+| **A Spec reached its limit after delivering** | It is delivered, but its limit ran out, or Specrails kept failing, before it was known whether its checks pass. If they were still running, another notice says how they end |
 | **A computer was removed** | You removed one of your computers. Open the app: until then, that computer could still send notices to this phone |
 
 Tap a notice to go to its mission, its Spec or its chain, and decide there. More than three at once come as one, which opens **Needs you**.

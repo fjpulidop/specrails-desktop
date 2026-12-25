@@ -2,13 +2,14 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, closeSpec, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, writeRailState, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteHarnessOutcome, noteLateChecks, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, writeRailState, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { startRailSupervisor } from './rail-ports'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -396,6 +397,66 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p)
     expect(codes(id)).toEqual(['started', 'started'])
     expect(said('start')).toBe(2)
+  })
+})
+
+describe('a rail whose limit ran out while its checks were running', () => {
+  /** Delivered, and over. */
+  async function ended(conversationId: string, commit: string, prUrl = 'https://example.test/pr/1'): Promise<number> {
+    const id = rail(conversationId)
+    await superviseRails(ports())
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl, commit }, at))
+    conversations[conversationId] = base({ turnsEnded: 1, workedMs: 241 * 60_000 }); ciAnswer = { state: 'pending', head: commit }
+    await superviseRails(ports())
+    expect(railLog(env, id).last).toMatchObject({ code: 'ended-budget', checks: 'pending' })
+    talks = []
+    return id
+  }
+
+  it.each([
+    ['pass', 'passing', [{ code: 'ended-budget', checks: 'pending' }, { code: 'finished' }]], ['fail', 'failing', [{ code: 'ended-budget', checks: 'failing' }]],
+  ] as const)('has written once that they %s, when they end, and nobody is woken for it', async (_how, state, log) => {
+    const id = await ended('conv-1', 'sha1'), at = railLog(env, id).last!.at, p = ports()
+    for (const other of ['pending', 'conflict', 'none'] as const) { ciAnswer = { state: other, head: 'sha1' }; await noteLateChecks(p) }
+    p.ci = vi.fn(async () => { throw new Error('no network') }); await noteLateChecks(p)
+    expect([railLog(env, id).log.length, vi.mocked(p.moved).mock.calls.length]).toEqual([2, 0])
+    p.ci = vi.fn(async () => ({ state, head: 'sha1', detail: 'Failing: lint' }))
+    await noteLateChecks(p); await noteLateChecks(p)
+    expect(railLog(env, id).log.slice(1).map(({ at: _at, ...line }) => line)).toEqual(log)
+    expect(railLog(env, id).last!.at > at).toBe(true)
+    expect([vi.mocked(p.ci).mock.calls.length, vi.mocked(p.moved).mock.calls.map(([, record]) => record.id), readRailState(env, id)!.finished, talks]).toEqual([1, [id], true, []])
+  })
+
+  it('says nothing more once somebody has gone on with it, also while its checks were being read', async () => {
+    const touches: Array<(id: number) => void> = [
+      id => { changeSpec(PERSON, env, id, (record, at) => closeSpec(record, at)) },
+      id => { changeSpec(PERSON, env, id, (record, at) => startBuilding({ ...record, state: 'stopped' }, 'alone', at)); resetRailState(env, id) },
+      // Its agent was asked to put it right.
+      id => { writeRailState(env, id, { ...readRailState(env, id)!, finished: false }) },
+    ]
+    for (const [index, touch] of touches.entries()) {
+      const before = await ended(`before-${index}`, `sha${index}`, `https://example.test/pr/${index}`), during = await ended(`during-${index}`, `sha${index}b`, `https://example.test/pr/${index}b`), p = ports()
+      touch(before)
+      p.ci = vi.fn(async (_project, { id }) => { touch(id); return { state: 'passing' as const } })
+      await noteLateChecks(p)
+      expect([vi.mocked(p.ci).mock.calls.map(([, { id }]) => id), codes(before).includes('finished'), codes(during).includes('finished'), vi.mocked(p.moved).mock.calls.length], String(touch)).toEqual([[during], false, false, 0])
+    }
+  })
+
+  it('is told by what it delivered: the next one of its chain may pass with it inside, and what somebody else put there is theirs', async () => {
+    const first = await ended('conv-1', 'sha1'), last = await ended('conv-2', 'sha2'), p = ports()
+    for (const state of ['passing', 'failing'] as const) { ciAnswer = { state, head: 'by hand' }; await noteLateChecks(p) }
+    expect([first, last].map(id => railLog(env, id).last!.checks)).toEqual(['pending', 'pending'])
+    ciAnswer = { state: 'failing', head: 'sha2' }; await noteLateChecks(p)
+    expect([first, last].map(id => railLog(env, id).last!.checks)).toEqual(['pending', 'failing'])
+    ciAnswer = { state: 'passing', head: 'sha2' }; await noteLateChecks(p)
+    expect(codes(first).at(-1)).toBe('finished')
+  })
+
+  it('is looked at with the merges', async () => {
+    const id = await ended('conv-1', 'sha1'), stop = startRailSupervisor(ports(), 1, undefined, 1)
+    ciAnswer = { state: 'passing', head: 'sha1' }
+    try { await vi.waitFor(() => { expect(codes(id).at(-1)).toBe('finished') }) } finally { stop() }
   })
 })
 

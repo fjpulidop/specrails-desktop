@@ -13,7 +13,7 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { buildsHere, changeSpec, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
-import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
+import { listSpecChains, listSpecRecords, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
@@ -22,7 +22,7 @@ import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spe
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
-/** `checks`: what those of its pull request said when it ended without them passing. */
+/** `checks`: what those of its pull request said when it ended without them passing. Still running, how they end is written later (`noteLateChecks`). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string; checks?: CiState }
 export interface RailState {
   started: boolean
@@ -272,6 +272,31 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
     }
   }
   return settled
+}
+
+/** The rail of a delivered Spec that ended while the checks of its pull request were running, as long as nobody has gone on with it. */
+function leftRunning(env: BuildEnv, record: SpecRecord | undefined): RailState | undefined {
+  const state = record?.mode === 'alone' && record.state === 'delivered' && buildsHere(env, { spec: record.id }) ? readRailState(env, record.id) : undefined
+  return state?.finished && state.log.at(-1)?.checks === 'pending' ? state : undefined
+}
+/**
+ * How those checks ended, written once: whoever was told that its limit ran out is told the rest. Nobody is woken, and no other
+ * rail waits for it. What passes may be what the next Spec of its chain delivered on top; what fails has to be its own, and what
+ * somebody else put there is in their hands. Looked at after the merges, so what is in, or was closed, says nothing any more.
+ */
+export async function noteLateChecks(ports: Pick<RailPorts, 'projects' | 'ci' | 'moved' | 'now'>): Promise<void> {
+  for (const { projectId, env } of ports.projects()) {
+    for (const record of listSpecRecords(env.projectHome).filter(one => leftRunning(env, one))) {
+      const checks = await ports.ci(projectId, record).catch(() => null)
+      if (checks?.state !== 'passing' && checks?.state !== 'failing') continue
+      const isOf = ({ delivery }: SpecRecord): boolean => !checks.head || !!delivery?.commits.includes(checks.head)
+      if (!isOf(record) && !(checks.state === 'passing' && listSpecRecords(env.projectHome).some(isOf))) continue
+      const state = leftRunning(env, readSpecRecord(env.projectHome, record.id)), at = ports.now().toISOString()
+      if (!state) continue
+      writeRailState(env, record.id, { ...state, log: checks.state === 'passing' ? [...state.log, { at, code: 'finished' as const }].slice(-LOG_LIMIT) : [...state.log.slice(0, -1), { ...state.log.at(-1)!, at, checks: checks.state }] })
+      ports.moved(projectId, record)
+    }
+  }
 }
 
 /** How long after its delivery a pull request that stops merging cleanly still wakes its agent. */

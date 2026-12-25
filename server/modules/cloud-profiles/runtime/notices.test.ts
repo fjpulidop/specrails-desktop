@@ -360,6 +360,18 @@ describe('each thing is told once', () => {
     moveChain(onMac, 'K1', { state: 'done', doneAt: at(mac) }); await soon()
     expect(said(mac)).toEqual([`${words} | atlas · Seventeen`])
   })
+  it.each(['A Spec is ready', 'A Spec ended without passing its checks'])('one that reached its limit while its checks were running, and how they ended, once: %s. Also when it is of a chain', async words => {
+    for (const [number, name] of [[15, 'Fifteen'], [17, 'Seventeen']] as const) {
+      const started = await starts(mac, onMac, 'atlas', number), limit = at(mac)
+      await ends(mac, onMac, number, 'ended-budget', started, 'pending'); await soon()
+      expect(said(mac).at(-1)).toBe(`A Spec reached its limit after delivering | atlas · ${name}`)
+      later(20 * MINUTE)
+      onMac.edit(number, document => { document.rail = words === 'A Spec is ready' ? rail(['started', started], ['ended-budget', limit, 'pending'], ['finished', at(mac)]) : rail(['started', started], ['ended-budget', at(mac), 'failing']) })
+      await now(); await soon()
+      expect(said(mac).at(-1)).toBe(`${words} | atlas · ${name}`)
+    }
+    expect(said(mac)).toHaveLength(4)
+  })
   it('one whose checks fail and then pass, and what is delivered again days later is not told again', async () => {
     const started = await starts(mac, onMac, 'atlas', 15)
     onMac.edit(15, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = { ...rail(['started', started], ['woken-ci', at(mac)]), finished: false } }); await now()

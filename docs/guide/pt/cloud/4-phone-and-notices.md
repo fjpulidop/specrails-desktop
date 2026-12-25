@@ -31,8 +31,8 @@ Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar a
 | **O seu agente respondeu-lhe** | O agente a quem escreveu a partir deste telefone terminou a resposta |
 | **Uma Spec parou** | Uma regra ou uma falha parou-a. Não chega quando é você a pará-la |
 | **Uma Spec está pronta**, **Uma cadeia está pronta** | Foi construída sozinha, está entregue e as suas verificações passam, ou não tem nenhuma. Uma cadeia avisa uma só vez, no fim |
-| **Uma Spec terminou sem passar nas suas verificações** | Está entregue, mas as suas verificações estavam a falhar quando o seu limite se esgotou, ou quando o Specrails falhou uma e outra vez |
-| **Uma Spec esgotou o seu limite depois da entrega** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, antes de se saber se as suas verificações passam |
+| **Uma Spec terminou sem passar nas suas verificações** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, e as suas verificações falham |
+| **Uma Spec esgotou o seu limite depois da entrega** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, antes de se saber se as suas verificações passam. Se ainda estavam a decorrer, outra notificação diz-lhe como terminam |
 | **Um computador foi retirado** | Retirou um dos seus computadores. Abra a app: até lá, esse computador ainda poderia enviar notificações a este telefone |
 
 Toque numa notificação para ir para a missão, a Spec ou a cadeia de que ela fala, e decida lá. Se houver mais de três ao mesmo tempo, chegam como uma só, que abre **Precisa de si**.

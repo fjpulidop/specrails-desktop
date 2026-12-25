@@ -10,7 +10,7 @@ import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { closeMergedSpecs, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteLateChecks, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
 /** A mission as it is on this computer, or nothing when it is gone. */
@@ -119,7 +119,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
 
 /**
  * Runs a pass every `intervalMs`, never two at once. Every `mergedEvery` passes it also looks
- * whether the pull requests of delivered Specs were merged. Returns how to stop it.
+ * at the pull requests of what was delivered. Returns how to stop it.
  */
 export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): () => void {
   let running = false, passes = 0
@@ -129,7 +129,7 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
     const lookAtMerges = ++passes % mergedEvery === 0
     // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
     const startNext = chains ? superviseChains(chains).catch(onError) : Promise.resolve()
-    startNext.then(() => superviseRails(ports)).then(async () => { if (lookAtMerges) { await closeMergedSpecs(ports); await wakeConflictedDeliveries(ports) } }).catch(onError).finally(() => { running = false })
+    startNext.then(() => superviseRails(ports)).then(async () => { if (lookAtMerges) { await closeMergedSpecs(ports); await noteLateChecks(ports); await wakeConflictedDeliveries(ports) } }).catch(onError).finally(() => { running = false })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
   return () => clearInterval(timer)

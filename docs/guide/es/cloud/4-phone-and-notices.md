@@ -31,8 +31,8 @@ En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. 
 | **Tu agente te ha contestado** | El agente al que escribiste desde este teléfono ha terminado su respuesta |
 | **Una Spec se ha parado** | La ha parado una regla o un fallo. No llega cuando la paras tú |
 | **Una Spec está lista**, **Una cadena está lista** | Se ha construido sola, está entregada y pasan sus comprobaciones, o no tiene ninguna. Una cadena avisa una sola vez, al final |
-| **Una Spec ha terminado sin pasar sus comprobaciones** | Está entregada, pero sus comprobaciones fallaban cuando se agotó su límite, o cuando Specrails falló una y otra vez |
-| **Una Spec ha agotado su límite después de entregar** | Está entregada, pero se agotó su límite, o Specrails falló una y otra vez, antes de saberse si pasan sus comprobaciones |
+| **Una Spec ha terminado sin pasar sus comprobaciones** | Está entregada, pero se agotó su límite, o Specrails falló una y otra vez, y sus comprobaciones fallan |
+| **Una Spec ha agotado su límite después de entregar** | Está entregada, pero se agotó su límite, o Specrails falló una y otra vez, antes de saberse si pasan sus comprobaciones. Si aún estaban en marcha, otro aviso te dice cómo acaban |
 | **Se ha quitado un ordenador** | Has quitado uno de tus ordenadores. Abre la app: hasta entonces, ese ordenador aún podría enviar avisos a este teléfono |
 
 Toca un aviso para ir a su misión, su Spec o su cadena, y decide ahí. Si hay más de tres a la vez, llegan como uno solo, que abre **Requiere tu atención**.
