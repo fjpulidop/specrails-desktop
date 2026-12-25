@@ -1,6 +1,8 @@
 // ─── ProjectRow (app-level) — re-exported from desktop-db for WS message use ──
 
 import type { ProjectRow } from './desktop-db'
+import type { TurnWork, WorkKind } from './modules/agent-sessions'
+import type { AgentMessage } from './modules/agents/runtime/agent-store'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
@@ -433,7 +435,7 @@ export type WsMessage =
   | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
-  | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
+  | AgentStreamMessage | AgentMessageMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
   | { type: 'agent_conversation_created'; conversationId: string; timestamp: string }
@@ -444,11 +446,29 @@ export type WsMessage =
 
 // ─── App-global agent chat (no projectId — fans to all subscribers) ───────────
 
-/** A text delta from the agent's current turn. */
-interface AgentStreamMessage {
+/** What a turn does, the person's or one the agent runs on its own, belongs to one of its pieces (`agent-sessions/domain/turn-pieces.ts`). */
+interface AgentTurnPart {
+  turnId: string
+  origin: 'user' | 'subagent' | 'system'
+}
+
+/** What the agent is saying grows. `offset`: where `delta` goes in it, in UTF-16 units. */
+interface AgentStreamMessage extends AgentTurnPart {
   type: 'agent_stream'
   conversationId: string
+  /** The piece it is of, which is the id that its message will have. */
+  messageId: string
+  startedAt: string
+  offset: number
   delta: string
+  timestamp: string
+}
+
+/** A piece of a turn is in the conversation: `message` is the row, new or written again. */
+interface AgentMessageMessage {
+  type: 'agent_message'
+  conversationId: string
+  message: AgentMessage
   timestamp: string
 }
 
@@ -588,7 +608,7 @@ interface AgentUsageMessage {
   timestamp: string
 }
 
-/** The agent's turn finished; `fullText` is the persisted assistant message. */
+/** The agent's turn finished; `fullText` is all that it said, and `messageId` the message with the last of it. */
 interface AgentDoneMessage {
   type: 'agent_done'
   conversationId: string
@@ -597,28 +617,24 @@ interface AgentDoneMessage {
   timestamp: string
 }
 
-/** Non-empty assistant output preserved when the provider turn fails. */
-interface AgentPartialMessage {
-  type: 'agent_partial'
-  conversationId: string
-  fullText: string
-  messageId?: string
-  error: string
-  timestamp: string
-}
-
 /** The agent's turn failed (spawn error / non-zero exit / busy). */
 interface AgentErrorMessage {
   type: 'agent_error'
   conversationId: string
   error: string
+  /** The conversation has a row that tells it (`turn-end`). */
+  stored?: true
   timestamp: string
 }
 
-/** The agent invoked a tool — drives the live tool-card in the panel. */
-interface AgentToolMessage {
+/** The agent invoked a tool. Without `workId`, it is still writing the call. */
+interface AgentToolMessage extends AgentTurnPart {
   type: 'agent_tool'
   conversationId: string
+  /** The line of work it is part of (the id of its row), what kind of work it is, and the whole line now. */
+  workId?: string
+  do?: WorkKind
+  work?: TurnWork
   tool: string
   /** Bounded JSON preview of the tool input (adapter `inputPreview`). */
   input?: string
@@ -633,11 +649,13 @@ interface AgentToolMessage {
   timestamp: string
 }
 
-/** A tool call finished — carries a bounded output preview for the activity
- *  log modal. Claude-only today (other adapters emit no tool-result event). */
-interface AgentToolResultMessage {
+/** A tool call finished, with a bounded preview of its output. */
+interface AgentToolResultMessage extends AgentTurnPart {
   type: 'agent_tool_result'
   conversationId: string
+  workId: string
+  do: WorkKind
+  work: TurnWork
   toolId?: string
   output: string
   isError?: boolean
@@ -700,7 +718,6 @@ interface AgentSteeredMessage {
   text: string
   contextRefs?: AgentContextRefMessage[]
   attachmentIds?: string[]
-  assistantSegment?: { id: string; content: string; created_at: string }
   byOrder?: string
   timestamp: string
 }
@@ -718,7 +735,7 @@ interface AgentInputReceiptMessage {
 interface AgentQueueClearedMessage {
   type: 'agent_queue_cleared'
   conversationId: string
-  messages?: Array<import('./modules/agents/runtime/agent-store').AgentMessage & { delivery_status: 'delivered' | 'cancelled' | 'interrupted' }>
+  messages?: Array<AgentMessage & { delivery_status: 'delivered' | 'cancelled' | 'interrupted' }>
   timestamp: string
 }
 

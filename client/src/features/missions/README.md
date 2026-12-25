@@ -42,6 +42,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
+- [lib/turn-work.ts](lib/turn-work.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
 - [lib/workspace-plan.ts](lib/workspace-plan.ts)
 
@@ -116,49 +117,66 @@ is read, renamed, archived, marked as favourite, deleted and forked.
 - **Files stay where they were attached**: `remote_files` are their names, shown as chips that open
   nothing.
 
-## Live turn state and rendering performance
+## The conversation while its agent works
 
-A streamed token must never re-render anything but the text it extends.
+Everything that an agent says along a turn is a message of its own, with one line for the work between them
+([what a turn says and does](../../../../server/modules/missions/README.md#what-a-turn-says-and-does)). What is open has from its
+first word the id of the row that it becomes, so it is one element from then on: nothing is swapped when it ends.
 
-- **Live turn state is not React state.** Streamed text, tool chips and queued
-  inputs live per conversation in [`live-store.ts`](lib/live-store.ts) (provided
-  through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it through
-  [`useAgentLive.ts`](hooks/useAgentLive.ts): `useActiveLive()`,
-  `useIsStreaming()`, `useActiveQueued()`, `useStreamingConversationIds()`,
-  `useQueuedCounts()`, `useIsConversationStreaming(id)`. The flat
-  `isStreaming` / `streamingText` / `queuedMessages` fields on `useAgentChat()`
-  exist only for test mocks.
-- **Frame batching.** `appendStream` buffers tokens: the open mission folds them
-  in once per animation frame, missions out of view every 500 ms. Any state
-  transition folds the buffer first, so order is never inverted. Aggregates keep
-  their identity while unchanged, so lists never re-render per token.
-- **Three layers** ([`AgentConversationView`](components/AgentConversationView.tsx)):
-  memoised settled rows, the `LiveTail` (the only part that re-renders per frame)
-  and the composer/run strip. Long missions mount windowed (newest rows first,
-  the rest backfilled in a transition); a long streamed answer renders as
-  settled markdown chunks plus the live tail
+- **One list** ([`transcriptItems`](lib/transcript-list.ts), pure): the rows and what is open, in the order of their time, each with
+  its place in its turn. [`MissionTranscript`](components/MissionTranscript.tsx) draws it; the pieces of a turn are closer together
+  than two turns, and the time and the actions of an answer go once, under the last thing said, when the turn is over.
+- **What is going on is not React state.** The open pieces, what the status line says and the messages that wait live by
+  conversation in [`live-store.ts`](lib/live-store.ts) (provided through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it
+  through [`useAgentLive.ts`](hooks/useAgentLive.ts), which says what each hook is woken by: `useActiveLive()`, `usePieceText(id)`,
+  `usePieceCalls(id)`, `useIsStreaming()`, `useActiveQueued()`, `useStreamingConversationIds()`, `useQueuedCounts()`,
+  `useIsConversationStreaming(id)`. The flat `isStreaming` / `streamingText` / `queuedMessages` fields on `useAgentChat()` exist only
+  for test mocks.
+- **By id and by offset.** A text that grows says where each part goes: what is held is ignored, and when something is missing the
+  mission is read again. A piece with its row is closed, and an ended turn is over: what comes late changes nothing. An answer to a
+  read is right up to when it was asked for, and never takes away what was heard since.
+- **The rhythm** ([`reveal.ts`](lib/reveal.ts), pure; its cases are in [`written-text-cases.json`](lib/__tests__/written-text-cases.json), which Companion follows
+  too): what arrives comes out word by word over 200 ms, a long text that comes at once in 600 at most, counted in time and not in frames.
+  The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
+  another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
+- **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held
+  back and one that is open is closed, so nothing painted is taken back. Only the last chunk is parsed again
   ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)).
-- **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot
-  of recent missions and exposes `prefetchConversation(id)` for sidebar hover and
-  focus.
-- **No React state per token in a WS handler**: even a bailed-out `setState` is
-  an urgent update that can starve the mission being opened.
-- **Invariants** (guarded by
-  [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)):
-  a snapshot read never writes live state if any WS event arrived since it
-  started; the `LiveTail` lingers until the turn's final row has painted;
-  interactive cards in settled rows read `useIsConversationStreaming`; a
-  revalidation keeps optimistic rows the server has not echoed
-  (`retainOptimisticRows`).
-- **Very long missions are virtualised.** Past `VIRTUALIZE_AFTER_ROWS` rows the
-  transcript renders through
-  [`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx)
-  (`@tanstack/react-virtual`) and the log gets `aria-live="off"`. Find-in-page
-  and text selection only see mounted rows.
-- **Measure** with
-  [`perf-streaming-concurrency.test.tsx`](components/__tests__/perf-streaming-concurrency.test.tsx)
-  and [`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx);
-  their bounds are regression tests (`PERF_OUT=file.json` dumps the numbers).
+- **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
+  commands · 1 failed · 34s`, and while a call runs, what it is ([`tool-label.ts`](lib/tool-label.ts)). It opens its calls
+  ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
+  duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
+  not, the line is plain text.
+- **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
+  pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
+  a message is sent until the last word is out.
+- **Following the end** ([`follow-end.ts`](lib/follow-end.ts), [`useFollowEnd`](hooks/useFollowEnd.ts)): the end stays in view, in the same
+  frame, until any gesture upwards; whoever is reading above is not moved, and a button says how many messages are new.
+- **Screen readers** hear one region ([`MissionAnnouncements`](components/MissionAnnouncements.tsx)): that the agent works, each thing said
+  once it is whole, and how the turn ended. The transcript is a `role="log"` that is not live.
+
+### What it may cost
+
+A word that arrives draws again only the message it is of.
+
+- **One commit for each frame**, of the open message and nothing else. Aggregates keep their identity while unchanged, so lists never
+  re-render for a text. No React state per token in a WS handler: even a bailed-out `setState` is an urgent update that can starve
+  the mission being opened. The text of a mission out of view is kept and wakes nobody.
+- **Opening.** Rows come in an interruptible render, the newest first, so a long history never blocks the switch
+  ([`drawn-rows.ts`](lib/drawn-rows.ts)). From 250 rows the older ones are in a virtual list
+  ([`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx), `@tanstack/react-virtual`), and the last ones, which grow and are
+  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page and selection only see mounted rows.
+- **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot of recent missions and exposes
+  `prefetchConversation(id)` for sidebar hover and focus.
+- **Invariants** (guarded by [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)): a read that
+  comes late revives nothing; interactive cards in settled rows read `useIsConversationStreaming`; a revalidation keeps optimistic
+  rows the server has not echoed (`retainOptimisticRows`).
+- **Measure** with [`perf-streaming-concurrency.test.tsx`](components/__tests__/perf-streaming-concurrency.test.tsx) and
+  [`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx); their bounds are regression
+  tests (`PERF_OUT=file.json` dumps the numbers).
+
+### Notices and place
+
 - **Reply notifications.** [`useMissionReplyNotifications`](hooks/useMissionReplyNotifications.ts)
   announces "<mission> replied" through the app's attention pipeline unless the
   person is watching that mission; it reads the screen through refs at event time.
@@ -194,9 +212,9 @@ tests (`mobile-tests` row) renders as
 
 ## Conversation and composer
 
-- The transcript is a `role="log"` (never `aria-live` while streaming); a
-  separate polite status says only the turn boundaries. Messages are
-  `article`s named by author.
+- Messages are `article`s named by author. Each thing that the agent said can be
+  copied by itself (its button comes with the pointer or the focus); the time and
+  the other actions are under the last one.
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.
@@ -250,17 +268,6 @@ the checkout of the Spec being built, else the project's repositories). Dragging
 a row from the Specs pane onto the composer inserts the same reference
 ([`agent-spec-drag.ts`](lib/agent-spec-drag.ts)); the pane hides referenced
 Specs until their chips are removed or the draft is sent.
-
-### Tool activity
-
-The turn in flight shows its tool calls as compact rows
-([`AgentToolCalls`](components/AgentToolCalls.tsx), model in
-[`tool-activity.ts`](lib/tool-activity.ts)): status, name, short arguments,
-duration and the result's first line; file edits show an inline diff built from
-`agent_tool.detail` (the server's bounded, parseable input). When the turn
-settles, its calls are anchored to the reply in the live store (`anchorTools`)
-behind one summary line. Anchors are this session's only: tool calls are not
-persisted per message.
 
 ### Usage and Start fresh
 

@@ -37,7 +37,9 @@ describe('settleOrphanedSessionCursors', () => {
     setResidentState(db, second, 'idle', false, 3)
 
     expect(listActiveSessionCursors(db).map((row) => row.conversationId).sort()).toEqual([first, second].sort())
-    expect(settleOrphanedSessionCursors(db)).toBe(2)
+    const settled = settleOrphanedSessionCursors(db)
+    expect(settled).toHaveLength(2)
+    expect(settled).toEqual(expect.arrayContaining([{ conversationId: first, coreSessionId: flow }, { conversationId: second, coreSessionId: second }]))
 
     expect(getSessionCursor(db, first, flow)).toMatchObject({ residentPhase: 'idle', processAlive: false, liveSubagents: 0, lastSeq: 115 })
     expect(getSessionCursor(db, second)).toMatchObject({ residentPhase: 'idle', processAlive: false, liveSubagents: 0 })
@@ -52,9 +54,9 @@ describe('settleOrphanedSessionCursors', () => {
     ensureSessionCursor(db, other, other, 'global')
     setResidentState(db, id, 'idle', true, 0)
 
-    expect(settleOrphanedSessionCursors(db)).toBe(1)
+    expect(settleOrphanedSessionCursors(db)).toEqual([{ conversationId: id, coreSessionId: id }])
     expect(getSessionCursor(db, id)?.processAlive).toBe(false)
-    expect(settleOrphanedSessionCursors(db)).toBe(0)
+    expect(settleOrphanedSessionCursors(db)).toEqual([])
   })
 })
 

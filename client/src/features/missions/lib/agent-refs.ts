@@ -1,8 +1,8 @@
 /**
  * Agent-chat reference linkifier (mission mode).
  *
- * Turns two kinds of references inside SETTLED assistant messages into
- * clickable chips:
+ * Turns two kinds of references inside assistant messages into clickable
+ * chips:
  *   1. Spec refs: `#N` (word-bounded, 1-6 digits), optionally carrying a title
  *      tail (`#3 — Add dark mode`), → the Spec's document.
  *   2. Pull request refs: `PR #N`, `pull request #N`, or GitHub `/pull/N`
@@ -227,8 +227,8 @@ function walk(node: MdNode): void {
 
 /**
  * remark plugin: replaces Spec and pull request refs in text nodes with
- * `#agentref:` link nodes. NOTE: only wire this into SETTLED renders, never
- * the live streaming buffer.
+ * `#agentref:` link nodes, also in a message that is being written: a ref that
+ * became a chip only at the end would move what is around it.
  */
 export function remarkAgentRefs() {
   return (tree: MdNode) => { walk(tree) }

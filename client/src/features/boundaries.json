@@ -172,6 +172,7 @@
       "lib/mission-search.ts",
       "lib/mission-terminal-actions.ts",
       "lib/mission-windows.ts",
+      "lib/turn-work.ts",
       "lib/workspace-mission.ts",
       "lib/workspace-plan.ts"
     ],

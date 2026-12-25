@@ -1,0 +1,162 @@
+/** What the calls of an agent did, in the few kinds that a person tells apart, and how many of each. Pure. */
+import { structuredPatch } from 'diff'
+
+export type WorkKind = 'read' | 'search' | 'edit' | 'run' | 'web' | 'agent' | 'app' | 'tool'
+export type CallState = 'running' | 'done' | 'failed' | 'asked'
+export interface TurnCall {
+  id: string
+  tool: string
+  /** `plan`: it only moves the plan or says that a message was read, which have their own place on the screen. */
+  do: WorkKind | 'plan'
+  files: string[]
+  added: number
+  removed: number
+  startedAt: string
+  endedAt: string | null
+  /** `asked`: Specrails held it until the person agrees; nothing failed. */
+  state: CallState
+}
+
+export interface TurnWork {
+  kind: 'turn-work'
+  v: 1
+  turnId: string
+  startedAt: string
+  /** Null while more calls may come. */
+  endedAt: string | null
+  calls: number
+  running: number
+  failed: number
+  asked: number
+  /** What is over, by kind, in the order it was first done. `n`: files for `read` and `edit`, calls for the rest. */
+  did: Array<{ do: WorkKind; n: number; added?: number; removed?: number }>
+}
+
+const KINDS: Record<Exclude<WorkKind, 'app' | 'tool'> | 'plan', string[]> = {
+  read: ['Read', 'read_file', 'view', 'NotebookRead'],
+  search: ['Grep', 'Glob', 'LS', 'grep', 'glob', 'search', 'list_dir'],
+  edit: ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'write', 'edit', 'create', 'write_file', 'replace', 'apply_patch', 'applyPatch', 'patch', 'fileChange', 'file_change', 'str_replace_editor', 'str_replace_based_edit_tool'],
+  run: ['Bash', 'BashOutput', 'shell', 'local_shell', 'exec', 'exec_command', 'commandExecution', 'run_command'],
+  web: ['WebFetch', 'WebSearch', 'webSearch', 'web_search', 'web_fetch'],
+  agent: ['Task', 'Agent', 'spawnAgent', 'spawn_agent', 'agent.spawnAgent'],
+  plan: ['TodoWrite', 'TaskCreate', 'TaskUpdate', 'update_plan'],
+}
+const BY_TOOL = new Map(Object.entries(KINDS).flatMap(([kind, tools]) => tools.map((tool) => [tool, kind as WorkKind | 'plan'])))
+/** Specrails' own: `mcp__<server>__<tool>` (Claude) or `<server>.<tool>` (Codex). */
+const OWN_TOOL = /^mcp__specrails|(^|[._])specrails_/
+/** What an agent does through them that it also does with tools of its own. */
+const OWN_ACTIONS: Record<string, Record<string, WorkKind | 'plan'>> = {
+  integrations: { code_read: 'read', code_tree: 'search', code_find: 'search', code_search: 'search' },
+  mission: { plan: 'plan', acknowledge_inputs: 'plan' },
+}
+
+export function workKindOf(tool: string, input?: unknown): WorkKind | 'plan' {
+  const known = BY_TOOL.get(tool)
+  if (known) return known
+  if (!OWN_TOOL.test(tool)) return 'tool'
+  const actions = OWN_ACTIONS[/specrails_([a-z]+)$/.exec(tool)?.[1] ?? '']
+  return actions?.[isRecord(input) ? String(input.action) : ''] ?? 'app'
+}
+
+/**
+ * How a call ended. Providers tell as an error that Specrails held it until the person agrees, but nothing failed. The
+ * output can be cut short, so it is matched, not parsed.
+ */
+export function callOutcome({ name, isError, output }: { name: string; isError?: boolean; output?: string | null }): Exclude<CallState, 'running'> {
+  if (!isError) return 'done'
+  return OWN_TOOL.test(name) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(output ?? '') ? 'asked' : 'failed'
+}
+
+type Json = Record<string, unknown>
+interface Lines { added: number; removed: number }
+const textOf = (from: Json, ...keys: string[]): string | null => {
+  for (const key of keys) if (typeof from[key] === 'string') return from[key]
+  return null
+}
+const linesOf = (value: string): number => value ? value.replace(/\n$/, '').split('\n').length : 0
+const isRecord = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value)
+
+const ofPatch = (lines: string[]): Lines => ({
+  added: lines.filter((line) => /^\+(?!\+\+ )/.test(line)).length,
+  removed: lines.filter((line) => /^-(?!-- )/.test(line)).length,
+})
+
+/** Counted, not drawn: a change too long to compare counts as all of it. */
+function between(before: string, after: string): Lines {
+  if (!before) return { added: linesOf(after), removed: 0 }
+  // What is given is a part of a file: its last line is as whole as the others.
+  const whole = (part: string): string => !part || part.endsWith('\n') ? part : `${part}\n`
+  const patch = structuredPatch('a', 'b', whole(before), whole(after), '', '', { context: 0, timeout: 25, maxEditLength: 1_000 })
+  return patch ? ofPatch(patch.hunks.flatMap(({ lines }) => lines)) : { added: linesOf(after), removed: linesOf(before) }
+}
+
+/** Codex: one change for each file. A new or a deleted file comes as its content, the others as a patch. */
+function ofChange(change: Json): Lines {
+  const diff = textOf(change, 'diff', 'unified_diff', 'patch') ?? ''
+  if (/^@@/m.test(diff)) return ofPatch(diff.split('\n'))
+  const kind = isRecord(change.kind) ? change.kind.type : change.kind
+  return kind === 'delete' ? { added: 0, removed: linesOf(diff) } : { added: linesOf(diff), removed: 0 }
+}
+
+/** The files a call names and the lines it changes in them. They are counted here and stay here. */
+export function touchedBy(tool: string, input: unknown): Pick<TurnCall, 'files' | 'added' | 'removed'> {
+  const kind = workKindOf(tool, input)
+  const given: Json = Array.isArray(input) ? { changes: input } : typeof input === 'string' ? { patch: input } : isRecord(input) ? input : {}
+  const file = textOf(given, 'file_path', 'filePath', 'notebook_path', 'path')
+  if (kind === 'read') return { files: file ? [file] : [], added: 0, removed: 0 }
+  if (kind !== 'edit') return { files: [], added: 0, removed: 0 }
+  const files = file ? [file] : []
+  const lines: Lines[] = []
+  const patch = textOf(given, 'patch', 'input', 'diff')
+  if (Array.isArray(given.changes)) {
+    for (const change of given.changes.filter(isRecord)) {
+      const path = textOf(change, 'path', 'file')
+      if (path) files.push(path)
+      lines.push(ofChange(change))
+    }
+  } else if (patch !== null) {
+    const parts = patch.split('\n')
+    files.push(...parts.flatMap((line) => /^(?:\*\*\* (?:Add|Update|Delete) File: |\+\+\+ (?:b\/)?)(.+)$/.exec(line)?.[1] ?? []))
+    lines.push(ofPatch(parts))
+  } else {
+    for (const edit of Array.isArray(given.edits) ? given.edits.filter(isRecord) : [given]) {
+      lines.push(between(
+        textOf(edit, 'old_string', 'old_str', 'oldText', 'old_text') ?? '',
+        textOf(edit, 'new_string', 'new_str', 'newText', 'new_text', 'new_source', 'content', 'file_text', 'contents', 'text') ?? '',
+      ))
+    }
+  }
+  return {
+    files: [...new Set(files)],
+    added: lines.reduce((sum, { added }) => sum + added, 0),
+    removed: lines.reduce((sum, { removed }) => sum + removed, 0),
+  }
+}
+
+/** `endedAt`: when its line was closed; null while more calls may come. */
+export function workOf(turnId: string, { startedAt, calls }: { startedAt: string; calls: readonly TurnCall[] }, endedAt: string | null): TurnWork {
+  const seen = calls.filter((call) => call.do !== 'plan')
+  const over = seen.filter((call) => call.endedAt !== null)
+  const did = [...new Set(over.map((call) => call.do as WorkKind))].map((kind) => {
+    const own = over.filter((call) => call.do === kind)
+    const n = kind === 'read' || kind === 'edit' ? new Set(own.flatMap(({ files, id }) => files.length ? files : [`call:${id}`])).size : own.length
+    const done = own.filter(({ state }) => state === 'done')
+    const added = done.reduce((sum, call) => sum + call.added, 0)
+    const removed = done.reduce((sum, call) => sum + call.removed, 0)
+    return { do: kind, n, ...(added ? { added } : {}), ...(removed ? { removed } : {}) }
+  })
+  // Its time is that of its calls, not of what came after them.
+  const last = over.reduce((end, call) => call.endedAt! > end ? call.endedAt! : end, startedAt)
+  return {
+    kind: 'turn-work',
+    v: 1,
+    turnId,
+    startedAt,
+    endedAt: endedAt === null ? null : seen.length > over.length ? endedAt : last,
+    calls: seen.length,
+    running: seen.length - over.length,
+    failed: over.filter(({ state }) => state === 'failed').length,
+    asked: over.filter(({ state }) => state === 'asked').length,
+    did,
+  }
+}

@@ -65,7 +65,8 @@ function usageOf(conversationId: string) {
   const { provider = 'claude', model: chosen } = missionWorld.get(conversationId) ?? {}, model = chosen ?? PROVIDER_MODELS[provider]?.[0]?.value ?? ''
   // Until the person asks for something nobody has worked: the words a mission opens with are the app's own.
   const rows = missionWorld.messages(conversationId), first = rows.findIndex(({ role }) => role === 'user')
-  const spoken = first < 0 ? 0 : rows.slice(first).filter(({ role }) => role === 'assistant').length
+  // An answer is many messages: the ones of a turn count once.
+  const spoken = first < 0 ? 0 : new Set(rows.slice(first).filter(({ role }) => role === 'assistant').map(({ id, core_turn_id }) => core_turn_id ?? id)).size
   const record = specWorld.ofConversation(conversationId), build = record ? buildWorld.facts(record).usage : undefined
   const costUsd = Math.round((spoken * 0.09 + missionWorld.work(conversationId) * 0.03 + (build?.spentUsd ?? 0)) * 100) / 100
   const { tokens_in, tokens_out, tokens_cache_read, tokens_cache_create } = tokensWorth(costUsd, { provider, model })
@@ -354,7 +355,7 @@ const routes: Route[] = [
   ['POST', '/api/agent/conversations', (_params, body) => ({ conversation: missionWorld.open(null, {
     projectId: typeof body.pinnedProjectId === 'string' ? body.pinnedProjectId : null, ...(body.opening ? { opening: String((body.opening as Body).text ?? '') } : {}),
   }) })],
-  ['GET', '/api/agent/active-turns', () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: missionWorld.activeTurns().map(conversationId => ({ conversationId, startedAt: new Date().toISOString() })), sessions: [] })],
+  ['GET', '/api/agent/active-turns', () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: missionWorld.activeTurns().map(conversationId => ({ conversationId, ...missionWorld.live(conversationId) })), sessions: [] })],
   ['GET', '/api/agent/favorites', () => ({ conversationIds: missionWorld.list().filter(item => item.favorite).map(item => item.id) })],
   ['GET', '/api/agent/conversations/trash', (_params, _body, query) => ({
     items: missionWorld.trashed().filter(({ conversation }) => !query.get('projectId') || conversation.pinned_project_id === query.get('projectId'))

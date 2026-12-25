@@ -23,7 +23,7 @@ function latestId(rows: readonly Row[]): string | null {
  * The first row the person has not seen: the agent's reply or an app card that
  * arrived after `seen`. The person's own messages never start the new part.
  */
-export function firstNewRow(rows: readonly Row[], seen: string, shows: (row: Row) => boolean): string | null {
+export function firstNewRow<T extends Row>(rows: readonly T[], seen: string, shows: (row: T) => boolean): string | null {
   const index = rows.findIndex((row) => row.id === seen)
   if (index < 0) return null
   for (let i = index + 1; i < rows.length; i++) {
@@ -40,7 +40,7 @@ export function firstNewRow(rows: readonly Row[], seen: string, shows: (row: Row
  * The line stays put while they read, and moves only when they come back to
  * something newer; writing in the mission clears it.
  */
-export function useNewSinceAway(conversationId: string | null | undefined, rows: readonly Row[], shows: (row: Row) => boolean): string | null {
+export function useNewSinceAway<T extends Row>(conversationId: string | null | undefined, rows: readonly T[], shows: (row: T) => boolean): string | null {
   const [marker, setMarker] = useState<string | null>(() => (conversationId ? markers.get(conversationId) ?? null : null))
   const latest = useRef(rows)
   latest.current = rows

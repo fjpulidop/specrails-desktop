@@ -8,8 +8,10 @@ import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
-import { MissionSessionProjector, type MissionSessionProjectorDeps } from './mission-session-projector'
+import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProjectedTurnEnd } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
+import { workSpanOf } from './turn-transcript'
+import { readWorkCalls, type WorkCall } from './turn-work-calls'
 import { connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
 import type { IntentTurn } from './flow-turn-context'
 
@@ -60,6 +62,8 @@ interface MissionSessionObserver {
   onSeedDelivered?(conversationId: string, coreSessionId: string, seed: { inputId: string; chars: number; at: string }): void
   /** Something the conversation's consumption view reads changed. */
   onUsageChanged?(conversationId: string): void
+  /** A turn that no runner followed to its end is over. */
+  onTurnEnded?(conversationId: string, end: ProjectedTurnEnd): void
 }
 
 const GLOBAL_SCOPE = 'global'
@@ -93,8 +97,6 @@ export class MissionCoreSessions {
   private readonly owners = new Map<string, { conversationId: string; sessionId: string }>()
   /** Inputs sent with no turn runner following them (steered into a turn the agent started itself), per Core session. */
   private readonly detached = new Map<string, Set<string>>()
-  /** The event pump of each tracked Core session (a renewal settles its projection before writing a seed). */
-  private readonly pumps = new Map<string, { catchUp(): Promise<void> }>()
   private observer: MissionSessionObserver | null = null
 
   constructor(private readonly deps: MissionCoreSessionsDeps) {}
@@ -490,12 +492,15 @@ export class MissionCoreSessions {
 
   /**
    * Project everything Core has journaled for a session so far (the pump catches
-   * up from the journal after what it has applied). A renewal in place calls it
-   * before it writes the seed and after Core applies the request, so a turn that
-   * ended in the old provider session is in the conversation. Never throws.
+   * up from the journal after what it has applied). A turn that ends waits for it,
+   * so that what it said is in the conversation; a renewal in place calls it
+   * before it writes the seed and after Core applies the request, for the turn
+   * that ended in the old provider session. Never throws.
    */
   async settleProjection(conversationId: string, coreSessionId: string): Promise<void> {
-    try { await this.pumps.get(missionSessionKey(conversationId, coreSessionId))?.catchUp() } catch { /* the projection catches up on its own */ }
+    const scope = getSessionCursor(this.deps.db, conversationId, coreSessionId)?.scope
+    if (scope === undefined) return
+    try { await this.deps.registry.settle(scope, coreSessionId) } catch { /* the projection catches up on its own */ }
   }
 
   /** Close an Intent session's Core session (renewal, another mission builds the Spec). Core keeps
@@ -735,7 +740,6 @@ export class MissionCoreSessions {
     for (const { coreSessionId } of cursors) {
       this.deps.registry.untrack(scope, coreSessionId)
       this.tracked.delete(missionSessionKey(conversationId, coreSessionId))
-      this.pumps.delete(missionSessionKey(conversationId, coreSessionId))
       resetSessionProjection(this.deps.db, conversationId, coreSessionId)
       let muted = true
       try {
@@ -755,7 +759,8 @@ export class MissionCoreSessions {
 
   /** Project one Core session of a conversation: a generation of its own (billed `agent-chat`) or an Intent session's (billed `flow`). */
   private async track(scope: string, conversationId: string, sessionId: string, broadcast: MissionCoreSessionsDeps['broadcast']): Promise<void> {
-    ensureSessionCursor(this.deps.db, conversationId, sessionId, scope)
+    const transcriptSeq = getSessionCursor(this.deps.db, conversationId, sessionId) ? 0 : await this.journaled(scope, sessionId)
+    ensureSessionCursor(this.deps.db, conversationId, sessionId, scope, transcriptSeq)
     const key = missionSessionKey(conversationId, sessionId)
     this.owners.set(key, { conversationId, sessionId })
     const projector = new MissionSessionProjector(conversationId, {
@@ -771,14 +776,57 @@ export class MissionCoreSessions {
       onFreshProvider: (owner, coreSessionId, outcome) => this.observer?.onFreshProvider?.(owner, coreSessionId, outcome),
       onSeedDelivered: (owner, coreSessionId, seed) => this.observer?.onSeedDelivered?.(owner, coreSessionId, seed),
       onUsageChanged: (owner) => this.observer?.onUsageChanged?.(owner),
+      onTurnEnded: (owner, end) => this.observer?.onTurnEnded?.(owner, end),
     }, sessionId === conversationId ? {} : isMissionCoreSessionId(conversationId, sessionId) ? { coreSessionId: sessionId, mission: true } : { coreSessionId: sessionId, surface: 'flow' })
+    // Its turns up to here have no runner in this process: the one that sends the next input opens the session after this.
+    projector.isCatchingUp = true
     try {
-      this.pumps.set(key, await this.deps.registry.track(scope, sessionId, projector, () => {}))
+      await this.deps.registry.track(scope, sessionId, projector, () => {})
     } catch (error) {
       // A session that does not exist yet has nothing to replay; tracking starts empty.
       if ((error as { code?: string }).code !== 'session_not_found') throw error
+    } finally {
+      projector.isCatchingUp = false
     }
     this.tracked.add(key)
+  }
+
+  /**
+   * How far the journal of a session that is new here goes. More than nothing when the mission was deleted from this
+   * computer and came back from another one: its messages came with it, and they are not written again.
+   */
+  private async journaled(scope: string, sessionId: string): Promise<number> {
+    try {
+      const client = await this.deps.registry.acquire(scope)
+      return (await client.request<{ lastSeq?: number } | null>('session.snapshot', { sessionId }))?.lastSeq ?? 0
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'session_not_found') console.warn(`[agent-chat] could not ask how far ${sessionId} goes: ${(error as Error).message}`)
+      return 0
+    }
+  }
+
+  /**
+   * Reads what a session journaled when nobody was looking any more: Specrails was closed, or fell, with a turn running, and
+   * Core closes it when its host starts again. No provider is started. Never throws.
+   */
+  async readSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string): Promise<void> {
+    if (this.isTracked(conversation.id, coreSessionId)) return
+    try {
+      if (!(await this.deps.availability()).enabled) return
+      const scope = getSessionCursor(this.deps.db, conversation.id, coreSessionId)?.scope ?? this.scopeOf(conversation)
+      if (!this.isTracked(conversation.id, coreSessionId)) await this.track(scope, conversation.id, coreSessionId, this.deps.broadcast)
+    } catch (error) {
+      console.warn(`[agent-chat] could not read what ${coreSessionId} was doing: ${(error as Error).message}`)
+    }
+  }
+
+  /** The calls of a group, from the journal of the session that made them; null when it is not on this computer. */
+  async workCalls(conversationId: string, workId: string): Promise<WorkCall[] | null> {
+    const at = workSpanOf(this.deps.db, conversationId, workId)
+    const cursor = at && getSessionCursor(this.deps.db, conversationId, at.coreSessionId)
+    if (!cursor) return null
+    const client = await this.deps.registry.acquire(cursor.scope)
+    return readWorkCalls((afterSeq) => client.request('session.events', { sessionId: at.coreSessionId, afterSeq, limit: 500 }), at)
   }
 
   /** Conversation deleted: close its Core session and drop all local state. */
@@ -795,7 +843,6 @@ export class MissionCoreSessions {
     for (const [key, { conversationId, sessionId }] of [...this.owners]) {
       if (conversationId !== conversation.id) continue
       this.owners.delete(key)
-      this.pumps.delete(key)
       if (!this.tracked.delete(key)) continue
       this.deps.registry.untrack(scope, sessionId)
       if (isMissionCoreSessionId(conversation.id, sessionId) && !this.closedSessions.has(key)) toClose.push(sessionId)
@@ -827,7 +874,6 @@ export class MissionCoreSessions {
     this.tracked.clear()
     this.owners.clear()
     this.detached.clear()
-    this.pumps.clear()
   }
 }
 

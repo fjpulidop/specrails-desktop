@@ -83,7 +83,9 @@ describe('what waits behind an agent at work', () => {
     await writeTwo(id)
     await abortAgentTurn(id)
     await until(() => !missionWorld.busy(id))
-    expect(missionWorld.messages(id).slice(-2)).toMatchObject([{ content: 'One', delivery_status: 'cancelled' }, { content: 'Two', delivery_status: 'cancelled' }])
+    const [one, two, end] = missionWorld.messages(id).slice(-3)
+    expect([one, two]).toMatchObject([{ content: 'One', delivery_status: 'cancelled' }, { content: 'Two', delivery_status: 'cancelled' }])
+    expect(JSON.parse(end!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code: 'stopped' })
 
     await writeTwo(id)
     await ask('POST', `/api/agent/conversations/${id}/abort`, { keepQueue: true })
@@ -99,9 +101,11 @@ describe('what waits behind an agent at work', () => {
     expect(await steerQueuedAgentMessage(id, 'q1')).toBe('saved')
     expect(await removeQueuedAgentMessage(id, 'q1')).toBe('conflict')
     await until(() => heard.some(({ type }) => type === 'agent_steered'))
-    // The build is still under way: nothing was cut, and what the agent had said stays above.
+    // The build is still under way: nothing was cut, and what the agent had said and done stays above.
     expect((await specApi.standing(project, 54)).record.proofs.length).toBeLessThan(2)
-    expect(heard.find(({ type }) => type === 'agent_steered')).toMatchObject({ queueId: 'q1', text: 'Use the date of the order', assistantSegment: { content: expect.any(String) as string } })
+    expect(heard.find(({ type }) => type === 'agent_steered')).toMatchObject({ queueId: 'q1', text: 'Use the date of the order' })
+    const written = missionWorld.messages(id), at = written.findIndex(({ queue_id }) => queue_id === 'q1')
+    expect(JSON.parse(written[at - 1]!.content)).toMatchObject({ kind: 'turn-work', running: 0 })
     await until(() => !missionWorld.busy(id))
     expect(said(id).filter(([, content]) => content === 'Use the date of the order')).toHaveLength(1)
     expect((await specApi.standing(project, 54)).gaps).toEqual([])

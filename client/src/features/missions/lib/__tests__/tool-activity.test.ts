@@ -4,7 +4,6 @@ import {
   formatToolDuration,
   pairSubagentToolEvents,
   shortPath,
-  summarizeToolCalls,
   toolCallDurationMs,
   toolCallFileEdits,
   toolCallInput,
@@ -35,6 +34,8 @@ describe('tool rows', () => {
     // A preview the adapter cut mid-JSON still says something.
     expect(toolCallSummary({ tool: 'Write', input: '{"file_path":"/a/b.ts","content":"export const x = 1' })).toBe('{"file_path":"/a/b.ts","content":"export const x = 1')
     expect(toolDisplayName('mcp__specrails__specrails_runs')).toEqual({ name: 'specrails_runs', mcp: true })
+    expect(toolDisplayName('specrails.specrails_runs')).toEqual({ name: 'specrails_runs', mcp: true })
+    expect([toolDisplayName('agent.spawnAgent'), toolDisplayName('Read')]).toEqual([{ name: 'agent.spawnAgent', mcp: false }, { name: 'Read', mcp: false }])
     expect(shortPath('a/b')).toBe('a/b')
   })
 
@@ -68,6 +69,19 @@ describe('file edit diffs', () => {
     expect(toolCallSummary({ tool: 'apply_patch', detail: JSON.stringify({ input: patch }) })).toBe('src/app.ts, src/new.ts')
   })
 
+  it('reads the list of changes of a provider that gives no patch, with what is new and what is gone', () => {
+    const changes = [
+      { path: '/work/src/app.ts', kind: { type: 'update', move_path: null }, diff: '@@ -1,2 +1,2 @@\n-run(1)\n+run(2)\n done()\n' },
+      { path: '/work/notes.md', kind: { type: 'add' }, diff: '# Notes\n\nOne\n' },
+      { path: '/work/old.md', kind: { type: 'delete' }, diff: 'Old\n' },
+    ]
+    const call = { tool: 'fileChange', detail: JSON.stringify(changes) }
+    expect(toolCallFileEdits(call).map(({ path, kind, added, removed }) => [path, kind, added, removed])).toEqual([
+      ['/work/src/app.ts', 'patch', 1, 1], ['/work/notes.md', 'write', 3, 0], ['/work/old.md', 'delete', 0, 1],
+    ])
+    expect(toolCallSummary(call)).toContain('app.ts')
+  })
+
   it('marks a clipped edit as partial and leaves non-edit tools alone', () => {
     const [edit] = toolCallFileEdits({ tool: 'Edit', detailTruncated: true, detail: JSON.stringify({ file_path: 'a', old_string: 'x\n… [40 more characters]', new_string: 'y' }) })
     expect(edit.partial).toBe(true)
@@ -85,7 +99,7 @@ describe('a call Specrails held for the person', () => {
   it('asked for permission: it did not fail', () => {
     expect(toolCallStatus(held, true)).toBe('asked')
     expect(toolCallStatus({ ...held, output: JSON.stringify([{ type: 'text', text: output }]) }, false)).toBe('asked')
-    expect(summarizeToolCalls([held, { id: 'b', tool: 'Bash', output: 'fail', isError: true }])).toMatchObject({ tools: 2, asked: 1, errors: 1 })
+    expect(toolCallStatus({ ...held, tool: 'specrails.specrails_system' }, false)).toBe('asked')
   })
 
   it('is told apart from a Specrails error and from another tool that prints the same words', () => {
@@ -95,7 +109,7 @@ describe('a call Specrails held for the person', () => {
   })
 })
 
-describe('sub-agent tool events and turn totals', () => {
+describe('sub-agent tool events', () => {
   it('pairs started and completed events into calls', () => {
     const calls = pairSubagentToolEvents([
       { seq: 1, channel: 'text', tool: null },
@@ -107,6 +121,5 @@ describe('sub-agent tool events and turn totals', () => {
     expect(calls[0]).toMatchObject({ id: 'u1', tool: 'Edit', output: 'ok', at: '2026-12-12T10:00:00.000Z', doneAt: '2026-12-12T10:00:01.500Z' })
     expect(toolCallFileEdits(calls[0])).toHaveLength(1)
     expect(calls[1]).toMatchObject({ id: 'u2', isError: true })
-    expect(summarizeToolCalls(calls)).toMatchObject({ tools: 2, files: 1, added: 1, removed: 1, errors: 1, durationMs: 1500 })
   })
 })

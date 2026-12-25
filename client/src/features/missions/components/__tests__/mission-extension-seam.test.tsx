@@ -72,6 +72,7 @@ import { useActiveQueued, useIsStreaming } from '../../hooks/useAgentLive'
 import { AgentWorkspaceProvider } from '../../context/AgentWorkspaceContext'
 import { UiModeProvider } from '../../../../context/UiModeContext'
 import { __clearComposerDrafts } from '../../lib/agent-composer-drafts'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { inputEditor } from './editor-harness'
 import { MissionExtensionsProvider, type MissionExtensions } from '../../context/MissionExtensionsContext'
 
@@ -276,7 +277,7 @@ describe('missions extension seam (a conversation mode)', () => {
     it('keeps the chips while the agent is busy; a pick steers into the running turn, once', async () => {
       await openWithOptions(BUILD_MODE)
       // A busy continuation turn (no newer settled message yet): the server streams.
-      act(() => { wsHandler?.({ type: 'agent_stream', conversationId: 'c1', delta: 'Working on it' }) })
+      act(() => { turnEvents((message) => wsHandler?.(message), 'c1').say('Working on it') })
       await waitFor(() => expect(streaming).toBe(true))
       vi.mocked(agentApi.sendAgentMessage).mockClear()
       vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'steer' })
@@ -294,7 +295,7 @@ describe('missions extension seam (a conversation mode)', () => {
 
     it('without a mode that steers, a busy turn still suppresses the chips', async () => {
       await openWithOptions()
-      act(() => { wsHandler?.({ type: 'agent_stream', conversationId: 'c1', delta: 'Working on it' }) })
+      act(() => { turnEvents((message) => wsHandler?.(message), 'c1').say('Working on it') })
       await waitFor(() => expect(streaming).toBe(true))
       expect(screen.queryByRole('button', { name: 'Solid trail' })).toBeNull()
     })

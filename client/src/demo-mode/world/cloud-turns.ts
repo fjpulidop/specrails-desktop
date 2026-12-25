@@ -87,7 +87,7 @@ export function comeBack(inCloud: string): void {
 /** A computer is not in the account any more. What it had stays as it was, and nobody goes on with it there. */
 export function computerLeft(id: string): void {
   computers.leave(id)
-  for (const { id: mission, elsewhere } of missionWorld.list()) if (elsewhere?.computerId === id) missionWorld.abort(mission)
+  for (const { id: mission, elsewhere } of missionWorld.list()) if (elsewhere?.computerId === id) missionWorld.abort(mission, { unheard: true })
   for (const [item, holder] of computers.held()) if (holder === id) for (const spec of specsOf(readItem(item))) if (computers.of(specItem(spec)) === id) buildWorld.leave(spec)
   for (const { id: spec } of specWorld.all()) if (computers.of(specItem(spec)) === id) specWorld.touch(spec)
 }

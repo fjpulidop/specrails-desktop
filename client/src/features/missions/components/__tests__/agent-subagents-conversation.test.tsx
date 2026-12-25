@@ -35,6 +35,7 @@ import type { AgentMessage, AgentSubagent } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
 import { composerDrafts, __clearComposerDrafts } from '../../lib/agent-composer-drafts'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { MissionExtensionsProvider, type MissionExtensions } from '../../context/MissionExtensionsContext'
 
 const node = (over: Partial<AgentSubagent> = {}): AgentSubagent => ({
@@ -52,6 +53,9 @@ function Harness() {
   const chat = useAgentChat()
   return <div><button onClick={() => void chat.selectConversation('c1')}>select</button><AgentConversationView variant="inline" /></div>
 }
+
+/** Something said, in the conversation: it is also said apart, for whoever does not see it. */
+const inConversation = (text: string) => within(screen.getByRole('log')).getByText(text)
 
 const emit = (message: unknown) => act(() => { for (const handler of ws.handlers.values()) handler(message) })
 
@@ -73,23 +77,30 @@ describe('mission conversation with Core sub-agents', () => {
   it('anchors the card under the launching message and labels continuation turns', async () => {
     await mount([node(), node({ subagentId: 'sa-2', description: 'Read the docs', phase: 'idle', endedAt: new Date().toISOString() })])
     const card = await screen.findByTestId('agent-subagents-card')
-    const launching = screen.getByText('Launched two agents.').closest('.space-y-1') as HTMLElement
+    const launching = screen.getByText('Launched two agents.').closest('[data-mission-message]') as HTMLElement
     expect(launching).toContainElement(card)
     expect(within(card).getAllByTestId('agent-subagent-row')).toHaveLength(2)
-    const continuation = screen.getByText('Both agents reported back.').closest('.space-y-1') as HTMLElement
+    const continuation = screen.getByText('Both agents reported back.').closest('[data-mission-message]') as HTMLElement
     expect(within(continuation).getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
     // The live agent stops from its own row.
     await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Stop Scan the repo' })) })
     expect(agentApi.stopMissionSubagents).toHaveBeenCalledWith('c1', ['sa-1'])
   })
 
-  it('shows unanchored agents, the background turn and the deferred notice live', async () => {
+  it('says what the agent does on its own after its sub-agents as in any other turn, and applies a deferred change at once', async () => {
     await mount([])
     emit({ type: 'agent_subagent', conversationId: 'c1', subagent: node({ subagentId: 'sa-9', description: 'Live task', launchedInTurnId: 'turn-9' }) })
     expect(await screen.findByText('Live task')).toBeInTheDocument()
-    emit({ type: 'agent_turn_started', conversationId: 'c1', turnId: 'bg-1', origin: 'subagent', triggeredBy: ['sa-9'] })
-    emit({ type: 'agent_stream', conversationId: 'c1', turnId: 'bg-1', delta: 'Reviewing results' })
-    expect(within(screen.getByTestId('agent-background-turn')).getByText('Reviewing results')).toBeInTheDocument()
+    const own = turnEvents(emit, 'c1', 'bg-1', 'subagent')
+    emit({ type: 'agent_turn_started', conversationId: 'c1', turnId: 'bg-1', origin: 'subagent', triggeredBy: ['sa-9'], timestamp: new Date().toISOString() })
+    expect(screen.getByTestId('agent-activity-chip')).toBeInTheDocument()
+    own.say('Reviewing results')
+    const said = (await screen.findByText('Reviewing results')).closest('.space-y-1') as HTMLElement
+    expect(within(said).getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
+    own.close()
+    emit({ type: 'agent_turn_done', conversationId: 'c1', turnId: 'bg-1', origin: 'subagent', status: 'completed' })
+    await waitFor(() => expect(screen.queryByTestId('agent-activity-chip')).not.toBeInTheDocument())
+    expect(inConversation('Reviewing results').closest('.space-y-1')).toBe(said)
     emit({ type: 'agent_session_updated', conversationId: 'c1', outcome: 'deferred', changes: { model: 'opus' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop agents and apply now' })) })
     expect(agentApi.stopMissionSubagents).toHaveBeenCalledWith('c1', undefined)
@@ -107,7 +118,7 @@ describe('mission conversation with Core sub-agents', () => {
     emit({ type: 'agent_resident_state', conversationId: 'c1', coreSessionId: 'flow:f1', phase: 'background', liveSubagents: 1, processAlive: true })
     const card = await screen.findByTestId('agent-subagents-card')
     expect(within(card).getByText('Particle trail')).toBeInTheDocument()
-    const launching = screen.getByText('Launched two agents.').closest('.space-y-1') as HTMLElement
+    const launching = screen.getByText('Launched two agents.').closest('[data-mission-message]') as HTMLElement
     expect(launching).toContainElement(card)
   })
 
@@ -121,7 +132,7 @@ describe('mission conversation with Core sub-agents', () => {
   it('explains a sub-agent policy the provider cannot enforce in the user language', async () => {
     await mount([])
     emit({ type: 'agent_error', conversationId: 'c1', error: 'raw Core text', code: 'policy_unenforceable', provider: 'codex' })
-    expect(await screen.findByText(/Codex can't turn sub-agents off/)).toBeInTheDocument()
+    expect(await within(screen.getByRole('log')).findByText(/Codex can't turn sub-agents off/)).toBeInTheDocument()
     expect(screen.queryByText(/raw Core text/)).not.toBeInTheDocument()
   })
 
@@ -133,14 +144,22 @@ describe('mission conversation with Core sub-agents', () => {
     await waitFor(() => expect(screen.queryByTestId('agent-session-notices')).not.toBeInTheDocument())
   })
 
-  it('keeps a launch at its place in the timeline once the turn settles', async () => {
+  it('keeps the agents that work at the end while their turn runs, and then under what launched them', async () => {
     await mount([])
-    emit({ type: 'agent_stream', conversationId: 'c1', delta: 'Splitting the work' })
+    const turn = turnEvents(emit, 'c1', 'turn-7')
+    turn.say('Splitting the work', 'said-1')
+    turn.close('said-1')
     emit({ type: 'agent_subagent', conversationId: 'c1', subagent: node({ subagentId: 'sa-7', description: 'Split task', launchedInTurnId: 'turn-7' }) })
     expect(await screen.findByText('Split task')).toBeInTheDocument()
-    emit({ type: 'agent_done', conversationId: 'c1', messageId: 'm-7', fullText: 'Work split across agents.', coreTurnId: 'turn-7' })
-    const reply = (await screen.findByText('Work split across agents.')).closest('.space-y-1') as HTMLElement
-    expect(within(reply).getByTestId('agent-subagents-card')).toHaveTextContent('1 agent')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    turn.say('Work split across agents.', 'said-2')
+    const reply = (await screen.findByText('Work split across agents.')).closest('[data-mission-message], [class]') as HTMLElement
+    const card = () => screen.getByTestId('agent-subagents-card')
+    expect(reply.compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    turn.close('said-2')
+    turn.done()
+    const launching = inConversation('Splitting the work').closest('[data-mission-message]') as HTMLElement
+    await waitFor(() => expect(launching).toContainElement(card()))
+    expect(card()).toHaveTextContent('1 agent')
   })
 })
-

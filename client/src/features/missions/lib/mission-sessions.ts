@@ -1,9 +1,10 @@
+import { parseTimestampMs } from '../../../lib/relative-time'
 import type { AgentSessionState, AgentSubagent, AgentSubagentEvent, AgentSubagentTool } from './agent-api'
 
 /**
  * Client view of a mission's Core agent session: resident phase, sub-agent
- * tree, a bounded live tail per sub-agent and the turn the agent runs on its
- * own after background work. Pure reducer over server events/snapshots so the
+ * tree, a bounded live tail per sub-agent and whether the agent runs a turn on
+ * its own after background work (what it says there is in the live store). Pure reducer over server events/snapshots so the
  * provider stays thin and every transition is unit-testable.
  */
 export interface BackgroundTurnView {
@@ -11,7 +12,6 @@ export interface BackgroundTurnView {
   /** `user`: Core runs a message the person steered in while the agent worked on its own. */
   origin: 'subagent' | 'system' | 'user'
   triggeredBy: string[]
-  text: string
 }
 
 /** Something the user should know about the mission's session (host trouble, policy enforcement). */
@@ -117,19 +117,12 @@ export function applySessionMessage(state: MissionSessionsState, message: Sessio
     }
     case 'agent_turn_started':
       if (!message.turnId || (message.origin !== 'subagent' && message.origin !== 'system' && message.origin !== 'user')) return state
-      return update(state, conversationId, (view) => ({ ...view, backgroundTurn: { turnId: message.turnId!, origin: message.origin as BackgroundTurnView['origin'], triggeredBy: message.triggeredBy ?? [], text: '' } }))
-    case 'agent_stream':
-      // Only background turns carry a turnId; user-turn streaming belongs to AgentChatContext.
-      if (!message.turnId) return state
-      return update(state, conversationId, (view) => {
-        const turn = view.backgroundTurn
-        if (!turn || turn.turnId !== message.turnId) return view
-        return { ...view, backgroundTurn: { ...turn, text: turn.text + (message.delta ?? '') } }
-      })
+      return update(state, conversationId, (view) => ({ ...view, backgroundTurn: { turnId: message.turnId!, origin: message.origin as BackgroundTurnView['origin'], triggeredBy: message.triggeredBy ?? [] } }))
     case 'agent_turn_done':
       return update(state, conversationId, (view) => view.backgroundTurn?.turnId === message.turnId ? { ...view, backgroundTurn: null } : view)
     case 'agent_session_notice': {
-      if (!message.code) return state
+      // The status line says that the provider is trying again.
+      if (!message.code || message.code === 'provider.retrying') return state
       const notice: SessionNotice = {
         id: `${message.code}:${message.timestamp ?? Date.now()}`,
         code: message.code,
@@ -196,22 +189,6 @@ export function settleMissingSessions(state: MissionSessionsState, liveConversat
   return next ?? state
 }
 
-/** Sub-agents a turn launched, oldest first (top-level first, children after their parent). */
-export function subagentsForTurn(view: MissionSessionView | undefined, turnId: string | undefined | null): AgentSubagent[] {
-  if (!view || !turnId) return []
-  return Object.values(view.subagents)
-    .filter((node) => node.launchedInTurnId === turnId)
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-}
-
-/** Sub-agents of turns with no settled message yet (the user turn in flight). */
-export function unanchoredSubagents(view: MissionSessionView | undefined, anchoredTurnIds: ReadonlySet<string>): AgentSubagent[] {
-  if (!view) return []
-  return Object.values(view.subagents)
-    .filter((node) => !node.launchedInTurnId || !anchoredTurnIds.has(node.launchedInTurnId))
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-}
-
 export function isLiveSubagent(node: AgentSubagent): boolean {
   return node.phase === 'running'
 }
@@ -220,48 +197,49 @@ export function isInterruptedSubagent(node: AgentSubagent): boolean {
   return node.phase === 'interrupted' || node.phase === 'stopped' || node.phase === 'killed'
 }
 
-/** SQLite `YYYY-MM-DD HH:MM:SS` (UTC) or ISO → epoch ms. */
-function timeOf(value: string): number {
-  return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? `${value.replace(' ', 'T')}Z` : value)
-}
-
 interface SubagentPlacement {
-  /** Launches whose reply message is not known, placed after the message that preceded them. */
-  afterMessage: Map<string, AgentSubagent[][]>
-  /** The launch of the turn still streaming (no reply yet). */
-  live: AgentSubagent[]
+  /** The agents launched from each thing of the conversation, by its key. */
+  under: ReadonlyMap<string, AgentSubagent[]>
+  /** At work for the turn that runs, or with nothing above them yet: they go at the end. */
+  atEnd: AgentSubagent[][]
 }
+const NOWHERE: SubagentPlacement = { under: new Map(), atEnd: [] }
 
 /**
- * Where sub-agent launches without a settled reply belong in the timeline. A
- * launch stays where it happened: only the in-flight turn's agents follow the
- * live area; every other launch sits after the last message that preceded it,
- * so it never drifts to the bottom as the conversation grows.
+ * Where the agents that a mission launched are drawn, once: under what the agent was doing when it launched them (the
+ * last thing of that turn that had begun), and at the end, in view, while that turn runs and they work. The ones of a
+ * turn that is not among what is drawn go where their time says.
  */
-export function placeUnanchoredSubagents(
-  nodes: AgentSubagent[],
-  messages: ReadonlyArray<{ id: string; created_at: string }>,
-  streaming: boolean,
+export function placeSubagents(
+  view: MissionSessionView | undefined,
+  items: ReadonlyArray<{ key: string; row: { created_at: string; core_turn_id?: string } }>,
+  runningTurns: ReadonlySet<string>,
 ): SubagentPlacement {
-  const groups = new Map<string, AgentSubagent[]>()
+  const nodes = Object.values(view?.subagents ?? {}).sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+  if (!nodes.length) return NOWHERE
+  const byTurn = new Map<string, number[]>()
+  for (const [index, { row }] of items.entries()) if (row.core_turn_id) byTurn.set(row.core_turn_id, [...(byTurn.get(row.core_turn_id) ?? []), index])
+  const all = items.map((_, index) => index)
+  const begunBy = (places: number[], at: number): number | undefined => {
+    for (let i = places.length - 1; i >= 0; i--) if (parseTimestampMs(items[places[i]].row.created_at) <= at) return places[i]
+  }
+  const placeOf = new Map<string, string | null>()
+  const groups = new Map<string | null, AgentSubagent[]>()
   for (const node of nodes) {
-    const key = node.launchedInTurnId ?? `node:${node.subagentId}`
-    groups.set(key, [...(groups.get(key) ?? []), node])
+    const own = node.launchedInTurnId ? byTurn.get(node.launchedInTurnId) : undefined
+    const at = Date.parse(node.startedAt)
+    const parent = node.parentId ? placeOf.get(node.parentId) : undefined
+    const index = begunBy(own ?? all, at) ?? own?.[0]
+    const place = parent !== undefined ? parent : index === undefined ? null : items[index].key
+    placeOf.set(node.subagentId, place)
+    groups.set(place, [...(groups.get(place) ?? []), node])
   }
-  const ordered = [...groups.values()].map((group) => group.sort((a, b) => a.startedAt.localeCompare(b.startedAt)))
-    .sort((a, b) => a[0]!.startedAt.localeCompare(b[0]!.startedAt))
-  const placement: SubagentPlacement = { afterMessage: new Map(), live: [] }
-  if (streaming && ordered.length > 0) placement.live = ordered.pop()!
-  for (const group of ordered) {
-    const startedAt = Date.parse(group[0]!.startedAt)
-    let anchor: string | null = null
-    for (const message of messages) {
-      if (timeOf(message.created_at) <= startedAt) anchor = message.id
-      else break
-    }
-    if (!anchor) { placement.live = [...placement.live, ...group]; continue }
-    placement.afterMessage.set(anchor, [...(placement.afterMessage.get(anchor) ?? []), group])
+  const under = new Map<string, AgentSubagent[]>()
+  const atEnd: AgentSubagent[][] = []
+  for (const [place, group] of groups) {
+    const isAtWork = group.some((node) => isLiveSubagent(node) && !!node.launchedInTurnId && runningTurns.has(node.launchedInTurnId))
+    if (place === null || isAtWork) atEnd.push(group)
+    else under.set(place, group)
   }
-  return placement
+  return { under, atEnd }
 }
-

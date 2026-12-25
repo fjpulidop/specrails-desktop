@@ -268,10 +268,9 @@ export const SUBAGENTS_AUTO_OPEN_MAX = 5
  */
 const chosenByGroup = new Map<string, boolean>()
 
-/** One launch's identity: the turn that launched it, else its first agent. */
-function groupKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
-  const first = subagents[0]
-  return `${conversationId}\u0000${first?.launchedInTurnId ?? first?.subagentId ?? ''}`
+/** One launch's identity: its first agent (a turn can launch agents more than once). */
+export function launchKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
+  return `${conversationId}\u0000${subagents[0]?.subagentId ?? ''}`
 }
 
 /** Test seam: forget every remembered choice. */
@@ -290,7 +289,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const [stopError, setStopError] = useState(false)
-  const key = groupKey(conversationId, subagents)
+  const key = launchKey(conversationId, subagents)
   const [chosenState, setChosenState] = useState<{ key: string; open: boolean } | null>(null)
   const chosen = chosenState?.key === key ? chosenState.open : chosenByGroup.get(key) ?? null
   const setChosen = (value: boolean) => {

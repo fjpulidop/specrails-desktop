@@ -293,7 +293,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     expect(agentMcpMocks.removeCapabilityFile).toHaveBeenCalledWith(conv.id, expect.any(String))
   })
 
-  it('keeps what the agent says before and after a tool call as two paragraphs, live and saved', async () => {
+  it('keeps what the agent says before and after a tool call as two messages with the work between them, live and saved', async () => {
     const conv = createAgentConversation(db, { provider: 'claude' })
     primeTurn([
       assistantLine('Checking it.'),
@@ -302,9 +302,10 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       resultLine({ session_id: 'sess-1' }),
     ])
     await mgr.sendMessage(conv.id, 'hi')
-    const said = 'Checking it.\n\n**Cause:** a missing dependency.'
-    expect(broadcastsOfType(broadcast, 'agent_stream').map((message) => message.delta).join('')).toBe(said)
-    expect(listAgentMessages(db, conv.id).find((message) => message.role === 'assistant')?.content).toBe(said)
+    const rows = listAgentMessages(db, conv.id).slice(1)
+    expect(rows.map(({ role, content }) => role === 'assistant' ? content : JSON.parse(content))).toEqual(['Checking it.', expect.objectContaining({ kind: 'turn-work', calls: 1, did: [{ do: 'read', n: 1 }] }), '**Cause:** a missing dependency.'])
+    expect(broadcastsOfType(broadcast, 'agent_stream').map((message) => [message.messageId, message.delta])).toEqual([[rows[0]!.id, 'Checking it.'], [rows[2]!.id, '**Cause:** a missing dependency.']])
+    expect(broadcastsOfType(broadcast, 'agent_done')[0]).toMatchObject({ messageId: rows[2]!.id, fullText: 'Checking it.\n\n**Cause:** a missing dependency.' })
   })
 
   it('records a success row with native cost (estimated=0) and broadcasts spending.invalidated for a pinned project', async () => {

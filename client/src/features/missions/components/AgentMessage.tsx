@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
 import { toDate } from '../../../lib/relative-time'
-import { splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
+import { paintable } from '../lib/live-markdown'
+import { isReadWhole, rehypeSteadyText, splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
 import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
@@ -43,6 +44,7 @@ import { LiveDot } from '../../../components/ui/live-dot'
 /** Mission markdown styling, shared with the "Ask about this" side thread. */
 export const MISSION_MARKDOWN_CLASS = cn(
   'max-w-[72ch] text-body leading-relaxed text-foreground [overflow-wrap:anywhere]',
+  '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_p]:my-3.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
   '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-semibold',
   '[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-strong [&_h2]:font-semibold',
@@ -65,7 +67,7 @@ export const MISSION_MARKDOWN_CLASS = cn(
 
 const MD = MISSION_MARKDOWN_CLASS
 
-function CopyButton({ text, timestampIso }: { text: string; timestampIso?: string }) {
+function CopyButton({ text, timestampIso, className }: { text: string; timestampIso?: string; className?: string }) {
   const { t } = useTranslation('agent')
   const { copied, failed, copy } = useCopyFeedback()
   const onCopy = () => {
@@ -85,7 +87,7 @@ function CopyButton({ text, timestampIso }: { text: string; timestampIso?: strin
       onClick={onCopy}
       aria-label={label}
       title={label}
-      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100"
+      className={cn('flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100', className)}
       data-agent-interactive
     >
       {copied ? <Check className="h-3 w-3 text-accent-success" aria-hidden /> : <Copy className={cn('h-3 w-3', failed && 'text-destructive')} aria-hidden />}
@@ -109,7 +111,6 @@ function RunCommandButton({ command }: { command: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'started'>('idle')
   // The terminal panel shows the active project's terminals: run only where the person will see it.
   if (!FEATURE_TERMINAL_PANEL || !target || target.projectId !== activeProjectId) return null
-  if (inMissionColumn && messageId === null) return null
   const run = async () => {
     setState('busy')
     // In a mission column the output shows in a box under the block; elsewhere in the bottom panel.
@@ -155,11 +156,12 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
   const codeClass = isValidElement<{ className?: string; children?: ReactNode }>(child) ? child.props.className ?? '' : ''
   const language = /language-([\w+#.-]+)/.exec(codeClass)?.[1] ?? null
   const source = isValidElement<{ children?: ReactNode }>(child) ? Children.toArray(child.props.children).map((part) => (typeof part === 'string' ? part : '')).join('') : ''
-  const command = runnableCommand(language, source)
+  const messageId = useContext(CommandMessageContext)
+  // While the message is being written, a command can still be half of one.
+  const command = messageId === null ? null : runnableCommand(language, source)
   const band = language !== null
   const target = useMissionCommandTarget()
   const inMissionColumn = useContext(MissionTerminalHostContext)
-  const messageId = useContext(CommandMessageContext)
   const label = copied ? t('copied') : failed ? t('header.copyFailed') : t('copyCode')
   return (
     <div className={cn('group/code relative', !band && 'rounded-lg bg-surface pr-9')} data-testid="agent-code-block">
@@ -186,8 +188,8 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
         <span className="sr-only" role="status">{copied ? t('copied') : ''}</span>
       </button>
       <pre ref={preRef} style={band ? { paddingTop: '1.75rem' } : { background: 'transparent' }}>{children}</pre>
-      {command && inMissionColumn && target && messageId !== null && (
-        <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId, command)} conversationId={target.conversationId} />
+      {command && inMissionColumn && target && (
+        <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId ?? '', command)} conversationId={target.conversationId} />
       )}
     </div>
   )
@@ -198,8 +200,7 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
  * hover of the bubble group) — readable without competing with the message.
  * Today shows `HH:mm`, older messages `MMM d, HH:mm` (locale-aware); the full
  * locale date+time is the tooltip and the copy payload keeps the sortable
- * `yyyy-MM-dd HH:mm:ss`. Renders nothing without a valid timestamp (streaming
- * buffer / optimistic rows) so it can't flicker.
+ * `yyyy-MM-dd HH:mm:ss`. Renders nothing without a valid timestamp.
  */
 function MessageTime({ iso }: { iso?: string }) {
   if (!iso) return null
@@ -371,12 +372,13 @@ function AgentReplyImage({ conversationId, image, onOpen }: { conversationId: st
       onClick={onOpen}
       aria-label={t('attachment.openPreview', { name: image.filename })}
       title={image.filename}
-      className="group/image relative block w-full max-w-[28rem] overflow-hidden rounded-xl border border-border/60 bg-foreground/[0.04] transition-colors hover:border-accent-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60"
+      // As tall while it loads as when it is there: nothing below it moves.
+      className="group/image relative block h-60 max-w-full overflow-hidden rounded-xl border border-border/60 bg-foreground/[0.04] transition-colors hover:border-accent-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60"
       data-agent-interactive
     >
       {src
-        ? <img src={src} alt={image.filename} className="block h-auto w-full" />
-        : <div className="flex aspect-square w-full items-center justify-center text-xs text-muted-foreground">
+        ? <img src={src} alt={image.filename} className="block h-full w-auto max-w-full object-contain" />
+        : <div className="flex aspect-video h-full max-w-full items-center justify-center text-xs text-muted-foreground">
             {failed ? t('attachment.loadFailed') : <ImageIcon className="h-6 w-6 animate-pulse text-muted-foreground" aria-hidden />}
           </div>}
     </button>
@@ -530,11 +532,13 @@ interface Props {
    *  cards itself, and one that reaches here renders through the assistant path. */
   role: 'user' | 'assistant' | 'system'
   content: string
-  /** ISO creation time — rendered as a subtle per-bubble timestamp. Absent on
-   *  the live streaming buffer (the time appears once the turn settles). */
+  /** ISO creation time — rendered as a subtle per-bubble timestamp. */
   createdAt?: string
-  /** Streaming assistant bubble: render markdown live, hide the copy button. */
+  /** More of its text is still coming out: `content` is what is seen of it so far. */
   streaming?: boolean
+  /** The time and the actions go under it. One turn says several things: only
+   *  the last of them has it, and the others show their copy on hover or focus. */
+  hasFooter?: boolean
   /** True only for the newest message while no turn is streaming — gates chips. */
   isLast?: boolean
   /** True for the newest message in the thread, streaming or not. Unlike
@@ -574,28 +578,26 @@ interface Props {
 
 type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
 type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
+const STEADY: MarkdownPlugins = [rehypeSteadyText]
 
-/** One settled chunk of a streaming answer: parsed once, never again. */
-const StreamedChunk = memo(function StreamedChunk({ text, remarkPlugins, components }: { text: string; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
-  return <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{text}</ReactMarkdown>
+/** A chunk of a message: parsed once, unless it is the one that is being written. */
+const MarkdownChunk = memo(function MarkdownChunk({ text, isSteady, remarkPlugins, components }: { text: string; isSteady: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
+  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={isSteady ? STEADY : undefined} components={components}>{text}</ReactMarkdown>
 })
 
 /**
- * The message body. A LONG streaming answer renders as settled chunks (memoised)
- * plus the live tail, so each frame re-parses the tail only; everything else
- * (settled messages, short streams) renders whole.
+ * The message body. One that is seen while it is written is painted in chunks,
+ * of which only the last is parsed again in each frame, and stays as it was
+ * painted when it is over: nothing in it moves, and what the person selected
+ * stays selected. The others are painted whole.
  */
-function MessageMarkdown({ body, streaming, remarkPlugins, components }: { body: string; streaming: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
-  const chunks = useMemo(() => (streaming ? splitStreamedMarkdown(body) : null), [body, streaming])
-  if (!chunks || chunks.stable.length === 0) {
-    return <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{body}</ReactMarkdown>
-  }
-  return (
-    <>
-      {chunks.stable.map((text, index) => <StreamedChunk key={index} text={text} remarkPlugins={remarkPlugins} components={components} />)}
-      <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{chunks.tail}</ReactMarkdown>
-    </>
-  )
+function MessageMarkdown({ body, isGrowing, remarkPlugins, components }: { body: string; isGrowing: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
+  const [wasGrowing] = useState(isGrowing)
+  const isInChunks = isGrowing || (wasGrowing && !isReadWhole(body))
+  const { stable, tail } = useMemo(() => (isInChunks ? splitStreamedMarkdown(body) : { stable: [], tail: body }), [body, isInChunks])
+  return [...stable, isGrowing ? paintable(tail) : tail].map((text, index) => (
+    <MarkdownChunk key={index} text={text} isSteady={wasGrowing} remarkPlugins={remarkPlugins} components={components} />
+  ))
 }
 
 /** A single agent chat message: markdown-rendered, with a subtle per-bubble copy. */
@@ -619,14 +621,12 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, sentFrom, remoteFiles, elsewhere = false }: Props) {
+export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, sentFrom, remoteFiles, elsewhere = false, hasFooter = true }: Props) {
   const { t } = useTranslation('agent')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
 
-  // Ref chips linkify ONLY settled assistant content: the live streaming buffer
-  // re-parses per frame (useSmoothStream), so it must stay untouched.
-  const refsEnabled = !isUser && !streaming && !!refsProjectId && !!onOpenRef
+  const refsEnabled = !isUser && !!refsProjectId && !!onOpenRef
   const remarkPlugins = useMemo(
     () => (refsEnabled ? [remarkGfm, remarkAgentRefs] : [remarkGfm]),
     [refsEnabled],
@@ -638,8 +638,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   const markdownComponents = useMemo(() => ({
     pre: AgentCodeBlock,
     a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
-      // `#agentref:` fragments are emitted by remarkAgentRefs (settled renders
-      // only) — render them as clickable ticket/job chips instead of anchors.
+      // `#agentref:` fragments are emitted by remarkAgentRefs — render them as
+      // clickable Spec / pull request chips instead of anchors.
       const refTarget = parseAgentRefHref(href)
       if (refTarget && onOpenRef) {
         return (
@@ -696,10 +696,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     )
   }
 
-  // Assistant messages are always markdown-rendered — including WHILE streaming,
-  // so formatting (bold, lists, tables) appears live instead of showing raw
-  // markdown until the turn settles. The bottom activity chip signals streaming;
-  // the copy button appears once it's done.
+  // Assistant messages are always markdown-rendered, also while they are being
+  // written. The copy button appears once all of the text is there.
   //
   // A valid trailing ```options block (the agent asking the user to choose) is
   // ALWAYS stripped from the rendered markdown; the chips themselves render only
@@ -707,13 +705,11 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   //
   // A fenced block of a card missions renders (a workspace plan) is stripped
   // too and its card renders below the prose; while it is still streaming in,
-  // the raw JSON tail is cut and a small "preparing" chip shows instead. The
-  // extraction is memoized on (content, streaming) so a streaming turn does
-  // not reparse the protocols on every frame.
+  // the raw JSON tail is cut and a small "preparing" chip shows instead.
   const { body, options, cardBlocks, cardPending } = useMemo(() => {
     // Small/local models emit protocol JSON under ```json: re-tag first.
     const promoted = tolerantFences ? promoteAgentProtocolFences(content) : content
-    const withoutOptions = extractAgentOptions(promoted)
+    const withoutOptions = extractAgentOptions(promoted, streaming)
     const withoutCards = extractExtensionFences(withoutOptions.body, FENCE_CARD_TAGS, streaming)
     return {
       body: withoutCards.body,
@@ -724,10 +720,10 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   }, [content, streaming, tolerantFences])
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
   return (
-    <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group flex flex-col gap-1">
+    <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group relative flex flex-col gap-1">
       <div className={cn('max-w-full', MD)}>
         <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
-          <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+          <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
         </CommandMessageContext.Provider>
       </div>
       <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
@@ -770,12 +766,14 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           ))}
         </div>
       )}
-      {!streaming && (body.trim() || createdAt) && (
-        <div className="flex items-center gap-2">
-          {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
-          {createdAt && <MessageTime iso={createdAt} />}
-        </div>
-      )}
+      {!streaming && (hasFooter
+        ? (body.trim() || createdAt) && (
+          <div className="flex h-6 items-center gap-2">
+            {createdAt && <MessageTime iso={createdAt} />}
+            {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
+          </div>
+        )
+        : body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 border border-border/60 bg-card hover:bg-surface" />)}
     </article>
   )
 }

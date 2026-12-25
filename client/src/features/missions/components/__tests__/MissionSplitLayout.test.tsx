@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '../../../../tes
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
-import { useActiveLive } from '../../hooks/useAgentLive'
+import { useLiveTurn } from '../../hooks/__tests__/live-turn'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { useMissionPaneClose, useMissionPaneLayoutId } from '../../context/MissionSplitViewsContext'
 import { AgentConversationView } from '../AgentConversationView'
 import { MissionSplitLayout } from '../MissionSplitLayout'
@@ -42,13 +43,13 @@ vi.mock('../../../background/lib/background-processes-api', async original => ({
 let showConversation = false
 function Pane() {
   const chat = useAgentChat()
-  const live = useActiveLive()
+  const live = useLiveTurn()
   const close = useMissionPaneClose()
   const layoutId = useMissionPaneLayoutId()
   return <div data-testid={`pane-${chat.active?.id}`} data-layout-id={layoutId}>
     <span>{chat.active?.title}</span>
     {close && <button onClick={close}>Close {chat.active?.title}</button>}
-    <output data-testid={`stream-${chat.active?.id}`}>{live.streamingText}</output>
+    <output data-testid={`stream-${chat.active?.id}`}>{live.text}</output>
     {showConversation ? <AgentConversationView variant="inline" /> : <AgentComposer />}
   </div>
 }
@@ -80,7 +81,7 @@ it('adds conversations without replacing the current one, isolates drafts and li
   await user.keyboard('{Enter}')
   await waitFor(() => expect(api.sendAgentMessage).toHaveBeenCalledWith('c2', 'Second input', expect.anything()))
   expect(primaryEditor).toHaveTextContent('Unsent first draft')
-  act(() => { for (const handler of ws.handlers.values()) handler({ type: 'agent_stream', conversationId: 'c2', delta: 'Second stream' }) })
+  act(() => { turnEvents((message) => { for (const handler of ws.handlers.values()) handler(message) }, 'c2').say('Second stream') })
   await waitFor(() => expect(screen.getByTestId('stream-c2')).toHaveTextContent('Second stream'))
   expect(screen.getByTestId('stream-c1')).toBeEmptyDOMElement()
   // Already visible conversations offer no redundant split action.

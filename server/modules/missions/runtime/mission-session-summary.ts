@@ -12,6 +12,7 @@ import { listAgentMessages, type AgentConversation, type AgentMessage } from '..
 import { agentCwdPath } from './agent-cwd-manager'
 import { buildAgentHistoryBlock } from './agent-context-resolver'
 import { decorateAgentInputMessages } from './agent-input-store'
+import { asTurns } from './turn-rows'
 
 // ─── "Start fresh with a summary" ────────────────────────────────────────────
 //
@@ -74,7 +75,7 @@ export function parseSessionSummaryRow(content: string): SessionSummaryRow | nul
   }
 }
 
-type SeedMessage = Pick<AgentMessage, 'id' | 'role' | 'content' | 'delivery_status'> & Partial<Pick<AgentMessage, 'context_refs' | 'attachment_ids'>>
+type SeedMessage = Pick<AgentMessage, 'id' | 'role' | 'content' | 'delivery_status'> & Partial<Pick<AgentMessage, 'context_refs' | 'attachment_ids' | 'core_turn_id'>>
 
 // ─── Automatic renewal at a plan-step boundary: the handoff marker ───────────
 //
@@ -179,10 +180,8 @@ function latestSessionSummaryIndex(messages: readonly Pick<AgentMessage, 'role' 
  */
 function messagesAfterMarker(messages: AgentMessage[], index: number, coversThrough: string | null): AgentMessage[] {
   const after = messages.slice(index + 1)
-  if (!coversThrough) return after
-  const covered = messages.findIndex((message) => message.id === coversThrough)
-  if (covered < 0 || covered >= index) return after
-  return [...messages.slice(covered + 1, index), ...after]
+  const covered = coversThrough ? messages.findIndex((message) => message.id === coversThrough) : -1
+  return asTurns(covered < 0 || covered >= index ? after : [...messages.slice(covered + 1, index), ...after])
 }
 
 /**
@@ -218,22 +217,21 @@ export function buildSessionSeedBlock(messages: AgentMessage[], options: Session
   return [...head, after.length ? buildAgentHistoryBlock(after) : '## Current turn'].join('\n\n')
 }
 
+/** The messages of a conversation when a seed was written, and when Core applied it (`until`, open while it is pending). */
+export interface SeededPoint { seeded: ReadonlySet<string>; until?: ReadonlySet<string> }
+
 /**
  * A session Core seeds itself (`freshSeed`, a renewal in place) gets the seed
  * Desktop wrote when it asked; a turn that ended in the old provider session
- * after that (Core deferred the request until it ended) is not in it. Its
- * messages (after `seedThrough`, up to `oldUntil`, the newest message when Core
- * applied the request; open while it is pending) ride the next Desktop turn:
- * '' when there are none or the point is unknown.
+ * after that (Core deferred the request until it ended) is not in it. What it
+ * added rides the next Desktop turn; '' when it added nothing. The messages are
+ * told apart by which they are, not by their place: what the agent was saying
+ * when the seed was written has the time at which it began.
  */
-export function buildSeedCatchUpBlock(messages: AgentMessage[], seedThrough: string | null, oldUntil?: string | null): string {
-  if (!seedThrough) return ''
-  const index = messages.findIndex((message) => message.id === seedThrough)
-  if (index < 0) return ''
-  const end = oldUntil ? messages.findIndex((message) => message.id === oldUntil) : -1
-  const after = messages.slice(index + 1, end > index ? end + 1 : undefined)
-  if (!after.length || (oldUntil === seedThrough)) return ''
-  return ['## Since the handoff this session started from', 'The earlier session finished a turn after Specrails wrote that handoff; these messages are what it added.', buildAgentHistoryBlock(after)].join('\n\n')
+export function buildSeedCatchUpBlock(messages: AgentMessage[], { seeded, until }: SeededPoint): string {
+  const added = asTurns(messages.filter(({ id }) => !seeded.has(id) && (!until || until.has(id))))
+  if (!added.length) return ''
+  return ['## Since the handoff this session started from', 'The earlier session finished a turn after Specrails wrote that handoff; these messages are what it added.', buildAgentHistoryBlock(added)].join('\n\n')
 }
 
 function clip(value: string, max: number): string {
@@ -254,7 +252,7 @@ interface SessionSummaryEvidence {
  */
 export function buildSessionSummaryEvidence(messages: readonly SeedMessage[], missionTitle: string | null, transcriptChars: number = SESSION_SUMMARY_LIMITS.transcriptChars): SessionSummaryEvidence {
   const L = SESSION_SUMMARY_LIMITS
-  const usable = messages.filter((m) => m.delivery_status !== 'cancelled' && m.delivery_status !== 'interrupted')
+  const usable = asTurns(messages.filter((m) => m.delivery_status !== 'cancelled' && m.delivery_status !== 'interrupted'))
   const transcript: Array<{ role: string; content: string }> = []
   let remaining = transcriptChars
   for (const message of [...usable].reverse()) {

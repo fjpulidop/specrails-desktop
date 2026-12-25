@@ -62,6 +62,7 @@ vi.mock('sonner', () => ({
 import { toast } from 'sonner'
 import * as agentApi from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { compactRelativeTime } from '../../../../lib/relative-time'
 import { UndoProvider } from '../../../../hooks/useUndo'
 
@@ -233,7 +234,7 @@ describe('AgentMissionSelector', () => {
   it('warns differently when deleting a mission with a LIVE stream (still allowed)', async () => {
     await openPanel([c1, { ...c2, archivedAt: 'stamp' }, c3])
     // c2 starts streaming in the background.
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'working…' }) })
+    await act(async () => { turnEvents(wsHandler!, 'c2').say('On it.') })
     openDropdown()
     fireEvent.click(screen.getByTestId('mission-delete-c2'))
     expect(screen.getByTestId('mission-row-c2')).toHaveTextContent('The agent is working. Delete anyway?')
@@ -252,7 +253,7 @@ describe('AgentMissionSelector', () => {
 
   it('shows a live pulse dot on missions with a streaming turn', async () => {
     await openPanel()
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'x' }) })
+    await act(async () => { turnEvents(wsHandler!, 'c2').say('On it.') })
     openDropdown()
     expect(screen.getByTestId('mission-live-c2')).toBeInTheDocument()
     expect(screen.queryByTestId('mission-live-c3')).not.toBeInTheDocument()
@@ -325,7 +326,7 @@ describe('AgentMissionSelector', () => {
 
   it('Esc with an armed (live-turn) confirm disarms it first, keeping the list open', async () => {
     await openPanel([c1, { ...c2, archivedAt: 'stamp' }, c3])
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'working…' }) })
+    await act(async () => { turnEvents(wsHandler!, 'c2').say('On it.') })
     openDropdown()
     fireEvent.click(screen.getByTestId('mission-delete-c2'))
     expect(screen.getByTestId('mission-row-c2')).toHaveTextContent('Delete anyway?')
@@ -348,7 +349,7 @@ it('archived Delete confirmation expires without deleting', async () => {
 
 it('a mission that another computer has says which one, and is not shown as running here', async () => {
   await openPanel([c1, { ...c2, elsewhere: { computerId: 'tower', name: 'Tower' } } as typeof c2])
-  await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'the last of it here' }) })
+  await act(async () => { turnEvents(wsHandler!, 'c2').say('the last of it here') })
   openDropdown()
   expect(within(screen.getByTestId('mission-row-c2')).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'On Tower')
   expect(screen.queryByTestId('mission-live-c2')).toBeNull()

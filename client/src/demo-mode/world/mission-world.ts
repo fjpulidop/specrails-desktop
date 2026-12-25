@@ -1,17 +1,18 @@
 /**
  * The demo's missions: their messages, and an agent that plays what the scene wrote.
  *
- * A turn reaches the screen by the same events a real one does (`agent_dequeued`, `agent_tool`,
- * `agent_stream`, `agent_done`), so the app draws it with its own components and timing. One that is
- * on another computer of the person (`elsewhere`) is only heard of: what is said there comes written.
+ * A turn reaches the screen by the same events a real one does (`agent_dequeued`, and what `turn-voice.ts`
+ * tells of it), so the app draws it with its own components and timing. One that is on another computer of the
+ * person (`elsewhere`) is only heard of: each thing said or done there comes once it is over.
  */
-import type { AgentContextReference, AgentConversation, AgentMessage, AgentMessageIntent, AgentPendingMessage } from '../../features/missions/lib/agent-api'
+import type { AgentContextReference, AgentConversation, AgentLive, AgentMessage, AgentMessageIntent, AgentPendingMessage } from '../../features/missions/lib/agent-api'
 import { generateAutoTitle } from '../../../../server/modules/missions/runtime/auto-title'
 import { sinceThen } from './clock'
 import { computers } from './computers'
 import { broadcast } from './live'
 import { DEMO_PROJECT } from './project'
 import { DemoRefusal } from './refusal'
+import { turnVoice, type TurnVoice } from './turn-voice'
 
 const conversations = new Map<string, AgentConversation>()
 const messages = new Map<string, AgentMessage[]>()
@@ -20,14 +21,14 @@ const turns = new Map<string, Promise<void>>()
 const done = new Map<string, number>()
 /** The missions a screen has asked for in full. */
 const read = new Set<string>()
-const live = new Map<string, { text: string; startedAt: string }>()
+const live = new Map<string, TurnVoice>()
 /** The missions whose agent is working on another computer, and since when. */
 const away = new Map<string, number>()
 /** What waits behind the turn under way. `dropped`: the person stopped the mission before its moment came. `now`: they want it told at the agent's next step; `told`: it has been. */
 interface Waiting { key: string; text?: string; at?: string; dropped?: true; now?: true; told?: true }
 const waiting = new Map<string, Waiting[]>()
-/** Cuts the turn under way. */
-const cuts = new Map<string, () => void>()
+/** Cuts the turn under way. `unheard`: nothing more of it comes. */
+const cuts = new Map<string, (unheard: boolean) => void>()
 /** Missions in the trash, and since when. */
 const trash = new Map<string, string>()
 let sequence = 0
@@ -60,9 +61,11 @@ const nextId = (kind: string): string => `demo-${kind}-${++sequence}`
 /** For a mission opened in the page: a scene numbers its own after their Specs, and none of them is to be lost. */
 function nextMission(): string { const id = nextId('mission'); return conversations.has(id) ? nextMission() : id }
 
-function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversation_id' | 'created_at'> & { id?: string }): AgentMessage {
+/** In its place: what began before goes first, whenever it is written. */
+function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversation_id' | 'created_at'> & { id?: string; created_at?: string }): AgentMessage {
   const message: AgentMessage = { id: row.id ?? nextId('message'), conversation_id: conversationId, created_at: new Date().toISOString(), ...row }
-  messages.set(conversationId, [...(messages.get(conversationId) ?? []), message])
+  const rows = messages.get(conversationId) ?? [], place = rows.filter(({ created_at }) => created_at <= message.created_at).length
+  messages.set(conversationId, [...rows.slice(0, place), message, ...rows.slice(place)])
   return message
 }
 
@@ -159,13 +162,14 @@ export const missionWorld = {
   /** Tool calls and replies so far: the length of the work, in the units a scene knows. */
   work: (id: string): number => done.get(id) ?? 0,
   busy: (id: string): boolean => turns.has(id),
+  /** What its agent is doing now, on this computer. */
+  live: (id: string): AgentLive => live.get(id)?.live() ?? { streamingText: '', isStreaming: false },
   /** What GET …/conversations/:id answers. What waits on another computer is only known there. */
   snapshot(id: string) {
     const conversation = conversations.get(id)
     if (!conversation) return undefined
     read.add(id)
-    const now = live.get(id)
-    return { conversation: shown(conversation), messages: messages.get(id) ?? [], pendingMessages: conversation.elsewhere ? [] : queued(id), live: now ? { streamingText: now.text, isStreaming: true, startedAt: now.startedAt } : { streamingText: '', isStreaming: false } }
+    return { conversation: shown(conversation), messages: messages.get(id) ?? [], pendingMessages: conversation.elsewhere ? [] : queued(id), live: missionWorld.live(id) }
   },
   /** Every mission of this computer with a turn under way (GET …/active-turns). */
   activeTurns: (): string[] => [...live.keys()],
@@ -232,8 +236,8 @@ export const missionWorld = {
   },
   /** What its agent was doing when the scene opened, `since` some time before. */
   goOn: (conversationId: string, since: number, play: (stage: TurnStage) => Promise<void>): Promise<void> => enqueue(conversationId, play, { since }),
-  /** The person stops it: what the agent has said stays, and what waited behind goes too unless they keep it. */
-  abort(conversationId: string, { keepQueue = false }: { keepQueue?: boolean } = {}): void {
+  /** The person stops it: what the agent has said stays, and what waited behind goes too unless they keep it. `unheard`: it goes on in another computer, of which nothing more is known here. */
+  abort(conversationId: string, { keepQueue = false, unheard = false }: { keepQueue?: boolean; unheard?: boolean } = {}): void {
     if (!keepQueue) {
       const { elsewhere } = conversations.get(conversationId) ?? {}
       const rows = (waiting.get(conversationId) ?? []).filter(({ dropped }) => !dropped).flatMap(item => {
@@ -242,13 +246,13 @@ export const missionWorld = {
       })
       if (rows.length) tell(conversationId, { type: 'agent_queue_cleared', messages: rows })
     }
-    cuts.get(conversationId)?.()
+    cuts.get(conversationId)?.(unheard)
   },
-  /** It changes hands (`null`: it is this computer's now): what was being done in it stops there. */
-  move(conversationId: string, computer: string | null): void {
+  /** It changes hands (`null`: it is this computer's now): what was being done in it stops there, or goes on `unheard`. */
+  move(conversationId: string, computer: string | null, unheard = false): void {
     const current = conversations.get(conversationId)
     if (!current || (current.elsewhere?.computerId ?? null) === computer) return
-    missionWorld.abort(conversationId)
+    missionWorld.abort(conversationId, { unheard })
     const { elsewhere: _elsewhere, ...rest } = current
     conversations.set(conversationId, computer ? { ...rest, elsewhere: { computerId: computer, name: '' } } : rest)
     changed(conversationId)
@@ -256,7 +260,7 @@ export const missionWorld = {
   /** Its project goes on alone here, and it with it. Answers how it is again where it was, unless something has been said in it here since. */
   apart(conversationId: string): () => void {
     const holder = conversations.get(conversationId)?.elsewhere?.computerId ?? null, said = messages.get(conversationId)?.length
-    missionWorld.move(conversationId, null)
+    missionWorld.move(conversationId, null, true)
     return () => { if (messages.get(conversationId)?.length === said) missionWorld.move(conversationId, holder) }
   },
   /** What the screens show of it has changed around it: the name of its computer. */
@@ -269,18 +273,14 @@ const queued = (conversationId: string): AgentPendingMessage[] =>
 const stillWaiting = (conversationId: string, key: string): Waiting | undefined =>
   waiting.get(conversationId)?.find(item => item.key === key && item.text !== undefined && !item.dropped && !item.now)
 
-/** Between two steps the agent hears what the person wants told now: what it has said so far closes, and it goes on. */
-function hear(conversationId: string, state: { text: string }): void {
+/** Between two steps the agent hears what the person wants told now: what it was doing closes, and it goes on. */
+function hear(conversationId: string, voice: TurnVoice): void {
   for (const item of waiting.get(conversationId) ?? []) {
     if (!item.now || item.told || item.dropped) continue
     item.told = true
-    const said = state.text ? append(conversationId, { role: 'assistant', content: state.text }) : undefined
+    voice.close()
     const { id, created_at } = append(conversationId, { role: 'user', content: item.text!, delivery_status: 'delivered', queue_id: item.key })
-    state.text = ''
-    broadcast({
-      type: 'agent_steered', conversationId, queueId: item.key, messageId: id, text: item.text, deliveryStatus: 'delivered', timestamp: created_at,
-      ...(said ? { assistantSegment: { id: said.id, content: said.content, created_at: said.created_at } } : {}),
-    })
+    broadcast({ type: 'agent_steered', conversationId, queueId: item.key, messageId: id, text: item.text, deliveryStatus: 'delivered', timestamp: created_at })
   }
 }
 
@@ -301,99 +301,61 @@ function enqueue(conversationId: string, play: (stage: TurnStage) => Promise<voi
 }
 
 type Pause = (ms: number) => Promise<void>
-/** How a turn is told: what the agent does while it goes on, and what is left of it, however it ends. */
-interface Voice { stage: Pick<TurnStage, 'tool' | 'say'>; over(): void }
-const words = (text: string): string[] => text.match(/\s*\S+/g) ?? []
 /** A word is written in this many milliseconds. */
 const WORD_MS = 38, TOOL_MS = 900, AFTER_TOOL_MS = 180
-/** On another computer only the steps of a build are seen: what is done in each takes this many times longer, for them to be read. */
+/** On another computer only what is over is seen: what is done there takes this many times longer, for the steps of a build to be read. */
 const FROM_AFAR = 4
 
-/** On this computer: every word and every call as it comes. */
-function spokenHere(conversationId: string, pause: Pause): Voice {
-  const state = { text: '', startedAt: new Date().toISOString() }
-  live.set(conversationId, state)
-  return {
-    stage: {
-      async tool({ tool, input, output, ms = TOOL_MS }) {
-        const toolId = nextId('tool')
-        broadcast({ type: 'agent_tool', conversationId, tool, input, detail: input, toolId })
-        await pause(ms)
-        broadcast({ type: 'agent_tool_result', conversationId, toolId, output: output ?? '' })
-        done.set(conversationId, (done.get(conversationId) ?? 0) + 1)
-        onWork(conversationId)
-        await pause(AFTER_TOOL_MS)
-        hear(conversationId, state)
-      },
-      async say(text) {
-        for (const word of words(`${state.text ? '\n\n' : ''}${text}`)) {
-          state.text += word
-          broadcast({ type: 'agent_stream', conversationId, delta: word })
-          await pause(WORD_MS)
-        }
-      },
-    },
-    over() {
-      if (live.get(conversationId) === state) live.delete(conversationId)
-      // Cut before it said anything, there is nothing to keep of it.
-      const row = state.text ? append(conversationId, { role: 'assistant', content: state.text }) : undefined
-      if (row) missionWorld.update(conversationId, { updated_at: row.created_at })
-      tell(conversationId, { type: 'agent_done', ...(row ? { messageId: row.id } : {}), fullText: state.text })
-      onWork(conversationId)
-    },
-  }
-}
-
-/** On another computer: what it does is not seen, and what it says comes written, all of it so far in one message. */
-function heardFromElsewhere(conversationId: string, pause: Pause, since: number): Voice {
-  let said: AgentMessage | undefined
-  away.set(conversationId, since)
-  changed(conversationId)
-  return {
-    stage: {
-      async tool({ ms = TOOL_MS }) {
-        await pause(ms * FROM_AFAR)
-        done.set(conversationId, (done.get(conversationId) ?? 0) + 1)
-        await pause(AFTER_TOOL_MS)
-      },
-      async say(text) {
-        await pause(words(text).length * WORD_MS)
-        const before = said
-        said = before ? { ...before, content: `${before.content}\n\n${text}` } : append(conversationId, { role: 'assistant', content: text })
-        if (before) messages.set(conversationId, messages.get(conversationId)!.map(row => row.id === before.id ? said! : row))
-        changed(conversationId)
-      },
-    },
-    over() {
-      if (away.get(conversationId) === since) away.delete(conversationId)
-      missionWorld.update(conversationId, { updated_at: new Date().toISOString() })
-      changed(conversationId)
-    },
-  }
-}
-
 async function playTurn(conversationId: string, mine: number, play: (stage: TurnStage) => Promise<void>, since = performance.now()): Promise<void> {
-  let isCut = false, wake = (): void => undefined
+  let isCut = false, isUnheard = false, wake = (): void => undefined
   const pause: Pause = async ms => {
     await new Promise<void>(resolve => { wake = resolve; window.setTimeout(resolve, ms * pace) })
     if (mine !== generation) throw new SceneOver()
     if (isCut) throw new TurnCut()
   }
-  const cut = (): void => { isCut = true; wake() }
+  const cut = (unheard: boolean): void => { isCut = true; isUnheard ||= unheard; wake() }
   cuts.set(conversationId, cut)
-  const voice = conversations.get(conversationId)?.elsewhere ? heardFromElsewhere(conversationId, pause, since) : spokenHere(conversationId, pause)
+  const isElsewhere = !!conversations.get(conversationId)?.elsewhere
+  const keep = (row: Parameters<typeof append>[1]): AgentMessage => { const kept = append(conversationId, row); if (isElsewhere) changed(conversationId); return kept }
+  const voice = turnVoice(conversationId, { id: nextId('turn'), startedAt: sinceThen(since) }, keep, isElsewhere ? () => undefined : broadcast)
+  if (isElsewhere) { away.set(conversationId, since); changed(conversationId) } else live.set(conversationId, voice)
+  const stage: TurnStage = {
+    pause,
+    async tool({ tool, input, output, ms = TOOL_MS }) {
+      const over = voice.call(tool, input)
+      await pause(isElsewhere ? ms * FROM_AFAR : ms)
+      over(output ?? '')
+      done.set(conversationId, (done.get(conversationId) ?? 0) + 1)
+      if (!isElsewhere) onWork(conversationId)
+      await pause(AFTER_TOOL_MS)
+      if (!isElsewhere) hear(conversationId, voice)
+    },
+    async say(text) {
+      for (const word of text.match(/\s*\S+/g) ?? []) {
+        voice.word(word)
+        await pause(WORD_MS)
+      }
+      voice.close()
+    },
+    plan(steps) { missionWorld.note(conversationId, planNote(steps)) },
+    called: () => queued(conversationId).length > 0,
+  }
+  const over = (): void => {
+    if (live.get(conversationId) === voice) live.delete(conversationId)
+    if (away.get(conversationId) === since) away.delete(conversationId)
+    missionWorld.update(conversationId, { updated_at: new Date().toISOString() })
+    if (!isUnheard) voice.end(isCut)
+    if (isElsewhere) changed(conversationId)
+    else onWork(conversationId)
+  }
   try {
     await pause(500)
-    await play({
-      pause, ...voice.stage,
-      plan(steps) { missionWorld.note(conversationId, planNote(steps)) },
-      called: () => queued(conversationId).length > 0,
-    })
+    await play(stage)
   } catch (error) {
     if (error instanceof SceneOver) throw error
-    if (!(error instanceof TurnCut)) { voice.over(); throw error }
+    if (!(error instanceof TurnCut)) { over(); throw error }
   } finally {
     if (cuts.get(conversationId) === cut) cuts.delete(conversationId)
   }
-  voice.over()
+  over()
 }

@@ -48,6 +48,14 @@
   "emptyTitle": "ミッションは何ですか？",
   "emptyHint": "このプロジェクトについて何でも質問できます。エージェントは読み取り、Spec の計画、レールの起動ができます。",
   "thinking": "考え中…",
+  "turnStatus": {
+    "writing": "回答中…",
+    "working": "作業中…",
+    "stillThinking": "まだ考え中…",
+    "stillWorking": "まだ作業中…",
+    "retrying": "接続できません。再試行中…",
+    "stopping": "停止中…"
+  },
   "connecting": "接続中…",
   "model": {
     "label": "モデル",
@@ -265,16 +273,6 @@
   },
   "emptyTitleCodeRain": "次に何を作りますか？",
   "activity": {
-    "title": "アクティビティログ",
-    "live": "ライブ",
-    "empty": "このターンにはまだツールの活動がありません。",
-    "output": "出力",
-    "error": "エラー",
-    "copyAll": "ログ全体をコピー",
-    "copyEntry": "エントリをコピー",
-    "copySuccess": "ログをクリップボードにコピーしました",
-    "copyFailed": "ログをコピーできませんでした",
-    "openLog": "アクティビティログを表示",
     "tool": {
       "terminal": "ターミナル",
       "reading": "読み取り中",
@@ -282,12 +280,10 @@
       "editing": "編集中",
       "web": "Web",
       "agent": "エージェント",
-      "agentNamed": "エージェント · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP ツール",
       "specs": "Spec",
       "rails": "レール",
-      "git": "Git",
       "working": "作業中"
     }
   },
@@ -475,7 +471,6 @@
     "relaunchDraft": "次のバックグラウンドエージェントを再起動してください: {{description}}",
     "continuation": "バックグラウンドエージェントの後に続行",
     "continuationSystem": "バックグラウンド作業の後に続行",
-    "backgroundTurn": "エージェントがバックグラウンドの結果を確認中…",
     "deferred": "設定の変更はバックグラウンドエージェントの完了後に適用されます。",
     "applyNow": "エージェントを停止して今すぐ適用",
     "policyUnenforceable": "{{provider}} はサブエージェントを無効にできません。プロジェクト設定で「サブエージェントを許可」を有効にするか、このミッションでは別のプロバイダーを使ってください。",
@@ -483,8 +478,7 @@
     "count_one": "エージェント {{count}} 件",
     "count_other": "エージェント {{count}} 件",
     "finishedIn": "{{elapsed}} で完了",
-    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。",
-    "answeringYou": "あなたのメッセージに回答中"
+    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。"
   },
   "sessionNotice": {
     "host_degraded": "繰り返しの失敗により、このプロジェクトでは Core セッションを利用できません。このターンは従来の方式で実行されました（バックグラウンドのサブエージェントなし）。原因を解消したら再試行してください。",
@@ -509,6 +503,12 @@
     "providerInactivity": "プロバイダーの応答が長時間なかったため、ターンを終了しました。続けるにはメッセージをもう一度送信してください。",
     "toolInactivity": "ツールがプロバイダーの応答なしに長時間実行されたため、ターンを終了しました。続けるにはメッセージをもう一度送信するか、ステップを分けるようエージェントに依頼してください。",
     "generic": "エージェントのターンが失敗しました。"
+  },
+  "turnEnd": {
+    "stopped": "あなたが停止しました",
+    "closed": "回答の途中で Specrails が終了しました",
+    "notStarted": "{{provider}} を起動できませんでした",
+    "noAnswer": "回答なしで終了しました"
   },
   "runStrip": {
     "decision": {
@@ -569,7 +569,9 @@
     "ariaLabel": "ミッションの会話",
     "agentWorking": "エージェントが作業中…",
     "agentReplied": "エージェントが返信しました",
-    "newMessages": "新しいメッセージ",
+    "newMessages_one": "新しいメッセージ {{count}} 件",
+    "newMessages_other": "新しいメッセージ {{count}} 件",
+    "toEnd": "最後へ移動",
     "emptyElsewhere": "そちらからのメッセージはまだ届いていません。"
   },
   "message": {
@@ -1031,10 +1033,22 @@
     "earlier_one": "それ以前のツール呼び出し {{count}} 件",
     "earlier_other": "それ以前のツール呼び出し {{count}} 件",
     "summary": {
-      "tools_one": "ツールを {{count}} 回使用",
-      "tools_other": "ツールを {{count}} 回使用",
+      "read_one": "{{count}} 件のファイルを読み取り",
+      "read_other": "{{count}} 件のファイルを読み取り",
+      "search_one": "{{count}} 回検索",
+      "search_other": "{{count}} 回検索",
       "files_one": "{{count}} ファイルを編集",
       "files_other": "{{count}} ファイルを編集",
+      "run_one": "{{count}} 件のコマンドを実行",
+      "run_other": "{{count}} 件のコマンドを実行",
+      "web_one": "Web を {{count}} 回参照",
+      "web_other": "Web を {{count}} 回参照",
+      "agent_one": "サブエージェントを {{count}} 件使用",
+      "agent_other": "サブエージェントを {{count}} 件使用",
+      "app_one": "Specrails で {{count}} 件の操作",
+      "app_other": "Specrails で {{count}} 件の操作",
+      "tools_one": "ツールを {{count}} 回使用",
+      "tools_other": "ツールを {{count}} 回使用",
       "asked_one": "{{count}} 件が許可を要求",
       "asked_other": "{{count}} 件が許可を要求",
       "failed_one": "{{count}} 件失敗",

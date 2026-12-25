@@ -75,7 +75,7 @@ export function personWroteSince(db: DbInstance, conversationId: string, sinceMs
     const rows = db.prepare(`SELECT m.content, m.context_refs, m.turn_origin, m.source_message_id, m.remote_files, m.by_order,
         i.status AS input_status, i.created_at AS input_created_at, i.options_json AS input_options
       FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id
-      WHERE m.conversation_id = ? AND m.role = 'user' AND m.created_at > ?`).all(conversationId, since) as Row[]
+      WHERE m.conversation_id = ? AND m.role = 'user' AND substr(m.created_at, 1, 19) > ?`).all(conversationId, since) as Row[]
     return rows.some((row) => {
       if (row.source_message_id || row.remote_files !== null || row.by_order !== null) return false
       if (row.turn_origin === 'subagent' || row.turn_origin === 'system') return false

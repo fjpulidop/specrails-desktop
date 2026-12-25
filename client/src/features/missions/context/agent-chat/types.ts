@@ -2,7 +2,7 @@
  * The mission chat context contract: what `useAgentChat()` returns, and the
  * safe no-op value used when a component renders outside the provider.
  */
-import type { AgentConvLive, AgentLiveTool, AgentQueuedItem } from '../../lib/live-store'
+import type { AgentConvLive, AgentQueuedItem } from '../../lib/live-store'
 import type {
   ArchiveScope,
   AgentConversation,
@@ -34,18 +34,12 @@ export interface AgentChatContextValue {
   conversations: AgentConversation[]
   active: AgentConversation | null
   messages: AgentMessage[]
-  /** LIVE TURN STATE is not part of this context (a token must not re-render every
+  /** LIVE TURN STATE is not part of this context (a word must not re-render every
    *  consumer): read it through hooks/useAgentLive.ts. The fields below exist only
    *  so isolated tests can mock `useAgentChat()` with a flat shape; the real
    *  provider leaves them undefined. */
-  /** @deprecated read `useActiveLive()` */
-  streamingText?: string
   /** @deprecated read `useIsStreaming()` */
   isStreaming?: boolean
-  /** @deprecated read `useActiveLive().liveTools` */
-  liveTools?: AgentLiveTool[]
-  /** @deprecated read `useActiveLive().turnTools` */
-  turnTools?: AgentLiveTool[]
   /** @deprecated read `useActiveQueued()` */
   queuedMessages?: AgentQueuedItem[]
   /** @deprecated read `useStreamingConversationIds()` */
@@ -131,7 +125,7 @@ export const NOOP_AGENT_CHAT: AgentChatContextValue = {
   visibility: 'hidden',
   open: () => {}, openOn: () => {}, close: () => {}, minimize: () => {}, toggle: () => {},
   archiveScope: 'active', setArchiveScope: () => {}, conversationsLoading: false, conversationsError: null,
-  conversations: [], active: null, messages: [], streamingText: '', isStreaming: false, liveTools: [], turnTools: [],
+  conversations: [], active: null, messages: [], isStreaming: false,
   queuedMessages: [], streamingConversationIds: new Set<string>(),
   unreadConversationIds: new Set<string>(),
   attentionConversationIds: new Set<string>(),

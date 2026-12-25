@@ -63,6 +63,7 @@ import * as agentApi from '../../lib/agent-api'
 import type { AgentMessage as ApiAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { MissionExtensionsProvider, type MissionExtensions, type MissionLiveRun } from '../../context/MissionExtensionsContext'
 import { RunPrimaryButton } from '../run-primary'
 
@@ -405,11 +406,12 @@ describe('thinking halo on the composer dock', () => {
     const inputBox = within(dockCard).getByTestId('agent-composer-box')
     expect(inputBox).toHaveClass('rounded-panel')
     expect(dockCard.querySelector('[data-testid="agent-thinking-halo"]')?.parentElement).toBe(inputBox)
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Thinking' }) })
+    const turn = turnEvents(wsHandler!, 'c1')
+    await act(async () => { turn.say('Thinking done') })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'true')
     expect(within(dockCard).getByTestId('builder-halo')).toHaveStyle({ inset: '-1px' })
     expect(within(dockCard).getByTestId('builder-halo').firstElementChild).toHaveAttribute('style', expect.stringContaining('var(--radius-panel)'))
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Thinking done' }) })
+    await act(async () => { turn.close(); turn.done() })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'false')
     await act(async () => { setEffectsPrefs({ agentThinkingHalo: false }) })
     expect(within(dockCard).queryByTestId('agent-thinking-halo')).toBeNull()
