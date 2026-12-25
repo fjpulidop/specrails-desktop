@@ -4,6 +4,7 @@ What stands around the agent that defines and builds a Spec: the checks that are
 Specrails' own and not the agent's, and the tools the agent calls to reach them.
 
 - [Defining an Intent](#defining-an-intent), below: its files and how it is read.
+- [The person's yes](#the-persons-yes), below: agreeing to it, starting it and taking it back.
 - [runtime/auto-check-service.ts](runtime/auto-check-service.ts): Auto Check, the readings
   settled for the person up to the save. It runs here, one per Spec, and writes each step
   in the record (`autoCheck`). A change that is not its own stops it. The rules of what it
@@ -205,6 +206,33 @@ Routes: [`project-router-tickets-define.ts`](../../project-router-tickets-define
 (`/spec-intents`, `/tickets/:id/record/check`, `save`, `auto-check`, `sketch`). The agent's action is
 [`mission-intent.ts`](../../mcp/v2/tools/mission-intent.ts), and what it is told of defining is in
 [`agent-operator-prompt.ts`](../missions/runtime/agent-operator-prompt.ts).
+
+## The person's yes
+
+One gesture accepts an Intent, saves it and, when they say so, starts its building.
+
+- [runtime/agree-service.ts](runtime/agree-service.ts): agreeing to an Intent, or to a whole plan. Everything is
+  checked before anything is written, what nobody has read is read first, and what they had in front (`seen`) is
+  compared again in the write that saves. The recommended answers they did not touch are taken and what the reader
+  still marks is set aside. What has to be decided before it can start (commands written elsewhere, a place on a
+  rail, a limit, the repositories) is said before anything is saved (`to-decide`); what stops the start afterwards
+  leaves it saved and says why (`notStarted`). A plan is agreed to whole or not at all. `foreseeAgreement` says all
+  that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
+- [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes given while the Intent is being read waits here and
+  goes on by itself when the reading ends, unless by then it says something else or something of it is theirs to
+  answer. Every view of a Spec or of a chain says it (`kept`), and taking it back lets go of it.
+- [runtime/undo-service.ts](runtime/undo-service.ts): taking it back takes back their last gesture. A start that came
+  apart from the yes goes back to saved; a yes, to an Intent with everything they had answered. Only while nothing is
+  done: a proof, a decision or an amendment of the build is work, and so is anything in its checkout that measuring
+  the project's checks did not leave there. What is left in a checkout is kept in a branch before it goes. A plan is
+  taken back whole or not at all.
+- [runtime/agreements-of-mission.ts](runtime/agreements-of-mission.ts): what somebody can be talking about when they
+  say yes in a mission, or take it back.
+
+Routes: [`project-router-tickets-agree.ts`](../../project-router-tickets-agree.ts), with what the app gives to these
+acts in [`person-acts-host.ts`](../../person-acts-host.ts). They are the person's: from a window, from their phone or
+from an assistant they use. The agent of a mission gets through only with the words the person wrote in that mission,
+and [`person-words.ts`](../../person-words.ts) looks for them there, after what they answer was put in front of them.
 
 ## What a build costs its agent
 

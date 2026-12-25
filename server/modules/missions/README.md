@@ -157,7 +157,9 @@ their message, when Specrails or an outside assistant sent it, when it came as a
 order, through Cloud, from another computer or a phone (a phone paired with this
 computer counts), or when it was sent less than three seconds after what it would
 answer was in front of them. The record keeps the words copied; the whole message
-(`wholeMessage`) stays in the conversation.
+(`wholeMessage`) stays in the conversation. What each action asks of them (which
+missions, from when, and that one message counts once) is in
+[`server/person-words.ts`](../../person-words.ts), for every route that takes `words`.
 
 ## Input delivery
 

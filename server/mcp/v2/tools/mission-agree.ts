@@ -11,10 +11,10 @@ import type { Refuse } from './mission-build'
 import type { AskSpecrails } from './mission-intent'
 
 export const HOW_TO_AGREE = {
-  agree: "specrails_mission({ action: 'agree', input: { words: 'what they wrote, copied', then: 'live' } }) (then: live builds it here with them, alone leaves it to be built by itself, save only saves it; spec: its id, when there are several)",
-  undo: "specrails_mission({ action: 'undo', input: { words: 'what they wrote, copied' } }) (spec: its id, when it is not the last thing they agreed to)",
+  agree: "specrails_mission({ action: 'agree', input: { words: 'all they wrote, copied', then: 'live' } }) (then: live builds it here with them, alone leaves it to be built by itself, save only saves it; spec: its id, when there are several)",
+  undo: "specrails_mission({ action: 'undo', input: { words: 'all they wrote, copied' } }) (spec: its id, when it is not the last thing they agreed to)",
 } as const
-export const AGREE_DESCRIPTION = 'agree (input: {words, then: live | alone | save, spec?}) passes on that the person said yes to the Intent, or to the whole plan, with what they wrote, copied: it is saved as it is and, with live or alone, its building starts. undo (input: {words, spec?}) takes that back while nothing was built, when they say so. '
+export const AGREE_DESCRIPTION = 'agree (input: {words, then: live | alone | save, spec?}) passes on that the person said yes to the Intent, or to the whole plan, with all they wrote, copied: it is saved as it is and, with live or alone, its building starts. undo (input: {words, spec?}) takes that back while nothing was built, when they say so. '
 
 /** What is left to be read of it is read inside the call, and a checkout is cut for each repository. */
 const WAITS = { timeoutMs: 300_000 }

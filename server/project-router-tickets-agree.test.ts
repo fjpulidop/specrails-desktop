@@ -530,6 +530,9 @@ describe('a yes in the words of the person', () => {
     expect((await inWords(id, 'go ahead')).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('It can ask them itself') })
     desktopDb.prepare("DELETE FROM agent_messages WHERE surface = 'mcp'").run()
     expect((await inWords(id, 'go ahead')).body).toEqual({ error: 'person-only', detail: 'That is not something they wrote since the Intent last changed. Ask them, or let them use the card.' })
+    // A yes with something else in it is copied with it.
+    write('Go ahead, but with the total in bold')
+    expect((await inWords(id, 'go ahead')).body.detail).toBe('Copy all they wrote in that message: a part of it may leave out what they asked for.')
     expect(recordOf(id).state).toBe('intent')
   })
 
@@ -675,7 +678,7 @@ describe('a yes in the words of the person', () => {
     })
 
     it('says how to send it when it cannot be read, and that nothing is there to agree to', async () => {
-      await expect(call('agree', { then: 'live' })).rejects.toThrow("input: { words: 'what they wrote, copied', then: 'live' }")
+      await expect(call('agree', { then: 'live' })).rejects.toThrow("input: { words: 'all they wrote, copied', then: 'live' }")
       await expect(call('agree', { words: 'sí', then: 'yes' })).rejects.toThrow('live, alone or save')
       await expect(call('agree', { words: 'sí', then: 'save' })).rejects.toThrow('no Intent in this mission')
       await expect(call('undo', { words: 'no' })).rejects.toThrow('nothing to take back')

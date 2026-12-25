@@ -52,8 +52,9 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 `buildServer({ inApp: true })`. Settings ▸ MCP's on/off switch gates external clients only.
 
 - **Catalog.** The 11 tools and the first-party `specrails_mission` (`v2/tools/mission.ts`: `plan`,
-  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`
-  and `mission-intent.ts`: `intent`, `spec`, `decide`, `amend`, `prove`, `verify`, `deliver`, `stop`), all with `alwaysLoad` except
+  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`,
+  `mission-intent.ts` and `mission-agree.ts`: `intent`, `agree`, `undo`, `spec`, `decide`, `amend`, `prove`, `verify`,
+  `deliver`, `stop`), all with `alwaysLoad` except
   `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The instructions are
   `V2_IN_APP_INSTRUCTIONS`: refs, waiting, offers, untrusted fields and help, without menus; the turn's mode (live or
   alone) governs the agent, and a live destructive action needs the person's yes in the conversation.
@@ -69,7 +70,9 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
     while the conversation builds its own Spec it runs in that Spec's checkout and `start`/`kill` are allowed below
     Autonomous (`flowBackgroundException`). For an in-app agent `list`, `logs` and `kill` are scoped to its own
     conversation.
-  - `specrails_specs(record)`: the agent reads; every change is refused for it (`person_only`).
+  - `specrails_specs(record)`: the agent reads; every change is refused for it (`person_only`). What the person says in
+    the conversation goes through its own tool instead, with their words copied (`agree`, `undo`, `amend`, `intent`),
+    and the host looks for them in what they wrote: [person-words.ts](../../server/person-words.ts).
   - `specrails_missions(update)`: an in-app agent cannot change provider, model, effort, pin or the plan reminder (`options.plan`).
 
 ## The 11 tools
@@ -133,9 +136,13 @@ Rules:
 - **Reuse the server.** Read app-level read models, or call the existing routes through `apiCall` (loopback, master
   token held server-side, and a mark of who is calling: [caller.ts](../../server/caller.ts)). Add no new policy in MCP. When a route is missing, add it in the owning domain module.
 - **Tier and class are per action.** Use a function of `args` for mixed actions (`specs.record` is `read` without
-  `options.op`, `ai-spawn` for `start`/`verify`/`deliver`/`review`/`check`/`save`/`launch_chain`, `destructive` for
+  `options.op`, `ai-spawn` for `start`/`verify`/`deliver`/`review`/`check`/`agree`/`save`/`launch_chain`, `destructive` for
   `rule`/`take_back`/`forget_version`/`clear_history`, `write` otherwise). A destructive tier always carries a confirmation class. A reversible soft
   delete is `write` with no class.
+- **A confirmation says what the yes is to.** The preview of `agree` reads what the app foresees (criteria as they
+  would stand, the answers nobody touched, what to be careful with, what is set aside, what has to be decided first)
+  and binds the version it showed: the person's yes is to that one, and another asks again. An `effect` that says all of
+  it is marked `whole`, and the general sentence of its class is left out.
 - **Writes answer decision-ready.** A write returns the fresh status and `state` of what it changed (offers,
   recommended, hold), so the agent never re-reads it. A common detour answers directly instead of erroring:
   `specs(list)` for deleted specs serves the trash.
@@ -145,7 +152,8 @@ Rules:
   `specrails_system(help)`. Field descriptions are at most 8 words.
 - Handlers return plain data or `result(data, meta)`. Throw `V2ToolError(code, message, extra)`. Errors from the shared
   helpers in `server/mcp/tools/` (`McpToolError`, `McpApiError`) map automatically; a refused loopback route with
-  `daily_budget_exceeded` becomes `budget_exceeded` with the limit (`typedApiError`).
+  `daily_budget_exceeded` becomes `budget_exceeded` with the limit (`typedApiError`). The app's own code goes with any
+  other refusal (`backendCode`), with what it says beside it (`details`, and `needs`: what the person has to decide first).
 - Shared helpers live in core; do not copy them into a tool:
   - `present`, `asRecord`, `clip`, `clipDeep` (`core/text.ts`);
   - `neutralize`, `reveal` (shows invisible characters as `⟦U+XXXX⟧` in diffs and file contents instead of removing
