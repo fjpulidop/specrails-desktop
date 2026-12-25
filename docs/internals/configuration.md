@@ -107,7 +107,8 @@ turns pinned to it; app-wide limits count everything.
 When a limit is reached, rails are held (the supervisor does not continue
 them) and the inbox shows a `limit` item. A Spec's own `budget` rule is
 separate: a rail is warned when most of it is used and stopped when it runs
-out. Routes: `/api/budget`, `/api/projects/:id/budget` and their `/caps`.
+out, but for a turn that the person asked for, which goes on until it ends.
+Routes: `/api/budget`, `/api/projects/:id/budget` and their `/caps`.
 
 ## Jira status mapping
 

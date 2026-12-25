@@ -160,8 +160,11 @@ Each module has a README with its rules.
   launched, by `harness/runtime/rail-ports.ts`) is code, not a model: it gives the agent
   its turns, warns and stops on the Spec's rules (time and spend, no progress,
   Specrails failures), holds rails while a spending limit is reached, and
-  after delivery wakes the agent when the pull request's checks fail. Rails
-  at once: `harness_rail_capacity` (default 2).
+  after delivery wakes the agent when the pull request's checks fail. What
+  passes stops none: without a connection, a session, a plan or a service that
+  answers, one tries now and then for all of them and the rest wait, without a
+  place ([With nobody there](../../server/modules/harness/README.md#with-nobody-there)).
+  Rails at once: `harness_rail_capacity` (default 2).
 - **Chains.** A chain builds several saved Specs one after another, each with
   its own agent and gate, in one checkout and one branch, ending in one pull
   request (`specs/domain/spec-chain.ts`, `harness/runtime/chain-build.ts`).
