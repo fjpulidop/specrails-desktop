@@ -8,7 +8,7 @@ import { BUILD_INSTRUCTIONS, modeInstructions } from '../domain/instructions'
 import { DEFINE_INSTRUCTIONS } from '../../missions/runtime/agent-operator-prompt'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
-import { createBuildTurnContext } from './build-turns'
+import { briefAgain, createBuildTurnContext, undoBuildSession } from './build-turns'
 import { presentIntent } from './intent-service'
 import { writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
@@ -74,7 +74,7 @@ describe('a conversation that builds a Spec', () => {
     expect(first).toContain(`# The Spec you are building (${id})`)
     expect(first).toContain('- C1: There is an Export button.')
     expect(first).toContain('- C2 (for the person to judge): It looks tidy.')
-    expect(first).toContain('Left for you to decide (record each with decide):\n- Comma or semicolon?')
+    expect(first).toContain('Left for you to decide (record each):\n- Comma or semicolon?')
     expect(first).toContain('Budget: 90 minutes of work, no spend limit.')
     expect(first).toContain('The person is here.')
     await turns.briefingDelivered!('conv-1', `spec-${id}`)
@@ -99,6 +99,20 @@ describe('a conversation that builds a Spec', () => {
     expect('handoff' in turns || 'offerable' in turns).toBe(false)
   })
 
+  it('is handed what only this computer knows: what became of what was found, and the files that go with it', () => {
+    const id = spec('conv-1', 'live')
+    // Its checkout cannot be read here: that is no reason to stay without a turn.
+    env.filesOf = vi.fn(() => ['/home/specs/1/sketch.html'])
+    changeSpec(PERSON, env, id, record => ({ ...record, found: { at: '', places: [{ path: 'src/list.ts', why: 'the rows' }], commits: [{ repositoryId: 'r0', sha: 'b'.repeat(40) }] } }))
+    expect(context().forConversation('conv-1')!.briefing).toContain('- src/list.ts: the rows [changed since: read it]')
+    expect(context().forConversation('conv-1')!.briefing).toContain('- /home/specs/1/sketch.html')
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    env.filesOf = () => { throw new Error('no folder') }
+    expect(context().forConversation('conv-1')!.briefing).toContain('# The Spec you are building')
+    expect(warned).toHaveBeenCalledTimes(1)
+    warned.mockRestore()
+  })
+
   it('names every checkout when the Spec spans several repositories, and prepares the turn', () => {
     const prepare = vi.fn(() => { throw new Error('the preparation failed') })
     const turns = context(prepare)
@@ -108,7 +122,7 @@ describe('a conversation that builds a Spec', () => {
   })
 
   it('carries instructions that are the same on every turn and say what the design promised', () => {
-    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'look at spec', 'record it with decide at that moment', 'Leave a proof for every criterion', 'verify is for before delivering', 'preexisting or flaky is not yours',
+    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'Look at spec', 'record it with its reason: decide, or decisions in deliver', 'Leave a proof for every criterion', 'preexisting or flaky is not yours',
       'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change them']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
     expect(BUILD_INSTRUCTIONS).not.toMatch(/orchestrat|delegate the|OpenSpec|scribe/i)
     for (const phrase of ['specrails_mission(intent)', 'what and why,\n  never how', 'none counts until the user accepts it', 'check true', 'is the user\'s act']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
@@ -161,6 +175,41 @@ describe('the session a Spec is built in', () => {
     expect(turnOf('conv-1')).toMatchObject({ coreSessionId: first.coreSessionId })
     expect(turnOf('conv-1').briefing).toBeUndefined()
     expect(left).toEqual([])
+  })
+
+  it('lets whoever defined it go on with what it read, live and once: nobody else, not on a rail, and not after its first turn', async () => {
+    const here = spec('conv-1'), elsewhere = spec('conv-2'), rail = spec('conv-3')
+    await startBuild(PERSON, env, here, 'live', deps(), 'conv-1')
+    await startBuild(PERSON, env, elsewhere, 'live', deps(), 'conv-4')
+    await startBuild(PERSON, env, rail, 'alone', deps())
+    expect(turnOf('conv-1').goesOn).toContain('You defined this Spec here')
+    // Whoever cannot go on is told everything, as anybody else.
+    expect(turnOf('conv-1').briefing).not.toContain('You defined this Spec here')
+    expect([turnOf('conv-4').goesOn, turnOf('conv-3').goesOn]).toEqual([undefined, undefined])
+    await context().briefingDelivered!('conv-1', `spec-${here}`)
+    expect(turnOf('conv-1').goesOn).toBeUndefined()
+    // Told again whole (its record changed where it could not see it), it is in the session it already had.
+    briefAgain(env, here)
+    expect(turnOf('conv-1')).toMatchObject({ briefing: expect.stringContaining('# The Spec you are building') })
+    expect(turnOf('conv-1').goesOn).toBeUndefined()
+  })
+
+  it('of a start that was undone is left, and the Spec is again as if nobody had built it', async () => {
+    const id = spec('conv-1')
+    expect(undoBuildSession(env, id)).toBeUndefined()
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
+    const first = turnOf('conv-1')
+    await context().briefingDelivered!('conv-1', first.flowId)
+    const session = undoBuildSession(env, id)!
+    expect([session.conversationId, session.flowId, session.coreSessionId('p1')]).toEqual(['conv-1', first.flowId, first.coreSessionId])
+    // Agreed again there: another session, and it goes on with what it read. In another mission, that one is told everything.
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-1')
+    expect(turnOf('conv-1').coreSessionId).not.toBe(first.coreSessionId)
+    expect(turnOf('conv-1').goesOn).toContain('You defined this Spec here')
+    undoBuildSession(env, id)
+    await startBuild(PERSON, env, id, 'live', deps(), 'conv-2')
+    expect(turnOf('conv-2').goesOn).toBeUndefined()
+    expect(turnOf('conv-2').briefing).toContain('# The Spec you are building')
   })
 
   it('is not shared when another conversation goes on with the Spec: that one starts its own, told the Spec whole, and the one before is closed', async () => {

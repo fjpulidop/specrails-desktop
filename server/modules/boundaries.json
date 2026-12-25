@@ -1563,6 +1563,8 @@
         "../../specs/runtime/spec-records",
         "../domain/instructions",
         "./build-service",
+        "./found-since",
+        "./plan-settled",
         "./spec-workspace",
         "fs",
         "path"
