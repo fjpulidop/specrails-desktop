@@ -11,6 +11,7 @@ import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { intentOfConversation, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { numbersOf, type AnsweredIntent } from '../domain/intent-answer'
 import { cardNamed, placesIn } from '../domain/intent-input'
+import { noLongerMarked } from '../domain/intent-reader'
 import { factsOf, newsOf, type IntentFacts } from '../domain/intent-news'
 import { stopAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
@@ -122,7 +123,7 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     noteTold(env, after)
     return {
       id, ...(chain && step ? { step } : {}), created, next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
-      left: [...left, ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
+      left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))
   return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}) }

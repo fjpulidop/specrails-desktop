@@ -132,7 +132,12 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       if (offered.length > taken.length) leave(`${SPEC_LIMITS.options} options is the most for a question: ${offered.filter(option => !taken.includes(option)).map(option => quoted(textOf(option))).join(', ')} left out of ${quoted(question)}.`)
       const options = taken.flatMap(option => { const each = typeof option === 'string' ? { text: option } : fields(option); return each && textOf(each.text) ? [short(prepared(each), 'text', SPEC_LIMITS.option)] : [] })
       const { options: _options, text: _text, ...rest } = item
-      return [short(marksOf({ ...rest, question, ...(options.length ? { options } : {}) }), 'changes', SPEC_LIMITS.changes)]
+      // It has been in front of them with none marked: what was not known then is theirs to say.
+      const waiting = record?.openQuestions.find(each => each.question === question && !each.answer && !each.delegated && each.options?.length && !each.options.some(option => option.recommended))
+      const marked = options.find(option => option.recommended === true && waiting?.options!.some(each => each.text === option.text))
+      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with what they wrote in words.`)
+      const offers = marked ? options.map(({ recommended: _recommended, ...option }) => option) : options
+      return [short(marksOf({ ...rest, question, ...(offers.length ? { options: offers } : {}) }), 'changes', SPEC_LIMITS.changes)]
     })
     input.openQuestions = onlyOnce(read, item => item.question)
   }

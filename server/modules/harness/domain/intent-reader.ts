@@ -251,3 +251,9 @@ export function leftToThem(record: SpecRecord, guesses: readonly string[]): Spec
   const isGuess = (item: SpecQuestion): boolean => hasMarkedAnswer(item) && guesses.includes(item.question)
   return !record.openQuestions.some(isGuess) ? record : { ...record, openQuestions: record.openQuestions.map(item => isGuess(item) ? { ...item, options: item.options!.map(({ recommended: _recommended, ...option }) => option) } : item) }
 }
+
+/** For its agent: the questions where the answer it had marked is not marked any more. */
+export function noLongerMarked(before: SpecRecord, after: SpecRecord): string[] {
+  const names = before.openQuestions.filter(hasMarkedAnswer).map(item => item.question).filter(name => after.openQuestions.some(item => item.question === name && !item.answer && !item.delegated && !hasMarkedAnswer(item)))
+  return names.length ? [`Nothing in their words or in the project asks for the answer you marked in ${names.map(name => `"${name}"`).join(', ')}: none is marked now, and it waits for theirs. Do not mark one again.`] : []
+}

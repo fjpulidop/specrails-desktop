@@ -142,6 +142,14 @@ describe('what an agent sends of an Intent', () => {
     expect(left).toHaveLength(1)
   })
 
+  it('does not mark an answer in a question that waits for them with none marked, unless it is asked in another way', () => {
+    const asks = (options: object[], question = 'Which separator?'): object => ({ openQuestions: [{ question, options }] })
+    const record = stored(asks([{ text: 'Comma' }, { text: 'Tab' }])), comma = { text: 'Comma', recommended: true }, tab = { text: 'Tab' }
+    expect(fit(asks([comma, tab]), record)).toMatchObject({ input: { openQuestions: [{ options: [{ text: 'Comma' }, tab] }] }, left: [expect.stringMatching(/^No answer is marked in "Which separator\?": it waits for theirs\. If they gave it, send it as its answer/)] })
+    expect((fit(asks([comma, tab]), record).input.openQuestions as Array<{ options: object[] }>)[0]!.options[0]).not.toHaveProperty('recommended')
+    for (const [sent, there] of [[asks([comma, tab]), undefined], [asks([{ text: 'A comma, as Excel does', recommended: true }, tab]), record], [asks([comma, tab], 'What separates the columns?'), record], [asks([comma, tab]), stored(asks([comma, tab]))], [asks([{ text: 'Comma' }, tab]), record]] as const) expect(fit(sent, there).left).toEqual([])
+  })
+
   it('settles the marks of the reader with what is said of each, and not with what is nowhere', () => {
     const marked = applyReaderPass(stored({}), [{ about: 'question', text: 'Who may export?' }, { about: 'criterion', criterionId: 'C1', text: 'Where?' }], text => text, NOW)
     const settle = (marks: unknown): FittedIntent => fitIntent(marked, { keep: true, marks } as DefineInput, place)

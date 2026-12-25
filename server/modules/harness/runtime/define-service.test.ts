@@ -14,11 +14,11 @@ import { draftPlanOf } from './plan-service'
 
 const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
 const INTENT: DefineInput = { title: 'Export customers', problem: 'They copy the list.', outcome: 'The list goes out as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It has a row for each one.' }], found: { places: [{ path: 'src/export.ts', why: 'the rows' }], today: 'It cannot be exported.' } }
-let root: string, env: BuildEnv, answers: object[][], seen: string[], reads: number
+let root: string, env: BuildEnv, answers: object[][], taken: object[], seen: string[], reads: number
 /** The person does something while it is being read. */
 let meanwhile: (() => void) | undefined
 const ports: DefiningPorts = {
-  readerOf: () => ({ projectId: 'p', project: { slug: 'p', path: root }, provider: 'claude', model: 'm', runModel: async () => { reads += 1; meanwhile?.(); meanwhile = undefined; return { ...usage, text: JSON.stringify({ marks: answers.shift() ?? [] }) } } }),
+  readerOf: () => ({ projectId: 'p', project: { slug: 'p', path: root }, provider: 'claude', model: 'm', runModel: async () => { reads += 1; meanwhile?.(); meanwhile = undefined; return { ...usage, text: JSON.stringify({ marks: answers.shift() ?? [], taken }) } } }),
   onStep: () => undefined, onStored: ({ record }, created) => { seen.push(`${created ? 'card' : 'change'} ${record.id}, read ${reads}`) }, onPlan: chain => { seen.push(`plan ${chain.specs.length}`) },
 }
 const now = (id: number): SpecRecord => loadSpec(env, id).record
@@ -30,7 +30,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   fs.mkdirSync(path.join(root, 'project', 'src')); fs.writeFileSync(path.join(root, 'project', 'src', 'export.ts'), '')
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') } as BuildEnv
-  answers = []; seen = []; reads = 0; meanwhile = undefined
+  answers = []; taken = []; seen = []; reads = 0; meanwhile = undefined
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -52,6 +52,18 @@ describe('an agent presents an Intent', () => {
     expect(now(1).found!.places.map(place => place.path)).toEqual(['src/export.ts', 'src/new.ts'])
     // One that cannot be told never stops an Intent.
     expect((await send({ intent: { keep: true, outcome: 'The list goes out as a file.' } }, { gaps: async () => { throw new Error('no telling') } })).intents[0]).toMatchObject({ id: 1, left: [] })
+  })
+  it('tells its agent that the answer it marked waits for them, when nobody asked for it, and does not take it marked again', async () => {
+    const openQuestions = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }]
+    const marked = (): boolean[] => now(1).openQuestions[0]!.options!.map(option => option.recommended === true)
+    taken = [{ question: 'Q1', for: '', most: false }]
+    const first = await send({ intent: { ...INTENT, openQuestions } })
+    expect(first.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('the answer you marked in "Who can export?": none is marked now, and it waits for theirs.')] })
+    expect(marked()).toEqual([false, false])
+    taken = []
+    const again = await send({ intent: { keep: true, outcome: 'The list goes out as a file.', openQuestions } })
+    expect(again.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('No answer is marked in "Who can export?": it waits for theirs.')] })
+    expect(marked()).toEqual([false, false])
   })
   it('leaves what they changed on the card as they have it, before the call and while it is read, and says so', async () => {
     await send({ intent: INTENT })
