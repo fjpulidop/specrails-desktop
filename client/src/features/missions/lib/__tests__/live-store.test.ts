@@ -112,6 +112,18 @@ describe('live store', () => {
       expect(live()).toBeUndefined()
     })
 
+    it('takes the beginning that it did not hear from what it hears, so that the end is never before it', () => {
+      // The window was busy: the last news of the turn and its end are heard together, some time after.
+      vi.setSystemTime('2026-12-25T10:00:09.000Z')
+      store.hearText(M, text('a', 6, 'there'))
+      store.hearText(M, text('a', 0, 'Hello '))
+      expect(live()).toMatchObject({ isStreaming: true, startedAt: AT, turn: { id: 't1', startedAt: AT } })
+      store.end(M, { turnId: 't1', at: '2026-12-25T10:00:08.000Z' })
+      expect(live()).toBeUndefined()
+      store.hearCall(M, { ...calls('w', { turnId: 'own' }, { id: 'c1', tool: 'Bash' }), turnId: 'own', origin: 'system' })
+      expect(live()?.background).toMatchObject({ id: 'own', startedAt: AT })
+    })
+
     it('keeps the calls of each group, with what comes back of them, also when it comes late', () => {
       store.begin(M, AT)
       store.hearCall(M, calls('w', { calls: 1 }, { id: 'c1', tool: 'Read' }))

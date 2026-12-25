@@ -316,12 +316,13 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     return LANES.find((lane) => map.get(id)?.[lane]?.id === turnId) ?? (origin === 'user' ? 'turn' : 'background')
   }
   /** News of a turn: it runs, and `piece` is what it has open; undefined when that cannot be told yet. */
-  const run = (id: string, lane: Lane, { turnId, origin }: PieceOf, piece: LivePiece | null | undefined): AgentConvLive => {
+  const run = (id: string, lane: Lane, { turnId, origin, startedAt: began }: PieceOf, piece: LivePiece | null | undefined): AgentConvLive => {
     let live = liveOf(id)
     if (live[lane] && (live[lane].id !== turnId || (piece !== undefined && live[lane].piece?.id !== piece?.id))) live = leave(id, live, lane)
     const known = live[lane]?.id === turnId ? live[lane] : null
-    // A turn of the person's can be tried again: for them it is the same one.
-    const startedAt = (lane === 'turn' && live.isStreaming ? live.startedAt : known?.startedAt) ?? new Date().toISOString()
+    // A turn of the person's can be tried again: for them it is the same one. One whose beginning was not heard runs since what
+    // is heard of it, by the hour of who sends it: by the hour here, its end could seem to be from before it.
+    const startedAt = (lane === 'turn' && live.isStreaming ? live.startedAt : known?.startedAt) ?? began
     return {
       ...live,
       [lane]: { ...(known ?? { id: turnId, origin, startedAt, piece: null }), ...(piece === undefined ? {} : { piece }) },
