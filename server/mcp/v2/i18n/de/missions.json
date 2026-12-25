@@ -12,6 +12,7 @@
   "error.no_messages": "Diese Mission hat noch keine Nachrichten.",
   "error.not_in_project": "{{mission}} gehört nicht zu diesem Projekt.",
   "error.nothing_to_update": "Nichts zu aktualisieren: übergib title, provider, model, effort oder eine Option.",
+  "error.question_passed": "Die Mission ist seit dieser Frage weitergegangen. Lies sie noch einmal, bevor du antwortest.",
   "error.self": "Eine Mission kann ihrer eigenen Unterhaltung keine Nachricht senden, sie nicht stoppen und ihr keine Frage stellen.",
   "hold.cards": "{{count}} Karte(n) warten auf deine Entscheidung.",
   "hold.input_waiting": "Deine Nachricht hat den Agenten erreicht; er hat noch nicht damit begonnen.",

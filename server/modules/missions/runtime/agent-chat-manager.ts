@@ -157,6 +157,8 @@ interface AgentTurnOptions {
   byAgent?: boolean
   /** The person wrote it on this other computer, or phone, of theirs: it never counts as their yes to something destructive. */
   byOrder?: string
+  /** What the agent had said that this answers: the same words are not a repeat when they answer something else. */
+  questionId?: string
   /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
   language?: string
 }
@@ -1076,12 +1078,11 @@ export class AgentChatManager {
    * references within 10 s, not yet removed), or null. A retry with an already
    * known queue id is not a repeat: admission handles it idempotently.
    */
-  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs'> & WordedBy = {}): string | null {
+  recentDuplicate(conversationId: string, text: string, options: Pick<AgentTurnOptions, 'queueId' | 'attachmentIds' | 'contextRefs' | 'questionId'> & WordedBy = {}): string | null {
     if (this._disposed) return null
     if (options.queueId && getAgentInput(this._db, conversationId, options.queueId)) return null
     try {
-      const { attachmentIds = [], contextRefs = [], surface, byAgent, byOrder } = options
-      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options: { attachmentIds, contextRefs, surface, byAgent, byOrder } })?.queueId ?? null
+      return findRecentDuplicateAgentInput(this._db, conversationId, { text, options })?.queueId ?? null
     } catch { return null }
   }
 

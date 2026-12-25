@@ -213,6 +213,10 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
   (`recentDuplicate`; the send route answers `duplicate: true`). Turns the agent
   starts on its own ([mission-live.ts](runtime/mission-live.ts)) count as busy:
   input queues or steers into them and Stop interrupts them.
+- **Quick replies.** `questionId` in a send names the message whose question it
+  answers. It is refused (409 `QUESTION_PASSED`) when that is not the last thing
+  said any more, or the agent is at work again and it would wait behind: a phone
+  that was away may still show it. The same words to another question are not a repeat.
 - **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure;
   `superviseNow()` every 15 s): heals a Desktop turn Core does not run for 60 s,
   delivers input nothing holds, steers waiting input into the agent's own turn

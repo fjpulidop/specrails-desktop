@@ -120,6 +120,27 @@ describe('send', () => {
     expect(personWroteSince(db, conversation.id, before)).toBe(true)
   })
 
+  it('takes a quick reply to the last thing said, and none to a question that the mission has left behind', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
+    const said = (role: 'assistant' | 'system', content: string): string => addAgentMessage(db, { conversationId: conversation.id, role, content }).id
+    const answer = (questionId: string, queueId: string) => request(app()).post(`/api/agent/conversations/${conversation.id}/send`).send({ text: 'Yes', questionId, queueId })
+    const first = said('assistant', 'The tests are written. Do I run them all?')
+    said('system', '{"kind":"turn-work"}')
+    expect((await answer(first, 'q-1')).status).toBe(202)
+    enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-1', text: 'Yes' })
+    deliverAgentInput(db, conversation.id, 'q-1')
+    const last = said('assistant', 'They pass. Do I publish it for everybody?')
+    const late = await answer(first, 'q-2')
+    expect([late.status, late.body.code, send.mock.calls.length]).toEqual([409, 'QUESTION_PASSED', 1])
+    // One that had arrived, sent again because its answer was lost, is the same one.
+    expect((await answer(first, 'q-1')).body).toMatchObject({ accepted: true, duplicate: true })
+    // At work again, the agent may be about to ask something else.
+    const isBusy = vi.spyOn(manager, 'isBusy').mockReturnValue(true)
+    expect((await answer(last, 'q-3')).status).toBe(409)
+    isBusy.mockReturnValue(false)
+    expect((await answer(last, 'q-3')).status).toBe(202)
+  })
+
   it('what the person wrote in the same second as the question does not answer it', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'Yes' })

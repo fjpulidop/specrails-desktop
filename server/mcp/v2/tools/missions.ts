@@ -675,8 +675,9 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
   if (deliveryMode !== undefined && !['queue', 'steer', 'interrupt'].includes(String(deliveryMode))) throw new V2ToolError('invalid_input', 'options.deliveryMode must be queue, steer or interrupt.')
   const queueId = str(options.queueId) ?? `mcp-${randomUUID()}`
   const attachmentIds = Array.isArray(options.attachmentIds) ? options.attachmentIds.filter((x): x is string => typeof x === 'string') : []
+  const questionId = str(options.questionId)
   const { response, settled } = await sendAndWait(ctx, id, async () => record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/send`, {
-    text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}),
+    text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}), ...(questionId ? { questionId } : {}),
     // The person writes from their own client: the turn tells the agent, so it names MCP actions, never app buttons.
     // The Companion is the app on a phone (external: false): it shows the same cards, so no MCP surface.
     ...(ctx.firstPartyAgent || ctx.sessionState.external !== true ? {} : { surface: 'mcp' }),
@@ -684,7 +685,9 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     ...(ctx.firstPartyAgent ? { byAgent: true } : {}),
     // The session language (or the app's): the mission writes its cards in it.
     language: ctx.v2.lang,
-  })), { waitMs: waitMsOf(args), queueId, ...TURN_EVENTS })
+  })), { waitMs: waitMsOf(args), queueId, ...TURN_EVENTS }).catch((error: unknown) => {
+    throw error instanceof McpApiError && record(error.data).code === 'QUESTION_PASSED' ? new V2ToolError('conflict', ctx.v2.t('missions.error.question_passed')) : error
+  })
   return turnResult(ctx, id, ref, response, settled, { queueId: str(response.duplicateOf) ?? queueId })
 }
 
@@ -1087,7 +1090,7 @@ export const missionsTool = defineTool({
     },
     send: {
       ...converse, required: ['ref', 'message'],
-      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
+      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate), options.questionId (the id of the message it answers: refused when something else has been said since). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.send'),
       handler: (ctx, args) => sendMessage(ctx, args),
     },

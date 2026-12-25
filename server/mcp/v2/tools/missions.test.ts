@@ -341,6 +341,16 @@ describe('specrails_missions: send and wait', () => {
     expect(res.envelope.data.status).toBe('replied')
   })
 
+  it('takes the answer to a question while it is the last thing said, and says that the mission has gone on when it is not', async () => {
+    const id = mission(), first = say(id, 'assistant', 'Do I run the tests?').id
+    const answer = (message: string) => missions({ action: 'send', ref: `mission:${id}`, message, lang: 'es', options: { questionId: first } })
+    expect((await answer('Yes')).envelope.data.status).toBe('replied')
+    expect(sent[0]!.options.questionId).toBe(first)
+    const late = await answer('No')
+    expect(late.envelope.error).toMatchObject({ code: 'conflict', message: 'La misión ha seguido desde esa pregunta. Vuelve a leerla antes de responder.' })
+    expect(sent).toHaveLength(1)
+  })
+
   it('returns early with a continuation when the reply has not arrived; get(options.after) reads it later', async () => {
     replyMode = 'silent'
     const id = mission()

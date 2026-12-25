@@ -15,6 +15,8 @@ interface AgentInputOptions {
   byAgent?: boolean
   /** The person wrote it on this other computer, or phone, of theirs (person-messages.ts never counts it as their yes either). */
   byOrder?: string
+  /** What the agent had said that this answers. */
+  questionId?: string
 }
 
 /** Who worded a message when it was not the person, writing here: then it is never their yes (person-messages.ts). */
@@ -111,6 +113,7 @@ export function enqueueAgentInput(db: DbInstance, input: {
     ...(input.options?.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
     ...(input.options?.byAgent === true ? { byAgent: true } : {}),
     ...(input.options?.byOrder ? { byOrder: input.options.byOrder } : {}),
+    ...(input.options?.questionId ? { questionId: input.options.questionId } : {}),
     attachmentIds: input.options?.attachmentIds ?? [], contextRefs: input.options?.contextRefs ?? [],
   }
   const optionsJson = canonicalJson(options)
@@ -138,13 +141,14 @@ const DUPLICATE_INPUT_WINDOW_SECONDS = 10
  * {@link DUPLICATE_INPUT_WINDOW_SECONDS} seconds. The caller returns its
  * queueId instead of admitting a second copy.
  */
-export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: string, input: { text: string; options?: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> & WordedBy }): AgentInput | undefined {
+export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: string, input: { text: string; options?: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs' | 'questionId'> & WordedBy }): AgentInput | undefined {
   if (typeof input.text !== 'string' || !input.text.trim()) return undefined
   const rows = db.prepare(`SELECT * FROM agent_inputs WHERE conversation_id = ? AND text = ? AND status IN ('pending', 'delivered')
     AND created_at >= datetime('now', ?) ORDER BY rowid DESC LIMIT 5`).all(conversationId, input.text, `-${DUPLICATE_INPUT_WINDOW_SECONDS} seconds`) as RawInput[]
   // What the person says here is not what they sent from another computer, nor what an agent or an outside assistant wrote, though it says the same: only theirs, here, can be a yes.
-  const resources = (options: (Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> & WordedBy) | undefined) =>
-    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null, surface: options?.surface ?? null, byAgent: options?.byAgent === true })
+  // Nor is a yes to one question the yes to the next.
+  const resources = (options: (Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs' | 'questionId'> & WordedBy) | undefined) =>
+    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null, surface: options?.surface ?? null, byAgent: options?.byAgent === true, questionId: options?.questionId ?? null })
   const wanted = resources(input.options)
   const match = rows.find((row) => resources(JSON.parse(row.options_json) as AgentInputOptions) === wanted)
   return match ? mapInput(match) : undefined

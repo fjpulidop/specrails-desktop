@@ -12,6 +12,7 @@
   "error.no_messages": "This mission has no messages yet.",
   "error.not_in_project": "{{mission}} is not in this project.",
   "error.nothing_to_update": "Nothing to update: pass title, provider, model, effort or an option.",
+  "error.question_passed": "The mission has gone on since that question. Read it again before you answer.",
   "error.self": "A mission cannot message, stop or question its own conversation.",
   "hold.cards": "{{count}} card(s) wait for your decision.",
   "hold.input_waiting": "Your message reached the agent; it has not started on it yet.",
