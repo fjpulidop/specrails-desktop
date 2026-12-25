@@ -27,7 +27,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
-import { deleteSpecChain, noteArrival, readSpecChain, readSpecRecord, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { deleteSpecChain, noteArrival, readSpecChain, readSpecRecord, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeStoredRecord, type StoredRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
@@ -265,7 +265,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     for (const id of cards()) {
       const record = recordOf(id), mission = record ? missionOf(id, record, known(`spec/${id}`)) : null
       if (!record || !mission || mission === missionIn(record) || !isMissionHere(mission)) continue
-      writeSpecRecord(projectHome, { ...record, conversationId: mission } as unknown as SpecRecord)
+      writeStoredRecord(projectHome, { ...record, conversationId: mission } as unknown as StoredRecord)
       fs.rmSync(fileOf(id, MISSION), { force: true })
       tell(told => told.specs.add(id))
     }
@@ -402,7 +402,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       if (mission && isMissionHere(mission)) own = mission
       const record = { ...arriving(recordBefore, before?.record, content.record), id, ...(own ? { conversationId: own } : {}) }
       if (!sameContent(record, recordBefore)) {
-        writeSpecRecord(projectHome, record as unknown as SpecRecord)
+        writeStoredRecord(projectHome, record as unknown as StoredRecord)
         if ((record as { state?: unknown }).state === 'intent') noteArrival(projectHome, id, new Date().toISOString())
       }
     } else if (recordBefore) { putRecordAside(id); own = null }
