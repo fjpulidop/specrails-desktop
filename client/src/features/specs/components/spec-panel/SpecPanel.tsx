@@ -34,7 +34,7 @@ import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { agreementStore, type Agreement, type Started } from '../../lib/agreement-store'
 import type { CardSays } from '../../lib/intent-card'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
-import { deliveryLinks, openMarks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
+import { deliveryLinks, openMarks, personTasks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
 import { IN_VIEW } from '../intent-card/card-parts'
 import { SavedFolds } from '../intent-card/CardFolds'
 import { IntentCard } from '../intent-card/IntentCard'
@@ -116,9 +116,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
   const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
-    const first = inChain.chain.members.find((member) => member.state !== 'discarded' && !member.finished)
-    if (inChain.chain.state === 'running') return { kind: 'startsItself' as const, name: inChain.chain.name }
-    return first && first.id !== record.id ? { kind: 'waitsForFirst' as const, name: inChain.chain.name, id: first.id } : inChain.chain.state === 'draft' ? { kind: 'startsChain' as const, name: inChain.chain.name } : null
+    const { name, state, current } = inChain.chain
+    if (state === 'running') return { kind: 'startsItself' as const, name }
+    return current && current !== record.id ? { kind: 'waitsForFirst' as const, name, id: current } : state === 'draft' ? { kind: 'startsChain' as const, name } : null
   })() : null
   const branches = [...new Set((standing.workspace?.repositories ?? []).map((repository) => repository.branch))]
   // Opening another conversation is offered only where the panel is not already in it.
@@ -180,10 +180,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {!isIntent && (
         <header tabIndex={-1} className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5 outline-none">
           <div className="min-w-0 flex-1">
-            {heading && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
+            {/* As on the card of its Intent: agreeing to it does not move its name. */}
+            {heading && (
+              <div className="mb-1 flex min-w-0 items-baseline gap-1.5">
+                <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{record.id}</span>
+                <h2 className="min-w-0 break-words text-strong text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>
+              </div>
+            )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              {heading && <span className="num font-mono">#{record.id}</span>}
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}

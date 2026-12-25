@@ -14,6 +14,7 @@
     "queued": "Waiting to start",
     "working": "Working alone",
     "delivering": "Delivering",
+    "ready": "Ready to deliver",
     "paused-quota": "Paused: usage limit",
     "paused-network": "Paused: no connection",
     "paused-limit": "Paused: spending limit",
@@ -157,6 +158,7 @@
       "settled_other": "Auto Check: {{count}} things settled",
       "nothing": "Auto Check: nothing to change",
       "nothingHint": "It read the whole Intent and would change nothing.",
+      "what": "Auto Check is a second reader that has not seen your conversation. It marks what is vague or missing before anything is built.",
       "open_one": "Auto Check: one thing it would still change",
       "open_other": "Auto Check: {{count}} things it would still change",
       "after": "Reworded after the last reading",
@@ -369,7 +371,8 @@
       "person": "your own decision",
       "prClosed": "Pull request closed",
       "missionElsewhere": "Its mission is on another computer",
-      "missionArchived": "Its mission is archived"
+      "missionArchived": "Its mission is archived",
+      "cardDeleted": "It was deleted"
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
@@ -435,7 +438,8 @@
       "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
       "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
-      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it."
+      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it.",
+      "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
     }
   },
   "stopBuild": {
@@ -613,6 +617,7 @@
     "limitSpent": "A spending limit is used up",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
     "unreachable": "The Spec could not be read",
+    "away": "Specrails is not answering. Try again.",
     "openLimit": "Change the limit",
     "limitSpentDetail": "{{name}}: {{spent}} spent. Raise or clear it, or wait until {{when}}.",
     "limitSpentDetailNoReset": "{{name}}: {{spent}} spent. Raise or clear it, or wait for it to reset.",

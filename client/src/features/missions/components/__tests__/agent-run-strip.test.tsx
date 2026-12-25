@@ -185,6 +185,17 @@ describe('strip panel', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
+  it('says what the run is about while its panel, which says how it stands, is open', async () => {
+    await renderPanel([run('spec', 'Spec', 'info', { headline: 'Ready. Auto Check has read it', title: '#7 Export the customers' })])
+    const headline = await screen.findByTestId('mission-run-strip-headline')
+    expect(headline).toHaveTextContent('Ready. Auto Check has read it')
+    await openPanel()
+    expect(headline).toHaveTextContent('#7 Export the customers')
+    expect(headline).not.toHaveTextContent('Ready')
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    expect(headline).toHaveTextContent('Ready. Auto Check has read it')
+  })
+
   it('takes the room there is above the strip, and gives it back when the composer under it grows', async () => {
     // What holds the strip and not the composer is as tall as the strip, which starts at `top`; the column they are in starts at 100.
     let top = 700

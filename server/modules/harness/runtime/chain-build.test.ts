@@ -8,10 +8,11 @@ import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { acceptCriteria, applyReaderPass, closeSpec, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
 import { readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, saveChain, specRules } from '../../specs/runtime/spec-records'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
-import { adoptChainOf, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
+import { adoptChainOf, chainNews, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 import { startBuild } from './start-build'
@@ -31,6 +32,8 @@ function spec(title: string, state: 'intent' | 'saved' = 'saved', repositoryIds?
 function finishRail(id: number): void {
   fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] }))
 }
+const deleteCard = (id: number): void => { expect(softDeleteTicket(PERSON, env.ticketStorePath, id)).toMatchObject({ alreadyTrashed: false }) }
+const bringBack = (id: number): void => { expect(restoreTicket(PERSON, env.ticketStorePath, id)).toMatchObject({ alreadyLive: false }) }
 const deliverSpec = (id: number, prUrl?: string): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'feat/milestone-1', ...(prUrl ? { prUrl, pullRequests: [{ repositoryId: 'app', branch: 'feat/milestone-1', prUrl }] } : {}), commit: `sha-${id}` }, at)) }
 const code = async (act: () => unknown): Promise<string | undefined> => { try { await act(); return undefined } catch (error) { return error instanceof SpecChainError || error instanceof SpecRecordError ? error.code : `unexpected: ${String(error)}` } }
 
@@ -368,6 +371,56 @@ describe('the supervisor, running over the chains', () => {
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: second }])
   })
 
+  it('does not wait for a Spec whose card was deleted, and has it in its place again when it comes back', async () => {
+    const first = spec('First'), second = spec('Second'), third = spec('Third')
+    createChain(env, { name: 'M', specs: [first, second, third] })
+    launchChainByPerson(PERSON, env, 'K1')
+    const p = ports(), step = async (): Promise<unknown> => (await superviseChains(p)).map(item => item.step), seen = () => chainView(env, loadChain(env, 'K1'))
+    await step()
+    changeSpec(PERSON, env, first, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 20 minutes are used up.' }, at))
+    deleteCard(first)
+    expect(seen()).toMatchObject({ standing: 'working', total: 2, done: 0, current: second })
+    expect(seen().members.map(({ id }) => id)).toEqual([second, third])
+    expect(await step()).toEqual([{ kind: 'start', id: second }])
+    bringBack(first)
+    expect(seen()).toMatchObject({ standing: 'working', total: 3, current: second })
+    expect(await step()).toEqual([{ kind: 'wait', id: second, why: 'building' }])
+    deliverSpec(second); finishRail(second)
+    expect(await step()).toEqual([{ kind: 'wait', id: first, why: 'stopped' }])
+    expect(seen()).toMatchObject({ standing: 'stopped', current: first })
+    expect(started).toEqual([first, second])
+  })
+
+  it('starts nothing by itself when a card comes back to a chain that had finished without it', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second], conversationId: 'conv-plan' })
+    launchChainByPerson(PERSON, env, 'K1')
+    const p = ports(), step = async (): Promise<unknown> => (await superviseChains(p)).map(item => item.step)
+    await step(); deliverSpec(first); finishRail(first); deleteCard(second)
+    expect(await step()).toEqual([{ kind: 'done' }])
+    bringBack(second)
+    expect(await step()).toEqual([])
+    expect(moved.at(-1)).toMatchObject({ id: 'K1', state: 'held' })
+    expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'held', total: 2, done: 1, current: second })
+    expect(started).toEqual([first])
+    launchChainByPerson(PERSON, env, 'K1')
+    expect(await step()).toEqual([{ kind: 'start', id: second }])
+  })
+
+  it('is not there while every card of it is deleted, and is there again with the first that comes back', () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second], conversationId: 'conv-plan' })
+    createChain(env, { name: 'Empty', specs: [] })
+    deleteCard(first)
+    expect(chainOfConversation(env, 'conv-plan')?.id).toBe('K1')
+    deleteCard(second)
+    expect(chainViews(env).map(({ id }) => id)).toEqual(['K2'])
+    expect([chainOfConversation(env, 'conv-plan'), chainNews(env, loadChain(env, 'K1'))]).toEqual([undefined, null])
+    bringBack(second)
+    expect(chainNews(env, loadChain(env, 'K1'))).toMatchObject({ id: 'K1', total: 1, members: [{ id: second }] })
+    expect(chainOfConversation(env, 'conv-plan')?.id).toBe('K1')
+  })
+
   it('holds the chain, with the reason, when a Spec cannot be started; launching it again tries once more', async () => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })
@@ -438,6 +491,10 @@ describe('one pull request for the whole chain', () => {
     deliverSpec(second, 'https://example.test/pr/7')
     expect(takeBackInChain(env, first).allowed).toBe(false)
     expect(takeBackInChain(env, second)).toEqual({ allowed: true, keepPullRequests: new Set(['https://example.test/pr/7']) })
+    // Its card is deleted, and what it delivered is still in that pull request.
+    deleteCard(first)
+    expect(takeBackInChain(env, second)).toEqual({ allowed: true, keepPullRequests: new Set(['https://example.test/pr/7']) })
+    expect(sharedDelivery(env, loadSpec(env, second).record)?.pullRequests).toEqual([{ repositoryId: 'app', prUrl: 'https://example.test/pr/7' }])
     expect(takeBackInChain(env, alone)).toEqual({ allowed: true, keepPullRequests: new Set() })
   })
 })

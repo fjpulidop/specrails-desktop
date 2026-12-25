@@ -38,4 +38,4 @@ Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o
 
 Eliminar o reetiquetar una Spec ocurre al instante, sin confirmación. Durante unos segundos aparece un mensaje **Deshacer**, y **Cmd/Ctrl+Z** hace lo mismo.
 
-Una Spec o misión eliminada se queda en **Ajustes del proyecto ▸ Eliminados recientemente** durante 30 días. Ahí puedes restaurarla o eliminarla para siempre. Si eliminas una Spec que se está construyendo, su construcción se para. Eliminar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.
+Una Spec o misión eliminada se queda en **Ajustes del proyecto ▸ Eliminados recientemente** durante 30 días. Ahí puedes restaurarla o eliminarla para siempre. Si eliminas una Spec que se está construyendo, su construcción se para. Su cadena sigue sin ella, y vuelve a tenerla en su sitio si la restauras. Eliminar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.

@@ -14,6 +14,7 @@
     "queued": "En attente de démarrage",
     "working": "Travaille seul",
     "delivering": "Livraison en cours",
+    "ready": "Prête à livrer",
     "paused-quota": "En pause : limite d’utilisation",
     "paused-network": "En pause : pas de connexion",
     "paused-limit": "En pause : limite de dépense",
@@ -157,6 +158,7 @@
       "settled_other": "Auto Check : {{count}} points réglés",
       "nothing": "Auto Check : rien à changer",
       "nothingHint": "Il l’a lu en entier et ne changerait rien.",
+      "what": "Auto Check est un second lecteur qui n’a pas vu votre conversation. Il signale ce qui est vague ou ce qui manque avant que l’on construise quoi que ce soit.",
       "open_one": "Auto Check : un point qu’il changerait encore",
       "open_other": "Auto Check : {{count}} points qu’il changerait encore",
       "after": "Reformulé après la dernière lecture",
@@ -369,7 +371,8 @@
       "person": "votre propre décision",
       "prClosed": "Pull request fermée",
       "missionElsewhere": "Sa mission est sur un autre ordinateur",
-      "missionArchived": "Sa mission est archivée"
+      "missionArchived": "Sa mission est archivée",
+      "cardDeleted": "Elle a été supprimée"
     },
     "hint": {
       "budget": "Le temps maximal que l’agent peut travailler et le montant maximal qu’il peut dépenser pour cette Spec. Le temps passé à attendre une limite d’utilisation ou le réseau ne compte pas.",
@@ -435,7 +438,8 @@
       "specrailsFailure": "Specrails lui-même continuait d’échouer. L’agent ne contourne pas cela.",
       "prClosed": "Sa pull request a été fermée sans être fusionnée : le travail n’est pas entré. Relancez-la pour en ouvrir une nouvelle, ou abandonnez-la.",
       "missionElsewhere": "Un autre ordinateur continue sa mission : personne ne la construisait ici. Son travail est resté où il était : continuez d’abord la mission ici, ou relancez la Spec et une nouvelle mission la construira.",
-      "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez la Spec, ou relancez simplement la Spec et une nouvelle mission la construira."
+      "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez la Spec, ou relancez simplement la Spec et une nouvelle mission la construira.",
+      "cardDeleted": "Elle a été supprimée pendant sa construction. Son travail est resté où il était : relancez-la pour la continuer, ou abandonnez-la."
     }
   },
   "stopBuild": {
@@ -613,6 +617,7 @@
     "limitSpent": "Une limite de dépense est atteinte",
     "specrailsFailed": "Specrails lui-même a échoué. Rien de ce que vous avez fait n’en est la cause.",
     "unreachable": "Impossible de lire la Spec",
+    "away": "Specrails ne répond pas. Réessayez.",
     "openLimit": "Modifier la limite",
     "limitSpentDetail": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez {{when}}.",
     "limitSpentDetailNoReset": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez sa réinitialisation.",

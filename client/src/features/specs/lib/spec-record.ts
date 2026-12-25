@@ -54,8 +54,8 @@ export interface SpecRules {
 export type SpecRuleName = keyof SpecRules
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
-/** `prClosed`: its pull request was closed without being merged. `missionElsewhere`, `missionArchived`: nobody can go on in the mission that builds it. */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
+/** `prClosed`: its pull request was closed without being merged. `missionElsewhere`, `missionArchived`: nobody can go on in the mission that builds it. `cardDeleted`: it was in the trash, and came back. */
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
 /** Why a building could not start. `code` and `details`: which refusal it was, for the ones the app words itself. */

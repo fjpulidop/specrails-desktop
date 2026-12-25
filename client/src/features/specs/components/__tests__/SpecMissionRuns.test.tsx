@@ -65,7 +65,7 @@ describe('the Spec of a conversation in its run strip', () => {
     intent(intentRecord(), { stage: 'ready' })
     await waitFor(() => expect(none.result.current).toHaveLength(1))
     const [run] = none.result.current
-    expect(run).toMatchObject({ key: 'spec:7', label: 'Intent', tone: 'info', state: 'review', autoOpenToken: 'intent:7', wantsPrimary: true, attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
+    expect(run).toMatchObject({ key: 'spec:7', label: 'Intent', title: `#7 ${intentRecord().title}`, tone: 'info', state: 'review', autoOpenToken: 'intent:7', wantsPrimary: true, attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
     expect(says(run)).toBe('Ready. Auto Check has read it')
     expect(run!.meta).toBeUndefined()
   })

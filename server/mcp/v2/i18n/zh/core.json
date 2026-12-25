@@ -153,5 +153,6 @@
   "refused.earlier_work_elsewhere": "排在它前面的 Spec #{{spec}} 在另一台电脑上构建，尚未合并{{pr}}。这一个以它的成果为起点：请先合并它。",
   "refused.foreign_pull_request": "拉取请求 {{url}} 不属于此项目在这台电脑上的任何仓库，因此 Specrails 不会读取、合并或关闭它。它的地址是随 Spec 一起到来的。不要寻找绕过的办法：请告诉本人；如果它属于此项目，本人可以把它的仓库添加进来。",
   "refused.mission_elsewhere": "此任务在 {{computer}} 上：在这里只能读取、重命名、归档、收藏或删除。要在这里继续，由此人在这台电脑上继续它。",
-  "refused.mission_coming": "此任务正在转到这台电脑，到达之前无法在其中写任何内容：请稍后再试。"
+  "refused.mission_coming": "此任务正在转到这台电脑，到达之前无法在其中写任何内容：请稍后再试。",
+  "hold.stopped_why.cardDeleted": "它在构建过程中被删除。它的工作还在原处：重新启动以继续，或将其丢弃。"
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -75,6 +75,11 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: 'Spec #11 could not be started: no checkout.' })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: Spec #11 could not be started: no checkout.')
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
+    // The Spec that held it was deleted, and the other one is finished: nothing of it is left to launch.
+    cleanup()
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'done', heldReason: 'Spec #11 could not be started: no checkout.', branch: 'chain/k1', members: [member(12, 'delivered')] })} />)
+    expect(screen.queryByTestId('chain-launch-again')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chain-note')).not.toHaveTextContent('Specrails held it')
   })
 
   it('a chain whose pull request was closed offers to launch it again or give it up, and asks before giving it up', async () => {

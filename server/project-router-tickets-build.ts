@@ -21,7 +21,7 @@ import { specStateEffects } from './spec-state-effects'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
-import { stopByPerson } from './modules/harness/runtime/stop-build'
+import { stopByHand } from './modules/harness/runtime/stop-build'
 import { keptAgreement } from './modules/harness/runtime/kept-agreements'
 import { isUndoable } from './modules/harness/runtime/undo-service'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
@@ -573,7 +573,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const change = stopByPerson(changeAuthor(req), envOf(req), ctx(req).project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) })
+      const change = stopByHand(changeAuthor(req), envOf(req), ctx(req).project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) })
       announce(req, change)
       res.json({ record: change.record, summary: summaryOf(envOf(req), change.record) })
     } catch (error) { fail(res, error, 'stop') }

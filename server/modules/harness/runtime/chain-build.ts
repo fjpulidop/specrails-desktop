@@ -12,14 +12,14 @@
 import fs from 'fs'
 import path from 'path'
 import { isAppClosing } from '../../../process-admission'
-import { adoptChain, chainStep, finishChain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { adoptChain, chainStep, finishChain, holdAgain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
-import { buildsHere, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
+import { buildsHere, onBoard, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
-import { chainEngineOf, chainOf, chainRecords } from './chain-service'
+import { chainEngineOf, chainOf, chainRecords, everyStep } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
 import { resetRailState } from './rail-supervisor'
 import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
@@ -61,7 +61,7 @@ function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { own
  * from the remote since it was merged: taking its name again would mix the next part with one that is over.
  */
 function deliveredBranches(env: BuildEnv, chain: SpecChain): Set<string> {
-  return new Set(chainRecords(env, chain).flatMap(({ record: { delivery } }) => [delivery?.branch, ...(delivery?.pullRequests ?? []).map(item => item.branch)]).filter((branch): branch is string => !!branch))
+  return new Set(everyStep(env, chain).flatMap(({ record: { delivery } }) => [delivery?.branch, ...(delivery?.pullRequests ?? []).map(item => item.branch)]).filter((branch): branch is string => !!branch))
 }
 
 /**
@@ -118,15 +118,17 @@ export interface ChainPorts {
 export async function superviseChains(ports: ChainPorts): Promise<Array<{ projectId: string; chainId: string; step: ChainStep }>> {
   const done: Array<{ projectId: string; chainId: string; step: ChainStep }> = []
   for (const { projectId, env } of ports.projects()) {
+    const here = onBoard(env)
     for (const found of listSpecChains(env.projectHome)) {
       if (!buildsHere(env, { chain: found.id })) continue
       // A chain not launched whose first Spec the person started by itself runs from here on: its plan is under way.
-      const adopted = found.state === 'draft' ? adoptChain(found, chainRecords(env, found).map(entry => entry.member), ports.now().toISOString()) : null
+      const adopted = found.state === 'draft' ? adoptChain(found, chainRecords(env, found, here).map(entry => entry.member), ports.now().toISOString()) : null
       if (adopted) ports.moved(projectId, saveChain(env, adopted))
       let listed = adopted ?? found
-      // A chain that says it is done while a Spec of it was stopped by its closed pull request waits for the person instead.
-      if (listed.state === 'done' && chainRecords(env, listed).some(entry => entry.member.prClosed)) {
-        listed = saveChain(env, holdForClosedPullRequest(listed, ports.now().toISOString()))
+      // A chain that says it is done while a Spec of it was stopped by its closed pull request, or came back to be built, waits for the person instead.
+      const left = listed.state === 'done' ? chainRecords(env, listed, here).map(entry => entry.member) : [], isClosed = left.some(member => member.prClosed)
+      if (isClosed || left.some(member => member.state === 'saved' || member.state === 'intent')) {
+        listed = saveChain(env, (isClosed ? holdForClosedPullRequest : holdAgain)(listed, ports.now().toISOString()))
         ports.moved(projectId, listed)
       }
       if (listed.state !== 'running') continue
@@ -176,7 +178,7 @@ export function sharedDelivery(env: BuildEnv, record: SpecRecord): SharedDeliver
   // Begun on another computer, a chain goes on here on another branch once that part is merged: what it delivers from then on is another
   // pull request. So it is on the same branch, once the part before is over: its pull request takes nothing more.
   const branch = readSpecWorkspace(env.projectHome, record.id)?.repositories[0]?.branch
-  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'closed' && member.state !== 'discarded' && (!branch || member.delivery.branch === branch))
+  const others = everyStep(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'closed' && member.state !== 'discarded' && (!branch || member.delivery.branch === branch))
   const pullRequests = new Map<string, string>()
   for (const member of others) for (const entry of member.delivery?.pullRequests ?? []) if (entry.prUrl) pullRequests.set(entry.repositoryId, entry.prUrl)
   const part = (member: SpecRecord, text: string): string => `## #${member.id} ${deliveryTitle(member)}\n\n${text.trim()}`
@@ -199,7 +201,7 @@ export function sharedDelivery(env: BuildEnv, record: SpecRecord): SharedDeliver
 export function takeBackInChain(env: BuildEnv, id: number): { allowed: boolean; keepPullRequests: Set<string> } {
   const chain = chainOf(env, id)
   if (!chain) return { allowed: true, keepPullRequests: new Set() }
-  const entries = chainRecords(env, chain)
+  const entries = everyStep(env, chain)
   const keep = new Set<string>()
   for (const { record } of entries) {
     if (record.id === id || record.state === 'discarded') continue

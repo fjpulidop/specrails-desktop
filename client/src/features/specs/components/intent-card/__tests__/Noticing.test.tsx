@@ -79,6 +79,8 @@ describe('something that changes while they look at the card', () => {
     const line = screen.getAllByTestId('spec-intent-criterion')[2]!
     press(within(line).getAllByRole('button')[0]!); press(within(line).getByTestId('spec-intent-remove'))
     await waitFor(() => expect(note()).toHaveTextContent('It has just changed. Read it again before you go on'))
+    // What goes with their yes is said meanwhile too: they can press it as it is.
+    expect(note()).toHaveTextContent(usual!)
     await becomes(host, read({ openQuestions: [separator()], criteria: intentRecord().criteria.filter(({ id }) => id !== 'C3') }))
     await waitFor(() => expect(note().textContent).toBe(usual))
   })

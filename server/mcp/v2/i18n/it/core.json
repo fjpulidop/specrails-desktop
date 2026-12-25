@@ -153,5 +153,6 @@
   "refused.earlier_work_elsewhere": "La Spec #{{spec}}, che viene prima, è stata costruita su un altro computer e non è ancora unita{{pr}}. Questa parte dal suo lavoro: bisogna prima unirla.",
   "refused.foreign_pull_request": "La pull request {{url}} non è di nessun repository di questo progetto su questo computer, quindi Specrails non la legge, non la unisce e non la chiude. Il suo indirizzo è arrivato con la Spec. Non cercare modi per aggirarlo: dillo alla persona, che può aggiungere il suo repository al progetto se ne fa parte.",
   "refused.mission_elsewhere": "Questa missione è su {{computer}}: qui si può solo leggere, rinominare, archiviare, segnare come preferita o eliminare. Per proseguirla qui, la persona la continua su questo computer.",
-  "refused.mission_coming": "Questa missione sta arrivando su questo computer e non ci si può dire nulla finché non è qui: riprovare tra un momento."
+  "refused.mission_coming": "Questa missione sta arrivando su questo computer e non ci si può dire nulla finché non è qui: riprovare tra un momento.",
+  "hold.stopped_why.cardDeleted": "È stata eliminata mentre veniva costruita. Il suo lavoro è dov’era: rilanciala per continuare, oppure scartala."
 }

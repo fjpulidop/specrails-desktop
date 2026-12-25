@@ -6,7 +6,7 @@ import { newChain } from '../domain/spec-chain'
 import { PERSON } from '../domain/spec-history'
 import { newIntent, touch, type SpecRecord, type SpecState } from '../domain/spec-record'
 import { writeSpecChain, writeSpecRecord } from './spec-record-store'
-import { buildOfConversation, changeSpec, onBoard, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
+import { SpecNotFoundError, buildOfConversation, changeSpec, intentOfConversation, loadSpec, onBoard, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
 import { mutateStore } from './ticket-store'
 import { restoreTicket, softDeleteTicket } from './ticket-trash'
 
@@ -55,6 +55,26 @@ describe('a Spec whose card is in the trash', () => {
     expect(onBoard(env)({ id: 1 })).toBe(true)
     writeFileSync(env.ticketStorePath, '{')
     expect(onBoard(env)({ id: 1 })).toBe(true)
+  })
+})
+
+describe('a mission whose Spec’s card was deleted', () => {
+  it('is free of it until it comes back', () => {
+    spec(1, 'intent', 'm'); spec(2, 'building', 'n'); spec(3, 'saved', 'elsewhere', { origin: 'o' })
+    const held = (): Array<number | undefined> => [intentOfConversation(env, 'm')?.id, buildOfConversation(env, 'n')?.id, ...['m', 'n', 'o'].map(mission => specOfConversation(env, mission)?.id)]
+    expect(held()).toEqual([1, 2, 1, 2, 3])
+    for (const id of [1, 2, 3]) softDeleteTicket(PERSON, env.ticketStorePath, id)
+    expect(held()).toEqual([undefined, undefined, undefined, undefined, undefined])
+    for (const id of [1, 2, 3]) restoreTicket(PERSON, env.ticketStorePath, id)
+    expect(held()).toEqual([1, 2, 1, 2, 3])
+  })
+
+  it('has nothing written for it when somebody changes it all the same', () => {
+    spec(1, 'intent', 'm')
+    softDeleteTicket(PERSON, env.ticketStorePath, 1)
+    const before = loadSpec(env, 1).record
+    expect(() => changeSpec(PERSON, env, 1, (record, at) => touch(record, at, { title: 'Another' }))).toThrow(SpecNotFoundError)
+    expect(loadSpec(env, 1).record).toEqual(before)
   })
 })
 

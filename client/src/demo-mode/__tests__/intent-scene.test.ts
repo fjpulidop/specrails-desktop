@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { fetchInbox } from '../../features/inbox/lib/inbox-api'
 import { getAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
 import { specApi, SpecRefusal } from '../../features/specs/lib/spec-record-api'
 import type { AgreeInput } from '../../features/specs/lib/spec-record'
@@ -122,6 +123,25 @@ describe('the Intent scene', () => {
     // Its agent stopped where it was: nothing was built.
     expect(await specApi.ofConversation(project, conversation)).toMatchObject({ id, state: 'intent', summary: { intent: { stage: 'ready', asks: 1 } } })
     if (then === 'alone') expect((await getAgentConversation(started!.conversationId)).conversation.archivedAt).toBeTruthy()
+  })
+
+  it.each(['live', 'alone'] as const)('takes back only the start (%s) of one that was saved before, and its yes after that', async mode => {
+    demoServer.open(sceneFor('intent', 'es'), { pace: 1 })
+    await agree('save')
+    await specApi.start(project, id, mode, conversation)
+    expect(await specApi.standing(project, id)).toMatchObject({ undoable: true, record: { state: 'building' } })
+    expect((await specApi.undoAgree(project, id)).record).toMatchObject({ state: 'saved', conversationId: conversation })
+    await until(() => !missionWorld.busy(conversation))
+    expect(await specApi.standing(project, id)).toMatchObject({ undoable: true, record: { state: 'saved' } })
+    expect((await specApi.undoAgree(project, id)).record.state).toBe('intent')
+  })
+
+  it('is in the inbox while it waits for the person, and no longer once they have said yes', async () => {
+    const waiting = async () => (await fetchInbox()).items.filter(({ specId }) => specId === id)
+    const { title } = await intentNow()
+    expect(await waiting()).toMatchObject([{ kind: 'intent', title, action: 'open-spec', conversationId: conversation, intent: { asks: 0 } }])
+    await agree('save')
+    expect(await waiting()).toEqual([])
   })
 
   it('does not take back what is already being built', async () => {

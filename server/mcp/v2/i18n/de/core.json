@@ -153,5 +153,6 @@
   "refused.earlier_work_elsewhere": "Spec #{{spec}} davor wurde auf einem anderen Computer gebaut und ist noch nicht gemergt{{pr}}. Diese baut auf ihrer Arbeit auf: Merge sie zuerst.",
   "refused.foreign_pull_request": "Der Pull Request {{url}} gehört zu keinem Repository dieses Projekts auf diesem Computer, deshalb liest, mergt und schließt Specrails ihn nicht. Die Adresse kam mit der Spec. Such keinen Umweg: Sag es der Person, sie kann sein Repository zum Projekt hinzufügen, falls er dazugehört.",
   "refused.mission_elsewhere": "Diese Mission ist auf {{computer}}: Hier kann man sie nur lesen, umbenennen, archivieren, als Favorit markieren oder löschen. Um hier weiterzumachen, setzt die Person sie auf diesem Computer fort.",
-  "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen."
+  "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen.",
+  "hold.stopped_why.cardDeleted": "Sie wurde gelöscht, während an ihr gebaut wurde. Der bisherige Stand liegt, wo er war: Starte sie erneut, um weiterzumachen, oder verwirf sie."
 }

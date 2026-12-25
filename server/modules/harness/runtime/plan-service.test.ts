@@ -6,6 +6,7 @@ import { SpecChainError } from '../../specs/domain/spec-chain'
 import { acceptCriteria, applyReaderPass, saveSpec } from '../../specs/domain/spec-record'
 import { changeSpec, intentOfConversation, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { chainOfConversation, chainViews, launchChainByPerson, loadChain } from './chain-service'
@@ -130,6 +131,26 @@ describe('a plan: one conversation, several Intents in order', () => {
     // Its title says which one it is, and a new one of a list is a new step.
     expect(alone({ keep: true, title: 'Import', outcome: 'It takes a CSV.' })).toMatchObject({ steps: [{ step: 2, record: { outcome: 'It takes a CSV.' } }], refused: [] })
     expect(several([intent('Alerts')])).toMatchObject({ steps: [{ step: 4, created: true }], refused: [] })
+  })
+  it('has no step whose card was deleted: the ones after it move up, and it is in its place again when it comes back', () => {
+    const [first, second, third] = several([intent('Export'), intent('Import'), intent('Reports')]).steps.map(({ record }) => record.id)
+    softDeleteTicket(PERSON, env.ticketStorePath, second)
+    expect(several([{ step: 2, keep: true, outcome: 'One each week.' }])).toMatchObject({ refused: [], steps: [{ step: 2, created: false, record: { id: third, outcome: 'One each week.' } }] })
+    expect(several([{ step: 4, title: 'Far away' }]).refused).toEqual([{ step: 4, reason: 'This plan has 2 steps so far: present step 3 before any later one.' }])
+    const added = several([intent('Alerts')]).steps
+    expect(added).toMatchObject([{ step: 3, created: true }])
+    restoreTicket(PERSON, env.ticketStorePath, second)
+    expect(loadChain(env, 'K1').specs).toEqual([first, second, third, added[0]!.record.id])
+  })
+  it('begins again once they have deleted what the mission had defined', () => {
+    const alone = presentPlanStep(PERSON, env, 'conv-1', 1, intent('Export'), 'agent')
+    softDeleteTicket(PERSON, env.ticketStorePath, alone.record.id)
+    expect(intentOfConversation(env, 'conv-1')).toBeUndefined()
+    const [first, second] = several([intent('Import'), intent('Reports')]).steps
+    expect([first, second]).toMatchObject([{ step: 1, created: true }, { step: 2, created: true }])
+    for (const step of [first, second]) softDeleteTicket(PERSON, env.ticketStorePath, step!.record.id)
+    expect(draftPlanOf(env, 'conv-1')).toBeUndefined()
+    expect(presentPlanStep(PERSON, env, 'conv-1', 1, intent('Alerts'), 'agent')).toMatchObject({ created: true, chainChanged: false, record: { title: 'Alerts' } })
   })
   it('stores the others when one is wrong, and keeps the place of a new one with its title', () => {
     const { steps, refused } = several([intent('Export'), { ...intent('Import'), constraints: 7, criteria: { text: 5 } }, { ...intent('Reports'), openQuestions: 'x' }])

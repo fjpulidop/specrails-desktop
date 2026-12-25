@@ -81,6 +81,8 @@ const rules: Shape = value => {
 const kind = oneOf('checkable', 'judgement')
 /** A place of the project that was looked at: whoever builds it is sent there, so never out of its repository. */
 const inside = matching(/^(?![~/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[^\0]+$/)
+/** A file that had changes no commit had, only compared with those places: `~$prices.xlsx`, left beside an open document, is a name like any other. */
+const file = matching(/^(?![/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[^\0]+$/)
 /** The person's own words, and the message they were in. */
 const said = object({ text, at: short }, { messageId: short })
 /** A criterion that a choice would write, and one that a choice wrote. */
@@ -110,7 +112,7 @@ const record = (id: number): Shape => object({
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
   }),
   stop: object({ rule: short, reason: text, at: short }),
-  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(inside) })) }),
+  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })) }),
   reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, after: object({ criteria: listOf(short) }) }),
   seeing: text, completes: text, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
   wordedAt: short, passed: count, agreed: object({ at: short, via: short, then: short }, { said }), notStarted: object({ mode: short, reason: text, at: short }, { code: short, details: texts }),

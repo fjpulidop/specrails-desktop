@@ -1926,6 +1926,7 @@
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
         "./build-service"
       ],
       "runtime/presses.ts": [

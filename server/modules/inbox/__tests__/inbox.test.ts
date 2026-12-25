@@ -14,6 +14,7 @@ import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
+import { dropKept, keepAgreement } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -87,13 +88,13 @@ describe('inbox projection: Specs', () => {
     })
   })
 
-  it('asks nothing of a Spec whose card is in the trash until it comes back, and still says what a chain waits for', () => {
+  it('asks nothing of a Spec whose card is in the trash until it comes back, nor of its chain, which goes on without it', () => {
     const a = spec('conv-a'), b = spec('conv-b', null)
     changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
     const kinds = (): string[] => specItems().map(item => item.kind).sort()
     softDeleteTicket(PERSON, env.ticketStorePath, a)
-    expect(kinds()).toEqual(['chain'])
+    expect(kinds()).toEqual([])
     restoreTicket(PERSON, env.ticketStorePath, a)
     expect(kinds()).toEqual(['chain', 'stopped'])
   })
@@ -209,14 +210,6 @@ describe('inbox projection: Specs', () => {
     for (const id of specs) { softDeleteTicket(PERSON, env.ticketStorePath, id); purgeTrashedTicket(env.ticketStorePath, id) }
     expect(asked()).toEqual([])
   })
-
-  it('still says that a chain waits when the Spec that stopped it was deleted: the others are behind it all the same', () => {
-    const a = spec('conv-a'), b = spec('conv-b', null)
-    changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
-    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
-    softDeleteTicket(PERSON, env.ticketStorePath, a)
-    expect(specItems().map(item => `${item.kind} ${item.subjectId}`)).toEqual(['chain K1'])
-  })
 })
 
 describe('inbox projection: Intents', () => {
@@ -266,6 +259,20 @@ describe('inbox projection: Intents', () => {
     expect(specItems()).toEqual([expect.objectContaining({ subjectId: String(id), intent: { stage: 'failed', asks: 0 } })])
   })
 
+  it('asks nothing of one, or of a plan, they said yes to and that is read again by itself, unless what reads it asks for a session', () => {
+    const id = intent('conv-1', [], false), again = iso(60_000)
+    changeSpec(PERSON, env, id, (record, at) => noteReading(beginReading(record, 1, at), 'failed', at, 'There is no connection.', 'network'))
+    const asked = (item: { spec: number } | { chain: string }, why: 'network' | 'signin') => {
+      keepAgreement(env, item, { then: 'alone', at: iso(0), why, again, stop: () => undefined, moved: () => undefined })
+      const items = specItems().map(({ subjectId }) => subjectId)
+      dropKept(env, item)
+      return items
+    }
+    expect([asked({ spec: id }, 'network'), asked({ spec: id }, 'signin'), specItems().length]).toEqual([[], [String(id)], 1])
+    plan([id])
+    expect([asked({ chain: 'K1' }, 'network'), asked({ chain: 'K1' }, 'signin'), specItems().length]).toEqual([[], ['K1'], 1])
+  })
+
   it('says nothing of one whose mission was put away or goes on in another computer, as the mission itself', () => {
     intent('conv-1'); intent('conv-2')
     const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts, isAway: id => id === 'conv-1' } }, () => NOW).collect()
@@ -288,7 +295,7 @@ describe('inbox projection: Intents', () => {
 
 describe('inbox projection: what another computer builds', () => {
   it('asks nothing here, and asks again once it is of this one', () => {
-    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(name => spec(name, 'alone')) as [number, number, number, number], live = spec('live', 'live')
+    const a = spec('a'), b = spec('b', null), c = spec('c'), d = spec('d'), live = spec('live', 'live')
     for (const id of [a, d]) changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
     changeSpec(PERSON, env, live, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
     writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)

@@ -230,8 +230,9 @@ interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; del
 /**
  * `prClosed`: its pull request was closed without being merged; the work did not go in. `missionElsewhere`, `missionArchived`:
  * nobody can go on in the mission that builds it, because another of the person's computers has it or because it is archived.
+ * `cardDeleted`: its card went to the trash while it was being built.
  */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string }
 
 export interface SpecRecord {
   schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
@@ -945,13 +946,15 @@ export type BoardStatus = 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done
 /**
  * A card is moved on the board by hand. A Spec's column follows what happens to it, so
  * only three moves mean something: to cancelled (discard it), to done once it is
- * delivered (close it), and out of cancelled (restore it). Returns the Spec after the
- * move, the same record when the card is already where its Spec says, or refuses.
+ * delivered (close it), and out of cancelled (restore it: back in the column of its work
+ * it is stopped again, as it was when it was discarded, for that is what undoing the move
+ * asks for). Returns the Spec after the move, the same record when the card is already
+ * where its Spec says, or refuses.
  */
 export function followCardMove(record: SpecRecord, status: BoardStatus, now: string): SpecRecord {
   if (status === boardStatus(record.state)) return record
   if (status === 'cancelled') return discardSpec(record, now)
-  if (record.state === 'discarded') return restoreSpec(record, now)
+  if (record.state === 'discarded') return status === 'in_progress' && record.stop ? touch(record, now, { state: 'stopped' }) : restoreSpec(record, now)
   if (status === 'done') {
     if (record.state !== 'delivered') refuse('invalid-state', 'A Spec is closed once it has been delivered.')
     return closeSpec(record, now)

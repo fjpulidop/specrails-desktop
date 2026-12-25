@@ -457,7 +457,7 @@ describe('building a Spec', () => {
           await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
           expect(await rails()).toMatchObject([{ id, standing: 'queued' }])
           expect((await remove(id)).status).toBe(200)
-          expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+          expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'stopped', stop: { rule: 'cardDeleted', reason: 'Its card was deleted while it was being built.' } })
           expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
           expect(await rails()).toEqual([])
           await request(app).post(`${api}/tickets/${id}/restore`)

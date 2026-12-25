@@ -14,6 +14,7 @@
     "queued": "A aguardar para começar",
     "working": "A trabalhar sozinho",
     "delivering": "A entregar",
+    "ready": "Pronta para entregar",
     "paused-quota": "Em pausa: limite de utilização",
     "paused-network": "Em pausa: sem ligação",
     "paused-limit": "Em pausa: limite de gasto",
@@ -157,6 +158,7 @@
       "settled_other": "Auto Check: {{count}} coisas resolvidas",
       "nothing": "Auto Check: nada a mudar",
       "nothingHint": "Leu-o todo e não mudaria nada.",
+      "what": "O Auto Check é um segundo leitor, que não viu a sua conversa. Assinala o que é vago ou o que falta, antes de se construir seja o que for.",
       "open_one": "Auto Check: ainda mudaria uma coisa",
       "open_other": "Auto Check: ainda mudaria {{count}} coisas",
       "after": "Reescrito depois da última leitura",
@@ -369,7 +371,8 @@
       "person": "a sua própria decisão",
       "prClosed": "Pull request fechado",
       "missionElsewhere": "A sua missão está noutro computador",
-      "missionArchived": "A sua missão está arquivada"
+      "missionArchived": "A sua missão está arquivada",
+      "cardDeleted": "Foi eliminada"
     },
     "hint": {
       "budget": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar nesta Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
@@ -435,7 +438,8 @@
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
       "prClosed": "O seu pull request foi fechado sem ser integrado, por isso o trabalho não entrou. Lance-a de novo para abrir outro, ou descarte-a.",
       "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance a Spec de novo e uma nova missão constrói-a.",
-      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a."
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a.",
+      "cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
     }
   },
   "stopBuild": {
@@ -613,6 +617,7 @@
     "limitSpent": "Um limite de gasto foi esgotado",
     "specrailsFailed": "Foi o próprio Specrails que falhou. Não foi por nada que tenha feito.",
     "unreachable": "Não foi possível ler a Spec",
+    "away": "O Specrails não responde. Tente outra vez.",
     "openLimit": "Alterar o limite",
     "limitSpentDetail": "{{name}}: {{spent}} gastos. Aumente-o ou remova-o, ou aguarde até {{when}}.",
     "limitSpentDetailNoReset": "{{name}}: {{spent}} gastos. Aumente-o ou remova-o, ou aguarde que reinicie.",

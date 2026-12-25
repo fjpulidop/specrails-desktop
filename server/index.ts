@@ -3,7 +3,7 @@ import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/
 import { cancelJobs, isDelivering } from './modules/harness/runtime/running-jobs'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
-import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
+import { chainEngineOf, chainNews } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -1054,7 +1054,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     changed: announceSpecChange,
     chainMoved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
       const env = harnessEnv(projectId)
@@ -1093,7 +1093,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     changed: announceSpecChange,
     moved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
     now: () => new Date(),
   }

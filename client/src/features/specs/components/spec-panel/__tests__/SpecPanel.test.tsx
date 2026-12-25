@@ -317,6 +317,22 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
+    await panel(building({}, { gaps: [] }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Ready to deliver')
+    specStandingStore.reset()
+    await panel(building({}, { gaps: [{ kind: 'review', text: '' }] }))
+    expect(screen.getAllByTestId('spec-panel-state').at(-1)).toHaveTextContent('Being built')
+  })
+
+  it('says that Specrails does not answer, and not what the browser says of it', async () => {
+    await panel(building({}, { gaps: [] }))
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
+  })
+
   it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
     await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
     fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
@@ -335,7 +351,7 @@ describe('a Spec that is being built, in the panel', () => {
 
 describe('a saved Spec of a chain, in the panel', () => {
   const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
-  const chain = (state: string, members: unknown[]) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
   const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
@@ -438,7 +454,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
     })
 
-    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again']] as const)('tells a Spec stopped because nobody can go on in its mission (%s), and what to do about it', async (rule, name, advice) => {
+    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again'], ['cardDeleted', 'It was deleted', 'launch it again to go on with it']] as const)('tells a Spec stopped because nobody can go on in its mission, or because it was deleted (%s), and what to do about it', async (rule, name, advice) => {
       await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)

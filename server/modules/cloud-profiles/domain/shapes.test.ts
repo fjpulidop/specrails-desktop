@@ -30,7 +30,7 @@ function agreed(): SpecRecord {
     decisions: [{ text: 'The header stays', reason: 'Whoever opens it expects it', otherwise: { text: 'No header', careful: 'Some programs need it', criteria: [{ id: 'C2', text: 'It reads well without a header' }] } }, { text: 'It is a file', reason: 'It travels' }],
     found: { places: [{ repositoryId: 'main', path: 'src/export.ts', symbol: 'toCsv', why: 'builds the rows' }, { path: '..keep/a..b.ts', why: 'odd, and inside' }], today: 'It writes everybody', reuse: ['The table of prices'], commands: ['npm test'], discarded: ['A new page'] },
     seeing: 'Export the list', completes: 'The name, when the first step is done', careful: ['It has names of customers'], small: true,
-  }, 'agent', AT, { commits: [{ repositoryId: 'main', sha: 'abc1234def', uncommitted: ['src/export.ts'] }], pictures: [{ id: 'p-1', name: 'list.png' }], sketch: { hash: 'h-9', at: AT, note: 'Rough' } })
+  }, 'agent', AT, { commits: [{ repositoryId: 'main', sha: 'abc1234def', uncommitted: ['src/export.ts', '~$prices.xlsx'] }], pictures: [{ id: 'p-1', name: 'list.png' }], sketch: { hash: 'h-9', at: AT, note: 'Rough' } })
   let record = applyReaderPass(presented, [{ about: 'criterion', criterionId: 'C1', text: 'Exports what?', suggestion: 'It exports the list' }, { about: 'question', text: 'Who may?', who: 'project' }, { about: 'question', text: 'Since when?', who: 'person' }], hash, AT)
   record = defineIntent(record, { marks: [{ id: 'M3', answer: 'Since always', where: 'src/export.ts' }] }, 'agent', AT)
   record = closeReading(defineIntent(record, { keep: true, criteria: [{ id: 'C1', text: 'It exports the list', shown: 'A test' }] }, 'agent', AT), hash, AT)

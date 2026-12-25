@@ -5,7 +5,7 @@
  * What each of these does to it is the real domain (`intent-card.ts`); when they happen is told here as the server tells
  * it (`intent-reading.ts` and what agrees and undoes in `server/modules/harness/runtime/`).
  */
-import { agree, beginReading, closeReading, intentView, lacking, noteReading, planView, reopenIntent, unanswered, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
+import { agree, beginReading, closeReading, intentView, isUntouched, lacking, noteReading, planView, unanswered, undoGesture, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
 import { applyReaderPass, openMarks, SpecRecordError, type AgreedNext, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
@@ -116,14 +116,18 @@ export const intentWorld = {
   },
   /** They think better of a yes that still waits. */
   drop(what: Agreed): void { if (keptYes.delete(keyOf(what))) tellKept(what) },
-  /** Their gesture can be taken back: nothing of it is built yet. The Specs of a chain are taken back with it, not one by one. */
-  undoable: (record: SpecRecord): boolean => !!record.agreed && origins.has(record.id) && !chainWorld.shared(record.id)
-    && (record.state === 'saved' || (record.state === 'building' && record.agreed.then !== 'save' && buildWorld.untouched(record.id))),
+  /** They start one that is saved. Taken back, it is in the mission it was in. */
+  starts(id: number): void {
+    const record = specWorld.get(id)
+    if (record?.state === 'saved') origins.set(id, record.conversationId)
+  },
+  /** Their last gesture can be taken back: nothing of it is built yet. The Specs of a chain are taken back with it, not one by one. */
+  undoable: (record: SpecRecord): boolean => isUntouched(record) && origins.has(record.id) && !chainWorld.shared(record.id) && (record.state === 'saved' ? !!record.agreed : buildWorld.untouched(record.id)),
   undo(id: number): void {
     const before = specWorld.get(id)!, origin = origins.get(id), builder = before.state === 'building' ? before.conversationId : undefined
     if (before.state === 'intent') return
     if (!intentWorld.undoable(before)) throw new SpecRecordError('being-built', 'Something was already done for this Spec: stop it, amend it or discard it.')
-    specWorld.change(id, (record, now) => { const { conversationId: _conversationId, ...intent } = reopenIntent(record, now); return { ...intent, ...(origin ? { conversationId: origin } : {}) } })
+    specWorld.change(id, (record, now) => { const { conversationId: _conversationId, ...back } = undoGesture(record, now); return { ...back, ...(origin ? { conversationId: origin } : {}) } })
     if (!builder) return
     buildWorld.forgetStart(id)
     if (builder !== origin) missionWorld.putAway(builder)

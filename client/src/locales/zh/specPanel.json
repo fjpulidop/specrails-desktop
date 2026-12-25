@@ -14,6 +14,7 @@
     "queued": "等待开始",
     "working": "独自工作中",
     "delivering": "交付中",
+    "ready": "可以交付",
     "paused-quota": "已暂停：用量上限",
     "paused-network": "已暂停：无连接",
     "paused-limit": "已暂停：支出上限",
@@ -157,6 +158,7 @@
       "settled_other": "自动检查：已处理 {{count}} 项",
       "nothing": "自动检查：无需改动",
       "nothingHint": "它通读了全文，没有想改的地方。",
+      "what": "自动检查是第二位读者，没有看过你们的对话。它会在开始构建之前，标出含糊或缺少的地方。",
       "open_one": "自动检查：还有 1 处想改",
       "open_other": "自动检查：还有 {{count}} 处想改",
       "after": "在最后一次阅读之后改写",
@@ -369,7 +371,8 @@
       "person": "你自己的决定",
       "prClosed": "拉取请求已关闭",
       "missionElsewhere": "它的任务在另一台电脑上",
-      "missionArchived": "它的任务已归档"
+      "missionArchived": "它的任务已归档",
+      "cardDeleted": "它被删除了"
     },
     "hint": {
       "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
@@ -435,7 +438,8 @@
       "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
       "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。",
       "missionElsewhere": "另一台电脑正在继续它的任务，所以这里没有人在构建它。它的工作还在原处：先在这里继续该任务，或重新启动它，由新的任务来构建。",
-      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。"
+      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。",
+      "cardDeleted": "它在构建过程中被删除。它的工作还在原处：重新启动以继续，或将其丢弃。"
     }
   },
   "stopBuild": {
@@ -613,6 +617,7 @@
     "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec",
+    "away": "Specrails 没有响应。请再试一次。",
     "openLimit": "更改上限",
     "limitSpentDetail": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等到 {{when}}。",
     "limitSpentDetailNoReset": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等待重置。",
