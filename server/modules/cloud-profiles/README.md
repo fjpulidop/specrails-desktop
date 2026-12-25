@@ -342,7 +342,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **A phone** gets keys that read and cannot sign, and its letters say that it is a phone, so a server that says that it is a computer shows others. Another computer that changes the keys gives it the new ones only once their letters were compared there too.
   One that an earlier version took for a computer was compared with other letters: it is as if nobody had, and it is given nothing until somebody does.
 - **Cut at any point** (`owed` in the identity file) the change is finished in the next round. New and old keys are kept in one write, next to the first one, which
-  an earlier Specrails goes on finding where it was: there it reads, says that it needs an update, and writes nothing.
+  an earlier Specrails goes on finding where it was. With it alone, that one writes nothing false and builds nothing that is shared, and what is changed there
+  waits and is joined once it is updated. But it does not say that it needs the update: it says that the cloud answered something unexpected and that it keeps trying.
+  So the person is told on the computer that changes the keys, before it does, which ones will stop.
 - **The only one that opens a profile** is not removed (`only_key_there`): what is in it would be lost.
 - **A cloud that does not change keys** (it does not say `keys` in its `features`): removing works as it did and `CloudView.keys` is not there, which is how the window
   knows what to say. Once a cloud has said it, one that no longer does is not believed in anything (`older_cloud`): nothing goes up or arrives until it says so again.
