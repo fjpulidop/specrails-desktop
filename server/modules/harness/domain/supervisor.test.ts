@@ -66,6 +66,8 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(facts({ ...near, turnLive: true, told: { budget: true } }))).toEqual({ kind: 'none' })
     expect(superviseRail(facts({ workedMs: 240 * 60_000, turnLive: true }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: true, reason: 'The 240 minutes of work set for this Spec are used up.' })
     expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: false })
+    // Launched again without more room, it does not begin a turn that would be cut at once.
+    expect(superviseRail(facts({ workedMs: 241 * 60_000, started: false }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: false })
     expect(superviseRail(facts({ rules: { ...DEFAULT_SPEC_RULES, budget: { minutes: 1, spendUsd: null } }, workedMs: 61_000 }))).toMatchObject({ reason: 'The 1 minute of work set for this Spec is used up.' })
     const spend = { ...DEFAULT_SPEC_RULES, budget: { minutes: null, spendUsd: 10 } }
     expect(superviseRail(facts({ rules: spend, workedMs: 9_999 * 60_000, spentUsd: 9 }))).toMatchObject({ kind: 'tell', about: 'continue' })

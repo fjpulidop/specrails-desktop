@@ -123,16 +123,22 @@ describe('the rails of a project, as rows', () => {
   })
 
   it('has one row for a wait in its mission, whatever it waits for meanwhile, which says afterwards that it is over', () => {
+    const { record } = loadSpec(env, spec('conv-1'))
     const line = (minute: number, code: RailLogLine['code'], detail?: string): RailLogLine => ({ at: `2026-12-18T10:0${minute}:00.000Z`, code, ...(detail ? { detail } : {}) })
     const log = [line(0, 'waiting-queue'), line(1, 'started')]
-    expect(railWaitRow({ log })).toBeNull()
+    expect([railWaitRow(record, { log }), railWaitRow(record, undefined)]).toEqual([null, null])
     log.push(line(2, 'waiting-network', 'No route to host'))
     const key = `rail-wait:${log[2]!.at}`, row = { kind: 'rail-wait', v: 1, since: log[2]!.at }
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-network', said: 'No route to host' } })
+    expect(railWaitRow(record, { log })).toEqual({ key, row: { ...row, code: 'waiting-network', said: 'No route to host' } })
     log.push(line(3, 'waiting-provider', 'It answers 529.'))
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.' } })
+    expect(railWaitRow(record, { log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.' } })
+    const over = { key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.', isOver: true } }
+    // Nobody waits any more for a Spec that stopped, or that the person has taken up.
+    expect([railWaitRow({ ...record, state: 'stopped' }, { log }), railWaitRow({ ...record, mode: 'live' }, { log })]).toEqual([over, over])
+    // Its start was taken back: the mission it has now is the one that defined it.
+    expect(railWaitRow({ ...record, state: 'intent', mode: undefined }, { log })).toBeNull()
     log.push(line(4, 'resumed'))
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.', isOver: true } })
+    expect(railWaitRow(record, { log })).toEqual(over)
   })
 
   it('shows no usage when the conversation is gone or nobody can read it, instead of failing', () => {
@@ -173,6 +179,8 @@ describe('a Spec that more than one computer has worked on', () => {
     const standing = (there: ToldOfSpec['there']): string => { told({ there }); return railRows(env, { facts, delivering: () => true, limitSpent: () => 'spent' })[0]!.standing }
     expect([standing({ ...others, held: 'quota' }), standing({ ...others, limitSpent: true }), standing({ ...others, delivering: true }), standing(null)]).toEqual(['paused-quota', 'paused-limit', 'delivering', 'queued'])
     expect(railRows(env, { facts, delivering: () => false })[0]).toMatchObject({ workedMs: 0, spentUsd: null })
+    // Which of them it is, when that computer says it better.
+    expect((['provider', 'signin', 'engine'] as const).map(why => standing({ ...others, held: 'network', why }))).toEqual(['paused-provider', 'paused-signin', 'paused-engine'])
   })
 
   it('does not say that one works when its computer has not been seen for a while', async () => {

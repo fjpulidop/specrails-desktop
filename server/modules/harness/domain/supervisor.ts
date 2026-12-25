@@ -151,9 +151,9 @@ export function superviseRail(facts: RailFacts): RailAction {
   if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
   // One that waited gave its place to another: it asks for one again, as one that begins does.
   if (facts.queued) return { kind: 'wait', why: 'queue' }
-  if (!facts.started) return { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
   if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
   if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
+  if (!facts.started) return { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
   const stuck = facts.rules.noProgress
   if (stuck) {
     const repeats = Math.max(facts.sameFailure, facts.idleTurns)

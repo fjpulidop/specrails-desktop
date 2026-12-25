@@ -10,7 +10,7 @@ import { specRules } from '../../specs/runtime/spec-records'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { proofsNotAccepted, type BuildEnv } from './build-service'
 import type { EngineWait, WaitReason } from '../domain/engine-wait'
-import { lookedAfter, readRailState, WAITS, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
+import { isRail, lookedAfter, readRailState, WAITS, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
 export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-provider' | 'paused-signin' | 'paused-engine' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
@@ -100,13 +100,14 @@ export function railStandingThere(record: Pick<SpecRecord, 'state'>, rail: Pick<
 
 /**
  * What the mission of a Spec shows of its last wait: one row for all of it, whatever it tries meanwhile, that says afterwards that
- * it is over. Kept under `key`, so that the same row is written again.
+ * it is over: it goes on, it stopped, or the person took it up. Kept under `key`, so that the same row is written again. Null when
+ * it has not waited, or its start was taken back: the mission it has then is not the one that waited.
  */
-export function railWaitRow({ log }: Pick<RailState, 'log'>): { key: string; row: { kind: 'rail-wait'; v: 1; code: string; since: string; said?: string; isOver?: true } } | null {
+export function railWaitRow(record: SpecRecord, { log }: Pick<RailState, 'log'> = { log: [] }): { key: string; row: { kind: 'rail-wait'; v: 1; code: string; since: string; said?: string; isOver?: true } } | null {
   const isWait = log.map(({ code }) => WAITS.test(code)), end = isWait.lastIndexOf(true)
-  if (end < 0) return null
+  if (end < 0 || !record.mode) return null
   const { at: since } = log[isWait.lastIndexOf(false, end) + 1]!, { code, detail } = log[end]!
-  return { key: `rail-wait:${since}`, row: { kind: 'rail-wait', v: 1, code, since, ...(detail ? { said: detail } : {}), ...(end < log.length - 1 ? { isOver: true } : {}) } }
+  return { key: `rail-wait:${since}`, row: { kind: 'rail-wait', v: 1, code, since, ...(detail ? { said: detail } : {}), ...(end < log.length - 1 || !isRail(record) ? { isOver: true } : {}) } }
 }
 
 /** What a rail that waits says besides its standing. What is finished waits for what its delivery needs. */

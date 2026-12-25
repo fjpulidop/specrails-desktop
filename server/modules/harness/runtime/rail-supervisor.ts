@@ -47,7 +47,7 @@ export interface RailState {
   conflictFor?: string
   harnessFailures: number
   finished?: boolean
-  /** Why it is waiting, so the same wait is written once. */
+  /** Why it is waiting. */
   waiting?: string
   /** The work is done and its delivery waits for something that passes. */
   deliver?: DeliveryWait
@@ -252,7 +252,8 @@ function returnToRail(ports: RailPorts, projectId: string, env: BuildEnv, record
   const quietSince = Math.max(Date.parse(state.leftAt), Date.parse(ports.lastSaidAt?.(record.conversationId) ?? '') || 0), now = ports.now()
   if (now.getTime() - quietSince < BACK_AFTER_MS) return record
   const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'building' ? startBuilding(current, 'alone', at) : current)
-  writeRailState(env, record.id, { ...state, leftAt: undefined, asks: undefined, log: kept([...state.log, { at: now.toISOString(), code: 'rejoined' }]) })
+  // Its place may be another one's by now: it goes in line.
+  writeRailState(env, record.id, { ...state, leftAt: undefined, asks: undefined, waiting: 'queue', log: kept([...state.log, { at: now.toISOString(), code: 'rejoined' }]) })
   ports.changed(projectId, change)
   return change.record
 }
@@ -401,11 +402,9 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         ports.deliverAgain?.(projectId, record.id)
       } else if (action.kind === 'wait') {
         if (action.interrupt) await ports.interrupt(conversationId, 'budget').catch(() => undefined)
-        if (state.waiting !== action.why) {
-          const code: RailLogCode = deliver && action.why === deliver.why ? 'waiting-delivery' : `waiting-${action.why}`
-          const detail = action.why === 'limit' ? limit : code === 'waiting-delivery' ? deliver!.said : action.why === own?.why ? own.said : undefined
-          state = { ...state, waiting: action.why, ...(state.log.at(-1)?.code === code ? {} : { log: log(code, detail ?? undefined) }) }
-        }
+        const code: RailLogCode = deliver && action.why === deliver.why ? 'waiting-delivery' : `waiting-${action.why}`
+        const detail = action.why === 'limit' ? limit : code === 'waiting-delivery' ? deliver!.said : action.why === own?.why ? own.said : undefined
+        state = { ...state, waiting: action.why, ...(state.log.at(-1)?.code === code ? {} : { log: log(code, detail ?? undefined) }) }
       } else if (action.kind === 'stop') {
         if (action.interrupt) await ports.interrupt(conversationId, action.rule).catch(() => undefined)
         if (!buildsHere(env, { spec: record.id })) continue
@@ -424,8 +423,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
           // Its checks are not read while a turn runs, and how it ended depends on them.
           ;({ ci, head } = await readChecks())
           if (!buildsHere(env, { spec: record.id })) continue
-          const again = decide(false)
-          if (again.kind === 'finish') action = again
+          const ended = decide(false)
+          if (ended.kind === 'finish') action = ended
         }
         state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' ? undefined : ci?.state) }
       }

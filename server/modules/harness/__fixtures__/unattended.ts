@@ -46,6 +46,7 @@ import type { CiState } from '../domain/supervisor'
 import { createBuildTurnContext, passBuildSession } from '../runtime/build-turns'
 import type { BuildEnv } from '../runtime/build-service'
 import type { ChainPorts } from '../runtime/chain-build'
+import { setHarnessConversationFacts } from '../runtime/harness-hosts'
 import { presentIntent } from '../runtime/intent-service'
 import { createRailPorts, startRailSupervisor, type RailPortDeps, type RailSupervisor } from '../runtime/rail-ports'
 import { noteDelivery, railLog, readRailState, resetRailState, type RailPorts, tryAgain, writeRailState } from '../runtime/rail-supervisor'
@@ -268,10 +269,16 @@ export async function unattended(options: UnattendedOptions = {}) {
       startTurn: async (id, text, key) => manager.goOnAfterNetwork(id) ? 'started' : manager.startAutomaticTurn(id, text, { turnKey: key, label: 'Specrails' }),
       abort: (id, by) => { manager.abort(id, { by }) }, deliverAgain: (projectId, id) => { const key = `${projectId}:${id}`; if (underWay.has(key)) return; underWay.add(key); setTimeout(() => { underWay.delete(key); deliver(projectId, id, 'specrails') }, 60_000) }, isOurs: async () => true,
       readCi: async (_cwd, prUrl) => { if (told.ciTakesMs) await new Promise(resolve => { setTimeout(resolve, told.ciTakesMs) }); const said = told.ci(specAt(prUrl)); return { state: ({ passing: 'green', failing: 'red', pending: 'pending', conflict: 'conflict', none: 'none' } as const)[said.state], failing: said.detail ? [said.detail] : [], headSha: said.head ?? null } as never },
-      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), changed: () => {}, moved: (projectId, record) => { const rail = readRailState(projects.get(projectId)!.env, record.id), wait = rail && railWaitRow(rail); moved.push({ at: new Date().toISOString(), projectId, record, asks: rail?.asks }); if (wait) manager.upsertSystemRow(record.conversationId!, wait.row, wait.key) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
+      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), changed: (projectId, { record }) => { showsWait(projectId, record) }, moved: (projectId, record) => { moved.push({ at: new Date().toISOString(), projectId, record, asks: readRailState(projects.get(projectId)!.env, record.id)?.asks }); showsWait(projectId, record) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
     }
     ports = createRailPorts(deps)
+    setHarnessConversationFacts(ports.conversation)
     supervisor = startRailSupervisor(ports, everyMs, error => { failures.push(error) }, 20, chains, () => awake.isSettled())
+  }
+  /** Whatever changes a Spec writes again what its mission says that it waits for, as server/index.ts does. */
+  const showsWait = (projectId: string, record: SpecRecord): void => {
+    const wait = railWaitRow(record, readRailState(projects.get(projectId)!.env, record.id))
+    if (wait) manager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   }
   const specAt = (prUrl: string): SpecRecord => { const [, projectId, id] = /\/([^/]+)-(\d+)$/.exec(prUrl)!; return loadSpec(projects.get(projectId!)!.env, Number(id)).record }
   /** What is under way gets to where it waits for the clock, or for the network. */
@@ -306,8 +313,8 @@ export async function unattended(options: UnattendedOptions = {}) {
     },
     /** The person writes to the agent that builds a Spec, as server/index.ts tells it. `byOrder`: from another computer of theirs, or from their phone, and nobody is here. */
     writes(id: number, text: string, project = 'shop', byOrder?: string): void {
-      const { env } = projects.get(project)!, conversationId = loadSpec(env, id).record.conversationId!
-      if (!byOrder) personJoined(env, conversationId)
+      const { env } = projects.get(project)!, conversationId = loadSpec(env, id).record.conversationId!, joined = byOrder ? undefined : personJoined(env, conversationId)
+      if (joined) showsWait(project, joined.record)
       void manager.sendMessage(conversationId, text, byOrder ? { byOrder } : {}).catch(error => failures.push(error))
     },
     /** They press the button that has its agent put the pull request of a Spec right, as its route does. */
@@ -338,8 +345,9 @@ export async function unattended(options: UnattendedOptions = {}) {
     codes: (id: number, project = 'shop'): string[] => railLog(projects.get(project)!.env, id, awake.gaps()).log.map(line => line.code),
     log: (id: number, project = 'shop') => railLog(projects.get(project)!.env, id, awake.gaps()).log,
     turnsOf: (id: number, project = 'shop'): Turn[] => engine.turns.filter(turn => turn.spec === id && projectOf(turn.conversationId).projectId === project),
-    /** Where the person sees each Spec of a project. */
-    standing: (id: number, project = 'shop'): string => railRows(projects.get(project)!.env, { facts: ports.conversation, delivering: spec => ports.delivering(project, spec), limitSpent: () => told.limitSpent(project) }).find(row => row.id === id)!.standing,
+    /** A Spec as the person sees it in Rails. */
+    row: (id: number, project = 'shop') => railRows(projects.get(project)!.env, { facts: ports.conversation, delivering: spec => ports.delivering(project, spec), limitSpent: () => told.limitSpent(project) }).find(row => row.id === id)!,
+    standing: (id: number, project = 'shop'): string => app.row(id, project).standing,
     /** What the inbox asks of the person. */
     inbox: (project = 'shop') => specInboxItems({ project: { id: project, name: project }, env: projects.get(project)!.env, facts: ports.conversation }, new Date().toISOString()),
     /** The person has put right what an item of the inbox asks for, and says so there. */
@@ -351,7 +359,7 @@ export async function unattended(options: UnattendedOptions = {}) {
       const [found] = /const activeWork = \(\) => \{[\s\S]*?\n {2}\}/.exec(fs.readFileSync(path.join(__dirname, '../../../index.ts'), 'utf8')) ?? []
       return new Function('agentChatManager', 'railsAtWork', 'railPorts', `${found}; return activeWork()`)(manager, railsAtWork, ports) as { missions: number; runs?: number }
     },
-    async ends(): Promise<void> { if (supervisor) await app.closesApp(); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
+    async ends(): Promise<void> { if (supervisor) await app.closesApp(); setHarnessConversationFacts(null); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
   }
   return app
 }

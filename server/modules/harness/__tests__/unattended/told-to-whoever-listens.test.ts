@@ -34,10 +34,13 @@ describe('the session of the engine expired', () => {
     expect(journal.read(0, { match: 'attention' } as never, 500).events.map(({ refKind, hold }) => [refKind, hold])).toEqual([['spec', 'signin']])
   })
 
+  /** What the conversations of these Specs say, but for what was said to their agents. */
+  const said = (ids: number[]): string[][] => ids.map(id => (app.db.prepare("SELECT role, content FROM agent_messages WHERE conversation_id = ? AND NOT (role = 'user') ORDER BY rowid").all(app.record(id).conversationId) as Array<{ role: string; content: string }>).map(({ content }) => content))
+
   it('each conversation says it in one row, which says too when it is over', { timeout: 60_000 }, async () => {
     const ids = await signedOut(3)
     await app.goesBy({ hours: 8 })
-    const rows = (): string[][] => ids.map(id => (app.db.prepare("SELECT role, content FROM agent_messages WHERE conversation_id = ? AND NOT (role = 'user') ORDER BY rowid").all(app.record(id).conversationId) as Array<{ role: string; content: string }>).map(({ content }) => content))
+    const rows = (): string[][] => said(ids)
     expect(rows().map(contents => contents.length)).toEqual([1, 1, 1])
     expect(rows().flat().every(content => content.includes('waiting-signin') && !content.includes('isOver'))).toBe(true)
     app.engine.answers = () => ({ kind: 'works', minutes: 20, delivers: true })
@@ -46,5 +49,15 @@ describe('the session of the engine expired', () => {
     expect(rows().every(contents => contents.filter(content => content.includes('rail-wait')).length === 1 && contents[0]!.includes('isOver'))).toBe(true)
     // Nothing of a failed try is unread, and no window shows a notice of it.
     expect(app.messages.filter(message => (message as { type: string }).type === 'agent_error').every(message => 'waits' in (message as object))).toBe(true)
+  })
+
+  it('the row says that it is over when the person takes the Spec up, and there is another one if it goes back to its rail and still waits', { timeout: 60_000 }, async () => {
+    const [id] = await signedOut(1), waits = (): boolean[] => said([id!])[0]!.filter(content => content.includes('rail-wait')).map(content => !content.includes('isOver'))
+    await app.goesBy({ hours: 1 })
+    expect(waits()).toEqual([true])
+    app.writes(id!, 'How is it going?')
+    expect(waits()).toEqual([false])
+    await app.goesBy({ minutes: 45 })
+    expect([app.record(id!).mode, app.standing(id!), waits()]).toEqual(['alone', 'paused-signin', [false, true]])
   })
 })

@@ -60,6 +60,21 @@ describe('the person launches a Spec', () => {
     expect(app.record(id).state).toBe('delivered')
   })
 
+  it('and writes to it while it works, and another one takes its place: it goes back in line, and no more of them work than there are places', { timeout: 60_000 }, async () => {
+    app = await unattended({ places: 1 })
+    const id = app.rail(), other = app.rail()
+    app.engine.answers = turn => turn.text.includes('By the way') ? { kind: 'idles', minutes: 1 } : { kind: 'works', minutes: 20, delivers: app.turnsOf(other).length > 4 }
+    await app.goesBy({ minutes: 5 })
+    app.writes(id, 'By the way, use the small logo.')
+    // It is answered when its turn ends, a quarter of an hour later, and half an hour after that it goes back.
+    await app.goesBy({ hours: 1 })
+    expect([app.record(id).mode, app.standing(id), app.standing(other)]).toEqual(['alone', 'queued', 'working'])
+    expect(app.codes(id).slice(-2)).toEqual(['rejoined', 'waiting-queue'])
+    app.engine.peak = 0
+    await app.goesBy({ hours: 3 })
+    expect([app.standing(id), app.standing(other), app.engine.peak]).toEqual(['delivered', 'delivered', 1])
+  })
+
   it.each(['signedOut', 'overloaded'] as const)('that waited, once they put right what was missing: it begins within a minute (%s)', async words => {
     app = await unattended({ places: 1 })
     const id = app.rail()

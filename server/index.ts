@@ -26,6 +26,7 @@ import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-prep
 import { setHarnessConversationFacts, setHarnessGaps, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { personJoined } from './modules/harness/runtime/start-build'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { createAwakeLog } from './modules/power/awake'
 import { askedByPerson } from './asked-by-person'
 import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from './engine-turns'
@@ -1072,11 +1073,17 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
-      const env = harnessEnv(projectId), rail = env && readRailState(env, record.id), wait = rail && railWaitRow(rail)
-      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: rail?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
-      if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: readRailState(env, record.id)?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
     delivering: isDelivering,
+  })
+  // What a Spec built alone waits for is one row of its mission, written again with whatever changes the Spec: a stop, or the person who takes it up, ends the wait too.
+  getMobileEventBus().onMessage((message) => {
+    const { type, projectId, ticketId } = message as { type: string; projectId?: string; ticketId?: number }
+    const env = type === 'spec_record_updated' && projectId && ticketId ? harnessEnv(projectId) : null, record = env && readSpecRecord(env.projectHome, ticketId!)
+    const wait = env && record && railWaitRow(record, readRailState(env, record.id))
+    if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
