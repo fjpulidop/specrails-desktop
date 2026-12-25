@@ -2,7 +2,7 @@
  * An agent presents what it is defining with the person: one Intent, or several steps of a plan. All of it is stored and
  * shown at once; then it is read, and the answer says what its agent has to know of each and the one thing that is next.
  */
-import { lacking, strandedChoices, type DefineInput } from '../../specs/domain/intent-card'
+import { lacking, strandedChoices, unanswered, type DefineInput } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 import { fields, refuse, type Said, type SpecRecord } from '../../specs/domain/spec-record'
@@ -17,6 +17,7 @@ import { commitsSeen, hasCode, placeIn, type LookedAtRepository } from './intent
 import { noteTold, toldOf } from './intent-news'
 import { CALL_WAITS_MS, readPresented, type ReadingPorts } from './intent-reading'
 import { presentIntent, type PresentFacts, type Presented } from './intent-service'
+import { intentKey } from './intent-shown'
 import { isBeingPlanned, presentSteps } from './plan-service'
 
 export interface WhatIsPresented {
@@ -48,7 +49,20 @@ export interface PresentedByAgent {
 }
 
 const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them: the change is yours, and their yes is still theirs to give.'
-const MORE_THAN_THEY_SAID = 'You changed more than they said: their yes is theirs to give, on the card.'
+const MORE_THAN_THEY_SAID = 'You changed more than they said: a yes they gave with those words does not cover it. They look at it and say yes, here or on the card.'
+
+/** Of each Intent, the last words of the person that its agent follows, and how they had it when they wrote them. The latest ones: it is asked for within a turn. */
+const fronts = new Map<string, NonNullable<PresentFacts['front']>>()
+const FRONTS_KEPT = 50
+function frontOf(env: BuildEnv, existing: SpecRecord, said: Said | null | undefined): PresentFacts['front'] {
+  const key = intentKey(env, existing.id), kept = fronts.get(key)
+  // What was changed after they had written it was not in front of them.
+  if (!said || (kept && (kept.said.messageId ?? kept.said.at) === (said.messageId ?? said.at)) || (existing.passed !== undefined && Date.parse(said.at) < Date.parse(existing.updatedAt))) return kept
+  fronts.delete(key)
+  fronts.set(key, { said, record: existing })
+  if (fronts.size > FRONTS_KEPT) fronts.delete(fronts.keys().next().value!)
+  return fronts.get(key)
+}
 
 export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given: WhatIsPresented, from: PresentedFrom, ports: DefiningPorts): Promise<PresentedByAgent> {
   const until = Date.now() + CALL_WAITS_MS, { conversationId } = given, place = placeIn(from.repositories)
@@ -60,9 +74,9 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
 
   const before = new Map<number, { record: SpecRecord; told?: IntentFacts; said?: Said | null }>()
   const knows = (existing: SpecRecord | undefined, index: number): PresentFacts => {
-    const said = existing?.wordedAt && from.said ? from.said(existing) : undefined, told = existing && toldOf(env, existing.id)
+    const said = existing?.wordedAt && from.said ? from.said(existing) : undefined, told = existing && toldOf(env, existing.id), front = existing && frontOf(env, existing, said)
     if (existing) before.set(existing.id, { record: existing, ...(told ? { told } : {}), ...(said === undefined ? {} : { said }) })
-    return { place, ...(from.pictures?.length ? { pictures: from.pictures } : {}), ...(commits[index]?.length ? { commits: commits[index] } : {}), ...(told ? { told } : {}), ...(said ? { said } : {}) }
+    return { place, ...(from.pictures?.length ? { pictures: from.pictures } : {}), ...(commits[index]?.length ? { commits: commits[index] } : {}), ...(told ? { told } : {}), ...(said ? { said } : {}), ...(front ? { front } : {}) }
   }
   const { steps, refused, chain, chainChanged } = isPlan ? presentSteps(author, env, conversationId!, { entries: sent, isList: given.steps !== undefined, name: given.plan }, 'agent', knows) : { ...one(author, env, given, knows), refused: [], chainChanged: false, chain: undefined }
   for (const { change, created } of steps) ports.onStored(change!, created)
@@ -75,13 +89,14 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     const { next, marks, hasWritten, asked, detail } = await readPresented(env, id, ports, { ...(conversationId ? { conversationId } : {}), hasCode: code, waits, until })
     const known = before.get(id), after = loadSpec(env, id).record, missing = lacking(after, env.repositories?.())
     // The yes they may have given with their words covers what they had in front, with little more than what they asked for.
-    const covers = (of: SpecRecord): boolean => of.wordedAt === known?.record.wordedAt
+    const isCovered = known?.said !== null && after.state === 'intent' && after.passed !== undefined && !unanswered(after).length
+    const wentBeyond = Boolean(known && (known.said || known.record.passed !== undefined) && record.wordedAt !== known.record.wordedAt)
     // What they did before this call, and while it was being read.
     const meanwhile = [known?.told ? newsOf(known.told, known.record) : '', newsOf(factsOf(record), after)].filter(Boolean).join(' ')
     noteTold(env, after)
     return {
-      id, ...(chain && step ? { step } : {}), created, next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(known?.said && covers(after) ? { said: true as const } : {}),
-      left: [...left, ...(known?.said === null ? [NOT_THEIR_WORDS] : known?.said && !covers(record) ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
+      id, ...(chain && step ? { step } : {}), created, next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
+      left: [...left, ...(known?.said === null ? [NOT_THEIR_WORDS] : wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))
   return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}) }

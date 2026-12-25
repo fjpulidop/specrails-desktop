@@ -57,9 +57,25 @@ describe('an agent presents an Intent', () => {
     const said = await send({ intent: { keep: true, criteria: [{ text: 'The header is in bold.' }] } }, { said: () => theirs })
     expect(said.intents[0]).toMatchObject({ said: true, left: [] })
     // More than they said is another Intent: a yes given with those words does not cover it.
-    const more = await send({ intent: { keep: true, criteria: ['One.', 'Two.', 'Three.'] as never } }, { said: () => theirs })
-    expect(more.intents[0]!.left).toEqual(['You changed more than they said: their yes is theirs to give, on the card.'])
-    expect(more.intents[0]).not.toHaveProperty('said')
+    const beyond = (given: PresentedByAgent): void => {
+      expect(given.intents[0]!.left).toEqual([expect.stringContaining('You changed more than they said')])
+      expect(given.intents[0]).not.toHaveProperty('said')
+    }
+    beyond(await send({ intent: { keep: true, criteria: ['One.', 'Two.', 'Three.'] as never } }, { said: () => theirs }))
+    // What it does by itself after them counts with them, and more than that is its own.
+    await send({ intent: { keep: true, criteria: [{ text: 'It has the date.' }] } }, { said: () => ({ ...theirs, messageId: '8' }) })
+    expect((await send({ intent: { keep: true, constraints: ['Only for the owner.'] } })).intents[0]).toMatchObject({ said: true, left: [] })
+    beyond(await send({ intent: { keep: true, constraints: ['Only for the owner.'], outOfScope: ['Printing it.', 'Sending it.'] } }))
+  })
+  it('counts what changes from what they had in front when they wrote it, and from nothing with what they write next', async () => {
+    const lines = (...texts: string[]): Partial<WhatIsPresented> => ({ intent: { keep: true, criteria: texts.map((text, index) => ({ id: `C${index + 1}`, text })) } })
+    const says = (messageId: string): Partial<PresentedFrom> => ({ said: () => ({ text: 'And in bold', at: new Date().toISOString(), messageId }) })
+    await send({ intent: { ...INTENT, criteria: ['One.', 'Two.', 'Three.', 'Four.'] as never } })
+    // The same three worded again are the same three.
+    for (const words of ['in red', 'in blue']) expect((await send(lines(`First ${words}.`, `Second ${words}.`, `Third ${words}.`), says('7'))).intents[0]).toMatchObject({ said: true, left: [] })
+    expect(now(1).passed).toBe(3)
+    expect((await send({ intent: { keep: true, criteria: [{ id: 'C4', text: 'Four. It is red.' }] } }, says('8'))).intents[0]).toMatchObject({ said: true, left: [] })
+    expect(now(1).passed).toBe(1)
     const wordedAt = now(1).wordedAt
     const own = await send({ intent: { keep: true, criteria: [{ text: 'The header is blue.' }] } }, { said: () => null })
     expect(own.intents[0]!.left).toEqual([expect.stringContaining('Those words are not something they wrote')])

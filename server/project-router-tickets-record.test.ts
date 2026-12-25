@@ -290,14 +290,15 @@ describe('the Spec of a card', () => {
     const { id } = (await send({ ...INTENT, conversationId: mission })).body.record
     const change = { keep: true, criteria: [{ text: 'The header is in bold.' }], words }
     expect((await send(change)).body.intents[0]).toMatchObject({ left: [expect.stringContaining('Those words are not something they wrote')] })
-    const front = readSpecRecord(projectHome(), id)!
     // They write it a while later.
-    writeSpecRecord(projectHome(), { ...front, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+    const aWhileAgo = () => writeSpecRecord(projectHome(), { ...readSpecRecord(projectHome(), id)!, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+    aWhileAgo()
     addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: `${words}.` })
+    // Whoever is not the agent of that mission brings nobody's words.
+    expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: mission, by: 'agent', ...change })).body.intents[0]).not.toHaveProperty('said')
+    aWhileAgo()
     const taken = await send({ ...change, criteria: [{ text: 'The header is in bold and black.' }] })
     expect(taken.body.intents[0]).toMatchObject({ said: true, left: [] })
-    // Whoever is not the agent of that mission brings nobody's words.
-    expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: mission, by: 'agent', keep: true, seeing: 'Open it.', words })).body.intents[0]).not.toHaveProperty('said')
   })
 
   it('changes one part of an Intent over its own route, leaving the rest as it is written', async () => {

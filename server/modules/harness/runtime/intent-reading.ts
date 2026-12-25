@@ -3,13 +3,14 @@
  *
  * What the reader marks goes to the agent, in the answer of that same call, and the agent settles it before the person
  * has to look at any of it. What it writes between one message of the person and the next is a cycle: two looks at most,
- * one for a small change, and then the reading is closed and what is left of it is placed (`closeReading`). Whoever opens
- * a cycle closes it: the end of the agent's turn does, or a minute without a word when no turn is running.
+ * one for a small change or for what they asked for in passing, and then the reading is closed and what is left of it is
+ * placed (`closeReading`). Whoever opens a cycle closes it: the end of the agent's turn does, or a minute without a word
+ * when no turn is running.
  *
  * All of it lives in memory. After a restart nobody is at it, and the Intent says by itself what is still to be read
  * (`shownIntent`).
  */
-import { beginReading, closeReading, intentView, lookedAtProject, looksFor, noteReading } from '../../specs/domain/intent-card'
+import { beginReading, closeReading, intentView, isInPassing, lookedAtProject, looksFor, noteReading } from '../../specs/domain/intent-card'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { SpecRecordError, openMarks, saveSpec, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
@@ -125,7 +126,7 @@ function look(place: Place, round: number): Promise<IntentStanding> {
     if (!intentUnread(record) || !canBeRead(record)) return standingOf(env, record)
     noteUnderWay('reading', env, id, true)
     try {
-      const begun = write(place, (current, now) => beginReading(current, round, now)).record
+      const begun = write(place, (current, now) => beginReading(current, isInPassing(current) ? 2 : round, now)).record
       const read = await withReader(env, () => checkIntent(env, id, place.readerOf(begun)))
       if (read.change) announce(place, read.change)
       return read
@@ -199,7 +200,7 @@ async function goThrough(cycle: Cycle): Promise<PresentedReading> {
   try {
     const { record } = loadSpec(env, id)
     let read: IntentStanding | undefined
-    if (cycle.looks < looksFor(record) && intentUnread(record)) {
+    if (cycle.looks < (isInPassing(record) ? 1 : looksFor(record)) && intentUnread(record)) {
       cycle.looks += 1
       read = await look(cycle, cycle.looks)
     }

@@ -171,6 +171,12 @@ agent settles the marks before the person has to look at any of it.
   they write in their own words goes to the agent (`afterTheirHand`, `askAgent`), and the
   rest is read again once they leave it alone. The agent learns all they did at the start
   of its next turn ([runtime/intent-news.ts](runtime/intent-news.ts)).
+- **A yes can come with a change** ("yes, but with a semicolon"). What an agent changes with
+  the person's own words (`words`), and after them, needs no other yes: up to one piece for
+  each word they wrote, three at least, counted from the Intent as they had it when they
+  wrote them (`changedInPassing` in [`intent-card.ts`](../specs/domain/intent-card.ts)).
+  Settling what the reader marks in those is part of it, and they are looked at once. With
+  more than that, or a question or warning they have not seen, they have to say yes again.
 - [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
   answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
   was found, the project's guides and what is already decided, so it does not ask it again. A

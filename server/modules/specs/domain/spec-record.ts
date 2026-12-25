@@ -262,7 +262,7 @@ export interface SpecRecord {
   careful?: string[]
   /** The last time someone other than the person changed what the Intent says: a yes in words has to come after it. */
   wordedAt?: string
-  /** How many of its pieces the agent changed on the person's words since then. */
+  /** How many of its pieces the agent has changed on the last words of the person, who had it in front when they wrote them. */
   passed?: number
   /** The person's one gesture: it accepted and saved the Intent, and said what follows. */
   agreed?: { at: string; via: AgreedVia; then: AgreedNext; said?: Said }
