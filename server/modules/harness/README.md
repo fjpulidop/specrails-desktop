@@ -155,7 +155,9 @@ agent settles the marks before the person has to look at any of it.
 - [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
   answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
   was found, the project's guides and what is already decided, so it does not ask it again. A
-  suggestion with a figure that is in none of that is dropped.
+  suggestion with a figure that is in none of that is dropped. The second look is only at how
+  the first was settled, and says little. It does not open the repository: tried on recorded
+  Intents, it found no more there and took twice as long.
 - [runtime/intent-service.ts](runtime/intent-service.ts): one reading. A failure of
   Specrails itself (`HarnessFailure`) is retried once and never looks like a refusal.
 - [runtime/intent-shown.ts](runtime/intent-shown.ts): how an Intent stands, with what is

@@ -229,7 +229,7 @@ describe('what the person decides on the card', () => {
     expect(open.openQuestions).toEqual(defined().openQuestions)
     expect(open.criteria).toEqual(defined().criteria)
     // An option written out by hand is that option; anything else is what they wrote, and writes nothing by itself.
-    expect(texts(answerQuestion(defined(), 0, { answer: ' Comma ' }, T1))).toContain('C3: The columns are separated by commas.')
+    for (const answer of [' Comma ', 'comma.']) expect(answerQuestion(defined(), 0, { answer }, T1)).toMatchObject({ openQuestions: [{ answer: 'Comma', wrote: [{ text: 'The columns are separated by commas.' }] }] })
     expect(answerQuestion(defined(), 0, { answer: 'Tabs' }, T1)).toMatchObject({ openQuestions: [{ answer: 'Tabs', settledBy: 'person' }], criteria: defined().criteria })
     // What the Intent already says is not written twice, and does not go with the choice.
     const already = changeIntentPart(defined(), { text: 'The columns are separated by commas.' }, T1)

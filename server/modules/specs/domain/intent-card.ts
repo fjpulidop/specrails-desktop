@@ -373,6 +373,9 @@ export function strandedChoices(record: SpecRecord): string[] {
   })]
 }
 
+/** What is said, whatever its case, its spaces and how it ends. */
+const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!。]+$/, '').trim()
+
 export type QuestionAnswer = { option: number } | { answer: string } | { delegated: true } | { open: true }
 /** The person settles a question, or takes back what they had said. An option writes the criteria it carries. */
 export function answerQuestion(record: SpecRecord, position: number, given: QuestionAnswer, now: string, said?: Said): SpecRecord {
@@ -394,8 +397,8 @@ function settleQuestion(record: SpecRecord, position: number, given: QuestionAns
   } else if ('answer' in given) {
     const answer = clean(given.answer, SPEC_LIMITS.text, 'An answer')
     if (!answer) refuse('missing-field', 'An answer, an option, delegated: true to leave it to the agent, or open: true to take it back.')
-    // Written out word for word, an option is that option.
-    const option = asked.options?.findIndex(item => item.text === answer) ?? -1
+    // Written out, an option is that option.
+    const option = asked.options?.findIndex(item => plain(item.text) === plain(answer)) ?? -1
     if (option >= 0) return settleQuestion(record, position, { option }, by, said, writes)
     settled = { ...asked, answer, ...mine }
   } else if ('delegated' in given) settled = { ...asked, delegated: true, ...mine }
