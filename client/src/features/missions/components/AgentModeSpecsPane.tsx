@@ -17,6 +17,7 @@ import { RailTrack } from '../../../components/brand/RailTrack'
 import { cn } from '../../../lib/utils'
 import type { LocalTicket, TicketStatus } from '../../../types'
 import { cardBoardStatus, cardSpecState, SpecStateBadge } from '../../specs/components/SpecStateBadge'
+import { ScheduledMark } from '../../schedule/components/ScheduledMark'
 import { ChainChip } from '../../specs/components/spec-chain/ChainChip'
 import { SpecElsewhereMark } from '../../specs/components/SpecElsewhereMark'
 import { useTicketDetailModal } from '../../specs/context/TicketDetailModalContext'
@@ -112,6 +113,7 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
         <ChainChip projectId={projectId} specId={ticket.id} compact className="shrink-0" />
         <SpecElsewhereMark projectId={projectId} specId={ticket.id} narrow="hidden" className="shrink-0" />
         <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="shrink-0" />
+        <ScheduledMark projectId={projectId ?? undefined} specId={ticket.id} />
       </button>
       {elsewhere && (
         <button

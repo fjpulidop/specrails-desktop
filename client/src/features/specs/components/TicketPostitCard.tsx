@@ -10,6 +10,7 @@ import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecStateBadge } from './SpecStateBadge'
+import { ScheduledMark } from '../../schedule/components/ScheduledMark'
 import { ChainChip } from './spec-chain/ChainChip'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
@@ -244,6 +245,7 @@ export function TicketPostitCard({
           )}
           {/* Where its Spec stands (Intent, saved, being built, stopped and by which rule, delivered…). */}
           <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="h-5" />
+          <ScheduledMark specId={ticket.id} />
           {/* Its place in a chain, when it is in one. */}
           <ChainChip specId={ticket.id} compact className="shrink-0" />
         </div>

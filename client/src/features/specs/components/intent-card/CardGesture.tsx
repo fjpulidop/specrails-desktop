@@ -118,7 +118,7 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
             {noticed.news > 0 && !off && !waits && !sent && <span className="block"><button type="button" className={SAYS_WHERE} data-testid="spec-intent-news" onClick={() => { const first = noticed.first(); if (first) goTo(first) }}>{t('card.news', { count: noticed.news })}</button></span>}
           </p>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-            {onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('card.limits')}</button>}
+            {onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('schedule:launch.limits')}</button>}
             {others.map((then) => (
               <Button key={then} type="button" variant={then === 'save' ? 'ghost' : 'outline'} size="sm" data-testid={testIds[then]} className={cn('gap-1.5', OFF, GIVEN)} onClick={() => press(then)} {...stateOf(then)}>{markOf(then)}{wordsOf(then)}</Button>
             ))}

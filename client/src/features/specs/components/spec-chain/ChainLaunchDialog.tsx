@@ -11,14 +11,14 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import type { AgreeResult } from '../../hooks/useAgreement'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { AgentRuntimeSelector } from '../../../missions/components/AgentRuntimeSelector'
-import { useAgentProviderCatalog } from '../../../missions/components/useAgentProviderCatalog'
-import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
-import { defaultReasoningEffortForProvider, isPublicProvider, reasoningEffortsForProvider } from '../../../providers/lib/provider-capabilities'
+import { useEngineChoice, type EngineChosen } from '../../../missions/components/useEngineChoice'
 import { SPEC_RULE_NAMES, type SpecChain, type SpecRuleName, type SpecRules } from '../../lib/spec-record'
 import { CommandsInLaunch, useCommandsElsewhere } from '../spec-panel/CommandsElsewhere'
 import { applyRules, rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
 import { useSpecAction } from '../spec-panel/spec-actions'
 import { useWhere, WhereToBuild } from '../spec-panel/WhereToBuild'
+import { LaunchCheck } from '../../../schedule/components/LaunchCheck'
+import { useWhen, WhenChoice } from '../../../schedule/components/WhenChoice'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -33,22 +33,9 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
   const { t } = useTranslation('specPanel')
   const [project, setProject] = useState<SpecRules | null>(null)
   const [rules, setRules] = useState<SpecRules | null>(null)
-  const { t: tAgent } = useTranslation('agent')
   const { busy, run } = useSpecAction()
   // Who builds its Specs: chosen here, starting from the agent that would build them now.
-  const [engine, setEngine] = useState<{ provider: string; model?: string; effort?: string } | null>(null)
-  const { availableIds, labels } = useAvailableProviders()
-  // While the catalogs load (or when one cannot be read), what is known so far is used.
-  const known = availableIds ?? []
-  const provider = engine?.provider ?? chain.builtBy?.provider ?? known.find(isPublicProvider) ?? 'claude'
-  const catalog = useAgentProviderCatalog(provider)
-  const models = catalog.models ?? []
-  const model = engine?.model ?? models.find((entry) => entry.default)?.value ?? models[0]?.value ?? ''
-  const modelEfforts = reasoningEffortsForProvider(provider, model) as readonly string[]
-  const efforts = (catalog.efforts ?? []).filter((level) => modelEfforts.includes(level))
-  // The effort asked for stays while the catalog loads or names no tiers; once it does, only one the model offers.
-  const effort = engine?.effort && (catalog.status !== 'ready' || !efforts.length || efforts.includes(engine.effort)) ? engine.effort : defaultReasoningEffortForProvider(provider, model) ?? ''
-  const providers = [provider, ...known].filter((id, index, all) => isPublicProvider(id) && all.indexOf(id) === index)
+  const [engine, setEngine] = useState<EngineChosen | null>(null), builder = useEngineChoice(engine ?? chain.builtBy ?? null, setEngine)
   // Each opening starts from the project's rules.
   useEffect(() => {
     if (!open) return
@@ -60,21 +47,21 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
   }, [open, projectId])
 
   const commands = useCommandsElsewhere(projectId, { chain: chain.id }, open), where = useWhere(projectId, `chain/${chain.id}`, open)
+  const left = chain.members.filter(({ state }) => state !== 'delivered' && state !== 'closed' && state !== 'discarded').length
+  const when = useWhen(projectId, { chain: chain.id }, left, open), isNow = !!where.computer || when.kind === 'now'
   const confirm = (): void => {
     void run('launch-chain', async () => {
       if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
       const agreed = onAgree ? await onAgree() : 'done'
       if (agreed !== 'done') { if (agreed === 'stopped') onOpenChange(false); return }
-      if (where.computer) {
-        // Each of its Specs that has not started carries them, as when it is launched here.
-        if (rules && project) for (const { id } of chain.members.filter(({ state }) => state === 'saved' || state === 'intent')) {
-          const { record, rules: before } = await specApi.standing(projectId, id)
-          await applyRules(projectId, id, before, rules, project, new Set(Object.keys(record.rules)))
-        }
-        if (await where.launch()) { onOpenChange(false); onLaunched?.() }
-        return
+      // On another computer, or at another hour, each of its Specs that has not started carries them.
+      if ((where.computer || !isNow) && rules && project) for (const { id } of chain.members.filter(({ state }) => state === 'saved' || state === 'intent')) {
+        const { record, rules: before } = await specApi.standing(projectId, id)
+        await applyRules(projectId, id, before, rules, project, new Set(Object.keys(record.rules)))
       }
-      await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, { provider, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
+      if (where.computer) { if (await where.launch()) { onOpenChange(false); onLaunched?.() } return }
+      if (!isNow) { if (await when.schedule({ engine: builder.value, isSaved: !!onAgree })) onOpenChange(false); return }
+      await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, builder.value)
       onOpenChange(false)
       onLaunched?.()
     })
@@ -89,19 +76,16 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         </DialogHeader>
         <DialogBody className="py-1">
           <WhereToBuild where={where} />
+          {!where.computer && <WhenChoice chosen={when} />}
+          {!where.computer && isNow && <LaunchCheck projectId={projectId} target={{ chain: chain.id }} agent={builder.value.provider} onLeave={() => onOpenChange(false)} />}
           <CommandsInLaunch commands={commands} />
-          {place && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
+          {place && isNow && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
           {!where.computer && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
               <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>
               <p className="text-caption text-muted-foreground">{t('chain.launchDialog.engineHint')}</p>
             </div>
-            <AgentRuntimeSelector provider={provider} providers={providers.map((value) => ({ value, label: tAgent(`provider.${value}`, { defaultValue: labels?.[value] ?? value }) }))}
-              models={models} model={model} efforts={efforts} effort={effort} defaultEffort={defaultReasoningEffortForProvider(provider, model) ?? ''}
-              status={catalog.status} customModelAliases={catalog.customModelAliases}
-              onProvider={(value) => setEngine({ provider: value })}
-              onModel={(value) => setEngine({ provider, model: value })}
-              onEffort={(value) => setEngine({ provider, ...(model ? { model } : {}), ...(value ? { effort: value } : {}) })} />
+            <AgentRuntimeSelector {...builder.selector} />
           </div>}
           {rules && (
             <>
@@ -116,8 +100,8 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || !commands || !where.canLaunch || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
-            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : t('chain.launchDialog.confirm')}
+          <Button type="button" disabled={busy !== null || !when.isReady || !commands || !where.canLaunch || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
+            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : isNow ? t('chain.launchDialog.confirm') : when.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

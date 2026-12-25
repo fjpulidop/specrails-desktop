@@ -252,11 +252,12 @@ export function PlaceHistoryProvider({ children }: { children: ReactNode }) {
       label = title ? tt('places.specTitled', { id: spec, title }) : tt('places.spec', { id: spec })
     } else if (overlay) {
       label = tt(`places.overlays.${overlay}`)
-    } else if (modeRef.current === 'agent' && mission && !path.startsWith('/docs')) {
+    } else if (modeRef.current === 'agent' && mission && !path.startsWith('/docs') && !path.startsWith('/schedule')) {
       const title = resolve('mission', mission)
       resolved = !!title
       label = title ? tt('places.missionTitled', { title }) : tt('places.mission')
     } else if (path.startsWith('/docs')) label = tt('places.routes.docs')
+    else if (path.startsWith('/schedule')) label = tt('schedule:title')
     else if (path.startsWith('/plugins')) label = tt('places.routes.plugins')
     else if (path === '/analytics') label = tt('places.routes.analytics')
     else if (path === '/code') label = tt('places.routes.code')

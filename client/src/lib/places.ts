@@ -65,7 +65,7 @@ export interface PlaceEntry extends PlaceLocation {
  *   (`/plugins`).
  * - Mission mode: the mission + overlays (spec, overlay). Board routes
  *   (`/analytics`...) render nothing there, so they collapse onto the mission
- *   itself; `/docs` stays a real routed place; `/plugins` maps to its modal
+ *   itself; `/docs` and `/schedule` stay real routed places; `/plugins` maps to its modal
  *   form. See `isComposeKey` for the compose screen.
  */
 export function placeKey(entry: PlaceLocation & { projectId?: string | null }, mode: PlaceMode): string | null {
@@ -86,8 +86,8 @@ export function placeKey(entry: PlaceLocation & { projectId?: string | null }, m
   }
 
   const mission = params.get(MISSION_PARAM) ?? ''
-  const isDocsRoute = path.startsWith('/docs')
-  return `a|${project}|${isDocsRoute ? path : '/'}|m=${mission}|s=${spec}|o=${overlay}${inbox}`
+  const isRouted = path.startsWith('/docs') || path.startsWith('/schedule')
+  return `a|${project}|${isRouted ? path : '/'}|m=${mission}|s=${spec}|o=${overlay}${inbox}`
 }
 
 /**
