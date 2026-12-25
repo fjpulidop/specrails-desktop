@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { parseTimestampMs, toDate, compactRelativeTime, localizedRelativeTime, shortDay } from '../relative-time'
+import { parseTimestampMs, toDate, compactRelativeTime, localizedRelativeTime, shortDay, shortTime } from '../relative-time'
 import i18n, { loadLanguage } from '../i18n'
 
 describe('parseTimestampMs — naive SQLite datetime is UTC, not local', () => {
@@ -66,5 +66,10 @@ describe('shortDay', () => {
     expect(written()).toEqual(['5 dic', '5 dic, 00:07'])
     await i18n.changeLanguage('ja')
     expect(written()).toEqual(['12月5日', '12月5日 00:07'])
+  })
+
+  it('writes an hour alone, whether it comes as a date or as a moment', () => {
+    const at = new Date(2026, 11, 5, 23, 4)
+    expect([shortTime(at.toISOString()), shortTime(at.getTime())]).toEqual(['23:04', '23:04'])
   })
 })

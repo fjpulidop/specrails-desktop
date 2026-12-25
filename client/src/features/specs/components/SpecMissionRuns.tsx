@@ -42,7 +42,7 @@ import { useStandingsOf } from '../hooks/useStandingsOf'
 import { isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, railRunState, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
@@ -160,7 +160,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing && railRunState(known.standing) === 'paused' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.intent && summary.criteria.total > 0 ? STAGE_STATE[summary.intent.stage] : specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)

@@ -15,19 +15,21 @@ export const standingLabel = (t: SpecT, standing: RailStanding): string => t(`st
 export const stepWords = (t: SpecT, step: PlanStep): string => t('rails.step', { ...step })
 export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.name.${rule}`)
 
-/** Why a Spec stopped: the rule in the person's words, and what was written about it when somebody wrote it. */
-export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string } {
+/** Why a Spec stopped: the rule in the person's words, what was written about it when somebody wrote it, and what its engine said when its last turns failed. */
+export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string; said?: string } {
   // The agent (it needs something only a person has) and the person write their own reason; the supervisor's are worded here.
   const written = stop.rule === 'personOnly' || stop.rule === 'person' || stop.rule === 'machine' || stop.rule === 'keepTheBar'
-  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? reasonWords(t, stop.reason) : t(`stop.why.${stop.rule}`) }
+  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? reasonWords(t, stop.reason) : t(`stop.why.${stop.rule}`), ...(stop.said ? { said: t('stop.said', { said: stop.said }) } : {}) }
 }
 
 /** A supervisor line in the person's words. Some say more: a spent limit adds its own text, a finished Spec that waits says what was said to it, and the time that was lost, from when to when. */
-export function logLine(t: SpecT, { code, detail }: RailLogLine): string {
+export function logLine(t: SpecT, { code, detail }: Pick<RailLogLine, 'code' | 'detail'>): string {
   if (code === 'waiting-limit' && detail) return `${t('log.waiting-limit')} ${detail}`
   const [from, to] = (code === 'slept' || code === 'closed') && detail ? detail.split('/').map(at => shortDay(new Date(at), { withTime: true })) : []
   return t(`log.${code}`, { said: detail, from, to })
 }
+/** What was said when it began to wait, when its line does not say it already. */
+export const saidUnder = ({ code, detail }: Pick<RailLogLine, 'code' | 'detail'>): string | undefined => code.startsWith('waiting-') && code !== 'waiting-limit' && code !== 'waiting-delivery' ? detail : undefined
 
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
   const refs = (gap.refs ?? []).join(', ')

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1751 source/build files. Nearby tests are linked where names
+Includes 1754 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -971,6 +971,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [CommandsElsewhere.tsx](../../client/src/features/specs/components/spec-panel/CommandsElsewhere.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/CommandsElsewhere.test.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
+- [RailWait.tsx](../../client/src/features/specs/components/spec-panel/RailWait.tsx)
 - [SpecHistory.tsx](../../client/src/features/specs/components/spec-panel/SpecHistory.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecHistory.test.tsx)
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecOrders.tsx](../../client/src/features/specs/components/spec-panel/SpecOrders.tsx)
@@ -997,6 +998,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useAgreement.ts](../../client/src/features/specs/hooks/useAgreement.ts)
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
 - [useKeptCurrent.ts](../../client/src/features/specs/hooks/useKeptCurrent.ts) · [test](../../client/src/features/specs/hooks/__tests__/useKeptCurrent.test.ts)
+- [useRetry.ts](../../client/src/features/specs/hooks/useRetry.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
@@ -1024,6 +1026,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-rails-store.ts](../../client/src/features/specs/lib/spec-rails-store.ts)
 - [spec-record-api.ts](../../client/src/features/specs/lib/spec-record-api.ts)
 - [spec-record.ts](../../client/src/features/specs/lib/spec-record.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-record.test.ts)
+- [spec-retries.ts](../../client/src/features/specs/lib/spec-retries.ts)
 - [spec-search.ts](../../client/src/features/specs/lib/spec-search.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-search.test.ts)
 - [spec-sort.ts](../../client/src/features/specs/lib/spec-sort.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-sort.test.ts)
 - [spec-standing-store.ts](../../client/src/features/specs/lib/spec-standing-store.ts)

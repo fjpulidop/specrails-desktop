@@ -17,6 +17,7 @@ import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
 import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
+import { RailWait } from '../../specs/components/spec-panel/RailWait'
 import { StandingPill } from '../../specs/components/spec-panel/StandingPill'
 import { useSpecChains } from '../../specs/hooks/useSpecChains'
 import { useSpecRails } from '../../specs/hooks/useSpecRails'
@@ -30,7 +31,7 @@ interface SpecRailsListProps {
 }
 
 /** `elsewhere`: another computer builds it, and how it goes is what that one says. An older version of the app there says nothing. */
-function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView | null; onOpen: () => void }) {
+function Row({ projectId, rail, elsewhere, onOpen }: { projectId: string; rail: RailRow; elsewhere: BuildView | null; onOpen: () => void }) {
   const { t } = useTranslation('specPanel')
   const seen = useLastSeen(elsewhere), known = !elsewhere || !!elsewhere.progress
   return (
@@ -47,6 +48,7 @@ function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView 
           {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} unseen={seen !== null} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
         </span>
       </button>
+      {rail.wait && <RailWait projectId={projectId} specId={rail.id} wait={rail.wait} className="px-3 pb-2" />}
     </li>
   )
 }
@@ -93,7 +95,7 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
       <p className="num shrink-0 px-3 pb-1.5 pt-0.5 text-caption text-muted-foreground" data-testid="spec-rails-summary">{t('rails.summary', { count: here.length, working, capacity })}</p>
       {alone.length > 0 && (
         <ul className={cn('divide-y divide-border/50 border-y border-border/50', chainList ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
-          {alone.map((rail) => <Row key={rail.id} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
+          {alone.map((rail) => <Row key={rail.id} projectId={projectId} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
         </ul>
       )}
     </div>

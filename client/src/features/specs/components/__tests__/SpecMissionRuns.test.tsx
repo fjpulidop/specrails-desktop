@@ -276,6 +276,13 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(hook.result.current[0]!.state).toBe('needs-input')
   })
 
+  it.each(['paused-provider', 'paused-signin', 'paused-engine', 'paused-limit'] as const)('is paused while its rail waits, whatever it waits for: %s', async (standing) => {
+    const hook = await runsOf(specRecord({ state: 'building', mode: 'alone' }), { standing })
+    await waitFor(() => expect(hook.result.current[0]!.tone).toBe('paused'))
+    // Nothing of it waits for the person in the mission: the inbox tells them once for all that wait for the same.
+    expect(hook.result.current[0]).toMatchObject({ state: 'paused', working: false, autoOpenToken: null })
+  })
+
   it('speaks through its rail’s standing when it is built alone, and is a decision again when it stops', async () => {
     streaming = true
     const hook = await runsOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'paused-quota', usage: { workedMs: 1000, spentUsd: null, turns: 1, turnLive: false, held: 'quota' } })

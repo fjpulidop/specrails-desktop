@@ -21,6 +21,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/spec-chain/ChainChip.tsx](components/spec-chain/ChainChip.tsx)
 - [components/spec-panel/ProjectSpecRulesSection.tsx](components/spec-panel/ProjectSpecRulesSection.tsx)
 - [components/spec-panel/RailFacts.tsx](components/spec-panel/RailFacts.tsx)
+- [components/spec-panel/RailWait.tsx](components/spec-panel/RailWait.tsx)
 - [components/spec-panel/StandingPill.tsx](components/spec-panel/StandingPill.tsx)
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
 - [hooks/useSpecChains.ts](hooks/useSpecChains.ts)
@@ -108,6 +109,14 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   ([`WhereToBuild`](components/spec-panel/WhereToBuild.tsx)). What is being built on another one can be answered, delivered, stopped, discarded and
   built again there from its panel ([`SpecOrders`](components/spec-panel/SpecOrders.tsx)) and its chain held or launched
   ([`ChainOrders`](components/spec-chain/ChainOrders.tsx)). How that works is in [cloud-profiles](../cloud-profiles/README.md#asking-another-computer).
+- **A rail that waits** for what its agent needs (`SpecStanding.wait`, `RailRow.wait`) says when it is tried again and has
+  **Retry**, which tries everything that waits for the same ([`RailWait`](components/spec-panel/RailWait.tsx)): in its panel,
+  in Rails, in its chain and, when only the person can put it right, in the [inbox](../inbox/README.md). What was asked is kept
+  by Spec ([`lib/spec-retries.ts`](lib/spec-retries.ts), [`useRetry`](hooks/useRetry.ts)), so each of them says the same: that it
+  is being tried, for a minute, and then when it was. What its provider answered is shown as it came, under the wait and under
+  the stop, and decides nothing here.
+- **A Spec that left its rail** because the person wrote to its agent goes back by itself (`goesBack`): the foot of the panel
+  says when, and has both ways, to keep it with them and to give it back now.
 - **Stop.** The person stops a build from the menu of its panel, live or alone. What its agent did stays.
 - **Commands from elsewhere.** What another computer or a phone wrote and a launch would run is listed in the launch dialog
   of a Spec or a chain, and launching accepts it; so does the panel of a Spec whose proof is not accepted yet

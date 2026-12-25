@@ -28,6 +28,7 @@ export function RailFacts({ rail, lineBelow = false, unseen = false }: { rail: R
   return (
     <>
       <span className={cn('min-w-0 flex-1 truncate', lineBelow ? 'order-last basis-full' : 'basis-24')} title={line} data-testid="spec-rail-line">{line}</span>
+      {stop?.said && <span className="order-last min-w-0 basis-full truncate" title={stop.said} data-testid="spec-rail-said">{stop.said}</span>}
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
         <span className="num">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>
         <span className="num" data-testid="spec-rail-time">{rail.total || rail.limit.minutes === null || rail.standing === 'delivered' ? worked : t('rules.usage.of', { used: worked, limit: limitWords(t, rail.limit).time })}</span>

@@ -299,6 +299,7 @@
       "components/spec-chain/ChainChip.tsx",
       "components/spec-panel/ProjectSpecRulesSection.tsx",
       "components/spec-panel/RailFacts.tsx",
+      "components/spec-panel/RailWait.tsx",
       "components/spec-panel/StandingPill.tsx",
       "context/TicketDetailModalContext.tsx",
       "hooks/useSpecChains.ts",

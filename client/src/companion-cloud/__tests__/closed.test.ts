@@ -15,7 +15,7 @@ const TARGETS = {
   ref: 'spec:atlas/2', refs: ['spec:atlas/2'], project: 'atlas', query: 'login', title: 'New', body: 'New', message: 'Go', until: '2026-04-01T00:00:00Z', offerId: 'open', cardId: 'x', patch: { title: 'New' }, confirm: 'token', name: 'New', path: '/tmp/x', url: 'https://example.com',
   id: 'x', provider: 'claude', model: 'opus', key: 'x', value: 'x',
 }
-const RECORD_OPS = ['', 'state', 'summaries', 'rails', 'chains', 'start', 'answer', 'deliver', 'save', 'stop', 'resume', 'review', 'amend', 'merge', 'merge_state', 'take_over', 'launch_chain', 'chain', 'history', 'set_rules', 'commands', 'anything']
+const RECORD_OPS = ['', 'state', 'summaries', 'rails', 'chains', 'start', 'answer', 'deliver', 'save', 'stop', 'resume', 'retry', 'review', 'amend', 'merge', 'merge_state', 'take_over', 'launch_chain', 'chain', 'history', 'set_rules', 'commands', 'anything']
 /** What offers something to do, wherever it is. */
 function offersIn(value: unknown, at = ''): string[] {
   if (value === null || typeof value !== 'object') return []
