@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defaultSampleFolder, readSampleStatus, sampleBilling, type SamplePreset } from '../lib/sample-model'
 import { SAMPLE_GUIDE_KEY, readGuideState, writeGuideState } from '../lib/sample-guide-state'
 
-const preset = (over: Partial<SamplePreset> = {}): SamplePreset => ({ provider: 'claude', model: 'haiku', local: false, ...over })
+const preset = (over: Partial<SamplePreset> = {}): SamplePreset => ({ provider: 'claude', model: 'sonnet', label: 'Claude Sonnet 5.6', local: false, ...over })
 
 describe('readSampleStatus', () => {
   it('reads a ready answer with its preset, local alternative and estimate', () => {
@@ -12,13 +12,13 @@ describe('readSampleStatus', () => {
       defaultParentDir: '/h/Specrails Samples',
       launch: { ready: true, preset: preset(), localPreset: preset({ provider: 'local-lan', model: 'qwen', local: true }), estimate: { minutes: [5, 12], usd: [0.5, 2] } },
     })
-    expect(status?.launch).toMatchObject({ ready: true, preset: { provider: 'claude', model: 'haiku', local: false }, localPreset: { local: true } })
+    expect(status?.launch).toMatchObject({ ready: true, preset: { provider: 'claude', model: 'sonnet', label: 'Claude Sonnet 5.6', local: false }, localPreset: { local: true } })
     expect(status?.sample?.specIds).toEqual([1, 2, 3])
   })
 
   it('treats an unreadable launch as not ready (never a crash) and keeps a safe estimate', () => {
     const status = readSampleStatus({ catalog: [], sample: null, launch: { ready: true, preset: { provider: 1 } } })
-    expect(status?.launch).toMatchObject({ ready: false, reason: 'no_provider', estimate: { minutes: [5, 12], usd: [0.5, 2] } })
+    expect(status?.launch).toMatchObject({ ready: false, reason: 'no_provider', estimate: { minutes: [1, 5], usd: [0.2, 1] } })
     expect(readSampleStatus(null)).toBeNull()
     expect(readSampleStatus({ launch: { ready: false, reason: 'not_signed_in' } })?.launch).toMatchObject({ ready: false, reason: 'not_signed_in' })
   })

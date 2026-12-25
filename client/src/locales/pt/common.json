@@ -28,10 +28,6 @@
     "saving": "A guardar…",
     "error": "Erro"
   },
-  "status": {
-    "draft": "Rascunho",
-    "onReview": "Em revisão"
-  },
   "runState": {
     "queued": "À espera de começar",
     "working": "Em execução",

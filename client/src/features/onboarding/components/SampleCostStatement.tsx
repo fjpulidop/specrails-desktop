@@ -27,7 +27,7 @@ export function SampleCostStatement({ preset, estimate, className }: SampleCostS
   return (
     <div className={cn('space-y-0.5 text-caption text-muted-foreground', className)} data-testid="sample-cost" data-billing={kind}>
       <p className="text-label text-foreground">{t(`cost.${kind}`, { usd, time })}</p>
-      <p>{t('cost.using', { model: preset.model, provider: preset.provider })}</p>
+      <p>{t('cost.using', { model: preset.label })}</p>
     </div>
   )
 }

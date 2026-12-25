@@ -28,10 +28,6 @@
     "saving": "保存中…",
     "error": "错误"
   },
-  "status": {
-    "draft": "草稿",
-    "onReview": "评审中"
-  },
   "runState": {
     "queued": "等待开始",
     "working": "运行中",
@@ -127,7 +123,7 @@
       "serverRecovery": "如果本地服务器停止运行",
       "glossaryMission": "任务",
       "glossarySpec": "Spec",
-      "glossaryRail": "轨道",
+      "glossaryRail": "Rail",
       "interfaceLevel": "什么时候出现什么"
     }
   },

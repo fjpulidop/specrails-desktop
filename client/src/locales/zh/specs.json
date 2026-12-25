@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "没有符合所选标签的 spec",
     "emptyNoActiveSpecs": "没有进行中的 spec",
     "emptyHint": "点击\"新建 Spec\"开始",
-    "dropToMarkDone": "拖放至此标记为完成",
-    "emptyNoDoneLabelMatch": "没有符合所选标签的已完成 spec",
-    "emptyNoCompleted": "暂无已完成的 spec",
+    "dropToMarkDone": "拖放至此即可关闭",
+    "emptyNoDoneLabelMatch": "没有符合所选标签的已关闭 spec",
+    "emptyNoCompleted": "暂无已关闭的 spec",
     "emptyNoStatusMatch": "没有符合所选状态的 spec",
-    "doneHeading": "已完成 · {{count}}",
+    "doneHeading": "已关闭 · {{count}}",
     "clearFilters": "清除筛选",
     "emptyNoSearchMatch": "没有匹配\"{{query}}\"的 Spec"
-  },
-  "status": {
-    "todo": "待办",
-    "inProgress": "进行中",
-    "onReview": "评审中",
-    "onReviewHint": "已实现 — 草稿 PR 正在等待你的评审决定",
-    "done": "完成",
-    "cancelled": "已取消"
   },
   "priority": {
     "critical": "紧急",
@@ -159,8 +151,8 @@
       "labeled_other": "已更新 {{count}} 个 Spec 的标签",
       "prioritized_one": "已更改 {{count}} 个 Spec 的优先级",
       "prioritized_other": "已更改 {{count}} 个 Spec 的优先级",
-      "railed_one": "已将 {{count}} 个 Spec 加入轨道",
-      "railed_other": "已将 {{count}} 个 Spec 加入轨道",
+      "railed_one": "已将 {{count}} 个 Spec 加入 Rail",
+      "railed_other": "已将 {{count}} 个 Spec 加入 Rail",
       "deleted_one": "已删除 {{count}} 个 Spec",
       "deleted_other": "已删除 {{count}} 个 Spec"
     },
@@ -209,7 +201,6 @@
     "hintNavigate": "移动",
     "hintChoose": "选择",
     "hintClose": "关闭",
-    "current": "当前",
     "descriptionOne": "“{{title}}”。选择一个状态。"
   }
 }

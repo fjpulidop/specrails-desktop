@@ -3,11 +3,12 @@
  * Spec does (Intent, saved, being built, stopped, delivered, closed, discarded) and
  * opens as that Spec's document. The rails are the Specs the agent is building alone.
  */
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { notifyError } from '../../../lib/notify-error'
 import { useTickets } from '../../specs/hooks/useTickets'
+import type { CardMove } from '../../specs/lib/ticket-status-moves'
 import { SpecsBoard } from '../../specs/components/SpecsBoard'
 import { JiraDiscardProvider } from '../../integrations/context/JiraDiscardContext'
 import { SpecRailsList } from '../../rails/components/SpecRailsList'
@@ -45,10 +46,13 @@ export default function DashboardPage() {
   const { ticketMap, allTicketLabels, specTickets, doneSpecTickets } = useBoardSpecColumns({
     tickets, isLoading, specOrderIds, sortMode, sortDir, handleSortChange,
   })
-  const dnd = useBoardDnd({ tickets, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, updateTicket, resetSortAfterManualReorder })
-
-  // ⌘K "Move spec…": the same status move the cards make.
-  useBoardPalette({ projectId: activeProjectId, tickets, jiraConnected: jira.connected, updateTicketStatus })
+  // One card moved by hand (its menu, a drag, ⌘K "Move spec…"): what does not go through is said.
+  const moveCard = useCallback((id: number, move: CardMove): void => {
+    let refused = false
+    void updateTicketStatus(id, move, { refused: () => { refused = true } }).then((ok) => { if (!ok && !refused) notifyError(t('specs:bulk.failedAll', { count: 1 })) })
+  }, [updateTicketStatus, t])
+  const dnd = useBoardDnd({ projectId: activeProjectId, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, moveCard, resetSortAfterManualReorder })
+  useBoardPalette({ projectId: activeProjectId, tickets, jiraConnected: jira.connected, moveCard })
 
   const dashboardContainerRef = useRef<HTMLDivElement | null>(null)
 
@@ -92,7 +96,7 @@ export default function DashboardPage() {
               }
               attemptDelete()
             }}
-            onTicketStatusChange={(id, status) => { void updateTicketStatus(id, status) }}
+            onTicketStatusChange={moveCard}
             onTicketPriorityChange={(id, priority) => { void updateTicketPriority(id, priority) }}
             sortMode={sortMode}
             sortDir={sortDir}

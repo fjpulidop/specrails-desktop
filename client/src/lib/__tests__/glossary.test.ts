@@ -105,9 +105,9 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
 })
 
 describe('glossary: the product as it is now (Specs, live or alone)', () => {
-  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose. */
+  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose, and only who has them reads them. */
   const HISTORY = new Set([
-    'analytics:surfaces.job', 'analytics:surfaces.loop', 'analytics:categories.implementation.why', 'analytics:desktop.homeAndBlueprintHint',
+    'analytics:surfaces.job', 'analytics:surfaces.loop',
     'code:toolbar.jobContext', 'code:provenancePanel.jobTitle', 'code:story.fallback.createdNoSpec', 'code:story.fallback.modifiedNoSpec',
     'code:story.fallback.deletedNoSpec', 'code:history.unknownJob', 'code:history.filterByJob', 'code:tree.jobFiles', 'code:tree.jobTitle',
     'code:ticketFiles.jobTitle',
@@ -129,6 +129,16 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
   for (const [lang, re] of Object.entries(BUDGET_WORD)) {
     it(`${lang}: the spend ceiling is a limit, never a budget`, () => {
       expect(offenders(lang, re, TOKEN_BUDGET)).toEqual([])
+    })
+  }
+
+  /** What each language could also call a rail. */
+  const ANOTHER_RAIL: Record<string, RegExp> = {
+    es: /\braíl/i, de: /\bschienen?\b/i, pt: /\btrilhos?\b/i, it: /\bbinari\b|\bun binario\b/i, zh: /轨道/, ja: /(?<![a-z])rails?(?![a-z])/i,
+  }
+  for (const [lang, re] of Object.entries(ANOTHER_RAIL)) {
+    it(`${lang}: a rail has one name, the one on its button`, () => {
+      expect(offenders(lang, re, () => false)).toEqual([])
     })
   }
 

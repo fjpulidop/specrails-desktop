@@ -1,3 +1,7 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { act, render, screen } from '@testing-library/react'
+import { Toaster, toast } from 'sonner'
 import { describe, expect, it } from 'vitest'
 import { SPECRAILS_TOAST_CLASS_NAMES } from '../toast-class-names'
 
@@ -13,5 +17,14 @@ describe('toast chrome', () => {
     // The buttons still never shrink, which is why the text needs its own floor.
     expect(SPECRAILS_TOAST_CLASS_NAMES.cancelButton).toContain('shrink-0')
     expect(SPECRAILS_TOAST_CLASS_NAMES.actionButton).toContain('shrink-0')
+  })
+
+  it('shows the text of the first notice of a pile, and only the edge of those behind', async () => {
+    const rules = fs.readFileSync(path.join(__dirname, '..', '..', 'globals.css'), 'utf8').match(/^\[data-sonner-toast\][^{]*\{[^}]*\}/gm)!
+    render(<><style>{rules.join('\n')}</style><Toaster toastOptions={{ unstyled: true, classNames: SPECRAILS_TOAST_CLASS_NAMES }} /></>)
+    act(() => { toast('The first to come'); toast('The last to come') })
+    const shown = async (text: string) => getComputedStyle((await screen.findByText(text)).closest('[data-content]')!).opacity
+    expect(await shown('The last to come')).not.toBe('0')
+    expect(await shown('The first to come')).toBe('0')
   })
 })

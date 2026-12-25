@@ -28,10 +28,6 @@
     "saving": "Enregistrement…",
     "error": "Erreur"
   },
-  "status": {
-    "draft": "Brouillon",
-    "onReview": "En révision"
-  },
   "runState": {
     "queued": "En attente de démarrage",
     "working": "En cours",

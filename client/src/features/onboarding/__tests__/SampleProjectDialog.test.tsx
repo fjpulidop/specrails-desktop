@@ -37,7 +37,7 @@ describe('SampleProjectDialog', () => {
     expect(cost).toHaveAttribute('data-billing', 'metered')
     expect(cost).toHaveTextContent(/≈ \$0\.50–\$2/)
     expect(cost).toHaveTextContent(/estimate/i)
-    expect(cost).toHaveTextContent(/haiku on claude/i)
+    expect(cost).toHaveTextContent('With Claude Sonnet 5.6')
   })
 
   it('never shows a dollar figure for a plan-billed or unknown-billing provider as fact', () => {

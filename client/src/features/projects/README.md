@@ -2,9 +2,9 @@
 
 Adding a project: the Add project dialog ([AddProjectDialog](components/AddProjectDialog.tsx)), a
 new empty repository ([NewProjectForm](components/NewProjectForm.tsx), `POST /api/repositories/create`),
-cloning from GitHub ([CloneRepositoryDialog](components/CloneRepositoryDialog.tsx)), the tool
-prerequisites panel and the project error boundary. Which repositories a Spec is built in is chosen
-on the Spec itself (the specs feature's Repositories line).
+cloning from GitHub ([CloneRepositoryDialog](components/CloneRepositoryDialog.tsx)) and the tool
+prerequisites panel. Which repositories a Spec is built in is chosen on the Spec itself (the specs
+feature's Repositories line).
 
 <!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
 ## Public subpaths
@@ -15,7 +15,6 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/AddProjectDialog.tsx](components/AddProjectDialog.tsx)
 - [components/CloneRepositoryDialog.tsx](components/CloneRepositoryDialog.tsx)
-- [components/ProjectErrorBoundary.tsx](components/ProjectErrorBoundary.tsx)
 - [lib/project-repositories.ts](lib/project-repositories.ts)
 
 ## Feature dependencies

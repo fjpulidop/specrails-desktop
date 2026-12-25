@@ -12,7 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { buildsHere, changeSpec, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
+import { buildsHere, changeSpec, onBoard, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
@@ -142,6 +142,12 @@ function withLastTurn(state: RailState, { turnLive, turnsEnded }: ConversationFa
   return { ...rest, ...(wokenFor && !isDelivery ? { wokenFor } : {}), cut: { turns: (cut?.turns ?? 0) + 1, workedMs: (cut?.workedMs ?? 0) + Date.parse(said.seen ?? said.at) - Date.parse(said.at) } }
 }
 
+/** The Specs that are looked after, and shown in Rails. Not one whose card is in the trash, unless a chain still counts on it. */
+export function lookedAfter(env: Pick<BuildEnv, 'projectHome' | 'ticketStorePath'>): (record: Pick<SpecRecord, 'id'>) => boolean {
+  const here = onBoard(env)
+  let chains: SpecChain[] | undefined
+  return record => here(record) || !!chainOfSpec(chains ??= listSpecChains(env.projectHome), record.id)
+}
 const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
 /**
  * This computer works on it, in checkouts that have all that was done so far. What another computer builds is
@@ -168,9 +174,12 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
   const done: Array<{ projectId: string; id: number; action: RailAction }> = []
   const now = ports.now().getTime()
   // One that finished is left alone, before anything else of it is read.
-  const states = new Map(ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now))
-    .map(record => [{ ...project, record }, readRailState(project.env, record.id) ?? fresh()] as const)
-    .filter(([{ env, record }, state]) => !state.finished && workedHere(env, record))))
+  const states = new Map(ports.projects().flatMap(project => {
+    const looked = lookedAfter(project.env)
+    return listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now))
+      .map(record => [{ ...project, record }, readRailState(project.env, record.id) ?? fresh()] as const)
+      .filter(([{ env, record }, state]) => !state.finished && workedHere(env, record) && looked(record))
+  }))
   const rails = [...states.keys()]
   // The places there are go to the rails that already started; the rest wait in the order they were saved.
   // Only a rail takes one of the places: a live delivery whose checks are watched works no more, even one that began on a rail.
@@ -282,10 +291,11 @@ export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): str
 export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed' | 'chainMoved'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
+    const looked = lookedAfter(env)
     for (const record of listSpecRecords(env.projectHome)) {
       if (record.state !== 'delivered' || !buildsHere(env, { spec: record.id })) continue
       const urls = deliveredPullRequests(record)
-      if (!urls.length) continue
+      if (!urls.length || !looked(record)) continue
       const states: string[] = []
       for (const url of urls) states.push(await ports.pullRequest(projectId, url).catch(() => 'unknown'))
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
@@ -326,10 +336,10 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
   const woken: Array<{ projectId: string; id: number }> = []
   const now = ports.now().getTime()
   for (const { projectId, env } of ports.projects()) {
-    const latest = new Map<string, SpecRecord>()
+    const latest = new Map<string, SpecRecord>(), looked = lookedAfter(env)
     for (const record of listSpecRecords(env.projectHome)) {
       if (record.state !== 'delivered' || !record.conversationId) continue
-      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS) || !workedHere(env, record)) continue
+      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS) || !workedHere(env, record) || !looked(record)) continue
       for (const url of deliveredPullRequests(record)) {
         const seen = latest.get(url)
         if (!seen || deliveredLater(record, seen)) latest.set(url, record)

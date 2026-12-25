@@ -1,5 +1,5 @@
 import { API_ORIGIN } from '../../../lib/origin'
-import { readSampleStatus, type SampleRecordView, type SampleStatus } from './sample-model'
+import { readSampleStatus, type SamplePreset, type SampleRecordView, type SampleStatus } from './sample-model'
 
 const base = `${API_ORIGIN}/api/onboarding/sample`
 
@@ -58,15 +58,15 @@ type LaunchOutcome =
 
 /**
  * Run the first spec: build it alone, on a rail, through the ordinary Spec
- * route (`POST /tickets/:id/build/start { mode: 'alone' }`). The project's own
- * provider builds it; a spent limit answers 409 `daily_budget_exceeded`.
+ * route (`POST /tickets/:id/build/start { mode: 'alone', engine }`), with the
+ * agent the cost statement named; a spent limit answers 409 `daily_budget_exceeded`.
  */
-export async function launchFirstSpec(projectId: string, specId: number): Promise<LaunchOutcome> {
+export async function launchFirstSpec(projectId: string, specId: number, { provider, model }: Pick<SamplePreset, 'provider' | 'model'>): Promise<LaunchOutcome> {
   try {
     const res = await fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}/tickets/${specId}/build/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'alone' }),
+      body: JSON.stringify({ mode: 'alone', engine: { provider, model } }),
     })
     if (res.ok) return { ok: true }
     let body: Record<string, unknown> = {}

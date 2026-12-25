@@ -6,7 +6,7 @@
  * or a provider: those effects live behind {@link ./ports} and the adapters.
  */
 
-const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
+export const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
 export type SampleLocale = (typeof SAMPLE_LOCALES)[number]
 
 export function normalizeSampleLocale(raw: unknown): SampleLocale {
@@ -15,19 +15,37 @@ export function normalizeSampleLocale(raw: unknown): SampleLocale {
   return (SAMPLE_LOCALES as readonly string[]).includes(base) ? (base as SampleLocale) : 'en'
 }
 
-export interface SampleSpecText {
-  title: string
-  summary: string
-  description: string
-}
+/** Stable keys; never shown. */
+type SampleSpecKey = 'restart-button' | 'winning-line' | 'scoreboard'
 
-interface SampleSpecDefinition {
-  /** Stable key ("restart-button"); never shown. */
-  key: string
+/** A Spec of the sample in one language: everything a Spec says by the time it is saved. */
+interface SampleSpecText {
+  title: string
+  /** The line of its card. */
+  summary: string
+  problem: string
+  outcome: string
+  criteria: ReadonlyArray<{ text: string; /** How it is shown to be met. */ shown: string }>
+  constraints: readonly string[]
+  outOfScope: readonly string[]
+  decision: { text: string; reason: string; otherwise: string }
+  /** Why each of the definition's places matters, in the same order. */
+  places: readonly string[]
+  today: string
+  seeing: string
+}
+export type SampleSpecTexts = Record<SampleSpecKey, SampleSpecText>
+
+export interface SampleSpecDefinition {
+  key: SampleSpecKey
   priority: 'high' | 'medium' | 'low'
   labels: string[]
-  effort: 'small' | 'medium'
-  text: Record<SampleLocale, SampleSpecText>
+  /** Little to do: whoever defines a Spec says so of it. */
+  small: boolean
+  /** Where to start in the sample's files. */
+  places: ReadonlyArray<{ path: string; symbol?: string }>
+  /** The criterion that only the person can judge, by its position. */
+  judged?: number
 }
 
 export interface SampleDefinition {
@@ -37,7 +55,10 @@ export interface SampleDefinition {
   commitMessage: string
   /** Relative POSIX path -> file content. */
   files: Record<string, string>
+  /** The commands that check it. */
+  commands: readonly string[]
   specs: readonly SampleSpecDefinition[]
+  texts: Record<SampleLocale, SampleSpecTexts>
 }
 
 /** Settings key (desktop_settings) holding the {@link SampleRecord} JSON. */
@@ -57,25 +78,20 @@ export interface SampleRecord {
 
 // ─── Provider preset ───────────────────────────────────────────────────────────
 
-interface PresetModelCandidate {
-  value: string
-  /** USD per million tokens (input + output, from the rate card); null when unpriced. */
-  priceUsdPer1M: number | null
-}
-
 export interface PresetProviderCandidate {
   id: string
   local: boolean
   /** Installed, executable, version floor met, not vetoed. */
   usable: boolean
   authState: 'authenticated' | 'unauthenticated' | 'unknown'
-  defaultModel: string
-  models: readonly PresetModelCandidate[]
+  /** What it works with when nobody chooses, and its name as the app writes it. */
+  model: { value: string; label: string }
 }
 
 interface SamplePreset {
   provider: string
   model: string
+  label: string
   local: boolean
 }
 
@@ -87,21 +103,11 @@ function isReady(p: PresetProviderCandidate): boolean {
   return p.usable && p.authState !== 'unauthenticated'
 }
 
-/** The cheapest PRICED model; falls back to the provider default when none is priced. */
-export function cheapestModel(provider: PresetProviderCandidate): string {
-  let best: PresetModelCandidate | null = null
-  for (const model of provider.models) {
-    if (model.priceUsdPer1M === null || !Number.isFinite(model.priceUsdPer1M)) continue
-    if (best === null || model.priceUsdPer1M < (best.priceUsdPer1M as number)) best = model
-  }
-  return best?.value ?? provider.defaultModel
-}
-
 /**
- * Decide which agent the sample suggests: the cheapest available model of the
- * cheapest ready cloud provider, or a configured local engine. `localPreset` is
- * offered alongside when both exist. Returns a not-ready verdict, with the
- * reason, when no agent can work, so the caller can say why.
+ * Which agent builds the first Spec, said before anything runs: the first ready cloud provider with
+ * the model a mission starts with, or a configured local engine. `localPreset` is offered alongside
+ * when both exist. Returns a not-ready verdict, with the reason, when no agent can work, so the
+ * caller can say why.
  */
 export function chooseSamplePreset(providers: readonly PresetProviderCandidate[]): SampleLaunchReadiness {
   const ready = providers.filter(isReady)
@@ -109,20 +115,12 @@ export function chooseSamplePreset(providers: readonly PresetProviderCandidate[]
     const signedOut = providers.some((p) => p.usable && p.authState === 'unauthenticated')
     return { ready: false, reason: signedOut ? 'not_signed_in' : 'no_provider', preset: null, localPreset: null }
   }
-  const price = (p: PresetProviderCandidate): number => {
-    const model = cheapestModel(p)
-    return p.models.find((m) => m.value === model)?.priceUsdPer1M ?? Number.POSITIVE_INFINITY
-  }
-  const cloud = ready.filter((p) => !p.local).sort((a, b) => price(a) - price(b))[0] ?? null
-  const local = ready.find((p) => p.local) ?? null
-  const cloudPreset: SamplePreset | null = cloud
-    ? { provider: cloud.id, model: cheapestModel(cloud), local: false }
-    : null
-  const localPreset: SamplePreset | null = local
-    ? { provider: local.id, model: local.models[0]?.value ?? local.defaultModel, local: true }
-    : null
+  const [cloud, local] = [false, true].map((isLocal): SamplePreset | null => {
+    const found = ready.find((p) => p.local === isLocal)
+    return found ? { provider: found.id, model: found.model.value, label: found.model.label, local: isLocal } : null
+  })
   // The default is the cloud choice; a machine with only a local engine uses it.
-  return { ready: true, preset: (cloudPreset ?? localPreset) as SamplePreset, localPreset: cloudPreset ? localPreset : null }
+  return { ready: true, preset: (cloud ?? local) as SamplePreset, localPreset: cloud ? local : null }
 }
 
 // ─── Target directory ────────────────────────────────────────────────────────

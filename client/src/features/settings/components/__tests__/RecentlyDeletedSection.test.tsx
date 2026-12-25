@@ -82,7 +82,8 @@ describe('RecentlyDeletedSection', () => {
     fireEvent.click(await screen.findByTestId('deleted-spec-12-restore'))
     await waitFor(() => expect(screen.queryByTestId('deleted-spec-12')).toBeNull())
     expect(calls.some((c) => c.method === 'POST' && c.url.includes('/projects/proj-1/tickets/12/restore'))).toBe(true)
-    expect(toast.success).toHaveBeenCalledWith('Restored “Add dark mode”')
+    // It takes the place of the one that says that a Spec arrived on the Board.
+    expect(toast.success).toHaveBeenCalledWith('Restored “Add dark mode”', { id: 'new-ticket-12' })
   })
 
   it('Restore of a mission refreshes the mission list', async () => {

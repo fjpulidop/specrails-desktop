@@ -633,7 +633,7 @@ export const specsTool = defineTool({
       handler: bulkUpdate,
     },
     delete: {
-      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it).',
+      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). A build under way stops first.',
       handler: async (ctx, args) => {
         const { row, id, ref } = specTarget(ctx, args)
         await apiCall(ctx, 'DELETE', `${base(row)}/tickets/${id}`)

@@ -35,7 +35,7 @@
     "plan": "Utilise votre abonnement, sans frais supplémentaires · {{time}} (estimation)",
     "metered": "≈ {{usd}} · {{time}} (estimation)",
     "unknown": "≈ {{usd}} si facturé à l'usage · {{time}} (estimation)",
-    "using": "{{model}} sur {{provider}}"
+    "using": "Avec {{model}}"
   },
   "guide": {
     "label": "Guide du projet exemple",
@@ -55,11 +55,11 @@
     },
     "rail": {
       "title": "Le rail",
-      "body": "Un rail construit une Spec seul jusqu’à un changement terminé : il prouve chaque critère d’acceptation, puis la livre. Lance la première."
+      "body": "Un rail construit une Spec seul jusqu’à un changement terminé : il prouve chaque critère d’acceptation, puis la livre. Lancez la première."
     },
     "review": {
       "title": "La revue",
-      "body": "Rien n’est fusionné tout seul. Quand le rail livre, la pull request de la Spec t’attend : c’est toi qui décides de la suite."
+      "body": "Rien n’est fusionné tout seul. L’exemple n’a pas de dépôt distant : le changement terminé vous attend sur sa propre branche. Dans un projet qui en a un, il vous attend sous forme de pull request."
     }
   },
   "run": {
@@ -69,6 +69,8 @@
     "recheck": "Vérifier à nouveau",
     "recordingNote": "C'est un enregistrement : rien ne s'exécute et rien n'est facturé.",
     "started": "Lancée. Compter environ {{low}}–{{high}} min ; suivez-la dans le rail.",
+    "delivered": "Livrée : chaque critère a sa preuve. Ouvrez la Spec pour la voir.",
+    "stopped": "Elle s’est arrêtée avant la fin. Ouvrez la Spec pour voir pourquoi et continuer.",
     "cta": "Exécuter la première spec",
     "launching": "Démarrage…",
     "overBudget": "Le plafond du jour est déjà atteint. Relevez-le dans Analytics ▸ Plafonds de dépense, puis réessayez.",
@@ -101,19 +103,18 @@
     "logLabel": "Journal de l'exécution enregistrée",
     "lines": {
       "setup": "Copie prête sur sa propre branche",
-      "specPhase": "L’agent lit la spec et planifie le changement",
-      "specDone": "Plan prêt pour « Ajouter un bouton Recommencer »",
+      "specPhase": "L’agent lit la spec et le projet",
       "implementPhase": "Construction du changement",
-      "implementDone": "La compilation passe · 4 fichiers modifiés",
+      "implementDone": "Changement écrit · 4 fichiers modifiés",
       "testPhase": "Preuve de chaque critère d’acceptation",
-      "testDone": "5 tests réussis",
+      "testDone": "3 critères sur 3 prouvés · {{tests}} tests réussis",
       "reviewPhase": "Revue indépendante du changement",
-      "shipped": "Livrée · la pull request attend votre revue"
+      "shipped": "Livrée · le changement attend sur sa propre branche"
     },
     "delivery": {
-      "title": "Pull request (enregistrée)",
+      "title": "La livraison (enregistrée)",
       "summary": "{{tests}} tests réussis · chaque critère d'acceptation prouvé. Le changement attend votre décision.",
-      "decision": "En vrai, la pull request de la spec vous attend ici : vous décidez de son sort. Rien n’est fusionné sans vous."
+      "decision": "L’exemple n’a pas de dépôt distant : son changement attend sur sa propre branche. Dans un projet qui en a un, il attend sous forme de pull request : vous décidez de son sort. Rien n’est fusionné sans vous."
     },
     "replay": "Rejouer",
     "close": "Fermer"
@@ -159,7 +160,7 @@
           },
           "delivery": {
             "title": "Livré en PR",
-            "body": "Le travail se termine par une pull request relue ou une fusion locale, jamais par un push surprise."
+            "body": "Le travail se termine par une pull request relue ou, si le projet n’a pas de dépôt distant, par un commit sur sa propre branche. Rien n’est fusionné sans vous."
           }
         }
       },

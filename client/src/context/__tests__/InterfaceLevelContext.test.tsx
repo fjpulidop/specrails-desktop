@@ -5,10 +5,12 @@ import userEvent from '@testing-library/user-event'
 import { InterfaceLevelProvider, useInterfaceLevel } from '../InterfaceLevelContext'
 import { ConceptHint } from '../../components/ConceptHint'
 import { SharedWebSocketContext } from '../../hooks/useSharedWebSocket'
+import { GuidedTour } from '../../features/onboarding/components/GuidedTour'
 import { tourRunning } from '../../features/onboarding/lib/tour-model'
 import { INTERFACE_CACHE_KEY, applyInterfacePatch, hasHiddenConcepts, isConceptVisible, isHintPending, readInterfaceState } from '../../lib/interface-level'
 import { HEAVY_USER, NEW_USER, USER_WITH_SPECS, interfaceServer } from '../../__tests__/fixtures/interface-states'
 import { OPEN_DOCS_EVENT } from '../../lib/docs-events'
+import { startupQueue } from '../../lib/startup-queue'
 
 function Probe() {
   const { isVisible, state } = useInterfaceLevel()
@@ -153,6 +155,21 @@ describe('ConceptHint (coming from Claude Code / Codex)', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(screen.queryByTestId('concept-hint-mission')).not.toBeInTheDocument()
     act(() => tourRunning.set(false))
+    expect(await screen.findByTestId('concept-hint-mission')).toBeInTheDocument()
+  })
+
+  it('waits for a tour that starts in the same moment as itself', async () => {
+    vi.stubGlobal('fetch', vi.fn(interfaceServer(NEW_USER).fetch))
+    function Main() {
+      const { fresh } = useInterfaceLevel()
+      return fresh && <><ConceptHint id="mission" /><GuidedTour surface="mission" hasProjects={false} onAddProject={vi.fn()} onOpenBoard={vi.fn()} onReplay={vi.fn()} /></>
+    }
+    const user = userEvent.setup()
+    act(() => { startupQueue.report('crash', false); startupQueue.report('resume', false) })
+    render(<InterfaceLevelProvider><Main /></InterfaceLevelProvider>)
+    const skip = await screen.findByTestId('tour-close')
+    expect(screen.queryByTestId('concept-hint-mission')).not.toBeInTheDocument()
+    await user.click(skip)
     expect(await screen.findByTestId('concept-hint-mission')).toBeInTheDocument()
   })
 

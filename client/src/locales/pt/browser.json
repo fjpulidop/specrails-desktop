@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "O browser está indisponível.",
-      "devHint": "Em dev, execute <cmd>npx playwright install chromium</cmd> uma vez. Na app desktop, o Chromium vem incluído."
+      "help": "Tente novamente. Se continuar a acontecer, feche o Specrails e volte a abri-lo."
     },
     "breadcrumb": {
       "hint": "↑ pai · ↓ filho"
@@ -77,9 +77,9 @@
   },
   "session": {
     "connectionError": "Erro de ligação",
-    "lostConnection": "Perdeu-se a ligação ao browser. Feche e reabra «A partir de um website».",
+    "lostConnection": "Perdeu-se a ligação ao browser.",
     "tooManySessions": "Demasiadas sessões de browser abertas. Feche uma e tente novamente.",
-    "launchFailed": "O browser não conseguiu arrancar no servidor.",
+    "launchFailed": "O browser não arrancou.",
     "openFailed": "Não foi possível abrir o browser."
   },
   "popup": {

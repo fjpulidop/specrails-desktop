@@ -22,8 +22,8 @@ import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-badge'
 import { notifyError } from '../../../lib/notify-error'
 
-/** WS events that can change what needs the person (a Spec, a chain, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['spec_record_updated', 'spec_chain_updated', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
+/** WS events that can change what needs the person (a Spec, its card in the trash or back from it, a chain, a project that is gone, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
+const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 

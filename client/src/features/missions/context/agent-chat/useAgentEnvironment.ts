@@ -2,7 +2,8 @@
  * What this machine offers the agent: whether the Specrails MCP server is
  * enabled (and enabling it), and which AI providers are usable.
  */
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useSharedWebSocket } from '../../../../hooks/useSharedWebSocket'
 import i18n from '../../../../lib/i18n'
 import { notifyError } from '../../../../lib/notify-error'
 import { getMcpStatus, enableMcp, getAvailableProviders } from '../../lib/agent-api'
@@ -37,6 +38,14 @@ export function useAgentEnvironment() {
       setProvidersReady(true)
     }
   }, [])
+
+  // One was installed, or removed, while the window is open: a mission that had none can start.
+  const { registerHandler, unregisterHandler } = useSharedWebSocket()
+  const handlerId = `agent-environment:${useId()}`
+  useEffect(() => {
+    registerHandler(handlerId, (raw) => { if ((raw as { type?: string } | null)?.type === 'providers.detected_changed') void refreshProviders() })
+    return () => unregisterHandler(handlerId)
+  }, [handlerId, refreshProviders, registerHandler, unregisterHandler])
 
   const enableMcpServer = useCallback(async () => {
     setEnablingMcp(true)

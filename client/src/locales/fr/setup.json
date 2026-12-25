@@ -20,9 +20,6 @@
       "pathRequired": "Le chemin du projet est requis",
       "addFailed": "Échec de l'ajout du projet"
     },
-    "toasts": {
-      "registered": "Projet « {{name}} » enregistré"
-    },
     "chooser": {
       "description": "Apportez un dépôt existant, ou construisez un tout nouveau projet à partir d'une idée.",
       "existingTitle": "Projet existant",

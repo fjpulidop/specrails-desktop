@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "Keine Specs entsprechen den aktiven Labels",
     "emptyNoActiveSpecs": "Keine aktiven Specs",
     "emptyHint": "Klicke auf „Neue Spec“, um loszulegen",
-    "dropToMarkDone": "Ablegen, um als fertig zu markieren",
-    "emptyNoDoneLabelMatch": "Keine fertigen Specs entsprechen den aktiven Labels",
-    "emptyNoCompleted": "Noch keine abgeschlossenen Specs",
+    "dropToMarkDone": "Ablegen, um sie zu schließen",
+    "emptyNoDoneLabelMatch": "Keine geschlossenen Specs entsprechen den aktiven Labels",
+    "emptyNoCompleted": "Noch keine geschlossenen Specs",
     "emptyNoStatusMatch": "Keine Specs entsprechen dem ausgewählten Status",
-    "doneHeading": "Erledigt · {{count}}",
+    "doneHeading": "Geschlossen · {{count}}",
     "clearFilters": "Filter zurücksetzen",
     "emptyNoSearchMatch": "Keine Spec passt zu „{{query}}“"
-  },
-  "status": {
-    "todo": "To-do",
-    "inProgress": "In Arbeit",
-    "onReview": "In Prüfung",
-    "onReviewHint": "Implementiert — eine Entwurfs-PR wartet auf deine Prüfentscheidung",
-    "done": "Fertig",
-    "cancelled": "Abgebrochen"
   },
   "priority": {
     "critical": "kritisch",
@@ -209,7 +201,6 @@
     "hintNavigate": "navigieren",
     "hintChoose": "auswählen",
     "hintClose": "schließen",
-    "current": "Aktuell",
     "descriptionOne": "„{{title}}“. Wähle einen Status."
   }
 }

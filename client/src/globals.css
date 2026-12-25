@@ -949,6 +949,12 @@ select {
   pointer-events: auto !important;
 }
 
+/* Of the ones piled behind the first only the edge shows: Sonner hides their
+   content only in its own style, and these cards let through what is under them. */
+[data-sonner-toast][data-expanded='false'][data-front='false'] > * {
+  opacity: 0;
+}
+
 [data-sonner-toast][data-styled='true'] {
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--color-accent-primary) 8%, transparent),

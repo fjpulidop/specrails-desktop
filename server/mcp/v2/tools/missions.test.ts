@@ -30,8 +30,8 @@ import { addProject, recordAgentInvocation } from '../../../desktop-db'
 import { getAdapter } from '../../../providers/registry'
 import { createWorkspacePlanRouter } from '../../../modules/workspace-setup/adapters/http'
 import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/domain'
-import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
-import { getAgentMessage, setAgentMessageIntent } from '../../../modules/agents/runtime/agent-store'
+import { workspaceReadyNote, type WorkspaceSetup } from '../../../modules/workspace-setup/application'
+import { getAgentMessage, setAgentMessageIntent, updateAgentConversation } from '../../../modules/agents/runtime/agent-store'
 import { openLimit, parseOptions, projectCards, projectMissionState } from '../projectors/mission-state'
 import { initialProjection, reduceEnvelope, type ProjectionState } from '../../../modules/agent-sessions'
 import { ensureSessionCursor } from '../../../modules/missions/runtime/agent-session-store'
@@ -116,6 +116,7 @@ function fakeManager(): AgentChatManager {
       sent.push({ id, text, options })
       if (busy.has(id)) { queue.set(id, [...(queue.get(id) ?? []), { queueId: options.queueId, text, deliveryMode: 'queue', timestamp: 'now' }]); return }
       addAgentMessage(h.db, { conversationId: id, role: 'user', content: text })
+      h.ctx.eventBus.publish({ type: 'agent_input_started', conversationId: id, queueId: options.queueId ?? null, timestamp: 'now' } as never)
       if (replyMode === 'silent') { busy.add(id); return }
       setTimeout(() => {
         if (!getAgentConversation(h.db, id)) return
@@ -134,6 +135,8 @@ function reminderView(id: string): Row {
 }
 
 let workspaceCalls: Array<{ action: 'preview' | 'apply'; selection: Row; cloneIds?: Row }> = []
+/** What happens in the mission while its workspace is being set up. */
+let whileCloning: (() => void) | null = null
 
 /** The workspace setup as the app answers it: one clone, then a project p1. */
 function fakeWorkspaceSetup(): WorkspaceSetup {
@@ -150,6 +153,7 @@ function fakeWorkspaceSetup(): WorkspaceSetup {
     preview: async (_plan, selection = {}) => { workspaceCalls.push({ action: 'preview', selection: selection as Row }); return preview(selection as Row) },
     apply: async (_plan, selection, cloneIds) => {
       workspaceCalls.push({ action: 'apply', selection: selection as Row, cloneIds: cloneIds as Row })
+      whileCloning?.()
       return { projectId: 'p1', projectName: 'Checkout', created: true, specId: null, repositories: [{ index: 0, name: 'checkout-web', path: '/r/checkout-web', repositoryId: 'r1', action: 'clone' }] }
     },
   }
@@ -175,14 +179,21 @@ beforeEach(async () => {
   h = createHarness()
   const app = express()
   app.use(express.json())
-  workspaceCalls = []
+  workspaceCalls = []; whileCloning = null
+  const manager = fakeManager()
   app.use('/api/agent', createWorkspacePlanRouter({
     setup: fakeWorkspaceSetup(),
     message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
     planBlocks: extractWorkspacePlanBlocks,
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(h.db, messageId, { kind: 'workspace-plan', proposalIndex, status: 'accepted', at: 'now', config }).ok,
+    goOn: (conversationId, queueId, applied) => {
+      updateAgentConversation(h.db, conversationId, { pinned_project_id: applied.projectId })
+      const queued = manager.isBusy(conversationId)
+      void manager.sendMessage(conversationId, workspaceReadyNote(applied), { queueId })
+      return { queueId, queued }
+    },
   }))
-  app.use('/api/agent', createAgentChatRouter({ manager: fakeManager(), desktopDb: h.db }))
+  app.use('/api/agent', createAgentChatRouter({ manager, desktopDb: h.db }))
   app.use('/api/projects', stubProjectRoutes())
   await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()) })
   h.ctx.desktopPort = (server.address() as AddressInfo).port
@@ -939,9 +950,10 @@ describe('specrails_missions: workspace plans', () => {
     expectUntrusted(got, '/data/cards/0/data')
   })
 
-  it('[spec:mission-workspace-plan] refuses a blocked selection, then approves with a confirmation, pins the mission and tells the agent', async () => {
+  it('[spec:mission-workspace-plan] refuses a blocked selection, then approves with a confirmation, and the agent goes on in the project', async () => {
     const id = mission({ pinnedProjectId: null })
     say(id, 'assistant', plan)
+    whileCloning = () => h.ctx.eventBus.publish({ type: 'agent_done', conversationId: id, fullText: 'The end of an earlier turn', messageId: 'old', timestamp: 'now' } as never)
     const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'workspace-plan')
     const blocked = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' })
     expect(blocked.envelope.error.code).toBe('conflict')
@@ -955,7 +967,9 @@ describe('specrails_missions: workspace plans', () => {
     expect(res.envelope.data.workspace).toMatchObject({ projectId: 'p1', created: true, repositories: [{ name: 'checkout-web', repositoryId: 'r1' }] })
     expect(workspaceCalls.at(-1)).toMatchObject({ action: 'apply', selection: { include: [0], projectName: 'Shop' } })
     expect(getAgentConversation(h.db, id)?.pinned_project_id).toBe('p1')
-    expect(sent.at(-1)?.text).toContain('Workspace ready: created project "Checkout" (projectId p1) with checkout-web (repositoryId r1, /r/checkout-web)')
+    expect(sent.at(-1)).toMatchObject({ text: expect.stringContaining('project "Checkout" (projectId p1) was created with checkout-web (repositoryId r1, /r/checkout-web).'), options: { queueId: `workspace:${card.id.split(':')[0]}:0` } })
+    // Its answer, not what the agent was still saying while the repositories were cloned.
+    expect(res.envelope.data).toMatchObject({ status: 'replied', reply: { text: expect.stringContaining('Echo: The person approved the workspace you proposed') } })
   })
 
   it('dismisses a plan without setting anything up', async () => {

@@ -46,6 +46,7 @@ let mockTickets: LocalTicket[] = [
 ]
 
 const mockUpdateTicket = vi.fn()
+const mockUpdateTicketStatus = vi.fn()
 const mockDeleteTicket = vi.fn()
 const mockCreateTicket = vi.fn()
 
@@ -55,6 +56,7 @@ vi.mock('../../../specs/hooks/useTickets', () => ({
     isLoading: false,
     deleteTicket: mockDeleteTicket,
     updateTicket: mockUpdateTicket,
+    updateTicketStatus: mockUpdateTicketStatus,
     createTicket: mockCreateTicket,
   }),
 }))
@@ -62,11 +64,12 @@ vi.mock('../../../specs/hooks/useTickets', () => ({
 // Mock SpecsBoard to expose onTicketClick for testing
 const mockOnTicketClick = vi.fn()
 vi.mock('../../../specs/components/SpecsBoard', () => ({
-  SpecsBoard: ({ tickets, isLoading, onTicketClick, onTicketDelete, bulk }: {
+  SpecsBoard: ({ tickets, isLoading, onTicketClick, onTicketDelete, onTicketStatusChange, bulk }: {
     tickets: LocalTicket[]
     isLoading: boolean
     onTicketClick: (t: LocalTicket) => void
     onTicketDelete: (id: number) => void
+    onTicketStatusChange: (id: number, status: 'done') => void
     bulk?: import('../../../specs/lib/bulk-actions').SpecBulkHandlers
   }) => (
     <div data-testid="specs-board">
@@ -79,6 +82,7 @@ vi.mock('../../../specs/components/SpecsBoard', () => ({
         open ticket
       </button>
       <button data-testid="specs-board-delete-ticket" onClick={() => onTicketDelete(tickets[0].id)}>delete ticket</button>
+      <button data-testid="specs-board-close-ticket" onClick={() => onTicketStatusChange(tickets[0].id, 'done')}>close ticket</button>
       <span data-testid="bulk-handlers">{bulk ? Object.keys(bulk).sort().join(',') : 'none'}</span>
     </div>
   ),
@@ -256,6 +260,17 @@ describe('DashboardPage', () => {
     notifyError.mockClear()
     mockDeleteTicket.mockImplementation(async (_id: number, options: { refused: () => void }) => { options.refused(); return false })
     await act(async () => { fireEvent.click(screen.getByTestId('specs-board-delete-ticket')) })
+    expect(notifyError).not.toHaveBeenCalled()
+  })
+
+  it('a card that cannot be moved is told, unless it was already said who builds the Spec', async () => {
+    mockUpdateTicketStatus.mockResolvedValue(false)
+    render(<DashboardPage />)
+    await act(async () => { fireEvent.click(screen.getByTestId('specs-board-close-ticket')) })
+    expect(notifyError).toHaveBeenCalledWith('Couldn’t update 1 spec')
+    notifyError.mockClear()
+    mockUpdateTicketStatus.mockImplementation(async (_id: number, _move: string, options: { refused: () => void }) => { options.refused(); return false })
+    await act(async () => { fireEvent.click(screen.getByTestId('specs-board-close-ticket')) })
     expect(notifyError).not.toHaveBeenCalled()
   })
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
 import type { LocalTicket, TicketStatus } from '../../../types'
 import { TicketStatusDot } from './TicketStatusIndicator'
-import { TICKET_STATUS_ORDER } from '../lib/spec-status-filter'
+import { STATUS_LABEL_KEY, TICKET_STATUS_ORDER } from '../lib/spec-status-filter'
 import { FILTER_OPTION_CLASS, FilterOptionCheck } from './SpecLabelFilterOptions'
 
 interface SpecJiraStatusFilterOptionsProps {
@@ -24,15 +24,6 @@ interface RawStatusEntry {
 
 /** Group headers render in lifecycle order; 'other' (unresolvable) is last, muted. */
 const GROUP_ORDER: ReadonlyArray<TicketStatus | 'other'> = [...TICKET_STATUS_ORDER, 'other']
-
-const GROUP_LABEL_KEYS: Record<TicketStatus, string> = {
-  draft: 'common:status.draft',
-  todo: 'status.todo',
-  in_progress: 'status.inProgress',
-  on_review: 'status.onReview',
-  done: 'status.done',
-  cancelled: 'status.cancelled',
-}
 
 /**
  * Jira-status section of the Filters popover: the board's REAL Jira workflow
@@ -114,10 +105,10 @@ export function SpecJiraStatusFilterOptions({ tickets, active, onChange }: SpecJ
         if (!list) return null
         const other = g === 'other'
         return (
-          <div key={g} role="group" aria-label={other ? t('jiraStatusFilter.other') : t(GROUP_LABEL_KEYS[g])} data-testid={`spec-jira-status-group-${g}`}>
+          <div key={g} role="group" aria-label={other ? t('jiraStatusFilter.other') : t(STATUS_LABEL_KEY[g])} data-testid={`spec-jira-status-group-${g}`}>
             <div className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-label text-muted-foreground" aria-hidden>
               {!other && <TicketStatusDot status={g} className="w-2 h-2" />}
-              <span>{other ? t('jiraStatusFilter.other') : t(GROUP_LABEL_KEYS[g])}</span>
+              <span>{other ? t('jiraStatusFilter.other') : t(STATUS_LABEL_KEY[g])}</span>
             </div>
             {list.map((e) => {
               const selected = active === e.name

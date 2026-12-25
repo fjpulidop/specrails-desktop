@@ -52,8 +52,9 @@ Filters and the status pick are remembered per project.
 
 ## Right-click menu
 
-- **Delete spec**: applies at once with **Undo** (also `⌘Z` / `Ctrl+Z`) for a few seconds. The Spec goes to **Settings → Recently deleted** for 30 days.
-- **Change status**, **Set priority**.
+- **Delete spec**: applies at once with **Undo** (also `⌘Z` / `Ctrl+Z`) for a few seconds. The Spec goes to **Settings → Recently deleted** for 30 days. If it is being built, its build stops first.
+- **Change status**: only what the Spec allows. **Discarded**, **Closed** once it is delivered, **Restore** when it was discarded. A closed Spec has no moves left.
+- **Set priority**.
 
 On a Jira-backed Spec the first item is **Move to `<status>`**, which moves the linked issue, with a separate discard flow.
 

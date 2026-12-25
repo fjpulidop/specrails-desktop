@@ -3,6 +3,7 @@
 import { Request, Response } from 'express'
 import { getConfig } from './config'
 import { getTicketSpendingSummary } from './modules/accounting/runtime/ai-invocations'
+import { SPEND_CATEGORIES, categoryForSurface, type SpendCategory } from './modules/accounting/runtime/spend-categories'
 import { getSpending, getInvocations, parseSpendingFilters } from './modules/accounting/runtime/spending'
 import { limitsReach, spentElsewhereOn } from './modules/accounting/runtime/spent-elsewhere'
 import type { DbInstance } from './db'
@@ -204,10 +205,10 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         ].join(','))
         lines.push('')
         lines.push('# Daily timeline')
-        lines.push('date,jobsCostUsd,quickCostUsd,exploreCostUsd,aiEditCostUsd,smashCostUsd,fileSummaryCostUsd,loopCostUsd,missionCostUsd,totalCostUsd')
-        for (const d of data.dailyTimeline) {
-          lines.push(`${d.date},${d.jobsCostUsd},${d.quickCostUsd},${d.exploreCostUsd},${d.aiEditCostUsd},${d.smashCostUsd},${d.fileSummaryCostUsd},${d.loopCostUsd},${d.missionCostUsd},${d.totalCostUsd}`)
-        }
+        // By category, as the page counts them: every surface is in one of them, whatever version recorded it.
+        const costColumns = SPEND_CATEGORIES.map((category) => `${category}CostUsd`).join(',')
+        lines.push(`date,${costColumns},totalCostUsd`)
+        for (const d of data.dailyTimeline) lines.push([d.date, ...SPEND_CATEGORIES.map((category) => d.byCategory[category]), d.totalCostUsd].join(','))
         lines.push('')
         lines.push('# By category')
         lines.push('category,count,costUsd,estimatedCostUsd,tokens')
@@ -215,7 +216,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         lines.push('')
         lines.push('# By surface')
         lines.push('surface,count,costUsd')
-        for (const s of data.bySurface) lines.push(`${s.surface},${s.count},${s.costUsd}`)
+        for (const s of data.bySurface) if (s.count) lines.push(`${s.surface},${s.count},${s.costUsd}`)
         lines.push('')
         lines.push('# By model')
         lines.push('model,count,costUsd')
@@ -238,23 +239,18 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         }
         lines.push('')
         lines.push('# Top tickets')
-        // BUG-ANALYTICS-17: emit all 7 surface cost columns (was 4) so they sum to
-        // totalCostUsd. BUG-ANALYTICS-36: add a ticketTitle column so the export is
+        // The cost columns sum to totalCostUsd. BUG-ANALYTICS-36: add a ticketTitle column so the export is
         // reconcilable to a human-readable ticket (topTickets is enriched above).
-        lines.push('ticketId,ticketTitle,totalCostUsd,totalRuns,jobCost,quickCost,exploreCost,aiEditCost,smashCost,fileSummaryCost,loopCost')
+        lines.push(`ticketId,ticketTitle,totalCostUsd,totalRuns,${costColumns}`)
         for (const t of data.topTickets) {
+          const costs = Object.fromEntries(SPEND_CATEGORIES.map((category) => [category, 0])) as Record<SpendCategory, number>
+          for (const [surface, { costUsd }] of Object.entries(t.bySurface)) costs[categoryForSurface(surface)] += costUsd
           lines.push([
             t.ticketId ?? '(unattributed)',
             csvEscape(t.ticketTitle ?? ''),
             t.totalCostUsd,
             t.totalRuns,
-            t.bySurface.job.costUsd,
-            t.bySurface['quick-spec'].costUsd,
-            t.bySurface['explore-spec'].costUsd,
-            t.bySurface['ai-edit'].costUsd,
-            t.bySurface.smash.costUsd,
-            t.bySurface['file-summary'].costUsd,
-            t.bySurface.loop.costUsd,
+            ...SPEND_CATEGORIES.map((category) => costs[category]),
           ].join(','))
         }
         res.setHeader('Content-Type', 'text/csv')

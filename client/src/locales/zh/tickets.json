@@ -5,14 +5,6 @@
     "medium": "中",
     "low": "低"
   },
-  "ticketStatus": {
-    "todo": "待办",
-    "inProgress": "进行中",
-    "done": "完成",
-    "cancelled": "已取消",
-    "draft": "草稿",
-    "onReview": "审核中"
-  },
   "source": {
     "manual": "手动创建",
     "productBacklog": "来自产品 backlog",
@@ -90,8 +82,8 @@
   },
   "toasts": {
     "newTicket": "新 Spec：{{title}}",
-    "newTicketsAdded_one": "已从产品发现新增 {{count}} 个 Spec",
-    "newTicketsAdded_other": "已从产品发现新增 {{count}} 个 Spec"
+    "newTicketsAdded_one": "已新增 {{count}} 个 Spec",
+    "newTicketsAdded_other": "已新增 {{count}} 个 Spec"
   },
   "intent": {
     "title": "Intent",

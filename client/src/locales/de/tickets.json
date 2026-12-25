@@ -5,14 +5,6 @@
     "medium": "Mittel",
     "low": "Niedrig"
   },
-  "ticketStatus": {
-    "todo": "To-do",
-    "inProgress": "In Arbeit",
-    "done": "Fertig",
-    "cancelled": "Abgebrochen",
-    "draft": "Entwurf",
-    "onReview": "In Prüfung"
-  },
   "source": {
     "manual": "Manuell erstellt",
     "productBacklog": "Aus dem Product-Backlog",
@@ -90,8 +82,8 @@
   },
   "toasts": {
     "newTicket": "Neue Spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} neue Spec aus der Produkt-Discovery hinzugefügt",
-    "newTicketsAdded_other": "{{count}} neue Specs aus der Produkt-Discovery hinzugefügt"
+    "newTicketsAdded_one": "{{count}} neue Spec hinzugefügt",
+    "newTicketsAdded_other": "{{count}} neue Specs hinzugefügt"
   },
   "intent": {
     "title": "Intent",

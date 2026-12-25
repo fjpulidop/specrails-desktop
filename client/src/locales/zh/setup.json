@@ -20,9 +20,6 @@
       "pathRequired": "请输入项目路径",
       "addFailed": "添加项目失败"
     },
-    "toasts": {
-      "registered": "项目“{{name}}”已注册"
-    },
     "chooser": {
       "description": "导入现有仓库，或从一个想法构建全新项目。",
       "existingTitle": "现有项目",

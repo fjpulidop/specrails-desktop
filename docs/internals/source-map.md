@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1728 source/build files. Nearby tests are linked where names
+Includes 1739 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -74,6 +74,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [CommandPalette.tsx](../../client/src/components/CommandPalette.tsx) · [test](../../client/src/components/__tests__/CommandPalette.test.tsx)
 - [ConceptHint.tsx](../../client/src/components/ConceptHint.tsx)
 - [DesktopUpdateChip.tsx](../../client/src/components/DesktopUpdateChip.tsx)
+- [ErrorBoundary.tsx](../../client/src/components/ErrorBoundary.tsx) · [test](../../client/src/components/__tests__/ErrorBoundary.test.tsx)
 - [Halo.tsx](../../client/src/components/Halo.tsx)
 - [HelpHint.tsx](../../client/src/components/HelpHint.tsx) · [test](../../client/src/components/__tests__/HelpHint.test.tsx)
 - [KeepAwakeControl.tsx](../../client/src/components/KeepAwakeControl.tsx) · [test](../../client/src/components/__tests__/KeepAwakeControl.test.tsx)
@@ -330,6 +331,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [AnnotationEditor.tsx](../../client/src/features/browser/components/browser-capture/AnnotationEditor.tsx) · [test](../../client/src/features/browser/components/browser-capture/AnnotationEditor.test.tsx)
 - [BrowserCaptureModal.tsx](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.test.tsx)
+- [BrowserUnavailable.tsx](../../client/src/features/browser/components/browser-capture/BrowserUnavailable.tsx)
 - [NativeBrowserPane.tsx](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.tsx) · [test](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.test.tsx)
 - [WebViewModal.tsx](../../client/src/features/browser/components/browser-capture/WebViewModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/WebViewModal.test.tsx)
 - [useBrowserCaptureSession.ts](../../client/src/features/browser/components/browser-capture/useBrowserCaptureSession.ts)
@@ -607,6 +609,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
 - [NewMissionButton.tsx](../../client/src/features/missions/components/NewMissionButton.tsx) · [test](../../client/src/features/missions/components/__tests__/NewMissionButton.test.tsx)
 - [NewSinceAwayDivider.tsx](../../client/src/features/missions/components/NewSinceAwayDivider.tsx)
+- [NoProviderNotice.tsx](../../client/src/features/missions/components/NoProviderNotice.tsx)
 - [SplitDropDrag.tsx](../../client/src/features/missions/components/SplitDropDrag.tsx)
 - [TurnLines.tsx](../../client/src/features/missions/components/TurnLines.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
@@ -758,7 +761,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [InstallInstructionsModal.tsx](../../client/src/features/projects/components/InstallInstructionsModal.tsx) · [test](../../client/src/features/projects/components/__tests__/InstallInstructionsModal.test.tsx)
 - [NewProjectForm.tsx](../../client/src/features/projects/components/NewProjectForm.tsx) · [test](../../client/src/features/projects/components/__tests__/NewProjectForm.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
-- [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
 
 ## client/src/features/projects/hooks
 
@@ -1026,7 +1028,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-summaries-store.ts](../../client/src/features/specs/lib/spec-summaries-store.ts)
 - [spec-views.ts](../../client/src/features/specs/lib/spec-views.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-views.test.ts)
 - [specs-view-tier.ts](../../client/src/features/specs/lib/specs-view-tier.ts) · [test](../../client/src/features/specs/lib/__tests__/specs-view-tier.test.ts)
-- [ticket-status-moves.ts](../../client/src/features/specs/lib/ticket-status-moves.ts)
+- [ticket-status-moves.ts](../../client/src/features/specs/lib/ticket-status-moves.ts) · [test](../../client/src/features/specs/lib/__tests__/ticket-status-moves.test.ts)
 - [trash-api.ts](../../client/src/features/specs/lib/trash-api.ts)
 
 ## client/src/features/specs/types
@@ -1161,7 +1163,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [tauri-shell.ts](../../client/src/lib/tauri-shell.ts)
 - [terminal-placement.ts](../../client/src/lib/terminal-placement.ts) · [test](../../client/src/lib/__tests__/terminal-placement.test.ts)
 - [titlebar-tools-inset.ts](../../client/src/lib/titlebar-tools-inset.ts)
-- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts) · [test](../../client/src/lib/__tests__/toast-class-names.test.ts)
+- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts)
 - [toasts-over-modals.ts](../../client/src/lib/toasts-over-modals.ts)
 - [ui-mode-storage.ts](../../client/src/lib/ui-mode-storage.ts)
 - [utils.ts](../../client/src/lib/utils.ts) · [test](../../client/src/lib/__tests__/utils.test.ts)
@@ -2053,6 +2055,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [http.ts](../../server/modules/onboarding/adapters/http.ts)
 - [providers.ts](../../server/modules/onboarding/adapters/providers.ts)
 - [runtime.ts](../../server/modules/onboarding/adapters/runtime.ts)
+
+## server/modules/onboarding/sample-specs
+
+- [de.ts](../../server/modules/onboarding/sample-specs/de.ts)
+- [en.ts](../../server/modules/onboarding/sample-specs/en.ts)
+- [es.ts](../../server/modules/onboarding/sample-specs/es.ts)
+- [fr.ts](../../server/modules/onboarding/sample-specs/fr.ts)
+- [index.ts](../../server/modules/onboarding/sample-specs/index.ts)
+- [it.ts](../../server/modules/onboarding/sample-specs/it.ts)
+- [ja.ts](../../server/modules/onboarding/sample-specs/ja.ts)
+- [pt.ts](../../server/modules/onboarding/sample-specs/pt.ts)
+- [zh.ts](../../server/modules/onboarding/sample-specs/zh.ts)
 
 ## server/modules/power
 

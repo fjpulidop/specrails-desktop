@@ -20,9 +20,6 @@
       "pathRequired": "Projektpfad ist erforderlich",
       "addFailed": "Projekt konnte nicht hinzugefügt werden"
     },
-    "toasts": {
-      "registered": "Projekt „{{name}}“ registriert"
-    },
     "chooser": {
       "description": "Bring ein bestehendes Repository mit oder baue ein ganz neues Projekt aus einer Idee.",
       "existingTitle": "Bestehendes Projekt",

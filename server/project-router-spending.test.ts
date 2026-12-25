@@ -227,24 +227,25 @@ describe('project-router-spending', () => {
     })
   })
 
-  // ─── BUG-ANALYTICS-16: summary CSV daily timeline carries loopCostUsd ───────
-  // ─── BUG-ANALYTICS-17/36: summary CSV top tickets carries all 7 + title ────
+  // ─── The cost columns of the summary CSV add up to its totals ──────────────
   describe('GET /analytics/export?mode=summary&format=csv', () => {
-    it('daily timeline header + rows include loopCostUsd', async () => {
+    it('counts each day by category, whatever version recorded it, and names no surface that was not used', async () => {
       insert(h.db, { surface: 'loop', provider: 'codex', cost: 0.3, estimated: true })
+      insert(h.db, { surface: 'job', cost: 0.5 })
+      insert(h.db, { surface: 'smash', cost: 0.2 })
       const res = await request(h.app)
         .get(`/api/projects/${PROJECT_ID}/analytics/export?mode=summary&format=csv`)
       expect(res.status).toBe(200)
       const lines = res.text.split('\n')
-      const dailyHeaderIdx = lines.findIndex((l) => l === '# Daily timeline')
-      const dailyHeader = lines[dailyHeaderIdx + 1]
-      expect(dailyHeader.split(',')).toContain('loopCostUsd')
-      // the loop column must precede totalCostUsd (reconciliation column order)
-      const dh = dailyHeader.split(',')
-      expect(dh.indexOf('loopCostUsd')).toBeLessThan(dh.indexOf('totalCostUsd'))
+      const at = lines.indexOf('# Daily timeline'), days = lines.slice(at + 2, lines.indexOf('', at))
+      expect(lines[at + 1]).toBe('date,implementationCostUsd,missionsCostUsd,specsCostUsd,codeCostUsd,supportCostUsd,totalCostUsd')
+      const spent = days.map((line) => line.split(',').slice(1).map(Number)).find((costs) => costs[5] > 0)!
+      expect(spent).toEqual([0.8, 0, 0.2, 0, 0, 1])
+      const surfaces = lines.indexOf('# By surface')
+      expect(lines.slice(surfaces + 2, lines.indexOf('', surfaces)).map((line) => line.split(',')[0]).sort()).toEqual(['job', 'loop', 'smash'])
     })
 
-    it('top tickets section carries title + all 7 surface cost columns', async () => {
+    it('top tickets section carries the title and a cost per category', async () => {
       seedTicket(h, 3, 'Loop work')
       insert(h.db, { surface: 'loop', ticketId: 3, provider: 'codex', cost: 1, estimated: true })
       insert(h.db, { surface: 'smash', ticketId: 3, cost: 0.2 })
@@ -256,17 +257,13 @@ describe('project-router-spending', () => {
       const topIdx = lines.findIndex((l) => l === '# Top tickets')
       const header = lines[topIdx + 1].split(',')
       expect(header).toContain('ticketTitle')
-      expect(header).toContain('smashCost')
-      expect(header).toContain('fileSummaryCost')
-      expect(header).toContain('loopCost')
 
       const dataRow = lines[topIdx + 2].split(',')
       // ticketTitle column populated with the live title
       expect(dataRow[header.indexOf('ticketTitle')]).toBe('Loop work')
-      // smash / file-summary / loop cost columns now emitted (non-zero)
-      expect(Number(dataRow[header.indexOf('loopCost')])).toBeCloseTo(1)
-      expect(Number(dataRow[header.indexOf('smashCost')])).toBeCloseTo(0.2)
-      expect(Number(dataRow[header.indexOf('fileSummaryCost')])).toBeCloseTo(0.1)
+      expect(Number(dataRow[header.indexOf('implementationCostUsd')])).toBeCloseTo(1)
+      expect(Number(dataRow[header.indexOf('specsCostUsd')])).toBeCloseTo(0.2)
+      expect(Number(dataRow[header.indexOf('codeCostUsd')])).toBeCloseTo(0.1)
     })
 
     it('has no part of other computers when they only spent in the period before', async () => {

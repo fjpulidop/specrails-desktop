@@ -30,6 +30,7 @@ vi.mock('./core-compat', () => ({
 
 import {
   getDetectionSnapshot,
+  onDetectedChange,
   refreshDetection,
   getDetectedIdsSync,
   isCodexBetaDisabled,
@@ -156,7 +157,7 @@ describe('getDetectionSnapshot', () => {
     const [first, second] = await Promise.all([refreshDetection(), getDetectionSnapshot()])
     // Serial probes would take >= 300 ms.
     expect(Date.now() - started).toBeLessThan(290)
-    expect(first.snapshot).toBe(second)
+    expect(first).toBe(second)
     expect(a.detectInstalled).toHaveBeenCalledTimes(1)
     expect(b.detectInstalled).toHaveBeenCalledTimes(1)
   })
@@ -189,17 +190,23 @@ describe('getDetectionSnapshot', () => {
   })
 })
 
-describe('refreshDetection change reporting', () => {
-  it('first detection is never "changed"; a later set change is', async () => {
+describe('a change of the usable set', () => {
+  it('is told once, by whichever read finds it; the first detection is not a change', async () => {
+    const told = vi.fn()
+    onDetectedChange(told)
     mocks.adapters.push(mocks.makeAdapter('claude', installed))
-    const first = await refreshDetection()
-    expect(first.changed).toBe(false)
+    await getDetectionSnapshot()
+    expect(told).not.toHaveBeenCalled()
     mocks.adapters.push(mocks.makeAdapter('codex', installed))
-    const second = await refreshDetection()
-    expect(second.changed).toBe(true)
-    expect(second.snapshot.detected).toEqual(['claude', 'codex'])
-    const third = await refreshDetection()
-    expect(third.changed).toBe(false)
+    await getDetectionSnapshot({ refresh: true })
+    expect(told.mock.calls.map(([snapshot]) => snapshot.detected)).toEqual([['claude', 'codex']])
+    // Nobody asks to look again: the cache was simply too old.
+    mocks.adapters.shift()
+    vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 61_000)
+    await getDetectionSnapshot()
+    expect(told.mock.calls.map(([snapshot]) => snapshot.detected)).toEqual([['claude', 'codex'], ['codex']])
+    await refreshDetection()
+    expect(told).toHaveBeenCalledTimes(2)
   })
 })
 

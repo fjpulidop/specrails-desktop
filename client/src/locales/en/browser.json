@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "The browser is unavailable.",
-      "devHint": "In dev, run <cmd>npx playwright install chromium</cmd> once. In the desktop app, Chromium is bundled."
+      "help": "Try again. If it keeps happening, close Specrails and open it again."
     },
     "breadcrumb": {
       "hint": "↑ parent · ↓ child"
@@ -77,9 +77,9 @@
   },
   "session": {
     "connectionError": "Connection error",
-    "lostConnection": "Lost connection to the browser. Close and reopen “From a website”.",
+    "lostConnection": "The connection to the browser was lost.",
     "tooManySessions": "Too many open browser sessions. Close one and retry.",
-    "launchFailed": "The browser failed to launch on the server.",
+    "launchFailed": "The browser did not start.",
     "openFailed": "Could not open the browser."
   },
   "popup": {

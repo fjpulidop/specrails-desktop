@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { getApiBase } from '../../lib/api'
 import { API_ORIGIN } from '../../lib/origin'
+import type { TicketStatus } from '../../types'
 import type { Snippet } from './snippet'
 import { SCOPE_ROW_CAPS, SCOPE_SEARCH_DEBOUNCE_MS, scopeNeedsProject, type SearchScope } from './search-scopes'
 
 /** The scopes answered by a request (`missions` and `settings` are answered in memory / by the mission store). */
 type RemoteScope = Extract<SearchScope, 'specs' | 'files' | 'docs'>
 
-export interface SpecRow { kind: 'spec'; id: number; title: string; status: string; field: string; snippet: Snippet | null }
+export interface SpecRow { kind: 'spec'; id: number; title: string; status: TicketStatus; field: string; snippet: Snippet | null }
 export interface FileRow { kind: 'file'; path: string; sizeBytes: number }
 export interface DocRow { kind: 'doc'; category: string; categoryName: string; slug: string; title: string; heading: string | null; anchor: string | null }
 type ScopedRow = SpecRow | FileRow | DocRow
@@ -36,7 +37,7 @@ async function fetchScoped(scope: RemoteScope, query: string, lang: string, sign
   if (scope === 'specs') {
     const data = await getJson(`${getApiBase()}/search/specs?q=${q}&limit=${limit}`, signal)
     return (Array.isArray(data.results) ? data.results : []).slice(0, limit).map((r: Record<string, unknown>) => ({
-      kind: 'spec' as const, id: Number(r.id), title: String(r.title ?? ''), status: String(r.status ?? ''), field: String(r.field ?? ''), snippet: snippetOf(r.snippet),
+      kind: 'spec' as const, id: Number(r.id), title: String(r.title ?? ''), status: r.status as TicketStatus, field: String(r.field ?? ''), snippet: snippetOf(r.snippet),
     }))
   }
   if (scope === 'files') {

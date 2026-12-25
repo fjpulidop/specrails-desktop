@@ -46,7 +46,7 @@ export function useBoardSpecColumns(opts: {
           // first-class source visible without rewriting their ticket store.
           t.source === 'project-builder' ||
           (t.source === 'manual' && t.created_by === 'project-builder') ||
-          // The sample project's ready-made specs.
+          // The ready-made specs of a sample project of an earlier version.
           (t.source === 'manual' && t.created_by === 'specrails') ||
           // Jira-backed specs are materialized into local-tickets.json with
           // source:'jira' — they must show on the board like any other spec.

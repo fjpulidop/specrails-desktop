@@ -28,10 +28,6 @@
     "saving": "保存中…",
     "error": "エラー"
   },
-  "status": {
-    "draft": "下書き",
-    "onReview": "レビュー中"
-  },
   "runState": {
     "queued": "開始待ち",
     "working": "実行中",

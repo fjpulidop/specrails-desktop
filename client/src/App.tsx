@@ -56,7 +56,7 @@ const DocsPage = lazy(() => import('./features/docs/pages/DocsPage'))
 const DocsDialog = lazy(() => import('./features/docs/components/DocsDialog'))
 const ReportProblemDialog = lazy(() => import('./features/diagnostics/components/ReportProblemDialog'))
 import { ProjectLayout } from './components/ProjectLayout'
-import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { WelcomeScreen } from './components/WelcomeScreen'
 import { ProfileEmptyScreen } from './features/cloud-profiles/components/ProfileEmptyScreen'
 import { useShownProjects } from './features/cloud-profiles/hooks/useShownProjects'
@@ -270,6 +270,7 @@ function DesktopApp() {
   const [settingsSettingId, setSettingsSettingId] = useState<string | undefined>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsMounted = useMountOnOpen(settingsOpen)
+  const closeSettings = () => { setSettingsOpen(false); setSettingsSettingId(undefined) }
   const [reportOpen, setReportOpen] = useState(false)
   const reportMounted = useMountOnOpen(reportOpen)
   // Pages inside features open a specific
@@ -590,6 +591,7 @@ function DesktopApp() {
           data-area={uiMode === 'agent' && !onGlobalRoute ? 'missions' : location.pathname === '/' ? 'specs' : location.pathname.startsWith('/code') ? 'files' : location.pathname.split('/')[1]}
           className="area-surface surface-center flex-1 overflow-hidden focus:outline-none"
         >
+          <ErrorBoundary place={[uiMode, activeProjectId, location.pathname, location.search].join(' ')} projectName={uiMode === 'kanban' && !onGlobalRoute ? activeProject?.name : undefined}>
           {uiMode === 'agent' && !onGlobalRoute ? (
             // Agent Mode replaces the routed dashboard; Docs still falls through
             // to <Routes>; Plugins opens a modal with an optional window action.
@@ -607,11 +609,7 @@ function DesktopApp() {
                 {projects.length === 0 ? (
                   <Route path="*" element={<ProfileEmptyScreen otherwise={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />} />
                 ) : activeProject ? (
-                  <Route element={
-                    <ProjectErrorBoundary key={activeProject.id} projectName={activeProject.name}>
-                      <ProjectLayout />
-                    </ProjectErrorBoundary>
-                  }>
+                  <Route element={<ProjectLayout key={activeProject.id} />}>
                     <Route path="/" element={<DashboardPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />
                     <Route path="/code" element={FEATURE_CODE_EXPLORER ? <CodePage /> : <Navigate to="/" replace />} />
@@ -624,6 +622,7 @@ function DesktopApp() {
               </Routes>
             </Suspense>
           )}
+          </ErrorBoundary>
         </main>
 
         {/* Hoisted terminal panel — single instance shared by both modes; the
@@ -670,16 +669,16 @@ function DesktopApp() {
         id="app-settings"
         open={settingsOpen}
         params={{ section: settingsSection, settingId: settingsSettingId, onboarding: '1' }}
-        onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }}
+        onClose={closeSettings}
         onResult={(result) => {
           // Shell requests ("Open budget") arrive through useSurfaceShellRequests.
           if (isAppSettingsSurfaceResult(result)) replayTour()
         }}
       >
         {settingsMounted && (
-          <Suspense fallback={null}>
-            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
-          </Suspense>
+          <ErrorBoundary dialog={{ open: settingsOpen, onClose: closeSettings }}><Suspense fallback={null}>
+            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={closeSettings} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
+          </Suspense></ErrorBoundary>
         )}
       </Surface>
 
@@ -696,18 +695,19 @@ function DesktopApp() {
             dispatchTerminalSettingsUpdated({ mode: 'project', projectId: activeProject.id })
           }}
         >
-          <Suspense fallback={null}>
+          <ErrorBoundary dialog={{ open: true, onClose: closeProjectSettings }}><Suspense fallback={null}>
             <ProjectSettingsDialog target={projectSettings} onClose={closeProjectSettings} />
-          </Suspense>
+          </Suspense></ErrorBoundary>
         </Surface>
       )}
 
       {reportMounted && (
-        <Suspense fallback={null}>
+        <ErrorBoundary dialog={{ open: reportOpen, onClose: () => setReportOpen(false) }}><Suspense fallback={null}>
           <ReportProblemDialog open={reportOpen} onOpenChange={setReportOpen} />
-        </Suspense>
+        </Suspense></ErrorBoundary>
       )}
 
+      <ErrorBoundary dialog={{ open: analyticsOpen, onClose: () => setAnalyticsOpen(false) }}>
       <Dialog open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
         <DialogContent size="workspace" data-testid="analytics-modal">
           {/* The analytics page renders the standard header itself, so its
@@ -727,8 +727,9 @@ function DesktopApp() {
           </Suspense>
         </DialogContent>
       </Dialog>
+      </ErrorBoundary>
 
-
+      <ErrorBoundary dialog={{ open: pluginsOpen && !pluginsInWindow, onClose: closePlugins }}>
       <Dialog open={pluginsOpen && !pluginsInWindow} onOpenChange={(open) => { if (!open) closePlugins() }}>
         <DialogContent size="fullscreen" data-testid="plugins-modal">
           <PluginsDialogHeader />
@@ -737,10 +738,11 @@ function DesktopApp() {
           </DialogBody>
         </DialogContent>
       </Dialog>
+      </ErrorBoundary>
 
-      <Suspense fallback={null}>
+      <ErrorBoundary dialog={{ open: docsOpen, onClose: closeDocs }}><Suspense fallback={null}>
         <DocsDialog open={docsOpen} onClose={closeDocs} target={docsTarget} />
-      </Suspense>
+      </Suspense></ErrorBoundary>
 
       <CommandPalette
         onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
@@ -1006,7 +1008,8 @@ export default function App() {
   const { motion } = useA11yPrefs()
   return (
     <MotionConfig reducedMotion={motion === 'reduce' ? 'always' : motion === 'full' ? 'never' : 'user'}>
-      <AppRoutes />
+      {/* The last one: whatever fails outside the places that have their own, in any window. */}
+      <div className="h-screen"><ErrorBoundary><AppRoutes /></ErrorBoundary></div>
     </MotionConfig>
   )
 }

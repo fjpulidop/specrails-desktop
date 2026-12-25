@@ -184,7 +184,7 @@
   },
   "noProvider": {
     "title": "Nenhum fornecedor de IA instalado",
-    "body": "O agente precisa de um fornecedor de IA (Claude, Codex, Gemini ou um motor local). Instale ou ligue um e reabra o agente.",
+    "body": "O agente precisa de um fornecedor de IA (Claude, Codex, Gemini ou um motor local). Instale ou ligue um e volte a esta janela.",
     "placeholder": "Ligue um fornecedor de IA para usar o agente…"
   },
   "degraded": {
@@ -866,10 +866,6 @@
     "dismissed": "Plano de espaço de trabalho descartado.",
     "readyCreated": "Espaço de trabalho pronto: projeto «{{project}}» criado com {{repositories}}.",
     "readyExtended": "Espaço de trabalho pronto: {{repositories}} adicionado a «{{project}}».",
-    "replyCreated": "Espaço de trabalho pronto: criei o projeto «{{project}}» (projectId {{projectId}}) com {{repositories}}. A missão está fixada nele; continua.",
-    "replyExtended": "Espaço de trabalho pronto: adicionado ao projeto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continua.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Adicionado à spec #{{id}}.",
     "creating": "A criar o repositório…",
     "newRepository": "Novo repositório",
     "elsewhere": "Este plano decide-se no computador que tem a missão."

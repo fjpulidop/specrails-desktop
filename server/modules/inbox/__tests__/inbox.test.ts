@@ -79,6 +79,17 @@ describe('inbox projection: Specs', () => {
     })
   })
 
+  it('asks nothing of a Spec whose card is in the trash until it comes back, and still says what a chain waits for', () => {
+    const a = spec('conv-a'), b = spec('conv-b', null)
+    changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const kinds = (): string[] => specItems().map(item => item.kind).sort()
+    softDeleteTicket(PERSON, env.ticketStorePath, a)
+    expect(kinds()).toEqual(['chain'])
+    restoreTicket(PERSON, env.ticketStorePath, a)
+    expect(kinds()).toEqual(['chain', 'stopped'])
+  })
+
   it('lists a Spec whose delivery the person took back, and its version moves with each stop', () => {
     const id = spec('conv-1')
     changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))

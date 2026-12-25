@@ -2,7 +2,7 @@ import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-reco
 import { unanswered, type IntentView } from '../../specs/domain/intent-card'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
-import { readStore } from '../../specs/runtime/ticket-store'
+import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -30,11 +30,11 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
  *
+ * A Spec whose card is in the trash keeps its record, with all that it asked: it asks nothing until it comes back. A chain that waits on it still says so.
+ *
  * What another computer of the person builds asks nothing here: it is decided there, unless
  * that computer is not in the account any more. Then it is asked here, and answered by going on with it here:
  * what it asked, or only that nobody builds it any more. Never that it is ready to go out, as what was verified is there.
- *
- * A Spec that was deleted keeps its record, with all that it asked: it asks nothing while its card is not on the board.
  *
  * The delivery reading uses the content of the last verification: the gate
  * itself checks the content as it is when the person gives their word.
@@ -133,12 +133,10 @@ function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { n
 const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
 export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
-  const records = listSpecRecords(handle.env.projectHome), chains = chainViews(handle.env)
-  const items = intentsWaiting(handle, records, chains, nowIso), stopped = new Set<number>()
+  const records = listSpecRecords(handle.env.projectHome), here = onBoard(handle.env), chains = chainViews(handle.env)
+  const items = intentsWaiting(handle, records.filter(record => record.state === 'intent').filter(here), chains, nowIso), stopped = new Set<number>()
   /** The Specs of a computer that left that are told by themselves. */
   const told = new Set<number>()
-  let cards: Record<string, unknown> | undefined
-  const isOnBoard = (id: number): boolean => String(id) in (cards ??= readStore(handle.env.ticketStorePath).tickets)
   for (const record of records) {
     let asked = askedBy(handle, record, chains.find(chain => chain.members.some(({ id }) => id === record.id)), nowIso)
     if (!asked.length && record.state !== 'building') continue
@@ -149,7 +147,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
       if (!asked.length && record.state === 'building') asked = [{ ...base(handle, record), ...abandonedBy(handle.project.id, String(record.id), holder.name), at: record.updatedAt ?? nowIso }]
     }
     if (record.state === 'stopped') stopped.add(record.id)
-    if (!asked.length || !isOnBoard(record.id)) continue
+    if (!asked.length || !here(record)) continue
     if (holder) told.add(record.id)
     items.push(...asked)
   }

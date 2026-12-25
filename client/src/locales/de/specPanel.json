@@ -460,7 +460,7 @@
     },
     "deliver": {
       "ready": "Alles besteht. Liefern?",
-      "detail": "Jedes Kriterium ist nachgewiesen, die Prüfungen bestehen und das Review stimmt zu. Beim Liefern wird die Arbeit committet und ein Pull Request als Entwurf geöffnet.",
+      "detail": "Jedes Kriterium ist nachgewiesen, die Prüfungen bestehen und das Review stimmt zu. Beim Liefern wird die Arbeit committet und, wenn das Repository ein Remote hat, ein Pull Request als Entwurf geöffnet.",
       "action": "Liefern"
     },
     "findings": {
@@ -540,12 +540,12 @@
     "close": "Schließen",
     "closeHint": "Die Arbeit ist drin: Mit der Spec passiert nichts mehr.",
     "takeBack": "Lieferung zurücknehmen",
-    "takeBackHint": "Schließt den Pull Request. Die Arbeit bleibt und die Spec wartet, gestoppt.",
+    "takeBackHint": "Schließt den Pull Request, falls es einen gibt. Die Arbeit bleibt und die Spec wartet, gestoppt.",
     "restore": "Wiederherstellen"
   },
   "takeBack": {
     "confirmTitle": "Lieferung zurücknehmen?",
-    "confirmBody": "Der Pull Request wird geschlossen. Die Arbeit bleibt, wo sie ist, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.",
+    "confirmBody": "Der Pull Request wird geschlossen, falls es einen gibt. Die Arbeit bleibt, wo sie ist, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.",
     "reason": "Warum",
     "reasonPlaceholder": "Warum sie zurückgenommen wird"
   },

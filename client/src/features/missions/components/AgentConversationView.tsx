@@ -3,7 +3,7 @@ import { useMissionSplitViews, useMissionPaneLayoutId } from '../context/Mission
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { isLocalEngineId } from '../../providers/lib/provider-capabilities'
 import { useMissionViewRevision } from '../lib/mission-view-state'
-import { ExternalLink, PackageOpen, ShieldAlert } from 'lucide-react'
+import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
@@ -23,6 +23,7 @@ import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionAnnouncements } from './MissionAnnouncements'
 import { MissionHome } from './MissionHome'
 import { MissionTranscript } from './MissionTranscript'
+import { NoProviderNotice } from './NoProviderNotice'
 import { notifyError } from '../../../lib/notify-error'
 
 /** A second pick of the same option within this window is the same answer (a double tap). */
@@ -140,15 +141,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-clip" onKeyDown={onKeyDown} data-mission-surface {...conversationMode?.attributes}>
-      {providersReady === false && (
-        <div className="flex items-start gap-2 border-b border-border/50 bg-accent-warning/10 px-3 py-2 text-xs text-foreground">
-          <PackageOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent-warning" />
-          <div className="flex-1">
-            <p className="font-medium">{t('noProvider.title')}</p>
-            <p className="mt-0.5 text-muted-foreground">{t('noProvider.body')}</p>
-          </div>
-        </div>
-      )}
+      <NoProviderNotice />
       {providersReady !== false && !mcpEnabled && (
         <div className="flex items-center gap-2 border-b border-border/50 bg-accent-warning/10 px-3 py-2 text-xs text-foreground">
           <ShieldAlert className="h-4 w-4 shrink-0 text-accent-warning" />

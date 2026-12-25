@@ -743,7 +743,6 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             isLatest={!!isLatest}
             isStreaming={!!isStreaming}
             elsewhere={elsewhere}
-            onSend={onPickOption}
           />
         ) : null
       })}

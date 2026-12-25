@@ -39,7 +39,7 @@ let client: Client
 let blog: DbInstance
 let home: string
 
-/** The folder of a project, with its board in it, where the app reads it. */
+/** The folder of a project, with its board in it, where the app reads it: a Spec whose card is not on it waits for nobody. */
 const repoOf = (slug: string): string => path.join(home, 'repos', slug)
 function envOf(slug: string): BuildEnv {
   const projectHome = projectHomeDir(slug)

@@ -5,14 +5,6 @@
     "medium": "中",
     "low": "低"
   },
-  "ticketStatus": {
-    "todo": "未着手",
-    "inProgress": "進行中",
-    "done": "完了",
-    "cancelled": "キャンセル",
-    "draft": "下書き",
-    "onReview": "レビュー中"
-  },
   "source": {
     "manual": "手動で作成",
     "productBacklog": "プロダクトバックログから",
@@ -90,8 +82,8 @@
   },
   "toasts": {
     "newTicket": "新しい Spec: {{title}}",
-    "newTicketsAdded_one": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました",
-    "newTicketsAdded_other": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました"
+    "newTicketsAdded_one": "新しい Spec が {{count}} 件追加されました",
+    "newTicketsAdded_other": "新しい Spec が {{count}} 件追加されました"
   },
   "intent": {
     "title": "Intent",

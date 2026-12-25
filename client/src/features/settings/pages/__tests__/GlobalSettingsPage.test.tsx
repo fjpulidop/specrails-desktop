@@ -265,7 +265,7 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
 
     await waitFor(() => {
       expect(mockRemoveProject).toHaveBeenCalledWith('p1')
-      expect(toast.success).toHaveBeenCalledWith('Project removed')
+      expect(toast.success).toHaveBeenCalledWith('Project removed', { id: 'project-removed-p1' })
     })
   })
 

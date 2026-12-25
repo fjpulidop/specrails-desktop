@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const en: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Add a Restart button',
+    summary: 'Let players start a new game without reloading the page.',
+    problem: 'To play again, or to leave a game half played, you have to reload the page.',
+    outcome: 'A “Restart” button under the board starts another game at any moment, without reloading the page.',
+    criteria: [
+      { text: 'With three moves played, pressing “Restart” leaves the nine cells empty and the line above the board says “Player X to move”.', shown: 'A test of the page that plays three moves, presses “Restart” and reads the cells and the line.' },
+      { text: 'After X wins, pressing “Restart” starts another game: the next cell pressed shows an X.', shown: 'A test of the page that wins with the top row, presses “Restart” and then a cell.' },
+      { text: 'Pressing “Restart” before the first move changes nothing.', shown: 'A test of the page that presses “Restart” as soon as it opens.' },
+    ],
+    constraints: [],
+    outOfScope: ['Counting who wins: that is the Spec “Keep score across rounds”.'],
+    decision: { text: '“Restart” does not ask whether you are sure.', reason: 'A game is nine moves at most, so there is little to lose.', otherwise: 'It asks first when a game is half played.' },
+    places: [
+      'The page: the button goes under the board.',
+      'Draws the board again after every move.',
+      'Says whose turn it is from the board alone: on an empty one, X.',
+      'Opens the page inside a test, presses its buttons and reads what it shows.',
+    ],
+    today: 'The board is made once, when the page loads. When somebody wins, pressing a cell does nothing.',
+    seeing: 'Open index.html in your browser: the button is under the board.',
+  },
+  'winning-line': {
+    title: 'Highlight the winning line',
+    summary: 'Show which three cells made the win.',
+    problem: 'When somebody wins, the page says who, but not with which cells.',
+    outcome: 'The cells of the win stand out on the board as soon as somebody wins.',
+    criteria: [
+      { text: 'When X wins with the top row, its three cells stand out and the other six do not.', shown: 'A test of the page that plays that game and looks at how each cell is marked.' },
+      { text: 'When the last move completes two lines at once, the five cells of both stand out.', shown: 'A test of the page where X closes the top row and the left column with the same move.' },
+      { text: 'While nobody has won, and when it is a draw, no cell stands out.', shown: 'A test of the page with a game half played and with a draw.' },
+      { text: 'The cells that stand out are told apart at a glance.', shown: 'Win a game on the page and look at the board.' },
+    ],
+    constraints: ['Which cells make the win is worked out in logic.js, with the other rules, and not in the page.'],
+    outOfScope: ['Moving the cells or playing a sound.'],
+    decision: { text: 'The cells of the win get another background and a thicker border.', reason: 'With a change of colour alone, some people would not see it.', otherwise: 'Only their background changes.' },
+    places: [
+      'Goes through the lines to say who has won. It does not say with which one.',
+      'Draws the nine cells again after every move.',
+      'How a cell looks.',
+      'Opens the page inside a test, presses its buttons and reads what it shows.',
+    ],
+    today: 'When somebody wins, only the line of text above the board changes.',
+    seeing: 'Open index.html in your browser and win a game: with X, the whole top row.',
+  },
+  scoreboard: {
+    title: 'Keep score across rounds',
+    summary: 'Count wins for X, wins for O and draws.',
+    problem: 'After a few games, nobody remembers how many each one has won.',
+    outcome: 'Above the board, the page counts the games X won, the games O won and the draws, and still has them when it is opened again.',
+    criteria: [
+      { text: 'The first time the page opens, the score says “X 0 · O 0 · Draws 0”.', shown: 'A test of the page with nothing saved.' },
+      { text: 'After two games won by X and one draw it says “X 2 · O 0 · Draws 1”, and it still says so when the page is opened again.', shown: 'A test of the page that plays the three games, opening it again for each one and once more at the end.' },
+      { text: 'A game counts once: pressing more cells after it ends does not change the score.', shown: 'A test of the page that goes on pressing cells after a win.' },
+      { text: 'When the browser does not let the page save anything, the game is played as before and the score starts at zero each time.', shown: 'A test of the page with nowhere to save.' },
+    ],
+    constraints: ['What a game adds to the score is worked out in logic.js, with the other rules, and not in the page.'],
+    outOfScope: ['Names for the players.', 'A button that sets the score to zero.'],
+    decision: { text: 'The score is saved in the browser, on this computer.', reason: 'The game has no server, and today another game starts by reloading the page.', otherwise: 'The score starts at zero every time the page opens.' },
+    places: [
+      'The page: the score goes above the board.',
+      'Draws the board and the line above it after every move.',
+      'Together with winner, says that a game is over and how.',
+      'Opens the page inside a test. It has nowhere to save yet.',
+    ],
+    today: 'Every time the page opens a game starts, and nothing is left of the one before.',
+    seeing: 'Open index.html in your browser: the score is above the board.',
+  },
+}

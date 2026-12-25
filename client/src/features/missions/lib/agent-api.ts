@@ -379,6 +379,8 @@ export async function createAgentConversation(input: {
   model?: string | null
   pinnedProjectId?: string | null
   reasoningEffort?: string | null
+  /** Without one, it is named after the first thing written in it. */
+  title?: string
   /** The agent's first message, written by the app (Add project ▸ Talk it through in a mission). */
   opening?: { kind: 'workspace'; text: string }
 }): Promise<AgentConversation> {

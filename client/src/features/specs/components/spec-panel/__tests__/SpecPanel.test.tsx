@@ -52,12 +52,12 @@ describe('a saved Spec in the panel', () => {
     expect(createAgentConversation).not.toHaveBeenCalled()
   })
 
-  it('gets a conversation of its own when it never had one', async () => {
+  it('gets a conversation of its own, with its name, when it never had one', async () => {
     createAgentConversation.mockResolvedValue({ id: 'conv-new' })
     const { calls } = await panel(standingOf(specRecord({ conversationId: undefined })))
     fireEvent.click(screen.getByTestId('spec-build-live'))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1' })
+    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1', title: specRecord().title })
     expect(calls[0]!.body).toEqual({ mode: 'live', conversationId: 'conv-new' })
     await waitFor(() => expect(opened).toEqual(['conv-new']))
   })
@@ -231,6 +231,8 @@ describe('a Spec that is being built, in the panel', () => {
       return { body: { delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }] } }
     })
     expect(screen.getByTestId('spec-task-deliver')).toHaveTextContent('Everything passes. Deliver it?')
+    // They may be reading further down when it comes.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'true')
     fireEvent.click(screen.getByTestId('spec-deliver'))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Delivered.'))
     expect(calls.map((call) => [call.path, call.body])).toEqual([['/tickets/7/build/deliver', { byPerson: true }], ['/tickets/7/build/deliver', { byPerson: true }]])
@@ -245,6 +247,8 @@ describe('a Spec that is being built, in the panel', () => {
     expect(task).toHaveTextContent('The agent asks to change C1')
     expect(task).toHaveTextContent('How it is shown: Open Customers and press the menu.')
     expect(task).toHaveTextContent('The toolbar has no room.')
+    // As long as what it asks is, it would cover the criteria that it is about.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'false')
     fireEvent.click(within(task).getByTestId('spec-amendment-reject'))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })

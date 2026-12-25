@@ -184,7 +184,7 @@
   },
   "noProvider": {
     "title": "No AI provider installed",
-    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one, then reopen the agent.",
+    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one and come back to this window.",
     "placeholder": "Connect an AI provider to use the agent…"
   },
   "degraded": {
@@ -866,10 +866,6 @@
     "dismissed": "Workspace plan dismissed.",
     "readyCreated": "Workspace ready: created project “{{project}}” with {{repositories}}.",
     "readyExtended": "Workspace ready: added {{repositories}} to “{{project}}”.",
-    "replyCreated": "Workspace ready: created project “{{project}}” (projectId {{projectId}}) with {{repositories}}. The mission is pinned to it; continue.",
-    "replyExtended": "Workspace ready: added to project “{{project}}” (projectId {{projectId}}): {{repositories}}. Continue.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Added to spec #{{id}}.",
     "creating": "Creating the repository…",
     "newRepository": "New repository",
     "elsewhere": "This plan is decided on the computer that has the mission."

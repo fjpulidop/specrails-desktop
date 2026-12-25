@@ -11,7 +11,8 @@ interface RunFirstSpecProps {
   projectId: string
   specId: number | null
   launch: SampleLaunch
-  launched: boolean
+  /** Where it stands once it was started, from here or from anywhere else. */
+  standing: 'started' | 'stopped' | 'delivered' | null
   onLaunched: () => void
   onWatchRecording: () => void
   onRecheck: () => Promise<unknown>
@@ -22,11 +23,15 @@ interface RunFirstSpecProps {
  * provider was validated before this is offered; when none is ready the same
  * place offers the recorded run instead of a run that would fail.
  */
-export function RunFirstSpec({ projectId, specId, launch, launched, onLaunched, onWatchRecording, onRecheck }: RunFirstSpecProps) {
+export function RunFirstSpec({ projectId, specId, launch, standing, onLaunched, onWatchRecording, onRecheck }: RunFirstSpecProps) {
   const { t } = useTranslation('onboarding')
   const [state, setState] = useState<'idle' | 'launching' | 'error' | 'over_budget'>('idle')
   const [detail, setDetail] = useState<string | null>(null)
   const [rechecking, setRechecking] = useState(false)
+
+  if (standing) {
+    return <p className={cn('text-body', standing === 'stopped' ? 'text-accent-warning' : 'text-accent-success')} role="status" data-testid="sample-launched">{t(`run.${standing}`, { low: launch.estimate.minutes[0], high: launch.estimate.minutes[1] })}</p>
+  }
 
   if (!launch.ready) {
     return (
@@ -45,16 +50,12 @@ export function RunFirstSpec({ projectId, specId, launch, launched, onLaunched, 
     )
   }
 
-  if (launched) {
-    return <p className="text-body text-accent-success" role="status" data-testid="sample-launched">{t('run.started', { low: launch.estimate.minutes[0], high: launch.estimate.minutes[1] })}</p>
-  }
-
-
+  const { preset } = launch
   async function run() {
     if (specId === null) return
     setState('launching')
     setDetail(null)
-    const outcome = await launchFirstSpec(projectId, specId)
+    const outcome = await launchFirstSpec(projectId, specId, preset)
     if (outcome.ok) { setState('idle'); onLaunched(); return }
     setState(outcome.code === 'over_budget' ? 'over_budget' : 'error')
     setDetail(outcome.detail ?? null)
@@ -62,7 +63,7 @@ export function RunFirstSpec({ projectId, specId, launch, launched, onLaunched, 
 
   return (
     <div className="space-y-2.5" data-testid="sample-run">
-      <SampleCostStatement preset={launch.preset} estimate={launch.estimate} />
+      <SampleCostStatement preset={preset} estimate={launch.estimate} />
       <Button onClick={() => { void run() }} disabled={state === 'launching' || specId === null} className="gap-1.5" data-testid="run-first-spec">
         {state === 'launching' ? <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
         {state === 'launching' ? t('run.launching') : t('run.cta')}

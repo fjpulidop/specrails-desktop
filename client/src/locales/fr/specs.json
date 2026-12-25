@@ -6,21 +6,13 @@
     "emptyNoLabelMatch": "Aucune spec ne correspond aux labels actifs",
     "emptyNoActiveSpecs": "Aucune spec active",
     "emptyHint": "Cliquez sur « Nouvelle spec » pour commencer",
-    "dropToMarkDone": "Déposez pour marquer comme terminée",
-    "emptyNoDoneLabelMatch": "Aucune spec terminée ne correspond aux labels actifs",
-    "emptyNoCompleted": "Aucune spec terminée pour l'instant",
+    "dropToMarkDone": "Déposez pour la fermer",
+    "emptyNoDoneLabelMatch": "Aucune spec fermée ne correspond aux labels actifs",
+    "emptyNoCompleted": "Aucune spec fermée pour l'instant",
     "emptyNoStatusMatch": "Aucune spec ne correspond au statut sélectionné",
-    "doneHeading": "Terminées · {{count}}",
+    "doneHeading": "Fermées · {{count}}",
     "clearFilters": "Effacer les filtres",
     "emptyNoSearchMatch": "Aucune spec ne correspond à « {{query}} »"
-  },
-  "status": {
-    "todo": "À faire",
-    "inProgress": "En cours",
-    "onReview": "En révision",
-    "onReviewHint": "Implémentée — une PR en brouillon attend votre décision de revue",
-    "done": "Terminé",
-    "cancelled": "Annulé"
   },
   "priority": {
     "critical": "critique",
@@ -44,7 +36,7 @@
   },
   "statusFilter": {
     "ariaLabel": "Filtrer par statut",
-    "all": "Tous",
+    "all": "Toutes",
     "active": "Actives",
     "more": "Plus",
     "moreSelected": "Statut : {{status}}. Choisir un autre statut"
@@ -209,7 +201,6 @@
     "hintNavigate": "naviguer",
     "hintChoose": "choisir",
     "hintClose": "fermer",
-    "current": "Actuel",
     "descriptionOne": "« {{title}} ». Choisissez un statut."
   }
 }

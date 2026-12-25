@@ -460,7 +460,7 @@
     },
     "deliver": {
       "ready": "Tout passe. La livrer ?",
-      "detail": "Chaque critère a sa preuve, les vérifications passent et la revue approuve. Livrer crée le commit du travail et ouvre une pull request en brouillon.",
+      "detail": "Chaque critère a sa preuve, les vérifications passent et la revue approuve. Livrer crée le commit du travail et, si le dépôt a un dépôt distant, ouvre une pull request en brouillon.",
       "action": "Livrer"
     },
     "findings": {
@@ -540,12 +540,12 @@
     "close": "La fermer",
     "closeHint": "Son travail est intégré : plus rien ne lui arrivera.",
     "takeBack": "Retirer la livraison",
-    "takeBackHint": "Ferme sa pull request. Le travail reste et la Spec attend, arrêtée.",
+    "takeBackHint": "Ferme sa pull request, si elle en a une. Le travail reste et la Spec attend, arrêtée.",
     "restore": "Restaurer"
   },
   "takeBack": {
     "confirmTitle": "Retirer la livraison ?",
-    "confirmBody": "Sa pull request est fermée. Le travail reste où il est et la Spec attend, arrêtée, d’être reprise.",
+    "confirmBody": "Sa pull request, si elle en a une, est fermée. Le travail reste où il est et la Spec attend, arrêtée, d’être reprise.",
     "reason": "Pourquoi",
     "reasonPlaceholder": "Pourquoi elle est retirée"
   },

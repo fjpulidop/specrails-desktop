@@ -103,6 +103,7 @@ vi.mock('sonner', () => ({
 import * as agentApi from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
 import { MissionTranscript } from '../components/MissionTranscript'
+import { NoProviderNotice } from '../components/NoProviderNotice'
 import { useLiveTurn } from '../hooks/__tests__/live-turn'
 import { turnEvents } from '../lib/__tests__/turn-events'
 
@@ -289,6 +290,18 @@ describe('AgentChatContext draft provider follows the machine', () => {
     // A brand-new mission starts from the machine default again.
     await act(async () => { fireEvent.click(screen.getByText('new-mission')) })
     expect(screen.getByTestId('draft-provider')).toHaveTextContent('claude')
+  })
+
+  it('says that there is none, until one is installed while the window is open', async () => {
+    vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: false, installed: [] })
+    render(<AgentChatProvider><Harness /><NoProviderNotice /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    expect((await screen.findAllByTestId('no-provider-notice'))[0]).toHaveTextContent('No AI provider installed')
+    await act(async () => { fireEvent.click(screen.getByText('new-mission')) })
+    vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: true, installed: ['gemini'] })
+    await act(async () => { wsHandler!({ type: 'providers.detected_changed', detected: ['gemini'] }) })
+    await waitFor(() => expect(screen.queryByTestId('no-provider-notice')).not.toBeInTheDocument())
+    expect(screen.getByTestId('draft-provider')).toHaveTextContent('gemini')
   })
 
   it('prefers a detected CLI over a local engine and keeps claude when it is installed', async () => {

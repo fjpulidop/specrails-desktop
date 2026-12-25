@@ -466,6 +466,14 @@ describe('Refresh from live events', () => {
     expect(reads()).toBe(base + 1)
   })
 
+  it.each(['desktop.project_removed', 'ticket_deleted'])('stops counting what waited in a project, or for a Spec, that is gone (%s)', async (type) => {
+    mount()
+    await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'))
+    items = items.slice(0, 1)
+    act(() => handlers.get('inbox')!({ type, projectId: 'p2' }))
+    await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'), { timeout: 2000 })
+  })
+
   it('refetches at once when a computer leaves the account, and not with every word of the cloud', async () => {
     mount()
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'))

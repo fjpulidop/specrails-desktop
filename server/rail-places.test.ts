@@ -12,6 +12,7 @@ import { agree } from './modules/specs/domain/intent-card'
 import { PERSON } from './modules/specs/domain/spec-history'
 import { startBuilding, stopBuilding, type SpecMode } from './modules/specs/domain/spec-record'
 import { changeSpec } from './modules/specs/runtime/spec-records'
+import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 
 let root: string, env: BuildEnv, db: DbInstance
 beforeEach(() => {
@@ -42,9 +43,10 @@ it('counts who has a place, never who waits for one', () => {
   expect([places(1), places(3)]).toEqual([{ running: 1, most: 1 }, { running: 2, most: 3 }])
 })
 
-it('leaves the place of what stopped or finished to the next one', () => {
+it('leaves the place of what stopped, finished or went to the trash to the next one', () => {
   const stopped = built('Export the customers', { started: true })
   changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'person', reason: 'Not now.' }, at))
   built('Import the customers', { started: true, finished: true })
+  softDeleteTicket(PERSON, env.ticketStorePath, built('Send the invoice', { started: true }))
   expect(places(1)).toEqual({ running: 0, most: 1 })
 })

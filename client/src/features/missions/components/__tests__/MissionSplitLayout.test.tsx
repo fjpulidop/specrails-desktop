@@ -62,6 +62,9 @@ function Workspace() {
     <MissionSplitLayout><Pane /></MissionSplitLayout>
   </>
 }
+/** What each open conversation listens with; the rest belongs to the lists and to the providers. */
+const conversationHandlers = () => [...ws.handlers.keys()].filter((id) => !['mission-sessions:', 'favorite-missions-', 'background-processes:', 'agent-environment:'].some((other) => id.startsWith(other)))
+
 beforeEach(() => { showConversation = false; window.getSelection()?.removeAllRanges(); ws.handlers.clear(); vi.clearAllMocks(); __clearComposerDrafts() })
 
 it('adds conversations without replacing the current one, isolates drafts and live events, and collapses only the closed pane', async () => {
@@ -75,7 +78,7 @@ it('adds conversations without replacing the current one, isolates drafts and li
   const second = await screen.findByTestId('pane-c2')
   expect(screen.getByTestId('primary-id')).toHaveTextContent('c1')
   expect(second.dataset.layoutId).not.toBe(primary.dataset.layoutId)
-  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-') && !String(id).startsWith('background-processes:'))).toHaveLength(2)
+  expect(conversationHandlers()).toHaveLength(2)
   const secondEditor = within(second).getByRole('textbox')
   await user.type(secondEditor, 'Second input')
   await user.keyboard('{Enter}')
@@ -107,7 +110,7 @@ it('adds conversations without replacing the current one, isolates drafts and li
   expect(api.abortAgentTurn).not.toHaveBeenCalled()
   expect(api.deleteAgentConversation).not.toHaveBeenCalled()
   expect(ws.setProject).not.toHaveBeenCalled()
-  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-') && !String(id).startsWith('background-processes:'))).toHaveLength(1)
+  expect(conversationHandlers()).toHaveLength(1)
 })
 
 it('shows each pane only its own mission\'s running processes', async () => {

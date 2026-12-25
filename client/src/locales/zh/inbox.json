@@ -93,7 +93,7 @@
   },
   "attempt": "第 {{number}} 次尝试",
   "chain": {
-    "progress": "已完成 {{done}}/{{total}} 个轨道",
+    "progress": "已完成 {{done}}/{{total}} 条 Rail",
     "specs": "已完成 {{done}}/{{total}} 个 Spec"
   },
   "missionCard": {

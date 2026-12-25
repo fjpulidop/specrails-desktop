@@ -14,6 +14,7 @@ import {
 } from '../../../components/ui/dropdown-menu'
 import {
   ACTIVE_STATUSES,
+  STATUS_LABEL_KEY,
   TICKET_STATUS_ORDER,
   type SpecStatusFilterValue,
 } from '../lib/spec-status-filter'
@@ -41,17 +42,11 @@ const ALL_VALUES: readonly SpecStatusFilterValue[] = [...BUCKETS, ...TICKET_STAT
 /** Below this row width even the compact track is too cramped. */
 const MIN_COMPACT_WIDTH = 300
 
-/** i18n label per value — statuses reuse the exact pill labels. */
+/** i18n label per value. */
 const LABEL_KEYS: Record<SpecStatusFilterValue, string> = {
   active: 'statusFilter.active',
   all: 'statusFilter.all',
-  // A card stands where its Spec does: the filter speaks the Spec's states.
-  draft: 'specPanel:state.intent',
-  todo: 'specPanel:state.saved',
-  in_progress: 'specPanel:state.building',
-  on_review: 'specPanel:state.delivered',
-  done: 'specPanel:state.closed',
-  cancelled: 'specPanel:state.discarded',
+  ...STATUS_LABEL_KEY,
 }
 
 const isStatus = (v: SpecStatusFilterValue): v is TicketStatus => v !== 'active' && v !== 'all'

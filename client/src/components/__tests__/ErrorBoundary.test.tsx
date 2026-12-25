@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '../../../../test-utils'
-import { ProjectErrorBoundary } from '../ProjectErrorBoundary'
+import { render, screen, fireEvent } from '../../test-utils'
+import { ErrorBoundary } from '../ErrorBoundary'
 
 // Component that throws an error, used to trigger error boundary
 function BrokenComponent({ shouldThrow }: { shouldThrow?: boolean }) {
@@ -11,7 +11,7 @@ function BrokenComponent({ shouldThrow }: { shouldThrow?: boolean }) {
   return <div>Normal content</div>
 }
 
-describe('ProjectErrorBoundary', () => {
+describe('ErrorBoundary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     // Suppress console.error from error boundary componentDidCatch
@@ -20,36 +20,36 @@ describe('ProjectErrorBoundary', () => {
 
   it('renders children when no error occurs', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <div>Child content</div>
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.getByText('Child content')).toBeInTheDocument()
   })
 
   it('renders "Something went wrong" when child throws', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
   })
 
   it('does not render children when error occurs', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.queryByText('Normal content')).not.toBeInTheDocument()
   })
 
   it('renders error message from thrown error', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.getByText('Test render error')).toBeInTheDocument()
     // The raw message sits behind a collapsed "Technical details" disclosure.
@@ -59,18 +59,18 @@ describe('ProjectErrorBoundary', () => {
 
   it('renders Retry button when error occurs', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
   })
 
   it('renders projectName in error message when provided', () => {
     render(
-      <ProjectErrorBoundary projectName="My Project">
+      <ErrorBoundary projectName="My Project">
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.getByText('My Project')).toBeInTheDocument()
     expect(screen.getByText(/An error occurred in/)).toBeInTheDocument()
@@ -78,9 +78,9 @@ describe('ProjectErrorBoundary', () => {
 
   it('does not render "An error occurred in" when projectName is not provided', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(screen.queryByText(/An error occurred in/)).not.toBeInTheDocument()
   })
@@ -88,9 +88,9 @@ describe('ProjectErrorBoundary', () => {
   it('resets error state when Retry is clicked', () => {
     // We need a component that can be toggled
     const { rerender } = render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
@@ -112,9 +112,9 @@ describe('ProjectErrorBoundary', () => {
     }
 
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <ToggleComponent />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
@@ -127,11 +127,36 @@ describe('ProjectErrorBoundary', () => {
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
   })
 
+  it('leaves the failure behind when the person goes somewhere else, and not before', () => {
+    const at = (place: string, broken: boolean) => <ErrorBoundary place={place}><BrokenComponent shouldThrow={broken} /></ErrorBoundary>
+    const { rerender } = render(at('/docs', true))
+    rerender(at('/docs', false))
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    rerender(at('/', false))
+    expect(screen.getByText('Normal content')).toBeInTheDocument()
+  })
+
+  it('opens the message in the place of a dialog that fails, closes it, and tries again the next time', () => {
+    const onClose = vi.fn()
+    const at = (open: boolean, broken: boolean) => (
+      <><p>The window</p><ErrorBoundary dialog={{ open, onClose }}>{open ? <BrokenComponent shouldThrow={broken} /> : null}</ErrorBoundary></>
+    )
+    const { rerender } = render(at(true, true))
+    expect(screen.getByRole('dialog', { name: 'Something went wrong' })).toHaveTextContent('Test render error')
+    expect(screen.getByText('The window')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledOnce()
+    rerender(at(false, true))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    rerender(at(true, false))
+    expect(screen.getByText('Normal content')).toBeInTheDocument()
+  })
+
   it('calls console.error in componentDidCatch', () => {
     render(
-      <ProjectErrorBoundary>
+      <ErrorBoundary>
         <BrokenComponent shouldThrow={true} />
-      </ProjectErrorBoundary>
+      </ErrorBoundary>
     )
     expect(console.error).toHaveBeenCalled()
   })

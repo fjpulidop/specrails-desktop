@@ -7,7 +7,7 @@
   },
   "dialog": {
     "title": "Prueba Specrails en un proyecto de ejemplo",
-    "description": "Un juego pequeño y tres specs ya escritas. Verás una spec construirse en un raíl y entregarse, sin tocar tu propio código.",
+    "description": "Un juego pequeño y tres specs ya escritas. Verás una spec construirse en un rail y entregarse, sin tocar tu propio código.",
     "gets": {
       "repo": "Un pequeño juego web ({{name}}) en su propio repositorio git",
       "specs": "Tres specs ya escritas en tu tablero",
@@ -35,7 +35,7 @@
     "plan": "Usa tu plan, sin cargo adicional · {{time}} (estimación)",
     "metered": "≈ {{usd}} · {{time}} (estimación)",
     "unknown": "≈ {{usd}} si se factura por uso · {{time}} (estimación)",
-    "using": "{{model}} en {{provider}}"
+    "using": "Con {{model}}"
   },
   "guide": {
     "label": "Guía del proyecto de ejemplo",
@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "La revisión",
-      "body": "Nada se fusiona solo. Cuando el rail entrega, el pull request de la Spec te espera: tú decides qué pasa con él."
+      "body": "Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama. En un proyecto que sí lo tiene, te espera como pull request."
     }
   },
   "run": {
@@ -69,6 +69,8 @@
     "recheck": "Comprobar de nuevo",
     "recordingNote": "Es una grabación: no se ejecuta nada y no se cobra nada.",
     "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el rail.",
+    "delivered": "Entregada: cada criterio tiene su prueba. Abre la Spec para verla.",
+    "stopped": "Se ha parado antes de terminar. Abre la Spec para ver por qué y seguir.",
     "cta": "Ejecutar la primera spec",
     "launching": "Iniciando…",
     "overBudget": "Ya se alcanzó el límite diario. Súbelo en Analíticas ▸ Límites de gasto y vuelve a intentarlo.",
@@ -101,19 +103,18 @@
     "logLabel": "Registro de la ejecución grabada",
     "lines": {
       "setup": "Copia lista en su propia rama",
-      "specPhase": "El agente lee la spec y planifica el cambio",
-      "specDone": "Plan listo para «Añadir un botón Reiniciar»",
+      "specPhase": "El agente lee la spec y el proyecto",
       "implementPhase": "Construyendo el cambio",
-      "implementDone": "La compilación pasa · 4 archivos modificados",
+      "implementDone": "Cambio escrito · 4 archivos modificados",
       "testPhase": "Probando cada criterio de aceptación",
-      "testDone": "5 pruebas pasan",
+      "testDone": "3 de 3 criterios demostrados · {{tests}} pruebas pasan",
       "reviewPhase": "Revisión independiente del cambio",
-      "shipped": "Entregada · el pull request espera tu revisión"
+      "shipped": "Entregada · el cambio espera en su propia rama"
     },
     "delivery": {
-      "title": "Pull request (grabado)",
+      "title": "La entrega (grabada)",
       "summary": "{{tests}} pruebas pasan · todos los criterios de aceptación probados. El cambio está listo para tu decisión.",
-      "decision": "De verdad, el pull request de la spec te espera aquí: tú decides qué pasa con él. Nada se integra sin ti."
+      "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se integra sin ti."
     },
     "replay": "Repetir",
     "close": "Cerrar"
@@ -159,7 +160,7 @@
           },
           "delivery": {
             "title": "Entregado como PR",
-            "body": "El trabajo termina en una pull request revisada o en un merge local, nunca en un push por sorpresa."
+            "body": "El trabajo termina en una pull request revisada o, si el proyecto no tiene remoto, en un commit en su propia rama. Nada se fusiona sin ti."
           }
         }
       },
@@ -173,7 +174,7 @@
       },
       "start": {
         "title": "¿No sabes por dónde empezar?",
-        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un raíl."
+        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un rail."
       },
       "projects": {
         "title": "Tus proyectos y misiones",
@@ -181,8 +182,8 @@
       },
       "panel": {
         "title": "El trabajo, de cerca",
-        "body": "Este panel lateral muestra los raíles, specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
-        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las specs y los raíles se suman cuando los tengas."
+        "body": "Este panel lateral muestra los rails, specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
+        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las specs y los rails se suman cuando los tengas."
       },
       "topbar": {
         "title": "Lo demás, aquí arriba",
@@ -208,11 +209,11 @@
       },
       "rail": {
         "title": "Los rails hacen el trabajo",
-        "body": "Aquí aparecen las Specs que se construyen solas, en raíles: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
+        "body": "Aquí aparecen las Specs que se construyen solas, en rails: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
       },
       "review": {
         "title": "Tú tienes la última palabra",
-        "body": "Cuando un raíl entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
+        "body": "Cuando un rail entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
       },
       "pages": {
         "title": "El resto del proyecto",
@@ -232,7 +233,7 @@
     "hint": {
       "mission": "Una misión es tu chat: la misma conversación que en tu CLI, con tu repositorio y todo su historial.",
       "spec": "Una spec es el prompt que pegarías, por escrito y con criterios de aceptación que un rail construye y comprueba.",
-      "rail": "Un raíl es una sesión que dejas en marcha: el agente construye una spec solo, dentro de sus reglas, hasta entregarla."
+      "rail": "Un rail es una sesión que dejas en marcha: el agente construye una spec solo, dentro de sus reglas, hasta entregarla."
     }
   }
 }

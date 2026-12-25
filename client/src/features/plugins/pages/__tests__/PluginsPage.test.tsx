@@ -14,17 +14,12 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
   }),
 }))
 
+// The same list on every render, as the app gives it: the page reads again only when it changes.
+const desktop = vi.hoisted(() => ({ projects: [] as unknown[] }))
 vi.mock('../../../../hooks/useDesktop', () => ({
   projectProviders: (project: { provider: string; providers?: string[] }) =>
     project.providers && project.providers.length > 0 ? project.providers : [project.provider],
-  useDesktop: () => ({
-    projects: [
-      project('proj-1', 'Specrails Desktop', 'claude', ['claude', 'codex', 'kimi']),
-      project('proj-2', 'Codex Only', 'codex', ['codex']),
-      project('proj-3', 'Kimi Only', 'kimi', ['kimi']),
-      project('proj-4', 'Gemini Only', 'gemini', ['gemini']),
-    ],
-  }),
+  useDesktop: () => desktop,
 }))
 
 vi.mock('../../../integrations/components/jira/JiraConnectWizard', () => ({
@@ -181,6 +176,12 @@ function cardActionButton(title: string): HTMLElement {
 describe('PluginsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    desktop.projects = [
+      project('proj-1', 'Specrails Desktop', 'claude', ['claude', 'codex', 'kimi']),
+      project('proj-2', 'Codex Only', 'codex', ['codex']),
+      project('proj-3', 'Kimi Only', 'kimi', ['kimi']),
+      project('proj-4', 'Gemini Only', 'gemini', ['gemini']),
+    ]
   })
 
   afterEach(() => {
@@ -276,6 +277,21 @@ describe('PluginsPage', () => {
 
     expect(await screen.findByTestId('jira-connected-card')).toHaveTextContent('Jira connected OPS for /api/projects/proj-1')
     expect(screen.queryByTestId('jira-wizard')).not.toBeInTheDocument()
+  })
+
+  it('says that Jira is connected as soon as its dialog closes', async () => {
+    const connections: Record<string, unknown> = {}
+    installFetchMock(headroomState(), connections)
+
+    render(<PluginsPage />)
+
+    expect(await screen.findByText('No installed plugins yet.')).toBeInTheDocument()
+    fireEvent.click(await waitFor(() => cardActionButton('Jira')))
+    connections['proj-1'] = { connected: true }
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByText('No installed plugins yet.')).not.toBeInTheDocument())
+    expect(cardActionButton('Jira')).toHaveTextContent('Manage')
   })
 
   it('installs Serena for an explicit Claude, Codex, or Kimi provider', async () => {

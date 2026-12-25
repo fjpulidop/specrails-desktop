@@ -262,8 +262,8 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     fireEvent.click(screen.getByTestId('specs-bulk-move-jira-Code Review'))
     expect(jiraBulk.onStatus).toHaveBeenCalledWith([2, 3], { kind: 'jira', status: 'Code Review' })
     openMenu('specs-bulk-move')
-    fireEvent.click(screen.getByTestId('specs-bulk-move-local-todo'))
-    expect(jiraBulk.onStatus).toHaveBeenLastCalledWith([1], { kind: 'local', status: 'todo' })
+    fireEvent.click(screen.getByTestId('specs-bulk-move-local-cancelled'))
+    expect(jiraBulk.onStatus).toHaveBeenLastCalledWith([1], { kind: 'local', status: 'cancelled' })
   })
 
   it('reports a Jira status load failure inside the menu', async () => {
@@ -365,7 +365,7 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     act(() => surface.remove())
     expect(bulk.onDelete).toHaveBeenCalledWith([1, 2])
     const options = await surface.statusOptions()
-    expect(options.map((o) => o.id)).toEqual(['local:todo', 'local:in_progress', 'local:done', 'local:cancelled'])
+    expect(options.map((o) => [o.id, o.label])).toEqual([['local:done', 'Closed'], ['local:cancelled', 'Discarded']])
     act(() => surface.moveStatus('local:done'))
     expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], { kind: 'local', status: 'done' })
     expect(surface.labelOptions()).toEqual(['bug', 'ui'])

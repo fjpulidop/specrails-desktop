@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "已知成本小计；{{count}} 次调用不可用。",
     "costPartiallyUnavailable_other": "已知成本小计；{{count}} 次调用不可用。",
     "homeAndBlueprint": "无项目",
-    "homeAndBlueprintHint": "未固定到已加载项目的代理回合：没有项目的任务，以及早期的 Blueprint 和 Builder 对话。",
+    "homeAndBlueprintHint": "未固定到已加载项目的代理轮次，例如没有项目的任务中的轮次。",
     "agentTurns_one": "{{count}} 个代理轮次",
     "agentTurns_other": "{{count}} 个代理轮次"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "实现",
-      "why": "构建 Spec，以及早期的任务和 Loops"
+      "why": "构建 Spec"
     },
     "missions": {
       "label": "任务",

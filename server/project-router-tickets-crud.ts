@@ -8,7 +8,6 @@ import { PageCursorError } from './util/page-cursor'
 import type { Request, Response } from 'express'
 import { validateNonGoals } from './modules/specs/domain/non-goals'
 import { validateSpecIntent } from './modules/specs/domain/intent'
-import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtime/spec-title'
 import { ticketList } from './modules/specs/runtime/ticket-list'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
@@ -19,6 +18,7 @@ import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
 import { createRepositoryScope, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { trashTicket } from './project-router-tickets-trash'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { changeAuthor } from './caller'
@@ -285,7 +285,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
-      const result = softDeleteTicket(changeAuthor(req), ticketPath(req), Number(ticketId))
+      const result = trashTicket(deps, req, Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found' }); return
       }

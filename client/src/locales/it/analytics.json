@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "Subtotale dei costi noti; invocazioni senza costo: {{count}}.",
     "costPartiallyUnavailable_other": "Subtotale dei costi noti; invocazioni senza costo: {{count}}.",
     "homeAndBlueprint": "Senza progetto",
-    "homeAndBlueprintHint": "Turni dell’agente non legati a un progetto caricato: missioni senza progetto e chat precedenti di Blueprint e Builder.",
+    "homeAndBlueprintHint": "Turni dell’agente non legati a un progetto caricato, come quelli delle missioni senza progetto.",
     "agentTurns_one": "{{count}} turno dell’agente",
     "agentTurns_other": "{{count}} turni dell’agente"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implementazione",
-      "why": "Costruire Spec, e i job e loop precedenti"
+      "why": "Costruire Spec"
     },
     "missions": {
       "label": "Missioni",

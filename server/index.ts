@@ -44,6 +44,7 @@ import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
 import { railCapacity } from './rail-places'
 import { createDesktopRouter } from './desktop-router'
+import { completeSampleProject } from './desktop-router-projects'
 import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
@@ -94,12 +95,12 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
-import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
-import { createWorkspaceSetup, extractWorkspacePlanBlocks } from './modules/workspace-setup'
+import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
 import { createAppWorkspacePort } from './modules/workspace-setup/adapters/app'
 import { createWorkspacePlanRouter } from './modules/workspace-setup/adapters/http'
 import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-host-registry'
@@ -721,6 +722,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
   // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
   void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+  // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
+  void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds
@@ -1140,6 +1143,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
       kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
     }).ok,
+    goOn: (conversationId, turnKey, applied) => {
+      updateAgentConversation(registry.desktopDb, conversationId, { pinned_project_id: applied.projectId })
+      const queued = agentChatManager.isBusy(conversationId)
+      void agentChatManager.startAutomaticTurn(conversationId, workspaceReadyNote(applied), { turnKey, label: 'Specrails' }).catch(logRejection('workspace plan turn'))
+      return { queueId: turnKey, queued }
+    },
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,

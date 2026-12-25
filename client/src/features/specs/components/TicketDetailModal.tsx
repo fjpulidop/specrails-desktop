@@ -25,7 +25,7 @@ import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useTicketDetailModal } from '../context/TicketDetailModalContext'
 import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { jiraApi } from '../../integrations/lib/jira-api'
-import { STATUS_LABEL_KEY, moveJiraSpecToStatus } from '../lib/ticket-status-moves'
+import { moveJiraSpecToStatus } from '../lib/ticket-status-moves'
 import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
 import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
@@ -418,10 +418,15 @@ export function TicketDetailModal({
       : { transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }),
     ...panelStyle,
   }
-  const statusLabel = t(STATUS_LABEL_KEY[ticket.status], { ns: 'tickets' })
   const titleHeading = (
     // No `id` key when standalone: Radix's Title (asChild) supplies the id.
     <h2 {...(embedded ? { id: titleId } : {})} className="text-headline text-foreground line-clamp-2 break-words">{title || t('untitled')}</h2>
+  )
+  const standing = (
+    <div className="flex items-center gap-2 mt-1.5">
+      <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
+      <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+    </div>
   )
   const panelContent = (
     <>
@@ -445,10 +450,7 @@ export function TicketDetailModal({
           <div className="flex-1 min-w-0">
             {/* The title is the Spec's: it is corrected in the Spec itself while it is an Intent. */}
             {embedded ? titleHeading : <DialogPrimitive.Title asChild>{titleHeading}</DialogPrimitive.Title>}
-            <div className="flex items-center gap-2 mt-1.5">
-              <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
-              <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-            </div>
+            {embedded ? standing : <DialogPrimitive.Description asChild>{standing}</DialogPrimitive.Description>}
           </div>
 
           {canDrag && hasComparable && (
@@ -907,7 +909,6 @@ export function TicketDetailModal({
             }}
             onCloseAutoFocus={handleCloseAutoFocus}
           >
-            <DialogPrimitive.Description className="sr-only">#{ticket.id} · {statusLabel}</DialogPrimitive.Description>
             <DialogLayerProvider layer="entity">
               {panelContent}
               {dialogs}

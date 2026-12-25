@@ -31,6 +31,7 @@
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/session-cost.ts",
+      "runtime/spend-categories.ts",
       "runtime/spend-sums.ts",
       "runtime/spending.ts",
       "runtime/spent-elsewhere.ts",
@@ -1509,6 +1510,7 @@
       "runtime/delivery-waiting.ts",
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
+      "runtime/intent-host.ts",
       "runtime/intent-news.ts",
       "runtime/intent-reading.ts",
       "runtime/intent-service.ts",
@@ -2111,7 +2113,7 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
-        "../../specs/runtime/ticket-store",
+        "../../specs/runtime/spec-records",
         "../domain"
       ],
       "application.ts": [
@@ -2526,6 +2528,7 @@
       "adapters/http.ts",
       "adapters/providers.ts",
       "adapters/runtime.ts",
+      "application.ts",
       "catalog.ts",
       "domain.ts"
     ],
@@ -2539,13 +2542,16 @@
         "../../../provider-detection",
         "../../../providers",
         "../../../providers/local-adapter",
-        "../../accounting/runtime/pricing",
         "../../specs/runtime/spec-models",
         "../domain"
       ],
       "adapters/runtime.ts": [
         "../../../worktree-manager",
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
         "../../specs/runtime/ticket-store",
         "../domain",
         "../ports",
@@ -2558,11 +2564,47 @@
         "./ports"
       ],
       "catalog.ts": [
-        "./domain"
+        "./domain",
+        "./sample-specs"
       ],
       "domain.ts": [],
       "ports.ts": [
         "./domain"
+      ],
+      "sample-specs/de.ts": [
+        "../domain"
+      ],
+      "sample-specs/en.ts": [
+        "../domain"
+      ],
+      "sample-specs/es.ts": [
+        "../domain"
+      ],
+      "sample-specs/fr.ts": [
+        "../domain"
+      ],
+      "sample-specs/index.ts": [
+        "../domain",
+        "./de",
+        "./en",
+        "./es",
+        "./fr",
+        "./it",
+        "./ja",
+        "./pt",
+        "./zh"
+      ],
+      "sample-specs/it.ts": [
+        "../domain"
+      ],
+      "sample-specs/ja.ts": [
+        "../domain"
+      ],
+      "sample-specs/pt.ts": [
+        "../domain"
+      ],
+      "sample-specs/zh.ts": [
+        "../domain"
       ]
     }
   },

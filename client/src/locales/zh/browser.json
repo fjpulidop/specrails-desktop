@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "浏览器不可用。",
-      "devHint": "开发环境下，请先运行一次 <cmd>npx playwright install chromium</cmd>。桌面应用中已捆绑 Chromium。"
+      "help": "请重试。如果仍然如此，请关闭 Specrails 后重新打开。"
     },
     "breadcrumb": {
       "hint": "↑ 父级 · ↓ 子级"
@@ -77,9 +77,9 @@
   },
   "session": {
     "connectionError": "连接错误",
-    "lostConnection": "与浏览器的连接已断开。请关闭并重新打开“从网站添加”。",
+    "lostConnection": "与浏览器的连接已断开。",
     "tooManySessions": "打开的浏览器会话过多。请关闭一个后重试。",
-    "launchFailed": "浏览器在服务器上启动失败。",
+    "launchFailed": "浏览器没有启动。",
     "openFailed": "无法打开浏览器。"
   },
   "popup": {

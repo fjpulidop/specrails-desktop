@@ -184,7 +184,7 @@
   },
   "noProvider": {
     "title": "No hay ningún proveedor de IA instalado",
-    "body": "El agente necesita un proveedor de IA (Claude, Codex, Gemini o un motor local). Instala o conecta uno y vuelve a abrir el agente.",
+    "body": "El agente necesita un proveedor de IA (Claude, Codex, Gemini o un motor local). Instala o conecta uno y vuelve a esta ventana.",
     "placeholder": "Conecta un proveedor de IA para usar el agente…"
   },
   "degraded": {
@@ -866,10 +866,6 @@
     "dismissed": "Plan de espacio de trabajo descartado.",
     "readyCreated": "Espacio de trabajo listo: proyecto «{{project}}» creado con {{repositories}}.",
     "readyExtended": "Espacio de trabajo listo: {{repositories}} añadido a «{{project}}».",
-    "replyCreated": "Espacio de trabajo listo: he creado el proyecto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La misión está fijada a él; continúa.",
-    "replyExtended": "Espacio de trabajo listo: añadido al proyecto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continúa.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Añadido a la spec #{{id}}.",
     "creating": "Creando el repositorio…",
     "newRepository": "Repositorio nuevo",
     "elsewhere": "Este plan se decide en el ordenador que tiene la misión."

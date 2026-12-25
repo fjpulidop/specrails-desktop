@@ -267,8 +267,12 @@ describe('TicketDetailModal', () => {
 
     it('renders ticket ID in header', () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 42 }) })} />)
-      // Visible header id (the sr-only dialog description repeats it).
       expect(screen.getByText('#42')).toBeDefined()
+    })
+
+    it('says aloud where its Spec stands with the words that are on screen', () => {
+      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 42, status: 'done' }) })} />)
+      expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/^#42\s?Closed$/)
     })
 
     it('does not render the On review badge for a todo spec', () => {
