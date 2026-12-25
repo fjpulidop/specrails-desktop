@@ -16,6 +16,8 @@ export default defineConfig({
   define: {
     // Empty WS URL — WebSocket is mocked in demo-entry.tsx
     __WS_URL__: JSON.stringify(''),
+    // The app's browser is a Chromium that its server starts: a page cannot, so it is not offered.
+    'import.meta.env.VITE_FEATURE_BROWSER_CAPTURE': JSON.stringify('false'),
   },
   base: '/desktop-demo/',
   build: {

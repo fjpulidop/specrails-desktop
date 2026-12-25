@@ -12,7 +12,7 @@ The demo build (`npm run build:demo --prefix client`) SHALL mount the applicatio
 - **THEN** the demo refuses it with the same code and words as the real server
 
 ### Requirement: Whatever a visitor presses does something
-Every screen the app can open in the demo SHALL have its answer, and what the visitor changes SHALL be told alike by every screen that shows it, the phone's included. What the demo does not do SHALL be refused with a sentence in the language of the page, and SHALL leave the app as it was.
+Every screen the app can open in the demo SHALL have its answer, and what the visitor changes SHALL be told alike by every screen that shows it, the phone's included. What the demo does not do SHALL be refused with a sentence in the language of the page, and SHALL leave the app as it was. A part that the app can be built without, such as its own browser, SHALL NOT be offered when a page cannot do it.
 
 #### Scenario: Something that only a computer can do
 - **WHEN** a visitor asks for what needs a real computer, such as creating the sample project
