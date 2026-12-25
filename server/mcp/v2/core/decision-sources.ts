@@ -1,8 +1,9 @@
 import type { InboxItem } from '../../../modules/inbox'
 import { holdKey, holdParams, type Elsewhere } from './cloud'
-import type { HoldDraft, OfferDraft } from './decision-state'
+import type { DecisionStateInput, HoldDraft, OfferDraft } from './decision-state'
 import type { Ref } from './refs'
-import { statusFromChain, type CanonicalStatus } from './status-map'
+import { statusFromChain, statusFromSpec, statusFromSpecState, type CanonicalStatus } from './status-map'
+import { asRecord, type Row } from './text'
 
 /**
  * Domain rules → decision-ready offers. Everything here is a PURE projection
@@ -45,6 +46,30 @@ export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsew
   }
 }
 
+/**
+ * An Intent, as its card stands (`summary.intent`): the person says yes to it, with its building or without. What only
+ * they can answer goes first, and while Auto Check settles it nothing else can be done. What another place offers of the
+ * same Intent is this too.
+ */
+export function projectIntent(ref: Ref, summary: Record<string, unknown>): Pick<Projected, 'offers' | 'recommended'> {
+  const { stage } = (summary.intent ?? {}) as { stage?: string }, { state: checking } = (summary.autoCheck ?? {}) as { state?: string }
+  const offer = (id: string, options: Record<string, unknown>, needs?: string[]): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: record(ref, options), ...(needs ? { needs } : {}) })
+  if (checking === 'running') return { offers: [offer('stop_auto_check', { op: 'stop_auto_check' })], recommended: 'open' }
+  const check = offer('check', { op: 'check' }), autoCheck = offer('auto_check', { op: 'auto_check' })
+  if (stage === 'asks') return { offers: [offer('answer', { op: 'item' }, ['options.question', 'options.answer']), autoCheck], recommended: 'answer' }
+  if (!stage || stage === 'incomplete') return { offers: [check, autoCheck], recommended: 'check' }
+  return { offers: [...(['live', 'alone', 'save'] as const).map(then => offer(`agree.${then}`, { op: 'agree', then })), ...(stage === 'ready' || stage === 'checking' ? [] : [check]), autoCheck], recommended: 'agree.live' }
+}
+
+/** The same of a plan that is still to be agreed to: one yes for all its Specs, that are built alone one after another. */
+export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string } }, isChecking: boolean): Pick<Projected, 'offers' | 'recommended'> {
+  const offer = (id: string, options: Record<string, unknown>): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: { tool: SPECS, args: { action: 'record', project, options: { ...options, chain: chain.id } } } })
+  if (isChecking) return { offers: [offer('stop_auto_check', { op: 'stop_auto_check_chain' })] }
+  const autoCheck = offer('auto_check', { op: 'auto_check_chain' })
+  if (chain.intent?.stage === 'asks' || chain.intent?.stage === 'incomplete') return { offers: [autoCheck] }
+  return { offers: [offer('agree.alone', { op: 'agree_chain', then: 'alone' }), offer('agree.save', { op: 'agree_chain', then: 'save' }), autoCheck], recommended: 'agree.alone' }
+}
+
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
 export function projectStopped(ref: Ref, stop: { rule: string; reason: string }, since: string): Projected {
   const offers: OfferDraft[] = [
@@ -59,6 +84,53 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string },
   // agent or the person wrote is theirs, word for word.
   const worded = stop.rule === 'budget' || stop.rule === 'noProgress' || stop.rule === 'specrailsFailure' || stop.rule === 'prClosed' || stop.rule === 'missionElsewhere' || stop.rule === 'missionArchived'
   return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: worded ? `core.hold.stopped_why.${stop.rule}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
+}
+
+/**
+ * What a Spec can do next, from its record's state (spec-record.ts): an Intent is agreed to; a saved Spec is built (alone
+ * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed; a
+ * discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
+ * yet reads as an Intent; without a summary it falls back to the board (`ticket`: its card, when it is at hand). One that
+ * another computer has (`there`) offers none of it: only taking it over.
+ */
+export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Elsewhere | null = null): DecisionStateInput {
+  const state = typeof summary.state === 'string' ? summary.state : null
+  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: Array.isArray(summary.missing) ? summary.missing.length : 0, ...(asRecord(summary.intent).version ? { i: asRecord(summary.intent).version } : {}), ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
+  if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
+  if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open(ref)], recommended: 'open', versionFacts }
+  const stop = asRecord(summary.stop)
+  if (state === 'stopped' && typeof stop.rule === 'string') {
+    const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? '') }, String(stop.at ?? ''))
+    return { ...projected, versionFacts }
+  }
+  const offers: OfferDraft[] = []
+  let recommended: string | null = null
+  switch (state) {
+    case 'intent': {
+      const intent = projectIntent(ref, summary)
+      offers.push(...intent.offers)
+      recommended = intent.recommended ?? null
+      break
+    }
+    case 'saved':
+      offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) })
+      offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) })
+      break
+    case 'building':
+      offers.push({ id: 'state', labelKey: 'specs.offer.state', call: record(ref, { op: 'state' }) })
+      recommended = 'state'
+      break
+    case 'delivered':
+      offers.push({ id: 'close', labelKey: 'specs.offer.close', call: record(ref, { op: 'close' }) })
+      break
+    case 'discarded':
+      offers.push({ id: 'restore', labelKey: 'specs.offer.restore', call: record(ref, { op: 'restore' }) })
+      break
+  }
+  // What they agreed to can still be taken back.
+  if (summary.undoable === true) offers.push({ id: 'undo', labelKey: 'specs.offer.undo', call: record(ref, { op: 'undo' }) })
+  offers.push(open(ref))
+  return { status: statusFromSpecState(state), offers, recommended: recommended ?? 'open', versionFacts }
 }
 
 /** An amendment that waits: the person accepts it or says no. */

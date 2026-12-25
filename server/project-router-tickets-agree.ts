@@ -4,14 +4,14 @@
 
 import type { Request, Response } from 'express'
 import { callerOf, changeAuthor, onlyPerson, onlyPersonOrTheirWords } from './caller'
-import { agreeByPerson, type AgreeOutcome } from './modules/harness/runtime/agree-service'
+import { agreeByPerson, foreseeAgreement, type AgreeForeseen, type AgreeOutcome } from './modules/harness/runtime/agree-service'
 import { agreementsOf } from './modules/harness/runtime/agreements-of-mission'
 import { chainOf, chainRecords, chainView, loadChain } from './modules/harness/runtime/chain-service'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { askAgent } from './modules/harness/runtime/intent-reading'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { keptAgreement } from './modules/harness/runtime/kept-agreements'
-import { undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
+import { isUndoable, undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
 import { PERSON } from './modules/specs/domain/spec-history'
 import type { Buildable } from './modules/specs/domain/spec-ownership'
 import { SPEC_LIMITS, clean, openMarks, refuse, type AgreedNext, type AgreedVia, type SpecRecord } from './modules/specs/domain/spec-record'
@@ -23,6 +23,7 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
 import { intentReaderDeps } from './intent-reader-deps'
+import { checkoutLooks } from './spec-checkout-release'
 import { specStateEffects } from './spec-state-effects'
 
 const NEXT: readonly unknown[] = ['live', 'alone', 'save'] satisfies AgreedNext[]
@@ -37,9 +38,9 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     return { context, env: buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context)), desktopDb: registry.desktopDb, author: missionOf(req) ? PERSON : changeAuthor(req) }
   }
   const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about) : undefined
-  const view = ({ context, env }: ActingFor, id: number) => {
+  const view = async ({ context, env }: ActingFor, id: number) => {
     const { record: stored, persisted } = loadSpec(env, id), record = shownIntent(env, stored)
-    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), kept: keptAgreement(env, { spec: id }) }
+    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) }
   }
 
   const agreeing = async (req: Request, acting: ActingFor, item: Buildable, records: readonly SpecRecord[], missions: Parameters<typeof theirWords>[4]): Promise<{ outcome: AgreeOutcome; words?: TheirWords }> => {
@@ -53,6 +54,12 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
       ...(decided === true ? { decided: true } : {}), ...(engine === undefined ? {} : { engine }),
     }, agreeHostOf(acting, registry, id => loadChain(acting.env, id)))
     return { outcome, ...(words ? { words } : {}) }
+  }
+  /** What a yes would take with it, for whoever has to ask the person first. */
+  const foreseen = (req: Request, item: Buildable): AgreeForeseen => {
+    const { then, seen } = req.query, acting = actingFor(req)
+    if (!NEXT.includes(then)) refuse('missing-field', 'then is live, alone or save.')
+    return foreseeAgreement(acting.env, item, { then: then as AgreedNext, ...(typeof seen === 'string' && seen ? { seen } : {}) }, agreeHostOf(acting, registry, id => loadChain(acting.env, id)))
   }
   const told = ({ outcome: { started, queued, notStarted, kept, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
     ...(started ? { started } : {}), ...(queued ? { queued } : {}), ...(notStarted ? { notStarted } : {}), ...(kept ? { kept } : {}), took, careful, setAside, ...(words ? { message: words.message } : {}),
@@ -68,6 +75,13 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   router.get('/:projectId/conversations/:conversationId/agreements', (req: Request, res: Response) => {
     try { res.json(agreementsOf(actingFor(req).env, String(req.params.conversationId))) } catch (error) { specFailure(res, error, 'find what they agree to of') }
   })
+  // GET /:projectId/tickets/:id/record/agree?then=&seen= → { version, specs, took, careful, setAside, needs?, unread? }: what
+  // their yes would be to and what would go with it. Refused as the yes would be; nothing is done.
+  router.get('/:projectId/tickets/:id/record/agree', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json(foreseen(req, { spec: id })) } catch (error) { specFailure(res, error, 'look at agreeing to') }
+  })
   // POST /:projectId/tickets/:id/record/agree { then: live | alone | save, seen, decided?, engine? } | { then, words, named? }:
   // the person agrees to the Intent as it stands: accepted, saved and, with live or alone, started. 409 `to-decide` with
   // `needs` when something has to be decided first (nothing was done; the same again with `decided`), `changed-since` when it
@@ -78,7 +92,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     try {
       const acting = actingFor(req), { env } = acting, { record } = loadSpec(env, id), mission = missionOf(req)
       if (mission && record.state === 'intent' && bodyOf(req).named !== true) refuseSeveral(env, id, mission)
-      const agreed = await agreeing(req, acting, { spec: id }, [record], missionsOf(env, record)), now = view(acting, id)
+      const agreed = await agreeing(req, acting, { spec: id }, [record], missionsOf(env, record)), now = await view(acting, id)
       res.json({ ...now, ...(now.record.agreed ? { agreed: now.record.agreed } : {}), ...told(agreed) })
     } catch (error) { specFailure(res, error, 'agree to') }
   })
@@ -91,7 +105,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
       const acting = actingFor(req), { env } = acting, { record } = loadSpec(env, id), mission = missionOf(req)
       if (record.state !== 'intent' || keptAgreement(env, { spec: id })) wordsIn(req, acting, missionsOf(env, record), aboutUndoing(env, [record]))
       await undoAgreement(acting.author, env, id, undoPortsOf(acting), mission ? { mission } : {})
-      res.json(view(acting, id))
+      res.json(await view(acting, id))
     } catch (error) { specFailure(res, error, 'undo') }
   })
   // POST /:projectId/tickets/:id/record/ask-agent { mark } | { text, question? | decision? }: the person sends the agent of its
@@ -109,6 +123,10 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     } catch (error) { specFailure(res, error, 'send to its agent something of') }
   })
 
+  // GET /:projectId/spec-chains/:chainId/agree?then=&seen=: the same of a whole plan.
+  router.get('/:projectId/spec-chains/:chainId/agree', (req: Request, res: Response) => {
+    try { res.json(foreseen(req, { chain: String(req.params.chainId) })) } catch (error) { specFailure(res, error, 'look at agreeing to') }
+  })
   // POST /:projectId/spec-chains/:chainId/agree { then: alone | save, seen, decided?, engine? } | { then, words }: the same for
   // all the Intents of a plan at once, which is then launched. All of them are saved, or none.
   router.post('/:projectId/spec-chains/:chainId/agree', onlyPersonOrTheirWords, async (req: Request, res: Response) => {

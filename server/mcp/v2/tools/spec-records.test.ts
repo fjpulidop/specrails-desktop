@@ -12,7 +12,7 @@ import type { ProjectRow } from '../../../desktop-db'
 
 const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
 const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
-const ctx = (over: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row }, ...over }) as unknown as V2CallContext
+const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, ...over }) as unknown as V2CallContext
 const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
@@ -51,7 +51,7 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer_mark', mark: 'M1', delegated: true })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { delegated: true }])
     expect(await call({ op: 'repositories', repositories: ['specrails-web'] })).toEqual(['PUT', '/projects/p1/tickets/7/record/repositories', { repositories: ['specrails-web'] }])
     expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
-    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'r' }])
+    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, shown: undefined, reason: 'r' }])
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])

@@ -134,6 +134,17 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect((await post('specrails_specs', { action: 'get', ref: 'spec:p1/1', path: 'src/a.ts' })).body.data.content).not.toContain('/Users/someone')
   })
 
+  it('hands over the sketch of an Intent as it was drawn, and only the sketch', async () => {
+    const html = '<p>Saved in /Users/someone/orders.csv</p>'
+    reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'How it will look.', data: { html, note: 'Drawn from /Users/someone/work/app' } } }
+    const post = (options: Record<string, unknown>) => request(build(fake)).post('/v1/mcp/specrails_specs').set('Authorization', 'Bearer tok').send({ action: 'record', ref: 'spec:p1/1', options })
+    const drawn = (await post({ op: 'sketch' })).body.data
+    expect(drawn.html).toBe(html)
+    expect(drawn.note).not.toContain('/Users/someone')
+    // Any other answer with a page in it is redacted whole.
+    expect((await post({ op: 'summary' })).body.data.html).not.toContain('/Users/someone')
+  })
+
   it('requires the device token', async () => {
     expect((await request(build(fake)).post('/v1/mcp/specrails_specs').send({ action: 'list' })).status).toBe(401)
   })
