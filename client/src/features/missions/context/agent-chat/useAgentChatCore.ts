@@ -94,11 +94,18 @@ export function useAgentChatCore() {
     hearRows(heardRowsRef.current, id, rows, liveStore.mark())
     if (id === activeIdRef.current) showRows(rows)
   }, [liveStore, showRows])
+  /** A row that has another place now, or none, leaves its mission: the open one, or what is kept of it for the way back. */
+  const dropRow = useCallback((id: string, rowId: string) => {
+    const without = (rows: AgentMessage[]) => rows.filter((row) => row.id !== rowId)
+    if (id === activeIdRef.current) setMessages(without)
+    const cached = conversationCacheRef.current.get(id)
+    if (cached) conversationCacheRef.current.set(id, { ...cached, messages: without(cached.messages) })
+  }, [])
 
   return {
     windowsRef, secondaryWindow, editable,
     active, setActive, messages, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
-    liveStore, patchLive, openMission, showRows, appendRows,
+    liveStore, patchLive, openMission, showRows, appendRows, dropRow,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt, stillQueued,
     deliveredMessageIdsRef, archiveVersionsRef, changeVersionsRef, conversationCacheRef, inflightConversationRef,
     queueClearVersionRef, heardRowsRef, draftMaterializeRef, viewVersionRef, conversationLoadEpochRef,
