@@ -120,7 +120,8 @@ No tool changes anything from here.
 - On an iPhone, tapping a notice while the page is in the background may bring it to the front and say nothing else, and two about the same thing pile up. So what is new is said by
   `State.news`, never by the tap.
 - What was seen is remembered for a week after it is gone: a card goes away while its agent works and comes back the same, and so does a whole profile while its key changes.
-- A phone does not know that the turn of an agent was stopped or failed. What it had said by then is in `news` as its answer, although no computer tells the phone of it.
+- That the turn of an agent was stopped or failed is known by its mission, which says it. Of one that waits for a limit or for the network, and of what an older Desktop writes, it is not: what the
+  agent had said by then is in `news` as its answer, although no computer tells the phone of it.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
   soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.

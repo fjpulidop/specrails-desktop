@@ -29,7 +29,7 @@ export interface NoticeReading {
   isChained(number: number): boolean
   /** Specrails wrote it by itself, in the place of the person. */
   isAutomatic(message: MissionMessage): boolean
-  /** The last turn of the agent of that mission here did not get to its end: it was stopped, or it failed. */
+  /** The last turn of the agent of that mission here did not get to its end, though the mission may not say it: it waits for a limit, or for the network. */
   isCut(mission: string): boolean
 }
 
@@ -80,13 +80,15 @@ function ofChain({ state, doneAt, specs }: SpecChain, { spec }: NoticeReading): 
 }
 /** The last thing that the person wrote. */
 const questionIn = ({ messages }: MissionDocument, { isAutomatic }: NoticeReading): MissionMessage | undefined => lastOf(messages, message => message.role === 'user' && (message.turnOrigin ?? 'user') === 'user' && !isAutomatic(message))
+/** That turn of its agent did not end by itself, by what the app writes in the mission: it was stopped, or it failed. */
+const isCutIn = (messages: readonly MissionMessage[], turn: string | undefined): boolean => turn !== undefined && messages.some(message => message.turn === turn && message.role === 'system' && message.content.startsWith('{"kind":"turn-end"'))
 /** Whoever wrote the last thing from a phone is told there that the agent answered. Writing it at a computer, the person is there. */
 function answerIn(id: string, mission: MissionDocument, reading: NoticeReading): Fact[] {
   const { messages, workingSince } = mission, question = questionIn(mission, reading)
   if (!question?.byOrder || question.delivery || workingSince) return []
   const answer = lastOf(messages.slice(messages.indexOf(question) + 1), ({ role, content }) => role === 'assistant' && content.trim() !== '')
   // What it had said when it was cut is not its answer: if it goes on, that one comes later.
-  return answer && !reading.isCut(id) ? [{ fact: `answer:${question.id}`, kind: 'answers', at: timeOf(answer.at), to: question.byOrder }] : []
+  return answer && !isCutIn(messages, answer.turn) && !reading.isCut(id) ? [{ fact: `answer:${question.id}`, kind: 'answers', at: timeOf(answer.at), to: question.byOrder }] : []
 }
 
 /** All there is to tell of a document as it is, the most pressing first. */

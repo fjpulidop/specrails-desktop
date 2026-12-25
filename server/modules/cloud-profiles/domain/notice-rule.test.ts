@@ -94,6 +94,16 @@ describe('what a mission has to tell', () => {
       ['it was answered before', [answer(), message('q1', { byOrder: 'phone' })], {}], ['not taken yet', [message('q1', { byOrder: 'phone', delivery: 'queued' as MissionMessage['delivery'] }), answer()], {}],
     ] as Array<[string, MissionMessage[], object]>) expect(facts(messages, rest), why).toEqual([])
   })
+  it('is not what it had said when its turn was stopped or failed, by what the mission says of that turn', () => {
+    const asked = message('q1', { byOrder: 'phone' }), ends = (turn: string, status = 'stopped'): MissionMessage => message(`end-${turn}`, { role: 'system', turn, content: JSON.stringify({ kind: 'turn-end', v: 1, status }) })
+    const told = (...messages: MissionMessage[]): string[] => facts([asked, ...messages]).map(({ fact }) => fact)
+    expect([told(answer({ turn: 't1' }), ends('t1')), told(answer({ turn: 't1' }), ends('t1', 'failed'))]).toEqual([[], []])
+    // It goes on, and that is its answer. That a later turn of its own is cut does not take it back.
+    expect(told(answer({ turn: 't1' }), ends('t1'), answer({ id: 'a2', turn: 't2' }))).toEqual(['answer:q1'])
+    expect(told(answer({ turn: 't1' }), ends('t2'))).toEqual(['answer:q1'])
+    // What it did is a line of its own, and says nothing of how it ended.
+    expect(told(answer({ turn: 't1' }), message('w1', { role: 'system', turn: 't1', content: '{"kind":"turn-work"}' }))).toEqual(['answer:q1'])
+  })
 })
 
 describe('a fact', () => {

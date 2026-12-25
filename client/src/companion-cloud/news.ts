@@ -39,7 +39,7 @@ export interface News {
 }
 type Thing = Omit<News, 'seen'>
 
-/** A phone is no computer, so nothing is asked by it, and it does not know that a turn was cut: what the agent had said by then passes for its answer. */
+/** A phone is no computer, so nothing is asked by it, and of a turn that was cut it knows what the mission says. */
 const READING: NoticeReading = { here: '', spec: () => null, isChained: () => false, isAutomatic: ({ content, refs }) => isAppAuthored(content, refs), isCut: () => false }
 /** What a mission has to tell. It is found when its record is opened, because its messages do not stay in memory (`copy.ts`). */
 export const factsOfMission = (name: string, content: Json): Fact[] => factsIn(name, content, READING)

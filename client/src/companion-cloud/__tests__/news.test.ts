@@ -99,10 +99,13 @@ describe('what is new', () => {
   })
 
   it('has the answers of an agent to what was written here, and not to what was written in another phone or on a computer', async () => {
-    const { told, write, me } = await world(), answered = (byOrder?: string): Json => mission(PLAN_MISSION, { messages: [said('q', 'user', 'And the names?', -4, byOrder ? { byOrder } : {}), said('a', 'assistant', 'Done', -3)] })
+    const { told, write, me } = await world(), answered = (byOrder?: string, ...more: JsonObject[]): Json => mission(PLAN_MISSION, { messages: [said('q', 'user', 'And the names?', -4, byOrder ? { byOrder } : {}), said('a', 'assistant', 'Done', -3, { turn: 't1' }), ...more] })
     await write(`mission/${PLAN_MISSION}`, answered('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'))
     expect(told()).toEqual([])
     await write(`mission/${PLAN_MISSION}`, answered())
+    expect(told()).toEqual([])
+    // Its turn was stopped there: what it had said is not its answer.
+    await write(`mission/${PLAN_MISSION}`, answered(me, said('e', 'assistant', '{"kind":"turn-end","v":1,"status":"stopped","code":"stopped"}', -2, { role: 'system', turn: 't1' })))
     expect(told()).toEqual([])
     await write(`mission/${PLAN_MISSION}`, answered(me))
     expect(told()).toEqual([`answers ${PLAN_MISSION}`])
