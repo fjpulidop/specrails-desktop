@@ -15,6 +15,7 @@ import { superviseRails, writeRailState, type ConversationFacts } from '../../ha
 import { railRows, specProgress } from '../../harness/runtime/rail-view'
 import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
 import { startBuild, withTurn } from '../../harness/runtime/start-build'
+import { undoAgreement, type UndoPorts } from '../../harness/runtime/undo-service'
 import { specInboxItems } from '../../inbox/adapters/spec-source'
 import { closeSpec, markDelivered, stopBuilding } from '../../specs/domain/spec-record'
 import { readSpecChain, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
@@ -138,6 +139,20 @@ describe('a chain that one of the computers builds', () => {
     expect(await ana.pass()).toEqual([]); await both()
     expect([states(ana), states(bea), bea.cut, bea.env.ownership!.builds({ spec: 3 })]).toEqual([['closed', 'saved', 'building'], ['closed', 'saved', 'building'], [], true])
   })
+})
+
+it('a Spec whose start was taken back is of nobody, and the other computer goes on with it', async () => {
+  // They have just agreed to it, here.
+  changeSpec(PERSON, ana.env, 3, (spec, at) => ({ ...spec, agreed: { at, via: 'app', then: 'alone' } }))
+  expect(await ana.start(3)).toBe('ok'); await both()
+  expect([states(bea)[2], bea.env.ownership!.elsewhere({ spec: 3 })]).toEqual(['building', 'ana'])
+  const ports = {
+    projectId: 'shop', commits: async () => ({ made: false, loose: false }), leftovers: async () => [], did: () => [], setAside: async () => undefined, stopProcesses: async () => undefined, standing: async () => 'checkout', remove: async () => undefined,
+    unqueue: () => undefined, leave: async () => undefined, idle: async () => undefined, missionOf: () => undefined, putAway: () => undefined, goOn: () => undefined, changed: () => undefined, chainMoved: () => undefined,
+  } satisfies UndoPorts
+  await undoAgreement(PERSON, ana.env, 3, ports); await both()
+  expect([states(ana)[2], states(bea)[2], bea.env.ownership!.elsewhere({ spec: 3 })]).toEqual(['intent', 'intent', null])
+  expect(() => changeSpec(PERSON, bea.env, 3, spec => ({ ...spec, outcome: 'Another one.' }))).not.toThrow()
 })
 
 describe('a chain that the other computer takes', () => {

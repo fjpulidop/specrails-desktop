@@ -41,7 +41,7 @@ import { aboutAmending, missionsOf, theirWords } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
-import { commitWorktreeAndVerify, defaultGitRunner, removeWorktree } from './worktree-manager'
+import { commitWorktreeAndVerify, defaultGitRunner, removeWorktree, worktreePath } from './worktree-manager'
 import { readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
@@ -50,7 +50,7 @@ import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePo
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
-import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
+import { isolatedRepositoryTarget, prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
@@ -141,12 +141,26 @@ function checkoutOf(prepared: Awaited<ReturnType<typeof prepareIsolatedWorktree>
   return { worktreePath: prepared.worktreePath, branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes, ...(made ? { made } : {}) }
 }
 
+/** Where the next checkout of a Spec goes: its own place, unless another one of it is still there, as one that waits to go (see taken-back). */
+async function freePlace(project: Parameters<typeof isolatedRepositoryTarget>[0], id: number, repositoryId: string | undefined): Promise<string> {
+  const { path: repoDir, worktreesRoot } = isolatedRepositoryTarget(project, repositoryId), root = fs.existsSync(worktreesRoot) ? fs.realpathSync.native(worktreesRoot) : worktreesRoot
+  for (let turn = 1; ; turn++) {
+    const runId = turn === 1 ? `spec-${id}` : `spec-${id}-${turn}`, folder = worktreePath(path.join(root, runId), id)
+    if (fs.existsSync(folder)) continue
+    // Git still counts with one whose folder somebody deleted, and would make no other there.
+    await withRepoLock(repoDir, () => defaultGitRunner.run(['worktree', 'remove', '--force', folder], repoDir))
+    return runId
+  }
+}
+
 /** How the checkouts of a Spec are cut in this project. */
 export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktree>[0]['ctx'], id: number, provider: string): BuildStartDeps {
+  const elsewhere = ({ primary, repositoryId }: { primary: boolean; repositoryId: string }): string | undefined => primary ? undefined : repositoryId
   return {
+    isThere: folder => fs.existsSync(folder),
     repositories: () => buildableRepositoriesOf(context.project),
     prepare: async input => {
-      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
+      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: await freePlace(context.project, id, elsewhere(input)), surface: 'none', repositoryId: elsewhere(input), ...(input.branch ? { branch: input.branch } : {}) })
       // Started before and with no checkout here: another computer may have delivered it, to a branch of this same name, and its push would be refused at the end of the build.
       const branch = input.branch || !readSpecRecord(projectHomeDir(context.project.slug), id)?.mode ? prepared.branch : await renameIfPublished(prepared.worktreePath, prepared.branch)
       return checkoutOf(prepared, branch)
@@ -156,7 +170,7 @@ export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktre
       if (repository) await withRepoLock(repository.path, () => removeWorktree(defaultGitRunner, { repoDir: repository.path, worktreePath: checkout.worktreePath, branch: checkout.branch, deleteBranch: checkout.made === 'checkout-and-branch' }))
     },
     remount: async input => {
-      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', existingBranch: true, branch: input.branch, ...(input.primary ? {} : { repositoryId: input.repositoryId }) })
+      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: await freePlace(context.project, id, elsewhere(input)), surface: 'none', existingBranch: true, branch: input.branch, repositoryId: elsewhere(input) })
       return checkoutOf(prepared, prepared.branch)
     },
     bringDelivered: async input => {
@@ -329,6 +343,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const conversationId = loadSpec(env, id).record.conversationId
     return { host, scope: project.slug, reviewer: readReviewer(env.projectHome, conversationId ? getAgentConversation(registry.desktopDb, conversationId) : undefined, (project as { provider?: string }).provider) }
   }
+  const builderOf = (req: Request, id: number): Pick<DeliverDeps, 'agent'> => { const agent = builderActs(ctx(req).agentAudit, registry.desktopDb, loadSpec(envOf(req), id).record.conversationId); return agent ? { agent } : {} }
   const deliverDeps = (req: Request, id: number): DeliverDeps => ({
     review: reviewDeps(req, id),
     commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)),
@@ -343,7 +358,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
     // Their yes, passed on by the agent, is something they have written since they were asked.
     theyWrote: (words, askedAt) => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words) !== null },
-  const builderOf = (req: Request, id: number): Pick<DeliverDeps, 'agent'> => { const agent = builderActs(ctx(req).agentAudit, registry.desktopDb, loadSpec(envOf(req), id).record.conversationId); return agent ? { agent } : {} }
+    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
+    ...builderOf(req, id),
   })
   /** The mission whose agent asks for a delivery with the person present: the one that is told how it ended when its call is not there any more. */
   const askingMission = (req: Request, id: number): string | null => { const caller = callerOf(req); return caller.kind === 'agent' && (loadSpec(envOf(req), id).record.mode ?? 'live') === 'live' ? caller.mission : null }
@@ -356,10 +372,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are.
+  // `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
     const env = envOf(req), conversationId = String(req.params.conversationId)
-    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
-    ...builderOf(req, id),
     const record = specOfConversation(env, conversationId), build = buildOfConversation(env, conversationId)
     if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
     const placeOf = ({ id }: { id: number }) => ({ id, repositories: (checkoutsInUse(env.projectHome, id)?.repositories ?? []).map(({ id: repository, name, path: folder }) => ({ id: repository, name, path: folder })) })
@@ -373,7 +388,6 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/commands', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-  // `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
     try { res.json({ commands: commandsToAccept(envOf(req), { spec: id }) }) } catch (error) { fail(res, error, 'read the commands of') }
   })
   // POST /:projectId/tickets/:id/build/commands/accept { commands: [hash…] }: the person accepts the ones they were shown. It answers with what is left.

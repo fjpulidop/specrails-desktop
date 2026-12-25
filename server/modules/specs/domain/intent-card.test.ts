@@ -479,11 +479,12 @@ describe('agreeing', () => {
   })
 
   it('stays saved, with the reason, when its building could not start', () => {
-    const saved = agree(read(defined()), { then: 'live', via: 'app' }, T1), noted = noteNotStarted(saved, 'live', 'The repository has no commit yet.'.padEnd(5_000, '.'), T2)
+    const saved = agree(read(defined()), { then: 'live', via: 'app' }, T1), noted = noteNotStarted(saved, 'live', { reason: 'The repository has no commit yet.'.padEnd(5_000, '.') }, T2)
     expect(noted).toMatchObject({ state: 'saved', notStarted: { mode: 'live', at: T2 } })
     expect(noted.notStarted!.reason).toMatch(/^The repository has no commit yet\./)
     const building = startBuilding(saved, 'live', T1)
-    expect(noteNotStarted(building, 'live', 'x', T2)).toBe(building)
+    expect(noteNotStarted(building, 'live', { reason: 'x' }, T2)).toBe(building)
+    expect(noteNotStarted(saved, 'alone', { reason: 'It is being built on the laptop.', code: 'built-elsewhere', details: ['the laptop'] }, T2).notStarted).toEqual({ mode: 'alone', reason: 'It is being built on the laptop.', at: T2, code: 'built-elsewhere', details: ['the laptop'] })
   })
 
   it('and a start they asked for afterwards are two gestures: each is taken back by itself', () => {

@@ -10,7 +10,9 @@ import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { answersFrom, outsiderSaid, personSaid, saidInPart, wholeMessage } from './modules/missions/runtime/person-messages'
 import { refuse, type Said, type SpecRecord } from './modules/specs/domain/spec-record'
-import { chainOfSpec } from './modules/specs/domain/spec-chain'
+import { chainOfSpec, type SpecChain } from './modules/specs/domain/spec-chain'
+import { keptSince } from './modules/harness/runtime/kept-agreements'
+import { readSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { arrivalOf, listSpecChains } from './modules/specs/runtime/spec-record-store'
 import { buildOfConversation, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { readStore } from './modules/specs/runtime/ticket-store'
@@ -53,10 +55,12 @@ export function aboutAgreeing(env: SpecRecordsEnv, records: readonly SpecRecord[
   if (intents.length) return { since: shownSince(env, intents), after: 'the Intent last changed' }
   return { since: agreedSince(records), after: 'it was saved', also: { since: shownSince(env, records), message: lastSaid(records) } }
 }
-/** Taking a yes back: also one that still waits for the reading. */
-export function aboutUndoing(env: SpecRecordsEnv, records: readonly SpecRecord[]): WordsAbout {
-  const agreed = records.filter(({ state }) => state !== 'intent')
-  return agreed.length ? { since: agreedSince(agreed), after: 'they agreed to it' } : { since: shownSince(env, records), after: 'the Intent last changed' }
+/** Taking back the last thing they said of a Spec, or of a plan (`chain`): a yes, also one that still waits for the reading, or a start they asked for apart from it. */
+export function aboutUndoing(env: SpecRecordsEnv, records: readonly SpecRecord[], chain?: SpecChain): WordsAbout {
+  const startedApart = ({ id, state, agreed }: SpecRecord): string[] => { const at = state === 'building' && agreed?.then !== 'live' && agreed?.then !== 'alone' ? readSpecWorkspace(env.projectHome, id)?.createdAt : undefined; return at ? [at] : [] }
+  const kept = keptSince(env, chain ? { chain: chain.id } : { spec: records[0]!.id }), agreed = agreedSince(records.filter(({ state }) => state !== 'intent'))
+  const times = [...[kept, chain?.launchedAt, ...records.flatMap(startedApart)].flatMap(at => at ? [Date.parse(at)] : []), ...(agreed === undefined ? [] : [agreed])]
+  return { since: times.length ? Math.max(...times) : undefined, after: 'they said to go on with it' }
 }
 /** What they ask for while it is built, or on seeing it. The message they agreed with may have asked for more, and one message for several things. */
 export function aboutAmending(env: SpecRecordsEnv, record: SpecRecord): WordsAbout {

@@ -590,9 +590,13 @@ export function goesWithYes(record: SpecRecord): { took: Array<{ question: strin
     careful: carefulOf(record), setAside: openMarks(record).filter(mark => mark.about !== 'question').map(mark => mark.text),
   }
 }
+/** They have it started again: what kept it from starting before says nothing now. */
+export const triedAgain = ({ notStarted: _notStarted, ...record }: SpecRecord): SpecRecord => record
+export type NotStartedWhy = Pick<NonNullable<SpecRecord['notStarted']>, 'reason' | 'code' | 'details'>
 /** It is saved, and its building could not start. */
-export function noteNotStarted(record: SpecRecord, mode: SpecMode, reason: string, now: string): SpecRecord {
-  return record.state === 'saved' ? touch(record, now, { notStarted: { mode, reason: clean(reason, 100_000, 'The reason').slice(0, SPEC_LIMITS.reason), at: now } }) : record
+export function noteNotStarted(record: SpecRecord, mode: SpecMode, { reason, code, details }: NotStartedWhy, now: string): SpecRecord {
+  if (record.state !== 'saved') return record
+  return touch(record, now, { notStarted: { mode, reason: clean(reason, 100_000, 'The reason').slice(0, SPEC_LIMITS.reason), at: now, ...(code ? { code } : {}), ...(details?.length ? { details: details.slice(0, 20).map(detail => detail.slice(0, SPEC_LIMITS.reason)) } : {}) } })
 }
 
 /** Whether nothing is written of its building yet: what the person agreed to can still be taken back. Its checkout may say more. */

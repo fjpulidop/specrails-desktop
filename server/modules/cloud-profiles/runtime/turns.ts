@@ -341,7 +341,8 @@ export function createTurns(deps: TurnsDeps) {
       const turn = turnOf(projectId, item)
       if (!turn) return { abandon: () => {} }
       const { project, local } = turn, { profileId } = project, start = { project: project.id, asked: local, needs: new Set<string>(), given: false }
-      const abandon = (): void => { starts.delete(start); deps.again(profileId) }
+      // An earlier start of the same thing that nobody has seen under way yet is over too: what it had is what this one leaves.
+      const abandon = (): void => { for (const each of starts) if (each.project === project.id && each.asked === local) starts.delete(each); deps.again(profileId) }
       const refuseEarlier = (): void => {
         const earlier = files(project, source => source.earlierWork(item))
         if (earlier) throw new OwnershipError('earlier-work-elsewhere', `Spec #${earlier.number}, which goes before it, was built on another computer and is not merged yet${earlier.prUrl ? ` (${earlier.prUrl})` : ''}. Merge it first: this one starts from it.`, [String(earlier.number), earlier.prUrl])

@@ -41,7 +41,7 @@ import { defineIntent } from './modules/specs/domain/intent-card'
 import { newChain } from './modules/specs/domain/spec-chain'
 import { AGENT, SPECRAILS } from './modules/specs/domain/spec-history'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
-import { readSpecRecord, writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { readSpecChain, readSpecRecord, writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { changeSpec } from './modules/specs/runtime/spec-records'
 import { readSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { createSpecHistory } from './modules/specs/runtime/spec-history'
@@ -190,8 +190,10 @@ describe('agreeing to an Intent in one gesture', () => {
   it('stays saved when it cannot start, and says why', async () => {
     fs.rmSync(path.join(repo, '.git'), { recursive: true }); git('init', '-q', '-b', 'main')
     const id = await intent(), { status, body } = await agree(id, 'live')
-    expect([status, body.record.state, body.started, body.notStarted]).toEqual([200, 'saved', undefined, { mode: 'live', reason: expect.stringMatching(/./) }])
-    expect(recordOf(id).notStarted).toMatchObject({ mode: 'live', reason: body.notStarted.reason })
+    expect([status, body.record.state, body.started, body.notStarted]).toEqual([200, 'saved', undefined, { mode: 'live', reason: expect.stringMatching(/./), code: 'repository_has_no_commits' }])
+    expect(recordOf(id).notStarted).toMatchObject(body.notStarted)
+    // The same press again is told the same, and starts nothing either.
+    expect((await post(`/tickets/${id}/record/agree`, { then: 'live', seen: 'another' })).body.error).toBe('not-an-intent')
     git('add', '.'); git('commit', '-q', '-m', 'The shop')
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })).body.record.state).toBe('building')
   })
@@ -336,11 +338,14 @@ describe('what they change on the card', () => {
 describe('a yes to what nobody has read', () => {
   const reword = (id: number, text: string) => request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C1', text }).expect(200)
 
+  const OUTSIDE: MarkedCaller = { kind: 'mcp' }
+  const kept = async (id: number): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.kept
+
   it('has it read first, and what the reader marks is shown before it counts', async () => {
     const id = await intent()
     await reword(id, 'There is an Export button beside the search.')
     reads.mockResolvedValueOnce([{ about: 'criterion', criterion: 'C1', text: 'Which search?' }])
-    const held = await agree(id, 'save')
+    const held = await agree(id, 'save', {}, OUTSIDE)
     expect([held.status, held.body.error, held.body.details, recordOf(id).state]).toEqual([409, 'not-sufficient', [expect.stringContaining('Which search?')], 'intent'])
     // Seen now, the same press agrees to it as it is.
     expect((await agree(id, 'save')).body).toMatchObject({ record: { state: 'saved' }, setAside: ['Which search?'] })
@@ -350,8 +355,34 @@ describe('a yes to what nobody has read', () => {
     const id = await intent()
     await reword(id, 'There is an Export button beside the search.')
     reads.mockRejectedValue(new Error('no network'))
-    expect(await agree(id, 'save')).toMatchObject({ status: 502, body: { error: 'specrails_failure' } })
+    expect(await agree(id, 'save', {}, OUTSIDE)).toMatchObject({ status: 502, body: { error: 'specrails_failure' } })
     expect((await request(app).get(`${api}/tickets/${id}/record`)).body).toMatchObject({ record: { state: 'intent' }, summary: { intent: { stage: 'failed' } } })
+  })
+
+  it('is kept from a window or a phone, that go on with something else, and it can be taken back while it waits', async () => {
+    const id = await intent()
+    await reword(id, 'There is an Export button beside the search.')
+    let ends = (): void => undefined
+    reads.mockImplementationOnce(() => new Promise(resolve => { ends = () => resolve([]) }))
+    expect((await agree(id, 'live')).body).toMatchObject({ kept: { then: 'live' }, record: { state: 'intent' } })
+    await vi.waitFor(() => expect(reads).toHaveBeenCalled())
+    expect((await undo(id, { waiting: true })).body).toMatchObject({ kept: null, record: { state: 'intent' } })
+    ends()
+    await vi.waitFor(async () => expect((await request(app).get(`${api}/tickets/${id}/record`)).body.summary.intent.stage).toBe('ready'))
+    expect(recordOf(id).state).toBe('intent')
+    // It has gone on: there is nothing that waits, and what they agreed to stays.
+    expect((await agree(id, 'live')).body.record.state).toBe('building')
+    expect((await undo(id, { waiting: true })).body).toMatchObject({ kept: null, record: { state: 'building' } })
+  })
+
+  it('no longer holds when the reader marks something, and the same press again goes on without it', async () => {
+    const id = await intent()
+    await reword(id, 'There is an Export button beside the search.')
+    reads.mockResolvedValueOnce([{ about: 'criterion', criterion: 'C1', text: 'Which search?' }])
+    expect((await agree(id, 'save')).body.kept).toEqual({ then: 'save' })
+    await vi.waitFor(async () => expect(await kept(id)).toBeNull())
+    expect(recordOf(id)).toMatchObject({ state: 'intent', marks: [expect.objectContaining({ text: 'Which search?' })] })
+    expect((await agree(id, 'save')).body).toMatchObject({ record: { state: 'saved' }, setAside: ['Which search?'] })
   })
 
   it('waits here while somebody is reading it, and goes on by itself', async () => {
@@ -506,9 +537,23 @@ describe('taking a yes back', () => {
     it('keeps in a branch what it wrote unseen while they ran', async () => {
       const { id, acted } = await measured(at => { fs.writeFileSync(path.join(at, 'scene.tscn'), 'work\n') })
       acted('mcp__engine__save', { path: 'scene' })
-      expect((await undo(id)).status).toBe(200)
-      expect(kept()).toContain('scene.tscn')
+      const { status, body } = await undo(id), [branch] = body.keptIn as string[]
+      expect([status, body.keptIn]).toEqual([200, [expect.stringMatching(/-set-aside-spec-/)]])
+      expect([kept(), git('ls-tree', '-r', '--name-only', branch!)]).toEqual([expect.arrayContaining(['scene.tscn']), expect.stringContaining('scene.tscn')])
+      // With nothing of it to take, the next one says nothing.
+      await agree(id, 'live')
+      expect((await undo(id)).body).not.toHaveProperty('keptIn')
     })
+  })
+
+  it('takes nothing back while git cannot say what is in the checkout, and the Spec is still read', async () => {
+    const id = await intent()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await agree(id, 'live')
+    const [checkout] = checkoutsOf(id), index = execFileSync('git', ['rev-parse', '--git-path', 'index'], { cwd: checkout, encoding: 'utf8' }).trim()
+    fs.writeFileSync(path.resolve(checkout!, index), 'not an index')
+    expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body).toMatchObject({ record: { state: 'building' } })
+    expect([await undoable(id), (await undo(id)).body.error]).toEqual([undefined, 'being-built'])
   })
 
   it('stops a yes that still waits to be read', async () => {
@@ -725,6 +770,77 @@ describe('a yes in the words of the person', () => {
     for (const words of ['hazlo', 'espera, deshazlo']) expect((await inWords(id, words, 'live')).body.error, words).toBe('person-only')
   })
 
+  describe('while something else of theirs is on its way', () => {
+    /** Nobody finishes reading until it `ends`. */
+    function heldReading(): { begun: () => Promise<void>; ends: () => void } {
+      let ends = (): void => undefined
+      const before = reads.mock.calls.length, waits = new Promise<unknown[]>(resolve => { ends = () => resolve([]) })
+      reads.mockImplementation(() => waits)
+      return { begun: async () => { await vi.waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(before)) }, ends }
+    }
+    const reworded = (id: number): void => { changeSpec(AGENT, envNow(), id, (record, at) => defineIntent(record, { outcome: 'A spreadsheet is downloaded.' }, 'agent', at)) }
+    const longAgo = (id: number, seconds: number): void => rewrite(id, record => { const at = new Date(Date.now() - seconds * 1000).toISOString(); return { ...record, savedAt: at, agreed: { ...record.agreed!, at } } })
+
+    it('an agent takes back nothing that they press meanwhile, with no words or with the ones from before', async () => {
+      const id = await intent()
+      await agree(id, 'live')
+      longAgo(id, 30)
+      write('espera, deshazlo', { ago: 15 })
+      // They take it back themselves, have it changed, and press again: it is read before it counts.
+      await undo(id); reworded(id)
+      const reading = heldReading(), pressed = agree(id, 'live')
+      await reading.begun()
+      const asked = [undo(id, {}, agent()), undo(id, { waiting: true }, agent()), undo(id, { words: 'espera, deshazlo' }, agent())]
+      expect([(await pressed).body.kept, ...(await Promise.all(asked)).map(({ body }) => body.error)]).toEqual([{ then: 'live' }, 'person-only', 'person-only', 'person-only'])
+      reading.ends()
+      await vi.waitFor(() => expect(recordOf(id).state).toBe('building'))
+    })
+    it('nor a whole plan', async () => {
+      const steps = [await intent(), await intent({ title: 'Import the customers' }, '')]
+      writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+      reworded(steps[0]!)
+      const seen = (await request(app).get(`${api}/spec-chains/K1`)).body.chain.intent.version, reading = heldReading(), pressed = post('/spec-chains/K1/agree', { then: 'alone', seen })
+      await reading.begun()
+      expect([(await pressed).body.kept, (await post('/spec-chains/K1/undo', {}, agent())).body.error]).toEqual([{ then: 'alone' }, 'person-only'])
+      reading.ends()
+      await vi.waitFor(async () => expect((await request(app).get(`${api}/spec-chains/K1`)).body.chain.state).toBe('running'))
+      expect(steps.map(id => recordOf(id).state)).toEqual(['saved', 'saved'])
+    })
+    it('what they had said does not agree again to what they are taking back', async () => {
+      const id = await intent()
+      write('hazlo', { ago: 20 })
+      await inWords(id, 'hazlo', 'alone')
+      longAgo(id, 10)
+      // The call of the agent, made again because it did not get its answer.
+      const [undone, again] = await Promise.all([undo(id), inWords(id, 'hazlo', 'alone')])
+      expect([undone.body.record.state, again.body.error, recordOf(id).state]).toEqual(['intent', 'person-only', 'intent'])
+    })
+    it('what they wrote before they started it by itself does not take that start back', async () => {
+      const id = await intent()
+      await agree(id, 'save')
+      longAgo(id, 60)
+      write('espera, no lo hagas todavía', { ago: 30 })
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission }).expect(200)
+      expect((await undo(id, { words: 'espera, no lo hagas todavía' }, agent())).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('since they said to go on with it') })
+      expect(recordOf(id).state).toBe('building')
+    })
+    it('a start begins in checkouts of its own while the ones of a start they took back are still in use', async () => {
+      const id = await intent()
+      await agree(id, 'live')
+      longAgo(id, 10)
+      write('espera, deshazlo')
+      const at = (): { path: string; baseSha: string } => readSpecWorkspace(projectHomeDir('proj'), id)!.repositories[0]!, first = at().path
+      expect((await undo(id, { words: 'espera, deshazlo' }, agent())).body.record.state).toBe('intent')
+      // The project moves on, and they say yes again in the same turn.
+      fs.writeFileSync(path.join(repo, 'index.js'), 'export const customers = ["new"]\n'); git('add', '.'); git('commit', '-q', '-m', 'Another delivery')
+      expect((await agree(id, 'live')).body.record.state).toBe('building')
+      expect([at().path === first, fs.existsSync(first), at().baseSha]).toEqual([false, true, git('rev-parse', 'main')])
+      busy.delete(mission)
+      await vi.waitFor(() => expect(fs.existsSync(first)).toBe(false), { timeout: 10_000 })
+      expect([fs.existsSync(at().path), recordOf(id).state]).toEqual([true, 'building'])
+    })
+  })
+
   describe('through the tool of its mission', () => {
     let listening: Server
     beforeEach(async () => { await new Promise<void>(ready => { listening = app.listen(0, '127.0.0.1', ready) }) })
@@ -760,7 +876,7 @@ describe('a yes in the words of the person', () => {
       const builder = recordOf(id).conversationId!
       expect(builder).not.toBe(mission)
       past(id)
-      await expect(call('undo', { words: 'sí, hazlo tú solo' })).rejects.toThrow('That is not something they wrote since they agreed to it.')
+      await expect(call('undo', { words: 'sí, hazlo tú solo' })).rejects.toThrow('That is not something they wrote since they said to go on with it.')
       // What is built there is not the agent's of this mission to deliver, and what they ask for goes in all the same.
       await expect(call('deliver')).rejects.toThrow('not by you')
       write('ah, y la fecha también')
@@ -784,6 +900,7 @@ describe('a yes in the words of the person', () => {
       expect((await call('agree', { words: 'adelante', then: 'live' }))).toMatchObject({ data: { chain: 'K1' }, summary: expect.stringContaining('The plan "Customers in and out" is agreed to, and builds by itself') })
       expect(steps.map(id => recordOf(id).state)).toEqual(['saved', 'saved'])
       past(...steps)
+      writeSpecChain(projectHomeDir('proj'), { ...readSpecChain(projectHomeDir('proj'), 'K1')!, launchedAt: recordOf(steps[0]!).agreed!.at })
       write('no, para')
       expect((await call('undo', { words: 'no, para' })).data).toMatchObject({ chain: 'K1' })
       expect(steps.map(id => recordOf(id).state)).toEqual(['intent', 'intent'])

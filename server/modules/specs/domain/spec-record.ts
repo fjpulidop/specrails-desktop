@@ -266,8 +266,8 @@ export interface SpecRecord {
   passed?: number
   /** The person's one gesture: it accepted and saved the Intent, and said what follows. */
   agreed?: { at: string; via: AgreedVia; then: AgreedNext; said?: Said }
-  /** Agreed and saved, and its building could not start. */
-  notStarted?: { mode: SpecMode; reason: string; at: string }
+  /** Agreed and saved, and its building could not start. `code` and `details`: which refusal it was, for whoever words it. */
+  notStarted?: { mode: SpecMode; reason: string; at: string; code?: string; details?: string[] }
   decisions: SpecDecision[]
   amendments: SpecAmendment[]
   proofs: SpecProof[]
@@ -929,10 +929,10 @@ export function discardSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')
   return touch(record, now, { state: 'discarded' })
 }
-/** A discarded Spec is taken up again: saved if it had been, an Intent otherwise. Building it again goes on where its work was. */
+/** A discarded Spec is taken up again: saved if it had been, an Intent otherwise. Building it again goes on where its work was, once they ask for it: the yes it had was to a building that they gave up. */
 export function restoreSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state !== 'discarded') refuse('invalid-state', 'Only a discarded Spec can be restored.')
-  const { stop: _stop, ...rest } = record
+  const { stop: _stop, agreed: _agreed, notStarted: _notStarted, ...rest } = record
   return touch(rest, now, { state: record.savedAt ? 'saved' : 'intent' })
 }
 

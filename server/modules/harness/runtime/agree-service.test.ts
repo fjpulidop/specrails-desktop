@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineIntent } from '../../specs/domain/intent-card'
+import { defineIntent, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -85,7 +85,7 @@ describe('a yes in words that waits for the reading', () => {
     const id = await intent(given)
     noteUnderWay('reading', env, id, true)
     rewrite(id, record => ({ ...record, reading: reading('reading') }))
-    expect((await yes({ spec: id }, { then: 'live', later: true })).kept).toEqual({ then: 'live' })
+    expect((await yes({ spec: id }, { then: 'live', later: 'always' })).kept).toEqual({ then: 'live' })
     noteUnderWay('reading', env, id, false)
     rewrite(id, record => change({ ...record, reading: reading('done') }))
     return id
@@ -97,6 +97,14 @@ describe('a yes in words that waits for the reading', () => {
     const id = await kept(change)
     await vi.waitFor(() => expect(told).toEqual([`m1: They said yes to Spec ${id}, and it is not agreed: ${why} [agree-kept:${id}:said-1]`]))
     expect([now(id).state, keptAgreement(env, { spec: id })]).toEqual(['intent', null])
+  })
+  it('its agent is told when it was saved and its building could not start', async () => {
+    const start = host.start
+    host.start = async () => { throw new Error('The branch main could not be read.') }
+    const id = await kept(record => record)
+    await vi.waitFor(() => expect(told).toEqual([`m1: They said yes to Spec ${id}. It is saved, but its building could not start: The branch main could not be read. Tell them. [agree-kept:${id}:said-1]`]))
+    expect(now(id)).toMatchObject({ state: 'saved', notStarted: { mode: 'live', reason: 'The branch main could not be read.' } })
+    host.start = start
   })
   it('has read what the reading left unread, once, and goes on', async () => {
     const id = await kept(record => ({ ...record, readerSeen: undefined }))
@@ -113,7 +121,7 @@ describe('a yes in words that waits for the reading', () => {
     const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id
     noteUnderWay('reading', env, steps[1]!, true)
     rewrite(steps[1]!, record => ({ ...record, reading: reading('reading') }))
-    expect((await yes({ chain }, { then: 'alone', later: true })).kept).toEqual({ then: 'alone' })
+    expect((await yes({ chain }, { then: 'alone', later: 'always' })).kept).toEqual({ then: 'alone' })
     expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { chain, title: 'In and out' } })
     noteUnderWay('reading', env, steps[1]!, false)
     rewrite(steps[1]!, record => ({ ...record, reading: reading('done'), openQuestions: [{ question: 'Who may import?' }] }))
@@ -123,7 +131,7 @@ describe('a yes in words that waits for the reading', () => {
   it('leaves nothing behind when its card is deleted, or its plan taken apart', async () => {
     const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id, alone = await intent({ title: 'Print' })
     for (const id of [steps[0]!, alone]) { noteUnderWay('reading', env, id, true); rewrite(id, record => ({ ...record, reading: reading('reading') })) }
-    await yes({ chain }, { later: true }); await yes({ spec: alone }, { later: true })
+    await yes({ chain }, { later: 'always' }); await yes({ spec: alone }, { later: 'always' })
     dissolveChain(env, chain)
     mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(alone)] })
     noteUnderWay('reading', env, steps[0]!, false)
@@ -150,5 +158,29 @@ describe('what somebody can be saying yes to in a mission', () => {
     at(one, '2026-12-22T10:07:00.000Z')
     expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ spec: one, title: 'Export the customers' }], undo: { spec: one, title: 'Export the customers' } })
     expect(agreementsOf(env, 'nobody')).toEqual({ yes: [] })
+  })
+})
+
+describe('the same press, sent again because its answer never arrived', () => {
+  const press = (id: number, name: string, then: AgreeAsk['then'] = 'live') => yes({ spec: id }, { then, via: 'companion', said: undefined, seen: summaryOf(env, now(id)).intent?.version ?? 'v', later: 'always', press: name })
+  it('is answered with how it stands, also once it was taken back; another one is another yes', async () => {
+    const id = await intent()
+    expect((await press(id, 'one')).started).toMatchObject({ mode: 'live' })
+    expect((await press(id, 'one')).started).toMatchObject({ mode: 'live' })
+    rewrite(id, record => undoGesture(record, '2026-12-22T12:00:00.000Z'))
+    expect(await press(id, 'one')).toMatchObject({ records: [{ state: 'intent' }], took: [] })
+    expect(now(id).state).toBe('intent')
+    expect((await press(id, 'two')).started).toMatchObject({ mode: 'live' })
+  })
+  it('is one while it waits for the reading; one that was refused can be sent again', async () => {
+    const id = await intent({ openQuestions: [{ question: 'Who may export?' }] })
+    await expect(press(id, 'one')).rejects.toMatchObject({ code: 'not-sufficient' })
+    rewrite(id, record => ({ ...record, openQuestions: [], reading: reading('reading') }))
+    noteUnderWay('reading', env, id, true)
+    expect((await press(id, 'one')).kept).toEqual({ then: 'live' })
+    dropKept(env, { spec: id })
+    expect((await press(id, 'one')).kept).toBeUndefined()
+    expect(keptAgreement(env, { spec: id })).toBeNull()
+    noteUnderWay('reading', env, id, false)
   })
 })

@@ -5,7 +5,6 @@
  */
 import { archiveAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import { getProjectRepositories } from './project-repositories'
 import type { AgreeHost } from './modules/harness/runtime/agree-service'
 import { chainView, launchChainByPerson } from './modules/harness/runtime/chain-service'
 import { readNow } from './modules/harness/runtime/intent-reading'
@@ -25,11 +24,8 @@ import type { ProjectRegistry } from './project-registry'
 import { buildStartDeps, liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
 import { announceSpec } from './project-router-tickets-shared'
 import { railPlaces } from './rail-places'
-import { withRepoLock } from './repo-lock'
-import { setAsideUncommitted } from './spec-chain-host'
-import { checkoutLooks, checkoutReleasePorts } from './spec-checkout-release'
+import { checkoutLooks, takenBackPorts } from './spec-checkout-release'
 import type { SpecChainUpdatedMessage, SpecRecordUpdatedMessage } from './types'
-import { defaultGitRunner, removeWorktree } from './worktree-manager'
 
 export type ActingFor = Pick<BuildStarter, 'context' | 'env' | 'desktopDb' | 'author'>
 
@@ -70,17 +66,12 @@ async function idle(conversationId: string): Promise<void> {
 }
 
 export function undoPortsOf({ context, env, desktopDb }: Pick<ActingFor, 'context' | 'env' | 'desktopDb'>): UndoPorts {
-  const { project, broadcast } = context, { stopProcesses } = checkoutReleasePorts(project)
+  const { project, broadcast } = context
   const isThere = (conversationId: string | undefined): conversationId is string => { const mission = conversationId ? getAgentConversation(desktopDb, conversationId) : undefined; return !!mission && !mission.elsewhere }
   const theyWroteIn = (conversationId: string): boolean => personWroteSince(desktopDb, conversationId, 0)
   return {
     projectId: project.id,
-    ...checkoutLooks(context.agentAudit), stopProcesses,
-    setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label, 'The person took back the start of its build.'),
-    remove: async ({ id, path, branch }) => {
-      const repository = getProjectRepositories(project).find(candidate => candidate.id === id)
-      if (repository) await withRepoLock(repository.path, () => removeWorktree(defaultGitRunner, { repoDir: repository.path, worktreePath: path, branch, deleteBranch: true, force: true }))
-    },
+    ...takenBackPorts(project), ...checkoutLooks(context.agentAudit),
     unqueue: (conversationId, id) => {
       const manager = getAgentChatManager()
       for (const { queueId } of manager?.pendingMessages(conversationId) ?? []) if (queueId.startsWith(liveStartKey(project.id, id))) manager!.removeQueued(conversationId, queueId)

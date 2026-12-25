@@ -6,7 +6,7 @@
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AgreedNext, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { intentView, planView, type IntentView } from '../../specs/domain/intent-card'
+import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
@@ -205,8 +205,8 @@ export function launchChainByPerson(author: ChangeAuthor, env: BuildEnv, id: str
     const held = (record.rules as Record<string, unknown>)[rule]
     return value === null || value === undefined ? held !== undefined : JSON.stringify(held) !== JSON.stringify(value)
   })
-  const changes = waiting.filter(({ record }) => moves(record).length > 0)
-    .map(({ record }) => changeSpec(author, env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
+  const changes = waiting.filter(({ record }) => moves(record).length > 0 || record.notStarted)
+    .map(({ record }) => changeSpec(author, env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), triedAgain(current))))
   return { chain: saveChain(env, launched), changes }
 }
 

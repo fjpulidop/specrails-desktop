@@ -3,39 +3,29 @@
  * nothing is left of starting it. It is for the moments after their yes. Once there is work it is stopped, amended or
  * discarded instead, so that nothing of it is lost by a hurried press.
  */
+import fs from 'fs'
 import path from 'path'
 import { ALREADY_WORKED, isUntouched, undoGesture } from '../../specs/domain/intent-card'
 import { holdChain, reopenChain, type SpecChain } from '../../specs/domain/spec-chain'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, refuse, type SpecRecord } from '../../specs/domain/spec-record'
-import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
 import { oneAct } from './agree-service'
 import type { BuildEnv } from './build-service'
 import { undoBuildSession, type LeftBuildSession } from './build-turns'
 import { chainOf, chainRecords, loadChain } from './chain-service'
-import { dropKept } from './kept-agreements'
+import { dropKept, keptAgreement } from './kept-agreements'
 import { forgetRailState } from './rail-supervisor'
 import { cancelJobs, specJobs } from './running-jobs'
-import { checkoutsInUse, forgetSpecWorkspace, isLeftByChecks, readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
-import { withTurn } from './start-build'
+import { checkoutsInUse, forgetSpecWorkspace, isLeftByChecks, readTakenBack } from './spec-workspace'
+import { inTurn, withTurn } from './start-build'
+import { clearTakenBack, noteTakenBack, setAsideIn, type TakenBackPorts } from './taken-back'
 
-type Checkout = SpecWorkspace['repositories'][number]
-export interface UndoPorts {
+export interface UndoPorts extends TakenBackPorts {
   projectId: string
-  /** The commit a checkout stands on. */
-  head: (checkout: Checkout) => Promise<string | null>
-  /** What a checkout holds besides what Specrails put there. */
-  leftovers: (checkout: Checkout) => Promise<string[]>
-  /** The paths its agent is known to have written since then, and the commands it is known to have run. */
-  did: (record: SpecRecord, since: string) => string[]
-  /** Moves what nobody committed in a checkout to a branch of its own. */
-  setAside: (checkout: Checkout, label: string) => Promise<unknown>
-  /** Stops what the build left running in these checkouts. */
-  stopProcesses: (id: number, paths: string[]) => Promise<void>
-  /** Takes a checkout off the disk, and its branch, which has no commit of its own. */
-  remove: (checkout: Checkout) => Promise<void>
+  /** What its agent is known to have done since then that may have written a file. `wrote`: a path it wrote itself. */
+  did: (record: SpecRecord, since: string) => Array<{ what: string; wrote: boolean }>
   /** The turn that starts a live build does not begin, when it still waits behind another one. */
   unqueue: (conversationId: string, id: number) => void
   /** Ends the turn that builds it, and closes its session. */
@@ -52,142 +42,165 @@ export interface UndoPorts {
   chainMoved: (chain: SpecChain) => void
 }
 
-const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
+const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString(), messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 const alreadyWorked = (): SpecRecordError => new SpecRecordError('being-built', ALREADY_WORKED)
 
-type Looks = Pick<UndoPorts, 'head' | 'leftovers' | 'did'>
+type Looks = Pick<UndoPorts, 'commits' | 'leftovers' | 'did'>
+const real = (folder: string): string => { try { return fs.realpathSync.native(folder) } catch { return folder } }
+const isInside = (folder: string, file: string): boolean => { const from = path.relative(folder, path.resolve(folder, file)); return !!from && from !== '..' && !from.startsWith(`..${path.sep}`) && !path.isAbsolute(from) }
 /**
- * Something is in its checkouts that was not there when they were cut, or they are not here to look at. What the setup and
- * the checks of the project left is nobody's work; the agent works while they run, so what it is known to have touched is its own.
+ * Something was done in its checkouts since they were cut, or nobody can tell. A commit is work wherever it is now, and so
+ * is what its agent wrote there, though the project keeps that file out of git. What the setup and the checks of the
+ * project left is nobody's; the agent works while they run, so what it is known to have touched is its own.
  */
 async function hasWork(env: BuildEnv, record: SpecRecord, ports: Looks): Promise<boolean> {
   const workspace = checkoutsInUse(env.projectHome, record.id)
   if (!workspace) return true
-  for (const checkout of workspace.repositories) {
-    if (await ports.head(checkout) !== checkout.baseSha) return true
-    const left = await ports.leftovers(checkout)
-    if (left.some(file => !isLeftByChecks(checkout, file))) return true
-    const did = left.length ? ports.did(record, workspace.createdAt) : []
-    if (left.some(file => did.some(action => action.includes(path.posix.basename(file))))) return true
+  try {
+    const did = ports.did(record, workspace.createdAt)
+    for (const checkout of workspace.repositories) {
+      if (did.some(({ what, wrote }) => wrote && (isInside(checkout.path, what) || isInside(real(checkout.path), what)))) return true
+      const [{ made }, left] = await Promise.all([ports.commits(checkout, workspace.createdAt), ports.leftovers(checkout)])
+      if (made || left.some(file => !isLeftByChecks(checkout, file) || did.some(({ what }) => what.includes(path.posix.basename(file))))) return true
+    }
+    return false
+  } catch (error) {
+    console.warn(`[harness] what is in the checkouts of spec ${record.id} could not be read:`, messageOf(error))
+    return true
   }
-  return false
 }
 
-/** Whether their last gesture on it can still be taken back. */
+/** Whether their last gesture on it can still be taken back. Never throws: what cannot be looked at is not taken back. */
 export async function isUndoable(env: BuildEnv, record: SpecRecord, ports: Looks): Promise<boolean> {
   if (!isUntouched(record) || env.ownership?.elsewhere({ spec: record.id })) return false
   return record.state === 'saved' ? !!record.agreed : !await hasWork(env, record, ports)
 }
 
+export interface UndoOptions {
+  /** The mission whose own agent passes on their words, in a turn that may be the one that builds it: that turn is not cut, and what starting it had made goes when it ends. */
+  mission?: string
+  /** Throws why their words do not take it back. Asked once it is the turn of this act, of how the Specs stand by then: another one of theirs may have come first. */
+  covers?: (records: readonly SpecRecord[]) => void
+}
+/** `keptIn`: where what was in its checkouts is now, when something was: a branch, or the folder it could not be taken out of. `held`: the plan it is a step of, that waits since then for them to launch it again. */
+interface Undone { record: SpecRecord; keptIn: string[]; held?: string }
+
 /**
  * Takes back their last gesture on a Spec; one that waits for its reading only stops waiting. Taken back twice, it answers
- * how it stands. `mission`: the one whose own agent passes on their words, in a turn that may be the one that builds it:
- * that turn is not cut, and what starting it had made goes when it ends.
+ * how it stands.
  */
-export function undoAgreement(author: ChangeAuthor, env: BuildEnv, id: number, ports: UndoPorts, { mission }: { mission?: string } = {}): Promise<SpecRecord> {
+export function undoAgreement(author: ChangeAuthor, env: BuildEnv, id: number, ports: UndoPorts, { mission, covers }: UndoOptions = {}): Promise<Undone> {
   return oneAct(env, { spec: id }, async () => {
     refuseElsewhere(env.ownership, { spec: id })
     const { record } = loadSpec(env, id)
-    if (dropKept(env, { spec: id }) || record.state === 'intent') return record
-    if (record.state === 'saved') return written(author, env, record, ports)
+    if (record.state !== 'intent' || keptAgreement(env, { spec: id })) covers?.([record])
+    if (dropKept(env, { spec: id }) || record.state === 'intent') return { record, keptIn: [] }
+    if (record.state === 'saved') return { ...written(author, env, record, ports), keptIn: [] }
     if (record.state !== 'building') refuse('invalid-state', `The Spec is ${record.state}: there is no yes to take back.`)
     if (!isUntouched(record)) throw alreadyWorked()
-    return withTurn(env, { spec: id }, () => undoStart(author, env, record, ports, mission))
+    return withTurn(env, { spec: id }, async turn => {
+      const undone = await undoStart(author, env, record, ports, mission)
+      // Nothing of it is under way here any more: any other computer of theirs may go on with it.
+      turn.giveBack()
+      return undone
+    })
   })
 }
 
-async function undoStart(author: ChangeAuthor, env: BuildEnv, record: SpecRecord, ports: UndoPorts, mission: string | undefined): Promise<SpecRecord> {
-  const { id, conversationId: builder } = record
+async function undoStart(author: ChangeAuthor, env: BuildEnv, record: SpecRecord, ports: UndoPorts, mission: string | undefined): Promise<Undone> {
+  const { id, conversationId: builder } = record, isInItsTurn = !!builder && builder === mission
   if (await hasWork(env, record, ports)) throw alreadyWorked()
   if (builder) ports.unqueue(builder, id)
-  if (builder && builder === mission) {
-    const back = written(author, env, record, ports)
-    void ports.idle(builder).then(() => oneAct(env, { spec: id }, async () => {
-      // They may have agreed to it again meanwhile: then it is being built in what this would take away.
-      if (['intent', 'saved'].includes(loadSpec(env, id).record.state)) { await leave(env, id, ports); await forgetStart(env, record, ports) }
-    })).catch(error => console.error(`[harness] what starting spec ${id} had made was not taken away:`, error))
-    return back
+  if (!isInItsTurn) {
+    // Its agent stops before looking again: whatever it did from here on would be lost.
+    await leave(env, id, ports)
+    if (await hasWork(env, record, ports)) { ports.goOn(record); throw alreadyWorked() }
   }
-  // Its agent stops before looking again: whatever it did from here on would be lost.
-  await leave(env, id, ports)
-  if (await hasWork(env, record, ports)) { ports.goOn(record); throw alreadyWorked() }
-  const back = written(author, env, record, ports)
-  await forgetStart(env, record, ports)
-  return back
+  // Before the Spec is as it was, so that nothing goes on in them if Specrails closes in the middle.
+  const gone = noteTakenBack(env.projectHome, id)
+  let back: Omit<Undone, 'keptIn'>
+  try { back = written(author, env, record, ports) } catch (error) { gone.undo(); throw error }
+  forgetStart(env, record, ports)
+  // The checks may have left something there, and somebody may have written unseen while they ran: nothing of it goes without a word.
+  if (!isInItsTurn) return { ...back, keptIn: await clearTakenBack(env.projectHome, id, ports) }
+  void ports.idle(builder).then(() => inTurn(env, { spec: id }, async () => {
+    // They may have agreed to it again meanwhile: then it is being built in a session of its own.
+    if (['intent', 'saved'].includes(loadSpec(env, id).record.state)) await leave(env, id, ports)
+    tellKept(id, await clearTakenBack(env.projectHome, id, ports))
+  })).catch(error => console.error(`[harness] what starting spec ${id} had made was not taken away:`, error))
+  return { ...back, keptIn: await setAsideIn(id, gone.checkouts, ports) }
+}
+const tellKept = (id: number, keptIn: readonly string[]): void => { if (keptIn.length) console.info(`[harness] what was in the checkouts of spec ${id} is in ${keptIn.join(', ')}`) }
+/** Once a project opens: what was still waiting to go when Specrails closed. Never in the middle of a start of the same Spec. */
+export async function clearAllTakenBack(projectHome: string, ports: TakenBackPorts): Promise<void> {
+  for (const id of new Set(readTakenBack(projectHome).map(({ spec }) => spec))) await inTurn({ projectHome }, { spec: id }, async () => tellKept(id, await clearTakenBack(projectHome, id, ports)))
 }
 async function leave(env: BuildEnv, id: number, ports: UndoPorts): Promise<void> {
   const session = undoBuildSession(env, id)
-  if (session) await ports.leave(session).catch(error => console.warn(`[harness] the session spec ${id} was being built in was not closed:`, error instanceof Error ? error.message : error))
+  if (session) await ports.leave(session).catch(error => console.warn(`[harness] the session spec ${id} was being built in was not closed:`, messageOf(error)))
 }
 
-/** It is as they had it, and in the mission it came from; a chain that only this had launched is a plan again. */
-function written(author: ChangeAuthor, env: BuildEnv, { id }: SpecRecord, ports: UndoPorts): SpecRecord {
+/** It is as they had it, and in the mission it came from. A chain that only this had launched is a plan again; one that goes on is held, or it would start the same Spec again by itself. */
+function written(author: ChangeAuthor, env: BuildEnv, { id }: SpecRecord, ports: UndoPorts): Omit<Undone, 'keptIn'> {
   const change = changeSpec(author, env, id, (record, at) => {
     const { conversationId: _conversationId, ...back } = undoGesture(record, at), mission = ports.missionOf(record)
     return { ...back, ...(mission ? { conversationId: mission } : {}) }
   })
   ports.changed(change)
-  const chain = chainOf(env, id), again = chain && reopenChain(chain, chainRecords(env, chain).map(({ member }) => member), now(env))
-  if (again && again !== chain) ports.chainMoved(saveChain(env, again))
-  return change.record
+  const chain = chainOf(env, id)
+  if (!chain) return { record: change.record }
+  const again = reopenChain(chain, chainRecords(env, chain).map(({ member }) => member), now(env)), waits = again.state === 'running' && change.record.state === 'saved'
+  const left = waits ? holdChain(again, now(env)) : again
+  if (left !== chain) ports.chainMoved(saveChain(env, left))
+  return { record: change.record, ...(waits ? { held: chain.name } : {}) }
 }
 
-/** What starting it made goes: its checkouts and their branches, what was measured in them, its rail, and the conversation that was opened for it. */
-async function forgetStart(env: BuildEnv, started: SpecRecord, ports: UndoPorts): Promise<void> {
-  const { id, conversationId: builder } = started, workspace = readSpecWorkspace(env.projectHome, id)
+/** Nothing here says any more that it was started: neither where, nor what was measured there, nor its rail; and the conversation that was opened for it is put away. */
+function forgetStart(env: BuildEnv, { id, conversationId: builder }: SpecRecord, ports: UndoPorts): void {
   cancelJobs(specJobs(ports.projectId, id), new SpecRecordError('invalid-state', 'The start of this build was taken back.'))
   if (builder && builder !== loadSpec(env, id).record.conversationId) ports.putAway(builder)
-  if (workspace && !await takeOffDisk(env, id, workspace, ports)) return
   forgetSpecWorkspace(env.projectHome, id)
   forgetRailState(env, id)
-}
-/** False: something is in them after all, so they stay, and building the Spec again goes on there. */
-async function takeOffDisk(env: BuildEnv, id: number, workspace: SpecWorkspace, ports: UndoPorts): Promise<boolean> {
-  // The Specs of a chain are built one after another in the same checkouts.
-  const others = new Set(listSpecRecords(env.projectHome).filter(other => other.id !== id).flatMap(other => readSpecWorkspace(env.projectHome, other.id)?.repositories.map(checkout => path.resolve(checkout.path)) ?? []))
-  const own = workspace.repositories.filter(checkout => !others.has(path.resolve(checkout.path)))
-  try {
-    await ports.stopProcesses(id, own.map(checkout => checkout.path))
-    for (const checkout of own) {
-      // Whatever is in it is kept in a branch, also what looks like the checks': an agent may have written there unseen while they ran.
-      await ports.setAside(checkout, `spec-${id}`)
-      if (await ports.head(checkout) !== checkout.baseSha || (await ports.leftovers(checkout)).length) return false
-    }
-  } catch (error) {
-    console.warn(`[harness] the checkouts of spec ${id} stay:`, error instanceof Error ? error.message : error)
-    return false
-  }
-  for (const checkout of own) await ports.remove(checkout).catch(error => console.warn(`[harness] ${checkout.path} was not taken off the disk:`, error instanceof Error ? error.message : error))
-  return true
 }
 
 /**
  * Takes back a whole plan: the yes that saved its steps, or only its launch when that came apart. All of them or none:
  * refused when one has work already, though each of the others can be taken back by itself.
  */
-export function undoPlan(author: ChangeAuthor, env: BuildEnv, chainId: string, ports: UndoPorts, options: { mission?: string } = {}): Promise<{ chain: SpecChain; records: SpecRecord[] }> {
+export function undoPlan(author: ChangeAuthor, env: BuildEnv, chainId: string, ports: UndoPorts, { mission, covers }: UndoOptions = {}): Promise<UndonePlan> {
   return oneAct(env, { chain: chainId }, async () => {
     refuseElsewhere(env.ownership, { chain: chainId })
-    const chain = loadChain(env, chainId), steps = (): SpecRecord[] => chainRecords(env, chain).map(({ record }) => record)
-    if (dropKept(env, { chain: chainId })) return { chain, records: steps() }
-    const agreed = steps().filter(record => record.state !== 'intent' && record.state !== 'discarded' && !(record.state === 'saved' && !record.agreed))
-    const launchedApart = chain.state !== 'draft' && agreed.every(record => record.agreed?.then !== 'alone')
-    const worked: string[] = []
-    for (const record of agreed) if (!await isUndoable(env, record, ports)) worked.push(`#${record.id}`)
-    if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done is taken back by itself.`, worked)
-    // Held first, so that it starts nothing while its steps are taken back.
-    if (chain.state === 'running') saveChain(env, holdChain(chain, now(env)))
-    try {
-      const building = agreed.filter(record => record.state === 'building')
-      for (const { id } of launchedApart ? building : [...building, ...agreed.filter(record => record.state !== 'building')]) await undoAgreement(author, env, id, ports, options)
-    } catch (error) {
-      const left = loadChain(env, chainId)
-      if (chain.state === 'running' && left.state === 'held') ports.chainMoved(saveChain(env, chain))
-      throw error
-    }
-    const left = loadChain(env, chainId), again = reopenChain(left, chainRecords(env, left).map(({ member }) => member), now(env))
-    const saved = again === left ? left : saveChain(env, again)
-    ports.chainMoved(saved)
-    return { chain: saved, records: steps() }
+    const chain = loadChain(env, chainId), records = chainRecords(env, chain).map(({ record }) => record)
+    if (keptAgreement(env, { chain: chainId }) || records.some(({ state }) => state !== 'intent')) covers?.(records)
+    if (dropKept(env, { chain: chainId })) return { chain, records, keptIn: [] }
+    if (chain.state === 'draft') return undoSteps(author, env, chain, ports, mission)
+    return withTurn(env, { chain: chainId }, async turn => {
+      const undone = await undoSteps(author, env, chain, ports, mission)
+      turn.giveBack()
+      return undone
+    })
   })
+}
+interface UndonePlan { chain: SpecChain; records: SpecRecord[]; keptIn: string[] }
+async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, ports: UndoPorts, mission: string | undefined): Promise<UndonePlan> {
+  const chainId = chain.id, steps = (): SpecRecord[] => chainRecords(env, chain).map(({ record }) => record), keptIn: string[] = []
+  const agreed = steps().filter(record => record.state !== 'intent' && record.state !== 'discarded' && !(record.state === 'saved' && !record.agreed))
+  const launchedApart = chain.state !== 'draft' && agreed.every(record => record.agreed?.then !== 'alone')
+  const worked: string[] = []
+  for (const record of agreed) if (!await isUndoable(env, record, ports)) worked.push(`#${record.id}`)
+  if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done is taken back by itself.`, worked)
+  // Held first, so that it starts nothing while its steps are taken back.
+  if (chain.state === 'running') saveChain(env, holdChain(chain, now(env)))
+  try {
+    const building = agreed.filter(record => record.state === 'building')
+    for (const { id } of launchedApart ? building : [...building, ...agreed.filter(record => record.state !== 'building')]) keptIn.push(...(await undoAgreement(author, env, id, ports, { mission })).keptIn)
+  } catch (error) {
+    const left = loadChain(env, chainId)
+    if (chain.state === 'running' && left.state === 'held') ports.chainMoved(saveChain(env, chain))
+    throw error
+  }
+  const left = loadChain(env, chainId), again = reopenChain(left, chainRecords(env, left).map(({ member }) => member), now(env))
+  const saved = again === left ? left : saveChain(env, again)
+  ports.chainMoved(saved)
+  return { chain: saved, records: steps(), keptIn }
 }

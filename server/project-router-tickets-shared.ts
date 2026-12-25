@@ -98,6 +98,8 @@ export function specFailure(res: Response, error: unknown, what: string): void {
     res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}), ...(error instanceof ToDecideError ? { needs: error.needs } : {}) })
     return
   }
+  // Theirs to put right, and nothing was done.
+  if (error instanceof Error && (error as { code?: unknown }).code === 'repository_has_no_commits') { res.status(409).json({ error: 'repository_has_no_commits', detail: error.message }); return }
   console.error(`[project-router] spec record ${what} error:`, error)
   res.status(500).json({ error: `Failed to ${what} the spec record` })
 }

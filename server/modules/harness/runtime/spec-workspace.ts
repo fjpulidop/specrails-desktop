@@ -77,6 +77,15 @@ export function isLeftByChecks(checkout: SpecWorkspace['repositories'][number], 
   const left = checkout.byChecks?.find(({ path: noted }) => noted === file), is = asItIs(checkout, file)
   return !!left && left.size === is.size && left.at === is.at
 }
+/** `since`: when it was cut, for that Spec. `going`: it was being taken off the disk, so what is left of its folder is nobody's. */
+export type TakenBack = SpecWorkspace['repositories'][number] & { spec: number; since: string; going?: true }
+const notesFile = (projectHome: string, name: string): string => path.join(projectHome, `${name}.json`)
+/** What is half done in a project, for whoever finishes it if Specrails closes in the middle. It is only of this computer. */
+export function readNotes<T>(projectHome: string, name: string): T[] { const kept = readJson<T[]>(notesFile(projectHome, name)); return Array.isArray(kept) ? kept : [] }
+export function writeNotes(projectHome: string, name: string, notes: readonly unknown[]): void { if (notes.length) writeJson(notesFile(projectHome, name), notes); else fs.rmSync(notesFile(projectHome, name), { force: true }) }
+/** The checkouts of the starts that were taken back, while they are on the disk (see taken-back). */
+export const readTakenBack = (projectHome: string): TakenBack[] => readNotes<TakenBack>(projectHome, 'taken-back').filter(item => typeof item?.path === 'string')
+export const writeTakenBack = (projectHome: string, kept: readonly TakenBack[]): void => writeNotes(projectHome, 'taken-back', kept)
 /** As if nobody had built it: neither its checkouts nor what was verified in them are remembered. */
 export function forgetSpecWorkspace(projectHome: string, id: number): void {
   fs.rmSync(workspaceFile(projectHome, id), { force: true })
@@ -88,6 +97,8 @@ interface StoredVerification {
   state?: unknown
   /** What the checks said on the unchanged code. */
   baseline?: unknown
+  /** The checks that were run on it in a copy of its own, whatever came of it (see unchanged-code). */
+  measuredApart?: string[]
   /** The last complete result, for the person and the agent to read again. */
   last?: VerificationResult
   standing?: VerificationStanding
@@ -97,8 +108,6 @@ interface StoredVerification {
   given?: Array<{ proof: Parameters<typeof registerProof>[1]; of: string }>
 }
 export function readStoredVerification(projectHome: string, id: number): StoredVerification {
-  /** The checks that were run on it in a copy of its own, whatever came of it (see unchanged-code). */
-  measuredApart?: string[]
   const directory = specVerificationDir(projectHome, id)
   return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), measuredApart: readJson(path.join(directory, 'measuredApart.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')), given: readJson(path.join(directory, 'given.json')) }
 }

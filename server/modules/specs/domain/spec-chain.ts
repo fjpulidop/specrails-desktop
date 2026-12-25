@@ -135,7 +135,6 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
   return next
 }
 
-/** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
 /** Its first Spec still to be built, in the chain's order. */
 const firstToBuild = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state !== 'discarded' && !memberFinished(member))
 
@@ -167,6 +166,7 @@ export function adoptChain(chain: SpecChain, members: readonly ChainMember[], no
   return { ...chain, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
 }
 
+/** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
 export function launchChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
   if (chain.state === 'running') return chain
   if (chain.state === 'done') refuse('invalid-state', 'This chain is finished')

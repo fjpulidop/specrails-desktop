@@ -8,6 +8,8 @@ import type { SpecRecordsEnv } from '../../specs/runtime/spec-records'
 
 export interface KeptAgreement {
   then: AgreedNext
+  /** When they gave it. */
+  at: string
   /** Nothing of it is looked at any more. */
   stop: () => void
   /** Tells whoever shows it that nothing waits for it. */
@@ -33,6 +35,7 @@ export function keptAgreement(env: Pick<SpecRecordsEnv, 'ticketStorePath'>, item
   const kept = waiting.get(agreementKey(env, item))
   return kept ? { then: kept.then } : null
 }
+export const keptSince = (env: Pick<SpecRecordsEnv, 'ticketStorePath'>, item: Buildable): string | undefined => waiting.get(agreementKey(env, item))?.at
 /** Takes back a yes that waits. False: none did. */
 export function dropKept(env: Pick<SpecRecordsEnv, 'ticketStorePath'>, item: Buildable): boolean {
   const kept = waiting.get(agreementKey(env, item))

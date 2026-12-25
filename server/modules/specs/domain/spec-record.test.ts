@@ -339,6 +339,9 @@ describe('a saved Spec', () => {
     const restored = restoreSpec(discardSpec(stopped, T1), T1)
     expect(restored).toMatchObject({ state: 'saved', criteria: stopped.criteria, mode: 'alone' })
     expect(restored.stop).toBeUndefined()
+    // The yes it had was to a building they gave up: it is not one to building it now.
+    const agreed: SpecRecord = { ...stopped, agreed: { at: T1, via: 'app', then: 'alone' }, notStarted: { mode: 'alone', reason: 'x', at: T1 } }, back = restoreSpec(discardSpec(agreed, T1), T1)
+    expect([back.agreed, back.notStarted, back.savedAt]).toEqual([undefined, undefined, stopped.savedAt])
     expect(restoreSpec(discardSpec(intent(), T1), T1).state).toBe('intent')
     expect(code(() => restoreSpec(saved(), T1))).toBe('invalid-state')
     expect(code(() => discardSpec(closeSpec(markDelivered(startBuilding(saved(), 'live', T1), { prUrl: 'https://example.test/pr/1' }, T1), T1), T1))).toBe('invalid-state')

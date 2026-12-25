@@ -10,7 +10,7 @@ import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { cancelJobs, DEFAULT_WAIT_MS, endHeard, runningJob, specJobs, startOrJoin } from './running-jobs'
-import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
+import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace, writeTakenBack } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -107,6 +107,34 @@ describe('starting to build a Spec', () => {
     await expect(startBuild(PERSON, env, id, 'alone', d)).rejects.toThrow('no longer in api')
     expect((d.release as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].repositoryId)).toEqual(['app'])
     expect(readSpecWorkspace(env.projectHome, id)?.released).toBeDefined()
+  })
+
+  it('mounts again only the folder that somebody deleted', async () => {
+    const id = savedSpec(['app', 'api']), d = deps({ isThere: at => !at.endsWith(path.join('wt', 'api')), remount: vi.fn(async input => ({ ...prepared(input.repositoryId, input.branch), worktreePath: path.join(root, 'again', input.repositoryId) })) })
+    const first = await startBuild(PERSON, env, id, 'live', d, 'conv-1'), again = await startBuild(PERSON, env, id, 'live', d)
+    expect((d.remount as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].repositoryId)).toEqual(['api'])
+    expect(again.workspace).toEqual({ ...first.workspace, repositories: [first.workspace.repositories[0], { ...first.workspace.repositories[1], path: path.join(root, 'again', 'api') }] })
+  })
+
+  it('starts from nothing when neither the folder nor its branch are there, unless something had been done', async () => {
+    const id = savedSpec(), d = deps({ isThere: () => false, remount: vi.fn(async () => { throw new Error('The branch spec/1-export is no longer in app.') }) })
+    await startBuild(PERSON, env, id, 'live', d, 'conv-1')
+    expect(await startBuild(PERSON, env, id, 'live', d)).toMatchObject({ created: true, change: { record: { state: 'building' } } })
+    expect(d.prepare).toHaveBeenCalledTimes(2)
+    changeSpec(PERSON, env, id, record => ({ ...record, proofs: [{ criterionId: 'C1', kind: 'note', note: 'Open it.', registeredAt: record.createdAt }] }))
+    await expect(startBuild(PERSON, env, id, 'live', d)).rejects.toThrow('no longer in app')
+    expect(d.prepare).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not go on in the checkouts of a start that was taken back, and says from when its own is', async () => {
+    const id = savedSpec(), d = deps(), { workspace } = await startBuild(PERSON, env, id, 'live', d, 'conv-1')
+    // Specrails closed after it was written down that they go, and before anything else of it was.
+    changeSpec(PERSON, env, id, record => ({ ...record, state: 'saved' }))
+    writeTakenBack(env.projectHome, workspace.repositories.map(checkout => ({ ...checkout, spec: id, since: workspace.createdAt })))
+    env.now = () => '2030-01-01T10:00:00.000Z'
+    ;(d.prepare as ReturnType<typeof vi.fn>).mockImplementation(async () => { env.now = () => '2030-01-01T10:00:09.000Z'; return prepared('app', 'spec/1-export-2') })
+    // Asked for at ten: cutting it took nine seconds.
+    expect(await startBuild(PERSON, env, id, 'live', d)).toMatchObject({ created: true, workspace: { createdAt: '2030-01-01T10:00:00.000Z', repositories: [{ branch: 'spec/1-export-2' }] } })
   })
 
   it('undoes the checkouts it made when a later one fails, and starts nothing', async () => {
