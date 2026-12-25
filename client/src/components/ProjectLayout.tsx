@@ -14,7 +14,9 @@ export function ProjectLayout() {
     <TooltipProvider delayDuration={400}>
       <div className="flex h-full flex-col overflow-hidden">
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div data-testid="project-content" data-project-content className="flex-1 overflow-auto">
+          {/* `relative`: what a page places inside, its words for screen readers above all, scrolls with it. Held from
+              further up they stretch the document, and the wheel over a side bar pushes the whole app out of sight. */}
+          <div data-testid="project-content" data-project-content className="relative flex-1 overflow-auto">
             <AnimatePresence initial={false}>
               <motion.div
                 key={location.pathname}
