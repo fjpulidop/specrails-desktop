@@ -2,6 +2,7 @@ import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-reco
 import { unanswered, type IntentView } from '../../specs/domain/intent-card'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
+import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -26,6 +27,8 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   it out as it is. Not while its agent is in a turn: it is still working;
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
+ *
+ * A Spec whose card is in the trash asks nothing until it comes back. A chain that waits on it still says so.
  *
  * What another computer of the person builds asks nothing here: it is decided there, unless
  * that computer is not in the account any more. Then it is asked here, and answered by going on with it here:
@@ -121,8 +124,8 @@ function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { n
 const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
 export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
-  const records = listSpecRecords(handle.env.projectHome), chains = chainViews(handle.env)
-  const items = intentsWaiting(handle, records, chains, nowIso), stopped = new Set<number>()
+  const records = listSpecRecords(handle.env.projectHome), here = onBoard(handle.env), chains = chainViews(handle.env)
+  const items = intentsWaiting(handle, records.filter(record => record.state === 'intent').filter(here), chains, nowIso), stopped = new Set<number>()
   /** The Specs of a computer that left that are told by themselves. */
   const told = new Set<number>()
   for (const record of records) {
@@ -136,7 +139,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
       if (asked.length) told.add(record.id)
     }
     if (record.state === 'stopped') stopped.add(record.id)
-    items.push(...asked)
+    if (asked.length && here(record)) items.push(...asked)
   }
   for (const chain of chains) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason, underWay = chain.standing === 'working' || chain.standing === 'checks'

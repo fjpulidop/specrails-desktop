@@ -9,6 +9,7 @@ import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, reg
 import { beginReading, changeIntentPart, closeReading, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
 import { writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
@@ -76,6 +77,17 @@ describe('inbox projection: Specs', () => {
       id: inboxItemId('p1', 'stopped', String(id)), kind: 'stopped', action: 'open-spec', subjectId: String(id), specId: id, conversationId: 'conv-1', title: 'Spec of conv-1',
       detail: 'The 240 minutes of work set for this Spec are used up.', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' },
     })
+  })
+
+  it('asks nothing of a Spec whose card is in the trash until it comes back, and still says what a chain waits for', () => {
+    const a = spec('conv-a'), b = spec('conv-b', null)
+    changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const kinds = (): string[] => specItems().map(item => item.kind).sort()
+    softDeleteTicket(PERSON, env.ticketStorePath, a)
+    expect(kinds()).toEqual(['chain'])
+    restoreTicket(PERSON, env.ticketStorePath, a)
+    expect(kinds()).toEqual(['chain', 'stopped'])
   })
 
   it('lists a Spec whose delivery the person took back, and its version moves with each stop', () => {

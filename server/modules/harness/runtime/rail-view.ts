@@ -9,7 +9,7 @@ import { activeCriteria, unprovenCriteria, type SpecRecord, type SpecStop } from
 import { specRules } from '../../specs/runtime/spec-records'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { proofsNotAccepted, type BuildEnv } from './build-service'
-import { readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
+import { lookedAfter, readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
 export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
@@ -133,6 +133,6 @@ function railRow(env: BuildEnv, record: SpecRecord, deps: RailViewDeps): RailRow
 
 /** Every rail of a project: what needs the person first, then what works, then what is over; the latest first within each. */
 export function railRows(env: BuildEnv, deps: RailViewDeps): RailRow[] {
-  return listSpecRecords(env.projectHome).filter(onRail).map(record => railRow(env, record, deps))
+  return listSpecRecords(env.projectHome).filter(onRail).filter(lookedAfter(env)).map(record => railRow(env, record, deps))
     .sort((a, b) => RAIL_STANDINGS.indexOf(a.standing) - RAIL_STANDINGS.indexOf(b.standing) || b.updatedAt.localeCompare(a.updatedAt))
 }

@@ -13,6 +13,8 @@ import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { projectHomeDir } from '../../../install-config-path'
+import { listProjects } from '../../../desktop-db'
+import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, stopBuilding, type SpecMode } from '../../../modules/specs/domain/spec-record'
 import { changeSpec, specHash } from '../../../modules/specs/runtime/spec-records'
 import { writeSpecChain } from '../../../modules/specs/runtime/spec-record-store'
@@ -39,10 +41,10 @@ let client: Client
 let blog: DbInstance
 let home: string
 
+/** On the board the app reads for that project: a Spec whose card is not on it waits for nobody. */
 function envOf(slug: string): BuildEnv {
-  const projectHome = projectHomeDir(slug)
-  fs.mkdirSync(path.join(home, 'repos', slug, '.specrails'), { recursive: true })
-  return { projectHome, ticketStorePath: path.join(home, 'repos', slug, '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
+  const project = listProjects(h.db).find((row) => row.slug === slug)!
+  return { projectHome: projectHomeDir(slug), ticketStorePath: resolveProjectTicketsPath(project), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
 }
 function spec(env: BuildEnv, conversationId: string, mode: SpecMode | null = 'alone', title = `Spec of ${conversationId}`): number {

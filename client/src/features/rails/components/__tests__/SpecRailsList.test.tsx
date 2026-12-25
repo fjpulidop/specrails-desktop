@@ -241,6 +241,18 @@ describe('the rails of a project', () => {
     act(() => { wsHandler?.({ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: {} }) })
     await waitFor(() => expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'delivering'))
   })
+
+  it('takes away the row of a Spec when its card is deleted, and shows it again when it is brought back', async () => {
+    rails = [row()]
+    render(<SpecRailsList projectId="p1" />)
+    await screen.findByTestId('spec-rail-row')
+    rails = []
+    act(() => { wsHandler?.({ type: 'ticket_deleted', projectId: 'p1', ticketId: 7 }) })
+    await waitFor(() => expect(screen.queryByTestId('spec-rail-row')).not.toBeInTheDocument())
+    rails = [row()]
+    act(() => { wsHandler?.({ type: 'ticket_created', projectId: 'p1', ticket: { id: 7 } }) })
+    expect(await screen.findByTestId('spec-rail-row')).toBeInTheDocument()
+  })
 })
 
 describe('a project whose rails are all in chains', () => {

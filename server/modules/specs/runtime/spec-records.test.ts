@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,8 +6,9 @@ import { newChain } from '../domain/spec-chain'
 import { PERSON } from '../domain/spec-history'
 import { newIntent, touch, type SpecRecord, type SpecState } from '../domain/spec-record'
 import { writeSpecChain, writeSpecRecord } from './spec-record-store'
-import { buildOfConversation, changeSpec, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
+import { buildOfConversation, changeSpec, onBoard, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
 import { mutateStore } from './ticket-store'
+import { restoreTicket, softDeleteTicket } from './ticket-trash'
 
 let root: string, env: SpecRecordsEnv
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'spec-records-')); env = { projectHome: root, ticketStorePath: join(root, 'tickets.json') } })
@@ -42,6 +43,18 @@ describe('the Spec a mission is about', () => {
     expect([specOfConversation(env, 'm')?.id, buildOfConversation(env, 'm'), specOfConversation(env, 'rail')?.id]).toEqual([1, undefined, 1])
     writeSpecChain(env.projectHome, newChain('K1', { name: 'A plan', specs: [1] }, id => ({ id, title: 'One', state: 'saved' }), () => undefined, '2026-12-18T10:00:00.000Z'))
     expect(specOfConversation(env, 'm')).toBeUndefined()
+  })
+})
+
+describe('a Spec whose card is in the trash', () => {
+  it('is not on the board until it comes back, and a board that cannot be read hides nothing', () => {
+    spec(1, 'building', 'm'); spec(2, 'building', 'n')
+    softDeleteTicket(PERSON, env.ticketStorePath, 1)
+    expect([1, 2].map(id => onBoard(env)({ id }))).toEqual([false, true])
+    restoreTicket(PERSON, env.ticketStorePath, 1)
+    expect(onBoard(env)({ id: 1 })).toBe(true)
+    writeFileSync(env.ticketStorePath, '{')
+    expect(onBoard(env)({ id: 1 })).toBe(true)
   })
 })
 

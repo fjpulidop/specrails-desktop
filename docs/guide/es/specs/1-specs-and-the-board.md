@@ -38,4 +38,4 @@ Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o
 
 Borrar o reetiquetar una Spec ocurre al instante, sin confirmación. Durante unos segundos aparece un mensaje **Deshacer**, y **Cmd/Ctrl+Z** hace lo mismo.
 
-Una Spec o misión borrada se queda en **Ajustes del proyecto ▸ Eliminado recientemente** durante 30 días. Ahí puedes restaurarla o borrarla para siempre. Borrar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.
+Una Spec o misión borrada se queda en **Ajustes del proyecto ▸ Eliminado recientemente** durante 30 días. Ahí puedes restaurarla o borrarla para siempre. Si borras una Spec que se está construyendo, su construcción se para. Borrar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.

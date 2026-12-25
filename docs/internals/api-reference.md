@@ -354,7 +354,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | Method | Path | What |
 |---|---|---|
 | GET | `/tickets` | Cards, with filters (`status`, `label`, `q`, `priority`, `ids`, …) |
-| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash |
+| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first) |
 | POST | `/tickets` | Create a card |
 | POST | `/tickets/bulk` | One operation on up to 200 cards |
 | GET | `/tickets/trash` | Cards in the trash |

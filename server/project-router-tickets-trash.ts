@@ -5,13 +5,31 @@
 // ticket id, and before the two-segment DELETE routes it would shadow.
 
 import type { Request, Response } from 'express'
-import { restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from './modules/specs/runtime/ticket-trash'
+import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { stopByPerson } from './modules/harness/runtime/stop-build'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { onBoard } from './modules/specs/runtime/spec-records'
+import { softDeleteTicket, restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket, purgeProjectTrash } from './modules/specs/runtime/ticket-trash-service'
 import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
-import { refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { buildEnvOf } from './project-router-tickets-build'
+import { announceSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { specStateEffects } from './spec-state-effects'
 import { changeAuthor } from './caller'
+
+/**
+ * A card goes to the trash. What is being built for it stops first, as when the person stops it: nobody works for
+ * a card that is not on the board. Brought back, its Spec is stopped, with its work where it was.
+ */
+export function trashTicket({ ctx, ticketPath, registry }: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof softDeleteTicket> {
+  const context = ctx(req), author = changeAuthor(req), env = buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context))
+  if (readSpecRecord(env.projectHome, id)?.state === 'building' && onBoard(env)({ id })) {
+    announceSpec(context, env, stopByPerson(author, env, context.project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }))
+  }
+  return softDeleteTicket(author, env.ticketStorePath, id)
+}
 
 export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath } = deps

@@ -438,6 +438,27 @@ describe('building a Spec', () => {
       } finally { setAgentChatManager(null) }
     })
 
+    it('is also what deleting its card does, by itself or with others: out of Rails until it is brought back, stopped', async () => {
+      const abort = vi.fn(), rails = async () => (await request(app).get(`${api}/spec-rails`)).body.rails
+      setAgentChatManager({ abort, startAutomaticTurn: vi.fn(async () => 'started'), notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+      try {
+        for (const remove of [(id: number) => request(app).delete(`${api}/tickets/${id}`), (id: number) => request(app).post(`${api}/tickets/bulk`).send({ op: 'trash', ids: [id] })]) {
+          const id = await savedSpec()
+          await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          expect(await rails()).toMatchObject([{ id, standing: 'queued' }])
+          expect((await remove(id)).status).toBe(200)
+          expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+          expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
+          expect(await rails()).toEqual([])
+          await request(app).post(`${api}/tickets/${id}/restore`)
+          expect(await rails()).toMatchObject([{ id, standing: 'stopped' }])
+          // Nothing is built for it now: deleting it again cuts nobody.
+          await remove(id)
+          expect(abort).not.toHaveBeenCalled()
+        }
+      } finally { setAgentChatManager(null) }
+    })
+
     it('never by an agent, nor by the app itself', async () => {
       const id = await savedSpec()
       await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })

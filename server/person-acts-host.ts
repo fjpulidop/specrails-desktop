@@ -29,6 +29,7 @@ import { withRepoLock } from './repo-lock'
 import { setAsideUncommitted } from './spec-chain-host'
 import { checkoutLooks, checkoutReleasePorts } from './spec-checkout-release'
 import type { SpecChainUpdatedMessage, SpecRecordUpdatedMessage } from './types'
+import { resolveProjectTicketsPath } from './workspace-resolution'
 import { defaultGitRunner, removeWorktree } from './worktree-manager'
 
 export type ActingFor = Pick<BuildStarter, 'context' | 'env' | 'desktopDb' | 'author'>
@@ -52,7 +53,7 @@ export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, '
       return { chain: launched.chain }
     },
     commands: item => commandsToAccept(env, item),
-    place: () => railPlaces(desktopDb, registry.listContexts().map(({ project: { id, slug } }) => ({ projectHome: projectHomeDir(slug), ownership: ownershipOf(id) }))),
+    place: () => railPlaces(desktopDb, registry.listContexts().map(({ project }) => ({ projectHome: projectHomeDir(project.slug), ticketStorePath: resolveProjectTicketsPath(project), ownership: ownershipOf(project.id) }))),
     limit: () => context.dailyBudgetRejection?.() ?? null,
     changed,
     moved: item => {

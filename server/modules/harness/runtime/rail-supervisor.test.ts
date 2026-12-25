@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
@@ -582,6 +583,44 @@ describe('closing what was merged', () => {
     expect(p.pullRequest).toHaveBeenCalledTimes(1)
     expect(loadSpec(env, local).record.state).toBe('delivered')
     expect(loadSpec(env, unknown).record.state).toBe('delivered')
+  })
+})
+
+describe('a Spec whose card is in the trash', () => {
+  const deliver = (id: number, url: string): void => { changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit: 'sha1' }, at)) }
+
+  it('is left alone, with its place free, and goes on when it comes back', async () => {
+    capacity = 1
+    const deleted = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z'), next = rail('conv-2'), p = ports()
+    softDeleteTicket(PERSON, env.ticketStorePath, deleted)
+    await superviseRails(p)
+    expect([codes(deleted), codes(next)]).toEqual([[], ['started']])
+    restoreTicket(PERSON, env.ticketStorePath, deleted)
+    capacity = 2
+    await superviseRails(p)
+    expect(codes(deleted)).toEqual(['started'])
+  })
+
+  it('is neither closed nor woken by what happens to its pull request, which is seen when it comes back', async () => {
+    const id = rail('conv-1'), url = 'https://example.test/pr/1', p = ports()
+    deliver(id, url)
+    softDeleteTicket(PERSON, env.ticketStorePath, id)
+    clock = Date.now(); mergedUrls = new Set([url]); ciAnswer = { state: 'conflict', head: 'sha1' }
+    expect([await closeMergedSpecs(p), await wakeConflictedDeliveries(p)]).toEqual([[], []])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    restoreTicket(PERSON, env.ticketStorePath, id)
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id, state: 'closed' }])
+  })
+
+  it('is looked after while a chain counts on it: the next one waits for its checks', async () => {
+    const id = rail('conv-1'), p = ports()
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Web', specs: [id], state: 'running', createdAt: '', updatedAt: '', launchedAt: '' })
+    await superviseRails(p)
+    deliver(id, 'https://example.test/pr/1')
+    softDeleteTicket(PERSON, env.ticketStorePath, id)
+    conversations['conv-1'] = base({ turnsEnded: 1 }); ciAnswer = { state: 'passing', head: 'sha1' }
+    await superviseRails(p)
+    expect(codes(id)).toContain('finished')
   })
 })
 

@@ -7,6 +7,7 @@ import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { LOCAL_OWNERSHIP, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -96,6 +97,14 @@ describe('the rails of a project, as rows', () => {
     expect(rows.map(row => [row.id, row.standing])).toEqual([[stopped, 'stopped'], [working, 'delivering'], [queued, 'queued'], [delivered, 'watching-ci']])
     expect(rows[0]!.stop).toMatchObject({ rule: 'budget', reason: expect.stringContaining('240 minutes') })
     expect(rows[3]).toMatchObject({ prUrl: 'https://example.test/pr/1', limit: { minutes: 240, spendUsd: null } })
+  })
+
+  it('leaves out one whose card is in the trash, until it comes back', () => {
+    const [deleted, other] = [spec('conv-1'), spec('conv-2')], rows = (): number[] => railRows(env, { facts, delivering: () => false }).map(row => row.id).sort()
+    softDeleteTicket(PERSON, env.ticketStorePath, deleted)
+    expect(rows()).toEqual([other])
+    restoreTicket(PERSON, env.ticketStorePath, deleted)
+    expect(rows()).toEqual([deleted, other])
   })
 
   it('shows no usage when the conversation is gone or nobody can read it, instead of failing', () => {

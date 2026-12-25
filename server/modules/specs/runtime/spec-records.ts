@@ -69,6 +69,19 @@ function legacyRecord(ticket: Ticket, at: string): SpecRecord {
   return ticket.status === 'done' ? { ...record, state: 'closed' } : ticket.status === 'cancelled' ? { ...record, state: 'discarded' } : record
 }
 
+/**
+ * Whether the card of a Spec is on the board, for whoever goes through the records. The record of a card in the
+ * trash stays, for when it comes back: meanwhile it is shown to nobody and nobody works on it. The board is read
+ * once, when the first Spec is asked about; one that cannot be read hides nothing.
+ */
+export function onBoard(env: Pick<SpecRecordsEnv, 'ticketStorePath'>): (spec: { id: number }) => boolean {
+  let cards: Record<string, Ticket> | null | undefined
+  return ({ id }) => {
+    if (cards === undefined) try { cards = readStore(env.ticketStorePath).tickets } catch { cards = null }
+    return !cards || !!cards[String(id)]
+  }
+}
+
 /** The Spec of a card. `persisted: false` means it is still only the card, read as an Intent. */
 export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord; persisted: boolean } {
   const stored = readSpecRecord(env.projectHome, id)

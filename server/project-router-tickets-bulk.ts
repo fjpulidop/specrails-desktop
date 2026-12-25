@@ -20,11 +20,12 @@
 
 import type { Request, Response } from 'express'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
-import { softDeleteTicket, restoreTicket, purgeTrashedTicket, listTrashedTickets } from './modules/specs/runtime/ticket-trash'
+import { restoreTicket, purgeTrashedTicket, listTrashedTickets } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket } from './modules/specs/runtime/ticket-trash-service'
 import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { trashTicket } from './project-router-tickets-trash'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { changeAuthor } from './caller'
 
@@ -203,7 +204,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const skipped: BulkSkip[] = []
     let revision = readStore(filePath).revision
     for (const id of ids) {
-      const result = softDeleteTicket(changeAuthor(req), filePath, id)
+      const result = trashTicket(deps, req, id)
       if (!result) { skipped.push({ id, reason: 'not_found' }); continue }
       if (result.alreadyTrashed) { skipped.push({ id, reason: 'already_trashed' }); continue }
       revision = result.revision

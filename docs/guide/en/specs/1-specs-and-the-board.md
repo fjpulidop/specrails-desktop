@@ -38,4 +38,4 @@ To act on several Specs at once, select them with `x`, Ctrl/Cmd-click or Shift-c
 
 Deleting or relabelling a Spec happens at once, with no confirmation. An **Undo** message appears for a few seconds, and **Cmd/Ctrl+Z** does the same.
 
-A deleted Spec or mission stays in **Project settings ▸ Recently deleted** for 30 days. There you can restore it or delete it for good. Deleting is not discarding: a discarded Spec stays on the Board, with its work.
+A deleted Spec or mission stays in **Project settings ▸ Recently deleted** for 30 days. There you can restore it or delete it for good. Deleting a Spec that is being built stops its build. Deleting is not discarding: a discarded Spec stays on the Board, with its work.
