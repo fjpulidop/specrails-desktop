@@ -505,9 +505,9 @@ describe('a rail whose limit ran out while its checks were running', () => {
   })
 
   it('is looked at with the merges', async () => {
-    const id = await ended('conv-1', 'sha1'), stop = startRailSupervisor(ports(), 1, undefined, 1)
+    const id = await ended('conv-1', 'sha1'), supervisor = startRailSupervisor(ports(), 1, undefined, 1)
     ciAnswer = { state: 'passing', head: 'sha1' }
-    try { await vi.waitFor(() => { expect(codes(id).at(-1)).toBe('finished') }) } finally { stop() }
+    try { await vi.waitFor(() => { expect(codes(id).at(-1)).toBe('finished') }) } finally { supervisor.stop() }
   })
 })
 
