@@ -63,6 +63,9 @@ let networkActions: Array<{ id: string; action: string }>
 /** Plan reminder overrides per mission, and the PATCH bodies the route passed on. */
 let reminders: Map<string, Row>
 let reminderPatches: Array<Row | null>
+/** The turn that runs in a mission, as its live record tells it, and the calls of a piece of work (null: not on this computer). */
+let liveTurns: Map<string, Row>
+let workCalls: Map<string, Row[]>
 /** The Spec each mission defines or builds (`GET /projects/:id/conversations/:id/spec`). */
 let missionSpecs: Map<string, Row>
 /** Automatic session renewal: what the coordinator reports and the forces it received. */
@@ -72,7 +75,8 @@ function fakeManager(): AgentChatManager {
   return {
     isBusy: (id: string) => busy.has(id),
     pendingMessages: (id: string) => queue.get(id) ?? [],
-    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined, background: agentTurns.has(id) ? { turnId: 'cli-1', startedAt: '2026-11-21T10:00:00.000Z', text: 'on my own', tool: null } : null }),
+    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', turn: liveTurns.get(id) ?? null, startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined, background: agentTurns.has(id) ? { turnId: 'cli-1', startedAt: '2026-11-21T10:00:00.000Z', text: 'on my own', tool: null } : null }),
+    workCalls: async (_id: string, workId: string) => workCalls.get(workId) ?? null,
     supervisorState: (id: string) => supervisors.get(id) ?? { hold: null, lastHeal: null },
     missionPlanReminder: (id: string) => reminderView(id),
     setMissionPlanReminder: (id: string, patch: Row | null) => { reminderPatches.push(patch); reminders.set(id, patch === null ? {} : { ...(reminders.get(id) ?? {}), ...patch }); return reminderView(id) },
@@ -167,7 +171,7 @@ beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map()
-  agentTurns = new Set(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; reminders = new Map(); reminderPatches = []
+  agentTurns = new Set(); liveTurns = new Map(); workCalls = new Map(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; reminders = new Map(); reminderPatches = []
   h = createHarness()
   const app = express()
   app.use(express.json())
@@ -404,6 +408,58 @@ describe('specrails_missions: send and wait', () => {
     const whole = await missions({ action: 'message', ref: `mission:${id}`, options: { message: long.id } })
     expect(whole.envelope.data.text).toBe(report)
     expect((await missions({ action: 'message', ref: `mission:${id}` })).envelope.data.id).toBe(long.id)
+  })
+
+  /** What a turn left: what it said, its work between and, when it did not end by itself, how it ended. */
+  const turn = (id: string, turnId: string, rows: Array<string | Row>) => rows.map((row) => addAgentMessage(h.db, {
+    conversationId: id, coreTurnId: turnId, ...(typeof row === 'string' ? { role: 'assistant' as const, content: row } : { role: 'system' as const, content: JSON.stringify({ ...row, v: 1, turnId }) }),
+  }).id)
+  const WORK = { kind: 'turn-work', calls: 6, running: 0, failed: 1, asked: 0, did: [{ do: 'read', n: 4 }, { do: 'edit', n: 2, added: 12, removed: 3 }] }
+
+  it('a turn that said several things is one reply; its messages are listed with what it did between them and how it ended', async () => {
+    const id = mission()
+    say(id, 'user', 'Check the cart')
+    const [, , last] = turn(id, 't1', ['I look at the cart first.', WORK, 'The total is wrong. ```options\n["Fix it", "Leave it"]\n```'])
+    const read = await missions({ action: 'get', ref: `mission:${id}`, fields: ['messages'] })
+    expect(read.envelope.data).toMatchObject({ messages: 3, lastReply: { id: last, text: expect.stringMatching(/^I look at the cart first\.\n\nThe total is wrong\./) }, pendingCards: [{ kind: 'options' }] })
+    expect(read.envelope.data.messageList.map(({ card, did, text }: Row) => card ? [card, did] : text.split('.')[0])).toEqual(['Check the cart', 'I look at the cart first', ['turn-work', 'read 4, edit 2 (+12 -3), 1 failed'], 'The total is wrong'])
+    expect((await missions({ action: 'message', ref: `mission:${id}` })).envelope.data).toMatchObject({ id: last, text: expect.stringContaining('I look at the cart first.') })
+    say(id, 'user', 'Fix it')
+    turn(id, 't2', ['I start with the total.', { kind: 'turn-end', status: 'failed', code: 'other', detail: 'The model is overloaded' }])
+    const after = await missions({ action: 'get', ref: `mission:${id}`, options: { after: last } })
+    expect(after.envelope.data.messageList.at(-1)).toMatchObject({ card: 'turn-end', status: 'failed', code: 'other', text: 'The model is overloaded' })
+    expectUntrusted(after.envelope, '/data/messageList/2/text')
+  })
+
+  it('what a running turn has said so far is not its reply yet: `live` tells it', async () => {
+    const id = mission()
+    say(id, 'user', 'Check the cart')
+    turn(id, 't1', ['The cart is fine.'])
+    say(id, 'user', 'And the prices?')
+    turn(id, 't2', ['I read the prices.', WORK])
+    busy.add(id); streaming = 'They are in '; liveTurns.set(id, { id: 't2', origin: 'user', startedAt: 'now', piece: null })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data).toMatchObject({ lastReply: { text: 'The cart is fine.' }, live: 'I read the prices.\n\nThey are in' })
+    busy.delete(id); streaming = ''; liveTurns.delete(id)
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.lastReply.text).toBe('I read the prices.')
+  })
+
+  it('opens the work of a turn by its id: each call with what it was given and what it gave, or says that it is not here', async () => {
+    const id = mission()
+    const [work] = turn(id, 't1', [WORK])
+    expect((await missions({ action: 'message', ref: `mission:${id}`, options: { message: work } })).envelope.error).toBeTruthy()
+    workCalls.set(work!, [
+      { id: 'a', tool: 'Read', input: '{"file_path":"cart.js"}', output: 'export const total', at: '2026-12-25T10:00:00.000Z', doneAt: '2026-12-25T10:00:01.000Z' },
+      { id: 'b', tool: 'Bash', input: '{"command":"npm te', detail: '{"command":"npm test"}', output: 'x'.repeat(9_000), isError: true, at: '2026-12-25T10:00:02.000Z' },
+      ...Array.from({ length: 30 }, (_, at) => ({ id: `c${at}`, tool: 'Read', input: '{}', output: 'y'.repeat(4_000), at: '2026-12-25T10:00:03.000Z' })),
+    ])
+    const { envelope } = await missions({ action: 'message', ref: `mission:${id}`, options: { message: work } })
+    expect(envelope.data).toMatchObject({ id: work, card: 'turn-work', did: 'read 4, edit 2 (+12 -3), 1 failed', truncated: true, total: 32 })
+    expect(envelope.data.calls.slice(0, 2)).toEqual([
+      { tool: 'Read', at: '2026-12-25T10:00Z', input: '{"file_path":"cart.js"}', output: 'export const total' },
+      { tool: 'Bash', at: '2026-12-25T10:00Z', failed: true, input: '{"command":"npm test"}', output: expect.stringMatching(/^x{1000}/) },
+    ])
+    expect(JSON.stringify(envelope.data).length).toBeLessThan(45_000)
+    expectUntrusted(envelope, '/data/calls/0/output')
   })
 
   it('"default" puts the provider\'s default model and effort back', async () => {
