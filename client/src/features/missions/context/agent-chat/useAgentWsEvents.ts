@@ -207,10 +207,6 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         liveStore.showAll(convId)
         patchLive(convId, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== msg.queueId) }))
       } else if (msg.type === 'agent_dequeued' || msg.type === 'agent_input_started') {
-        if (isActive && msg.queueId) {
-          messagesRef.current = messagesRef.current.filter(row => row.id !== `local-u-${msg.queueId}`)
-          setMessages(current => current.filter(row => row.id !== `local-u-${msg.queueId}`))
-        }
         // The queued message's turn starts now: chip → real user bubble.
         if (msg.queueId && consumedQueueIdsRef.current.has(msg.queueId)) return
         if (msg.queueId) consumedQueueIdsRef.current.add(msg.queueId)
@@ -240,6 +236,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         }
       } else if (msg.type === 'agent_queue_cleared') {
         queueClearVersionRef.current.set(convId, (queueClearVersionRef.current.get(convId) ?? 0) + 1)
+        for (const { queue_id: queueId } of msg.messages ?? []) {
+          if (!queueId) continue
+          consumedQueueIdsRef.current.add(queueId)
+          removedQueueIdsRef.current.add(queueId)
+        }
         if (msg.messages?.length) appendRows(convId, msg.messages)
         patchLive(convId, (p) => ({ ...p, queued: [] }))
       } else if (msg.type === 'agent_queue_removed') {

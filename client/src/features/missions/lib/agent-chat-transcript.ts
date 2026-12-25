@@ -11,9 +11,13 @@ export function latestReceipt(a?: AgentDeliveryReceipt, b?: AgentDeliveryReceipt
   return !a ? b : !b || receiptRank[a] >= receiptRank[b] ? a : b
 }
 
-/** What is known of each row stays, with what comes about it on top; a new row goes where its time says. */
+/**
+ * What is known of each row stays, with what comes about it on top; a new row goes where its
+ * time says, and a message that has its row leaves the bubble that it had on its way.
+ */
 export function mergeTranscriptRows(current: AgentMessage[], incoming: AgentMessage[]): AgentMessage[] {
-  const rows = [...current]
+  const saved = new Set(incoming.map((row) => row.queue_id && `local-u-${row.queue_id}`))
+  const rows = current.filter((row) => !saved.has(row.id))
   for (const message of incoming) {
     const index = rows.findIndex((row) => row.id === message.id)
     if (index >= 0) {
