@@ -19,6 +19,7 @@ const SERVER = {
   'project-repositories': 'machine', auth: 'machine', 'attachment-manager': 'machine', 'worktree-env-discovery': 'machine',
   'modules/repository-access/adapters/runtime': 'machine', 'transient-children': 'machine', 'modules/terminals/runtime/background-process-service': 'machine',
   'modules/terminals/runtime/mission-checkout': 'machine', 'modules/terminals/runtime/app-urls': 'machine', 'modules/terminals/runtime/terminal-manager': 'machine',
+  'util/win-spawn': 'machine',
   'feature-flags': 'features',
   'modules/tapflow/index': 'machine', 'modules/tapflow': 'machine',
 }
@@ -33,7 +34,7 @@ export const DEMO_PAGE: PageServer = {
 export const CLOUD_PAGE: PageServer = {
   folder: 'src/companion-cloud',
   node: { ...NODE, os: 'node-os', fs: 'node-fs' },
-  server: { ...SERVER, 'internal-api': 'internal-api', 'util/win-spawn': 'machine' },
+  server: { ...SERVER, 'internal-api': 'internal-api' },
 }
 
 export function serverInThePage(page: PageServer): Plugin {

@@ -20,3 +20,9 @@ export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
 export const mobileTests = () => null
 export const getTerminalManager = () => ({ listForProject: () => [] })
+
+export const spawnCli = startBackgroundProcess
+export const treeKillSafe = startBackgroundProcess
+export const windowsSpawnEnv = startBackgroundProcess
+export const stripWindowsVerbatimPrefix = startBackgroundProcess
+export const resolveWindowsBinary = startBackgroundProcess
