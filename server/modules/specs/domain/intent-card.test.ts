@@ -542,5 +542,8 @@ describe('how the card stands', () => {
     const ready = intentView(read(defined()), hash), asks = intentView(read(defined({ openQuestions: [{ question: 'Who?' }, { question: 'When?' }] })), hash)
     expect(planView([ready, asks], hash)).toMatchObject({ stage: 'asks', asks: 3, small: false, looked: true })
     expect(planView([ready], hash).version).not.toBe(planView([ready, asks], hash).version)
+    // A yes to a plan is not a yes to the same steps in another order, also when it waited for the reading.
+    const inOrder = planView([ready, asks], hash), swapped = planView([asks, ready], hash)
+    expect([swapped.version === inOrder.version, swapped.words === inOrder.words]).toEqual([false, false])
   })
 })
