@@ -10,7 +10,7 @@ import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { closeMergedSpecs, onRailLaunched, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteLateChecks, onRailLaunched, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
 /** A mission as it is on this computer, or nothing when it is gone. */
@@ -123,7 +123,7 @@ export interface RailSupervisor { stop(): void; wake(): void }
 /**
  * Runs a pass every `intervalMs`, never two at once, and gives a rail that was just launched its
  * first turn as soon as whoever launched it is done. Every `mergedEvery` passes it also looks
- * whether the pull requests of delivered Specs were merged.
+ * at the pull requests of what was delivered.
  */
 export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): RailSupervisor {
   let running = false, stopped = false, passes = 0
@@ -143,7 +143,7 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
       // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
       if (chains) await superviseChains(chains).catch(onError)
       await rails()
-      if (lookAtMerges) { await closeMergedSpecs(ports); await wakeConflictedDeliveries(ports) }
+      if (lookAtMerges) { await closeMergedSpecs(ports); await noteLateChecks(ports); await wakeConflictedDeliveries(ports) }
     })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()

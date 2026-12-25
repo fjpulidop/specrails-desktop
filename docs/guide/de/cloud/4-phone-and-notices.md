@@ -31,8 +31,8 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 | **Dein Agent hat dir geantwortet** | Der Agent, dem du von diesem Telefon aus geschrieben hast, ist mit seiner Antwort fertig |
 | **Eine Spec wurde gestoppt** | Eine Regel oder ein Fehler hat sie gestoppt. Nicht, wenn du sie selbst stoppst |
 | **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen bestehen, oder sie hat keine. Eine Kette meldet sich nur einmal, am Ende |
-| **Eine Spec endete, ohne ihre Prüfungen zu bestehen** | Sie ist geliefert, aber ihre Prüfungen schlugen fehl, als ihr Limit aufgebraucht war oder Specrails immer wieder scheiterte |
-| **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestehen |
+| **Eine Spec endete, ohne ihre Prüfungen zu bestehen** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, und ihre Prüfungen schlagen fehl |
+| **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestehen. Liefen sie noch, sagt dir eine weitere Benachrichtigung, wie sie ausgehen |
 | **Ein Computer wurde entfernt** | Du hast einen deiner Computer entfernt. Öffne die App: Bis dahin könnte er noch Benachrichtigungen an dieses Telefon senden |
 
 Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht, und entscheide dort. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.

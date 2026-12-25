@@ -48,10 +48,13 @@ const ENDS: readonly string[] = ['ready', 'ended', 'ended_limit'] satisfies Fact
 
 type Line = { at: string; code: string; checks?: string }
 const lastOf = <T>(items: readonly T[], is: (item: T) => boolean): T | undefined => [...items].reverse().find(is)
-/** How the rail of a delivered Spec that was built alone ended, and since when it was running. The log is cut: `run` may not be in it any more. */
-function endOf({ record, rail }: SpecDocument): Line & { run: string } | null {
+/**
+ * How the rail of a delivered Spec that was built alone ended, and since when it was running. The log is cut: `run` may not be in it any more.
+ * `isLate`: it reached its limit first, and its checks were known later.
+ */
+function endOf({ record, rail }: SpecDocument): Line & { run: string; isLate: boolean } | null {
   const { mode, state } = (record ?? {}) as { mode?: string; state?: string }, { finished, log } = (rail ?? {}) as { finished?: boolean; log?: Line[] }, last = log?.at(-1)
-  return mode === 'alone' && state === 'delivered' && finished === true && last ? { ...last, run: lastOf(log!, ({ code }) => code === 'started')?.at ?? '?' } : null
+  return mode === 'alone' && state === 'delivered' && finished === true && last ? { ...last, run: lastOf(log!, ({ code }) => code === 'started')?.at ?? '?', isLate: ENDED_BADLY.includes(log!.at(-2)?.code ?? '') } : null
 }
 /** The app keeps the moment of a message without saying that it is UTC. */
 export const timeOf = (at: string): number => Date.parse(/Z$/.test(at) ? at : `${at.replace(' ', 'T')}Z`)
@@ -64,13 +67,15 @@ function ofSpec(number: number, document: SpecDocument, { here, isChained }: Not
   if (!record || document.trashedAt) return []
   const { stop } = record, end = endOf(document), delivery = readProgress(document.progress)[here]?.asks?.delivery
   const stopped = record.state === 'stopped' && stop ? stop.rule === 'personOnly' ? 'waits_you' : FAILS.includes(stop.rule) ? 'stopped' : null : null
+  // Only of checks that were failing is it said that they did not pass: they may still run, or have passed and nobody wrote it down.
+  const badly = end && ENDED_BADLY.includes(end.code) ? end.checks === 'failing' ? 'ended' : 'ended_limit' : null
   return [
     ...(stopped ? [{ fact: `stopped:${stop!.rule}:${stop!.at}`, kind: stopped, at: timeOf(stop!.at) } as const] : []),
     ...pendingAmendments(record).map(({ id }) => ({ fact: `amendment:${id}`, kind: 'waits_change', at: null }) as const),
     ...(delivery ? [{ fact: `delivery:${delivery.waits}:${delivery.seen}`, kind: 'waits_delivery', at: null } as const] : []),
-    // Only of checks that were failing is it said that they did not pass: they may still run, or have passed and nobody wrote it down.
-    ...(end && ENDED_BADLY.includes(end.code) ? [{ fact: end.run === '?' ? 'ended:?' : `ended:${end.code}:${end.run}`, kind: end.checks === 'failing' ? 'ended' : 'ended_limit', at: timeOf(end.at) } as const] : []),
-    ...(end?.code === 'finished' && !isChained(number) ? [{ fact: `ready:${end.run}`, kind: 'ready', at: timeOf(end.at) } as const] : []),
+    ...(badly ? [{ fact: `${badly}:${end!.run === '?' ? '?' : `${end!.code}:${end!.run}`}`, kind: badly, at: timeOf(end!.at) } as const] : []),
+    // Its chain says that it is ready, unless it has already said itself that it reached its limit.
+    ...(end?.code === 'finished' && (end.isLate || !isChained(number)) ? [{ fact: `ready:${end.run}`, kind: 'ready', at: timeOf(end.at) } as const] : []),
   ]
 }
 /** The Spec that ended badly has already said so: its chain does not say that it is ready. Nor does one that was only built live, with the person there. */

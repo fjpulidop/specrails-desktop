@@ -451,6 +451,7 @@ the cloud never sees it: it only carries what each phone leaves.
   built alone. What is in the trash tells nothing.
 - **How a delivered Spec ended** is in the last line of the log of its rail. With its checks passing, or none, it is ready, also when its limit ran out. That it ended without passing them is
   only said when they were failing (`checks`). With anything else, or with nothing written, which is what an earlier Specrails leaves, it only reached its limit after delivering (`ended_limit`).
+  How they ended, if they were still running then, is told when it is known, also of a Spec of a chain, unless somebody has gone on with it meanwhile.
 - **What a round costs.** Which documents changed is known by their revision and by when they last changed: only the content of those is read. With nothing new, none is.
 - **When.** What can be answered at the computer waits a minute. Everything is looked at again right before it leaves, as the last round left it and as this computer would write it at that
   moment (`asItIs`): the round may be a minute old, or older while the cloud does not answer. What was answered, here or elsewhere, is not told, and while its agent works it waits. A choice

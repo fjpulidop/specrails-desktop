@@ -31,8 +31,8 @@ Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez
 | **Votre agent vous a répondu** | L'agent à qui vous avez écrit depuis ce téléphone a terminé sa réponse |
 | **Une Spec s’est arrêtée** | Une règle ou un échec l'a arrêtée. Pas quand vous l'arrêtez vous-même |
 | **Une Spec est prête**, **Une chaîne est prête** | Elle a été construite seule, elle est livrée et ses vérifications passent, ou elle n'en a pas. Une chaîne vous prévient une seule fois, à la fin |
-| **Une Spec s’est terminée sans que ses vérifications passent** | Elle est livrée, mais ses vérifications échouaient quand sa limite s'est épuisée, ou quand Specrails a échoué plusieurs fois de suite |
-| **Une Spec a épuisé sa limite après la livraison** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, avant que l'on sache si ses vérifications passent |
+| **Une Spec s’est terminée sans que ses vérifications passent** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, et ses vérifications échouent |
+| **Une Spec a épuisé sa limite après la livraison** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, avant que l'on sache si ses vérifications passent. Si elles étaient encore en cours, une autre notification vous dit comment elles se terminent |
 | **Un ordinateur a été retiré** | Vous avez retiré l'un de vos ordinateurs. Ouvrez l'app : d'ici là, il pourrait encore envoyer des notifications à ce téléphone |
 
 Touchez une notification pour aller à sa mission, à sa Spec ou à sa chaîne, et décidez là. S'il y en a plus de trois à la fois, elles arrivent en une seule, qui ouvre **Votre décision est attendue**.

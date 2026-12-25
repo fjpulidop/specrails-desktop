@@ -67,7 +67,9 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   failure of the pull request's checks. Every stop names the rule that caused it. When one
   runs out after the delivery, the delivery stands and the rail is over: with its checks
   passing, or none, it is as ready as any other; otherwise the last line of its log says
-  which rule it was and what they said (`checks`), read once the running turn is cut. A rail
+  which rule it was and what they said (`checks`), read once the running turn is cut. If they
+  were still running, how they end is written there later (`noteLateChecks`), once, and nobody
+  is woken for it. A rail
   whose mission is on another computer, archived or deleted has nobody to talk to: it
   stops too (`missionElsewhere`, `missionArchived`) and leaves its place, once the turn that
   runs has ended. What such a rail had delivered stays delivered, and when its checks fail

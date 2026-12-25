@@ -31,8 +31,8 @@ Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le
 | **Il tuo agente ti ha risposto** | L’agente a cui hai scritto da questo telefono ha finito la sua risposta |
 | **Una Spec si è fermata** | L’ha fermata una regola o un errore. Non arriva quando la fermi tu |
 | **Una Spec è pronta**, **Una catena è pronta** | È stata costruita da sola, è consegnata e i suoi controlli passano, oppure non ne ha. Una catena avvisa una volta sola, alla fine |
-| **Una Spec è terminata senza superare i suoi controlli** | È consegnata, ma i suoi controlli fallivano quando il suo limite si è esaurito, o quando Specrails ha fallito più volte di seguito |
-| **Una Spec ha esaurito il suo limite dopo la consegna** | È consegnata, ma il suo limite si è esaurito, o Specrails ha fallito più volte di seguito, prima che si sapesse se i suoi controlli passano |
+| **Una Spec è terminata senza superare i suoi controlli** | È consegnata, ma il suo limite si è esaurito, o Specrails ha fallito più volte di seguito, e i suoi controlli falliscono |
+| **Una Spec ha esaurito il suo limite dopo la consegna** | È consegnata, ma il suo limite si è esaurito, o Specrails ha fallito più volte di seguito, prima che si sapesse se i suoi controlli passano. Se erano ancora in corso, un’altra notifica ti dice come finiscono |
 | **Un computer è stato rimosso** | Hai rimosso uno dei tuoi computer. Apri l’app: fino ad allora, quel computer potrebbe ancora inviare notifiche a questo telefono |
 
 Tocca una notifica per andare alla sua missione, alla sua Spec o alla sua catena, e decidi lì. Se sono più di tre insieme, arrivano come una sola, che apre **Serve la tua decisione**.
