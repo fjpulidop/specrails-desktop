@@ -61,6 +61,13 @@ export function standingOf(result: VerificationResult): VerificationStanding {
   return { candidateHash: result.candidateHash, deliverable: result.deliverable, status: result.status, at: result.completedAt, repeats: result.repeats, fingerprint: result.fingerprint, summary: result.summary }
 }
 
+/** Everything passed at the first try, and nothing was installed or left in the content by it: there is nothing in it that a reader of the work would have to be told. */
+export function isSpotless(result: VerificationResult): boolean {
+  return result.status === 'passed' && result.deliverable && result.checks.every(check => check.class === 'passed') && !result.flaky?.length && !result.adoptedOutputs?.length && !result.environment?.installs.length
+}
+/** The unchanged code already fails, or does not always pass: no verification of the work will be spotless. The rest of what the baseline says is Core's. */
+export const failedBefore = (baseline: unknown): boolean => ['red', 'flaky'].includes(String((baseline as { status?: unknown } | undefined)?.status))
+
 /** A verification as an agent reads it: the verdict, each command with its class, and the output of what failed. Bounded by Core. */
 export function verificationForAgent(result: VerificationResult): Record<string, unknown> {
   return {

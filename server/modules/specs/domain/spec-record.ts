@@ -127,8 +127,8 @@ export interface SpecFound {
   commands?: string[]
   /** What was looked at and ruled out. */
   discarded?: string[]
-  /** The commit each repository was at, so that whoever builds it knows what changed since. */
-  commits?: Array<{ repositoryId: string; sha: string }>
+  /** The commit each repository was at, so that whoever builds it knows what changed since. `uncommitted`: the places seen with changes that no commit has. */
+  commits?: Array<{ repositoryId: string; sha: string; uncommitted?: string[] }>
 }
 
 /**

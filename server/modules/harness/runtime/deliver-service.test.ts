@@ -3,9 +3,9 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const reviewMock = vi.fn()
+const reviewMock = vi.fn(), besideMock = vi.fn()
 let baseMoved = false
-vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), baseMovedSinceReview: () => baseMoved }))
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -54,7 +54,7 @@ beforeEach(() => {
   content = 'h1'; failing = false; reviews = []
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [command], setup: [] }), commands: allAccepted,
     verification: { identify: vi.fn(async () => content), baseline: vi.fn(), verify: vi.fn(async (_request: VerificationRequest) => ({ result: verification(), state: {} })) } }
-  reviewMock.mockReset()
+  reviewMock.mockReset(); besideMock.mockReset()
   // The reviewer answers with the next scripted round, on the content as it is.
   reviewMock.mockImplementation(async (reviewEnv: BuildEnv, id: number) => {
     const script = reviews.shift() ?? { findings: [] }
@@ -277,6 +277,90 @@ describe('delivering a Spec', () => {
     expect(await deliver(PERSON, env, id, d, { personSaidYes: true })).toMatchObject({ delivered: true })
     expect(reviewMock).toHaveBeenCalledTimes(1)
     expect(d.publish).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the yes of the person only for the work they were asked about, and only once they have written after it', async () => {
+    const id = building('live')
+    let wrote = false
+    const d = deps({ wroteSince: vi.fn(() => wrote) }), yes = () => deliver(PERSON, env, id, d, { personSaidYes: true })
+    // A yes from before there was anything to say yes to.
+    expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation' })
+    expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('have not written since') })
+    expect(env.verification.verify).toHaveBeenCalledTimes(1)
+    wrote = true
+    content = 'h2' // the agent put a remark right meanwhile
+    expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('not the one they were asked about') })
+    expect(d.commit).not.toHaveBeenCalled()
+    expect(await yes()).toMatchObject({ delivered: true })
+  })
+
+  it('runs once the proofs that come with it, with everything else, and registers them', async () => {
+    const id = building('alone', false), d = deps()
+    const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }] })
+    expect(outcome).toMatchObject({ delivered: true })
+    const runs = vi.mocked(env.verification.verify).mock.calls.map(([request]) => request)
+    expect(runs.map(request => [request.only, request.checks.length, request.proofs!.map(proof => proof.key)])).toEqual([[undefined, 1, ['C1']]])
+    expect(loadSpec(env, id).record.proofs).toMatchObject([{ criterionId: 'C1', passedOn: 'h1' }, { criterionId: 'C2' }])
+    expect(outcome.delivered && outcome.summary).toContain('**C1** There is an Export button. — test `npm test`: exports the list')
+  })
+
+  it('still fails when a proof that comes with it does not pass, and says of which criterion', async () => {
+    const id = building('alone', false), d = deps()
+    failing = true
+    const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }] })
+    expect(outcome).toMatchObject({ delivered: false, step: 'verification', refs: ['C1'], verification: { status: 'failed' } })
+    expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C2'])
+    expect([reviewMock, d.commit].every(done => vi.mocked(done).mock.calls.length === 0)).toBe(true)
+  })
+
+  it('asks only for what is missing when the proofs that came are not enough: the ones that pass stay', async () => {
+    const id = building('alone', false), d = deps()
+    vi.mocked(env.verification.verify).mockImplementation(async request => ({ result: { ...verification(), scoped: request.only !== undefined }, state: {} }))
+    const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'test', command }] })
+    expect(outcome).toMatchObject({ delivered: false, step: 'proofs', refs: ['C2'], refusals: [{ criterionId: 'C2' }] })
+    // Only the proof ran: the rest waits until nothing is missing.
+    expect(vi.mocked(env.verification.verify).mock.calls.map(([request]) => request.only)).toEqual([['C1']])
+    expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C1'])
+  })
+
+  it('has the review read while everything runs, and takes it when it counts', async () => {
+    const id = building(), drop = vi.fn(), order: string[] = []
+    vi.mocked(env.verification.verify).mockImplementation(async () => { order.push('verified'); return { result: verification(), state: {} } })
+    besideMock.mockImplementation((_env, _id, _deps, candidate: { proofs: unknown[] }, running: Array<{ key?: string }>) => {
+      order.push('reading')
+      expect(candidate.proofs).toHaveLength(2)
+      expect(running.map(item => item.key)).toEqual([undefined, 'C1'])
+      return { settle: async () => { order.push('settled'); return reviewMock(env, id) }, drop }
+    })
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
+    expect(order).toEqual(['reading', 'verified', 'settled'])
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+    // It ends with the delivery, whatever became of it.
+    expect(drop).toHaveBeenCalledTimes(1)
+  })
+
+  it('reviews after the verification when the one read beside it does not count, and cuts it when something fails', async () => {
+    const id = building(), drop = vi.fn(), settle = vi.fn(async () => undefined)
+    besideMock.mockImplementation(() => ({ settle, drop }))
+    failing = true
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'verification' })
+    expect([settle, reviewMock, drop].map(done => vi.mocked(done).mock.calls.length)).toEqual([0, 0, 1])
+    failing = false
+    reviews = [{ findings: [blocking] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }] })
+    expect([settle, reviewMock, drop].map(done => vi.mocked(done).mock.calls.length)).toEqual([1, 1, 2])
+    // One that cannot even be prepared says nothing here: the review that follows does.
+    besideMock.mockImplementation(() => { throw new Error('no diff') })
+    content = 'h2'
+    reviews = [{ findings: [], closed: ['R1'] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
+  })
+
+  it('hands over what the review left without blocking: with the question, and with the delivery', async () => {
+    const id = building('live'), typo = { blocking: false, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
+    reviews = [{ findings: [typo] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'confirmation', remarks: [{ id: 'R1', text: 'A typo.' }] })
+    expect(await deliver(PERSON, env, id, deps(), { byPerson: true })).toMatchObject({ delivered: true, withOpenFindings: false, remarks: [{ id: 'R1', text: 'A typo.' }] })
   })
 
   it('delivers a repository that has no remote on its branch, committed, and publishes nothing', async () => {

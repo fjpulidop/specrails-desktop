@@ -20,12 +20,12 @@ import type { DbInstance } from '../../../db'
 import { findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { getAgentChatManager } from './agent-chat-registry'
 import {
-  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
+  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planOfAction, planStatus,
   resolveMarker, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
   type PlanStepStatus, type StepHelper,
 } from './mission-plan-model'
 
-export { normalizePlan, parseStepMarker, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
+export { normalizePlan, parseStepMarker, planOfAction, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
 
 export const MISSION_PLAN_KIND = 'mission-plan'
 /** Who wrote the latest change: the agent's todo tool, the agent through `specrails_mission plan`, or the Specrails overlay. */
@@ -488,6 +488,24 @@ export function currentMissionPlan(conversationId: string): MissionPlan | null {
   const state = stateOf(conversationId)
   if (!state?.key || !state.steps.length || planDone(state.steps)) return null
   return { title: state.title, steps: effective(state) }
+}
+
+/** The open plan as the agent left it, without what Specrails sees over it; null once it is finished. */
+export function ownMissionPlan(conversationId: string): MissionPlan | null {
+  const state = stateOf(conversationId)
+  return state.key && state.steps.length && !planDone(state.steps) ? { title: state.title, steps: state.steps } : null
+}
+
+/**
+ * The work of the open plan is delivered: the steps the agent was at are done. The ones it never said it was at stay as
+ * they are and are given back, for it to say. Nothing when the agent has not touched the plan since `since`: it is of something else.
+ */
+export function endMissionPlan(conversationId: string, since?: string): string[] {
+  const state = stateOf(conversationId), open = ownMissionPlan(conversationId)
+  if (!open || (since && state.agentAt < Date.parse(since))) return []
+  const steps = open.steps.map((step) => step.status === 'in_progress' ? { ...step, status: 'completed' as const } : step)
+  publishMissionPlan(conversationId, { ...open, steps }, 'agent')
+  return steps.filter((step) => step.status !== 'completed').map((step) => step.content)
 }
 
 /**

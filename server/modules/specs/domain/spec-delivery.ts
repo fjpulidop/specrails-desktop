@@ -27,7 +27,9 @@ export function renderDeliverySummary(record: SpecRecord, facts: DeliveryFacts):
     const proof = record.proofs.find(item => item.criterionId === id)
     if (!proof) return 'no proof'
     if (proof.kind === 'note') return `for you to look at: ${proof.note}`
-    return `${proof.kind}${proof.command ? ` \`${[proof.command.command, ...proof.command.args].join(' ')}\`` : ''}${proof.artifact ? ` (${proof.artifact})` : ''}`
+    // The note says which test of the command it is, or what the file shows.
+    const says = (proof.note ?? '').replace(/\s+/g, ' ').trim()
+    return `${proof.kind}${proof.command ? ` \`${[proof.command.command, ...proof.command.args].join(' ')}\`` : ''}${proof.artifact ? ` (${proof.artifact})` : ''}${says ? `: ${says}` : ''}`
   }
   const open = openFindings(record)
   const parts = [

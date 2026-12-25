@@ -124,7 +124,7 @@ describe('the supervisor, running over the rails', () => {
     rail('conv-live', 'live')
     const p = ports()
     expect((await superviseRails(p)).map(item => [item.id, item.action.kind])).toEqual([[id, 'tell']])
-    expect(talks).toMatchObject([{ kind: 'say', to: 'conv-1', text: expect.stringContaining('You are alone on this Spec') }])
+    expect(talks).toMatchObject([{ kind: 'say', to: 'conv-1', text: expect.stringContaining('You are alone on it until it is delivered') }])
     conversations['conv-1'] = base({ turnLive: true })
     await superviseRails(p)
     expect(talks).toHaveLength(1)

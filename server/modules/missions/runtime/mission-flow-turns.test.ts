@@ -58,7 +58,7 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
-import { FLOW_SESSION_BOUNDARY, INTENT_PLAN_REMINDER, type IntentTurn } from './flow-turn-context'
+import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -308,8 +308,6 @@ describe('Intent turns in missions', () => {
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
     expect(firstPrompt).toContain('Intent: worktree="/wt/f1/ticket-7" branch=feat/7-idea')
-    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan (intentTurnNote).
-    expect(firstPrompt).toContain(`| ${INTENT_PLAN_REMINDER}`)
     // The fixed pin sentence is for mission turns only; an Intent works in its worktree.
     expect(firstPrompt).not.toContain('changing the execution target requires changing the conversation pin')
     expect(firstPrompt).toContain('earlier mission question')
@@ -664,7 +662,6 @@ describe('Intent turns in missions', () => {
       const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
       // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
       expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
-      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
       expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
       expect(text).not.toContain('changing the execution target requires changing the conversation pin')
       // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.

@@ -8,16 +8,19 @@
 import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
-import { SpecRecordError, type AmendmentChange, type ProofKind } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type AmendmentChange } from './modules/specs/domain/spec-record'
 import { shownAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
+import { decisionInputs, deliveryAnswer, proofInputs, refusedProofs } from './modules/harness/runtime/build-input'
+import { deliveryAnswered, tellHowItEnds } from './modules/harness/runtime/unheard-delivery'
+import { deliveryEnded, type DeliveryAnswer } from './modules/harness/domain/delivery-answer'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { specStateEffects } from './spec-state-effects'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
-import { DEFAULT_WAIT_MS, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { DEFAULT_WAIT_MS, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByPerson } from './modules/harness/runtime/stop-build'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
@@ -26,7 +29,7 @@ import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } fr
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
-import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
+import { checkoutExclusions, checkoutsInUse, readStoredVerification } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
@@ -47,6 +50,8 @@ import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
 import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { endMissionPlan } from './modules/missions/runtime/mission-plan'
+import { personWroteSince } from './modules/missions/runtime/person-messages'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
@@ -59,11 +64,17 @@ import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-run
 import { acceptCommands, commandsToAccept, type CommandToAccept } from './modules/harness/runtime/launch-commands'
 import { createProjectCommands } from './modules/accepted-commands/runtime/project-commands'
 import { projectHomeDir } from './install-config-path'
+import { attachmentManager } from './attachment-manager'
+import { specFiles } from './modules/harness/runtime/spec-files'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
-import { changeAuthor, onlyPerson, onlyPersonHere } from './caller'
+import { callerOf, changeAuthor, onlyPerson, onlyPersonHere } from './caller'
+import { codexToolLimitMs } from './mcp/connect/codex-tool-limit'
+
+/** What a call needs to answer before the one asking stops waiting for it. */
+const ANSWER_MARGIN_MS = 15_000
 
 /** Who reviews: what the project set for its reviewer, else the provider and model of the conversation that builds, else the project's provider. */
 export function readReviewer(projectHome: string, conversation: { provider: string; model: string | null; reasoning_effort?: string | null } | undefined, projectProvider: string | undefined): ReviewerChoice {
@@ -84,7 +95,7 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
 /** What building a Spec of this project needs: where it is kept, and how its checks are run. */
 export function buildEnvOf({ project, db }: { project: { id: string; slug: string; path: string; provider?: string }; db: DbInstance }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
   const projectHome = projectHomeDir(project.slug)
-  return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), repositories: () => buildableRepositoriesOf(project), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
+  return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), filesOf: record => specFiles(projectHome, record, (conversationId, id) => attachmentManager.getAgentFilePath(conversationId, id)), repositories: () => buildableRepositoriesOf(project), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
 }
 
 /** What a Spec's screen shows of the project's repositories: their ids and names, when there are several a Spec can be built in. */
@@ -240,7 +251,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId, summary, timestamp: new Date().toISOString() }
     broadcast(message)
   }
-  const waitOf = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_WAIT_MS
+  /** How long a call waits for its work: what it asks for, and less than whoever asks waits for an answer before it takes the call for lost. */
+  const waitOf = (req: Request, value: unknown): number => {
+    const asked = typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_WAIT_MS, caller = callerOf(req)
+    const mission = caller.kind === 'agent' && caller.mission ? getAgentConversation(registry.desktopDb, caller.mission) : undefined
+    return mission?.provider === 'codex' ? Math.min(asked, Math.max(0, codexToolLimitMs() - ANSWER_MARGIN_MS)) : asked
+  }
   const jobKey = (req: Request, id: number, kind: string): string => `${specJobs(ctx(req).project.id, id)}${kind}`
   const delivering = (req: Request, id: number): boolean => runningJob(jobKey(req, id, 'deliver')) !== undefined
   const reviewDeps = (req: Request, id: number): ReviewDeps => {
@@ -262,14 +278,25 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
+    // Their yes, passed on by the agent, is something they have written since they were asked.
+    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
   })
+  /** The mission whose agent asks for a delivery with the person present: the one that is told how it ended when its call is not there any more. */
+  const askingMission = (req: Request, id: number): string | null => { const caller = callerOf(req); return caller.kind === 'agent' && (loadSpec(envOf(req), id).record.mode ?? 'live') === 'live' ? caller.mission : null }
+  const tellAgent = (req: Request, id: number, mission: string, ended: Promise<DeliveryAnswer>): void => {
+    const { id: projectId } = ctx(req).project, env = envOf(req), manager = getAgentChatManager()
+    const isGoingOn = (): boolean => { try { return ['building', 'delivered'].includes(loadSpec(env, id).record.state) } catch { return false } }
+    // Whoever stopped the build has nothing to tell its agent.
+    const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} Call deliver again once; if it ends the same way, tell the person.`).then(text => isGoingOn() ? text : undefined)
+    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
+  }
 
-  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building.
+  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
     const env = envOf(req), conversationId = String(req.params.conversationId)
     const record = specOfConversation(env, conversationId)
     if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
-    res.json({ id: record.id, state: record.state, summary: summarizeSpec(record) })
+    res.json({ id: record.id, state: record.state, summary: summarizeSpec(record), repositories: (checkoutsInUse(env.projectHome, record.id)?.repositories ?? []).map(({ id, name, path: folder }) => ({ id, name, path: folder })) })
   })
 
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
@@ -337,7 +364,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
         context.broadcast(message)
       }
       // What the checks say on the unchanged code, measured while the checkout is still fresh.
-      if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
+      if (started.created) void measureBaselineInBackground(context.project.id, env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
       // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
       // else would tell the agent (a rail gets its start from the supervisor). Once per start, and to each
       // mission it passes to: the one that was at it has just been stopped.
@@ -374,15 +401,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'list the rails of') }
   })
 
-  // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }
+  // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }, or several: { decisions: [{ … }] }
   router.post('/:projectId/tickets/:id/build/decisions', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; outsideSpec?: unknown }
     try {
-      const decided = decide(envOf(req), id, { text: text(body.text), reason: text(body.reason), ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(body.outsideSpec === true ? { outsideSpec: true } : {}) })
+      const decided = decide(envOf(req), id, decisionInputs(req.body))
       announce(req, decided)
-      res.json({ decision: decided.decision })
+      res.json(Array.isArray((req.body as { decisions?: unknown } | undefined)?.decisions) ? { decisions: decided.decisions } : { decision: decided.decisions[0] })
     } catch (error) { fail(res, error, 'decide') }
   })
 
@@ -400,20 +426,22 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'amend') }
   })
 
-  // POST /:projectId/tickets/:id/build/proofs { criterionId, kind: test | evidence | note, command?, artifact?, note?, waitMs? }
+  // POST /:projectId/tickets/:id/build/proofs { criterionId, kind: test | evidence | note, command?, artifact?, note?, waitMs? }, or several: { proofs: [{ … }], waitMs? }
+  // Several run together, and each stands by itself: the ones that pass are registered, and `refused` says why the others are not.
   router.post('/:projectId/tickets/:id/build/proofs', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { criterionId?: unknown; kind?: unknown; command?: unknown; artifact?: unknown; note?: unknown; waitMs?: unknown }
-    if (body.kind !== 'test' && body.kind !== 'evidence' && body.kind !== 'note') { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
-    const command = body.command && typeof body.command === 'object' ? body.command as { repositoryId: string; command: string; args: string[]; cwd?: string } : undefined
-    const input = { criterionId: text(body.criterionId), kind: body.kind as ProofKind, ...(command ? { command } : {}), ...(typeof body.artifact === 'string' ? { artifact: body.artifact } : {}), ...(typeof body.note === 'string' ? { note: body.note } : {}) }
+    const body = (req.body ?? {}) as { proofs?: unknown; waitMs?: unknown }, proofs = proofInputs(body)
+    if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
       const env = envOf(req)
-      const answer = await startOrJoin(jobKey(req, id, `prove:${input.criterionId}`), job => prove(env, id, input, { onProgress: job.progress, signal: job.signal }), waitOf(body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, `prove:${JSON.stringify(proofs)}`), job => prove(env, id, proofs, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
-      announce(req, answer.value.change)
-      res.json({ proof: answer.value.change.record.proofs.find(proof => proof.criterionId === input.criterionId), ...(answer.value.result ? { verification: verificationForAgent(answer.value.result) } : {}) })
+      const { change, result, refused } = answer.value, verification = result ? { verification: verificationForAgent(result) } : {}
+      if (change) announce(req, change)
+      if (Array.isArray(body.proofs)) { res.json({ proven: proofs.map(proof => proof.criterionId).filter(criterion => !refused.some(item => item.criterionId === criterion)), refused: refusedProofs(refused), ...verification }); return }
+      if (refused[0]) throw refused[0].error
+      res.json({ proof: change?.record.proofs.find(proof => proof.criterionId === proofs[0]!.criterionId), ...verification })
     } catch (error) { fail(res, error, 'prove', { req, id }) }
   })
 
@@ -425,7 +453,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const only = Array.isArray(body.only) && body.only.length ? body.only.map(String) : undefined
     try {
       const env = envOf(req)
-      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { onProgress: job.progress, signal: job.signal }), waitOf(body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       outcome(req, id, false)
       if (answer.value.change) announce(req, answer.value.change)
@@ -433,37 +461,47 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { byPerson?, personSaidYes?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
-  // `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the agent's tool never sends any. `personSaidYes` is the
-  // agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
+  // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, byPerson?, personSaidYes?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // `proofs` and `decisions` are what the agent has not registered yet. `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the
+  // agent's tool never sends any. `personSaidYes` is the agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown; acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
+    const proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
+    if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
-      const env = envOf(req), dependencies = deliverDeps(req, id), author = changeAuthor(req)
+      const env = envOf(req), dependencies = deliverDeps(req, id), author = changeAuthor(req), key = jobKey(req, id, 'deliver'), mission = askingMission(req, id)
+      deliveryAnswered(key)
+      // Written before anything else: a call that joins the delivery that is running brings its own.
+      if (Array.isArray(body.decisions) && body.decisions.length) announce(req, decide(env, id, decisionInputs(body)))
       // Whoever shows the Spec is told how it ended, also when nobody is waiting for the answer any more.
-      const answer = await startOrJoin(jobKey(req, id, 'deliver'), async job => {
+      const answer = await startOrJoin(key, async job => {
         try {
           const delivery = await deliver(author, env, id, dependencies, {
-            onProgress: job.progress, signal: job.signal, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
+            onProgress: job.progress, signal: job.signal, ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
             ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}),
           })
           outcome(req, id, false)
-          if (delivery.delivered) announce(req, delivery.change)
+          if (delivery.delivered) {
+            const { conversationId, savedAt } = delivery.change.record
+            announce(req, delivery.change)
+            return deliveryAnswer(delivery, conversationId ? endMissionPlan(conversationId, savedAt) : [])
+          }
           // What the gate found (a review round, proofs that passed) is already written: show it.
-          else try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
-          return delivery
+          try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
+          return deliveryAnswer(delivery)
         } catch (error) { if (!(error instanceof SpecRecordError) && !(error instanceof SpecNotFoundError)) outcome(req, id, true); throw error }
-      }, waitOf(body.waitMs))
-      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
-      const delivery = answer.value
-      if (!delivery.delivered) {
-        res.json({ delivered: false, step: delivery.step, reason: delivery.reason, ...(delivery.refs ? { refs: delivery.refs } : {}), ...(delivery.verification ? { verification: verificationForAgent(delivery.verification) } : {}),
-          ...(delivery.findings ? { findings: delivery.findings } : {}), ...(delivery.forPerson ? { forPerson: true } : {}) })
+      }, waitOf(req, body.waitMs))
+      if (answer.running) {
+        if (mission) tellAgent(req, id, mission, endOfJob(key) as Promise<DeliveryAnswer>)
+        res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine })
         return
       }
-      res.json({ delivered: true, pullRequests: delivery.pullRequests, summary: delivery.summary, withOpenFindings: delivery.withOpenFindings, unreviewedChanges: delivery.unreviewedChanges })
+      // The call may have been cut on the agent's side while it waited: then nobody reads this.
+      if (mission && (res.destroyed || getAgentChatManager()?.isBusy(mission) === false)) tellAgent(req, id, mission, Promise.resolve(answer.value))
+      else deliveryAnswered(key)
+      res.json(answer.value)
     } catch (error) { fail(res, error, 'deliver') }
   })
 
@@ -501,7 +539,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req), dependencies = reviewDeps(req, id)
-      const answer = await startOrJoin(jobKey(req, id, 'review'), job => reviewSpec(env, id, dependencies, { full: true, signal: job.signal }), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, 'review'), job => reviewSpec(env, id, dependencies, { full: true, signal: job.signal }), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       announce(req, answer.value.change)
       res.json({ round: answer.value.round, findings: answer.value.change.record.findings.filter(finding => finding.state === 'open') })
@@ -521,7 +559,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path, pullRequestsOf(ctx(req).project))
-      const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announce(req, change))
     } catch (error) { fail(res, error, 'merge') }

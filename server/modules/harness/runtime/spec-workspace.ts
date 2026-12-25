@@ -60,14 +60,16 @@ interface StoredVerification {
   /** The last complete result, for the person and the agent to read again. */
   last?: VerificationResult
   standing?: VerificationStanding
+  /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. */
+  asked?: { candidateHash: string; at: string }
 }
 export function readStoredVerification(projectHome: string, id: number): StoredVerification {
   const directory = specVerificationDir(projectHome, id)
-  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')) }
+  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')) }
 }
 export function storeVerification(projectHome: string, id: number, stored: Partial<StoredVerification>): void {
   const directory = specVerificationDir(projectHome, id)
-  for (const key of ['state', 'baseline', 'last', 'standing'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
+  for (const key of ['state', 'baseline', 'last', 'standing', 'asked'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
 }
 
 const flakeFile = (projectHome: string): string => path.join(projectHome, 'verification-flaky-checks.json')

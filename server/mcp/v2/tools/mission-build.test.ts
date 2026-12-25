@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { commandWords, decisionsOf, deliveryOf, proofCommand, proofsOf, type Refuse } from './mission-build'
+
+// What the agent that builds a Spec sends is read however it wrote it: it never fights the form of a call.
+
+const app = { id: 'app', name: 'The App', path: '/wt/app' }, api = { id: 'api', name: 'API', path: '/wt/api' }
+const refuse: Refuse = problem => { throw new Error(problem) }
+const proofs = (input: Record<string, unknown>) => proofsOf(input, [app], refuse)
+
+describe('the proofs of a call', () => {
+  const vitest = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] }
+
+  it.each([
+    ['as a line', { criterion: 'C1', kind: 'test', command: 'npx vitest run x.test.ts' }],
+    ['as a list', { criterion: 'C1', kind: 'test', command: ['npx', 'vitest', 'run', 'x.test.ts'] }],
+    ['as an object without its repository', { criterion: 'C1', kind: 'test', command: { command: 'npx', args: ['vitest', 'run', 'x.test.ts'] } }],
+    ['with the executable and its arguments in one piece, and without saying it is a test', { criterionId: 'C1', command: { command: 'npx vitest run x.test.ts', repository: 'The App' } }],
+    ['naming a repository the only one is not called', { criterion: 'C1', command: { repositoryId: 'primary', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] } }],
+    ['in a list of one', { proofs: [{ criterion: 'C1', command: 'npx vitest run x.test.ts' }] }],
+    ['under its criterion', { proofs: { C1: 'npx vitest run x.test.ts' } }],
+  ])('are read %s', (_how, input) => { expect(proofs(input)).toEqual([{ criterionId: 'C1', kind: 'test', command: vitest }]) })
+
+  it.each([
+    ['the test of each criterion', { C1: 'exports the list', C2: ['has a header', 'has a row for each'] }, ['exports the list', 'has a header; has a row for each']],
+    ['a list with their tests', [{ criterion: 'C1', test: 'exports the list' }, { id: 'C2' }], ['exports the list', undefined]],
+    ['only their names', ['C1', 'C2'], [undefined, undefined]],
+    ['their names in a line', 'C1, C2', [undefined, undefined]],
+  ])('show several criteria with one command, given %s', (_how, shows, notes) => {
+    expect(proofs({ proofs: [{ command: 'npx vitest run x.test.ts', shows }] })).toEqual(['C1', 'C2'].map((criterionId, index) => ({ criterionId, kind: 'test', command: vitest, ...(notes[index] ? { note: notes[index] } : {}) })))
+  })
+
+  it('can be a file that shows it or a note for the person', () => {
+    expect(proofs({ criterion: 'C2', artifact: 'shots/list.png', note: 'The button is in the toolbar.' })).toEqual([{ criterionId: 'C2', kind: 'evidence', artifact: 'shots/list.png', note: 'The button is in the toolbar.' }])
+    expect(proofs({ criterion: 'C3', note: 'Open the list.' })).toEqual([{ criterionId: 'C3', kind: 'note', note: 'Open the list.' }])
+    // The name of the test, said beside the command.
+    expect(proofs({ criterion: 'C1', command: 'npm test', test: 'exports the list' })).toMatchObject([{ kind: 'test', note: 'exports the list' }])
+  })
+
+  it('are refused, with what is wrong, when they cannot be told', () => {
+    expect(() => proofs({ proofs: 'npm test' })).toThrow(/^proofs is a list/)
+    expect(() => proofs({ proofs: ['npm test'] })).toThrow(/^Each entry of proofs says which criteria it shows/)
+    expect(() => proofs({ proofs: [{ command: 'npm test' }] })).toThrow(/^A proof says which criterion it proves/)
+    // The second one would take the place of the first without a word.
+    expect(() => proofs({ proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C1', command: 'npm run lint' }] })).toThrow(/^C1 comes twice/)
+  })
+
+  it('run in the repository they name, or the only one there is', () => {
+    const command = (given: unknown, input: Record<string, unknown> = {}, repositories = [app, api]) => proofCommand(given, input, repositories, refuse)
+    expect(command('npm test -- slug', {}, [app])).toEqual({ repositoryId: 'app', command: 'npm', args: ['test', '--', 'slug'] })
+    expect(command('npm test', { repository: 'api' })).toMatchObject({ repositoryId: 'api' })
+    expect(command({ command: 'npm', args: 'test -- slug', cwd: 'packages/a', repository: 'the app' })).toEqual({ repositoryId: 'app', command: 'npm', args: ['test', '--', 'slug'], cwd: 'packages/a' })
+    expect(() => command('npm test')).toThrow(/works in several repositories \(The App, API\)/)
+    expect(() => command('npm test', { repository: 'web' })).toThrow(/no repository "web"\. Its repositories: The App, API/)
+    expect(() => command('   ')).toThrow(/The command of the proof is empty/)
+    expect(command(undefined)).toBeUndefined()
+    // Beside each entry, or once for all of them.
+    expect(proofsOf({ repository: 'API', proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C2', command: 'npm test', repository: 'The App' }] }, [app, api], refuse).map(proof => proof.command!.repositoryId)).toEqual(['api', 'app'])
+  })
+
+  it('are a line read into its words, and a shell gets only what needs one', () => {
+    expect(commandWords('node --test test/slug.test.js')).toEqual(['node', '--test', 'test/slug.test.js'])
+    expect(commandWords(`node -e "console.log('a b')"  'two words' three\\ four ""`)).toEqual(['node', '-e', "console.log('a b')", 'two words', 'three four', ''])
+    const shell = proofCommand('npm run build && node dist/check.js | grep ok', {}, [app], refuse)!
+    expect(shell.args.at(-1)).toBe('npm run build && node dist/check.js | grep ok')
+    expect(['sh', 'cmd']).toContain(shell.command)
+  })
+})
+
+describe('the decisions and the delivery of a call', () => {
+  it('are one or several, each with its reason', () => {
+    expect(decisionsOf({ what: 'Commas.', why: 'The standard.', criteria: 'C1', outsideSpec: true }, refuse)).toEqual([{ text: 'Commas.', reason: 'The standard.', criteria: ['C1'], outsideSpec: true }])
+    expect(decisionsOf({ decisions: [{ text: 'A', reason: 'a' }, { decision: 'B', why: 'b' }] }, refuse)).toEqual([{ text: 'A', reason: 'a' }, { text: 'B', reason: 'b' }])
+    expect(() => decisionsOf({ decisions: ['Commas.'] }, refuse)).toThrow(/needs its reason/)
+    expect(() => decisionsOf({ decisions: 'Commas.' }, refuse)).toThrow(/^decisions is a list/)
+  })
+
+  it('carries the yes of the person only when they gave it, and nothing the agent may not say', () => {
+    expect(deliveryOf({}, [app], refuse)).toEqual({})
+    expect(deliveryOf({ words: 'yes' }, [app], refuse)).toEqual({})
+    expect(deliveryOf({ confirmed: true, words: 'yes, go', acceptOpenFindings: true }, [app], refuse)).toEqual({ personSaidYes: true, words: 'yes, go' })
+  })
+})

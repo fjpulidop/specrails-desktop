@@ -30,14 +30,7 @@ export interface IntentTurn {
 }
 
 /**
- * The plan reminder every build turn carries (in the instructions alone, agents
- * skipped it for short changes). BUILD_INSTRUCTIONS hold the full rule; this is the
- * per-turn nudge, kept short because it rides every message.
- */
-export const INTENT_PLAN_REMINDER = 'Plan first (task list or specrails_mission plan); parallel steps OK: in_progress as each starts, completed once verified; helpers [step N]'
-
-/**
- * The Intent segment of the per-turn header (` | Intent: … | Plan: …`). Only
+ * The Intent segment of the per-turn header (` | Intent: …`). Only
  * facts that hold for the whole build: the worktree(s) and branch; the static
  * rules live in the byte-stable persona. Replaces the long
  * inline note of earlier versions (same facts, ~60% fewer characters). The
@@ -50,7 +43,7 @@ export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktr
     ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first)`
     : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
   // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
-  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}`
+  return ` | Intent: ${where}${options.slots ? ` | ${options.slots}` : ''}`
 }
 
 export interface IntentTurnContext {

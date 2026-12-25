@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { INTENT_PLAN_REMINDER, intentTurnNote } from './flow-turn-context'
-
-/** The Intent segment as agent-chat-manager inlined it before (same facts). */
-function previousNote(cwd: string, branch: string): string {
-  return ` | Intent: worktree=${JSON.stringify(cwd)} branch=${branch} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_mission plan)`
-}
+import { intentTurnNote } from './flow-turn-context'
 
 describe('intentTurnNote', () => {
   const cwd = '/Users/dev/.specrails/projects/app/worktrees/0f3c9a2e/ticket-12'
 
-  it('keeps the dynamic facts and a short plan reminder for parallel steps', () => {
-    const note = intentTurnNote({ cwd, branch: 'feat/12-idea' })
-    expect(note).toBe(` | Intent: worktree=${JSON.stringify(cwd)} branch=feat/12-idea (write only inside it) | ${INTENT_PLAN_REMINDER}`)
-    expect(note).toContain('in_progress')
-    expect(note).toContain('completed once verified')
-    expect(note).toContain('parallel steps OK')
-    expect(note).toContain('[step N]')
-    // Shorter than the one-step-at-a-time reminder it replaces (153 characters): room for the language line.
-    expect(INTENT_PLAN_REMINDER.length).toBeLessThan(140)
-  })
-
-  it('is much shorter than the note it replaces', () => {
-    const before = previousNote(cwd, 'feat/12-idea').length
-    const after = intentTurnNote({ cwd, branch: 'feat/12-idea' }).length
-    expect(after).toBeLessThan(before * 0.75)
+  it('says where the work is and nothing else: how to show the plan is in the instructions, not on every turn', () => {
+    expect(intentTurnNote({ cwd, branch: 'feat/12-idea' })).toBe(` | Intent: worktree=${JSON.stringify(cwd)} branch=feat/12-idea (write only inside it)`)
   })
 
   it('lists every worktree of a multi-repository build', () => {

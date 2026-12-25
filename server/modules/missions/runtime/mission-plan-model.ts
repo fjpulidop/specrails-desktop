@@ -90,6 +90,29 @@ export function normalizePlan(input: { title?: unknown; steps?: unknown }): Miss
   return { title, steps }
 }
 
+/**
+ * The plan with the agent at step `now` (as they are numbered): that one in progress and the ones before it done, or
+ * all of them one past the last. A step that is blocked stays so until the agent is at it. Null when it has no such step.
+ */
+export function planAt(plan: MissionPlan, now: number): MissionPlan | null {
+  if (!Number.isInteger(now) || now < 1 || now > plan.steps.length + 1) return null
+  const statusOf = ({ status }: PlanStep, number: number): PlanStepStatus =>
+    number === now ? 'in_progress' : status === 'blocked' || status === 'completed' ? status : number < now ? 'completed' : 'pending'
+  return { ...plan, steps: plan.steps.map((step, index) => ({ ...step, status: statusOf(step, index + 1) })) }
+}
+
+/**
+ * The plan a call of the plan action leaves: its `steps`, whole, or the `open` plan with the agent at step `now`.
+ * A list that says nothing of how its steps stand has just begun: its first one is in progress.
+ */
+export function planOfAction(input: { title?: unknown; steps?: unknown; now?: unknown }, open: MissionPlan | null): MissionPlan | null {
+  const sent = normalizePlan(input), plan = sent ?? open
+  if (!plan) return null
+  const now = typeof input.now === 'number' ? input.now : undefined
+  const isUnmarked = sent && (input.steps as unknown[]).every((step) => typeof step === 'string' || !(step as { status?: unknown } | null)?.status)
+  return now !== undefined ? planAt(plan, now) : isUnmarked ? planAt(plan, 1) : sent
+}
+
 // ─── Stable ids ──────────────────────────────────────────────────────────────
 
 /** Text as compared: lower case, accents and punctuation gone, spaces collapsed. */

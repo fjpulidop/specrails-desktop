@@ -1057,6 +1057,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
+        projectId,
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
