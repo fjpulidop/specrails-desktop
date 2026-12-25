@@ -47,9 +47,10 @@ export const specStandingStore = {
         try { publish(target, { standing: await specApi.standing(projectId, specId), error: null, loading: false }) }
         catch (error) { publish(target, { error, loading: false }) }
         target.readAt = Date.now()
-        if (!target.again) return
+        // It ends here, and not a moment later: whoever asks from now on has it read again.
+        if (!target.again) { target.flight = null; return }
       }
-    })().finally(() => { target.flight = null })
+    })()
     target.flight = run
     return run
   },

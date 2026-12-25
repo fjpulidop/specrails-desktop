@@ -4,7 +4,7 @@ Une chaîne est un ensemble de Specs enregistrées, dans un ordre donné, lancé
 
 ## Créer une chaîne
 
-- **À partir d'un plan.** Dans une mission, l'agent peut présenter plusieurs Intents dans l'ordre. Une fois qu'ils sont tous enregistrés, le plan est prêt à être lancé comme chaîne.
+- **À partir d'un plan.** Dans une mission, l'agent peut présenter plusieurs Intents dans l'ordre. **Construire le plan** les accepte tous et lance la chaîne ; **Enregistrer seulement** la laisse prête à être lancée.
 - **À la main.** Sur une Spec enregistrée, choisissez **Ajouter à une chaîne…**, puis choisissez une **Chaîne** ou une **Nouvelle chaîne** avec son nom.
 
 Les chaînes s'affichent au-dessus des [rails](1-live-or-alone.md#rails-list), chacune sous forme de carte : ses Specs dans l'ordre, combien sont terminées et où elle en est (**Prête à lancer**, **En cours**, **En attente de ses vérifications**, **Une Spec s’est arrêtée**, **En pause** ou **Terminée**). Chaque Spec indique sa place, par exemple **2/3**, et celle qui attend indique **Attend #12**. Une Spec sur un rail montre dans sa ligne ce que montre la liste des rails (où en est son rail, la dernière ligne du superviseur, le temps et la dépense), et n'est pas listée une seconde fois en dessous.

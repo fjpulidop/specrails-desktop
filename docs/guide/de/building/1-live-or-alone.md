@@ -4,17 +4,17 @@ Ein Agent baut eine Spec vom Anfang bis zur Lieferung, im eigenen Gespräch der 
 
 ## Live
 
-Wähle **Live bauen** bei einer gespeicherten Spec. Du bleibst im Gespräch (das Panel zeigt **Mit dir**), und der Agent fragt dich, bevor er:
+Wähle **Jetzt bauen**, beim Intent oder bei einer gespeicherten Spec. Du bleibst im Gespräch (das Panel zeigt **Mit dir**), und der Agent fragt dich, bevor er:
 
 - ein Kriterium ändert,
 - etwas außerhalb der Spec repariert,
 - den Pull Request öffnet: Wenn alles besteht, wartet **Alles besteht. Liefern?** auf dein **Liefern**.
 
-Er fragt bei Zweifeln, die das Ergebnis verändern würden. Standardmäßig gibt es kein Limit für Zeit oder Ausgaben: Du schaust ja zu.
+Er fragt bei Zweifeln, die das Ergebnis verändern würden. Was du unterwegs verlangst, kommt mit deinen Worten in die Spec und wird nachgewiesen wie der Rest. Standardmäßig gibt es kein Limit für Zeit oder Ausgaben: Du schaust ja zu.
 
 ## Allein, auf einem Rail
 
-Wähle **Auf einem Rail starten…**. Der Dialog zeigt zuerst das **Limit** der Spec (die längste Zeit, die der Agent arbeiten darf, und das Meiste, das er ausgeben darf) und die anderen Regeln unter **Weitere Regeln**. **Starten** legt los (das Panel zeigt **Auf einem Rail**).
+Wähle **Allein bauen lassen**. Ein Intent geht direkt mit den Regeln des Projekts auf ein Rail; **Limits…** zeigt sie dir vorher. Bei einer gespeicherten Spec öffnet **Allein bauen lassen…** den Dialog: das **Limit** der Spec (die längste Zeit, die der Agent arbeiten darf, und das Meiste, das er ausgeben darf) und die anderen Regeln unter **Weitere Regeln**. **Starten** legt los (das Panel zeigt **Auf einem Rail**).
 
 Niemand ist dabei, also fragt der Agent nicht: Er entscheidet und hält fest, warum, repariert alles, was zwischen ihm und der Lieferung steht, und liefert selbst. Eine **Aufsicht** hält ihn innerhalb der [Regeln](2-rules-and-limits.md) der Spec in Gang:
 

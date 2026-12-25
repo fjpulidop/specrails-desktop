@@ -4,17 +4,17 @@ Un agente construye una Spec, de principio a entrega, en la propia conversación
 
 ## En vivo
 
-Elige **Construirla en vivo** en una Spec guardada. Te quedas en la conversación (el panel dice **Contigo**) y el agente te pregunta antes de:
+Elige **Construir ahora**, en el Intent o en una Spec guardada. Te quedas en la conversación (el panel dice **Contigo**) y el agente te pregunta antes de:
 
 - enmendar un criterio,
 - arreglar algo ajeno a la Spec,
 - abrir la pull request: cuando todo pasa, **Todo pasa. ¿La entrego?** espera a que pulses **Entregar**.
 
-Pregunta las dudas que cambiarían el resultado. Por defecto no hay límite de tiempo ni de gasto: tú estás mirando.
+Pregunta las dudas que cambiarían el resultado. Lo que pides por el camino entra en la Spec con tus palabras, y se comprueba como lo demás. Por defecto no hay límite de tiempo ni de gasto: tú estás mirando.
 
 ## Sola, en un rail
 
-Elige **Lanzar en un rail…**. El diálogo muestra primero el **límite** de la Spec (el tiempo máximo que puede trabajar el agente y lo máximo que puede gastar) y las demás reglas en **Más reglas**. **Lanzar** la pone en marcha (el panel dice **En un rail**).
+Elige **Que se construya solo**. Un Intent va directo a un rail con las reglas del proyecto; **Límites…** te las enseña antes. En una Spec guardada, **Que se construya sola…** abre el diálogo: el **límite** de la Spec (el tiempo máximo que puede trabajar el agente y lo máximo que puede gastar) y las demás reglas en **Más reglas**. **Lanzar** la pone en marcha (el panel dice **En un rail**).
 
 No hay nadie delante, así que el agente no pregunta: decide y deja registrado por qué, arregla lo que se interponga entre él y la entrega, y entrega por su cuenta. Un **supervisor** lo mantiene en marcha dentro de las [reglas](2-rules-and-limits.md) de la Spec:
 

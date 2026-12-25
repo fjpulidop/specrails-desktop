@@ -44,8 +44,8 @@ Under each agent reply you have **Copy** and **Branch from here**. A branch is a
 
 The Spec screen opens from the pill in the chat, from the board or from the rails. It does what the Spec panel does on Desktop:
 
-- **While it is an Intent**: correct it, accept its criteria, answer or delegate its questions, check it with a fresh reader and save it as a Spec. Text that contains a path of your computer cannot be edited on the phone: change it on Desktop.
-- **Saved**: build it live, or launch it on a rail with its limit.
+- **While it is an Intent**: read it, answer what is yours to decide, change what you want and say yes once: **Build it now**, **Leave it to build alone** or **Just save it**. Text that contains a path of your computer cannot be edited on the phone: change it on Desktop.
+- **Saved**: build it now, or leave it to build alone with its limit.
 - **Being built**: each criterion with its proof, what is left before delivery, the last verification, the review, decisions, rules and what the supervisor did. Each thing that waits for you is a card with its decision.
 - **Delivered**: whether GitHub lets its pull request in now, held at the foot of the screen while the Spec scrolls, with **Merge**; when its agent can put it right, **Resolve conflicts**, **Fix the checks** or **Bring up to date**. See [merging](../building/3-verification-review-and-delivery.md#merging).
 

@@ -38,7 +38,7 @@ Un proyecto tiene un único conjunto de Specs. Una Spec puede nombrar varios rep
 
 ### Define y construye una Spec
 
-La conversación de una misión define un Intent; tú lo guardas como Spec con sus criterios de aceptación. Después un agente la construye, en vivo en esa conversación o solo en un rail con sus reglas, y entregarla pasa por la comprobación de cada criterio y una revisión independiente. Un asistente lee una Spec con `specrails_specs` (`record`) y la espera con `specrails_wait`; cambiar una Spec sigue siendo cosa tuya.
+La conversación de una misión define un Intent; con tu sí pasa a ser una Spec. Después un agente la construye, en vivo en esa conversación o solo en un rail con sus reglas, y entregarla pasa por la comprobación de cada criterio y una revisión independiente. Un asistente lee una Spec con `specrails_specs` (`record`) y la espera con `specrails_wait`; el sí, y cualquier cambio de la Spec, siguen siendo cosa tuya.
 
 ### Lee el resultado
 

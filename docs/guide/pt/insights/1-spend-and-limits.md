@@ -4,7 +4,7 @@ As Análises mostram para onde vai o seu gasto em IA e permitem definir-lhe limi
 
 ## Ler a página Análises
 
-A página **Análises** de um projeto contabiliza todas as chamadas de IA desse projeto: a construção de Specs (o agente, o leitor novo e o revisor), as missões fixadas ao projeto e as explicações de código. As missões sem projeto fixado só são contabilizadas na vista de todos os projetos.
+A página **Análises** de um projeto contabiliza todas as chamadas de IA desse projeto: a construção de Specs (o agente, o Auto Check e o revisor), as missões fixadas ao projeto e as explicações de código. As missões sem projeto fixado só são contabilizadas na vista de todos os projetos.
 
 De cima para baixo encontra:
 

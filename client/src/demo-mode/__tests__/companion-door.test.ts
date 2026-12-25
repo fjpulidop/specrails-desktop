@@ -85,7 +85,7 @@ describe('the phone beside the demo', () => {
     await vi.waitFor(() => expect(missionWorld.busy(mission)).toBe(false))
     const opened = await call('specrails_missions', { action: 'get', ref: `mission:${mission}`, options: { view: 'mobile' } })
     expect(JSON.stringify(opened.data)).toContain(companionSceneText('es').understood.slice(0, 20))
-    expect(sent.filter(({ type, event }) => type === 'mission.updated' && event === 'agent_stream').map(({ delta }) => delta).join('')).toContain('El Intent está escrito')
+    expect(sent.filter(({ type, event }) => type === 'mission.updated' && event === 'agent_stream').map(({ delta }) => delta).join('')).toContain('El Intent está listo')
     expect((await record('accept', { ref: '55' })).ok).toBe(true)
     expect((await record('save', { ref: '55' })).ok).toBe(true)
     expect((await record('start', { ref: '55' }, { mode: 'alone' })).ok).toBe(true)

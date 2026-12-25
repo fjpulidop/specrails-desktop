@@ -1129,7 +1129,8 @@
   "automaticTurn": {
     "generic": "Automatischer Zug",
     "network": "Automatischer Zug · Weiter nach dem Ausfall",
-    "rail": "Automatischer Zug · Aufsicht des Rails"
+    "rail": "Automatischer Zug · Aufsicht des Rails",
+    "intent": "Automatischer Zug · Neues zum Intent"
   },
   "terminalTabs": {
     "mission": "Mission",

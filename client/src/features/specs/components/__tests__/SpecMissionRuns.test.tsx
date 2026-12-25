@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 
@@ -16,8 +17,12 @@ import { useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
 import { specSummariesStore } from '../../lib/spec-summaries-store'
-import type { SpecChain, SpecRecord, SpecStanding } from '../../lib/spec-record'
+import { agreementStore } from '../../lib/agreement-store'
+import { cardSays } from '../../lib/intent-card'
+import { movedSpecs } from '../../lib/moved-specs'
+import type { IntentView, SpecChain, SpecRecord, SpecStanding } from '../../lib/spec-record'
 import { SPEC_MISSION_EXTENSIONS, useSpecConversationMode, useSpecLiveRuns, useSpecRunAttention } from '../SpecMissionRuns'
+import { archived, intentRecord, intentStanding } from '../intent-card/__tests__/intent-fixtures'
 import { specRecord, standingOf, summaryOf } from '../spec-panel/__tests__/spec-panel-fixtures'
 
 let current: SpecStanding | null
@@ -28,10 +33,10 @@ const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', 
 
 beforeEach(() => {
   wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []
-  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset()
+  specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.includes('/conversations/')) return current ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(404, { error: 'spec_not_found' })
+    if (url.includes('/conversations/')) return current?.record.conversationId === 'conv-1' ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(404, { error: 'spec_not_found' })
     if (url.endsWith('/build/state')) return json(200, current)
     if (url.endsWith('/spec-records')) return json(200, { records: current ? [current.summary] : [] })
     if (url.endsWith('/spec-chains')) return json(200, { chains })
@@ -46,21 +51,76 @@ const runsOf = async (record: SpecRecord | null, over: Partial<SpecStanding> = {
   return hook
 }
 
+const text = (node: unknown): string => { const { container, unmount } = render(<>{node as never}</>), said = container.textContent!; unmount(); return said }
+/** The words of the entry, read without touching the page: they are waited for. */
+const says = (run: MissionLiveRun | undefined): string => (run!.headline as ReactElement<{ children: string }>).props.children
+/** The host says how the Intent of the conversation is now. */
+const intent = (record: SpecRecord, view: Partial<IntentView>): void => { current = intentStanding(record, view); act(changed) }
+
 describe('the Spec of a conversation in its run strip', () => {
   it('is no entry while the conversation has no Spec, and one calm entry that opens by itself once an Intent is presented', async () => {
     const none = await runsOf(null)
     await act(async () => { await Promise.resolve() })
     expect(none.result.current).toEqual([])
-    current = standingOf(specRecord({ state: 'intent', savedAt: undefined }))
-    act(changed)
+    intent(intentRecord(), { stage: 'ready' })
     await waitFor(() => expect(none.result.current).toHaveLength(1))
     const [run] = none.result.current
-    expect(run).toMatchObject({ key: 'spec:7', label: 'Intent', tone: 'info', state: 'review', autoOpenToken: 'intent:7', attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
-    expect(run!.meta).toBe('Ready to save')
-    // While Auto Check goes on, the strip says which reading it is on, also with the panel closed.
-    current = standingOf(specRecord({ state: 'intent', savedAt: undefined, autoCheck: { state: 'running', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }))
+    expect(run).toMatchObject({ key: 'spec:7', label: 'Intent', tone: 'info', state: 'review', autoOpenToken: 'intent:7', wantsPrimary: true, attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
+    expect(says(run)).toBe('Ready. Auto Check has read it')
+    expect(run!.meta).toBeUndefined()
+  })
+
+  it('has nothing to open or to press while an Intent has no criteria', async () => {
+    const { result } = await runsOf(null)
+    intent(intentRecord({ criteria: [], outcome: '' }), { stage: 'incomplete' })
+    await waitFor(() => expect(result.current).toHaveLength(1))
+    expect(result.current[0]).toMatchObject({ autoOpenToken: null, wantsPrimary: false })
+    expect(says(result.current[0])).toBe('Defining the Intent')
+  })
+
+  it('says of an Intent what its card says, and opens it again when a question comes up that waits for them', async () => {
+    const { result } = await runsOf(null)
+    intent(intentRecord({ reading: { state: 'reading', round: 1, startedAt: '' } }), { stage: 'checking' })
+    await waitFor(() => expect(says(result.current[0])).toBe('Auto Check is reading it with fresh eyes'))
+    expect(result.current[0]).toMatchObject({ state: 'working', working: false, tone: 'info', autoOpenToken: 'intent:7' })
+    intent(intentRecord({ autoCheck: { state: 'running', pass: 2, maxPasses: 2, startedAt: '', changes: [] } }), { stage: 'checking' })
+    await waitFor(() => expect(says(result.current[0])).toBe('Auto Check · pass 2 of 2'))
+    intent(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', asks: 1 })
+    await waitFor(() => expect(says(result.current[0])).toBe('One question waits for you'))
+    expect(result.current[0]).toMatchObject({ state: 'needs-input', tone: 'info', autoOpenToken: 'intent:7:asks' })
+  })
+
+  it('goes on saying what they pressed while the card is folded, and opens it when it could not go on', async () => {
+    const { result } = await runsOf(null)
+    intent(intentRecord({ reading: { state: 'reading', round: 1, startedAt: '' } }), { stage: 'checking' })
+    await waitFor(() => expect(result.current).toHaveLength(1))
+    act(() => agreementStore.set('p1', 7, { state: 'kept', then: 'live', seen: cardSays(intentRecord()) }))
+    expect(result.current[0]).toMatchObject({ meta: 'Build it now · As soon as it is read', autoOpenToken: 'intent:7' })
+    act(() => agreementStore.set('p1', 7, { state: 'changed', at: 5 }))
+    expect(result.current[0]).toMatchObject({ meta: 'It has just changed. Read it again before you go on', autoOpenToken: 'intent:7:changed:5' })
+    act(() => agreementStore.set('p1', 7, { state: 'marks', at: 6 }))
+    expect(result.current[0]).toMatchObject({ meta: undefined, autoOpenToken: 'intent:7:marks:6' })
+  })
+
+  it('says that it goes on by itself when they said yes on the phone, or in words, while it was being read', async () => {
+    const { result } = await runsOf(null)
+    current = intentStanding(intentRecord({ reading: { state: 'reading', round: 1, startedAt: '' } }), { stage: 'checking' }, { kept: { then: 'alone' } })
     act(changed)
-    await waitFor(() => expect(none.result.current[0]!.meta).toBe('Auto Check · pass 2 of 4'))
+    await waitFor(() => expect(result.current[0]).toMatchObject({ meta: 'Leave it to build alone · As soon as it is read' }))
+  })
+
+  it('goes on showing, calm, the Spec that was left to build alone in a conversation of its own', async () => {
+    const { result } = await runsOf(intentRecord())
+    // The conversation is free: its Spec is built somewhere else.
+    current = standingOf(specRecord({ state: 'building', mode: 'alone', conversationId: 'conv-9' }), { standing: 'working' })
+    act(() => { movedSpecs.set('p1', 'conv-1', 7); changed() })
+    await waitFor(() => expect(says(result.current[0])).toBe('On a rail · Working alone'))
+    expect(result.current[0]).toMatchObject({ key: 'spec:7', tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false })
+    // Whatever it asks is asked where it is built.
+    current = standingOf(specRecord({ state: 'stopped', mode: 'alone', conversationId: 'conv-9', stop: { rule: 'budget', reason: 'r', at: '' } }))
+    act(changed)
+    await waitFor(() => expect(says(result.current[0])).toBe('Stopped'))
+    expect(result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null })
   })
 
   it('of one that another computer builds says which one, that it works while it does, and leaves nothing to decide here', async () => {
@@ -78,7 +138,6 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(result.current[0]).toMatchObject({ state: 'queued', working: false })
   })
 
-  const text = (node: unknown): string => { const { container, unmount } = render(<>{node as never}</>), said = container.textContent!; unmount(); return said }
   const pending = [{ id: 'A2', change: 'retired' as const, criterionId: 'C1', reason: 'r', at: '', by: 'agent' as const, state: 'pending' as const }]
 
   it('of one whose computer is not in the account any more asks here what it asked there, and never to deliver what is only there', async () => {
@@ -108,17 +167,27 @@ describe('the Spec of a conversation in its run strip', () => {
 
   it('shows the plan of a conversation as one entry, in place of its own Spec, until the plan is finished', async () => {
     const member = (id: number, state: SpecChain['members'][number]['state']) => ({ id, title: `Step ${id}`, state, criteria: { total: 1, proven: 0 }, finished: state === 'closed' })
-    const plan = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Customers in and out', state: 'draft', standing: 'plan', total: 2, done: 0, current: 7, conversationId: 'conv-1', createdAt: '', updatedAt: '', members: [member(7, 'saved'), member(8, 'intent')], ...over })
+    const plan = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Customers in and out', state: 'draft', standing: 'plan', total: 2, done: 0, current: 7, conversationId: 'conv-1', createdAt: '', updatedAt: '', members: [member(7, 'saved'), member(8, 'intent')], intent: { stage: 'ready', asks: 0, small: false, looked: true, version: 'p1' }, ...over })
     chains = [plan({}), plan({ id: 'K9', name: 'Somebody else\'s', conversationId: 'conv-other' })]
     current = standingOf(specRecord({ state: 'saved' }))
     // The window keeps the chains current (useSpecChainsSync, mounted once): here it is mounted beside the strip.
     const hook = renderHook(() => { useSpecChainsSync(); return useSpecLiveRuns({ conversationId: 'conv-1', projectId: 'p1', inline: true }) })
     await waitFor(() => expect(hook.result.current[0]?.key).toBe('chain:K1'))
     expect(hook.result.current).toHaveLength(1)
-    expect(hook.result.current[0]).toMatchObject({ label: 'Chain', tone: 'info', state: 'review', meta: '1 not saved yet', autoOpenToken: 'plan:K1:2', attributes: { 'data-chain-id': 'K1', 'data-chain-standing': 'plan' } })
+    expect(hook.result.current[0]).toMatchObject({ label: 'Chain', tone: 'info', state: 'review', meta: 'Ready. Auto Check has read it', autoOpenToken: 'plan:K1:2', wantsPrimary: true, attributes: { 'data-chain-id': 'K1', 'data-chain-standing': 'plan' } })
+    // What they pressed on the plan, and what stops it, as on an Intent.
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' } }) }))
+    act(() => agreementStore.set('p1', 'K1', { state: 'kept', then: 'alone', seen: new Map() }))
+    expect(hook.result.current[0]).toMatchObject({ state: 'working', meta: 'Build the plan · As soon as it is read' })
+    act(() => agreementStore.set('p1', 'K1', null))
+    expect(hook.result.current[0]).toMatchObject({ meta: 'Auto Check is reading it with fresh eyes' })
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' }, kept: { then: 'alone' } }) }))
+    expect(hook.result.current[0]).toMatchObject({ meta: 'Build the plan · As soon as it is read' })
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'asks', asks: 1, small: false, looked: true, version: 'p3' } }) }))
+    expect(hook.result.current[0]).toMatchObject({ state: 'needs-input', meta: 'One question waits for you', autoOpenToken: 'plan:K1:2:asks' })
     // The agent adds a step: the entry opens again. Every step saved: ready to launch.
-    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ standing: 'ready', total: 3, members: [member(7, 'saved'), member(8, 'saved'), member(9, 'saved')] }) }))
-    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ state: 'queued', meta: 'Ready to launch', autoOpenToken: 'plan:K1:3' }))
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ standing: 'ready', total: 3, members: [member(7, 'saved'), member(8, 'saved'), member(9, 'saved')], intent: undefined }) }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ state: 'queued', meta: 'Ready to launch', autoOpenToken: 'plan:K1:3', wantsPrimary: false }))
     // Launched: it says how far the chain is, and asks for the person when a Spec stops.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'working', done: 1, current: 8 }) }))
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'running', state: 'working', working: true, meta: '1/2 finished', autoOpenToken: null }))

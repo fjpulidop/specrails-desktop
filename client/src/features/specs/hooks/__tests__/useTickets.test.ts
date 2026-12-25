@@ -206,6 +206,14 @@ describe('useTickets', () => {
       expect(result.current.newTicketIds.has(5)).toBe(true)
     })
 
+    it('says nothing of an Intent: its card opens by itself where it is being defined', async () => {
+      const { result } = renderHook(() => useTickets())
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => { wsHandler?.({ type: 'ticket_created', projectId: 'proj-1', ticket: makeTicket({ id: 6, title: 'Export the customers', status: 'draft' }) }) })
+      expect(result.current.newTicketIds.has(6)).toBe(true)
+      expect(mockToastSuccess).not.toHaveBeenCalled()
+    })
+
     it('deduplicates already-known ticket IDs', async () => {
       ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
         ok: true,

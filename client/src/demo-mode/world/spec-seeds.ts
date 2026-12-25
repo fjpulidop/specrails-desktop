@@ -1,11 +1,12 @@
 /** Specs that already exist when a scene opens, brought to where they stand by the rules of a Spec themselves. */
 import type { LocalTicket } from '../../types'
+import { beginReading, closeReading } from '../../../../server/modules/specs/domain/intent-card'
 import {
   acceptCriteria, activeCriteria, applyReaderPass, applyReview, closeSpec, markDelivered, markProofsPassed, newIntent, proposeIntent, registerProof, saveSpec, setRepositories, startBuilding, stopBuilding,
   type SpecRecord, type SpecStop,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { DEMO_REPOSITORY } from './project'
-import type { BuildScript } from './scene'
+import type { BuildScript, Scene } from './scene'
 import { demoHash } from './spec-world'
 
 export interface SeedIntent { title: string; problem: string; outcome: string; criteria: Array<{ text: string; kind?: 'judgement' }>; constraints?: string[]; outOfScope?: string[] }
@@ -14,6 +15,12 @@ export interface SeedIntent { title: string; problem: string; outcome: string; c
 export function savedSpec(id: number, intent: SeedIntent, at: string, conversationId?: string): SpecRecord {
   const defined = proposeIntent(setRepositories(newIntent(id, at, conversationId ? { conversationId } : {}), [DEMO_REPOSITORY.id], at), { ...intent }, 'person', at)
   return saveSpec(applyReaderPass(acceptCriteria(defined, undefined, at), [], demoHash, at), at)
+}
+
+/** Presented and read, with what the reading asked already settled: it waits for the person's yes. */
+export function alreadyRead(presented: SpecRecord, { reader, settles }: Pick<Scene, 'reader' | 'settles'>, at: string): SpecRecord {
+  const read = applyReaderPass(beginReading(presented, 1, at), reader(presented), demoHash, at)
+  return closeReading(settles?.(read, at) ?? read, demoHash, at)
 }
 
 type SeedProof = NonNullable<BuildScript['steps'][number]['proofs']>[number]

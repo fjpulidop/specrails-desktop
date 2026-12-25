@@ -38,18 +38,14 @@
     "criteria": "基準",
     "constraints": "制約",
     "outOfScope": "対象外",
-    "questions": "未解決の問い"
+    "careful": "注意すること",
+    "found": "プロジェクトで見つかったこと"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Spec のブランチ",
     "intentEmpty": "Intent を定義中",
-    "intent_one": "基準 {{count}} 件の Intent",
-    "intent_other": "基準 {{count}} 件の Intent",
-    "intentPending_one": "保存まであと {{count}} 件",
-    "intentPending_other": "保存まであと {{count}} 件",
-    "intentReady": "保存できます",
     "building": "あなたと一緒に実装中",
     "task": {
       "amendment": "エージェントが基準の改定を求めています",
@@ -61,71 +57,157 @@
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "どれも、誰が見ても「はい」か「いいえ」で答えられるものにします。",
     "criterionLabel": "基準 {{id}}",
     "kindLabel": "{{id}} を満たしたと判断できるのは誰か",
-    "accept": "受け入れる",
-    "accepted": "受け入れ済み",
-    "acceptAll_one": "保留中の {{count}} 件を受け入れる",
-    "acceptAll_other": "保留中の {{count}} 件を受け入れる",
-    "wordedByAgent": "エージェントが文面を作成",
     "addCriterion": "基準を追加",
     "removeCriterion": "{{id}} を削除",
-    "onePerLine": "1 行に 1 つ",
-    "questionsHint": "それぞれに答えるか、エージェントに任せます。",
-    "answerLabel": "回答：{{question}}",
-    "delegate": "エージェントに任せる",
     "delegated": "エージェントに任せました。エージェントが判断し、理由を記録します。",
-    "readerHeading": "初見の読み手がマークした点",
-    "gapsHeading": "保存する前に",
-    "readyUnread": "不足はありません。保存すると、まずこの会話を見ていない初見の読み手が読みます。",
-    "readyChanged": "不足はありません。保存すると、まず初見の読み手が前回から変わった部分を読みます。",
-    "readyRead": "不足はなく、初見の読み手も読み終えています。",
-    "check": "初見の読み手に確認してもらう",
-    "checking": "読み取り中…",
-    "save": "Spec として保存",
-    "saving": "保存中…",
     "placeholder": {
       "title": "ひとことで表す名前",
       "problem": "なぜやる価値があるのか",
       "outcome": "完了したときに成り立っていること",
-      "criterion": "完了したときに確認できること",
-      "answer": "あなたの回答",
-      "constraints": "守るべきこと：技術、互換性、スタイル",
-      "outOfScope": "手を付けないもの"
-    },
-    "mark": {
-      "label": "読み手のマーク",
-      "suggestion": "提案：",
-      "useSuggestion": "提案を使う",
-      "addAsCriterion": "基準として追加",
-      "dismiss": "このままでよい",
-      "answerPlaceholder": "あなたの回答…",
-      "delegate": "エージェントに任せる"
+      "criterion": "完了したときに確認できること"
     },
     "gap": {
       "title": "タイトルがありません。",
       "problem": "どの課題を解決するのかが書かれていません。",
       "outcome": "完了したときに何が成り立つのかが書かれていません。",
       "criteria": "基準が少なくとも 1 件必要です。",
-      "acceptance_one": "{{ids}} はエージェントが文面を作成したもので、あなたの受け入れを待っています。",
-      "acceptance_other": "{{ids}} はエージェントが文面を作成したもので、あなたの受け入れを待っています。",
-      "questions_one": "未解決の問い {{count}} 件が、回答もエージェントへの一任もされていません。",
-      "questions_other": "未解決の問い {{count}} 件が、回答もエージェントへの一任もされていません。",
-      "marks_one": "読み手のマーク {{count}} 件が、解決も見送りもされていません。",
-      "marks_other": "読み手のマーク {{count}} 件が、解決も見送りもされていません。",
       "repositories": "作業が変更するリポジトリが示されていません。"
     }
   },
+  "card": {
+    "state": {
+      "looking": "エージェントがプロジェクトを見ています",
+      "reading": "自動チェックが先入観なしで読んでいます",
+      "settling": "自動チェック：見つかった点をエージェントが解決しています",
+      "ready": "準備ができました。自動チェックが読みました",
+      "asks_one": "1 件の質問があなたの回答を待っています",
+      "asks_other": "{{count}} 件の質問があなたの回答を待っています",
+      "unread": "自動チェックはまだ読んでいません。最初に読みます",
+      "changed": "自動チェックが読んだあとに変わりました。変わったところを先に読みます",
+      "failed": "自動チェックが読めませんでした",
+      "failedWhy": "あなたの操作が原因ではありません。{{reason}}",
+      "incomplete": "まだそろっていません",
+      "notLooked": "プロジェクトを見ずに書かれています"
+    },
+    "retry": "再試行",
+    "small": {
+      "name": "小さな変更",
+      "full": "もっと詳しく見る",
+      "back": "小さな変更として扱う"
+    },
+    "questions": "あなたが決めること",
+    "recommended": "推奨",
+    "other": "その他…",
+    "youDecide": "エージェントに任せる",
+    "answerFirst": "先にこれに答えてください",
+    "answerTo": "あなたの回答：{{question}}",
+    "yourAnswer": "あなたの回答",
+    "criteria": "完成したとき",
+    "shown": "確かめ方：{{how}}",
+    "shownLabel": "確かめ方：",
+    "shownOf": "{{id}} の確かめ方",
+    "shownPlaceholder": "何をして、何が見えるか",
+    "before": "以前の文面：{{text}}",
+    "renamed": "以前の名前：{{text}}",
+    "fromRecommended": "推奨の回答によるもの",
+    "decisions": "何も言われなければ、こうします",
+    "why": "理由",
+    "instead": "代わりに：{{text}}",
+    "insteadOf": "次の代わりに望むこと：{{text}}",
+    "whatInstead": "代わりに望むこと",
+    "asYouAsked": "ご希望どおり",
+    "turned": "以前：{{text}}",
+    "back": "元のままにする",
+    "decidedLater": "実装しながら決めます",
+    "seeing": "どう見えるか：{{how}}",
+    "sketch": "スケッチ",
+    "sketchLarge": "大きく見る",
+    "careful": "注意：{{text}}",
+    "fresh": {
+      "new": "新規",
+      "changed": "変更あり"
+    },
+    "details": "詳細",
+    "outOfScope": "今回やらないこと",
+    "constraints": "守るべきこと",
+    "found": "見つけたこと",
+    "foundParts": {
+      "places": "作業する場所",
+      "today": "今の動き",
+      "reuse": "すでにあって使えるもの",
+      "commands": "チェックの方法",
+      "discarded": "見たうえで外したもの"
+    },
+    "check": {
+      "settled_one": "自動チェック：1 件を解決",
+      "settled_other": "自動チェック：{{count}} 件を解決",
+      "nothing": "自動チェック：変えるところはありません",
+      "nothingHint": "全体を読みましたが、変えるところはありませんでした。",
+      "open_one": "自動チェック：まだ変えたい点が 1 件",
+      "open_other": "自動チェック：まだ変えたい点が {{count}} 件",
+      "after": "最後に読んだあとの書き換え",
+      "run": "自動チェックを実行",
+      "about": "対象：{{text}}",
+      "suggests": "提案：{{text}}",
+      "with": "解決方法：{{text}}",
+      "reworded": "Intent を変更して解決",
+      "left": "あなたがそのままにしました",
+      "toBuilder": "エージェントが実装しながら決め、理由を伝えます"
+    },
+    "useIt": "採用する",
+    "fine": "このままでよい",
+    "sortItOut": "エージェントに解決してもらう",
+    "sent": "エージェントに送信済み",
+    "unplaced": {
+      "title": "あなたが書いた内容ですが、対象だった部分はもうありません",
+      "send": "エージェントに送る",
+      "drop": "破棄する"
+    },
+    "agree": {
+      "live": "今すぐ実装",
+      "alone": "単独で実装させる",
+      "save": "保存だけする",
+      "plan": "プランを実装",
+      "whenRead": "読み終わりしだい",
+      "kept": "考えが変わったら、もう一度押してください",
+      "recommended_one": "1 件の質問は推奨の回答で",
+      "recommended_other": "{{count}} 件の質問は推奨の回答で"
+    },
+    "off": {
+      "autoCheck": "自動チェックが進めています。終わると保存します",
+      "asks_one": "1 件の質問への回答を待っています",
+      "asks_other": "{{count}} 件の質問への回答を待っています",
+      "needsGit": "実装するには、このプロジェクトに Git リポジトリが必要です。プロジェクト設定で追加してください",
+      "building": "このミッションは #{{id}} を実装中です。先に納品するか、こちらは単独で実装させてください"
+    },
+    "limits": "制限…",
+    "marksLeft_one": "自動チェックにはまだ変えたい点が 1 件あります。このまま進めるには、もう一度押してください",
+    "marksLeft_other": "自動チェックにはまだ変えたい点が {{count}} 件あります。このまま進めるには、もう一度押してください",
+    "changedSince": "たった今変わりました。進める前に、もう一度読んでください",
+    "takenOut": "一部の内容が外されました。進める前に、もう一度読んでください",
+    "notice": {
+      "changed": "読んでいる間に Intent が変わりました",
+      "needsYou": "Intent が進む前に、あなたの対応が必要です"
+    },
+    "undo": "元に戻す",
+    "undoLate": "すでに実装中です。実装を停止するか、会話で変更を頼んでください。",
+    "youSaid": "あなたの言葉：「{{words}}」",
+    "notStarted": "保存しましたが、開始できませんでした：{{reason}}",
+    "noPlace": "すべてのレールが使用中です（{{running}}/{{most}}）。空きしだい開始します",
+    "step": {
+      "name": "ステップ {{step}}",
+      "criteria_one": "基準 {{count}} 件",
+      "criteria_other": "基準 {{count}} 件",
+      "waits": "最後の基準はあとで書かれます：{{text}}"
+    }
+  },
   "autoCheck": {
-    "name": "自動チェック",
-    "explain": "基準を承認し、質問はエージェントに任せ、読み手の提案を採用して、保存できるまで読み直します。その後保存します。",
+    "explain": "推奨の回答を採用し、読み手の指摘を解決して保存します。あなたにしか答えられないことが残っていれば、止まって質問します。",
     "running": "自動チェック · {{pass}}/{{max}} 回目",
     "stop": "停止",
     "before": "変更前",
-    "hint_one": "初見の読み手が読んでいます。これまでに {{count}} 件を解決しました。Intent を編集すると停止します。",
-    "hint_other": "初見の読み手が読んでいます。これまでに {{count}} 件を解決しました。Intent を編集すると停止します。",
     "passes_one": "自動チェック · {{count}} 回",
     "passes_other": "自動チェック · {{count}} 回",
     "end": {
@@ -160,6 +242,10 @@
       "verified": "現在の内容で検証済み",
       "judgement": "あなたが判断",
       "retired": "{{amendment}} により取り下げ"
+    },
+    "since": {
+      "added": "あなたの同意のあとにエージェントが追加",
+      "changed": "あなたの同意のあとにエージェントが書き換え"
     }
   },
   "amend": {
@@ -241,6 +327,11 @@
     "by": {
       "agent": "エージェント",
       "person": "あなた"
+    },
+    "answer": {
+      "person": "あなたの回答",
+      "recommended": "推奨の回答",
+      "delegated": "エージェントに一任"
     }
   },
   "rules": {
@@ -403,14 +494,14 @@
   },
   "build": {
     "prompt": "保存しました。エージェントと一緒に実装するか、エージェントに単独で実装させます。",
-    "live": "ライブで実装",
-    "alone": "レールで起動…"
+    "live": "今すぐ実装",
+    "alone": "単独で実装させる…"
   },
   "launch": {
     "moreRules": "その他のルール",
     "forProject": "このプロジェクトの今後の Spec にもこのルールを使う",
     "title": {
-      "launch": "レールで起動",
+      "launch": "レールで単独で実装させる",
       "relaunch": "余裕を持たせて再起動",
       "rules": "この Spec のルール"
     },
@@ -489,8 +580,6 @@
     "limitSpent": "支出上限に達しました",
     "specrailsFailed": "Specrails 自体が失敗しました。あなたの操作が原因ではありません。",
     "unreachable": "Spec を読み込めませんでした",
-    "readerMarks_one": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
-    "readerMarks_other": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
     "openLimit": "上限を変更",
     "limitSpentDetail": "{{name}}：{{spent}} を使用済み。上限を上げるか解除するか、{{when}} までお待ちください。",
     "limitSpentDetailNoReset": "{{name}}：{{spent}} を使用済み。上限を上げるか解除するか、リセットをお待ちください。",
@@ -537,10 +626,9 @@
     "stoppedAt": "#{{id}} が停止しました。後ろの Spec は再開されるまで待ちます。",
     "planHint_one": "保存されていない Intent が {{count}} 件あります。",
     "planHint_other": "保存されていない Intent が {{count}} 件あります。",
-    "nextIntent": "次の Intent: #{{id}} {{title}}",
     "autoCheck": {
       "start": "{{count}} 件すべてを自動チェック",
-      "explain": "プランのすべての Intent を順番に処理して保存します。基準を承認し、質問はエージェントに任せ、読み手の提案を採用します。プランは開始しません。",
+      "explain": "プランのすべての Intent を順番に処理します。推奨の回答を採用し、読み手の指摘を解決して、1 件ずつ保存します。あなたにしか答えられないところで止まり、プランは開始しません。",
       "running": "自動チェック · Spec {{position}}/{{total}}",
       "pass": "{{pass}}/{{max}} 回目",
       "needsYou": "あなたの対応が必要",
@@ -599,8 +687,6 @@
     "strip": {
       "headline_one": "{{count}} 件の Spec のプラン",
       "headline_other": "{{count}} 件の Spec のプラン",
-      "unsaved_one": "未保存 {{count}} 件",
-      "unsaved_other": "未保存 {{count}} 件",
       "ready": "開始できます"
     },
     "startsItself": "チェーン「{{name}}」が順番になったら開始します。",

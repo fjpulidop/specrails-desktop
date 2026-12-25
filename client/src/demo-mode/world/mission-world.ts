@@ -15,7 +15,11 @@ const turns = new Map<string, Promise<void>>()
 const done = new Map<string, number>()
 /** The missions a screen has asked for in full. */
 const read = new Set<string>()
-const live = new Map<string, { text: string; startedAt: string }>()
+/** `key`: of the turn Specrails gave. `cut`: ends it where it is. */
+interface LiveTurn { text: string; startedAt: string; key?: string; cut?: () => void }
+const live = new Map<string, LiveTurn>()
+/** Turns Specrails gave and took back: one that still waits does not begin. */
+const takenBack = new Set<string>()
 /** Missions in the trash, and since when. */
 const trash = new Map<string, string>()
 let sequence = 0
@@ -27,6 +31,7 @@ let onWork: (conversationId: string) => void = () => undefined
 let generation = 0
 
 export class SceneOver extends Error {}
+class TurnCut extends Error {}
 
 export interface ToolStep { tool: string; input: string; output?: string; ms?: number }
 export interface PlanStep { id: string; content: string; status: 'pending' | 'in_progress' | 'completed' }
@@ -57,7 +62,7 @@ export const missionWorld = {
   reset(options: { pace?: number; onWork?: (conversationId: string) => void } = {}): void {
     generation++
     onWork = options.onWork ?? (() => undefined)
-    conversations.clear(); messages.clear(); turns.clear(); live.clear(); read.clear(); done.clear(); trash.clear()
+    conversations.clear(); messages.clear(); turns.clear(); live.clear(); read.clear(); done.clear(); trash.clear(); takenBack.clear()
     pace = options.pace ?? 1
   },
   add(conversation: AgentConversation, rows: AgentMessage[]): void {
@@ -143,28 +148,41 @@ export const missionWorld = {
     return enqueue(conversationId, play, () => {
       const row = append(conversationId, { role: 'user', content: text, context_refs: refs, delivery_status: 'delivered', queue_id: key })
       broadcast({ type: 'agent_dequeued', conversationId, queueId: key, messageId: row.id, text, contextRefs: refs })
-    })
+    }, key)
+  },
+  /** Takes a turn of Specrails back: it does not begin, or it ends where it is, with what was said so far. */
+  takeBack(conversationId: string, key: string): void {
+    takenBack.add(key)
+    const turn = live.get(conversationId)
+    if (turn?.key === key) turn.cut?.()
+  },
+  /** Puts a mission away, on every screen. It keeps its history. */
+  archive(id: string): void {
+    if (missionWorld.update(id, { archivedAt: new Date().toISOString() })) broadcast({ type: 'agent_conversation_changed', conversationId: id })
   },
 }
 
-function enqueue(conversationId: string, play: (stage: TurnStage) => Promise<void>, before?: () => void): Promise<void> {
+function enqueue(conversationId: string, play: (stage: TurnStage) => Promise<void>, before?: () => void, key?: string): Promise<void> {
   const mine = generation
   const run = (turns.get(conversationId) ?? Promise.resolve()).then(async () => {
-    if (mine !== generation) return
+    if (mine !== generation || (key && takenBack.has(key))) return
     before?.()
-    try { await playTurn(conversationId, mine, play) } catch (error) { if (!(error instanceof SceneOver)) throw error }
+    try { await playTurn(conversationId, mine, play, key) } catch (error) { if (!(error instanceof SceneOver)) throw error }
   })
   const settled = run.finally(() => { if (turns.get(conversationId) === settled) turns.delete(conversationId) })
   turns.set(conversationId, settled)
   return settled
 }
 
-async function playTurn(conversationId: string, mine: number, play: (stage: TurnStage) => Promise<void>): Promise<void> {
+async function playTurn(conversationId: string, mine: number, play: (stage: TurnStage) => Promise<void>, key?: string): Promise<void> {
+  const state: LiveTurn = { text: '', startedAt: new Date().toISOString(), ...(key ? { key } : {}) }
   const pause = async (ms: number): Promise<void> => {
-    await new Promise<void>(resolve => { window.setTimeout(resolve, ms * pace) })
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(resolve, ms * pace)
+      state.cut = () => { window.clearTimeout(timer); reject(new TurnCut()) }
+    })
     if (mine !== generation) throw new SceneOver()
   }
-  const state = { text: '', startedAt: new Date().toISOString() }
   live.set(conversationId, state)
   const stage: TurnStage = {
     pause,
@@ -190,14 +208,19 @@ async function playTurn(conversationId: string, mine: number, play: (stage: Turn
       missionWorld.note(conversationId, { kind: 'mission-plan', v: 2, title: null, steps: steps.map(step => ({ ...step, helpers: [] })), at })
     },
   }
+  let wasCut = false
   try {
     await pause(500)
     await play(stage)
+  } catch (error) {
+    if (!(error instanceof TurnCut)) throw error
+    wasCut = true
   } finally {
     live.delete(conversationId)
   }
-  const row = append(conversationId, { role: 'assistant', content: state.text })
-  missionWorld.update(conversationId, { updated_at: row.created_at })
-  broadcast({ type: 'agent_done', conversationId, messageId: row.id, fullText: state.text })
+  // One that was cut before it said anything leaves no message.
+  const row = wasCut && !state.text ? undefined : append(conversationId, { role: 'assistant', content: state.text })
+  if (row) missionWorld.update(conversationId, { updated_at: row.created_at })
+  broadcast({ type: 'agent_done', conversationId, ...(row ? { messageId: row.id } : {}), fullText: state.text })
   onWork(conversationId)
 }

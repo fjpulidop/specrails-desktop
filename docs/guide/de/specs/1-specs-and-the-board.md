@@ -4,7 +4,7 @@ Eine Spec ist die Vereinbarung für eine Änderung: das Problem, das Ergebnis un
 
 ## Woher eine Spec kommt
 
-Jede Spec entsteht aus einem Gespräch. **Neue Spec** auf dem Board (**⌘↵**) öffnet eine neue Mission im Projekt; der Agent legt den [Intent](../missions/2-from-intent-to-spec.md) mit dir fest, und du speicherst ihn. Ein Intent, der noch festgelegt wird, erscheint schon auf dem Board.
+Jede Spec entsteht aus einem Gespräch. **Neue Spec** auf dem Board (**⌘↵**) öffnet eine neue Mission im Projekt; der Agent schreibt den [Intent](../missions/2-from-intent-to-spec.md), und dein Ja speichert ihn. Ein Intent, der auf dein Ja wartet, erscheint schon auf dem Board.
 
 ## Ihr Zustand
 
@@ -12,7 +12,7 @@ Jede Karte zeigt den Zustand ihrer Spec:
 
 | Zustand | Was er bedeutet |
 | --- | --- |
-| **Intent** | Wird noch festgelegt |
+| **Intent** | Wartet auf dein Ja |
 | **Gespeichert** | Bereit zum Bauen |
 | **Wird gebaut** | Ein Agent baut sie, mit dir oder **Auf einem Rail** |
 | **Gestoppt** | Allein gebaut, hat sie gestoppt; die Karte sagt, welche Regel sie gestoppt hat |

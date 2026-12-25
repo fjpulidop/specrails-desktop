@@ -40,154 +40,6 @@ const launch = async (): Promise<void> => {
   await waitFor(() => expect(confirm).toBeEnabled())
   fireEvent.click(confirm)
 }
-const intent = (over: Partial<SpecRecord> = {}): SpecRecord => specRecord({ state: 'intent', savedAt: undefined, criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'It looks tidy.', kind: 'judgement', accepted: true, proposedBy: 'person' }], ...over })
-
-describe('an Intent in the panel', () => {
-  it('says whether saving will first show a fresh reader all of it, what changed, or nothing', async () => {
-    const settled = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }] })
-    const view = await panel(standingOf(settled, { unread: true }))
-    expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows it to a fresh reader, who has not seen this conversation.')
-    // Before Save as Spec the reader has not read it: the check is not offered yet.
-    expect(screen.queryByTestId('spec-intent-check')).not.toBeInTheDocument()
-    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: true })
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await screen.findByTestId('spec-intent-check')
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows a fresh reader what changed since it was read.'))
-    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: false })
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Nothing is missing and a fresh reader has read it.'))
-  })
-
-  it('shows what is missing and keeps Save off until nothing is', async () => {
-    await panel(standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })))
-    expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-state', 'intent')
-    const gaps = within(screen.getByTestId('spec-intent-gaps')).getAllByRole('listitem').map((item) => item.textContent)
-    expect(gaps).toEqual(['C1 is worded by the agent and waits for you to accept it.', '1 open question is neither answered nor left to the agent.'])
-    expect(screen.getByTestId('spec-intent-save')).toBeDisabled()
-    expect(screen.getByText('Worded by the agent')).toBeInTheDocument()
-  })
-
-  it('accepts a criterion, leaves a question to the agent and saves, each through its own call', async () => {
-    const { calls, now } = await panel(standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })), (call, state) => {
-      if (call.path.endsWith('/record/accept')) state.current = standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }], criteria: state.current.record.criteria.map((criterion) => ({ ...criterion, accepted: true })) }))
-      if (call.path.endsWith('/record/intent')) state.current = standingOf({ ...state.current.record, openQuestions: [{ question: 'Comma or semicolon?', delegated: true }], readerSeen: {} })
-      if (call.path.endsWith('/record/save')) state.current = standingOf({ ...state.current.record, state: 'saved' })
-      return undefined
-    })
-    fireEvent.click(screen.getByTestId('spec-intent-accept'))
-    await waitFor(() => expect(screen.queryByTestId('spec-intent-accept')).not.toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('spec-intent-delegate'))
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('a fresh reader has read it'))
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await waitFor(() => expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-state', 'saved'))
-    expect(calls).toEqual([
-      { method: 'POST', path: '/tickets/7/record/accept', body: { ids: ['C1'] } },
-      { method: 'PUT', path: '/tickets/7/record/intent', body: { openQuestions: [{ question: 'Comma or semicolon?', delegated: true }] } },
-      { method: 'POST', path: '/tickets/7/record/save', body: {} },
-    ])
-    expect(now.current.record.state).toBe('saved')
-    expect(screen.getByTestId('spec-panel-build')).toBeInTheDocument()
-  })
-
-  it('puts a reader’s mark beside what it is about, and settles it by using its suggestion or saying it is fine', async () => {
-    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'agent' }],
-      marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: '“Fast” sets no time.', suggestion: 'The download starts within 2 s for 10,000 rows.', state: 'open', at: '' }, { id: 'M2', about: 'coverage', text: 'Nothing says the file downloads.', suggestion: 'Pressing Export downloads the CSV.', state: 'open', at: '' }, { id: 'M3', about: 'question', text: 'All pages or the visible one?', state: 'open', at: '' }] })
-    const { calls } = await panel(standingOf(marked))
-    const criterion = screen.getByTestId('spec-intent-criterion')
-    expect(within(criterion).getByTestId('spec-mark')).toHaveTextContent('“Fast” sets no time.')
-    expect(within(screen.getByTestId('spec-intent-loose-marks')).getAllByTestId('spec-mark')).toHaveLength(2)
-    expect(screen.getByTestId('spec-intent-save')).toBeDisabled()
-    fireEvent.click(within(criterion).getByTestId('spec-mark-apply'))
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]).toEqual({ method: 'PUT', path: '/tickets/7/record/intent', body: { criteria: [{ id: 'C1', text: 'The download starts within 2 s for 10,000 rows.', kind: 'checkable' }] } })
-    // A coverage mark asks for a criterion that is missing: adding it answers the mark.
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-apply')[1]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-apply')[1]!)
-    await waitFor(() => expect(calls).toHaveLength(3))
-    expect(calls[1]!.body).toEqual({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable' }, { text: 'Pressing Export downloads the CSV.' }] })
-    expect(calls[2]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/dismiss', body: {} })
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-dismiss')[2]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-dismiss')[2]!)
-    await waitFor(() => expect(calls).toHaveLength(4))
-    expect(calls[3]!.path).toBe('/tickets/7/record/marks/M3/dismiss')
-  })
-
-  it('lets the person answer a question the reader asked, or leave it to the agent', async () => {
-    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
-      marks: [{ id: 'M1', about: 'question', text: 'Comma or semicolon?', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'Which columns?', state: 'open', at: '' }] })
-    const { calls } = await panel(standingOf(marked))
-    const answers = screen.getAllByTestId('spec-mark-answer')
-    expect(answers).toHaveLength(2)
-    expect(screen.getAllByTestId('spec-mark-delegate')[0]).toHaveTextContent('Leave it to the agent')
-    fireEvent.focus(answers[0]!)
-    fireEvent.change(answers[0]!, { target: { value: 'Comma.' } })
-    fireEvent.blur(answers[0]!)
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M1/answer', body: { answer: 'Comma.' } })
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-delegate')[1]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-delegate')[1]!)
-    await waitFor(() => expect(calls).toHaveLength(2))
-    expect(calls[1]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/answer', body: { delegated: true } })
-    // A mark about a criterion is not a question: it has no answer of its own.
-    expect(screen.getAllByTestId('spec-mark')).toHaveLength(2)
-  })
-
-  it('starts Auto Check with criteria and questions pending, shows the pass it is on, and can stop it', async () => {
-    const pending = intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })
-    const running = { state: 'running' as const, pass: 2, maxPasses: 4, startedAt: '', changes: [{ kind: 'accepted' as const, pass: 0, criterionId: 'C1', text: 'x' }] }
-    const { calls } = await panel(standingOf(pending), (call, state) => {
-      if (call.path.endsWith('/record/auto-check')) state.current = standingOf({ ...pending, autoCheck: running })
-      if (call.path.endsWith('/auto-check/stop')) state.current = standingOf({ ...pending, autoCheck: { ...running, state: 'stopped', reason: 'person' } })
-      return undefined
-    })
-    fireEvent.click(screen.getByTestId('spec-auto-check'))
-    expect(await screen.findByTestId('spec-auto-check-running')).toHaveTextContent('Auto Check · pass 2 of 4')
-    expect(screen.queryByTestId('spec-intent-save')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('spec-auto-check-stop')).not.toBeDisabled())
-    fireEvent.click(screen.getByTestId('spec-auto-check-stop'))
-    const report = await screen.findByTestId('spec-auto-check-report')
-    expect(report).toHaveTextContent('Auto Check · 2 passes')
-    expect(report).toHaveTextContent('You stopped it.')
-    expect(calls.map((call) => call.path)).toEqual(['/tickets/7/record/auto-check', '/tickets/7/record/auto-check/stop'])
-  })
-
-  it('does not offer Auto Check while something only the person can write is missing', async () => {
-    await panel(standingOf(intent({ outcome: '' })))
-    expect(screen.getByTestId('spec-auto-check')).toBeDisabled()
-  })
-
-  it('lists, once saved, what Auto Check settled without the person', async () => {
-    await panel(standingOf(specRecord({ autoCheck: { state: 'saved', pass: 3, maxPasses: 4, startedAt: '', endedAt: '', changes: [{ kind: 'reworded', pass: 1, criterionId: 'C1', text: 'Within 2 s.', before: 'Fast.' }, { kind: 'delegated', pass: 1, text: 'Which files?' }] } })))
-    const report = screen.getByTestId('spec-auto-check-report')
-    expect(report).toHaveTextContent('Auto Check · 3 passes')
-    expect(report).toHaveTextContent('1 criterion reworded · 1 question left to the agent')
-    expect(within(report).getByText('Fast.').tagName).toBe('DEL')
-  })
-
-  it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
-    let status = 409
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')
-      ? { status, body: status === 409 ? { error: 'not-an-intent', detail: 'This Spec is already saved.' } : { error: 'specrails_failure', detail: 'The Intent could not be read.' } } : undefined)
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
-    expect(notifyError.mock.calls[0]).toEqual(['That could not be done', expect.objectContaining({ detail: 'This Spec is already saved.' })])
-    status = 502
-    await waitFor(() => expect(screen.getByTestId('spec-intent-check')).not.toBeDisabled())
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(2))
-    expect(notifyError.mock.calls[1]![0]).toBe('Specrails itself failed. Nothing you did caused it.')
-    expect(notifyError.mock.calls[1]![1]).toMatchObject({ detail: 'The Intent could not be read.' })
-  })
-
-  it('says why a save was refused when the fresh reader left marks, without dumping them (the card shows them)', async () => {
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }] })), (call) => call.path.endsWith('/record/save')
-      ? { status: 409, body: { error: 'not-sufficient', detail: 'The reader left marks that are neither resolved nor dismissed.', details: ['M1: one', 'M2: two'] } } : undefined)
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
-    expect(notifyError.mock.calls[0]![0]).toBe('Not saved: the fresh reader left 2 marks. Use their suggestions, mark them as fine, or change the Intent.')
-    expect(notifyError.mock.calls[0]![1]).not.toHaveProperty('detail')
-  })
-})
 
 describe('a saved Spec in the panel', () => {
   it('is built live in the conversation that defined it, which opens when the panel is not already in it', async () => {
@@ -225,6 +77,46 @@ describe('a saved Spec in the panel', () => {
     if (dialog) await launch()
     await waitFor(() => expect(opened).toEqual(['conv-2']))
     expect(calls.at(-1)!.body).toMatchObject({ conversationId: 'conv-1' })
+  })
+
+  it('reads in the order of its card: what it does, what will be true, what was decided, and then why and how far', async () => {
+    await panel(standingOf(specRecord({
+      seeing: 'Open Customers, press Export and open the file.', careful: ['they asked to be forgotten.'], outOfScope: ['The orders.'],
+      criteria: [{ id: 'C1', text: 'There is an Export button.', kind: 'checkable', accepted: true, proposedBy: 'agent', shown: 'Open Customers: it is beside the search.' }],
+      decisions: [{ id: 'D1', text: 'It goes in the bar.', reason: '', at: '', by: 'agent' }],
+    })))
+    const parts = ['spec-outcome', 'spec-criteria', 'spec-decisions', 'spec-text'].map((id) => screen.getByTestId(id))
+    expect([...parts].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).toEqual(parts)
+    expect(parts[0]).toHaveTextContent('How you will see it: Open Customers, press Export and open the file.')
+    expect(within(parts[1]!).getByTestId('spec-criterion')).toHaveTextContent('How it is shown: Open Customers: it is beside the search.')
+    expect(within(parts[3]!).getAllByRole('term').map((item) => item.textContent)).toEqual(['Careful with', 'Problem', 'Constraints', 'Out of scope'])
+  })
+
+  it('keeps what they answered, what went as recommended, what was left to the agent and what they turned over', async () => {
+    const decision = { reason: 'Orders has its own there.', at: '', by: 'agent' as const, defining: true as const }
+    await panel(standingOf(specRecord({
+      openQuestions: [{ question: 'Who can export?', answer: 'Only the owner', settledBy: 'person', said: { text: 'only me, please', at: '' } }, { question: 'What separates the columns?', answer: 'Semicolon', settledBy: 'recommended' }, { question: 'Where does the code go?', delegated: true }],
+      decisions: [{ id: 'D1', text: 'The button goes beside the search.', ...decision }, { id: 'D2', text: 'It goes in the menu.', ...decision, by: 'person', turned: { text: 'It goes in the header.', reason: '', at: '' } }],
+    })))
+    expect(screen.getAllByTestId('spec-answer').map((item) => item.textContent)).toEqual(['Who can export? Only the ownerYou answered · You said: “only me, please”', 'What separates the columns? SemicolonThe recommended answer', 'Where does the code go? Left to the agent'])
+    expect(screen.getAllByTestId('spec-decision').map((item) => item.textContent)).toEqual(['D1The button goes beside the search.Orders has its own there. · the agent', 'D2It goes in the menu.It was: It goes in the header.'])
+  })
+
+  it('has what was found in the project, and how each mark was settled, one word each', async () => {
+    await panel(standingOf(specRecord({ found: { at: '', places: [{ path: 'src/customers/List.tsx', why: 'the list' }] }, marks: [{ id: 'M1', about: 'question', text: 'Which separator?', state: 'resolved', settled: { by: 'agent', text: 'A semicolon.', at: '' }, at: '' }, { id: 'M2', about: 'coverage', text: 'Nothing says who can export.', state: 'resolved', settled: { by: 'builder', text: '', at: '' }, at: '' }] })))
+    expect(screen.queryByText('src/customers/List.tsx')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'What was found in the project' }))
+    expect(screen.getByText('src/customers/List.tsx')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Auto Check: 2 things settled' }))
+    expect(screen.getAllByTestId('spec-mark').map((item) => item.textContent)).toEqual(['Which separator?A semicolon.', 'Nothing says who can export.The agent decides it as it builds, and says why'])
+  })
+
+  it('lists what Auto Check settled without the person', async () => {
+    await panel(standingOf(specRecord({ autoCheck: { state: 'saved', pass: 2, maxPasses: 2, startedAt: '', endedAt: '', changes: [{ kind: 'reworded', pass: 1, criterionId: 'C1', text: 'Within 2 s.', before: 'Fast.' }, { kind: 'delegated', pass: 1, text: 'Which files?' }] } })))
+    const report = screen.getByTestId('spec-auto-check-report')
+    expect(report).toHaveTextContent('Auto Check · 2 passes')
+    expect(report).toHaveTextContent('1 criterion reworded · 1 question left to the agent')
+    expect(within(report).getByText('Fast.').tagName).toBe('DEL')
   })
 
   it('is launched on a rail with the rules the person sets, and only what they changed is written', async () => {
@@ -347,14 +239,29 @@ describe('a Spec that is being built, in the panel', () => {
   })
 
   it('lets the person answer an amendment the agent asked for', async () => {
-    const pending = { id: 'A1', change: 'changed' as const, criterionId: 'C1', before: 'There is an Export button.', after: 'There is an Export menu.', reason: 'The toolbar has no room.', at: '', by: 'agent' as const, state: 'pending' as const }
+    const pending = { id: 'A1', change: 'changed' as const, criterionId: 'C1', before: 'There is an Export button.', after: 'There is an Export menu.', shown: 'Open Customers and press the menu.', reason: 'The toolbar has no room.', at: '', by: 'agent' as const, state: 'pending' as const }
     const { calls } = await panel(building({ amendments: [pending] }, { gaps: [{ kind: 'amendment', text: '', refs: ['A1'] }] }))
     const task = screen.getByTestId('spec-task-amendment')
     expect(task).toHaveTextContent('The agent asks to change C1')
+    expect(task).toHaveTextContent('How it is shown: Open Customers and press the menu.')
     expect(task).toHaveTextContent('The toolbar has no room.')
     fireEvent.click(within(task).getByTestId('spec-amendment-reject'))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })
+  })
+
+  it('tells what they asked for since, with their words, from what the agent changed by itself', async () => {
+    const at = '2026-12-20T10:00:00.000Z'
+    await panel(building({
+      mode: 'alone', criteria: [...specRecord().criteria, { id: 'C3', text: 'The file has a header.', kind: 'checkable', accepted: true, proposedBy: 'agent' }, { id: 'C4', text: 'Archived customers are out.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
+      amendments: [
+        { id: 'A1', change: 'changed', criterionId: 'C1', before: 'x', after: 'There is an Export button.', reason: 'The word was wrong.', at, decidedAt: at, by: 'agent', state: 'applied' },
+        { id: 'A2', change: 'added', criterionId: 'C3', after: 'The file has a header.', reason: 'Step 1 says which columns.', at, decidedAt: at, by: 'agent', state: 'applied' },
+        { id: 'A3', change: 'added', criterionId: 'C4', after: 'Archived customers are out.', reason: 'The person asked for it.', at, decidedAt: at, by: 'person', state: 'applied', said: { text: 'leave out the archived ones', at } },
+      ],
+    }))
+    expect(screen.getAllByTestId('spec-criterion').map((item) => within(item).queryByTestId('spec-criterion-since')?.textContent ?? null)).toEqual(['The agent reworded it after you agreed', null, 'The agent added it after you agreed', null])
+    expect(screen.getAllByTestId('spec-amendment')[2]).toHaveTextContent('Added C4: Archived customers are out.The person asked for it. · you · You said: “leave out the archived ones”')
   })
 
   it('delivers again, to the same pull request, what was put right after a live delivery', async () => {
@@ -610,7 +517,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     await panel(standingOf(specRecord({ state })))
     const history = screen.getByTestId('spec-history')
     expect(within(history).getByRole('button', { name: 'History' })).toHaveAttribute('aria-expanded', 'false')
-    const criteria = screen.queryByTestId('spec-criteria') ?? screen.getByTestId('spec-intent-editor')
+    const criteria = screen.queryByTestId('spec-criteria') ?? screen.getByTestId('spec-intent-criteria')
     expect(criteria.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

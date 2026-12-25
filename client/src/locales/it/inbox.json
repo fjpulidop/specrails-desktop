@@ -6,7 +6,7 @@
   "loading": "Controllo dei tuoi progetti…",
   "empty": {
     "title": "Nulla in sospeso",
-    "description": "Qui compaiono, da tutti i progetti, le Spec che si fermano o attendono il tuo via libera, le catene in attesa e i limiti raggiunti."
+    "description": "Qui compaiono, da tutti i progetti, gli Intent e le Spec che attendono il tuo via libera, le Spec che si fermano, le catene in attesa e i limiti raggiunti."
   },
   "error": {
     "title": "Impossibile caricare l’elenco Da gestire",
@@ -18,6 +18,10 @@
     "capReached": "Lavoro in pausa",
     "stopped": "Spec fermata",
     "amendment": "Richiesta modifica di un criterio",
+    "intentWord": "Un Intent attende il tuo via libera",
+    "planWord": "Un piano attende il tuo via libera",
+    "intentAsks_one": "Una domanda ti aspetta",
+    "intentAsks_other": "{{count}} domande ti aspettano",
     "deliveryWord": "Pronto: attende il tuo via libera",
     "deliveryFindings": "Rilievi della revisione lo bloccano ancora",
     "chainStopped": "Catena in attesa di una Spec fermata",
@@ -29,6 +33,8 @@
     "retry": "Riprova",
     "raiseCap": "Aumenta limite",
     "openMission": "Apri missione",
+    "openIntent": "Apri Intent",
+    "openPlan": "Apri piano",
     "openSpec": "Apri Spec",
     "openChain": "Apri catena"
   },

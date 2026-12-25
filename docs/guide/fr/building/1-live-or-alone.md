@@ -4,17 +4,17 @@ Un agent construit une Spec, du début à la livraison, dans la conversation pro
 
 ## En direct
 
-Choisissez **La construire en direct** sur une Spec enregistrée. Vous restez dans la conversation (le panneau indique **Avec vous**) et l'agent vous demande avant :
+Choisissez **Construire maintenant**, sur l'Intent ou sur une Spec enregistrée. Vous restez dans la conversation (le panneau indique **Avec vous**) et l'agent vous demande avant :
 
 - d'amender un critère,
 - de corriger quelque chose en dehors de la Spec,
 - d'ouvrir la pull request : quand tout passe, **Tout passe. La livrer ?** attend votre **Livrer**.
 
-Il pose les questions sur les doutes qui changeraient le résultat. Par défaut, il n'y a aucune limite de temps ni de dépenses : vous regardez.
+Il pose les questions sur les doutes qui changeraient le résultat. Ce que vous demandez en chemin entre dans la Spec avec vos mots, et se vérifie comme le reste. Par défaut, il n'y a aucune limite de temps ni de dépenses : vous regardez.
 
 ## Seul, sur un rail
 
-Choisissez **Lancer sur un rail…**. La boîte de dialogue montre d'abord la **limite** de la Spec (le temps maximal pendant lequel l'agent peut travailler et le maximum qu'il peut dépenser) et les autres règles sous **Plus de règles**. **Lancer** la démarre (le panneau indique **Sur un rail**).
+Choisissez **Le laisser se construire seul**. Un Intent part directement sur un rail avec les règles du projet ; **Limites…** vous les montre d'abord. Sur une Spec enregistrée, **La laisser se construire seule…** ouvre la boîte de dialogue : la **limite** de la Spec (le temps maximal pendant lequel l'agent peut travailler et le maximum qu'il peut dépenser) et les autres règles sous **Plus de règles**. **Lancer** la démarre (le panneau indique **Sur un rail**).
 
 Personne n'est présent, donc l'agent ne demande pas : il décide et note pourquoi, corrige tout ce qui le sépare de la livraison, et livre lui-même. Un **superviseur** le fait avancer dans le respect des [règles](2-rules-and-limits.md) de la Spec :
 

@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useReducer, useState, type RefObject } from 'react'
+import { cardParts, isBlank, type CardPart } from '../../lib/intent-card'
+import type { SpecRecord } from '../../lib/spec-record'
+
+export type Fresh = 'new' | 'changed' | null
+export interface FreshParts {
+  /** Whether it appeared, or was reworded, since the person last saw it. */
+  of: (part: string) => Fresh
+  /** What it said when they last saw it, once somebody else has written something else in it. */
+  before: (part: string) => string | undefined
+  see: (part: string) => void
+  seeAll: () => void
+  /** They wrote these themselves. */
+  wrote: (parts: readonly CardPart[]) => void
+}
+
+/** What to say of several parts that are folded together. */
+export function freshest(fresh: FreshParts, parts: readonly string[]): Fresh {
+  const each = parts.map(fresh.of)
+  return each.includes('changed') ? 'changed' : each.includes('new') ? 'new' : null
+}
+
+interface Seen { text: string; before?: string }
+/** What the person has seen of each card, for as long as the window is open. `shown`: they have had it in front. */
+const cards = new Map<string, { shown: boolean; parts: Map<string, Seen> }>()
+/** Tests start from nothing. */
+export function resetFreshParts(): void { cards.clear() }
+
+/** Whether the person can see the card: a card of a folded panel is there and out of sight. */
+export function useInFront(root: RefObject<HTMLElement | null>): boolean {
+  const [inFront, setInFront] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (!root.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => setInFront(entries.some((entry) => entry.isIntersecting)))
+    observer.observe(root.current)
+    return () => observer.disconnect()
+  }, [root])
+  return inFront
+}
+
+/** Whether a part of a card appeared, or was reworded, since the person last had the card in front. Until they have, it is simply what it says. */
+export function freshOf(card: string, [part, text]: CardPart): Fresh {
+  const seen = cards.get(card)?.parts, known = seen?.get(part)
+  if (!seen || known?.text === text) return null
+  if (known) return 'changed'
+  // The same words under another name are not new: the recommended answer they have read, now chosen.
+  const family = part.slice(0, part.indexOf(':') + 1)
+  return family && [...seen].some(([other, item]) => other.startsWith(family) && item.text === text) ? null : 'new'
+}
+
+/** `list`: what the card says now. */
+function useFresh(card: string, list: readonly CardPart[], inFront: boolean): FreshParts {
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
+  if (list.length && !cards.get(card)?.shown) cards.set(card, { shown: inFront, parts: new Map(list.map(([part, text]) => [part, { text }])) })
+  return useMemo(() => {
+    const parts = new Map(list), known = (part: string): Seen | undefined => cards.get(card)?.parts.get(part)
+    const note = (seen: readonly CardPart[], isTheirs = false): void => {
+      for (const [part, text] of seen) {
+        const had = known(part)
+        if (had?.text !== text) cards.get(card)?.parts.set(part, { text, ...(had && !isTheirs ? { before: had.text } : {}) })
+      }
+      redraw()
+    }
+    return {
+      of: (part) => { const text = parts.get(part); return text === undefined ? null : freshOf(card, [part, text]) },
+      before: (part) => { const had = known(part); return had && parts.has(part) && had.text !== parts.get(part) ? had.text : had?.before },
+      see: (part) => note(list.filter(([name]) => name === part)),
+      seeAll: () => note(list),
+      wrote: (seen) => note(seen, true),
+    }
+  }, [card, list])
+}
+
+/** What is new on the card of an Intent. While nobody has written anything in it, there is nothing to have had in front. */
+export function useFreshParts(card: string, record: SpecRecord, inFront: boolean): FreshParts {
+  return useFresh(card, useMemo(() => isBlank(record) ? [] : cardParts(record), [record]), inFront)
+}
+
+const ORDER = 'order'
+/** The same of the order of a plan: which steps came to it, or go before or after another one now. `put`: they have put them so themselves. */
+export function useFreshOrder(plan: string, steps: readonly number[], inFront: boolean): Pick<FreshParts, 'seeAll'> & { of: (step: number) => Fresh; put: (steps: readonly number[]) => void } {
+  const order = steps.join(' ')
+  const fresh = useFresh(plan, useMemo((): CardPart[] => [[ORDER, order]], [order]), inFront)
+  const had = fresh.of(ORDER) ? fresh.before(ORDER)!.split(' ').map(Number) : steps
+  /** Its place among the steps that are in both. */
+  const place = (step: number, order: readonly number[], other: readonly number[]): number => order.filter((id) => other.includes(id)).indexOf(step)
+  return {
+    of: (step) => !had.includes(step) ? 'new' : place(step, steps, had) === place(step, had, steps) ? null : 'changed',
+    put: (next) => fresh.wrote([[ORDER, next.join(' ')]]),
+    seeAll: fresh.seeAll,
+  }
+}

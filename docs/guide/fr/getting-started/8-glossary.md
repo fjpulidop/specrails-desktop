@@ -5,7 +5,7 @@ Vous venez de Claude Code ou de Codex ? Specrails garde votre façon de travaill
 | Specrails | Dans votre CLI | Ce que Specrails ajoute |
 | --- | --- | --- |
 | Mission | Votre chat | Gardée par projet, avec son historique et les Specs qu'elle a définies |
-| Intent | Ce que vous dites à l'agent avant qu'il commence | Mis par écrit sous forme de problème, de résultat attendu et de critères d'acceptation, et vérifié avant d'être enregistré |
+| Intent | Ce que vous dites à l'agent avant qu'il commence | Mis par écrit sur une carte, avec ce qui sera vrai quand ce sera terminé, et lu d'un œil neuf avant d'être construit |
 | Spec | Le prompt que vous colleriez | Enregistrée, avec des critères qui demandent chacun une preuve avant la livraison |
 | Rail | Une session que vous laissez tourner | L'agent construit une Spec seul, dans le respect de ses règles, jusqu'à la livrer |
 | Chaîne | Plusieurs sessions l'une après l'autre | Des Specs construites dans l'ordre sur une seule branche, qui se terminent par une seule pull request |
@@ -17,7 +17,7 @@ Une mission est votre chat : une conversation avec un agent, rattachée à un pr
 
 ## Intent {#intent}
 
-Un Intent est ce que vous voulez, mis par écrit avant que quoi que ce soit ne soit construit : le problème, le résultat attendu et les critères d'acceptation, plus les contraintes et ce qui est hors périmètre. L'agent l'écrit à partir de votre conversation ; vous acceptez chaque critère et répondez à ses questions ouvertes. Un lecteur neuf vérifie qu'il peut être construit par quelqu'un qui n'a jamais vu la conversation. Une fois enregistré, il devient une Spec. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
+Un Intent est ce que vous voulez, mis par écrit avant que quoi que ce soit ne soit construit : ce qui sera vrai quand ce sera terminé, comment chaque chose se vérifie et ce qui a été décidé pour vous. L'agent l'écrit après avoir regardé votre projet ; vous répondez à ce que vous seul pouvez décider et vous dites oui une seule fois. Auto Check le lit d'abord, pour s'assurer que quelqu'un qui n'a jamais vu la conversation pourrait le construire. Avec votre oui, il devient une Spec. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

@@ -71,7 +71,7 @@ describe('resolveRunStrip (several missions visible)', () => {
     const calls: string[] = []
     const handle = (name: string, el: Element): RunStripHandle => ({
       surface: () => el, hasRuns: () => true, hasFocus: () => false,
-      focus: () => { calls.push(`${name}:focus`) }, togglePanel: () => { calls.push(`${name}:toggle`) }, cycle: (d) => { calls.push(`${name}:cycle${d}`) },
+      focus: () => { calls.push(`${name}:focus`) }, togglePanel: () => { calls.push(`${name}:toggle`) }, closePanel: () => false, cycle: (d) => { calls.push(`${name}:cycle${d}`) },
     })
     const offA = registerRunStrip(handle('a', a))
     const offB = registerRunStrip(handle('b', b))

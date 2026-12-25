@@ -4,7 +4,7 @@ Une Spec est l'accord sur un changement : le problème, le résultat attendu et 
 
 ## D'où vient une Spec
 
-Chaque Spec naît d'une conversation. **Nouvelle spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent définit l'[Intent](../missions/2-from-intent-to-spec.md) avec vous et vous l'enregistrez. Un Intent encore en cours de définition s'affiche déjà sur le Tableau.
+Chaque Spec naît d'une conversation. **Nouvelle spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent écrit l'[Intent](../missions/2-from-intent-to-spec.md), et votre oui l'enregistre. Un Intent qui attend votre oui s'affiche déjà sur le Tableau.
 
 ## Son état
 
@@ -12,7 +12,7 @@ Chaque carte montre l'état de sa Spec :
 
 | État | Ce qu'il signifie |
 | --- | --- |
-| **Intent** | Encore en cours de définition |
+| **Intent** | Attend votre oui |
 | **Enregistrée** | Prête à être construite |
 | **En construction** | Un agent la construit, avec vous ou **Sur un rail** |
 | **Arrêtée** | Construite seule, elle s'est arrêtée ; la carte indique quelle règle l'a arrêtée |

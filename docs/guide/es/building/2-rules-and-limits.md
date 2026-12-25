@@ -17,7 +17,7 @@ Las mismas reglas valen en vivo, salvo que en vivo no hay límite de tiempo ni d
 
 ## Cámbialas para una Spec
 
-Cada regla se puede cambiar para una Spec: en el diálogo **Lanzar en un rail**, con **Relanzar con más margen…** o con **Cambiar sus reglas**. Algunos ejemplos:
+Cada regla se puede cambiar para una Spec: antes de que vaya a un rail (**Límites…** en el Intent, **Que se construya sola…** en una Spec guardada), con **Relanzar con más margen…** o con **Cambiar sus reglas**. Algunos ejemplos:
 
 - **Límite**: más, menos o ninguno.
 - **La máquina**: **Permitido solo para esta Spec**, una línea por cada instalación o acceso que necesite. Permite algo concreto en lugar de relajar toda la regla: es tu ordenador y nadie está mirando.

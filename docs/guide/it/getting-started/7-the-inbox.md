@@ -6,11 +6,12 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 
 | Elemento | Cosa ti aspetta |
 | --- | --- |
-| **Spec fermato** | Una Spec costruita da sola si è fermata, e dice quale regola l’ha fermata. Riprendila dal vivo, rilanciala con più margine o scartala |
+| **Un Intent attende il tuo via libera**, **Una domanda ti aspetta** | Un Intent, o un intero piano, è stato letto e aspetta il tuo sì, o una risposta che solo tu puoi dare |
+| **Spec fermata** | Una Spec costruita da sola si è fermata, e dice quale regola l’ha fermata. Riprendila dal vivo, rilanciala con più margine o scartala |
 | **Richiesta modifica di un criterio** | L’agente chiede di aggiungere, modificare o ritirare un criterio. Accetta o rifiuta |
 | **Pronto: attende il tuo via libera** | Una Spec costruita dal vivo ha superato ogni controllo e aspetta il tuo via libera per la consegna |
 | **Rilievi della revisione lo bloccano ancora** | Le revisioni si sono esaurite con rilievi che bloccano. Consegna con i rilievi in vista, oppure continua a lavorare |
-| **Catena in attesa di uno Spec fermato**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
+| **Catena in attesa di una Spec fermata**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
 | Un limite di spesa raggiunto | I rail aspettano finché il limite non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |
 | **Sincronizzazione Jira non riuscita** | Lo spostamento di una Spec non ha raggiunto il suo issue Jira. Vedi [Jira](../integrations/3-jira-integration.md) |
 | **Attende la tua risposta** | Una missione ti chiede qualcosa, o aspetta che la sua connessione torni |

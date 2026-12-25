@@ -10,6 +10,8 @@ const INBOX_KIND_RUN_STATE = {
   amendment: 'needs-input',
   // Everything passes: publishing waits for the person's word.
   delivery: 'review',
+  // An Intent waits for the person to agree to it (one that asks them something waits for the answer, below).
+  intent: 'review',
   // A chain waits on one of its Specs (a held chain is paused, below).
   chain: 'blocked',
   // The computer that was building it is not the person's any more: nobody goes on with it.
@@ -23,7 +25,8 @@ const INBOX_KIND_RUN_STATE = {
 } as const satisfies Record<InboxKind, RunState>
 
 /** A chain Specrails held is paused, not blocked. */
-export function inboxItemRunState(item: { kind: InboxKind; chain?: { standing: 'stopped' | 'held' } | null }): RunState {
+export function inboxItemRunState(item: { kind: InboxKind; chain?: { standing: 'stopped' | 'held' } | null; intent?: { asks: number } | null }): RunState {
   if (item.kind === 'chain' && item.chain?.standing === 'held') return 'paused'
+  if (item.kind === 'intent' && item.intent?.asks) return 'needs-input'
   return INBOX_KIND_RUN_STATE[item.kind]
 }

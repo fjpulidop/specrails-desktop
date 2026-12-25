@@ -1129,7 +1129,8 @@
   "automaticTurn": {
     "generic": "Turno automatico",
     "network": "Turno automatico · Riprende dopo l'interruzione",
-    "rail": "Turno automatico · Supervisore del rail"
+    "rail": "Turno automatico · Supervisore del rail",
+    "intent": "Turno automatico · Novità sull'Intent"
   },
   "terminalTabs": {
     "mission": "Missione",

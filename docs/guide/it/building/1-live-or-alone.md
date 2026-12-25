@@ -4,17 +4,17 @@ Un agente costruisce una Spec, dall’inizio alla consegna, nella conversazione 
 
 ## Dal vivo
 
-Scegli **Costruiscila dal vivo** su una Spec salvata. Resti nella conversazione (il pannello dice **Con te**) e l’agente ti chiede prima di:
+Scegli **Costruisci ora**, sull’Intent o su una Spec salvata. Resti nella conversazione (il pannello dice **Con te**) e l’agente ti chiede prima di:
 
 - emendare un criterio,
 - correggere qualcosa fuori dalla Spec,
 - aprire la pull request: quando tutto passa, **Tutto passa. La consegno?** aspetta il tuo **Consegna**.
 
-Ti chiede dei dubbi che cambierebbero il risultato. Per impostazione predefinita non c’è nessun limite di tempo né di spesa: stai guardando tu.
+Ti chiede dei dubbi che cambierebbero il risultato. Ciò che chiedi strada facendo entra nella Spec con le tue parole, e si verifica come il resto. Per impostazione predefinita non c’è nessun limite di tempo né di spesa: stai guardando tu.
 
 ## Da sola, su un rail
 
-Scegli **Lancia su un rail…**. La finestra mostra prima il **limite** della Spec (il tempo massimo per cui l’agente può lavorare e il massimo che può spendere) e le altre regole in **Altre regole**. **Lancia** la avvia (il pannello dice **Su un rail**).
+Scegli **Lascia che si costruisca da solo**. Un Intent va dritto su un rail con le regole del progetto; **Limiti…** te le mostra prima. Su una Spec salvata, **Lascia che si costruisca da sola…** apre la finestra: il **limite** della Spec (il tempo massimo per cui l’agente può lavorare e il massimo che può spendere) e le altre regole in **Altre regole**. **Lancia** la avvia (il pannello dice **Su un rail**).
 
 Non c’è nessuno, quindi l’agente non chiede: decide e annota perché, corregge tutto ciò che si frappone tra lui e la consegna, e consegna da solo. Un **supervisore** lo fa andare avanti entro le [regole](2-rules-and-limits.md) della Spec:
 

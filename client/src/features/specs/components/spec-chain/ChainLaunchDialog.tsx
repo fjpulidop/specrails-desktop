@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
-import { specApi } from '../../lib/spec-record-api'
+import type { AgreeResult } from '../../hooks/useAgreement'
+import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { AgentRuntimeSelector } from '../../../missions/components/AgentRuntimeSelector'
 import { useAgentProviderCatalog } from '../../../missions/components/useAgentProviderCatalog'
 import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
@@ -27,7 +28,8 @@ export function chainRules(rules: SpecRules, project: SpecRules): Partial<Record
   return Object.fromEntries(SPEC_RULE_NAMES.map((name) => [name, same(rules[name], project[name]) ? null : rules[name]]))
 }
 
-export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaunched }: { open: boolean; onOpenChange: (open: boolean) => void; projectId: string; chain: SpecChain; onLaunched?: () => void }) {
+/** `place`: no rail is free, how many work and of how many. `onAgree`: it is still a plan, and launching it saves its Intents first. */
+export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place, onAgree, onLaunched }: { open: boolean; onOpenChange: (open: boolean) => void; projectId: string; chain: SpecChain; place?: AgreeNeeds['place']; onAgree?: () => Promise<AgreeResult>; onLaunched?: () => void }) {
   const { t } = useTranslation('specPanel')
   const [project, setProject] = useState<SpecRules | null>(null)
   const [rules, setRules] = useState<SpecRules | null>(null)
@@ -61,9 +63,11 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
   const confirm = (): void => {
     void run('launch-chain', async () => {
       if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
+      const agreed = onAgree ? await onAgree() : 'done'
+      if (agreed !== 'done') { if (agreed === 'stopped') onOpenChange(false); return }
       if (where.computer) {
         // Each of its Specs that has not started carries them, as when it is launched here.
-        if (rules && project) for (const { id } of chain.members.filter(({ state }) => state === 'saved')) {
+        if (rules && project) for (const { id } of chain.members.filter(({ state }) => state === 'saved' || state === 'intent')) {
           const { record, rules: before } = await specApi.standing(projectId, id)
           await applyRules(projectId, id, before, rules, project, new Set(Object.keys(record.rules)))
         }
@@ -86,6 +90,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
         <DialogBody className="py-1">
           <WhereToBuild where={where} />
           <CommandsInLaunch commands={commands} />
+          {place && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
           {!where.computer && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
               <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>

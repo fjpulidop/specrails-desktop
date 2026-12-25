@@ -5,7 +5,7 @@ Vieni da Claude Code o Codex? Specrails mantiene il modo in cui già lavori, una
 | Specrails | Nella tua CLI | Cosa aggiunge Specrails |
 | --- | --- | --- |
 | Missione | La tua chat | Conservata per progetto, con la sua cronologia e le Spec che ha definito |
-| Intent | Ciò che dici all’agente prima che cominci | Messo per iscritto come problema, risultato e criteri di accettazione, e controllato prima di essere salvato |
+| Intent | Ciò che dici all’agente prima che cominci | Messo per iscritto su una scheda, con ciò che sarà vero quando sarà finito, e letto con occhi nuovi prima di essere costruito |
 | Spec | Il prompt che incolleresti | Salvata, con criteri che richiedono ciascuno una prova prima della consegna |
 | Rail | Una sessione che lasci in esecuzione | L’agente costruisce una Spec da solo, entro le sue regole, finché non è consegnata |
 | Catena | Più sessioni una dopo l’altra | Spec costruite in ordine su un solo branch, che finiscono in una sola pull request |
@@ -17,7 +17,7 @@ Una missione è la tua chat: una conversazione con un agente, legata a un proget
 
 ## Intent {#intent}
 
-Un Intent è ciò che vuoi, messo per iscritto prima che qualsiasi cosa venga costruita: il problema, il risultato e i criteri di accettazione, più i vincoli e ciò che è fuori ambito. L’agente lo scrive dalla vostra conversazione; tu accetti ogni criterio e rispondi alle sue domande aperte. Un lettore nuovo controlla che possa essere costruito da qualcuno che non ha mai visto la conversazione. Una volta salvato, diventa una Spec. Vedi [dall’Intent alla Spec](../missions/2-from-intent-to-spec.md).
+Un Intent è ciò che vuoi, messo per iscritto prima che qualsiasi cosa venga costruita: cosa sarà vero quando sarà finito, come si verifica ogni cosa e cosa è stato deciso per te. L’agente lo scrive dopo aver guardato il tuo progetto; tu rispondi a ciò che solo tu puoi decidere e dici di sì una volta sola. Auto Check lo legge prima, per assicurarsi che possa costruirlo anche chi non ha mai visto la conversazione. Con il tuo sì diventa una Spec. Vedi [dall’Intent alla Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

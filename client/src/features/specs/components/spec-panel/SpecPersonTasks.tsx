@@ -39,6 +39,7 @@ export function AmendmentWords({ amendment }: { amendment: SpecAmendment }) {
       <p className="font-medium">{t(`tasks.amendment.asks.${amendment.change}`, { id: amendment.criterionId })}</p>
       {amendment.before && <p className="mt-0.5 break-words text-muted-foreground line-through">{amendment.before}</p>}
       {amendment.after && <p className="mt-0.5 break-words">{amendment.after}</p>}
+      {amendment.shown && <p className="mt-0.5 break-words text-muted-foreground">{t('card.shown', { how: amendment.shown })}</p>}
       <p className="mt-0.5 break-words text-caption text-muted-foreground">{amendment.reason}</p>
     </>
   )

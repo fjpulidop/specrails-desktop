@@ -4,7 +4,7 @@ A chain is several saved Specs, in order, launched at once. They are built one a
 
 ## Make a chain
 
-- **From a plan.** In a mission, the agent can present several Intents in order. Once they are all saved, the plan is ready to launch as a chain.
+- **From a plan.** In a mission, the agent can present several Intents in order. **Build the plan** accepts them all and launches the chain; **Just save it** leaves it ready to launch.
 - **By hand.** On a saved Spec, choose **Add to a chain…**, then pick a **Chain** or a **New chain** with its name.
 
 Chains show above the [rails](1-live-or-alone.md#rails-list), each as a card: its Specs in order, how many are finished and where it stands (**Ready to launch**, **Working**, **Waiting for its checks**, **A Spec stopped**, **Held** or **Done**). Each Spec shows its place, such as **2/3**, and the one waiting says **Waits for #12**. A Spec on a rail shows in its row what the rails list shows (how its rail stands, the supervisor's last line, time and spend), and is not listed again below.

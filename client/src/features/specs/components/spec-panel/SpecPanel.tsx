@@ -2,7 +2,7 @@
 // for the agent that builds it. One component for every place a Spec is opened: above
 // the composer of its conversation, and as the document a card of the board opens.
 //
-//   Intent     → the card the person corrects, accepts and saves
+//   Intent     → the card the person agrees to (../intent-card), with one gesture
 //   saved      → the Spec, and how to build it: with the person, or alone on a rail
 //   building   → each criterion and how it stands, what is left before a delivery,
 //                the last verification, the review, decisions and amendments, the
@@ -13,9 +13,9 @@
 // Whatever waits for the person is at the top, one row each (SpecPersonTasks). What changed in
 // it is at the end, closed until somebody asks (SpecHistory).
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, GitBranch, Link2, Loader2, MessageSquare, Play, SlidersHorizontal, Square, TrainTrack, Unlink, UserRound } from 'lucide-react'
+import { ExternalLink, GitBranch, Link2, Loader2, MessageSquare, Play, SlidersHorizontal, Square, TrainTrack, Unlink, UserRound, WandSparkles } from 'lucide-react'
 import { RailTrack } from '../../../../components/brand/RailTrack'
 import { Button } from '../../../../components/ui/button'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
@@ -28,14 +28,21 @@ import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/
 import { OrdersAbout } from '../../../cloud-profiles/components/OrderStatus'
 import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
 import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
+import { useAgreeDecided } from '../../hooks/useAgreement'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
-import { specApi } from '../../lib/spec-record-api'
-import { deliveryLinks, type SpecStanding } from '../../lib/spec-record'
+import { agreementStore, type Agreement } from '../../lib/agreement-store'
+import { seenNow, type CardSays } from '../../lib/intent-card'
+import { specApi, type AgreeAnswer, type AgreeNeeds } from '../../lib/spec-record-api'
+import { deliveryLinks, openMarks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
+import { IN_VIEW } from '../intent-card/card-parts'
+import { SavedFolds } from '../intent-card/CardFolds'
+import { IntentCard } from '../intent-card/IntentCard'
+import { useBeginning } from '../intent-card/use-go-to'
 import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
+import { Agreed, UndoButton } from './Agreed'
 import { AutoCheckReport } from './AutoCheckReport'
-import { IntentEditor } from './IntentEditor'
 import { SpecHistory } from './SpecHistory'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
@@ -44,10 +51,10 @@ import { SpecPersonTasks } from './SpecPersonTasks'
 import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
 import { MergeRow } from '../spec-merge/MergeRow'
-import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
+import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecOutcomeSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
 import { useCommandConsent } from './CommandsElsewhere'
 import { openConversation, startInConversation } from './spec-conversation'
-import { useSpecAction } from './spec-actions'
+import { useSpecAction, useTellNeeds, useUndo } from './spec-actions'
 
 interface SpecPanelProps {
   projectId: string
@@ -58,12 +65,18 @@ interface SpecPanelProps {
   heading?: boolean
   /** The person goes to the Spec's conversation: a surface that would cover it closes here. */
   onLeave?: () => void
+  /** The agent of its conversation is at work, where the surface knows. */
+  turnRunning?: boolean
+  /** False where the plan it is a step of is taken back whole, right beside. */
+  undo?: boolean
+  /** False under the card of its chain, which has the thing to press. */
+  leads?: boolean
   className?: string
 }
 
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
 
-export function SpecPanel({ projectId, specId, conversationId = null, heading = true, onLeave, className }: SpecPanelProps) {
+export function SpecPanel({ projectId, specId, conversationId = null, heading = true, onLeave, turnRunning = false, undo = true, leads = true, className }: SpecPanelProps) {
   const { t } = useTranslation('specPanel')
   const { standing, loading, error, refresh } = useSpecStanding(projectId, specId)
   if (!standing) {
@@ -73,17 +86,19 @@ export function SpecPanel({ projectId, specId, conversationId = null, heading = 
       </div>
     )
   }
-  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={() => void refresh()} onLeave={onLeave} className={className} />
+  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={() => void refresh()} onLeave={onLeave} turnRunning={turnRunning} undo={undo} leads={leads} className={className} />
 }
 
-function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, className }: { projectId: string; standing: SpecStanding; conversationId: string | null; heading: boolean; refresh: () => void; onLeave?: () => void; className?: string }) {
+function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, turnRunning, undo, leads, className }: Pick<SpecPanelProps, 'projectId' | 'onLeave' | 'className'> & Required<Pick<SpecPanelProps, 'conversationId' | 'heading' | 'turnRunning' | 'undo' | 'leads'>> & { standing: SpecStanding; refresh: () => void }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
-  const { busy, run } = useSpecAction(refresh)
+  const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run)
   const [launch, setLaunch] = useState<'launch' | 'relaunch' | 'rules' | null>(null)
   const [confirm, setConfirm] = useState<'discard' | 'stop' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')
   const [chaining, setChaining] = useState(false)
+  // An Intent launched from its dialog is the one they had in front when it opened: the dialog covers the card.
+  const [agreeing, setAgreeing] = useState<{ seen: CardSays; place?: AgreeNeeds['place'] } | null>(null)
   const inChain = useChainOfSpec(projectId, record.id)
   // Another computer builds it: here everything about it is read, and one line says why.
   const elsewhere = useSpecBuiltElsewhere(projectId, record.id), seen = useLastSeen(elsewhere)
@@ -106,12 +121,27 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const started = (conversation: string): void => { if (conversation !== conversationId) openConversation(conversation) }
 
   const consent = useCommandConsent(projectId, { spec: record.id }, refresh)
+  // Agreed on the card. With them, it goes on in its conversation; alone, in one of its own, and this one stays free.
+  const agreed = useRef((answer: AgreeAnswer): void => { void answer })
+  agreed.current = (answer) => { if (answer.started?.mode === 'live') started(answer.started.conversationId) }
+  useEffect(() => agreementStore.onDone((inProject, spec, answer) => { if (inProject === projectId && spec === record.id) agreed.current(answer) }), [projectId, record.id])
+  const agreeDecided = useAgreeDecided(), tellNeeds = useTellNeeds()
+  const decide = ({ then, needs, seen }: Extract<Agreement, { state: 'decide' }>): void => {
+    agreementStore.set(projectId, record.id, null)
+    if (tellNeeds(needs, [record.id])) return
+    if (then === 'live') void consent.ask(() => void agreeDecided(projectId, record.id, 'live', seen))
+    else { setAgreeing({ seen, place: needs.place }); setLaunch('launch') }
+  }
   const startLive = (): void => {
     void consent.ask(() => void run('live', async () => {
       started(await startInConversation(projectId, record, 'live', conversationId))
     }))
   }
+  // Left to itself: only while something is left of it, and the line of its state does not offer it already.
+  const stage = standing.summary.intent?.stage
+  const canCheck = record.state === 'intent' && record.autoCheck?.state !== 'running' && (stage === 'ready' || stage === 'asks') && (openMarks(record).length > 0 || untouchedQuestions(record).length > 0)
   const more: OverflowActionItem[] = elsewhere ? [] : [
+    ...(canCheck ? [{ id: 'auto-check', label: t('card.check.run'), hint: t('autoCheck.explain'), icon: <WandSparkles className="h-3.5 w-3.5" aria-hidden />, onSelect: () => void run('auto-check', () => specApi.autoCheck(projectId, record.id)), testId: 'spec-action-auto-check' }] : []),
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
     ...(record.state === 'building' ? [{ id: 'stop', label: t('stopBuild.action'), icon: <Square className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setConfirm('stop'), testId: 'spec-action-stop' }] : []),
     ...(untouched && !inChain ? [{ id: 'chain', label: t('chain.add.action'), hint: t('chain.add.hint'), icon: <Link2 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setChaining(true), testId: 'spec-action-chain' }] : []),
@@ -122,35 +152,46 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
     ...(record.state === 'intent' || record.state === 'saved' || record.state === 'building' ? [{ id: 'discard', label: t('discard.action'), hint: t('discard.hint'), destructive: true, onSelect: () => setConfirm('discard'), testId: 'spec-action-discard' }] : []),
   ]
 
+  const isIntent = record.state === 'intent', panel = useRef<HTMLDivElement>(null)
+  useBeginning(panel, isIntent ? 'intent' : 'spec')
+  const history = <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
+  const marks = <><ChainChip projectId={projectId} specId={record.id} /><BuiltElsewhereMark build={elsewhere} atRest={record.state !== 'building'} /></>
+  const aside = (
+    <div className="flex shrink-0 items-center gap-1">
+      {links.pullRequests.map((url, index) => (
+        <button key={url} type="button" onClick={() => void openExternalUrl(url)} data-testid="spec-panel-pr" className={cn(QUIET, 'text-foreground')}>
+          <ExternalLink className="h-3 w-3" aria-hidden />{links.pullRequests.length > 1 ? t('delivery.pullRequestN', { number: index + 1 }) : t('delivery.pullRequest')}
+        </button>
+      ))}
+      {record.conversationId && !inConversation && (
+        <button type="button" onClick={() => { onLeave?.(); openConversation(record.conversationId!) }} data-testid="spec-panel-open-conversation" className={cn(QUIET, 'text-foreground')}><MessageSquare className="h-3 w-3" aria-hidden />{t('actions.openConversation')}</button>
+      )}
+      <OverflowActions label={t('actions.more')} items={more} disabled={busy !== null} testId="spec-panel-more" />
+    </div>
+  )
+
   return (
-    <div data-testid="spec-panel" data-spec-id={record.id} data-spec-state={record.state} data-spec-mode={record.mode} className={cn('@container/spec flex min-w-0 flex-col gap-4', className)}>
-      <header className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5">
-        <div className="min-w-0 flex-1">
-          {heading && (record.state !== 'intent' || elsewhere) && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-            {heading && <span className="num font-mono">#{record.id}</span>}
-            <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
-            {(record.state === 'building' || record.state === 'delivered') && record.mode && (
-              <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
-            )}
-            {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
-            <ChainChip projectId={projectId} specId={record.id} />
-            <BuiltElsewhereMark build={elsewhere} atRest={record.state !== 'building'} />
-          </p>
-          <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {links.pullRequests.map((url, index) => (
-            <button key={url} type="button" onClick={() => void openExternalUrl(url)} data-testid="spec-panel-pr" className={cn(QUIET, 'text-foreground')}>
-              <ExternalLink className="h-3 w-3" aria-hidden />{links.pullRequests.length > 1 ? t('delivery.pullRequestN', { number: index + 1 }) : t('delivery.pullRequest')}
-            </button>
-          ))}
-          {record.conversationId && !inConversation && (
-            <button type="button" onClick={() => { onLeave?.(); openConversation(record.conversationId!) }} data-testid="spec-panel-open-conversation" className={cn(QUIET, 'text-foreground')}><MessageSquare className="h-3 w-3" aria-hidden />{t('actions.openConversation')}</button>
-          )}
-          <OverflowActions label={t('actions.more')} items={more} disabled={busy !== null} testId="spec-panel-more" />
-        </div>
-      </header>
+    <div ref={panel} data-testid="spec-panel" data-spec-id={record.id} data-spec-state={record.state} data-spec-mode={record.mode} className={cn('@container/spec flex min-w-0 flex-col gap-4', className)}>
+      {!isIntent && (
+        <header tabIndex={-1} className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5 outline-none">
+          <div className="min-w-0 flex-1">
+            {heading && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+              {heading && <span className="num font-mono">#{record.id}</span>}
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              {(record.state === 'building' || record.state === 'delivered') && record.mode && (
+                <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
+              )}
+              {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
+              {marks}
+              {!elsewhere && standing.undoable && undo && <UndoButton busy={busy} testId="spec-undo-agree" onClick={() => takeBack(() => specApi.undoAgree(projectId, record.id))} />}
+            </p>
+            <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
+            <Agreed record={record} />
+          </div>
+          {aside}
+        </header>
+      )}
 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
@@ -162,7 +203,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         ? <MergeRow projectId={projectId} target={{ chain: inChain.chain.id }} chainName={inChain.chain.name} refreshKey={`${record.updatedAt}:${inChain.chain.members.map((member) => member.state).join()}`} onMerged={refresh} />
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
-      {record.state === 'intent' && !elsewhere ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
+      {isIntent ? (
+        <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere}
+          onChanged={refresh} onDecide={decide} onLimits={() => { setAgreeing({ seen: seenNow(standing) }); setLaunch('launch') }}>{history}</IntentCard>
+      ) : (
         <>
           {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
@@ -173,20 +217,22 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           )}
           {/* What was settled without the person comes first while nothing is built yet: it is their moment to look. */}
           {record.state === 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
-          <SpecTextSection record={record} />
-          <SpecRepositories projectId={projectId} record={record} readOnly={!!elsewhere} onChanged={refresh} />
+          {/* In the order of its card: what it does, what is true when it is done, and then the rest. */}
+          <SpecOutcomeSection record={record} />
           <CriteriaSection projectId={projectId} standing={standing} editable={!elsewhere && (record.state === 'saved' || record.state === 'building' || record.state === 'stopped')} onChanged={refresh} />
           <DeliveryGapsSection standing={standing} {...(elsewhere ? {} : { onCommands: () => void consent.review() })} />
           <VerificationSection standing={standing} />
           <ReviewSection record={record} />
           <DecisionsSection record={record} />
+          <SpecTextSection projectId={projectId} record={record} />
+          <SpecRepositories projectId={projectId} record={record} readOnly={!!elsewhere} onChanged={refresh} />
           {record.state !== 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
           {record.state !== 'closed' && record.state !== 'discarded' && <RulesSection standing={standing} />}
           <SupervisorSection standing={standing} />
         </>
       )}
 
-      <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
+      {!isIntent && <SavedFolds record={record}>{history}</SavedFolds>}
 
       {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} atRest={record.state === 'stopped' || record.state === 'delivered' ? record.state : undefined} onTaken={refresh} /></footer>}
       {!elsewhere && record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
@@ -195,12 +241,18 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </footer>
       )}
       {!elsewhere && record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-build">
+        <footer className={cn('flex flex-wrap items-center justify-end gap-2', leads ? IN_VIEW : 'border-t border-border pt-3')} data-testid="spec-panel-build">
           <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('build.alone')}</Button>
-          <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
-            {busy === 'live' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
-          </RunPrimaryButton>
+          {leads ? (
+            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
+              {busy === 'live' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+            </RunPrimaryButton>
+          ) : (
+            <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-live" onClick={startLive}>
+              {busy === 'live' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+            </Button>
+          )}
         </footer>
       )}
       {!elsewhere && (record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
@@ -217,7 +269,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </footer>
       )}
 
-      <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} holder={elsewhere?.computer} onStarted={started} />
+      <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); setAgreeing(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} holder={elsewhere?.computer} onStarted={started}
+        place={agreeing?.place} onAgree={agreeing ? (then) => agreeDecided(projectId, record.id, then, agreeing.seen) : undefined} />
       {consent.dialog}
       <AddToChainDialog open={chaining} onOpenChange={setChaining} projectId={projectId} specId={record.id} specState={record.state} conversationId={record.conversationId ?? null} />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')} confirmLabel={t('discard.action')}

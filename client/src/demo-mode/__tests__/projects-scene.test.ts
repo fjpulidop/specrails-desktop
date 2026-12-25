@@ -51,9 +51,9 @@ describe('the Projects scene', () => {
     await quiet(MISSION)
     const { projectId } = applied
     expect((await specApi.summaries(projectId)).map(record => record.id)).toEqual([1])
-    await specApi.accept(projectId, 1)
-    await specApi.save(projectId, 1)
-    await specApi.start(projectId, 1, 'live', MISSION)
+    const { summary } = await specApi.standing(projectId, 1)
+    expect(summary.intent).toMatchObject({ stage: 'ready', asks: 0 })
+    expect(await specApi.agree(projectId, 1, { then: 'live', seen: summary.intent!.version })).toMatchObject({ started: { mode: 'live', conversationId: MISSION } })
     await quiet(MISSION)
     await specApi.deliver(projectId, 1)
     const { record } = await specApi.standing(projectId, 1)

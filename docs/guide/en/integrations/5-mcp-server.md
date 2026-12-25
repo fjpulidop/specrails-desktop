@@ -38,7 +38,7 @@ A project owns one set of Specs. A Spec can name several repositories, and the s
 
 ### Define and build a Spec
 
-A mission's conversation defines an Intent; you save it as a Spec with its acceptance criteria. One agent then builds it, live in that conversation or alone on a rail with its rules, and delivering goes through a check of every criterion and an independent review. An assistant reads a Spec with `specrails_specs` (`record`) and waits on it with `specrails_wait`; changing a Spec stays yours.
+A mission's conversation defines an Intent; with your yes it becomes a Spec. One agent then builds it, live in that conversation or alone on a rail with its rules, and delivering goes through a check of every criterion and an independent review. An assistant reads a Spec with `specrails_specs` (`record`) and waits on it with `specrails_wait`; the yes, and any change to the Spec, stay yours.
 
 ### Read the result
 
