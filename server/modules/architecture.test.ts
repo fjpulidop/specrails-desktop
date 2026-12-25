@@ -121,6 +121,8 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
   'specs/domain/auto-check.ts': ['./spec-record'],
+  // The Intent as the person agrees to it stands on the record, which knows nothing of it.
+  'specs/domain/intent-card.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
   'specs/domain/spec-chain.ts': ['./spec-record'],
   // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.

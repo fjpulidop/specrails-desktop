@@ -1,0 +1,423 @@
+/**
+ * The Intent as the person agrees to it: what they are asked, what was decided for them
+ * and how to turn it over, what was found in the project, how it was read, and the one
+ * gesture that accepts and saves it.
+ *
+ * Pure domain, on top of `spec-record.ts`, which never imports it. What the person said
+ * (`Said`), what the host saw (commits, pictures, the sketch) and whether they are there
+ * are the caller's to know: nothing here is taken from what an agent claims about them.
+ */
+import {
+  SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, clean, cleanList, fields, mechanicalProblems, nextId, openMarks, proposeIntent,
+  readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
+  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecQuestion, type SpecRecord, type WrittenCriterion,
+} from './spec-record'
+
+export const CARD_LIMITS = {
+  /** Questions that may wait for the person in what an agent presents. */
+  asked: 3,
+  decisions: 12, otherwise: 600, places: 12, path: 400, symbol: 200, why: 300, today: 1500, leads: 8, seeing: 300, completes: 600,
+  answer: 600, pictures: 12, sketchNote: 300, sketchBytes: 65_536,
+  /** An Intent with this many criteria, and nothing asked or marked, is shown without headings. */
+  small: 2,
+} as const
+
+type Hash = (text: string) => string
+
+/** What an agent sends of an Intent, whole or in part. Only what it names changes. */
+export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
+  openQuestions?: Array<Omit<SpecQuestion, 'settledBy' | 'wrote' | 'said'> & { /** Reader's marks it answers. */ answers?: string[] }>
+  /** The whole list as it should stand. An entry with the `id`, or the words, of one that exists is that one. */
+  decisions?: Array<{ id?: string; text: string; reason: string; otherwise?: string | { text: string; criteria?: PreparedCriterion[] }; answers?: string[] }>
+  found?: Omit<SpecFound, 'at' | 'commits'>
+  seeing?: string
+  completes?: string
+  /** Reader's marks that what is known already answers, and where. */
+  marks?: Array<{ id: string; answer: string; where: string }>
+}
+/** What only the host knows. `said`: the person's own message that asked for this change. */
+export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; sketch?: SpecRecord['sketch'] }
+
+const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
+const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
+const MARK_FORM = 'A mark that is already answered is sent as { id: "M1", answer, where: a path of the project, or "conversation" }.'
+
+function requireIntent(record: SpecRecord): void { if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved: its criteria change only through an amendment.') }
+/** Neither answered nor left to the agent. */
+export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter(item => !item.answer && !item.delegated)
+const recommendedOf = (question: SpecQuestion): number => question.options?.findIndex(option => option.recommended) ?? -1
+const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ? value : value === undefined || value === null ? [] : typeof value === 'object' || typeof value === 'string' ? [value] : refuse('missing-field', form)
+
+/**
+ * Presents or corrects an Intent, with everything around its criteria. An agent's call never undoes what the person
+ * did with their own hand (a criterion they wrote, a question they settled, a decision they turned over), unless it
+ * carries the words in which they asked for it.
+ */
+export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecActor, now: string, knows: HostKnows = {}): SpecRecord {
+  requireIntent(record)
+  const { openQuestions, decisions, found, seeing, completes, marks, ...rest } = input
+  const asked = openQuestions === undefined ? undefined : list(openQuestions, 'The open questions must be a list.')
+  const theirs = by === 'agent' && !knows.said
+  let next = proposeIntent(record, {
+    ...rest,
+    ...(rest.criteria !== undefined && theirs ? { criteria: withTheirCriteria(record, rest.criteria) } : {}),
+    ...(asked ? { openQuestions: (theirs ? withTheirQuestions(record, asked) : asked) as SpecQuestion[] } : {}),
+  }, by, now)
+  if (asked && theirs) {
+    // What they settled stands as they left it, whatever was sent about it.
+    next = { ...next, openQuestions: next.openQuestions.map(item => record.openQuestions.find(known => known.question === item.question && known.settledBy === 'person') ?? item) }
+    const waiting = untouchedQuestions(next).length
+    if (waiting > CARD_LIMITS.asked) refuse('too-many', `${waiting} questions would wait for the person, and ${CARD_LIMITS.asked} is the most. Decide what has a sensible answer (decisions, with otherwise), and find out what the project can tell.`)
+  }
+  // What a choice writes is written with it, unless the call brings the criteria already as they should stand.
+  const writes = rest.criteria === undefined
+  if (asked && knows.said) {
+    for (const [position, item] of next.openQuestions.entries()) {
+      const known = record.openQuestions.find(each => each.question === item.question)
+      if ((item.answer ?? '') === (known?.answer ?? '') && Boolean(item.delegated) === Boolean(known?.delegated)) continue
+      next = { ...next, openQuestions: next.openQuestions.map((each, index) => index === position && known?.wrote ? { ...each, wrote: known.wrote } : each) }
+      next = settleQuestion(next, position, item.answer ? { answer: item.answer } : item.delegated ? { delegated: true } : { open: true }, 'person', knows.said, writes)
+    }
+  }
+  for (const written of asked ?? []) {
+    const item = fields(written)
+    const question = item && next.openQuestions.find(each => each.question === (item.question ?? item.text))
+    if (item && question) next = resolveMarks(next, item.answers, mark => ({ ...mark, settled: { by, text: question.question, at: now } }))
+  }
+  if (decisions !== undefined) next = decide(next, list(decisions, DECISION_FORM), by, now, writes, knows.said)
+  if (found !== undefined) next = { ...next, found: { ...readFound(found, now), ...(knows.commits?.length ? { commits: knows.commits } : {}) } }
+  if (seeing !== undefined) next = withText(next, 'seeing', clean(seeing ?? '', CARD_LIMITS.seeing, 'How the person will see it'))
+  if (completes !== undefined) next = withText(next, 'completes', clean(completes ?? '', CARD_LIMITS.completes, 'What it completes later'))
+  if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
+  if (knows.sketch) next = { ...next, sketch: knows.sketch }
+  for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
+    const item = fields(entry)
+    if (!item || typeof item.id !== 'string') refuse('missing-field', MARK_FORM)
+    next = settleMark(next, item.id, { answer: item.answer, where: item.where }, now)
+  }
+  return touch(next, now, theirs && wording(next) !== wording(record) ? { wordedAt: now } : {})
+}
+
+/** The criteria sent, with the ones the person wrote that the list left out. */
+function withTheirCriteria(record: SpecRecord, sent: NonNullable<IntentInput['criteria']>): NonNullable<IntentInput['criteria']> {
+  const given = Array.isArray(sent) ? sent : [sent]
+  const named = new Set(given.map(entry => typeof entry === 'string' ? entry : entry?.id ?? entry?.text))
+  const missing = activeCriteria(record).filter(criterion => criterion.proposedBy === 'person' && !named.has(criterion.id) && !named.has(criterion.text))
+  return missing.length ? [...given, ...missing.map(criterion => ({ id: criterion.id, text: criterion.text }))] : given
+}
+function withTheirQuestions(record: SpecRecord, sent: readonly unknown[]): unknown[] {
+  const named = new Set(sent.map(entry => typeof entry === 'string' ? entry.trim() : String(fields(entry)?.question ?? fields(entry)?.text ?? '').trim()))
+  return [...record.openQuestions.filter(item => item.settledBy === 'person' && !named.has(item.question)), ...sent]
+}
+function withText(record: SpecRecord, key: 'seeing' | 'completes', text: string): SpecRecord {
+  const { [key]: _before, ...rest } = record
+  return text ? { ...rest, [key]: text } : rest
+}
+
+function resolveMarks(record: SpecRecord, answers: unknown, resolve: (mark: ReaderMark) => ReaderMark): SpecRecord {
+  if (answers === undefined || answers === null) return record
+  const ids = (Array.isArray(answers) ? answers : [answers]).map(id => String(id).trim()).filter(Boolean)
+  for (const id of ids) if (!record.marks.some(mark => mark.id === id)) refuse('unknown-mark', `There is no mark ${id}`)
+  return { ...record, marks: record.marks.map(mark => ids.includes(mark.id) && mark.state === 'open' ? { ...resolve(mark), state: 'resolved' as const } : mark) }
+}
+
+/** The decisions of defining, as the agent sends them. What the person turned over stays as they left it. */
+function decide(record: SpecRecord, sent: readonly unknown[], by: SpecActor, now: string, writes: boolean, said?: Said): SpecRecord {
+  let next = record
+  const known = record.decisions.filter(item => item.defining)
+  const kept: SpecDecision[] = []
+  for (const entry of sent) {
+    const item = fields(entry)
+    if (!item) refuse('missing-field', DECISION_FORM)
+    const text = clean(item.text, SPEC_LIMITS.text, 'A decision'), id = typeof item.id === 'string' && item.id ? item.id : undefined
+    const existing = known.find(each => id ? each.id === id : each.text === text || each.turned?.text === text)
+    if (id && !existing) refuse('unknown-decision', `There is no decision ${id}`)
+    if (!text) refuse('missing-field', DECISION_FORM)
+    if (existing && kept.some(each => each.id === existing.id)) continue
+    // They asked for something else in their own words.
+    if (existing && said && !existing.turned && existing.text !== text) {
+      next = turnDecision(next, existing.id, { instead: text }, now, said, writes)
+      kept.push(next.decisions.find(each => each.id === existing.id)!)
+      continue
+    }
+    if (existing?.turned) { kept.push(existing); continue }
+    const reason = clean(item.reason ?? existing?.reason ?? '', SPEC_LIMITS.reason, 'The reason')
+    if (!reason) refuse('reason-required', 'A decision needs its reason.')
+    const otherwise = item.otherwise === undefined ? existing?.otherwise : readOtherwise(item.otherwise)
+    let decision: SpecDecision
+    if (existing) {
+      const { otherwise: _otherwise, ...bare } = existing
+      decision = { ...bare, text, reason, ...(otherwise ? { otherwise } : {}) }
+    } else {
+      const issued = nextId(next, 'D')
+      next = { ...next, counters: issued.counters }
+      decision = { id: issued.id, text, reason, at: now, by, defining: true, ...(otherwise ? { otherwise } : {}) }
+    }
+    kept.push(decision)
+    next = resolveMarks(next, item.answers, mark => ({ ...mark, answeredBy: decision.id }))
+  }
+  const turned = known.filter(item => item.turned && !kept.some(each => each.id === item.id))
+  const defining = [...kept, ...turned]
+  if (defining.length > CARD_LIMITS.decisions) refuse('too-many', `An Intent carries at most ${CARD_LIMITS.decisions} decisions: keep the ones the person would want to know about.`)
+  return { ...next, decisions: [...next.decisions.filter(item => !item.defining), ...defining] }
+}
+function readOtherwise(written: unknown): SpecDecision['otherwise'] {
+  if (written === null || written === '') return undefined
+  const item = typeof written === 'string' ? { text: written } : fields(written)
+  if (!item) refuse('missing-field', DECISION_FORM)
+  const text = clean(item.text, CARD_LIMITS.otherwise, 'The other way'), criteria = readPrepared((item as { criteria?: unknown }).criteria)
+  return text ? { text, ...(criteria.length ? { criteria } : {}) } : undefined
+}
+
+/** A path inside its repository, with forward slashes. Another one names something of this machine, not of the project. */
+function insidePath(written: unknown): string {
+  const path = clean(written, CARD_LIMITS.path, 'A path').replace(/\\/g, '/').replace(/^(\.\/)+/, '')
+  if (!path || /^[~/]|^[A-Za-z]:/.test(path) || path.split('/').includes('..')) refuse('missing-field', `A place is named by its path inside the repository, not "${path}". ${FOUND_FORM}`)
+  return path
+}
+function readFound(written: unknown, now: string): SpecFound {
+  const item = fields(written)
+  if (!item) refuse('missing-field', FOUND_FORM)
+  const places = list(item.places, FOUND_FORM).map(entry => {
+    const place = typeof entry === 'string' ? { path: entry } as Record<string, unknown> : fields(entry)
+    if (!place) refuse('missing-field', FOUND_FORM)
+    const symbol = place.symbol === undefined || place.symbol === null ? '' : clean(place.symbol, CARD_LIMITS.symbol, 'A symbol')
+    return { ...(typeof place.repositoryId === 'string' && place.repositoryId ? { repositoryId: place.repositoryId } : {}), path: insidePath(place.path), ...(symbol ? { symbol } : {}), why: clean(place.why ?? '', CARD_LIMITS.why, 'Why a place matters') }
+  })
+  if (places.length > CARD_LIMITS.places) refuse('too-many', `At most ${CARD_LIMITS.places} places: the ones whoever builds it has to open first.`)
+  const lines = (key: 'reuse' | 'commands' | 'discarded', what: string): Partial<SpecFound> => { const items = cleanList(item[key] ?? undefined, what, CARD_LIMITS.leads); return items.length ? { [key]: items } : {} }
+  const today = item.today === undefined || item.today === null ? '' : clean(item.today, CARD_LIMITS.today, 'How it works today')
+  return { at: now, places, ...(today ? { today } : {}), ...lines('reuse', 'What can be reused'), ...lines('commands', 'The commands seen to work'), ...lines('discarded', 'What was ruled out') }
+}
+/** Whether the project was opened before writing the Intent, as far as the Intent itself says. */
+export const lookedAtProject = (record: Pick<SpecRecord, 'found'>): boolean => Boolean(record.found && (record.found.places.length || record.found.today))
+
+/** A mark that what is known already answers. The agent says where, so that whoever reads it can check. */
+export function settleMark(record: SpecRecord, id: string, given: { answer: unknown; where: unknown }, now: string): SpecRecord {
+  requireIntent(record)
+  const mark = record.marks.find(item => item.id === id)
+  if (!mark) refuse('unknown-mark', `There is no mark ${id}`)
+  const text = clean(given.answer ?? '', CARD_LIMITS.answer, 'The answer to a mark'), where = clean(given.where ?? '', CARD_LIMITS.path, 'Where the answer is')
+  if (!text || !where) refuse('missing-field', MARK_FORM)
+  return resolveMarks(record, [id], each => ({ ...each, settled: { by: 'agent', text, where, at: now } }))
+}
+
+/** Writes the criteria a choice carries, and what they said before, so that it can be taken back. */
+function write(record: SpecRecord, prepared: readonly PreparedCriterion[] | undefined): { record: SpecRecord; wrote: WrittenCriterion[] } {
+  let next = record
+  const wrote: WrittenCriterion[] = []
+  for (const item of prepared ?? []) {
+    const existing = item.id ? next.criteria.find(criterion => criterion.id === item.id && !criterion.retiredBy) : undefined
+    // It was about a criterion that is not there any more, or the Intent already says it.
+    if (item.id && !existing) continue
+    if (activeCriteria(next).some(criterion => criterion.text === item.text)) continue
+    if (existing) {
+      const { id, retiredBy: _retiredBy, ...before } = existing
+      next = { ...next, criteria: next.criteria.map(criterion => criterion.id === id ? rewordCriterion(criterion, item, 'agent') : criterion) }
+      wrote.push({ id, text: item.text, before })
+      continue
+    }
+    if (activeCriteria(next).length >= SPEC_LIMITS.criteria) refuse('too-many', `A Spec can have at most ${SPEC_LIMITS.criteria} criteria`)
+    const issued = nextId(next, 'C')
+    next = { ...next, counters: issued.counters, criteria: [...next.criteria, { id: issued.id, text: item.text, kind: item.kind ?? 'checkable', accepted: false, proposedBy: 'agent', ...(item.shown ? { shown: item.shown } : {}) }] }
+    wrote.push({ id: issued.id, text: item.text })
+  }
+  return { record: next, wrote }
+}
+/** Takes back what a choice wrote, except what was reworded by hand since. */
+function takeBack(record: SpecRecord, wrote: readonly WrittenCriterion[] | undefined): SpecRecord {
+  if (!wrote?.length) return record
+  return { ...record, criteria: record.criteria.flatMap(criterion => {
+    const written = wrote.find(item => item.id === criterion.id && item.text === criterion.text)
+    if (!written) return [criterion]
+    return written.before ? [{ id: criterion.id, ...written.before }] : []
+  }) }
+}
+
+export type QuestionAnswer = { option: number } | { answer: string } | { delegated: true } | { open: true }
+/** The person settles a question, or takes back what they had said. An option writes the criteria it carries. */
+export function answerQuestion(record: SpecRecord, position: number, given: QuestionAnswer, now: string, said?: Said): SpecRecord {
+  return touch(settleQuestion(record, position, given, 'person', said), now, {})
+}
+function settleQuestion(record: SpecRecord, position: number, given: QuestionAnswer, by: 'person' | 'recommended', said?: Said, writes = true): SpecRecord {
+  requireIntent(record)
+  const current = record.openQuestions[position]
+  if (!current) refuse('missing-field', `There is no open question at position ${String(position)}.`)
+  const { answer: _answer, delegated: _delegated, settledBy: _settledBy, wrote: before, said: _said, ...asked } = current
+  let next = takeBack(record, before), settled: SpecQuestion = asked
+  const mine = { settledBy: by, ...(said ? { said } : {}) }
+  if ('option' in given) {
+    const option = asked.options?.[given.option]
+    if (!option) refuse('missing-field', `The question has no option at position ${String(given.option)}.`)
+    const written = write(next, writes ? option.criteria : [])
+    next = written.record
+    settled = { ...asked, answer: option.text, ...mine, ...(written.wrote.length ? { wrote: written.wrote } : {}) }
+  } else if ('answer' in given) {
+    const answer = clean(given.answer, SPEC_LIMITS.text, 'An answer')
+    if (!answer) refuse('missing-field', 'An answer, an option, delegated: true to leave it to the agent, or open: true to take it back.')
+    // Written out word for word, an option is that option.
+    const option = asked.options?.findIndex(item => item.text === answer) ?? -1
+    if (option >= 0) return settleQuestion(record, position, { option }, by, said, writes)
+    settled = { ...asked, answer, ...mine }
+  } else if ('delegated' in given) settled = { ...asked, delegated: true, ...mine }
+  return { ...next, openQuestions: next.openQuestions.map((item, index) => index === position ? settled : item) }
+}
+
+export type DecisionTurn = { turn: true } | { instead: string } | { back: true }
+/**
+ * The person turns a decision over: the other way it offered, or one they write. From then on it is theirs and
+ * `text` says what they want, which is what whoever builds it reads. `back` leaves it as the agent had it.
+ */
+export function turnDecision(record: SpecRecord, id: string, given: DecisionTurn, now: string, said?: Said, writes = true): SpecRecord {
+  requireIntent(record)
+  const current = record.decisions.find(item => item.id === id && item.defining)
+  if (!current) refuse('unknown-decision', `There is no decision ${id} to change.`)
+  const { turned, ...bare } = current
+  const own = turned ? { text: turned.text, reason: turned.reason } : { text: current.text, reason: current.reason }
+  let next = takeBack(record, turned?.wrote)
+  let decision: SpecDecision = { ...bare, ...own, by: 'agent' }
+  if (!('back' in given)) {
+    const text = 'turn' in given ? current.otherwise?.text ?? '' : clean(given.instead, SPEC_LIMITS.text, 'What you want instead')
+    if (!text) refuse('missing-field', 'turn' in given ? `${id} offers no other way: say what you want instead.` : 'Say what you want instead.')
+    const written = write(next, writes && text === current.otherwise?.text ? current.otherwise.criteria : undefined)
+    next = written.record
+    decision = { ...bare, text, reason: '', by: 'person', turned: { ...own, at: now, ...(written.wrote.length ? { wrote: written.wrote } : {}), ...(said ? { said } : {}) } }
+  }
+  return touch({ ...next, decisions: next.decisions.map(item => item.id === id ? decision : item) }, now, {})
+}
+
+const PART_FORM = 'One part of an Intent is sent as { question: <its position, from 0>, option: <position> | answer | delegated: true | open: true }, { decision: "D1", turn: true | instead | back: true }, { criterion: "C1", shown }, { criterion: "C1", text?, kind? }, { criterion: "C1", remove: true } or { text } to add a criterion.'
+/** The person changes one part of the Intent and leaves every other as it is written. `asked`: the question as they see it. */
+export function changeIntentPart(record: SpecRecord, change: unknown, now: string, said?: Said): SpecRecord {
+  requireIntent(record)
+  const item = fields(change)
+  if (!item) refuse('missing-field', PART_FORM)
+  if (item.question !== undefined) {
+    const position = item.question
+    if (typeof position !== 'number' || !Number.isInteger(position) || !record.openQuestions[position]) refuse('missing-field', `There is no open question at position ${String(position)}. ${PART_FORM}`)
+    if (item.asked !== undefined && item.asked !== record.openQuestions[position].question) refuse('changed-since', 'The questions changed since you saw them.')
+    const given: QuestionAnswer = typeof item.option === 'number' ? { option: item.option } : typeof item.answer === 'string' && item.answer.trim() ? { answer: item.answer } : item.delegated === true ? { delegated: true } : { open: true }
+    return answerQuestion(record, position, given, now, said)
+  }
+  if (typeof item.decision === 'string') {
+    const given: DecisionTurn = item.back === true ? { back: true } : typeof item.instead === 'string' ? { instead: item.instead } : item.turn === true ? { turn: true } : refuse('missing-field', PART_FORM)
+    return turnDecision(record, item.decision, given, now, said)
+  }
+  if (typeof item.criterion === 'string' && item.shown !== undefined && item.remove !== true) {
+    const existing = activeCriteria(record).find(criterion => criterion.id === item.criterion)
+    if (!existing) refuse('unknown-criterion', `There is no criterion ${item.criterion}`)
+    const shown = rewordCriterion(existing, { text: existing.text, shown: readShown(item.shown) }, 'person')
+    const next = touch(record, now, { criteria: record.criteria.map(criterion => criterion.id === existing.id ? shown : criterion) })
+    return item.text === undefined && item.kind === undefined ? next : changeIntentItem(next, change, 'person', now)
+  }
+  return changeIntentItem(record, change, 'person', now)
+}
+
+/** The Intent goes in front of the reader. `round`: 1, or 2 for what changed after its first marks. */
+export function beginReading(record: SpecRecord, round: number, now: string): SpecRecord {
+  requireIntent(record)
+  const unlooked = !lookedAtProject(record) && (record.reading?.state === 'not-looked' || record.reading?.unlooked)
+  return touch(record, now, { reading: { state: 'reading', round, startedAt: record.reading && round > 1 ? record.reading.startedAt : now, ...(unlooked ? { unlooked: true } : {}) } })
+}
+/** The reading stands still: the agent has its marks, it failed, or it was not made because nobody opened the project. */
+export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked', now: string, detail?: string): SpecRecord {
+  requireIntent(record)
+  const { round, startedAt, unlooked } = readingOf(record, now)
+  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(detail ? { detail: clean(detail, SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
+}
+const readingOf = (record: SpecRecord, now: string): Pick<IntentReading, 'round' | 'startedAt' | 'unlooked'> => record.reading ?? { round: 1, startedAt: now }
+/**
+ * The reading is over and nobody is settling its marks any more. What only the person can answer becomes a question of
+ * the Intent; what the project or whoever builds it can, is left to them; the rest stays marked for whoever wants to look.
+ * What was reworded since the last look counts as read, and `after` says which.
+ */
+export function closeReading(record: SpecRecord, hash: Hash, now: string): SpecRecord {
+  requireIntent(record)
+  const after = record.readerSeen ? readerScope(record, hash).criteria : []
+  const { round, startedAt, unlooked } = readingOf(record, now)
+  const closed = { reading: { state: 'done' as const, round, startedAt, endedAt: now, ...(unlooked ? { unlooked } : {}), ...(after.length ? { after: { criteria: after } } : {}) } }
+  const next = placeQuestions(record, now)
+  // A question for the person is something they have not seen: a yes given before it does not cover it.
+  const asks = untouchedQuestions(next).length > untouchedQuestions(record).length
+  return touch(next, now, { ...closed, ...(record.readerSeen ? { readerSeen: seenByReader(next, hash, now) } : {}), ...(asks ? { wordedAt: now } : {}) })
+}
+/** The questions the reader left without an answer, each to whoever can answer it. */
+function placeQuestions(record: SpecRecord, now: string): SpecRecord {
+  const waiting = openMarks(record).filter(mark => mark.about === 'question')
+  const room = Math.max(0, SPEC_LIMITS.questions - record.openQuestions.length)
+  const placed = new Map(waiting.slice(0, room).map(mark => [mark.id, mark.who === 'project' || mark.who === 'builder' ? 'builder' as const : 'person' as const]))
+  if (!placed.size) return record
+  return {
+    ...record,
+    openQuestions: [...record.openQuestions, ...waiting.filter(mark => placed.has(mark.id)).map(mark => ({ question: mark.text, ...(placed.get(mark.id) === 'builder' ? { delegated: true } : {}) }))],
+    marks: record.marks.map(mark => !placed.has(mark.id) ? mark : { ...mark, state: 'resolved' as const, ...(placed.get(mark.id) === 'builder' ? { settled: { by: 'builder' as const, text: '', at: now } } : {}) }),
+  }
+}
+
+/**
+ * The person's one gesture: the recommended answers they did not touch are taken, every criterion is accepted, what the
+ * reader would still change is set aside, and the Intent is saved. What nobody recommended has to be answered first.
+ */
+export function agree(record: SpecRecord, given: { then: AgreedNext; via: AgreedVia; said?: Said }, now: string, repositories?: readonly BuildableRepository[]): SpecRecord {
+  requireIntent(record)
+  let next = placeQuestions(record, now)
+  next.openQuestions.forEach((question, position) => {
+    if (question.answer || question.delegated) return
+    const option = recommendedOf(question)
+    if (option >= 0) next = settleQuestion(next, position, { option }, 'recommended')
+  })
+  next = acceptCriteria(next, undefined, now)
+  next = { ...next, marks: next.marks.map(mark => mark.state === 'open' ? { ...mark, state: 'dismissed' as const, dismissedAt: now, settled: { by: 'person' as const, text: '', at: now } } : mark) }
+  const { notStarted: _notStarted, ...saved } = saveSpec(next, now, repositories)
+  return { ...saved, agreed: { at: now, via: given.via, then: given.then, ...(given.said ? { said: given.said } : {}) } }
+}
+
+/** What agreeing did, undone while nothing was built: an Intent again, with the recommended answers open as they were. */
+export function reopenIntent(record: SpecRecord, now: string): SpecRecord {
+  if (record.state !== 'saved' && record.state !== 'building') refuse('invalid-state', 'Only a Spec that was just agreed to is taken back to an Intent.')
+  if (record.proofs.length || record.amendments.length || record.reviews.length || record.delivery || record.decisions.some(item => !item.defining)) refuse('being-built', 'Something was already done for this Spec: stop it, amend it or discard it.')
+  const { savedAt: _savedAt, mode: _mode, stop: _stop, agreed: _agreed, notStarted: _notStarted, ...rest } = record
+  let next: SpecRecord = { ...rest, state: 'intent' }
+  next.openQuestions.forEach((question, position) => { if (question.settledBy === 'recommended') next = settleQuestion(next, position, { open: true }, 'recommended') })
+  return touch(next, now, {})
+}
+
+/** Everything the Intent says to the person, in one text: two that say the same give the same. */
+function wording(record: SpecRecord): string {
+  return JSON.stringify([record.title, record.problem, record.outcome, activeCriteria(record).map(item => [item.id, item.text, item.kind, item.shown ?? '']), record.constraints, record.outOfScope, record.repositoryIds ?? [],
+    record.openQuestions.map(item => [item.question, item.options ?? [], item.changes ?? '', item.answer ?? '', item.delegated ?? false]), record.decisions.filter(item => item.defining).map(item => [item.id, item.text, item.reason, item.otherwise ?? null]),
+    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? ''])
+}
+/**
+ * Which Intent the person has in front: what it says and what the reader left marked, since agreeing sets that aside.
+ * Their gesture sends it back, so that it never agrees to one they have not seen.
+ */
+export function cardVersion(record: SpecRecord, hash: Hash): string { return hash(JSON.stringify([wording(record), openMarks(record).map(mark => [mark.id, mark.text])])).slice(0, 16) }
+
+export const INTENT_STAGES = ['incomplete', 'checking', 'failed', 'asks', 'unread', 'ready'] as const
+export type IntentStage = typeof INTENT_STAGES[number]
+export interface IntentView {
+  /** The first that applies, in the order of `INTENT_STAGES`. `asks`: a question without a recommended answer waits. */
+  stage: IntentStage
+  /** Questions nobody has touched, with a recommended answer or without. */
+  asks: number
+  small: boolean
+  /** False: it was written without opening the project. */
+  looked: boolean
+  version: string
+}
+/** How an Intent stands, for every screen. `repositories`: the project's, when they have to be named. */
+export function intentView(record: SpecRecord, hash: Hash, repositories?: readonly BuildableRepository[]): IntentView {
+  const untouched = untouchedQuestions(record), criteria = activeCriteria(record), scope = readerScope(record, hash)
+  // What only code can tell is missing, leaving out what agreeing itself does.
+  const lacks = mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
+  const reading = record.reading?.state, checking = reading === 'reading' || reading === 'settling' || record.autoCheck?.state === 'running'
+  const stage: IntentStage = lacks.length ? 'incomplete' : checking ? 'checking' : reading === 'failed' ? 'failed'
+    : untouched.some(item => recommendedOf(item) < 0) ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
+  return { stage, asks: untouched.length, small: criteria.length <= CARD_LIMITS.small && !untouched.length && !openMarks(record).length, looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash) }
+}
+/** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */
+export function planView(steps: readonly IntentView[], hash: Hash): IntentView {
+  const stage = INTENT_STAGES.find(each => steps.some(step => step.stage === each)) ?? 'ready'
+  return { stage, asks: steps.reduce((sum, step) => sum + step.asks, 0), small: false, looked: steps.every(step => step.looked), version: hash(steps.map(step => step.version).join(',')).slice(0, 16) }
+}

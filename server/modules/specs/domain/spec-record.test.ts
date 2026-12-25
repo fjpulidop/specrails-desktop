@@ -70,6 +70,20 @@ describe('an Intent', () => {
     expect(code(() => changeIntentItem(saved(), { criterion: 'C1', text: 'x' }, 'person', T1))).toBe('not-an-intent')
   })
 
+  it('reads the options of a question and how a criterion will be shown, within what a person can take in', () => {
+    const loose = (input: unknown): SpecRecord => proposeIntent(newIntent(1, T0), input as Parameters<typeof proposeIntent>[1], 'agent', T0)
+    expect(loose({ openQuestions: [{ question: 'Comma or semicolon?', options: ['Comma', { text: 'Semicolon', recommended: true, criteria: 'Semicolons.' }, { text: 'Tab', recommended: true }, 'Comma'], changes: 'Who can open it.' }] }).openQuestions)
+      .toEqual([{ question: 'Comma or semicolon?', options: [{ text: 'Comma' }, { text: 'Semicolon', recommended: true, criteria: [{ text: 'Semicolons.' }] }, { text: 'Tab' }], changes: 'Who can open it.' }])
+    // One option is nothing to choose from; more than four are too many.
+    expect(loose({ openQuestions: [{ question: 'Comma?', options: ['Comma'] }] }).openQuestions).toEqual([{ question: 'Comma?' }])
+    expect(code(() => loose({ openQuestions: [{ question: 'Which?', options: ['a', 'b', 'c', 'd', 'e'] }] }))).toBe('too-many')
+    expect(code(() => loose({ openQuestions: [{ question: 'Which?', options: 'a or b' }] }))).toBe('missing-field')
+    // What only Specrails writes is not taken from whoever sends the question.
+    expect(loose({ openQuestions: [{ question: 'Comma?', answer: 'Yes', settledBy: 'person', said: { text: 'yes' }, wrote: [] }] }).openQuestions).toEqual([{ question: 'Comma?', answer: 'Yes' }])
+    expect(loose({ criteria: [{ text: 'It exports.', shown: ' A test. ' }, { text: 'It is tidy.', shown: '' }] }).criteria.map(criterion => criterion.shown)).toEqual(['A test.', undefined])
+    expect(code(() => loose({ criteria: [{ text: 'It exports.', shown: 'x'.repeat(301) }] }))).toBe('too-long')
+  })
+
   it('says what is missing', () => {
     expect(mechanicalProblems(newIntent(1, T0))).toEqual(['It has no title.', 'It does not say what problem it solves.', 'It does not say what will be true when it is done.', 'It has no acceptance criterion: at least one is needed.'])
     const asked = proposeIntent(acceptCriteria(intent(), undefined, T0), { openQuestions: [{ question: 'Comma or semicolon?' }, { question: 'Which encoding?', delegated: true }, { question: 'All columns?', answer: 'Only the visible ones.' }] }, 'agent', T0)
@@ -87,11 +101,11 @@ describe('an Intent', () => {
     expect(loose({ constraints: 'No new dependency.', outOfScope: ['Excel format.'] })).toMatchObject({ constraints: ['No new dependency.'], outOfScope: ['Excel format.'] })
     // A form nobody can read is refused with the way to send it.
     const refusal = (input: unknown): string => { try { loose(input) } catch (error) { return (error as Error).message } return 'no error' }
-    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
-    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
-    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, answer?, delegated? }.')
-    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
-    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
+    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
+    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
+    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')
   })
 
@@ -205,6 +219,23 @@ describe('a saved Spec', () => {
     expect(decideAmendment(live.record, 'A1', false, T1)).toMatchObject({ amendments: [{ state: 'rejected' }] })
     // The person's own amendment needs nobody's answer.
     expect(amend(saved(), { change: 'retired', criterionId: 'C3', reason: 'Not needed.', by: 'person' }, 'live', T1).amendment.state).toBe('applied')
+  })
+
+  it('takes what the person asked for in their words at once, with how it will be shown', () => {
+    const said = { text: 'Put the date in the name of the file', at: T1, messageId: '31' }
+    const asked = amend(saved(), { change: 'added', text: 'The file name has the date.', shown: 'A test on the name.', reason: 'They asked on seeing it.', by: 'person', said }, 'live', T1)
+    expect(asked.amendment).toMatchObject({ state: 'applied', by: 'person', shown: 'A test on the name.', said })
+    expect(asked.record.criteria.at(-1)).toMatchObject({ id: 'C4', accepted: true, proposedBy: 'person', shown: 'A test on the name.' })
+    // Asked by the agent, how it is shown waits with the rest; a criterion that says nothing of it keeps what it had.
+    const pending = amend(asked.record, { change: 'changed', criterionId: 'C4', text: 'The file name starts with the date.', shown: 'By hand.', reason: 'r', by: 'agent' }, 'live', T1)
+    expect(pending.record.criteria.at(-1)).toMatchObject({ text: 'The file name has the date.', shown: 'A test on the name.' })
+    expect(decideAmendment(pending.record, pending.amendment.id, true, T1).criteria.at(-1)).toMatchObject({ text: 'The file name starts with the date.', shown: 'By hand.' })
+    expect(amend(asked.record, { change: 'changed', criterionId: 'C4', text: 'The file name ends with the date.', reason: 'r', by: 'person' }, 'live', T1).record.criteria.at(-1)).toMatchObject({ shown: 'A test on the name.' })
+  })
+
+  it('forgets that its building could not start once it starts', () => {
+    const waiting: SpecRecord = { ...saved(), notStarted: { mode: 'live', reason: 'There is no room on the disk.', at: T1 } }
+    expect(startBuilding(waiting, 'live', T1)).not.toHaveProperty('notStarted')
   })
 
   it('refuses an amendment without a reason, of an unknown criterion, or that leaves no criterion', () => {

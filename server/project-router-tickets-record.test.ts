@@ -210,8 +210,16 @@ describe('the Spec of a card', () => {
     expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(expect.arrayContaining(['ticket_created', 'spec_record_updated']))
     // A second call from the same conversation corrects the same Intent.
     expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', constraints: ['No new dependency.'] })).body).toMatchObject({ created: false, record: { id } })
+    // The summary says how its card stands, and which one the person would be saying yes to.
+    const card = async (): Promise<Record<string, unknown> | undefined> => (await request(app).get(`${api}/spec-records`)).body.records.find((item: { id: number }) => item.id === id).intent
+    const unread = await card()
+    expect(unread).toMatchObject({ stage: 'unread', asks: 0, looked: true, version: expect.any(String) })
     runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"criterion","criterion":"C2","text":"Cannot be observed.","suggestion":"It exports 10,000 customers in under 5 seconds."}]}', model: 'sonnet', provider: 'claude', costUsd: 0.02, costEstimated: false, tokensIn: 10, tokensOut: 5, durationMs: 3 })
     const checked = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    // Read, and another card than before: a yes sets the reader's marks aside, so it has to be given with them in sight.
+    const marked = await card()
+    expect(marked).toMatchObject({ stage: 'ready' })
+    expect(marked!.version).not.toBe(unread!.version)
     expect(checked.body).toMatchObject({ read: true, marks: [{ id: 'M1', criterionId: 'C2' }], usage: { costUsd: 0.02 } })
     expect(runPureModel.mock.calls[0]![0]).toMatchObject({ label: 'Intent reader', provider: 'claude', project: { slug: 'proj' } })
     const refused = await request(app).post(`${api}/tickets/${id}/record/save`).send()
@@ -221,6 +229,7 @@ describe('the Spec of a card', () => {
     await request(app).post(`${api}/tickets/${id}/record/marks/M1/dismiss`).send()
     const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
     expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, missing: [], marks: [] })
+    expect(await card()).toBeUndefined()
     expect((await ticket(id)).status).toBe('todo')
     expect(runPureModel).toHaveBeenCalledTimes(1)
   })
@@ -266,7 +275,7 @@ describe('the Spec of a card', () => {
     expect(objects.body).toMatchObject({ created: false, record: { openQuestions: [{ question: 'What about other symbols?' }] } })
     const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ ask: 'What?' }] })
     expect(refused.status).toBe(409)
-    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, answer?, delegated? }.' })
+    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.' })
   })
 
   it('answers a reader that keeps failing as a failure of Specrails', async () => {

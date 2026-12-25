@@ -39,6 +39,14 @@ readable `spec.md` written on every change.
   only through amendments (`A1`…). Decisions (`D1`…), proofs, review findings (`R1`…)
   and the rules of a rail are added to it. Identifiers are never reused. A refused
   change throws a `SpecRecordError` whose code a tool hands back as the reason.
+- [`domain/intent-card.ts`](domain/intent-card.ts) is the Intent as the person agrees
+  to it, pure too, on top of the record: questions with options and what each one
+  writes, decisions they can turn over, what was found in the project, where the
+  reading stands, and one gesture that accepts and saves (`agree`), undone while
+  nothing was built (`reopenIntent`). `intentView` is how the card stands, in every
+  summary of an Intent; its `version` is what a gesture sends back, so that nobody
+  agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
+  stays 1, because a profile's other computers may run an older version.
 - [`runtime/spec-record-store.ts`](runtime/spec-record-store.ts) reads and writes
   records and the project's default rules (`spec-rules.json`).
 - [`runtime/spec-records.ts`](runtime/spec-records.ts) reads and changes the Spec of

@@ -5,10 +5,12 @@
  * as an Intent to complete (or as closed or discarded when the card already is), and
  * nothing is written until somebody changes it: reading never moves a card.
  */
+import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
 import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import type { SpecChain } from '../domain/spec-chain'
 import type { ChangeAuthor } from '../domain/spec-history'
@@ -186,6 +188,9 @@ function autoCheckSummary(record: SpecRecord): Pick<SpecSummary, 'autoCheck'> {
   if (!run || (run.state !== 'running' && run.endedAt !== record.updatedAt)) return {}
   return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}) } }
 }
+/** How the content of a Spec is told apart from another: what its reader saw, and the version of its card. */
+export const specHash = (text: string): string => createHash('sha256').update(text).digest('hex')
+
 export interface SpecSummary {
   id: number
   state: SpecRecord['state']
@@ -202,6 +207,8 @@ export interface SpecSummary {
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
   /** What code alone says is missing before an Intent can be saved. */
   missing?: string[]
+  /** An Intent: how its card stands, and which one the person has in front. */
+  intent?: IntentView
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }
@@ -213,7 +220,7 @@ export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
-    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), ...autoCheckSummary(record) } : {}) }
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), intent: intentView(record, specHash), ...autoCheckSummary(record) } : {}) }
 }
 
 /** The rules in force for a Spec, and which of them the person changed for it. */

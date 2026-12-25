@@ -2461,6 +2461,9 @@
       "domain/auto-check.ts": [
         "./spec-record"
       ],
+      "domain/intent-card.ts": [
+        "./spec-record"
+      ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
       "domain/spec-chain.ts": [
@@ -2509,6 +2512,7 @@
         "path"
       ],
       "runtime/spec-records.ts": [
+        "../domain/intent-card",
         "../domain/spec-chain",
         "../domain/spec-history",
         "../domain/spec-ownership",
@@ -2516,6 +2520,7 @@
         "./spec-history-binding",
         "./spec-record-store",
         "./ticket-store",
+        "crypto",
         "fs",
         "path"
       ],

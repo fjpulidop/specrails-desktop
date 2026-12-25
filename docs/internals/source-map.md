@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1612 source/build files. Nearby tests are linked where names
+Includes 1613 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2007,6 +2007,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/specs/domain
 
 - [auto-check.ts](../../server/modules/specs/domain/auto-check.ts) · [test](../../server/modules/specs/domain/auto-check.test.ts)
+- [intent-card.ts](../../server/modules/specs/domain/intent-card.ts) · [test](../../server/modules/specs/domain/intent-card.test.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
