@@ -1481,6 +1481,7 @@
       "domain/intent-reader.ts",
       "domain/verification.ts",
       "runtime/agree-service.ts",
+      "runtime/agreements-of-mission.ts",
       "runtime/auto-check-service.ts",
       "runtime/bring-back-service.ts",
       "runtime/build-input.ts",
@@ -1570,6 +1571,15 @@
         "./kept-agreements",
         "./launch-commands",
         "./plan-auto-check-runs"
+      ],
+      "runtime/agreements-of-mission.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/ticket-store",
+        "./build-service",
+        "./kept-agreements"
       ],
       "runtime/auto-check-service.ts": [
         "../../specs/domain/auto-check",
