@@ -12,6 +12,8 @@ Choose **Add project** in the sidebar. Specrails asks how you want to begin:
 | **New project** | You only have an idea |
 | **Talk it through in a mission** | You are not sure which repositories you need. Tell the agent your goal: it finds the repositories that fit, or creates one, and sets the project up with you |
 
+A project that is already in a cloud profile is not added again: [open it from its profile](../cloud/2-several-computers.md#open-projects), and its Specs and missions come with it.
+
 ## Add an existing project
 
 1. In **Project path**, choose the folder with your code. To get it from GitHub, choose **Clone from GitHub**, then give the repository and a new folder for it. Cloning uses the Git credentials on your computer.

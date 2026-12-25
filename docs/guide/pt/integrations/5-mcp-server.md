@@ -22,6 +22,8 @@ O Specrails adiciona-se à configuração do próprio cliente, guarda uma cópia
 
 Cada decisão chega-lhe como um menu curto, com a opção recomendada em primeiro lugar. Antes de qualquer ação irreversível, ou de trabalho pago acima do seu limite, o assistente mostra uma pré-visualização e pergunta; o seu sim aplica-se apenas a essa ação exata. O servidor MCP vive dentro da app e só escuta no seu computador, por isso o Specrails tem de estar a correr; fechar a janela mantém-no a correr na área de notificação.
 
+Com um perfil na nuvem, um assistente também pode ver o que os seus outros computadores estão a fazer e pedir-lhes trabalho. Precisa do seu sim de cada vez para deixar entrar um computador, para [pedir algo a outro](../cloud/3-ask-another-computer.md), para continuar aqui o que ele está a construir, para retirar um projeto da nuvem e para eliminar um perfil ou a conta. Que um computador aceite pedidos só se ativa na sua própria janela.
+
 ## Usar os seus próprios servidores MCP nas missões
 
 Os **Servidores MCP externos**, também em **Definições ▸ MCP**, disponibilizam os seus próprios servidores ao agente das suas missões. Marque um fornecedor para ativar um, ou use **Adicionar personalizado**. As missões usam estas ferramentas sem lhe perguntar primeiro, por isso adicione apenas servidores em que confia.

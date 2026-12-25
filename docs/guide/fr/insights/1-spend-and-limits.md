@@ -17,11 +17,15 @@ De haut en bas, vous trouvez :
 
 Filtrez par période, catégorie et moteur en haut. Le menu d'export télécharge un résumé ou toutes les lignes, en CSV ou en JSON, avec les mêmes filtres. Ce qu'une Spec a dépensé s'affiche aussi dans son panneau, face à sa propre limite. Pour tous les projets ensemble, choisissez **Analytics de tous les projets** dans la barre de titre.
 
+Avec des projets dans un profil dans le cloud, vous pouvez aussi voir [ce qu'ont dépensé tous vos ordinateurs](../cloud/2-several-computers.md#spending).
+
 Un montant indisponible ne veut pas dire un appel gratuit. Le coût estimé (moteurs qui ne le communiquent pas) est signalé comme tel, et quand tous les moteurs sont sur un abonnement, le total est une estimation de ce que cela coûterait à l'usage, pas de l'argent facturé. Les abonnements des fournisseurs et les frais d'outils externes sont distincts des relevés de Specrails.
 
 ## Fixer des limites de dépense {#daily-budget}
 
 Ouvrez **Analytics** d'un projet et allez à **Limites de dépense**. Fixez des limites **quotidiennes, hebdomadaires et mensuelles** pour ce projet, et pour toute l'app. Elles suivent votre heure locale. Laissez une case vide pour ne pas avoir de limite. C'est la plus basse des limites du projet et de l'app qui s'applique. **Paramètres ▸ Avancé** montre aussi la limite quotidienne de l'app.
+
+Les limites comptent [séparément sur chaque ordinateur](../cloud/2-several-computers.md#spending), y compris pour un projet d'un profil dans le cloud.
 
 Tant qu'une limite est atteinte :
 

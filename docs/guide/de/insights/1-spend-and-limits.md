@@ -17,11 +17,15 @@ Von oben nach unten findest du:
 
 Filtere oben nach Zeitraum, Kategorie und Engine. Das Exportmenü lädt eine Zusammenfassung oder jede Zeile herunter, als CSV oder JSON, mit denselben Filtern. Was eine Spec ausgegeben hat, siehst du auch in ihrem Panel, gemessen an ihrem eigenen Limit. Für alle Projekte zusammen wähle **Analytics aller Projekte** in der Titelleiste.
 
+Mit Projekten in einem Cloud-Profil siehst du auch, [was alle deine Computer ausgegeben haben](../cloud/2-several-computers.md#spending).
+
 Ein nicht verfügbarer Betrag ist kein kostenloser Aufruf. Geschätzte Kosten (bei Engines, die sie nicht melden) sind als solche markiert, und wenn jede Engine über ein Abo läuft, ist die Summe eine Schätzung dessen, was es bei Abrechnung pro Nutzung kosten würde, kein berechnetes Geld. Abos der Anbieter und Kosten externer Tools sind von den eigenen Aufzeichnungen von Specrails getrennt.
 
 ## Ausgabenlimits setzen {#daily-budget}
 
 Öffne die **Analytics** eines Projekts und geh zu **Ausgabenlimits**. Setze **tägliche, wöchentliche und monatliche** Limits für dieses Projekt und für die ganze App. Sie richten sich nach deiner Ortszeit. Lass ein Feld leer für kein Limit. Es gilt das niedrigere der Limits von Projekt und App. **Einstellungen ▸ Erweitert** zeigt auch das tägliche Limit der ganzen App.
+
+Limits zählen auf [jedem Computer getrennt](../cloud/2-several-computers.md#spending), auch bei einem Projekt in einem Cloud-Profil.
 
 Solange ein Limit aufgebraucht ist:
 

@@ -19,6 +19,7 @@ On the card you can **Rename** it, **Move up** or **Move down** a Spec, **Take o
 - The next one starts when the one before it is delivered and its checks pass (or it has none). It does not wait for you to merge.
 - All of them share the same checkout and branch, so nothing is reinstalled between them. Anything a Spec left uncommitted is set aside on a branch of its own before the next one starts.
 - Each Spec passes its own gate: its proofs, a verification of everything, and a review of what it changed.
+- One computer builds the whole chain. For a project in a cloud profile, you [choose which](../cloud/3-ask-another-computer.md#where).
 
 A chain keeps its order. Starting its first Spec by itself, live or on a rail, sets the chain going too: the next Specs follow on the same branch. A later Spec says which one it comes after instead of offering to start, and once the chain runs it starts each Spec itself.
 

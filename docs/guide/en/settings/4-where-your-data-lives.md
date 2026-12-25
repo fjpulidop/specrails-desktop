@@ -10,6 +10,7 @@ Your code and Specrails' own records live in different places. Git protects your
 | The work on a Spec | Its branch, and its checkout while it is built | Yes, once delivered |
 | Your Specs: each with its criteria, decisions, proofs and reviews | `~/.specrails/projects/<project>/specs` | No |
 | Missions and app settings | `~/.specrails` | No |
+| A copy of the projects in a [cloud profile](../cloud/1-profiles.md) | Specrails Cloud, encrypted | No |
 
 Specrails does not change your `.gitignore` or leave its own files in your repository.
 
@@ -22,9 +23,13 @@ Specrails does not change your `.gitignore` or leave its own files in your repos
 
 To restore, quit Specrails and put the folder back. Keep the original copy until you have checked your projects. Do not delete the folder to fix a startup error: [report the problem](9-server-recovery-and-problem-reports.md) instead.
 
+A [cloud profile](../cloud/1-profiles.md) is not a backup: what you delete on one computer is deleted on all of them.
+
 ## Before you remove a project
 
 Removing a project from Specrails never deletes your code, but it **deletes the project's Specs and history**. Adding the folder again does not bring them back. Make a backup first if you may need them.
+
+If the project is in a cloud profile, the cloud keeps its Specs and missions: you can [open it here again](../cloud/2-several-computers.md#open-projects).
 
 ## Disk space
 

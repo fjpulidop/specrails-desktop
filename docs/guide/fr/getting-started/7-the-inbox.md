@@ -11,13 +11,18 @@ Le bouton **À traiter** de la barre de titre (**Cmd+Shift+I**, **Ctrl+Alt+I** s
 | **Prêt : attend votre accord** | Une Spec construite en direct a passé toutes les vérifications et attend votre feu vert pour être livrée |
 | **Des remarques de revue bloquent encore** | Les revues sont épuisées et des remarques bloquent toujours. Livrez avec les remarques sous les yeux, ou continuez à travailler |
 | **Chaîne en attente d'un Spec arrêté**, **Chaîne retenue** | Une [chaîne](../building/4-chains.md) ne peut pas continuer tant que vous n'agissez pas |
+| **Plus personne ne la construit** | L'ordinateur qui construisait une Spec ou une chaîne n'est plus l'un des vôtres. Vous pouvez [la continuer sur celui-ci](../cloud/2-several-computers.md#continue-here) |
 | Une limite de dépenses atteinte | Les rails attendent que la limite se réinitialise ou que vous la releviez. Voir [les limites de dépenses](../insights/1-spend-and-limits.md#daily-budget) |
 | **Échec de la synchronisation Jira** | Le déplacement d'une Spec n'a pas pu atteindre son ticket Jira. Voir [Jira](../integrations/3-jira-integration.md) |
 | **Attend votre réponse** | Une mission vous pose une question, ou attend le retour de sa connexion |
 
 Les éléments sont regroupés par projet. Chaque ligne a un bouton principal, comme **Ouvrir le Spec**, **Ouvrir la chaîne**, **Ouvrir la mission**, **Réessayer** ou **Relever le plafond**. **Plus d'actions** propose **Reporter d'1 heure**, **Reporter à demain**, **Terminé**, **Marquer comme lu** ou **Marquer comme non lu**, ainsi que la mise en sourdine du projet. Un élément reporté ou terminé revient tout seul si son état change.
 
+Ce qui vous attend sur un autre de vos ordinateurs n'est pas dans cette liste : cela se voit dans sa Spec ou dans sa mission. Voir [travailler depuis plusieurs ordinateurs](../cloud/2-several-computers.md).
+
 Les mêmes éléments arrivent sur votre téléphone dans [Companion](../integrations/4-mobile-companion.md) et dans tout assistant connecté via [MCP](../integrations/5-mcp-server.md).
+
+Quand Companion est fermé, votre téléphone peut aussi vous dire ce qui vous attend [par le cloud](../cloud/4-phone-and-notices.md#notices).
 
 ## Choisir vos notifications {#attention}
 

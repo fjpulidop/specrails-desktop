@@ -39,4 +39,6 @@ Si l'app indique que la variable n'est pas définie, c'est qu'une app ouverte de
 
 Specrails garde ses relevés sur votre ordinateur. Le fournisseur que vous choisissez reçoit les messages, les fichiers et les références dont une requête a besoin. Un moteur local les reçoit sur votre propre serveur.
 
+Les projets que vous mettez dans un profil dans le cloud vont aussi vers Specrails Cloud, chiffrés. Voir [ce qui y va et ce qui n'y va pas](../cloud/1-profiles.md#what-travels).
+
 Les fournisseurs diffèrent dans ce qu'ils prennent en charge, comme l'effort de raisonnement ou l'orientation d'une réponse en cours. Voir [connecteurs et sous-agents dans les missions](../missions/6-organize-missions.md).

@@ -45,7 +45,9 @@ Alla fine del pannello, **Cronologia** mostra che cosa è cambiato nella Spec, d
 
 **Vedi questa versione** mostra ciò che la Spec diceva allora accanto a ciò che dice adesso. **Riportala** fa una nuova modifica, tua, e non si perde nulla: un Intent torna per intero; una Spec salvata solo nei suoi criteri, e non mentre è in costruzione. Com’è andato il lavoro (stato, prove, revisioni, regole, consegna) non torna mai. **Crea un nuovo Intent** ne comincia un altro da quella versione; è ciò che offre una Spec chiusa o scartata.
 
-Se è stato incollato qualcosa per errore, **Dimentica questa versione** cancella ciò che diceva, e **Cancella la cronologia** cancella tutto. Le copie che un altro computer ha già scaricato e non aggiorna mai restano fuori portata: se c’era una password, cambiala. Un emendamento conserva il testo che ha sostituito, e quello fa parte della Spec, non della sua cronologia.
+Se è stato incollato qualcosa per errore, **Dimentica questa versione** cancella ciò che diceva, e **Cancella la cronologia** cancella tutto. Un emendamento conserva il testo che ha sostituito, e quello fa parte della Spec, non della sua cronologia.
+
+In un [profilo nel cloud](../cloud/2-several-computers.md), una copia che un altro computer ha già scaricato e non aggiorna mai resta fuori portata: se c’era una password, cambiala.
 
 ## Dove viene conservata
 

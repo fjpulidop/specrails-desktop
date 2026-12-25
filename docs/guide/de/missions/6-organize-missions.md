@@ -6,6 +6,7 @@ Mit dem Agenten zu sprechen ist der wichtigste Weg, mit Specrails zu arbeiten. D
 
 - **In Mission** (wo du anfängst) ist die Mission der Chat. Er füllt das Fenster, und die linke Seitenleiste listet deine Projekte und Missionen.
 - **Im Board** wartet der Agent in einer schwebenden Blase. Klicke darauf oder drücke **Cmd+Shift+A** (**Ctrl+Shift+A** unter Windows und Linux), um zu sprechen, während du das Board ansiehst.
+- **Auf einem anderen deiner Computer** kannst du bei einem Projekt in einem Cloud-Profil die Missionen lesen, die auf diesem sind, und [dort mit ihnen weitermachen](../cloud/2-several-computers.md#continue-here). Immer nur ein Computer schreibt in einer Mission.
 
 ## Sehen, was eine Mission verbraucht
 

@@ -39,4 +39,6 @@ Se l’app dice che la variabile non è impostata, è perché un’app aperta da
 
 Specrails tiene i propri registri sul tuo computer. Il provider che scegli riceve i messaggi, i file e i riferimenti di cui una richiesta ha bisogno. Un motore locale li riceve sul tuo server.
 
+I progetti che metti in un profilo nel cloud vanno anche a Specrails Cloud, cifrati. Vedi [cosa va e cosa no](../cloud/1-profiles.md#what-travels).
+
 I provider differiscono in ciò che supportano, per esempio l’effort di ragionamento o l’indirizzamento di una risposta in corso. Vedi [connettori e sotto-agenti nelle missioni](../missions/6-organize-missions.md).

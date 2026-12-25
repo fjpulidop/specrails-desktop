@@ -16,6 +16,8 @@ Il pose les questions sur les doutes qui changeraient le résultat. Par défaut,
 
 Choisissez **Lancer sur un rail…**. La boîte de dialogue montre d'abord la **limite** de la Spec (le temps maximal pendant lequel l'agent peut travailler et le maximum qu'il peut dépenser) et les autres règles sous **Plus de règles**. **Lancer** la démarre (le panneau indique **Sur un rail**).
 
+Si vous avez plusieurs ordinateurs et que le projet est dans un profil dans le cloud, la boîte de dialogue propose aussi **Où** : cet ordinateur ou [un autre des vôtres](../cloud/3-ask-another-computer.md#where).
+
 Personne n'est présent, donc l'agent ne demande pas : il décide et note pourquoi, corrige tout ce qui le sépare de la livraison, et livre lui-même. Un **superviseur** le fait avancer dans le respect des [règles](2-rules-and-limits.md) de la Spec :
 
 - Un tour qui se termine sans livraison : il dit à l'agent de continuer.
@@ -46,4 +48,6 @@ Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand
 
 **Rails** liste chaque Spec que l'agent construit seul : sur la moitié droite du Tableau, et dans le panneau latéral d'une mission. Chaque ligne montre son état (**En attente de démarrage**, **Travaille seul**, **Livraison en cours**, **Surveillance des checks**, en pause pour une limite d'utilisation, la connexion ou une limite de dépenses, **Livrée** ou **Arrêtée**), le temps et la dépense par rapport à sa limite, et la dernière ligne du superviseur. Cliquez sur une ligne pour ouvrir sa conversation. Une Spec qui fait partie d'une chaîne apparaît plutôt sur la carte de sa chaîne, avec les mêmes informations.
 
-Quand un rail livre ou s'arrête, ou demande à amender un critère, vous recevez une notification sur le bureau et sur votre téléphone.
+Quand un rail livre ou s'arrête, ou demande à amender un critère, vous recevez une notification sur le bureau, et sur votre téléphone tant que Companion est ouvert.
+
+Quand Companion est fermé, votre téléphone peut vous prévenir [par le cloud](../cloud/4-phone-and-notices.md#notices).

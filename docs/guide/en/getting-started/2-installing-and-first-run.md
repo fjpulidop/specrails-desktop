@@ -23,6 +23,8 @@ Install and sign in to at least one supported provider with its own CLI: Claude 
 
 There is no account to create. Specrails opens in Mission, and a short guided tour shows you around with small cards. Its first card lets you choose the language and a light or dark look; **Skip tour** ends it at any time.
 
+If your projects are already in a cloud profile on another computer, [add this one to it](../cloud/1-profiles.md#second-computer).
+
 If you come from Claude Code or Codex, it starts the same way: a chat with your repository. The Board, Specs and rails appear when they become useful, each with a one-line note the first time you meet it. See the [glossary](8-glossary.md), or choose **Show everything** at the bottom of the sidebar to see them all now.
 
 If setup reports a missing runtime or a pending update, resolve it in Desktop before you build anything. **Settings ▸ Updates ▸ Specrails Core** shows the Core version in use and offers **Finish updating** after an interrupted update; don't try to install Core by hand. Keep the reported error: an empty view is not proof that your projects were deleted.

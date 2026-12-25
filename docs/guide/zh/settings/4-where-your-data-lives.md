@@ -10,6 +10,7 @@
 | 一份 Spec 的工作 | 它的分支，以及构建期间它的工作副本 | 是，交付之后 |
 | 你的 Spec：每份都带有它的标准、决定、证明和评审 | `~/.specrails/projects/<project>/specs` | 否 |
 | 任务和应用设置 | `~/.specrails` | 否 |
+| [云端配置档](../cloud/1-profiles.md)中项目的一份副本 | Specrails Cloud，已加密 | 否 |
 
 Specrails 不会修改你的 `.gitignore`，也不会在你的仓库中留下它自己的文件。
 
@@ -22,9 +23,13 @@ Specrails 不会修改你的 `.gitignore`，也不会在你的仓库中留下它
 
 要恢复，请退出 Specrails 并把文件夹放回原处。在检查完你的项目之前，请保留原来的副本。不要通过删除这个文件夹来解决启动错误：请改为[报告问题](9-server-recovery-and-problem-reports.md)。
 
+[云端配置档](../cloud/1-profiles.md)不是备份：你在一台电脑上删除的内容，会在所有电脑上删除。
+
 ## 在移除项目之前
 
 从 Specrails 中移除一个项目永远不会删除你的代码，但它**会删除该项目的 Spec 和历史**。再次添加这个文件夹也不会把它们找回来。如果你以后可能需要它们，请先备份。
+
+如果项目在云端配置档中，云端会保留它的 Spec 和任务：你可以[在这里重新打开它](../cloud/2-several-computers.md#open-projects)。
 
 ## 磁盘空间
 

@@ -39,4 +39,6 @@ Meldet die App, dass die Variable nicht gesetzt ist, liegt das daran, dass eine 
 
 Specrails behält seine Aufzeichnungen auf deinem Computer. Der Anbieter, den du wählst, erhält die Nachrichten, Dateien und Verweise, die eine Anfrage braucht. Eine lokale Engine erhält sie auf deinem eigenen Server.
 
+Die Projekte, die du in ein Cloud-Profil legst, gehen auch an Specrails Cloud, verschlüsselt. Siehe [was mitgeht und was nicht](../cloud/1-profiles.md#what-travels).
+
 Anbieter unterscheiden sich darin, was sie unterstützen, etwa den Denkaufwand oder das Steuern einer laufenden Antwort. Siehe [Konnektoren und Sub-Agenten in Missionen](../missions/6-organize-missions.md).

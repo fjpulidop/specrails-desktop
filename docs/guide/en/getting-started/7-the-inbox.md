@@ -11,13 +11,18 @@ The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Window
 | **Ready: waits for your word** | A Spec built live passed every check and waits for your go-ahead to deliver |
 | **Review findings still block it** | The reviews ran out with findings that block. Deliver with the findings in sight, or go on working |
 | **Chain waiting on a stopped Spec**, **Chain held** | A [chain](../building/4-chains.md) cannot go on until you act |
+| **Nobody is building it any more** | The computer that was building a Spec or a chain is no longer one of yours. You can [continue it on this one](../cloud/2-several-computers.md#continue-here) |
 | A spending limit reached | Rails wait until the limit resets or you raise it. See [spending limits](../insights/1-spend-and-limits.md#daily-budget) |
 | **Jira sync failed** | A Spec's move could not reach its Jira issue. See [Jira](../integrations/3-jira-integration.md) |
 | **Awaiting your response** | A mission asks you something, or waits for its connection to come back |
 
 Items are grouped by project. Each row has one main button, such as **Open Spec**, **Open chain**, **Open mission**, **Retry** or **Raise limit**. **More actions** offers **Snooze 1 hour**, **Snooze until tomorrow**, **Done**, **Mark as read** or **Mark as unread**, and muting the project. A snoozed or done item comes back by itself if its state changes.
 
+What waits for you on another of your computers is not listed here: it shows in its Spec or its mission. See [work from several computers](../cloud/2-several-computers.md).
+
 The same items reach your phone in [Companion](../integrations/4-mobile-companion.md) and any assistant connected through [MCP](../integrations/5-mcp-server.md).
+
+With Companion closed, your phone can also tell you what needs you [through the cloud](../cloud/4-phone-and-notices.md#notices).
 
 ## Choose your notifications {#attention}
 

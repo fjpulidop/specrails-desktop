@@ -30,6 +30,7 @@ A barra lateral direita tem as páginas do projeto: **Dashboard**, **Análises**
 
 - **Barra lateral esquerda**: o seletor de modo, **Plugins** e os seus projetos com as respetivas missões. Cada barra lateral está visível ou oculta. Use os botões nas extremidades da barra de título; arraste o limite de uma barra lateral para a redimensionar.
 - **Barra de título**: **Análises de todos os projetos**, **Companion**, **Docs**, **Definições** e as [Pendências](7-the-inbox.md). Com um tema Graphite, um sol ou uma lua alterna entre claro e escuro.
+- **Perfis**, à esquerda da barra de título, escolhe que projetos vê: os que só estão neste computador ou os de um [perfil na nuvem](../cloud/1-profiles.md).
 - Os botões **Anterior** e **Avançar** na barra de título levam-no de volta aos sítios por onde passou. Clique com o botão direito num deles para ver uma lista.
 
 Na app nativa, as Definições abrem numa janela própria, e uma [missão](../missions/5-mission-windows.md) também pode abrir.

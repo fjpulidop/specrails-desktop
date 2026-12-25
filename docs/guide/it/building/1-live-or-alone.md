@@ -16,6 +16,8 @@ Ti chiede dei dubbi che cambierebbero il risultato. Per impostazione predefinita
 
 Scegli **Lancia su un rail…**. La finestra mostra prima il **limite** della Spec (il tempo massimo per cui l’agente può lavorare e il massimo che può spendere) e le altre regole in **Altre regole**. **Lancia** la avvia (il pannello dice **Su un rail**).
 
+Se hai più di un computer e il progetto è in un profilo nel cloud, la finestra ha anche **Dove**: questo computer o [un altro dei tuoi](../cloud/3-ask-another-computer.md#where).
+
 Non c’è nessuno, quindi l’agente non chiede: decide e annota perché, corregge tutto ciò che si frappone tra lui e la consegna, e consegna da solo. Un **supervisore** lo fa andare avanti entro le [regole](2-rules-and-limits.md) della Spec:
 
 - Un turno che finisce senza consegna: dice all’agente di proseguire.
@@ -46,4 +48,6 @@ Una Spec costruita da sola si ferma solo quando una regola la ferma, o quando le
 
 **Rails** elenca ogni Spec che l’agente costruisce da solo: nella metà destra del Board e nel pannello laterale di una missione. Ogni riga mostra il suo stato (**In attesa di iniziare**, **Al lavoro da sola**, **In consegna**, **Monitoraggio dei controlli**, in pausa per un limite di utilizzo, per la connessione o per un limite di spesa, **Consegnata** o **Fermata**), il tempo e la spesa rispetto al suo limite, e l’ultima riga del supervisore. Fai clic su una riga per aprirne la conversazione. Una Spec di una catena compare invece nella scheda della sua catena, con le stesse informazioni.
 
-Quando un rail consegna o si ferma, o chiede di emendare un criterio, ricevi una notifica sul desktop e sul telefono.
+Quando un rail consegna o si ferma, o chiede di emendare un criterio, ricevi una notifica sul desktop, e sul telefono mentre Companion è aperto.
+
+Con Companion chiuso, il telefono può avvisarti [tramite il cloud](../cloud/4-phone-and-notices.md#notices).

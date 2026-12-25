@@ -1,6 +1,6 @@
 # Escolher um tema {#themes}
 
-Abra **Definições ▸ Aparência** para escolher o aspeto do Specrails. Um tema aplica-se de imediato, a todos os projetos, e fica memorizado neste computador.
+Abra **Definições ▸ Aparência** para escolher o aspeto do Specrails. Um tema aplica-se de imediato, a todos os projetos, e fica memorizado.
 
 ## Escolher um tema
 

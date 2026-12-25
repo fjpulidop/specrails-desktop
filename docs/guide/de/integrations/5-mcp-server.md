@@ -22,6 +22,8 @@ Specrails trägt sich in die eigene Konfiguration des Clients ein, legt eine Sic
 
 Jede Entscheidung erreicht dich als kurzes Menü mit der empfohlenen Option zuerst. Vor allem, was sich nicht rückgängig machen lässt, oder bezahlter Arbeit über deinem Limit zeigt der Assistent eine Vorschau und fragt; dein Ja gilt nur für genau diese Aktion. Der MCP-Server lebt in der App und lauscht nur auf deinem Rechner, Specrails muss also laufen; wenn du das Fenster schließt, läuft es im Infobereich weiter.
 
+Mit einem Cloud-Profil kann ein Assistent auch sehen, was deine anderen Computer tun, und ihnen Arbeit geben. Jedes Mal braucht er dein Ja, um einen Computer hereinzulassen, [einem anderen etwas aufzutragen](../cloud/3-ask-another-computer.md), hier mit dem weiterzumachen, was dieser gerade baut, ein Projekt aus der Cloud zu entfernen und ein Profil oder das Konto zu löschen. Dass ein Computer Aufträge annimmt, schaltest du nur in seinem eigenen Fenster ein.
+
 ## Eigene MCP-Server in Missionen nutzen
 
 **Externe MCP-Server**, ebenfalls in **Einstellungen ▸ MCP**, macht deine eigenen Server für den Agenten in deinen Missionen verfügbar. Hake einen Anbieter an, um einen einzuschalten, oder nutze **Benutzerdefiniert hinzufügen**. Missionen nutzen diese Tools, ohne dich vorher zu fragen, füge also nur Server hinzu, denen du vertraust.

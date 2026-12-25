@@ -12,6 +12,8 @@ Pulsa **Añadir proyecto** en la barra lateral. Specrails te pregunta cómo quie
 | **Proyecto nuevo** | Solo tienes una idea |
 | **Hablarlo en una misión** | No tienes claro qué repositorios necesitas. Cuéntale tu objetivo al agente: encuentra los repositorios que encajan, o crea uno, y configura el proyecto contigo |
 
+Un proyecto que ya está en un perfil en la nube no se vuelve a añadir: [ábrelo desde su perfil](../cloud/2-several-computers.md#open-projects), y sus Specs y sus misiones vienen con él.
+
 ## Añade un proyecto existente
 
 1. En **Ruta del proyecto**, elige la carpeta con tu código. Para traerlo de GitHub, pulsa **Clonar desde GitHub** e indica el repositorio y una carpeta nueva para él. La clonación usa las credenciales de Git de tu ordenador.

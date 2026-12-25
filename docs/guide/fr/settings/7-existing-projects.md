@@ -9,6 +9,7 @@ Un projet existant a déjà ses propres tests, ses builds et ses règles écrite
 - **Détecter les vérifications du projet** les remplit à partir de ce que le projet définit déjà.
 - **Commandes de préparation** s'exécutent avant chaque vérification, dans le checkout, par exemple pour installer un navigateur dont les tests ont besoin. Faites en sorte qu'elles puissent être relancées sans risque.
 - Sans commandes, Specrails utilise les vérifications qu'il trouve dans le dépôt, et sinon celles que propose l'agent. La livraison le signale, pour que vous puissiez les enregistrer ici.
+- Les commandes écrites sur [un autre de vos ordinateurs](../cloud/2-several-computers.md) ne s'exécutent pas sur celui-ci tant que vous ne les avez pas acceptées ici.
 
 ## Règles du projet {#project-rules}
 

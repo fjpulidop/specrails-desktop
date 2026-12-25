@@ -356,6 +356,25 @@ describe('docs-router', () => {
       expect((await get('/docs/search', { q: 'notices' })).body.results).toEqual([expect.objectContaining({ category: 'cloud', slug: 'profiles', anchor: 'notices' })])
       expect((await get('/docs/integrations/phone')).body.content).toBe(PHONE.join('\n'))
     })
+
+    /** Pages that speak of other clouds: the one of Jira and the credentials of any. */
+    const OTHER_CLOUDS = ['integrations/jira-integration', 'settings/project-environment']
+    it.each([['en', /cloud/i], ['es', /nube/i], ['fr', /cloud/i], ['de', /cloud/i], ['pt', /nuvem/i], ['it', /cloud/i], ['zh', /云/], ['ja', /クラウド/]])('the shipped guide (%s) only speaks of it with the feature on', async (lang, cloud) => {
+      fs.rmSync(guideRoot, { recursive: true })
+      const pages = async (): Promise<string[]> => (await categoriesOf(lang)).flatMap(({ slug, docs }) => docs.map((doc) => `${slug}/${doc.slug}`))
+      const speaking = async (): Promise<string[]> => {
+        const found: string[] = []
+        for (const page of await pages()) if (!OTHER_CLOUDS.includes(page) && cloud.test((await get(`/docs/${page}`, { lang })).body.content)) found.push(page)
+        return found
+      }
+      expect(await speaking()).toEqual([])
+      const without = await pages()
+      vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
+      const section = (await pages()).filter((page) => !without.includes(page))
+      expect(section.length).toBeGreaterThan(0)
+      for (const page of section) expect(page).toMatch(/^cloud\//)
+      expect(await speaking()).toEqual(expect.arrayContaining(section))
+    })
   })
 
   // ── Heading anchors and search ───────────────────────────────────────────

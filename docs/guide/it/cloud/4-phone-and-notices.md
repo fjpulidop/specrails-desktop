@@ -1,0 +1,61 @@
+# Il tuo telefono tramite il cloud {#cloud-phone}
+
+Con i tuoi progetti in un [profilo nel cloud](1-profiles.md), Specrails Companion li legge anche con tutti i computer spenti, e ti avvisa quando un agente ha bisogno di te anche con l’app chiusa. Basta accedere con il tuo account: non c’è nulla da associare, e non serve lo stesso Wi-Fi.
+
+## Accedere {#sign-in}
+
+1. Sul telefono, apri [companion.specrails.dev](https://companion.specrails.dev).
+2. **Su iPhone o iPad, aggiungila prima alla schermata Home**: tocca Condividi, scegli **Aggiungi alla schermata Home** e continua dalla nuova icona. Una scheda del browser dimentica ciò che conserva dopo una settimana senza visite, e non riceve notifiche.
+3. Scegli **Accedi con GitHub**, con l’account che usano i tuoi computer. Il telefono mostra delle lettere per ciascuno dei tuoi computer.
+4. Su un computer, apri **Impostazioni ▸ Profili**. Sotto **Un telefono vuole entrare**, scegli **Fallo entrare…**. Anche lì ci sono delle lettere.
+5. Se sono uguali, scegli **Sono le stesse** sul telefono e poi **Sono uguali: fallo entrare** sul computer. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
+6. Lascia Specrails aperto su quel computer finché i tuoi progetti non compaiono sul telefono.
+
+Da quel momento il telefono può leggere tutti i progetti e tutte le missioni di tutti i tuoi profili.
+
+## Cosa puoi fare dal telefono
+
+Leggi i tuoi progetti con le loro Spec, catene e missioni, e vedi che cosa ti aspetta in ognuno e quanto è stato speso, così come li hanno lasciati i tuoi computer l’ultima volta. Senza connessione vedi l’ultima copia, e di quando è.
+
+Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel computer. Attiva **Lascia che chieda cose a questo computer** quando fai entrare il telefono oppure, più avanti, attiva il telefono sotto **Richieste dai tuoi computer e telefoni**. Può chiedere [le stesse cose di un altro computer](3-ask-another-computer.md#what-you-can-ask), e se quel computer è spento, ciò che chiedi lo aspetta fino a un’ora. **Cosa hai chiesto**, nelle impostazioni dell’app, dice com’è andata ogni richiesta.
+
+Per il resto, come scrivere o modificare una Spec, iniziare una missione, unire o guardare il codice, usa il computer oppure [associagli il telefono](../integrations/4-mobile-companion.md).
+
+## Attivare le notifiche {#notices}
+
+Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le notifiche**. Il telefono ti chiede di consentirle.
+
+| Notifica | Quando arriva |
+| --- | --- |
+| **Un agente ti aspetta** | Ti chiede di scegliere, vuole modificare un criterio, ha un lavoro pronto che aspetta il tuo via libera, o ha bisogno di qualcosa che puoi fare solo tu |
+| **Il tuo agente ti ha risposto** | L’agente a cui hai scritto da questo telefono ha finito la sua risposta |
+| **Una Spec si è fermata** | L’ha fermata una regola o un errore. Non arriva quando la fermi tu |
+| **Una Spec è pronta**, **Una catena è pronta** | È stata costruita da sola, è consegnata e i suoi controlli passano. Una catena avvisa una volta sola, alla fine |
+| **Una Spec è terminata senza superare i suoi controlli** | È consegnata, ma prima che i suoi controlli passassero il suo limite si è esaurito, o Specrails ha fallito più volte di seguito |
+| **Un computer è stato rimosso** | Hai rimosso uno dei tuoi computer. Apri l’app: fino ad allora, quel computer potrebbe ancora inviare notifiche a questo telefono |
+
+Se sono più di tre insieme, arrivano come una sola. Una notifica ti avvisa soltanto: toccala per aprire l’app, e decidi lì.
+
+Nella stessa schermata:
+
+- **Che cosa dicono.** All’inizio arrivano **Senza nomi**: non dicono di quale progetto o Spec si tratta, perché il telefono le mostra anche con lo schermo bloccato. **Con i nomi**, lo dicono.
+- **Chi le invia.** Disattiva i computer da cui non vuoi riceverne.
+- **Inviami una prova** controlla che arrivino.
+
+## Quando non arriva nessuna notifica {#no-notices}
+
+- **Le inviano i tuoi computer.** Uno spento, in sospensione o con Specrails chiuso non invia nulla.
+- **Non hai confrontato le lettere con quel computer.** Quando fai entrare il telefono, le confronti con uno solo. Perché un altro invii notifiche, o accetti richieste, scegli **Confronta le lettere…** in **Impostazioni ▸ Profili** di quell’altro.
+- **Sono disattivate lì.** Su quel computer, **Invia notifiche a questo telefono** deve essere attivo, in **Impostazioni ▸ Profili**.
+- **Alcuni progetti non ne inviano**: quelli in **Locale**, e quelli che hai disattivato in **Impostazioni ▸ Notifiche** su quel computer.
+- **Hai già risposto.** Ciò a cui si può rispondere dal computer aspetta un minuto prima di arrivare al telefono.
+- **Una domanda che l’agente fa con parole sue**, senza opzioni tra cui scegliere, avvisa solo se gli avevi scritto da questo telefono.
+- **Non apri l’app da un po’.** Dopo circa sei settimane smettono di arrivare. La schermata dice fino a che giorno arrivano.
+- **Un iPhone più vecchio.** Serve iOS 16.4 o successivo.
+
+## Da sapere
+
+- **Per accedere c’è un solo indirizzo**, companion.specrails.dev. L’app su specrails.dev/companion-app serve per associare.
+- **I due modi funzionano insieme.** Puoi anche associare questo telefono a un computer. Un progetto che raggiunge in entrambi i modi compare due volte, prima con la connessione diretta.
+- **Esci**, nelle impostazioni dell’app, cancella dal telefono tutto ciò che viene dal cloud. I tuoi progetti restano dov’erano.
+- **Se perdi il telefono, [rimuovilo](5-keys-and-account.md#remove).** Chi lo ha in mano sbloccato può leggere i tuoi progetti, e chiedere cose ai computer che accettano le sue richieste.

@@ -19,6 +19,7 @@ Sulla scheda puoi usare **Rinomina**, **Sposta su** o **Sposta giù** per una Sp
 - La successiva parte quando quella prima è stata consegnata e i suoi controlli passano (o non ne ha). Non aspetta che tu unisca.
 - Tutte condividono lo stesso checkout e lo stesso branch, quindi nulla viene reinstallato tra l’una e l’altra. Tutto ciò che una Spec ha lasciato senza commit viene messo da parte su un branch suo prima che parta la successiva.
 - Ogni Spec passa il proprio cancello: le sue prove, una verifica di tutto e una revisione di ciò che ha cambiato.
+- Un solo computer costruisce l’intera catena. Per un progetto in un profilo nel cloud, [scegli quale](../cloud/3-ask-another-computer.md#where).
 
 Una catena mantiene il suo ordine. Avviare singolarmente la sua prima Spec, dal vivo o su un rail, mette in moto anche la catena: le Spec successive seguono sullo stesso branch. Una Spec più avanti nella catena dice dopo quale viene, invece di offrire di avviarla, e una volta che la catena è in corso è la catena stessa ad avviare ogni Spec.
 

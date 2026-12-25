@@ -22,6 +22,8 @@ Specrails s'ajoute à la configuration propre du client, garde une sauvegarde du
 
 Chaque décision vous arrive sous forme d'un court menu, l'option recommandée en premier. Avant toute action irréversible, ou tout travail payant au-dessus de votre limite, l'assistant montre un aperçu et demande ; votre oui ne vaut que pour cette action précise. Le serveur MCP vit dans l'app et n'écoute que sur votre machine, Specrails doit donc être ouvert ; fermer la fenêtre le laisse tourner dans la zone de notification.
 
+Avec un profil dans le cloud, un assistant peut aussi voir ce que font vos autres ordinateurs et leur demander du travail. Il lui faut votre oui à chaque fois pour laisser entrer un ordinateur, pour [demander quelque chose à un autre](../cloud/3-ask-another-computer.md), pour continuer ici ce qu'il construit, pour retirer un projet du cloud et pour supprimer un profil ou le compte. Qu'un ordinateur accepte des demandes ne s'active que dans sa propre fenêtre.
+
 ## Utiliser vos propres serveurs MCP dans les missions
 
 **Serveurs MCP externes**, également dans **Paramètres ▸ MCP**, met vos propres serveurs à disposition de l'agent dans vos missions. Cochez un fournisseur pour en activer un, ou utilisez **Ajouter personnalisé**. Les missions utilisent ces outils sans vous demander d'abord, n'ajoutez donc que des serveurs de confiance.

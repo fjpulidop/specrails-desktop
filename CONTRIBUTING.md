@@ -143,7 +143,7 @@ Tip: `npm run ci` runs all of these in one shot.
 - **API calls in client:** always use `getApiBase()` from `lib/api.ts`, never hardcode `/api/...`
 - **State per project:** never use module-level caches that could bleed between projects — use `useProjectCache` or per-project Maps in refs
 - **WS handlers:** always filter `msg.projectId` against active project via ref, not stale closure
-- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, and that links between pages work. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../<section>/<n>-<page>.md`) and never rename a page
+- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, that links between pages work and that every locale has the same pages, headings and links. What a page outside `cloud/` says of cloud profiles goes in a line of its own (a paragraph, an item, a row) that links to that section: while the feature is off the app shows neither, so the rest of the page has to be true without them. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../<section>/<n>-<page>.md`) and never rename a page
 
 ## API changes and deprecations
 

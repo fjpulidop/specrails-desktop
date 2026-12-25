@@ -16,6 +16,8 @@ Pergunta sobre as dúvidas que mudariam o resultado. Por omissão não há limit
 
 Escolha **Lançar num rail…**. A janela mostra primeiro o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
 
+Se tiver mais de um computador e o projeto estiver num perfil na nuvem, a janela tem também **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#where).
+
 Não está ninguém presente, por isso o agente não pergunta: decide e regista porquê, corrige o que estiver entre ele e a entrega, e entrega sozinho. Um **supervisor** mantém-no em andamento dentro das [regras](2-rules-and-limits.md) da Spec:
 
 - Um turno que acaba sem entrega: diz ao agente que continue.
@@ -46,4 +48,6 @@ Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa
 
 **Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gastos, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
 
-Quando um rail entrega ou para, ou pede para emendar um critério, recebe uma notificação no computador e no telemóvel.
+Quando um rail entrega ou para, ou pede para emendar um critério, recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
+
+Com o Companion fechado, o seu telemóvel pode avisá-lo [através da nuvem](../cloud/4-phone-and-notices.md#notices).

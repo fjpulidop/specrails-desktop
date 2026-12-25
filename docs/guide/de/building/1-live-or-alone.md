@@ -16,6 +16,8 @@ Er fragt bei Zweifeln, die das Ergebnis verändern würden. Standardmäßig gibt
 
 Wähle **Auf einem Rail starten…**. Der Dialog zeigt zuerst das **Limit** der Spec (die längste Zeit, die der Agent arbeiten darf, und das Meiste, das er ausgeben darf) und die anderen Regeln unter **Weitere Regeln**. **Starten** legt los (das Panel zeigt **Auf einem Rail**).
 
+Hast du mehr als einen Computer und liegt das Projekt in einem Cloud-Profil, hat der Dialog außerdem **Wo**: dieser Computer oder [ein anderer von deinen](../cloud/3-ask-another-computer.md#where).
+
 Niemand ist dabei, also fragt der Agent nicht: Er entscheidet und hält fest, warum, repariert alles, was zwischen ihm und der Lieferung steht, und liefert selbst. Eine **Aufsicht** hält ihn innerhalb der [Regeln](2-rules-and-limits.md) der Spec in Gang:
 
 - Ein Zug endet ohne Lieferung: Sie sagt dem Agenten, er soll weitermachen.
@@ -46,4 +48,6 @@ Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie et
 
 **Rails** listet jede Spec, die der Agent allein baut: in der rechten Hälfte des Boards und im Seitenpanel einer Mission. Jede Zeile zeigt ihren Zustand (**Wartet auf den Start**, **Arbeitet allein**, **Liefert**, **Beobachtet die Checks**, pausiert wegen eines Nutzungslimits, der Verbindung oder eines Ausgabenlimits, **Geliefert** oder **Gestoppt**), Zeit und Ausgaben im Verhältnis zu ihrem Limit und die letzte Zeile der Aufsicht. Klicke auf eine Zeile, um ihr Gespräch zu öffnen. Eine Spec, die zu einer Kette gehört, erscheint stattdessen auf der Karte ihrer Kette, mit denselben Angaben.
 
-Wenn ein Rail liefert oder stoppt oder darum bittet, ein Kriterium zu ändern, bekommst du eine Benachrichtigung auf dem Desktop und auf dem Handy.
+Wenn ein Rail liefert oder stoppt oder darum bittet, ein Kriterium zu ändern, bekommst du eine Benachrichtigung auf dem Desktop und, solange Companion offen ist, auf dem Handy.
+
+Ist Companion geschlossen, kann dir dein Handy [über die Cloud](../cloud/4-phone-and-notices.md#notices) Bescheid sagen.

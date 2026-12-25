@@ -45,7 +45,9 @@ Al final del panel, **Historial** muestra lo que ha cambiado en la Spec, lo más
 
 **Ver esta versión** enseña lo que decía la Spec entonces junto a lo que dice ahora. **Recuperarla** hace un cambio nuevo, tuyo, y no se pierde nada: un Intent vuelve entero; una Spec guardada, solo en sus criterios, y no mientras se construye. Cómo fue el trabajo (estado, pruebas, reviews, reglas, entrega) no vuelve nunca. **Hacer un Intent nuevo** empieza otro a partir de esa versión; es lo que ofrece una Spec cerrada o descartada.
 
-Si se pegó algo por error, **Olvidar esta versión** borra lo que decía, y **Borrar el historial** lo borra todo. No llega a las copias que otro ordenador ya haya descargado y no actualice nunca: si había una contraseña, cámbiala. Una enmienda conserva el texto al que sustituyó, y eso es parte de la Spec, no de su historial.
+Si se pegó algo por error, **Olvidar esta versión** borra lo que decía, y **Borrar el historial** lo borra todo. Una enmienda conserva el texto al que sustituyó, y eso es parte de la Spec, no de su historial.
+
+En un [perfil en la nube](../cloud/2-several-computers.md), no llega a una copia que otro ordenador ya haya descargado y no actualice nunca: si había una contraseña, cámbiala.
 
 ## Dónde se guarda
 

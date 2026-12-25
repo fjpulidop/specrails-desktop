@@ -19,6 +19,7 @@ Sur la carte, vous pouvez la **Renommer**, **Monter** ou **Descendre** une Spec,
 - La suivante démarre quand la précédente est livrée et que ses vérifications passent (ou qu'elle n'en a pas). Elle n'attend pas que vous fusionniez.
 - Toutes partagent le même checkout et la même branche, donc rien n'est réinstallé entre elles. Ce qu'une Spec a laissé sans commit est mis de côté sur une branche à part avant que la suivante ne démarre.
 - Chaque Spec passe sa propre porte : ses preuves, une vérification de tout, et une revue de ce qu'elle a modifié.
+- Un seul ordinateur construit toute la chaîne. Pour un projet d'un profil dans le cloud, vous [choisissez lequel](../cloud/3-ask-another-computer.md#where).
 
 Une chaîne garde son ordre. Démarrer directement sa première Spec, en direct ou sur un rail, lance aussi la chaîne : les Specs suivantes suivent sur la même branche. Une Spec plus loin dans la chaîne indique après laquelle elle vient au lieu de proposer de démarrer, et une fois la chaîne en marche, c'est elle qui démarre chaque Spec.
 

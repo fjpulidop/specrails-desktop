@@ -2,6 +2,8 @@
 
 Specrails Companion est l'app pour téléphone et tablette de votre Specrails Desktop. Depuis elle, vous suivez et orientez des missions, définissez et enregistrez des Specs, les construisez en direct ou les lancez sur un rail, répondez à ce qui vous attend et surveillez votre dépense. C'est une télécommande pour votre propre Desktop : le travail tourne toujours sur votre ordinateur.
 
+Cette page explique comment l'appairer avec un ordinateur. Vous pouvez aussi [vous connecter par le cloud](../cloud/4-phone-and-notices.md) : il n'y a rien à appairer, l'app lit vos projets même quand tous les ordinateurs sont éteints, et elle vous dit ce qui vous attend même fermée.
+
 ## Avant de commencer
 
 - **Utilisez le dernier Specrails Desktop.** L'app a besoin d'un Desktop récent. Avec une version plus ancienne, elle affiche **Mettez à jour Specrails Desktop** : mettez Desktop à jour (**Paramètres ▸ Mises à jour**), puis vérifiez à nouveau.
@@ -89,6 +91,8 @@ Seuls l'appairage avec un code et la reconnexion en utilisent un : le téléphon
 
 Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux appareils sur le même réseau privé, par exemple avec **Tailscale** : installez-le sur l'ordinateur et sur le téléphone, et connectez-vous au même compte.
 
+Sans réseau privé, le téléphone peut quand même lire vos projets et demander des choses à vos ordinateurs [par le cloud](../cloud/4-phone-and-notices.md).
+
 ## En cas de problème
 
 - **L'appairage ou la reconnexion échoue.** Vérifiez que les deux appareils sont sur le même Wi-Fi ou le même réseau privé, et que le réseau n'isole pas les appareils entre eux. Vérifiez que Desktop est ouvert et que **Paramètres ▸ Mobile** indique l'accès activé. Puis rouvrez l'écran d'appairage pour obtenir un nouveau QR code.
@@ -98,6 +102,7 @@ Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux app
 
 ## À garder à l'esprit
 
-- **Notifications locales uniquement.** Quand l'app est ouverte, le téléphone vous prévient, dans n'importe quel projet, quand un rail livre, s'arrête (avec la règle qui l'a arrêté) ou demande à amender un critère, et quand quelque chose vous attend. Fermée, elle ne reçoit rien.
-- **Gardez Desktop ouvert.** L'app parle à un Desktop en marche. Si votre ordinateur se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour. [Garder l'ordinateur éveillé](../insights/4-background-processes.md) l'évite.
+- **Des notifications tant que l'app est ouverte.** Le téléphone vous prévient, dans n'importe quel projet, quand un rail livre, s'arrête (avec la règle qui l'a arrêté) ou demande à amender un critère, et quand quelque chose vous attend. Une fois l'app fermée, l'appairage à lui seul n'en apporte aucune.
+- **Les notifications quand l'app est fermée** arrivent [par le cloud](../cloud/4-phone-and-notices.md#notices), si vous vous connectez sur le téléphone et les activez.
+- **Gardez Desktop ouvert.** Un téléphone appairé parle à un Desktop en marche. Si votre ordinateur se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour. [Garder l'ordinateur éveillé](../insights/4-background-processes.md) l'évite.
 - **Rien ne s'exécute sur le téléphone.** Les dépôts, les sessions des fournisseurs et le travail des agents restent sur votre ordinateur.

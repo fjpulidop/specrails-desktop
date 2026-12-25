@@ -12,6 +12,8 @@ Choisissez **Ajouter un projet** dans la barre latérale. Specrails vous demande
 | **Nouveau projet** | Vous n'avez qu'une idée |
 | **En parler dans une mission** | Vous ne savez pas de quels dépôts vous avez besoin. Dites votre objectif à l'agent : il trouve les dépôts qui conviennent, ou en crée un, et configure le projet avec vous |
 
+Un projet qui est déjà dans un profil dans le cloud ne s'ajoute pas une seconde fois : [ouvrez-le depuis son profil](../cloud/2-several-computers.md#open-projects), et ses Specs et ses missions viennent avec lui.
+
 ## Ajouter un projet existant
 
 1. Dans **Chemin du projet**, choisissez le dossier qui contient votre code. Pour le récupérer depuis GitHub, choisissez **Cloner depuis GitHub**, puis indiquez le dépôt et un nouveau dossier pour lui. Le clonage utilise les identifiants Git de votre ordinateur.

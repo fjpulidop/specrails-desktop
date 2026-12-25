@@ -19,6 +19,7 @@ Auf der Karte kannst du sie **Umbenennen**, eine Spec **Nach oben** oder **Nach 
 - Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestehen (oder sie keine hat). Sie wartet nicht darauf, dass du mergst.
 - Alle teilen sich dieselbe Arbeitskopie und denselben Branch, sodass zwischen ihnen nichts neu installiert wird. Was eine Spec nicht committet hat, wird auf einem eigenen Branch beiseitegelegt, bevor die nächste beginnt.
 - Jede Spec geht durch ihr eigenes Tor: ihre Nachweise, eine Verifizierung von allem und ein Review dessen, was sie geändert hat.
+- Ein Computer baut die ganze Kette. Bei einem Projekt in einem Cloud-Profil [wählst du, welcher](../cloud/3-ask-another-computer.md#where).
 
 Eine Kette behält ihre Reihenfolge. Startest du ihre erste Spec für sich, live oder auf einem Rail, setzt das auch die Kette in Gang: Die nächsten Specs folgen auf demselben Branch. Eine spätere Spec sagt, nach welcher sie kommt, statt einen Start anzubieten, und sobald die Kette läuft, startet die Kette jede Spec selbst.
 

@@ -30,6 +30,7 @@ Die rechte Seitenleiste hat die Seiten des Projekts: **Dashboard**, **Analytics*
 
 - **Linke Seitenleiste**: der Moduswechsel, **Plugins** und deine Projekte mit ihren Missionen. Jede Seitenleiste ist entweder sichtbar oder ausgeblendet. Nutze die Schaltflächen an den Enden der Titelleiste; ziehe an der Kante einer Seitenleiste, um ihre Breite zu ändern.
 - **Titelleiste**: **Analytics aller Projekte**, **Companion**, **Doku**, **Einstellungen** und der [Posteingang](7-the-inbox.md). Bei einem Graphite-Theme wechselt eine Sonne oder ein Mond zwischen hell und dunkel.
+- **Profile**, links in der Titelleiste, bestimmt, welche Projekte du siehst: die, die nur auf diesem Computer sind, oder die eines [Cloud-Profils](../cloud/1-profiles.md).
 - Die Schaltflächen **Zurück** und **Vor** in der Titelleiste führen zu Orten, die du besucht hast. Klicke mit der rechten Maustaste auf eine, um eine Liste zu sehen.
 
 In der nativen App öffnen sich die Einstellungen in einem eigenen Fenster, und ebenso kann es eine [Mission](../missions/5-mission-windows.md).

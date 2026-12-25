@@ -2,6 +2,8 @@
 
 Specrails Companion es la app para móvil y tableta de tu Specrails Desktop. Desde ella sigues y guías misiones, defines y guardas Specs, las construyes en vivo o las lanzas en un rail, respondes a lo que te necesita y vigilas tu gasto. Es un mando para tu propio Desktop: el trabajo sigue ejecutándose en tu ordenador.
 
+Esta página trata de cómo emparejarla con un ordenador. También puedes [entrar a través de la nube](../cloud/4-phone-and-notices.md): no hay nada que emparejar, lee tus proyectos aunque todos los ordenadores estén apagados y te avisa de lo que te necesita con la app cerrada.
+
 ## Antes de empezar
 
 - **Usa el último Specrails Desktop.** La app necesita un Desktop reciente. Con uno más antiguo muestra **Actualiza Specrails Desktop**: actualiza Desktop (**Ajustes ▸ Actualizaciones**) y vuelve a comprobarlo.
@@ -89,6 +91,8 @@ Solo emparejar con un código y reconectar usan uno: el móvil y Desktop se encu
 
 En la misma Wi-Fi funciona sin más. Fuera de casa, pon los dos dispositivos en la misma red privada, por ejemplo con **Tailscale**: instálalo en el ordenador y en el móvil e inicia sesión con la misma cuenta.
 
+Sin una red privada, el móvil todavía puede leer tus proyectos y pedir cosas a tus ordenadores [a través de la nube](../cloud/4-phone-and-notices.md).
+
 ## Si algo falla
 
 - **No se empareja o no se reconecta.** Comprueba que los dos dispositivos están en la misma Wi-Fi o en la misma red privada, y que la red no aísla los dispositivos entre sí. Asegúrate de que Desktop está abierto y de que **Ajustes ▸ Móvil** muestra el acceso activado. Después vuelve a abrir la pantalla de emparejamiento para obtener un QR nuevo.
@@ -98,6 +102,7 @@ En la misma Wi-Fi funciona sin más. Fuera de casa, pon los dos dispositivos en 
 
 ## Bueno saberlo
 
-- **Solo avisos locales.** Con la app abierta, el móvil te avisa, en cualquier proyecto, cuando un rail entrega, se detiene (con la regla que lo detuvo) o pide enmendar un criterio, y cuando algo te necesita. Con la app cerrada no recibe nada.
-- **Mantén Desktop en marcha.** La app habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en directo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
+- **Avisos con la app abierta.** El móvil te avisa, en cualquier proyecto, cuando un rail entrega, se detiene (con la regla que lo detuvo) o pide enmendar un criterio, y cuando algo te necesita. Con la app cerrada, emparejar el móvil no basta para que llegue ninguno.
+- **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras en el móvil y los activas.
+- **Mantén Desktop en marcha.** Un móvil emparejado habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en directo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
 - **En el móvil no se ejecuta nada.** Los repositorios, las sesiones de los proveedores y el trabajo de los agentes se quedan en tu ordenador.

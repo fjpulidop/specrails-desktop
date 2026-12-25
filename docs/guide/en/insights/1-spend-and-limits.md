@@ -17,11 +17,15 @@ From top to bottom you find:
 
 Filter by period, category and engine at the top. The export menu downloads a summary or every row, as CSV or JSON, with the same filters. What a Spec has spent also shows in its panel, against its own limit. For every project together, choose **All-projects analytics** in the title bar.
 
+With projects in a cloud profile, you can also see [what all your computers spent](../cloud/2-several-computers.md#spending).
+
 An unavailable amount is not a free call. Estimated cost (engines that do not report it) is marked as such, and when every engine is on a subscription plan the total is an estimate of what it would cost per use, not money charged. Provider subscriptions and external tool charges are separate from Specrails' own records.
 
 ## Set spending limits {#daily-budget}
 
 Open a project's **Analytics** and go to **Spend limits**. Set **daily, weekly and monthly** limits for this project, and for the whole app. They follow your local time. Leave a box empty for no limit. The lower of the project and app-wide limits applies. **Settings ▸ Advanced** also shows the app-wide daily limit.
+
+Limits count on [each computer separately](../cloud/2-several-computers.md#spending), also for a project in a cloud profile.
 
 While a limit is used up:
 

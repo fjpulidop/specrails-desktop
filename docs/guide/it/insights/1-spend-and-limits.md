@@ -17,11 +17,15 @@ Dall’alto in basso trovi:
 
 Filtra per periodo, categoria e motore in alto. Il menu di esportazione scarica un riepilogo o tutte le righe, in CSV o JSON, con gli stessi filtri. Quanto ha speso una Spec compare anche nel suo pannello, rispetto al suo limite. Per tutti i progetti insieme, scegli **Analytics di tutti i progetti** nella barra del titolo.
 
+Con dei progetti in un profilo nel cloud, puoi vedere anche [quanto hanno speso tutti i tuoi computer](../cloud/2-several-computers.md#spending).
+
 Un importo non disponibile non è una chiamata gratuita. Il costo stimato (motori che non lo riportano) è segnalato come tale, e quando tutti i motori sono su un piano in abbonamento il totale è una stima di quanto costerebbe a consumo, non denaro addebitato. Gli abbonamenti dei provider e gli addebiti di strumenti esterni sono separati dai registri di Specrails.
 
 ## Fissare limiti di spesa {#daily-budget}
 
 Apri l’**Analytics** di un progetto e vai a **Limiti di spesa**. Fissa limiti **giornalieri, settimanali e mensili** per questo progetto e per l’intera app. Seguono la tua ora locale. Lascia una casella vuota per non avere limite. Si applica il più basso tra il limite del progetto e quello dell’intera app. Anche **Impostazioni ▸ Avanzate** mostra il limite giornaliero dell’intera app.
+
+I limiti contano su [ogni computer separatamente](../cloud/2-several-computers.md#spending), anche per un progetto in un profilo nel cloud.
 
 Mentre un limite è esaurito:
 

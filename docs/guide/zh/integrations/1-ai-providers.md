@@ -39,4 +39,6 @@ Specrails 使用你已经拥有的 AI：在你电脑上登录的编码 CLI（Cla
 
 Specrails 把它的记录保存在你的电脑上。你选择的提供商会收到一个请求所需的消息、文件和引用。本地引擎则在你自己的服务器上收到这些内容。
 
+你放进云端配置档的项目也会加密后进入 Specrails Cloud。参见[哪些内容会进入云端，哪些不会](../cloud/1-profiles.md#what-travels)。
+
 各个提供商支持的功能不同，例如推理强度，或在回复进行中调整方向。参见[任务中的连接器和子代理](../missions/6-organize-missions.md)。

@@ -10,6 +10,7 @@ Il tuo codice e i registri di Specrails vivono in posti diversi. Git protegge il
 | Il lavoro su una Spec | Il suo branch, e il suo checkout mentre viene costruita | Sì, una volta consegnata |
 | Le tue Spec: ognuna con criteri, decisioni, prove e revisioni | `~/.specrails/projects/<project>/specs` | No |
 | Missioni e impostazioni dell’app | `~/.specrails` | No |
+| Una copia dei progetti in un [profilo nel cloud](../cloud/1-profiles.md) | Specrails Cloud, cifrata | No |
 
 Specrails non modifica il tuo `.gitignore` e non lascia i propri file nel tuo repository.
 
@@ -22,9 +23,13 @@ Specrails non modifica il tuo `.gitignore` e non lascia i propri file nel tuo re
 
 Per ripristinare, esci da Specrails e rimetti a posto la cartella. Conserva la copia originale finché non hai controllato i tuoi progetti. Non eliminare la cartella per risolvere un errore all’avvio: [segnala il problema](9-server-recovery-and-problem-reports.md) invece.
 
+Un [profilo nel cloud](../cloud/1-profiles.md) non è un backup: ciò che elimini su un computer viene eliminato su tutti.
+
 ## Prima di rimuovere un progetto
 
 Rimuovere un progetto da Specrails non elimina mai il tuo codice, ma **elimina le Spec e la cronologia del progetto**. Aggiungere di nuovo la cartella non le riporta indietro. Fai prima un backup se potrebbero servirti.
+
+Se il progetto è in un profilo nel cloud, il cloud conserva le sue Spec e le sue missioni: puoi [riaprirlo qui](../cloud/2-several-computers.md#open-projects).
 
 ## Spazio su disco
 

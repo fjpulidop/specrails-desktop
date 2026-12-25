@@ -1,0 +1,61 @@
+# Your phone through the cloud {#cloud-phone}
+
+With your projects in a [cloud profile](1-profiles.md), Specrails Companion reads them with every computer off, and tells you when an agent needs you even with the app closed. You sign in: there is nothing to pair, and no Wi-Fi to share.
+
+## Sign in {#sign-in}
+
+1. On your phone, open [companion.specrails.dev](https://companion.specrails.dev).
+2. **On an iPhone or iPad, add it to the Home Screen first**: tap Share, choose **Add to Home Screen** and go on from the new icon. A browser tab forgets what it keeps after a week without a visit, and it gets no notices.
+3. Choose **Sign in with GitHub**, with the account your computers use. The phone shows some letters for each of your computers.
+4. On a computer, open **Settings ▸ Profiles**. Under **A phone wants to come in**, choose **Let it in…**. It shows letters too.
+5. If they are the same, choose **They are the same** on the phone, and then **They are the same: let it in** on the computer. If they are not, do not go on: someone could be getting in the middle.
+6. Leave Specrails open on that computer until your projects appear on the phone.
+
+From then on the phone can read every project and every mission of all your profiles.
+
+## What you can do from it
+
+You read your projects with their Specs, chains and missions, what waits for you in them and what has been spent, as your computers last left it. Without a connection you see the last copy, and when it is from.
+
+The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn the phone on under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. **What you asked for**, in the app's settings, says how each one went.
+
+For the rest, such as writing or editing a Spec, starting a mission, merging or looking at the code, use the computer or [pair the phone with it](../integrations/4-mobile-companion.md).
+
+## Turn on notices {#notices}
+
+In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notices**. Your phone asks you to allow them.
+
+| Notice | When it comes |
+| --- | --- |
+| **An agent is waiting for you** | It asks you to choose, wants to change a criterion, has work ready for your word, or needs something only you can do |
+| **Your agent has answered** | The agent you wrote to from this phone has finished its answer |
+| **A Spec has stopped** | A rule or a failure stopped it. Not when you stop it yourself |
+| **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass. A chain tells you once, at the end |
+| **A Spec ended without passing its checks** | It is delivered, but its limit ran out, or Specrails kept failing, before its checks passed |
+| **A computer was removed** | You removed one of your computers. Open the app: until then, that computer could still send notices to this phone |
+
+More than three at once come as one. A notice only tells you: tap it to open the app, and decide there.
+
+On the same screen:
+
+- **What they say.** At first they come **Without names**: they do not say which project or Spec it is, because the phone shows them with the screen locked. **With names**, they do.
+- **Who sends them.** Turn off the computers you do not want to hear from.
+- **Send me a test** checks that they arrive.
+
+## When no notice comes {#no-notices}
+
+- **Your computers send them.** One that is off, asleep or with Specrails closed sends nothing.
+- **You have not compared letters with that computer.** Letting the phone in does it with one. For another to send notices, or to accept orders, choose **Compare letters…** in **Settings ▸ Profiles** there.
+- **They are turned off there.** On that computer, **Send notices to this phone** has to be on, in **Settings ▸ Profiles**.
+- **Some projects send none**: those in **Local**, and the ones you turned off in **Settings ▸ Notifications** on that computer.
+- **You answered first.** What can be answered at the computer waits a minute before the phone is told.
+- **A question in the agent's own words**, with no options to choose from, is only told if you had written to it from this phone.
+- **You have not opened the app for a while.** After about six weeks they stop. The screen says until which day they come.
+- **An older iPhone.** They need iOS 16.4 or later.
+
+## Good to know
+
+- **Signing in has one address**, companion.specrails.dev. The app at specrails.dev/companion-app is for pairing.
+- **Both ways work together.** You can also pair this phone with a computer. A project it reaches both ways shows twice, with the direct connection first.
+- **Signing out**, in the app's settings, erases from the phone everything of the cloud. Your projects stay where they were.
+- **If you lose the phone, [remove it](5-keys-and-account.md#remove).** Whoever has it unlocked can read your projects, and ask the computers that accept its orders.

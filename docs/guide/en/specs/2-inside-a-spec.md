@@ -45,7 +45,9 @@ At the end of the panel, **History** lists what changed in the Spec, newest firs
 
 **See this version** shows what the Spec said then next to what it says now. **Bring it back** makes a new change, yours, and nothing is lost: an Intent goes back whole; a saved Spec only in its criteria, and not while it is being built. How the work went (state, proofs, reviews, rules, delivery) never goes back. **Make a new Intent** starts another one from that version; it is what a closed or discarded Spec offers.
 
-If something was pasted by mistake, **Forget this version** erases what it said, and **Clear the history** erases all of it. Copies that another computer already downloaded and never updates are out of reach: change a password that was there. An amendment keeps the wording it replaced, and that is part of the Spec, not of its history.
+If something was pasted by mistake, **Forget this version** erases what it said, and **Clear the history** erases all of it. An amendment keeps the wording it replaced, and that is part of the Spec, not of its history.
+
+In a [cloud profile](../cloud/2-several-computers.md), a copy that another computer already downloaded and never updates is out of reach: change a password that was there.
 
 ## Where it is kept
 

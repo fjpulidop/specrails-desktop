@@ -10,6 +10,7 @@
 | Rail | Una sesión que dejas en marcha | El agente construye una Spec solo, dentro de sus reglas, hasta entregarla |
 | Cadena | Varias sesiones una detrás de otra | Specs construidas en orden en una rama, que terminan en una sola pull request |
 | Tablero | Tu lista de incidencias | Cada Spec con su estado, y los rails que las construyen |
+| [Perfil en la nube](../cloud/1-profiles.md) | Lo que copias a mano a tu otro ordenador | Los mismos proyectos, Specs y misiones en todos tus ordenadores, y en tu móvil |
 
 ## Misión {#mission}
 

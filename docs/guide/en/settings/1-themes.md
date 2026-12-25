@@ -1,6 +1,6 @@
 # Choose a theme {#themes}
 
-Open **Settings ▸ Appearance** to choose how Specrails looks. A theme applies at once, to every project, and is remembered on this computer.
+Open **Settings ▸ Appearance** to choose how Specrails looks. A theme applies at once, to every project, and is remembered.
 
 ## Pick a theme
 

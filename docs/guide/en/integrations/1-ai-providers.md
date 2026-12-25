@@ -39,4 +39,6 @@ If the app says the variable is not set, that is because an app opened from the 
 
 Specrails keeps its records on your computer. The provider you choose receives the messages, files and references that a request needs. A local engine receives them on your own server.
 
+The projects you put in a cloud profile also go to Specrails Cloud, encrypted. See [what goes and what does not](../cloud/1-profiles.md#what-travels).
+
 Providers differ in what they support, such as reasoning effort or steering a reply in progress. See [connectors and sub-agents in missions](../missions/6-organize-missions.md).

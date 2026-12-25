@@ -11,13 +11,18 @@ Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** 
 | **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jeden Check bestanden und wartet auf deine Freigabe zum Liefern |
 | **Review-Befunde blockieren noch** | Die Reviews sind aufgebraucht, und es bleiben blockierende Befunde. Liefere mit sichtbaren Befunden oder arbeite weiter |
 | **Kette wartet auf einen gestoppten Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
+| **Niemand baut mehr daran** | Der Computer, der eine Spec oder eine Kette gebaut hat, ist keiner von deinen mehr. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
 | Ein Ausgabenlimit erreicht | Rails warten, bis das Limit zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
 | **Jira-Sync fehlgeschlagen** | Die Bewegung einer Spec hat ihr Jira-Ticket nicht erreicht. Siehe [Jira](../integrations/3-jira-integration.md) |
 | **Wartet auf deine Antwort** | Eine Mission fragt dich etwas oder wartet darauf, dass ihre Verbindung zurückkommt |
 
 Die Einträge sind nach Projekt gruppiert. Jede Zeile hat eine Hauptschaltfläche, etwa **Spec öffnen**, **Kette öffnen**, **Mission öffnen**, **Erneut versuchen** oder **Limit erhöhen**. **Weitere Aktionen** bietet **1 Stunde zurückstellen**, **Bis morgen zurückstellen**, **Erledigt**, **Als gelesen markieren** oder **Als ungelesen markieren** und das Stummschalten des Projekts. Ein zurückgestellter oder erledigter Eintrag kommt von selbst zurück, wenn sich sein Zustand ändert.
 
+Was auf einem anderen deiner Computer auf dich wartet, steht nicht hier: Du siehst es in der Spec oder der Mission. Siehe [von mehreren Computern aus arbeiten](../cloud/2-several-computers.md).
+
 Dieselben Einträge erreichen dein Handy in [Companion](../integrations/4-mobile-companion.md) und jeden Assistenten, der über [MCP](../integrations/5-mcp-server.md) verbunden ist.
+
+Ist Companion geschlossen, kann dir dein Handy auch [über die Cloud](../cloud/4-phone-and-notices.md#notices) sagen, was dich braucht.
 
 ## Deine Benachrichtigungen wählen {#attention}
 

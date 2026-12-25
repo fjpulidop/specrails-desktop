@@ -10,6 +10,7 @@ Vous venez de Claude Code ou de Codex ? Specrails garde votre façon de travaill
 | Rail | Une session que vous laissez tourner | L'agent construit une Spec seul, dans le respect de ses règles, jusqu'à la livrer |
 | Chaîne | Plusieurs sessions l'une après l'autre | Des Specs construites dans l'ordre sur une seule branche, qui se terminent par une seule pull request |
 | Tableau | Votre liste de tâches | Chaque Spec avec son état, et les rails qui les construisent |
+| [Profil dans le cloud](../cloud/1-profiles.md) | Ce que vous copiez à la main sur votre autre ordinateur | Les mêmes projets, Specs et missions sur tous vos ordinateurs, et sur votre téléphone |
 
 ## Mission {#mission}
 

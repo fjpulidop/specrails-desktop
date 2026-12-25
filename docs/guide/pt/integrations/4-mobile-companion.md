@@ -2,6 +2,8 @@
 
 O Specrails Companion é a app de telemóvel e tablet do seu Specrails Desktop. Com ela acompanha e orienta missões, define e guarda Specs, constrói-as em direto ou lança-as num rail, responde ao que precisa de si e vigia o seu gasto. É um comando para o seu próprio Desktop: o trabalho continua a correr no seu computador.
 
+Esta página explica como emparelhá-la com um computador. Também pode [entrar através da nuvem](../cloud/4-phone-and-notices.md): não há nada para emparelhar, a app lê os seus projetos mesmo com todos os computadores desligados, e avisa-o do que precisa de si mesmo fechada.
+
 ## Antes de começar
 
 - **Use o Specrails Desktop mais recente.** A app precisa de um Desktop recente. Com um mais antigo, mostra **Atualiza o Specrails Desktop**: atualize o Desktop (**Definições ▸ Atualizações**) e volte a verificar.
@@ -89,6 +91,8 @@ Só o emparelhamento com um código e a religação usam um: o telemóvel e o De
 
 Na mesma rede Wi-Fi, funciona sem mais. Fora de casa, ponha os dois dispositivos na mesma rede privada, por exemplo com o **Tailscale**: instale-o no computador e no telemóvel e inicie sessão com a mesma conta.
 
+Sem uma rede privada, o telemóvel ainda pode ler os seus projetos e pedir coisas aos seus computadores [através da nuvem](../cloud/4-phone-and-notices.md).
+
 ## Se algo não funcionar
 
 - **Não emparelha ou não volta a ligar.** Verifique se os dois dispositivos estão na mesma Wi-Fi ou na mesma rede privada e se a rede não isola os dispositivos uns dos outros. Confirme que o Desktop está aberto e que **Definições ▸ Móvel** mostra o acesso ligado. Depois volte a abrir o ecrã de emparelhamento para obter um QR novo.
@@ -98,6 +102,7 @@ Na mesma rede Wi-Fi, funciona sem mais. Fora de casa, ponha os dois dispositivos
 
 ## Bom saber
 
-- **Apenas notificações locais.** Com a app aberta, o telemóvel avisa-o, em qualquer projeto, quando um rail entrega, para (com a regra que o parou) ou pede para emendar um critério, e quando algo precisa de si. Fechada, não recebe nada.
-- **Mantenha o Desktop a correr.** A app fala com um Desktop em execução. Se o computador adormecer ou o Desktop fechar, as atualizações em direto param até ele voltar. [Manter o computador ativo](../insights/4-background-processes.md) evita-o.
+- **Notificações com a app aberta.** O telemóvel avisa-o, em qualquer projeto, quando um rail entrega, para (com a regra que o parou) ou pede para emendar um critério, e quando algo precisa de si. Com a app fechada, o emparelhamento por si só não traz nenhuma.
+- **As notificações com a app fechada** chegam [através da nuvem](../cloud/4-phone-and-notices.md#notices), se entrar no telemóvel e as ativar.
+- **Mantenha o Desktop a correr.** Um telemóvel emparelhado fala com um Desktop em execução. Se o computador adormecer ou o Desktop fechar, as atualizações em direto param até ele voltar. [Manter o computador ativo](../insights/4-background-processes.md) evita-o.
 - **Nada corre no telemóvel.** Os repositórios, as sessões dos fornecedores e o trabalho dos agentes ficam no seu computador.

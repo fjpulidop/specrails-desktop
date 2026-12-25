@@ -10,6 +10,7 @@ Coming from Claude Code or Codex? Specrails keeps the way you already work, a co
 | Rail | A session you leave running | The agent builds a Spec alone, within its rules, until it is delivered |
 | Chain | Several sessions one after another | Specs built in order on one branch, ending in one pull request |
 | Board | Your issue list | Every Spec with its state, and the rails building them |
+| [Cloud profile](../cloud/1-profiles.md) | What you copy by hand to your other computer | The same projects, Specs and missions on all your computers, and on your phone |
 
 ## Mission {#mission}
 

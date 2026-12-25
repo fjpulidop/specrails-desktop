@@ -6,6 +6,7 @@ Falar com o agente é a forma principal de trabalhar com o Specrails. Esta pági
 
 - **Na Missão** (onde começa), a missão é o chat. Ocupa a janela, e a barra lateral esquerda lista os seus projetos e missões.
 - **No Quadro**, o agente espera numa bolha flutuante. Clique nela, ou prima **Cmd+Shift+A** (**Ctrl+Shift+A** no Windows e no Linux), para conversar enquanto olha para o quadro.
+- **Noutro dos seus computadores**, num projeto de um perfil na nuvem, pode ler as missões que estão neste e [continuá-las lá](../cloud/2-several-computers.md#continue-here). Só um computador de cada vez escreve numa missão.
 
 ## Ver o que uma missão consome
 

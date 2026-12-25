@@ -11,13 +11,18 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 | **Pronto: aguarda a tua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
 | **Achados da revisão ainda o bloqueiam** | As revisões esgotaram-se com constatações que bloqueiam. Entregue com as constatações à vista, ou continue a trabalhar |
 | **Cadeia à espera de um Spec parado**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar até agir |
+| **Já ninguém a constrói** | O computador que estava a construir uma Spec ou uma cadeia já não é um dos seus. Pode [continuá-la neste](../cloud/2-several-computers.md#continue-here) |
 | Um limite de gastos atingido | Os rails aguardam até o limite ser reposto ou o aumentar. Veja [os limites de gastos](../insights/1-spend-and-limits.md#daily-budget) |
 | **Falha na sincronização com o Jira** | A mudança de uma Spec não chegou ao respetivo ticket do Jira. Veja [Jira](../integrations/3-jira-integration.md) |
 | **Aguarda a sua resposta** | Uma missão pergunta-lhe algo, ou espera que a ligação volte |
 
 Os itens estão agrupados por projeto. Cada linha tem um botão principal, como **Abrir Spec**, **Abrir cadeia**, **Abrir missão**, **Tentar novamente** ou **Aumentar limite**. **Mais ações** oferece **Adiar 1 hora**, **Adiar até amanhã**, **Concluído**, **Marcar como lido** ou **Marcar como não lido**, e silenciar o projeto. Um item adiado ou concluído volta sozinho se o seu estado mudar.
 
+O que espera por si noutro dos seus computadores não aparece aqui: vê-se na Spec ou na missão. Veja [trabalhar a partir de vários computadores](../cloud/2-several-computers.md).
+
 Os mesmos itens chegam ao seu telemóvel no [Companion](../integrations/4-mobile-companion.md) e a qualquer assistente ligado através de [MCP](../integrations/5-mcp-server.md).
+
+Com o Companion fechado, o seu telemóvel também pode avisá-lo do que precisa de si [através da nuvem](../cloud/4-phone-and-notices.md#notices).
 
 ## Escolher as notificações {#attention}
 

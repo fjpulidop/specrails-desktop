@@ -45,7 +45,9 @@ Am Ende des Panels zeigt **Verlauf**, was sich an der Spec geändert hat, das Ne
 
 **Diese Version ansehen** zeigt, was die Spec damals sagte, neben dem, was sie jetzt sagt. **Zurückholen** macht eine neue Änderung, deine, und nichts geht verloren: Ein Intent geht ganz zurück; eine gespeicherte Spec nur in ihren Kriterien, und nicht, während sie gebaut wird. Wie die Arbeit lief (Status, Nachweise, Reviews, Regeln, Lieferung), kommt nie zurück. **Neuen Intent erstellen** beginnt aus dieser Version einen anderen; das bietet eine geschlossene oder verworfene Spec an.
 
-Wurde etwas aus Versehen eingefügt, löscht **Diese Version vergessen**, was sie sagte, und **Verlauf löschen** alles. Kopien, die ein anderer Computer schon heruntergeladen hat und nie aktualisiert, erreicht das nicht: Stand dort ein Passwort, ändere es. Eine Kriterienänderung behält den Wortlaut, den sie ersetzt hat; der gehört zur Spec, nicht zu ihrem Verlauf.
+Wurde etwas aus Versehen eingefügt, löscht **Diese Version vergessen**, was sie sagte, und **Verlauf löschen** alles. Eine Kriterienänderung behält den Wortlaut, den sie ersetzt hat; der gehört zur Spec, nicht zu ihrem Verlauf.
+
+In einem [Cloud-Profil](../cloud/2-several-computers.md) erreicht das keine Kopie, die ein anderer Computer schon heruntergeladen hat und nie aktualisiert: Stand dort ein Passwort, ändere es.
 
 ## Wo sie aufbewahrt wird
 

@@ -39,4 +39,6 @@ Se a app disser que a variável não está definida, é porque uma app aberta a 
 
 O Specrails guarda os seus registos no seu computador. O fornecedor que escolher recebe as mensagens, os ficheiros e as referências de que um pedido precisa. Um motor local recebe-os no seu próprio servidor.
 
+Os projetos que põe num perfil na nuvem vão também para o Specrails Cloud, cifrados. Veja [o que vai e o que não vai](../cloud/1-profiles.md#what-travels).
+
 Os fornecedores diferem no que suportam, como o esforço de raciocínio ou a orientação de uma resposta em curso. Veja [conectores e subagentes nas missões](../missions/6-organize-missions.md).

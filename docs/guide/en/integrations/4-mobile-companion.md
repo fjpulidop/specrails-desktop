@@ -2,6 +2,8 @@
 
 Specrails Companion is the phone and tablet app for your Specrails Desktop. From it you follow and steer missions, define and save Specs, build them live or launch them on a rail, answer what needs you and watch your spend. It is a remote for your own Desktop: the work still runs on your computer.
 
+This page is about pairing it with a computer. You can also [sign in through the cloud](../cloud/4-phone-and-notices.md): there is nothing to pair, it reads your projects with every computer off, and it tells you what needs you with the app closed.
+
 ## Before you start
 
 - **Use the latest Specrails Desktop.** The app needs a recent Desktop. With an older one it shows **Update Specrails Desktop**: update Desktop (**Settings ▸ Updates**), then check again.
@@ -89,6 +91,8 @@ Only pairing with a code and reconnecting use one: the phone and Desktop find ea
 
 On the same Wi-Fi it simply works. Away from home, put both devices on the same private network, for example with **Tailscale**: install it on the computer and on the phone and sign in to the same account.
 
+Without a private network, the phone can still read your projects and ask your computers for things [through the cloud](../cloud/4-phone-and-notices.md).
+
 ## Troubleshooting
 
 - **It does not pair or reconnect.** Check that both devices are on the same Wi-Fi or the same private network, and that the network does not isolate devices from each other. Make sure Desktop is running and **Settings ▸ Mobile** shows access on. Then open the pairing screen again for a fresh QR code.
@@ -98,6 +102,7 @@ On the same Wi-Fi it simply works. Away from home, put both devices on the same 
 
 ## Good to know
 
-- **Local notifications only.** While the app is open, the phone tells you, in any project, when a rail delivers, stops (with the rule that stopped it) or asks to amend a criterion, and when something needs you. While it is closed it receives nothing.
-- **Keep Desktop running.** The app talks to a running Desktop. If your computer sleeps or Desktop closes, live updates pause until it is back. [Keep computer awake](../insights/4-background-processes.md) prevents it.
+- **Notifications while the app is open.** The phone tells you, in any project, when a rail delivers, stops (with the rule that stopped it) or asks to amend a criterion, and when something needs you. Once the app is closed, pairing alone brings none.
+- **Notices with the app closed** come [through the cloud](../cloud/4-phone-and-notices.md#notices), if you sign in on the phone and turn them on.
+- **Keep Desktop running.** A paired phone talks to a running Desktop. If your computer sleeps or Desktop closes, live updates pause until it is back. [Keep computer awake](../insights/4-background-processes.md) prevents it.
 - **Nothing runs on the phone.** Repositories, provider sessions and the agents' work stay on your computer.

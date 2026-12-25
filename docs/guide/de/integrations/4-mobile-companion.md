@@ -2,6 +2,8 @@
 
 Specrails Companion ist die Smartphone- und Tablet-App zu deinem Specrails Desktop. Damit verfolgst und steuerst du Missionen, legst Specs fest und speicherst sie, baust sie live oder startest sie auf einem Rail, beantwortest, was dich braucht, und behältst deine Ausgaben im Blick. Sie ist eine Fernbedienung für deinen eigenen Desktop: Die Arbeit läuft weiter auf deinem Computer.
 
+Auf dieser Seite geht es darum, die App mit einem Computer zu koppeln. Du kannst dich auch [über die Cloud anmelden](../cloud/4-phone-and-notices.md): Es gibt nichts zu koppeln, die App liest deine Projekte auch dann, wenn alle Computer aus sind, und sagt dir, was dich braucht, selbst wenn sie geschlossen ist.
+
 ## Bevor du anfängst
 
 - **Nutze den neuesten Specrails Desktop.** Die App braucht einen aktuellen Desktop. Bei einem älteren zeigt sie **Specrails Desktop aktualisieren**: Aktualisiere Desktop (**Einstellungen ▸ Updates**) und prüfe es dann erneut.
@@ -89,6 +91,8 @@ Nur das Koppeln mit einem Code und das erneute Verbinden nutzen einen: Smartphon
 
 Im selben WLAN funktioniert es einfach. Unterwegs bringst du beide Geräte ins selbe private Netz, zum Beispiel mit **Tailscale**: Installiere es auf dem Computer und dem Smartphone und melde dich mit demselben Konto an.
 
+Ohne privates Netz kann das Smartphone [über die Cloud](../cloud/4-phone-and-notices.md) trotzdem deine Projekte lesen und deinen Computern Aufträge geben.
+
 ## Wenn etwas nicht klappt
 
 - **Koppeln oder Wiederverbinden klappt nicht.** Prüfe, ob beide Geräte im selben WLAN oder im selben privaten Netz sind und ob das Netz die Geräte nicht voneinander abschottet. Stelle sicher, dass Desktop läuft und **Einstellungen ▸ Mobil** den Zugriff als eingeschaltet zeigt. Öffne dann den Kopplungsbildschirm erneut, um einen frischen QR-Code zu bekommen.
@@ -98,6 +102,7 @@ Im selben WLAN funktioniert es einfach. Unterwegs bringst du beide Geräte ins s
 
 ## Gut zu wissen
 
-- **Nur lokale Benachrichtigungen.** Solange die App offen ist, meldet das Smartphone in jedem Projekt, wenn ein Rail liefert, stoppt (mit der Regel, die es gestoppt hat) oder eine Änderung an einem Kriterium beantragt, und wenn dich etwas braucht. Geschlossen empfängt es nichts.
-- **Lass Desktop laufen.** Die App spricht mit einem laufenden Desktop. Schläft dein Computer oder wird Desktop beendet, pausieren die Live-Updates, bis er wieder da ist. [Computer wach halten](../insights/4-background-processes.md) verhindert das.
+- **Benachrichtigungen, solange die App offen ist.** Das Smartphone meldet in jedem Projekt, wenn ein Rail liefert, stoppt (mit der Regel, die es gestoppt hat) oder eine Änderung an einem Kriterium beantragt, und wenn dich etwas braucht. Ist die App geschlossen, bringt das Koppeln allein keine.
+- **Benachrichtigungen bei geschlossener App** kommen [über die Cloud](../cloud/4-phone-and-notices.md#notices), wenn du dich auf dem Smartphone anmeldest und sie einschaltest.
+- **Lass Desktop laufen.** Ein gekoppeltes Smartphone spricht mit einem laufenden Desktop. Schläft dein Computer oder wird Desktop beendet, pausieren die Live-Updates, bis er wieder da ist. [Computer wach halten](../insights/4-background-processes.md) verhindert das.
 - **Auf dem Smartphone läuft nichts.** Repositorys, Anbieter-Sitzungen und die Arbeit der Agenten bleiben auf deinem Computer.

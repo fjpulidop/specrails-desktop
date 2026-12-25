@@ -30,6 +30,7 @@ La barra laterale destra contiene le pagine del progetto: **Dashboard**, **Analy
 
 - **Barra laterale sinistra**: il selettore di modalità, **Plugin**, e i tuoi progetti con le loro missioni. Ogni barra laterale è mostrata o nascosta. Usa i pulsanti alle estremità della barra del titolo; trascina il bordo di una barra laterale per ridimensionarla.
 - **Barra del titolo**: **Analytics di tutti i progetti**, **Companion**, **Docs**, **Impostazioni** e [Da gestire](7-the-inbox.md). Con un tema Graphite, un sole o una luna passa da chiaro a scuro.
+- **Profili**, a sinistra nella barra del titolo, sceglie quali progetti vedi: quelli che sono solo su questo computer, o quelli di un [profilo nel cloud](../cloud/1-profiles.md).
 - I pulsanti **Indietro** e **Avanti** nella barra del titolo riportano ai posti che hai visitato. Fai clic destro su uno per vedere un elenco.
 
 Nell’app nativa, Impostazioni si apre in una finestra propria, e lo stesso può fare una [missione](../missions/5-mission-windows.md).

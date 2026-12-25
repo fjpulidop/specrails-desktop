@@ -39,4 +39,6 @@ Si la app dice que la variable no está definida, es porque una app abierta desd
 
 Specrails guarda sus registros en tu ordenador. El proveedor que elijas recibe los mensajes, archivos y referencias que necesita una petición. Un motor local los recibe en tu propio servidor.
 
+Los proyectos que pones en un perfil en la nube van también a Specrails Cloud, cifrados. Consulta [qué va y qué no](../cloud/1-profiles.md#what-travels).
+
 Los proveedores difieren en lo que admiten, como el esfuerzo de razonamiento o guiar una respuesta en curso. Consulta [conectores y sub-agentes en las misiones](../missions/6-organize-missions.md).

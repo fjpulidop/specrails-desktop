@@ -30,6 +30,7 @@ La barra lateral derecha tiene las páginas del proyecto: **Tablero**, **Analít
 
 - **Barra lateral izquierda**: el cambio de modo, **Plugins** y tus proyectos con sus misiones. Cada barra lateral está mostrada u oculta. Usa los botones de los extremos de la barra de título; arrastra el borde de una barra para cambiar su tamaño.
 - **Barra de título**: **Analíticas de todos los proyectos**, **Companion**, **Docs**, **Ajustes** y [Pendientes](7-the-inbox.md). Con un tema Graphite, un sol o una luna cambia entre claro y oscuro.
+- **Perfiles**, a la izquierda de la barra de título, elige qué proyectos ves: los que solo están en este ordenador o los de un [perfil en la nube](../cloud/1-profiles.md).
 - Los botones **Atrás** y **Adelante** de la barra de título vuelven a los sitios que visitaste. Haz clic derecho en uno para ver una lista.
 
 En la app nativa, Ajustes se abre en una ventana propia, y también puede hacerlo una [misión](../missions/5-mission-windows.md).

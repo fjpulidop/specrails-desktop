@@ -11,13 +11,18 @@
 | **就绪：等待你的确认** | 一份实时构建的 Spec 通过了所有检查，等你同意后交付 |
 | **审查发现仍在阻止它** | 评审次数已用完，仍有阻塞性的发现。带着这些发现交付，或者继续工作 |
 | **链在等待一个已停止的 Spec**、**链已暂缓** | 在你采取行动之前，一条[链](../building/4-chains.md)无法继续 |
+| **已没有电脑在构建** | 之前构建这份 Spec 或这条链的电脑已不再是你的电脑。你可以[在这台上继续](../cloud/2-several-computers.md#continue-here) |
 | 达到支出上限 | Rail 会等到上限重置或你调高它。参见[支出上限](../insights/1-spend-and-limits.md#daily-budget) |
 | **Jira 同步失败** | 一份 Spec 的状态变化未能同步到它的 Jira 工单。参见 [Jira](../integrations/3-jira-integration.md) |
 | **等待你的回答** | 一个任务在问你问题，或者在等它的连接恢复 |
 
 事项按项目分组。每一行都有一个主按钮，例如 **打开 Spec**、**打开链**、**打开任务**、**重试** 或 **调高上限**。**更多操作** 提供 **1 小时后提醒**、**明天再提醒**、**完成**、**标为已读** 或 **标为未读**，以及将该项目设为静音。被推迟或标为完成的事项，在其状态变化时会自动重新出现。
 
+在你的另一台电脑上等你处理的事项不会列在这里：它们显示在相应的 Spec 或任务中。参见[在多台电脑上工作](../cloud/2-several-computers.md)。
+
 同样的事项也会通过 [Companion](../integrations/4-mobile-companion.md) 到达你的手机，以及任何通过 [MCP](../integrations/5-mcp-server.md) 连接的助手。
+
+Companion 关闭时，你的手机也可以[通过云端](../cloud/4-phone-and-notices.md#notices)告诉你有什么事需要你。
 
 ## 选择你的通知 {#attention}
 

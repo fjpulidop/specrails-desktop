@@ -10,6 +10,7 @@ Vem do Claude Code ou do Codex? O Specrails mantém a sua forma de trabalhar, um
 | Rail | Uma sessão que deixa a correr | O agente constrói uma Spec sozinho, dentro das suas regras, até a entregar |
 | Cadeia | Várias sessões, umas a seguir às outras | Specs construídas por ordem num só ramo, que acabam num só pull request |
 | Quadro | A sua lista de issues | Todas as Specs com o seu estado, e os rails que as constroem |
+| [Perfil na nuvem](../cloud/1-profiles.md) | O que copia à mão para o seu outro computador | Os mesmos projetos, Specs e missões em todos os seus computadores, e no seu telemóvel |
 
 ## Missão {#mission}
 

@@ -19,6 +19,7 @@ En la tarjeta puedes **Renombrar** la cadena, **Subir** o **Bajar** una Spec, **
 - La siguiente empieza cuando la anterior está entregada y pasan sus comprobaciones (o no tiene ninguna). No espera a que la fusiones.
 - Todas comparten el mismo checkout y la misma rama, así que no se reinstala nada entre una y otra. Lo que una Spec dejó sin confirmar se aparta en una rama propia antes de que empiece la siguiente.
 - Cada Spec pasa su propia puerta: sus pruebas, una verificación de todo y una revisión de lo que cambió.
+- Un solo ordenador construye toda la cadena. En un proyecto de un perfil en la nube, [eliges cuál](../cloud/3-ask-another-computer.md#where).
 
 Una cadena mantiene su orden. Empezar su primera Spec por su cuenta, en vivo o en un rail, también pone en marcha la cadena: las siguientes Specs van detrás, en la misma rama. Una Spec posterior dice detrás de cuál va en lugar de ofrecer empezarla, y una vez que la cadena está en marcha, es ella la que arranca cada Spec.
 

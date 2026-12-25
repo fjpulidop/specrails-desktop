@@ -9,6 +9,7 @@ A project that already exists has its own tests, builds and written rules. Specr
 - **Detect project checks** fills them in from what the project already defines.
 - **Setup commands** run before every verification, in the checkout, for example to install a browser the tests need. Make them safe to run again.
 - With no commands, Specrails uses the checks it finds in the repository, and otherwise the ones the agent proposes. The delivery says so, so you can save them here.
+- Commands written on [another of your computers](../cloud/2-several-computers.md) do not run on this one until you accept them here.
 
 ## Project rules {#project-rules}
 

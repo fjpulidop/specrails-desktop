@@ -23,6 +23,8 @@ Instala y inicia sesión en al menos un proveedor compatible con su propio CLI: 
 
 No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento.
 
+Si tus proyectos ya están en un perfil en la nube en otro ordenador, [añade este al perfil](../cloud/1-profiles.md#second-computer).
+
 Si vienes de Claude Code o Codex, empieza igual: un chat con tu repositorio. El Tablero, las Specs y los rails aparecen cuando resultan útiles, cada uno con una nota de una línea la primera vez que lo encuentras. Consulta el [glosario](8-glossary.md), o elige **Mostrar todo** al pie de la barra lateral para verlos todos ya.
 
 Si la configuración indica que falta un runtime o que hay una actualización pendiente, resuélvelo en Desktop antes de construir nada. **Ajustes ▸ Actualizaciones ▸ Specrails Core** muestra la versión de Core en uso y ofrece **Completar actualización** tras una actualización interrumpida; no intentes instalar Core a mano. Guarda el error que se muestre: una vista vacía no prueba que se hayan borrado tus proyectos.

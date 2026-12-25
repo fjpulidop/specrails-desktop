@@ -17,11 +17,15 @@ De cima para baixo encontra:
 
 Filtre por período, categoria e motor no topo. O menu de exportação descarrega um resumo ou todas as linhas, em CSV ou JSON, com os mesmos filtros. O que uma Spec já gastou também aparece no seu painel, face ao seu próprio limite. Para todos os projetos em conjunto, escolha **Análises de todos os projetos** na barra de título.
 
+Com projetos num perfil na nuvem, também pode ver [o que gastaram todos os seus computadores](../cloud/2-several-computers.md#spending).
+
 Um montante indisponível não é uma chamada gratuita. O custo estimado (de motores que não o comunicam) está assinalado como tal e, quando todos os motores estão num plano de subscrição, o total é uma estimativa do que custaria por utilização, não dinheiro cobrado. As subscrições dos fornecedores e os custos de ferramentas externas são independentes dos registos do próprio Specrails.
 
 ## Definir limites de gasto {#daily-budget}
 
 Abra as **Análises** de um projeto e vá a **Limites de gasto**. Defina limites **diários, semanais e mensais** para este projeto e para toda a app. Seguem a sua hora local. Deixe uma caixa vazia para não ter limite. Aplica-se o menor entre o limite do projeto e o da app. **Definições ▸ Avançado** também mostra o limite diário de toda a app.
+
+Os limites contam em [cada computador em separado](../cloud/2-several-computers.md#spending), também num projeto de um perfil na nuvem.
 
 Enquanto um limite está esgotado:
 

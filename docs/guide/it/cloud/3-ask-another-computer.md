@@ -1,0 +1,45 @@
+# Chiedere a un altro computer di costruire {#ask-another-computer}
+
+Puoi stare a un computer e far fare il lavoro a un altro dei tuoi: lo chiedi dal portatile, e quello di casa costruisce. Lavora con i suoi agenti, e ciò che spende conta lì.
+
+## Attivarlo lì {#accept-orders}
+
+All’inizio, nessun computer accetta richieste da un altro. Lo attivi davanti a quello che farà il lavoro:
+
+1. Su quel computer, apri **Impostazioni ▸ Profili** e trova **Richieste dai tuoi computer e telefoni**.
+2. Attiva il computer da cui farai le richieste. Se lì non sono mai state confrontate le lettere dei due, ti chiede di farlo prima.
+3. Leggi che cosa stai permettendo e scegli **Accetta le sue richieste**.
+
+Vale in un solo senso. Se vuoi che ciascuno possa chiedere all’altro, attivalo su entrambi. Si disattiva nello stesso posto.
+
+## Scegliere dove costruire {#where}
+
+**Lancia su un rail…**, su una Spec, e **Lancia…**, su una catena, hanno un elenco chiamato **Dove**: **Questo computer** e gli altri. Scegline un altro e Specrails gli chiede che cosa ha. Vedi che cosa manca lì, quali agenti e modelli può usare e quante Spec ha già sui rail. Poi scegli **Lancia su** quel computer.
+
+Lì una Spec viene sempre costruita [da sola, su un rail](../building/1-live-or-alone.md), con le sue regole. La segui da qui.
+
+## Cosa puoi chiedere {#what-you-can-ask}
+
+- **Per una Spec**: costruirla, fermarla, accettare o rifiutare la modifica di un criterio, consegnarla, o scartarla una volta ferma.
+- **Per una catena**: lanciarla o metterla in pausa.
+- **Per una missione**: scrivere al suo agente, rispondere a ciò che chiede o interromperlo.
+
+Lo chiedi dove la vedi: nel pannello della Spec, sulla scheda della catena o nella missione. Se la Spec, la catena o la domanda non è più come l’hai vista, l’altro computer non fa nulla e te lo dice.
+
+## Cosa non puoi chiedere
+
+Non c’è altro oltre a questo elenco. Da un altro computer nessuno può unire, cambiare un’impostazione, una regola o un limite, né inviare un comando. Quando un agente chiede prima di fare qualcosa fuori da Specrails, gli rispondi sul computer dove sta lavorando.
+
+## Quando quel computer non risponde {#no-answer}
+
+Deve essere acceso, attivo e con Specrails aperto. Se non lo è, ciò che hai chiesto lo aspetta per un’ora, o per dieci minuti se serviva a fermare qualcosa. Intanto puoi scegliere **Annulla**. Dopo non viene più fatto, e c’è scritto che il computer non c’era.
+
+**Richieste inviate e ricevute**, in **Impostazioni ▸ Profili**, elenca gli ultimi 90 giorni su entrambi i computer: che cosa è stato chiesto, quando e com’è finita. Ciò che diceva un messaggio non viene conservato lì.
+
+## Da sapere
+
+- **Lascialo attivo.** Attiva lì [Mantieni il computer attivo](../insights/4-background-processes.md). Un portatile con il coperchio chiuso può comunque andare in sospensione.
+- **Costruisce dal repository remoto.** Fai prima il push di ciò che l’altro computer deve avere.
+- **Comandi.** Un lancio lì accetta anche lì i comandi del progetto che avevi già accettato qui. Qualsiasi altro blocca il lancio finché non lo accetti su quel computer.
+- **I limiti che contano sono i suoi.** Se un limite di spesa di quel computer è esaurito, non lancia nulla.
+- **Anche il tuo telefono può chiedere**, se quel computer accetta le sue richieste. Vedi [il tuo telefono tramite il cloud](4-phone-and-notices.md).

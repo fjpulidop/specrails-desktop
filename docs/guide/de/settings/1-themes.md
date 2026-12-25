@@ -1,6 +1,6 @@
 # Ein Theme wählen {#themes}
 
-Öffne **Einstellungen ▸ Darstellung**, um zu wählen, wie Specrails aussieht. Ein Theme gilt sofort für jedes Projekt und wird auf diesem Computer gemerkt.
+Öffne **Einstellungen ▸ Darstellung**, um zu wählen, wie Specrails aussieht. Ein Theme gilt sofort für jedes Projekt und bleibt gespeichert.
 
 ## Ein Theme auswählen
 

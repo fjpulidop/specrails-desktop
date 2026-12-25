@@ -16,6 +16,8 @@ Pregunta las dudas que cambiarían el resultado. Por defecto no hay límite de t
 
 Elige **Lanzar en un rail…**. El diálogo muestra primero el **límite** de la Spec (el tiempo máximo que puede trabajar el agente y lo máximo que puede gastar) y las demás reglas en **Más reglas**. **Lanzar** la pone en marcha (el panel dice **En un rail**).
 
+Si tienes más de un ordenador y el proyecto está en un perfil en la nube, el diálogo tiene además **Dónde**: este ordenador u [otro de los tuyos](../cloud/3-ask-another-computer.md#where).
+
 No hay nadie delante, así que el agente no pregunta: decide y deja registrado por qué, arregla lo que se interponga entre él y la entrega, y entrega por su cuenta. Un **supervisor** lo mantiene en marcha dentro de las [reglas](2-rules-and-limits.md) de la Spec:
 
 - Un turno que acaba sin entrega: le dice al agente que siga.
@@ -46,4 +48,6 @@ Una Spec construida sola solo se para cuando una regla la para, o cuando necesit
 
 **Rails** lista cada Spec que el agente construye solo: en la mitad derecha del Tablero, y en el panel lateral de una misión. Cada fila muestra su estado (**Esperando para empezar**, **Trabajando sola**, **Entregando**, **Vigilando las comprobaciones**, en pausa por un límite de uso, la conexión o un límite de gasto, **Entregada** o **Parada**), el tiempo y el gasto frente a su límite, y la última línea del supervisor. Haz clic en una fila para abrir su conversación. Una Spec de una cadena aparece, en cambio, en la tarjeta de su cadena, con los mismos datos.
 
-Cuando un rail entrega o se para, o pide enmendar un criterio, recibes una notificación en el escritorio y en tu móvil.
+Cuando un rail entrega o se para, o pide enmendar un criterio, recibes una notificación en el escritorio, y en tu móvil mientras Companion está abierta.
+
+Con Companion cerrada, tu móvil puede avisarte [a través de la nube](../cloud/4-phone-and-notices.md#notices).

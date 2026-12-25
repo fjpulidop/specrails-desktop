@@ -18,4 +18,6 @@ Specrails 是一个应用。它通过你安装并登录的编码 CLI（Claude Co
 
 你的项目、任务和 Spec 都保存在你的电脑上。模型调用会发送到你选择的提供商，并且可能产生费用。参见[你的数据存放在哪里](../settings/4-where-your-data-lives.md)。
 
+如果你使用不止一台电脑，[云端配置档](../cloud/1-profiles.md)会让你选定的项目在它们之间保持同步，内容经过加密，并且可以在手机上查看。
+
 接下来请看[安装](2-installing-and-first-run.md)。

@@ -10,6 +10,7 @@ O seu código e os registos do próprio Specrails vivem em sítios diferentes. O
 | O trabalho numa Spec | O seu ramo, e o seu checkout enquanto é construída | Sim, depois de entregue |
 | As suas Specs: cada uma com os seus critérios, decisões, provas e revisões | `~/.specrails/projects/<project>/specs` | Não |
 | Missões e definições da app | `~/.specrails` | Não |
+| Uma cópia dos projetos de um [perfil na nuvem](../cloud/1-profiles.md) | Specrails Cloud, cifrada | Não |
 
 O Specrails não altera o seu `.gitignore` nem deixa ficheiros próprios no seu repositório.
 
@@ -22,9 +23,13 @@ O Specrails não altera o seu `.gitignore` nem deixa ficheiros próprios no seu 
 
 Para restaurar, saia do Specrails e volte a colocar a pasta no lugar. Guarde a cópia original até ter verificado os seus projetos. Não apague a pasta para resolver um erro de arranque: [reporte o problema](9-server-recovery-and-problem-reports.md) em vez disso.
 
+Um [perfil na nuvem](../cloud/1-profiles.md) não é uma cópia de segurança: o que elimina num computador é eliminado em todos.
+
 ## Antes de remover um projeto
 
 Remover um projeto do Specrails nunca apaga o seu código, mas **apaga as Specs e o histórico do projeto**. Voltar a adicionar a pasta não os recupera. Faça primeiro uma cópia de segurança se puder vir a precisar deles.
+
+Se o projeto estiver num perfil na nuvem, a nuvem mantém as suas Specs e missões: pode [voltar a abri-lo aqui](../cloud/2-several-computers.md#open-projects).
 
 ## Espaço em disco
 

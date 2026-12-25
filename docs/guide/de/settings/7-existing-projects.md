@@ -9,6 +9,7 @@ Ein bestehendes Projekt hat seine eigenen Tests, Builds und schriftlichen Regeln
 - **Projektprüfungen erkennen** füllt sie aus dem aus, was das Projekt schon festlegt.
 - **Setup-Befehle** laufen vor jeder Verifizierung in der Arbeitskopie, zum Beispiel um einen Browser zu installieren, den die Tests brauchen. Sorge dafür, dass sie gefahrlos erneut laufen können.
 - Ohne Befehle nutzt Specrails die Prüfungen, die es im Repository findet, und sonst die, die der Agent vorschlägt. Die Lieferung sagt das, damit du sie hier speichern kannst.
+- Befehle, die auf [einem anderen deiner Computer](../cloud/2-several-computers.md) geschrieben wurden, laufen auf diesem erst, wenn du sie hier akzeptierst.
 
 ## Projektregeln {#project-rules}
 
