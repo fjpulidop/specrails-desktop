@@ -113,8 +113,8 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       if (start === undefined) { seenLive.delete(conversationId); answered.delete(conversationId) }
       else if (deps.answered?.(conversationId)) answered.set(conversationId, { engine: mission.provider, since: start })
       const failing = engineWait(ofEngine), wait = failing && isBack(mission.provider, failing) ? null : failing, itsOwn = engineWait(turns, true)
-      // Neither a session nor a line is of one Spec: when its engine answers another, it waits no more for its own hour.
-      const own = itsOwn && (itsOwn.why === 'signin' || itsOwn.why === 'network') && isBack(mission.provider, itsOwn) ? null : itsOwn
+      // Neither a session nor a line is of one Spec: once its engine has answered another, it waits no more for its own hour.
+      const own = itsOwn && (itsOwn.why === 'signin' || itsOwn.why === 'network') && (ofEngine.some(({ ok, endedAt }) => ok && endedAt > itsOwn.last) || isBack(mission.provider, itsOwn)) ? null : itsOwn
       // A turn that its engine answers is work, whatever happened to the others; one that only tries again still waits.
       const live = answered.get(conversationId), isAnswered = !!live && [failing, itsOwn].every(item => !item || isOver(live, item))
       const held = isAnswered ? 'no' as const : resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : wait ? wait.why : own && !isDue(own.next, now().getTime()) ? own.why : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const

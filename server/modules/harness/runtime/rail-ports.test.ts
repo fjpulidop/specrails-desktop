@@ -21,6 +21,17 @@ describe('the supervisor’s eyes and hands', () => {
     expect(createRailPorts(deps({ quotaResumeAt: () => '2026-12-19T08:00:00.000Z' })).conversation('c1', 'since')!.held).toBe('no')
   })
 
+  it('waits no more for the hour of a Spec whose session failed once its engine has answered another, also when nobody works now', () => {
+    const turn = (conversationId: string, minute: number, why: 'signin' | 'provider' | null) => ({ conversationId, startedAt: `2026-12-19T09:${minute - 1}:00.000Z`, endedAt: `2026-12-19T09:${minute}:00.000Z`, ok: !why, why })
+    const held = (why: 'signin' | 'provider', others: ReturnType<typeof turn>[]): string => {
+      const own = [turn('c1', 51, why), turn('c1', 49, why)]
+      return createRailPorts(deps({ now: () => new Date('2026-12-19T09:52:00.000Z'), engineTurns: () => [...others, ...own], turnsOf: () => own })).conversation('c1', 'since')!.held
+    }
+    expect([held('signin', []), held('signin', [turn('c2', 52, null)])]).toEqual(['signin', 'no'])
+    // What its service refused may be of what this one asks: it keeps its own hour.
+    expect(held('provider', [turn('c2', 52, null)])).toBe('provider')
+  })
+
   it('says why nobody can go on in a mission, and nothing of one that is on its way here', () => {
     const of = (mission: object): RailPorts => createRailPorts(deps({ mission: () => ({ provider: 'claude', ...mission }) }))
     const tower = of({ elsewhere: { name: 'Tower' } })

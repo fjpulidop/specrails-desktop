@@ -1,9 +1,10 @@
 // The work is finished and git is well: it is the reviewer that cannot work, which may be another engine. It does not open, says
 // nothing, its process dies, or it asks to sign in. The Spec stopped as if Specrails had failed, or the person was asked for git.
-import { unattended, type Unattended } from '../../__fixtures__/unattended'
+import { unattended, WORDS, type Unattended } from '../../__fixtures__/unattended'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionRequestError } from '../../../agent-sessions/domain/errors'
 import { runAgentOnce, type AgentSessionHost } from '../../runtime/agent-run'
+import { readRailState } from '../../runtime/rail-supervisor'
 
 let app: Unattended | undefined
 afterEach(async () => { vi.useRealTimers(); await app?.ends(); app = undefined })
@@ -52,5 +53,29 @@ describe('a finished Spec whose reviewer', () => {
     night.engine.answers = () => ({ kind: 'works', minutes: 1, delivers: true })
     await night.goesBy({ hours: 1 })
     expect(night.inbox().map(({ kind, engine }) => [kind, engine])).toEqual([['engine', { of: 'codex', why: 'signin' }]])
+  })
+
+  // The engine that reviews it builds the others too, and after a while each one waits half an hour for its next try.
+  it.each(['review', 'turn'] as const)('is the engine that builds another: once its session is back, whoever is answered first (the %s) takes the other along', { timeout: 60_000 }, async first => {
+    app = await unattended({ places: 2, everyMs: 60_000 })
+    const night = app, finished = night.rail(), builds = night.rail(), { env } = night.projects.get('shop')!
+    let isOut = false
+    night.told.missing = { of: 'claude', why: 'signin', said: WORDS.signedOut.text } as never
+    night.engine.answers = ({ spec }) => isOut ? { kind: 'fails', ...WORDS.signedOut } : { kind: 'works', minutes: 25, delivers: spec === finished }
+    await night.goesBy({ minutes: 26 })
+    isOut = true
+    /** In how many minutes each one tries again by itself. */
+    const left = (): Record<'review' | 'turn', number> => {
+      const { conversationId, savedAt } = night.record(builds)
+      return { review: (Date.parse(readRailState(env, finished)!.deliver!.next) - Date.now()) / 60_000, turn: (Date.parse(night.ports.conversation(conversationId!, savedAt!)?.wait?.next ?? '') - Date.now()) / 60_000 }
+    }
+    await night.goesBy({ hours: 3 })
+    const second = first === 'review' ? 'turn' : 'review'
+    for (let minute = 0; minute < 40 && !(left()[first] <= 1 && left()[first] > 0 && left()[second] > 5); minute++) await night.goesBy({ minutes: 1 })
+    expect(left()[second]).toBeGreaterThan(5)
+    isOut = false; night.told.missing = null
+    const turns = night.turnsOf(builds).length
+    await night.goesBy({ minutes: 4 })
+    expect([night.deliveries.at(-1)?.went, night.turnsOf(builds).length, night.standing(builds)]).toEqual([true, turns + 1, 'working'])
   })
 })

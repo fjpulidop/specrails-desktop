@@ -281,7 +281,8 @@ A Spec built alone has to get through hours in which nobody looks. What passes n
   (its service), `signin`, `engine` (it does not start, or keeps failing) or nothing that anybody recognises. So a
   wait goes through a restart, and any answer ends it, also one to the person in a mission of theirs.
 - **One tries for all.** After 1, 2, 5, 10 and 15 minutes and then every 30, or at the hour the plan says, and each
-  time the one that tried longest ago. As soon as one is answered all go on. A try that nobody answered is neither
+  time the one that tried longest ago. As soon as one is answered all go on, also what is finished and waits for that
+  engine to review it; and once a review that waited gets through, so do the turns. A try that nobody answered is neither
   time worked nor a turn without progress. A Spec stops only when its engine refuses it while it answers others of the
   same model, or when it fails six times alone for something nobody recognises; the stop keeps what was said (`said`).
 - **One that waits has no place.** `hasPlace` is the one account of who has one, added up for all the projects by
