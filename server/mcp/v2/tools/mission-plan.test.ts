@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const published = vi.hoisted(() => [] as Array<{ conversationId: string; plan: unknown; source: string }>)
-const open = vi.hoisted(() => ({ plan: null as null | { title: string | null; steps: Array<{ content: string; status: string }> } }))
+const open = vi.hoisted(() => ({ plan: null as null | { title: string | null; steps: Array<{ content: string; status: string }> }, done: 0 }))
 vi.mock('../../../modules/missions/runtime/mission-plan', async (load) => ({
   ...(await load<typeof import('../../../modules/missions/runtime/mission-plan')>()),
   ownMissionPlan: () => open.plan,
+  donePlanSteps: () => open.done,
   publishMissionPlan: (conversationId: string, plan: unknown, source: string) => { published.push({ conversationId, plan, source }); return true },
 }))
 
@@ -56,6 +57,20 @@ describe('specrails_mission plan (in-app agents)', () => {
     await expect(spec.handler(ctx(), { action: 'plan', now: 9 })).rejects.toThrow(/1 to 3, or 4 when all are done/)
     open.plan = null
     await expect(spec.handler(ctx(), { action: 'plan', now: 1 })).rejects.toThrow(/needs its steps first/)
+  })
+
+  it('answers that all is done when it already was, so that nobody writes the plan again', async () => {
+    published.length = 0
+    open.plan = null
+    open.done = 3
+    try {
+      expect(JSON.stringify(await spec.handler(ctx(), { action: 'plan', now: 4 }))).toContain('Shown: every step is done.')
+      // Any other step is of a plan that has not been sent.
+      await expect(spec.handler(ctx(), { action: 'plan', now: 1 })).rejects.toThrow(/needs its steps first/)
+      expect(published).toEqual([])
+      await spec.handler(ctx(), { action: 'plan', steps: ['Read'], now: 1 })
+      expect(published).toHaveLength(1)
+    } finally { open.done = 0 }
   })
 
   it('takes where the agent is beside any other action, and that action is what counts', async () => {

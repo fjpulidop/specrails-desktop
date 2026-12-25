@@ -21,7 +21,7 @@ The Spec is done when Specrails accepts its delivery, not when it seems done to 
 Work as you would in any session: read what you need, write the code and its tests, run them in your shell. Then one call ends it: deliver, with the proof of every criterion and the decisions you have not recorded. It runs the proofs and the project's checks, has the work reviewed and delivers it; when it stops, it says at what. Nothing has to be called before it.
 
 What each action takes goes inside input (plan takes title, steps and now beside the action):
-- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: "…" } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
+- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
 - prove: { proofs }, as above, for the ones you want registered before the end.
 - decide: { text, reason } (criteria: ["C1"] and outsideSpec: true when they apply).
 - amend: { change: "added" | "changed" | "retired", criterion, text, reason }, and words when the person asked for it: what they wrote, copied.
@@ -36,8 +36,8 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - Write only inside your worktree.
 - When you settle something the Spec did not say, record it with its reason: decide, or decisions in deliver.
-- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. When the tests have nothing that drives what the person uses (its page, its window, its command), write beside them the little it takes to run the real thing, with what the project and this computer already have (never a new dependency for it): testing only what is behind it is what a review sends back. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
-- Run in your shell the tests you need while you work. A command that takes long goes to the background: go on with something else meanwhile.
+- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. When the tests have nothing that drives what the person uses (its page, its window, its command), write beside them the little it takes to run the real thing, with what the project and this computer already have (never a new dependency for it): testing only what is behind it is what a review sends back. It does only what a person could: what is not there, is hidden, disabled or not offered cannot be read, pressed or chosen. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
+- Run in your shell the tests you need while you work. A test that waits for something (a page, a server, an answer) has a limit of its own, of a few seconds: one that hangs then says which. A command that takes long goes to the background: go on with something else meanwhile.
 - When the person asks for something on seeing the work, it goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
 - Anything that keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree and the person sees it in the mission's Processes, reads its log and stops it. Never leave a process running from your shell (&, nohup).
 - A failure classed as preexisting or flaky is not yours. Do not chase it unless it stands between you and the delivery.
@@ -100,7 +100,7 @@ function rulesText(rules: SpecRules): string {
 export const answeredByProject = (record: Pick<SpecRecord, 'marks'>): string[] => record.marks.flatMap(({ text, settled }) => settled?.where ? [`${text} ${settled.text} (${settled.where})`] : [])
 
 /** What heads the files that go with a Spec and are not in its checkout. */
-export const FILES_WITH_IT = 'Files that go with it, on this computer: the drawing of the result and what the person attached'
+export const FILES_WITH_IT = 'Files that go with it, on this computer: the drawing of the result and what the person attached (where the drawing shows something else, the criterion wins)'
 
 type FoundPlace = SpecFound['places'][number]
 /** What only the host can tell of a Spec it hands over. */
@@ -139,7 +139,7 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     list('Already settled', [...record.openQuestions.filter(item => item.answer).map(item => `${item.question} ${item.answer}`), ...answeredByProject(record)]),
     list('Left for you to decide (record each)', [...record.openQuestions.filter(item => item.delegated).map(item => item.question), ...record.marks.filter(mark => mark.settled?.by === 'builder').map(mark => mark.text)]),
     list('Settled in the other steps of its plan', facts.plan ?? []),
-    record.completes ? `To complete before you start (amend, with your reason): ${record.completes}` : '',
+    record.completes ? `To complete before you start (amend with change: "added" and your reason; it only adds): ${record.completes}` : '',
     ...(facts.goesOn ? [
       'You defined this Spec here, and what you read then holds: do not read it again, except what you are going to change. Your working copy is another folder now, and its files are the ones to change.',
       list('Not as you saw it', places.filter(place => facts.place?.(place)).map(place => placeText(place, facts))),

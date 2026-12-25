@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from '../../tools/types'
 import { getAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
-import { ownMissionPlan, planOfAction, publishMissionPlan } from '../../../modules/missions/runtime/mission-plan'
+import { donePlanSteps, ownMissionPlan, planOfAction, publishMissionPlan } from '../../../modules/missions/runtime/mission-plan'
 import { toolResponse, type EnvelopeMeta } from '../../tools/envelope'
 import { SPEC_ACTIONS, SPEC_DESCRIPTION, SPEC_FIELDS, specAction } from './mission-spec'
 
@@ -14,7 +14,7 @@ export function missionTools(): McpToolSpec[] {
       SPEC_DESCRIPTION +
       'When the mission says Specrails launches its sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them. These actions are refused in missions whose agent launches its own sub-agents.',
     brief: {
-      description: 'First-party mission only. plan(steps) once, then plan(now): your plan and where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
+      description: 'First-party mission only. While you build: plan(steps) once, then plan(now), where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
       fields: {
         steps: 'plan: its steps, once',
         now: 'the step of your plan you are at: with plan, or beside any other action',
@@ -110,6 +110,9 @@ async function delegationAction(ctx: McpToolContext, args: Record<string, unknow
 function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown>): { data: { ok: true; step: number | null; of: number; renewalPending?: true }; summary: string } {
   if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')
   const open = ownMissionPlan(ctx.originConversationId), plan = planOfAction(args, open)
+  // A delivery ends the plan: who then says that all is done is told so, and has nothing to send again.
+  const done = plan || open || args.steps !== undefined ? 0 : donePlanSteps(ctx.originConversationId)
+  if (done && Number(args.now) > done) return { data: { ok: true, step: null, of: done }, summary: 'Shown: every step is done.' }
   if (!plan) throw new Error(open && args.steps === undefined ? `now says which step you are at: 1 to ${open.steps.length}, or ${open.steps.length + 1} when all are done.` : 'plan needs its steps first, in order: steps: ["...", "..."].')
   if (!publishMissionPlan(ctx.originConversationId, plan, 'agent')) throw new Error('The plan could not be shown in the mission.')
   const of = plan.steps.length, at = plan.steps.findIndex((step) => step.status === 'in_progress') + 1

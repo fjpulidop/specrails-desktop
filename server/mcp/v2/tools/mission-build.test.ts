@@ -41,7 +41,17 @@ describe('the proofs of a call', () => {
     expect(() => proofs({ proofs: ['npm test'] })).toThrow(/^Each entry of proofs says which criteria it shows/)
     expect(() => proofs({ proofs: [{ command: 'npm test' }] })).toThrow(/^A proof says which criterion it proves/)
     // The second one would take the place of the first without a word.
-    expect(() => proofs({ proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C1', command: 'npm run lint' }] })).toThrow(/^C1 comes twice/)
+    expect(() => proofs({ proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C1', command: 'npm run lint' }] })).toThrow(/^C1 comes with two commands.*one && the other/)
+    expect(() => proofs({ proofs: [{ criterion: 'C1', artifact: 'a.png' }, { criterion: 'C1', artifact: 'b.png' }] })).toThrow(/^C1 comes with two files/)
+  })
+
+  it('are put together when a criterion comes in parts', () => {
+    const shown = (...given: unknown[]) => proofs({ proofs: given })
+    expect(shown({ command: 'npm test', shows: { C1: 'counts them', C2: 'names them' } }, { command: 'npm test', shows: { C2: 'names them in English' } }))
+      .toMatchObject([{ criterionId: 'C1', note: 'counts them' }, { criterionId: 'C2', kind: 'test', note: 'names them; names them in English' }])
+    expect(shown({ criterion: 'C1', artifact: 'shots/list.png' }, { criterion: 'C1', command: 'npm test', test: 'draws the list' }))
+      .toEqual([{ criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] }, artifact: 'shots/list.png', note: 'draws the list' }])
+    expect(shown({ criterion: 'C1', command: 'npm test' }, { criterion: 'C1', note: 'Look at the last row.' })).toMatchObject([{ kind: 'test', note: 'Look at the last row.' }])
   })
 
   it('run in the repository they name, or the only one there is', () => {

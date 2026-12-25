@@ -49,6 +49,9 @@ describe('plan model v2: where the agent is', () => {
     expect(at(planOfAction({ steps: ['A', 'B'] }, null))).toEqual(['in_progress', 'pending'])
     expect(at(planOfAction({ steps: ['A', 'B'], now: 2 }, null))).toEqual(['completed', 'in_progress'])
     expect(at(planOfAction({ now: 4 }, open))).toEqual(['completed', 'blocked', 'completed', 'in_progress'])
+    // Sent inside input, as what the other actions take, it is the same.
+    expect(planOfAction({ input: { title: 'Cart', steps: ['A', 'B'], now: 2 } }, null)).toEqual(planOfAction({ title: 'Cart', steps: ['A', 'B'], now: 2 }, null))
+    expect(at(planOfAction({ input: { now: 4 } }, open))).toEqual(['completed', 'blocked', 'completed', 'in_progress'])
     // A list that says how its steps stand is taken as it is.
     expect(at(planOfAction({ steps: [{ content: 'A', status: 'completed' }, { content: 'B', status: 'pending' }] }, open))).toEqual(['completed', 'pending'])
     expect(planOfAction({ now: 1 }, null)).toBeNull()
