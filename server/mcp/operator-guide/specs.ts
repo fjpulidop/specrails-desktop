@@ -23,9 +23,10 @@ export const TOPIC_SPECS_AND_DRAFTS = `# Specs on the board
   (\`specrails_specs(create)\`), or an older one without criteria. They are taken
   up in a mission, by \`intent\` with its \`spec\`, and completed there.
 - **More work on a Spec** that is being built, or whose pull request needs
-  changes, goes on in the conversation that builds it. A new piece of work is
-  a new Intent: what a saved Spec says is never rewritten to carry it, and its
-  criteria change only by amendment.
+  changes, goes on in the conversation that builds it. What the person asks for
+  of it in this one goes into the Spec first: \`amend\`, with its \`spec\` and all
+  they wrote in \`words\`. A new piece of work is a new Intent: what a saved Spec
+  says is never rewritten to carry it, and its criteria change only by amendment.
 - \`delete\` moves a card to the trash (\`restore\` brings it back); \`purge\`
   deletes for good (destructive, confirmed).
 
@@ -42,15 +43,15 @@ you only read.
 | --- | --- | --- |
 | Who is there | The person, in the conversation | Nobody |
 | A doubt | Ask | Decide and record it (\`decide\`) |
-| Amending a criterion | Propose it; it waits for their answer | Applied, with its reason |
+| Amending a criterion | Propose it; it waits for their answer, unless they asked for it (\`words\`) | Applied, with its reason |
 | Repairing something outside the Spec | Ask first | Repair it apart and record it |
 | Delivering | The gate runs; the person says yes before anything is published | The gate runs and opens the draft pull request |
 | Limit | None by default | The Spec's limit (default four hours of work) |
 
 - **Live**: the conversation that defined the Spec builds it.
-- **Alone**: that same conversation goes on without them, or one of its own when
-  they choose another agent and in each step of a plan. A supervisor keeps it
-  moving and enforces the rules (topic \`rail-launch-cards\`).
+- **Alone**: a conversation of its own builds it, and the one that defined it is
+  free for the next Intent. A supervisor keeps it moving and enforces the rules
+  (topic \`rail-launch-cards\`).
 - **Switching**: when the person writes in the conversation of a Spec built
   alone, it becomes live and the supervisor stops pushing; "continue alone"
   hands it back.
@@ -157,7 +158,8 @@ and a delivery. What each action takes goes inside \`input\`.
   (\`outsideSpec: true\` for a repair outside what it asked, done because it
   stood in the way).
 - **amend** \`{change: added | changed | retired, criterion, text, reason}\`:
-  live it waits for the person's answer; alone it applies at once.
+  live it waits for the person's answer, or applies at once with \`words\`, all
+  they wrote asking for it, copied; alone it applies at once.
 - **verify** runs the checks and the proofs without delivering. Each failure
   comes classified: new (yours), preexisting (it already failed at the start),
   flaky, or environment (something missing on the machine: yours to fix).

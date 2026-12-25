@@ -105,6 +105,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
       ...specs.flatMap((spec) => [
         `${specs.length > 1 ? `#${String(spec.id)} ` : ''}“${said(spec.title)}”: ${said(spec.outcome)}`,
         ...rows(spec.criteria).map((item) => `- ${said(item.text)}${item.shown ? ` (${said(item.shown)})` : ''}${item.recommended === true ? ` [${t('specs.agree.from_recommended')}]` : ''}`),
+        ...rows(spec.decisions).map((item) => `- ${said(item.text)}${item.turned === true ? '' : ` [${t('specs.agree.decided')}]`}`),
       ]),
       ...(took.length ? [t('specs.agree.took', { answers: took.map((item) => `${said(item.question)} → ${said(item.answer)}`).join('; ') })] : []),
       ...lines(body.careful).map((text) => t('specs.agree.careful', { text })),

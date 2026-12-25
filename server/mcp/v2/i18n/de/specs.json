@@ -118,6 +118,7 @@
   "confirm.agree.alone": "Du nimmst {{target}} an, wie es hier steht: Es wird gespeichert, und ein Agent baut es allein, innerhalb seiner Regeln (KI-Arbeit).",
   "confirm.agree.save": "Du nimmst {{target}} an, wie es hier steht, und es wird gespeichert. Gebaut wird noch nichts.",
   "agree.from_recommended": "aus der empfohlenen Antwort",
+  "agree.decided": "vom Agenten entschieden",
   "agree.took": "Die empfohlenen Antworten, die du so gelassen hast, gehören dazu: {{answers}}.",
   "agree.careful": "Achtung: {{text}}",
   "agree.set_aside": "Was der Leser noch markiert, bleibt außen vor: {{marks}}.",

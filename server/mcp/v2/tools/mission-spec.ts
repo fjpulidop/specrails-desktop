@@ -168,7 +168,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       const words = str(input.words), shown = str(input.shown)
       const body = await ask(ctx, 'POST', `${build}/amendments`, { change, criterionId: first(input, ['criterion', 'criterionId']) || undefined, text: input.text, kind: input.kind, ...(shown ? { shown } : {}), reason, ...(words ? { words } : {}) }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown; spec: { state: string; conversationId?: string } }
       const pending = body.amendment.state === 'pending', isElsewhere = !!body.spec.conversationId && body.spec.conversationId !== conversationId
-      const next = !isElsewhere ? '' : body.spec.state === 'building' ? ` Spec ${id} is built by itself: it is not delivered without it.` : ` Nobody builds Spec ${id} now: they start it again from its card.`
+      const next = !isElsewhere ? '' : body.spec.state === 'building' ? ` Spec ${id} is built by itself: it is not delivered without it.` : body.spec.state === 'delivered' ? ` Nobody is at Spec ${id} now. Tell the one who built it what changed, with specrails_missions(send) to mission:${body.spec.conversationId}: it does it and delivers it again.` : ` Nobody builds Spec ${id} now: they start it again from its card.`
       return toolResponse({ amendment: body.amendment.id, state: body.amendment.state, criterion: body.amendment.criterionId, criteria: body.criteria },
         { summary: pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.${next}` })
     }

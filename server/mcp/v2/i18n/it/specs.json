@@ -118,6 +118,7 @@
   "confirm.agree.alone": "Accetti {{target}} così com’è qui: viene salvato, e un agente lo costruisce da solo, entro le sue regole (lavoro IA).",
   "confirm.agree.save": "Accetti {{target}} così com’è qui, e viene salvato. Per ora non si costruisce nulla.",
   "agree.from_recommended": "dalla risposta consigliata",
+  "agree.decided": "deciso dall’agente",
   "agree.took": "Ne fanno parte le risposte consigliate che hai lasciato com’erano: {{answers}}.",
   "agree.careful": "Attenzione: {{text}}",
   "agree.set_aside": "Si lascia da parte ciò che il lettore segnala ancora: {{marks}}.",

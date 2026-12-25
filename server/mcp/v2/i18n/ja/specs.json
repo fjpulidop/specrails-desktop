@@ -118,6 +118,7 @@
   "confirm.agree.alone": "{{target}} をここにある内容のまま承認します。保存され、エージェントがルールの範囲で単独で実装します（AI 作業）。",
   "confirm.agree.save": "{{target}} をここにある内容のまま承認し、保存します。実装はまだ始まりません。",
   "agree.from_recommended": "推奨の回答によるもの",
+  "agree.decided": "エージェントが決めたこと",
   "agree.took": "変更しなかった推奨の回答もそのまま採用されます：{{answers}}。",
   "agree.careful": "注意：{{text}}",
   "agree.set_aside": "読み手がまだ指摘している点は、いったん置いておきます：{{marks}}。",

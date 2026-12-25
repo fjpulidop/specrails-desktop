@@ -176,7 +176,11 @@ export interface AgreeForeseen {
   /** The one a yes has to name, in `seen`. */
   version: string
   /** The Intents as the yes leaves them. `recommended`: the criterion comes with a recommended answer. */
-  specs: Array<{ id: number; title: string; outcome: string; criteria: Array<{ id?: string; text: string; shown?: string; recommended?: true }> }>
+  specs: Array<{
+    id: number; title: string; outcome: string; criteria: Array<{ id?: string; text: string; shown?: string; recommended?: true }>
+    /** What the agent decided where their request said nothing. `turned`: they chose the other way. */
+    decisions: Array<{ id: string; text: string; turned?: true }>
+  }>
   took: AgreeOutcome['took']
   careful: string[]
   setAside: string[]
@@ -195,7 +199,7 @@ export function foreseeAgreement(env: BuildEnv, item: Buildable, ask: Pick<Agree
     version: view.version, ...goesWith(intents),
     specs: intents.map(record => ({ id: record.id, title: record.title, outcome: record.outcome, criteria: asAgreed(record).criteria.map(({ id, text, shown }) => ({
       ...(id ? { id } : {}), text, ...(shown ? { shown } : {}), ...(record.criteria.some(own => own.text === text) ? {} : { recommended: true as const }),
-    })) })),
+    })), decisions: record.decisions.filter(({ defining }) => defining).map(({ id, text, turned }) => ({ id, text, ...(turned ? { turned: true as const } : {}) })) })),
     ...(needs ? { needs } : {}), ...(intents.some(record => waitsFor(record, { ...ask, via: 'app' })) ? { unread: true as const } : {}),
   }
 }

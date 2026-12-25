@@ -227,6 +227,12 @@ describe('what a yes would take with it, before they give it', () => {
 
   it('is all that they are asked with, and nothing changes', async () => {
     const id = await intent({ criteria: [{ text: 'There is an Export button above the list.', shown: 'On the page of customers' }, EXPORT.criteria[1]], openQuestions: [QUESTION] })
+    changeSpec(AGENT, envNow(), id, (record, at) => defineIntent(record, { decisions: [
+      { text: 'It takes every customer.', reason: 'Nothing says otherwise.' }, { text: 'It is a CSV file.', reason: 'Every spreadsheet opens it.', otherwise: { text: 'It is a spreadsheet.' } },
+    ] }, 'agent', at))
+    // The second one turned over by them, and read since.
+    await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ decision: 'D2', turn: true }).expect(200)
+    await request(app).post(`${api}/tickets/${id}/record/check`).send({}).expect(200)
     rewrite(id, record => ({ ...record, marks: [marked('For whom?')] })); const before = recordOf(id)
     const { body } = await foresee(`/tickets/${id}/record`, { then: 'live' })
     expect(body).toEqual({
@@ -234,7 +240,7 @@ describe('what a yes would take with it, before they give it', () => {
       specs: [{ id, title: EXPORT.title, outcome: EXPORT.outcome, criteria: [
         { id: 'C1', text: 'There is an Export button above the list.', shown: 'On the page of customers' }, { id: 'C2', text: 'The file has one line per customer.' },
         { id: 'C3', text: 'The columns are separated by commas.', recommended: true },
-      ] }],
+      ], decisions: [{ id: 'D1', text: 'It takes every customer.' }, { id: 'D2', text: 'It is a spreadsheet.', turned: true }] }],
       took: [{ spec: id, question: 'What separates the columns?', answer: 'Commas' }], careful: ['A comma inside a name'], setAside: ['For whom?'],
     })
     expect(recordOf(id)).toEqual(before)
@@ -640,11 +646,15 @@ describe('a yes in the words of the person', () => {
     busy.add(builder)
     write('quita el botón', { conversation: builder })
     const ask = (as: MarkedCaller) => post(`/tickets/${id}/build/amendments`, { change: 'retired', criterionId: 'C1', reason: 'They said so.', words: 'quita el botón' }, as)
-    expect((await ask(agent(builder))).body).toEqual({ error: 'person-only', detail: 'Nobody is in this mission to say it: you work alone.' })
+    const alone = { error: 'person-only', detail: 'Nobody is in this mission to say it: you work alone. An amendment without words applies at once, with your reason.' }
+    expect((await ask(agent(builder))).body).toEqual(alone)
     expect((await post(`/tickets/${id}/record/undo`, { words: 'quita el botón' }, agent(builder))).body.error).toBe('person-only')
     // From where they defined it they can: it is where they write.
     write('quita el botón')
-    expect((await ask(agent())).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
+    expect((await ask(agent())).body).toMatchObject({ amendment: { by: 'person', state: 'applied' }, spec: { state: 'building', conversationId: builder } })
+    // Also once it delivered: nobody has come since.
+    rewrite(id, record => ({ ...record, state: 'delivered', delivery: { deliveredAt: new Date(Date.now() - 60_000).toISOString(), branch: 'spec/1', body: '' } as SpecRecord['delivery'] }))
+    expect((await ask(agent(builder))).body).toEqual(alone)
   })
 
   it('asks for something of what was delivered only with what they wrote on seeing it', async () => {
