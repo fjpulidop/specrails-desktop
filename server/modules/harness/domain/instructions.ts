@@ -11,7 +11,7 @@ import { carefulOf, isSmall } from '../../specs/domain/intent-card'
 import { activeCriteria, type SpecAmendment, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 
 /** What a proof is worth: one text for whoever leaves it and for whoever reviews it. */
-export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it.'
+export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it. What ends outside this project (a mail another program sends, a charge at a bank) is shown where the project hands it over.'
 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
