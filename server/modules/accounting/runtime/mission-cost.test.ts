@@ -13,7 +13,7 @@ import { costBreakdown, missionCost } from './mission-cost'
 import { FLOW, REPORTED, fixture, type Ev } from './__fixtures__/dunes-session'
 import { estimateCostUsd } from './pricing'
 
-const ceiling = (i: number, o: number, cr: number, cw: number) => estimateCostUsd('claude', 'claude-opus-5-5', { tokens_in: i, tokens_out: o, tokens_cache_read: cr, tokens_cache_create: cw }, { cacheWrites: 'longest-ttl' })!
+const ceiling = (i: number, o: number, cr: number, cw: number) => estimateCostUsd('claude', 'claude-opus-5-5', { tokens_in: i, tokens_out: o, tokens_cache_read: cr, tokens_cache_create: cw }, { ceiling: true })!
 
 describe('Core turn cost attribution (fixture shaped like mission ce702085)', () => {
   let db: DbInstance

@@ -284,6 +284,35 @@ describe('missions on Core agent sessions', () => {
     expect(getAgentConversation(db, conversation.id)?.contextUsage).toMatchObject({ provider: 'claude', usedTokens: 33698, windowTokens: 475000, percent: 7 })
   })
 
+  it('prices a Codex turn by how long its requests were, never by what they add up to', async () => {
+    host.initialize.drivers.push({ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' })
+    const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+    // Core gives the sums of each turn and how full it left the context, and no cost: Codex reports none.
+    const turns = [
+      // Recorded: a build of 58 requests and the correction after it, of ten. No request passed 63K.
+      { inputTokens: 2_636_144, cacheReadTokens: 2_594_300, outputTokens: 9_456, usedTokens: 53_001, usd: 0.437678 },
+      { inputTokens: 593_131, cacheReadTokens: 583_068, outputTokens: 2_945, usedTokens: 63_007, usd: 0.107883 },
+      // Of the 236,993 tokens the context grows here, 28,000 are past 272K: that part of 1M pays $4 and the rest $2.
+      { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0, usedTokens: 300_000, usd: 2.236294 },
+      // Every request is past it.
+      { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0, usedTokens: 310_000, usd: 4 },
+    ]
+    for (const [index, { usedTokens, usd: _usd, ...tokens }] of turns.entries()) {
+      host.script = (inputId, turnId) => [
+        { type: 'input.state', inputId, state: 'started' },
+        { type: 'session.phase', phase: 'turn' },
+        { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+        { type: 'turn.completed', turnId, status: 'completed', text: 'ok', usage: { ...tokens, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: null }, context: { usedTokens, windowTokens: 475_000, model: null } } as SessionEvent,
+        { type: 'session.phase', phase: 'idle' },
+      ]
+      await manager.sendMessage(conversation.id, `turn ${index}`)
+      await waitFor(() => doneCount() === index + 1)
+    }
+    const recorded = db.prepare('SELECT total_cost_usd AS usd, total_cost_usd_estimated AS estimated FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd IS NOT NULL ORDER BY rowid').all(conversation.id) as Array<{ usd: number; estimated: number }>
+    expect(recorded.map((row) => Number(row.usd.toFixed(6)))).toEqual(turns.map((turn) => turn.usd))
+    expect(recorded.every((row) => row.estimated === 1)).toBe(true)
+  })
+
   it('keeps the turn capability when Core restarts the provider for a config change', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     mcp.spec.mockClear()

@@ -464,17 +464,23 @@ function extractClaudeResult(events: readonly AdapterEvent[]): NormalisedResult 
     let tokensOut = 0
     let cacheRead = 0
     let cacheCreate = 0
+    const prompts: number[] = []
     for (const u of perMessage.values()) {
-      tokensIn += readNumber(u.input_tokens)
+      const fresh = readNumber(u.input_tokens)
+      const read = readNumber(u.cache_read_input_tokens)
+      const written = readNumber(u.cache_creation_input_tokens)
+      tokensIn += fresh
       tokensOut += readNumber(u.output_tokens)
-      cacheRead += readNumber(u.cache_read_input_tokens)
-      cacheCreate += readNumber(u.cache_creation_input_tokens)
+      cacheRead += read
+      cacheCreate += written
+      prompts.push(fresh + read + written)
     }
     return {
       tokens_in: tokensIn,
       tokens_out: tokensOut,
       tokens_cache_read: cacheRead,
       tokens_cache_create: cacheCreate,
+      prompt_range: { first: prompts[0], largest: Math.max(...prompts) },
       model,
       session_id: sessionId,
     }

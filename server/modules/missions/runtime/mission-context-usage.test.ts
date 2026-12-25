@@ -9,7 +9,7 @@ import type { AdapterEvent } from '../../../providers/types'
 import { codexSessionsRoot, findCodexRollout, readCodexRolloutTail, readFileTail } from './codex-rollout-reader'
 import { claudeProjectsRoot, encodeClaudeProjectDir, findClaudeTranscript, readClaudeTranscriptTail } from './claude-transcript-reader'
 import {
-  claudeContextUsage, claudeContextUsageFromTranscript, claudeContextWindow, codexContextUsageFromRollout, contextPercent, coreContextUsage, parseContextUsageSnapshot,
+  claudeContextUsage, claudeContextUsageFromTranscript, claudeContextWindow, codexContextUsageFromRollout, contextPercent, coreContextUsage, parseContextUsageSnapshot, promptRangeOf,
 } from './mission-context-usage'
 
 const NOW = new Date('2026-11-18T10:00:00.000Z')
@@ -304,5 +304,23 @@ describe("Core's per-turn measurement", () => {
     expect(coreContextUsage([core({ usedTokens: null, windowTokens: 258_400, model: 'gpt', compacted: true })], { provider: 'codex' })).toMatchObject({ usedTokens: null, compacted: true, percent: null })
     expect(coreContextUsage([{ kind: 'text-delta', text: 'hi' }], { provider: 'claude' })).toBeNull()
     expect(coreContextUsage([core({ usedTokens: -1, windowTokens: 'x' })], { provider: 'claude' })).toBeNull()
+  })
+})
+
+describe('the prompts of a turn', () => {
+  it('grow from what the session held before it to what it left', () => {
+    expect(promptRangeOf(53_001, { usedTokens: 63_007, windowTokens: 475_000 })).toEqual({ first: 53_001, largest: 63_007 })
+    // The first turn of a session, and a window nobody knows.
+    expect(promptRangeOf(undefined, { usedTokens: 90_072, windowTokens: null })).toEqual({ first: 0, largest: 90_072 })
+  })
+
+  it('are never longer than the window: Codex counts its last answer in the context too', () => {
+    expect(promptRangeOf(260_000, { usedTokens: 272_900, windowTokens: 272_000 })).toEqual({ first: 260_000, largest: 272_000 })
+  })
+
+  it('go by what a compaction left, and are unknown for a turn nobody measured', () => {
+    expect(promptRangeOf(300_000, { usedTokens: 40_000, windowTokens: 475_000 })).toEqual({ first: 40_000, largest: 40_000 })
+    expect(promptRangeOf(300_000, { usedTokens: null, windowTokens: 475_000 })).toBeNull()
+    expect(promptRangeOf(300_000, undefined)).toBeNull()
   })
 })

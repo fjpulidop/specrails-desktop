@@ -29,13 +29,39 @@ eager barrel that initializes all effectful adapters.
 
 Run `npx vitest run server/modules/accounting` and any affected consumers.
 
+## Estimated costs
+
+A run whose provider says what it cost (Claude) is recorded with that figure. For the others the rate card
+([pricing.ts](runtime/pricing.ts)) prices the tokens they report, and the row says it is an estimate
+(`total_cost_usd_estimated`). A model without a price and a run without tokens have no cost (`NULL`), which is not 0.
+
+Some models cost more when the prompt is long: OpenAI's past 272,000 tokens, Gemini Pro past 200,000, Haiku 5.5 past
+100,000. That goes by the prompt of **each request**, and a turn makes many. A recorded Codex build of 60 requests added
+up to 4.1 million input tokens and no request passed 90,000. So the sums of a run are never compared with the threshold:
+`prompt_range` carries how long its first and its largest request were.
+
+| Run | How long its requests were |
+| --- | --- |
+| A turn of a Core session | Core says how full the context was when the turn closed; it grew to that from what the session held before (`promptRangeOf`, missions) |
+| A live Codex session without Core | Each request is in `thread/tokenUsage/updated`: `last` is the request, `total` the whole thread so far |
+| Claude, cut before it said its cost | Each message has its own usage |
+| `codex exec`, Gemini with tools, a review, a sub-agent of another provider | Not known: only sums reach the ledger. The run is priced at the standard rates |
+
+The figure is exact while the prompts stay on one side of the threshold. The turn that crosses it pays the long price for
+the part of its growth past it, which is an approximation: on recorded turns, scaled so that they cross, it was 6% under
+to 2% over on average for a session that already held something, and 10% to 19% under for the first turn of one.
+
+`ai_invocations` and `agent_invocations` keep the figure each run was recorded with, also when a rate or a rule changes
+later: limits, totals and the sums told to other computers have already used it.
+
 ## What-if pricing
 
 [what-if.ts](runtime/what-if.ts) backs `GET /api/projects/:id/budget/what-if`: it re-prices the *recorded* token usage
 of one `provider:model` bucket on another model with the local rate card ([pricing.ts](runtime/pricing.ts)). Both sides
 are estimates (the current model is re-priced the same way, so the delta compares like with like); the recorded cost
 is reported apart and never enters the delta. A model the rate card cannot price is reported as `noPricing` with null
-estimates, never guessed; a long-context price is applied per invocation, not to the sum. The spend-vs-caps read model
+estimates, never guessed. A long-context price goes by how full an agent turn left its context (`agent_turn_costs`);
+a run that was not measured is priced at the standard rates on both sides. The spend-vs-caps read model
 and the month-end projection live in the [execution module](../execution/README.md#spend-caps).
 
 ## One spend picture per project
@@ -104,10 +130,10 @@ settles next; the split below makes that visible (see the
 [cost audit](../../../COST-ACCOUNTING-AUDIT.md)).
 
 [domain/cost-attribution.ts](domain/cost-attribution.ts) (pure) splits a
-reported turn cost: the turn keeps what its own tokens can cost on the rate card
-— priced with the dearer 1-hour cache-write price (`estimateCostUsd(...,
-{ cacheWrites: 'longest-ttl' })`, Claude Code writes 1-hour caches), so a
-sub-agent is never charged for the main thread — and the residual is carved out
+reported turn cost: the turn keeps the most its own tokens can cost on the rate card
+(`estimateCostUsd(..., { ceiling: true })`: the 1-hour cache-write price, which is
+the one Claude Code pays, and the long-context price when the sums pass its
+threshold), so a sub-agent is never charged for the main thread, and the residual is carved out
 to the sub-agents that reported usage in the turn's accrual window, by the
 tokens they reported. Integer micro-dollars from the shared
 [`distributeIntByWeight`](../../util/distribute-int.ts): own + shares always sum

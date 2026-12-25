@@ -28,6 +28,7 @@ import type {
   AdapterEvent,
   DetectionResult,
   NormalisedResult,
+  PromptRange,
   ProviderAdapter,
   ReasoningEffort,
   SpawnAction,
@@ -298,18 +299,17 @@ function extractCodexResult(events: readonly AdapterEvent[]): NormalisedResult {
   }
 
   const usage = resultPayload.usage as Record<string, number> | undefined
-  // OpenAI bills reasoning_output_tokens at the output rate, so we fold it
-  // into tokens_out for cost-estimation correctness.
-  const baseOut = usage?.output_tokens ?? 0
-  const reasoning = usage?.reasoning_output_tokens ?? 0
-  const tokensOut = baseOut + reasoning
 
   return {
     tokens_in: usage?.input_tokens,
-    tokens_out: usage ? tokensOut : undefined,
+    // Reasoning is inside output_tokens; reasoning_output_tokens only says how
+    // much of it there was.
+    tokens_out: usage?.output_tokens,
     tokens_cache_read: usage?.cached_input_tokens,
     // Codex has no separate "cache creation" tier — left undefined.
     tokens_cache_create: undefined,
+    // Only the live session sees each request; `codex exec` reports the run's sums.
+    prompt_range: resultPayload.prompt_range as PromptRange | undefined,
     // total_cost_usd intentionally absent — estimated via pricing.ts.
     // Derive from the number of turn.completed events rather than hardcoding 1
     // (a single `codex exec` normally emits exactly one, but don't assume it).

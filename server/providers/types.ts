@@ -118,11 +118,20 @@ export type AdapterEvent =
 
 export type AdapterEventParseResult = AdapterEvent | readonly AdapterEvent[] | null
 
+/** Prompt sizes (cached tokens included) of the first and the largest request of
+ *  a run. A rate card's long-context tier goes by the prompt of each request. */
+export interface PromptRange {
+  first: number
+  largest: number
+}
+
 export interface NormalisedResult {
   tokens_in?: number
   tokens_out?: number
   tokens_cache_read?: number
   tokens_cache_create?: number
+  /** Absent = unknown; the sums above never stand in for it. */
+  prompt_range?: PromptRange
   /** Only populated when the provider reports cost natively. Estimation is
    *  the caller's job (see server/modules/accounting/runtime/pricing.ts). */
   total_cost_usd?: number

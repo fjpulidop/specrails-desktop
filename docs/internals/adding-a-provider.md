@@ -371,6 +371,9 @@ legacy ids (`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-opu
 `claude-sonnet-5-5`, `claude-sonnet-5`,
 `claude-sonnet-4`, `claude-haiku-4-5`) keep their own card; Haiku 5.5 uses the
 `longContext` tier above 100,000 prompt tokens (input + cache reads + writes).
+A `longContext` tier goes by the prompt of one request, not by what a run adds up
+to: an adapter that sees each request says in `prompt_range` how long the first and
+the largest were. Without it the run is priced at the standard rates.
 
 Codex catalog: GPT-6.2 Sol (`gpt-6.2-sol`, default), GPT-6.1 Terra, GPT-6.3
 Astra and GPT-6 Luna, then the archived older Sol, Terra, Astra and Luna

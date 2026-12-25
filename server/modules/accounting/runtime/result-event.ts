@@ -130,6 +130,7 @@ export function finaliseNormalisedResult(
       tokens_out: cloned.tokens_out,
       tokens_cache_read: cloned.tokens_cache_read,
       tokens_cache_create: cloned.tokens_cache_create,
+      prompt_range: cloned.prompt_range,
     })
     if (computed !== null) {
       cloned.total_cost_usd = computed

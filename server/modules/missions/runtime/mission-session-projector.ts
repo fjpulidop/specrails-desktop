@@ -1,6 +1,6 @@
 import type { DbInstance } from '../../../db'
 import { recordAgentInvocation } from '../../../desktop-db'
-import type { ProviderAdapter } from '../../../providers/types'
+import type { PromptRange, ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, sqliteCostLedger } from '../../accounting/runtime/mission-cost'
 import { SessionCostProjection } from '../../accounting/runtime/session-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
@@ -9,7 +9,7 @@ import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnBilled, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
-import { contextSnapshotFromCore } from './mission-context-usage'
+import { contextSnapshotFromCore, promptRangeOf } from './mission-context-usage'
 import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
 import { liveTurnEnded, liveTurnStarted, liveTurnsRetrying } from './mission-live'
 import { imageImporter, saidInTurn, transcribe, type CallText, type TranscriptPort } from './turn-transcript'
@@ -298,6 +298,7 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.closed': {
             this.recordTurnCost(op, seq)
+            const prompts = promptRangeOf(getSessionContextUsage(this.deps.db, conversationId, this.coreSessionId)?.usedTokens, op.context)
             this.recordContext(op)
             const turn = this.turns.get(op.turnId)
             this.turns.delete(op.turnId)
@@ -310,7 +311,7 @@ export class MissionSessionProjector implements ProjectionSink {
             // Read again in a rebuild, it is not counted twice.
             const isCounted = (isTranscribed ? isCoreTurnBilled : isCoreTurnRecorded)(this.deps.db, conversationId, op.turnId, this.coreSessionId)
             if (!isCounted && (!isRecovered || isMeasured(op.usage))) {
-              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
+              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
               if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             }
             // Nobody waits for the end of a turn that was over before anyone could be told that it had begun.
@@ -499,6 +500,7 @@ export class MissionSessionProjector implements ProjectionSink {
     providerId: string
     model: string | null
     usage: Usage
+    prompts?: PromptRange | null
     status: string
     origin: TurnOrigin
     startedAt: string
@@ -512,6 +514,7 @@ export class MissionSessionProjector implements ProjectionSink {
       ...(usage.outputTokens !== null ? { tokens_out: usage.outputTokens } : {}),
       ...(usage.cacheReadTokens !== null ? { tokens_cache_read: usage.cacheReadTokens } : {}),
       ...(usage.cacheWriteTokens !== null ? { tokens_cache_create: usage.cacheWriteTokens } : {}),
+      ...(invocation.prompts ? { prompt_range: invocation.prompts } : {}),
       ...(usage.costUsd !== null && !usage.costEstimated ? { total_cost_usd: usage.costUsd } : {}),
       ...(usage.model ?? invocation.model ? { model: usage.model ?? invocation.model! } : {}),
     }

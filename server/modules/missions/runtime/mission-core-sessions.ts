@@ -258,6 +258,7 @@ export class MissionCoreSessions {
       driver: adapter.id,
       policy,
       mcpServers,
+      contextTokens: getSessionContextUsage(this.deps.db, conversationId, sessionId)?.usedTokens,
       // Sub-agents off: no delegation guidance either (the operator core never
       // mentions sub-agents, so each state has one byte-stable system prompt).
       ...(policy.subagents === 'enabled' && policy.subagentRuntime?.mode === 'delegated' ? { systemPromptAddendum: delegationGuidance(policy.subagentRuntime) } : {}),
@@ -345,6 +346,7 @@ export class MissionCoreSessions {
       driver: adapter.id,
       policy,
       mcpServers,
+      contextTokens: getSessionContextUsage(this.deps.db, conversationId, sessionId)?.usedTokens,
       ...(addendum ? { systemPromptAddendum: addendum } : {}),
       // Mid-turn input reaches the running Intent turn at its next tool boundary;
       // only an input the person marked Interrupt cuts it.

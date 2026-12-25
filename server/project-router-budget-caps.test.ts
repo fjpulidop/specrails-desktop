@@ -93,7 +93,7 @@ describe('GET /budget/what-if', () => {
     expect(list.body.result).toBeNull()
     expect(list.body.sources).toEqual([expect.objectContaining({ provider: 'claude', model: 'sonnet', priced: true })])
     const priced = await request(app).get(`${url}?from=claude:sonnet&to=claude:haiku&days=30`)
-    expect(priced.body.result).toMatchObject({ estimateCurrentUsd: 2, estimateWhatIfUsd: 0.5, deltaUsd: -1.5, noPricing: null })
+    expect(priced.body.result).toMatchObject({ estimateCurrentUsd: 2, estimateWhatIfUsd: 0.1, deltaUsd: -1.9, noPricing: null })
     const unknown = await request(app).get(`${url}?from=claude:sonnet&to=codex:nope`)
     expect(unknown.body.result).toMatchObject({ deltaUsd: null, noPricing: { side: 'to', model: 'nope' } })
   })
@@ -104,7 +104,7 @@ describe('GET /budget/what-if', () => {
     recordAgentInvocation(desktopDb, { id: 't2', conversation_id: 'c1', project_id: PROJECT_ID, provider: 'claude', model: null, status: 'success', started_at: new Date().toISOString(), total_cost_usd: 1 })
     const res = await request(app).get(`/api/projects/${PROJECT_ID}/budget/what-if?from=claude:sonnet&to=claude:haiku`)
     expect(res.body).toMatchObject({ agentLedger: 'included', unattributed: { invocations: 1, agentInvocations: 1, recordedUsd: 1 } })
-    expect(res.body.result).toMatchObject({ invocations: 2, agentInvocations: 1, repriced: 2, estimateCurrentUsd: 4, estimateWhatIfUsd: 1 })
+    expect(res.body.result).toMatchObject({ invocations: 2, agentInvocations: 1, repriced: 2, estimateCurrentUsd: 4, estimateWhatIfUsd: 0.2 })
   })
 
   it('rejects a malformed model reference', async () => {

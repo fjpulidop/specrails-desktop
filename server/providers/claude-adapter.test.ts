@@ -526,6 +526,8 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_out).toBe(50)
     expect(result.tokens_cache_read).toBe(12)
     expect(result.tokens_cache_create).toBe(5)
+    // Each message is a request of its own: its prompt is input + cache read + cache write.
+    expect(result.prompt_range).toEqual({ first: 107, largest: 310 })
     expect(result.total_cost_usd).toBeUndefined() // estimation is the caller's job
     expect(result.model).toBe('claude-sonnet-4-6')
     expect(result.session_id).toBe('S-AGG')
@@ -543,6 +545,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     const result = claudeAdapter.extractResult(events)
     expect(result.tokens_in).toBe(100) // NOT 200
     expect(result.tokens_out).toBe(25) // last snapshot wins
+    expect(result.prompt_range).toEqual({ first: 100, largest: 100 })
   })
 
   it('treats usage frames without a message id as distinct anonymous calls', () => {
@@ -567,6 +570,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_in).toBe(999)
     expect(result.tokens_out).toBe(111)
     expect(result.total_cost_usd).toBe(0.5)
+    expect(result.prompt_range).toBeUndefined()
   })
 })
 
