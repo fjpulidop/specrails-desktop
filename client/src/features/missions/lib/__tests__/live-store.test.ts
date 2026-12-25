@@ -386,6 +386,21 @@ describe('live store', () => {
       expect(live()).toBeUndefined()
     })
 
+    it('says that the provider is being tried again when a read tells of it, and what was heard since wins', () => {
+      const lost = running({ turn: { id: 't1', origin: 'user', startedAt: AT, isRetrying: true, piece: null } })
+      store.adopt(M, { live: lost }, store.mark())
+      expect(live()?.status).toBe('retrying')
+      const asked = store.mark()
+      store.heard(M)
+      store.hearText(M, text('a', 0, 'Back.'))
+      store.adopt(M, { live: lost }, asked)
+      expect(live()?.status).toBe('writing')
+      store.hearRetrying(M)
+      store.adopt(M, { live: running() }, store.mark())
+      vi.advanceTimersByTime(1_000)
+      expect(live()?.status).toBe('thinking')
+    })
+
     it('says that the connection was lost until it is back, and only in a mission where something runs', () => {
       store.setCut(true)
       expect(live()).toBeUndefined()

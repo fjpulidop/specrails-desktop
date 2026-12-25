@@ -11,7 +11,7 @@ import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnBilled, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
 import { contextSnapshotFromCore } from './mission-context-usage'
 import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
-import { liveTurnEnded, liveTurnStarted } from './mission-live'
+import { liveTurnEnded, liveTurnStarted, liveTurnsRetrying } from './mission-live'
 import { imageImporter, saidInTurn, transcribe, type CallText, type TranscriptPort } from './turn-transcript'
 import { currentMissionPlan, isTodoTool, newTaskLists, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
 
@@ -364,6 +364,7 @@ export class MissionSessionProjector implements ProjectionSink {
             }
             break
           case 'notice':
+            if (op.code === 'provider.retrying') liveTurnsRetrying(conversationId)
             outbox.push({ type: 'agent_session_notice', conversationId, level: op.level, code: op.code, message: op.message, ...this.tag, timestamp })
             break
           case 'session.closed':

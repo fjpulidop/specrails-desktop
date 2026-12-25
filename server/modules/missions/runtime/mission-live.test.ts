@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boundary, callEnded, callStarted, newTurn, said, type PieceChange, type TurnPieces } from '../../agent-sessions'
-import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnsOf, liveTurnStarted, liveTurnView, onBackgroundTurnEnded, openTextOf, sendableText } from './mission-live'
+import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnsOf, liveTurnsRetrying, liveTurnStarted, liveTurnView, onBackgroundTurnEnded, openTextOf, sendableText } from './mission-live'
 
 const at = (second: number) => `2026-12-25T10:00:0${second}.000Z`
 
@@ -18,7 +18,7 @@ describe('what the agent of a mission is doing now', () => {
 
   it('keeps the piece that is open for whoever opens the mission in the middle of it, and forgets it when it closes', () => {
     start()
-    expect(liveTurnOf('c', 'person')).toEqual({ turnId: 't1', origin: 'user', startedAt: at(0), coreSessionId: null, piece: null, tool: null })
+    expect(liveTurnOf('c', 'person')).toEqual({ turnId: 't1', origin: 'user', startedAt: at(0), coreSessionId: null, piece: null, tool: null, isRetrying: false })
     tell(said(pieces, { delta: 'Hello ', at: at(1) }))
     tell(said(pieces, { delta: 'there', at: at(2) }))
     expect(liveTurnOf('c', 'person')!.piece).toEqual({ kind: 'said', id: 'p0', startedAt: at(1), grewAt: expect.any(String), text: 'Hello there' })
@@ -51,6 +51,15 @@ describe('what the agent of a mission is doing now', () => {
     const { piece } = liveTurnView(liveTurnOf('c', 'person')!)
     expect(piece).toMatchObject({ kind: 'work', work: { calls: 1, canOpen: true } })
     expect(piece).not.toHaveProperty('firstSeq')
+  })
+
+  it('says that the provider is being tried again, until its next news', () => {
+    liveTurnsRetrying('c')
+    start()
+    liveTurnsRetrying('c')
+    expect(liveTurnView(liveTurnOf('c', 'person')!)).toEqual({ id: 't1', origin: 'user', startedAt: at(0), isRetrying: true, piece: null })
+    tell(said(pieces, { delta: 'Back', at: at(1) }))
+    expect(liveTurnView(liveTurnOf('c', 'person')!)).not.toHaveProperty('isRetrying')
   })
 
   it('a call that ends after its piece closed does not bring that piece back', () => {

@@ -30,6 +30,8 @@ export interface LiveTurn {
   piece: LivePiece | null
   /** The tool it called last, by the provider's own name; null before the first. */
   tool: string | null
+  /** The provider does not answer and its process tries again: so until the next news of the turn. */
+  isRetrying: boolean
 }
 /** `background`: the agent runs it on its own, with nobody of Desktop following it. */
 type Lane = 'person' | 'background'
@@ -45,13 +47,14 @@ const find = (conversationId: string, turnId: string): LiveTurn | undefined =>
 export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<LiveTurn, 'turnId' | 'origin' | 'startedAt'> & Partial<Pick<LiveTurn, 'coreSessionId'>>): void {
   const before = lanes[lane].get(conversationId)
   if (before) inputs.delete(before.turnId)
-  lanes[lane].set(conversationId, { coreSessionId: null, ...turn, piece: null, tool: null })
+  lanes[lane].set(conversationId, { coreSessionId: null, ...turn, piece: null, tool: null, isRetrying: false })
 }
 
 /** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. */
 export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, input?: string): void {
   const turn = find(conversationId, turnId)
   if (!turn) return
+  turn.isRetrying = false
   if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
   if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text }; return }
   const { call } = change
@@ -71,6 +74,11 @@ export function liveTurnMoved(conversationId: string, turnId: string, id: string
     now: running ? { toolId: running.id, tool: running.tool, do: running.do as WorkKind, ...(preview ? { input: preview } : {}), startedAt: running.startedAt } : null,
     firstSeq: change.piece.seq?.[0] ?? null,
   }
+}
+
+/** Its session says so, and not of which turn. */
+export function liveTurnsRetrying(conversationId: string): void {
+  for (const turn of liveTurnsOf(conversationId)) turn.isRetrying = true
 }
 
 /** The turn ended; without a `turnId`, whatever turn was open in that lane did (its session is gone). */
@@ -103,9 +111,9 @@ export function onBackgroundTurnEnded(listener: (conversationId: string) => void
 export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind === 'said' ? turn.piece.text : ''
 
 /** The turn as a window gets it: its open text travels beside it, and its calls can be read again when Core has them. */
-export function liveTurnView({ turnId, origin, startedAt, coreSessionId, piece }: LiveTurn) {
+export function liveTurnView({ turnId, origin, startedAt, coreSessionId, piece, isRetrying }: LiveTurn) {
   return {
-    id: turnId, origin, startedAt,
+    id: turnId, origin, startedAt, ...(isRetrying ? { isRetrying } : {}),
     piece: piece && (piece.kind === 'said'
       ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt }
       : { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, work: coreSessionId ? { ...piece.work, canOpen: true } : piece.work, now: piece.now }),

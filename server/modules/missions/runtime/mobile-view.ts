@@ -81,7 +81,7 @@ export const workCard = (work: unknown): Record<string, unknown> => ({
 function liveTurn(value: unknown): Record<string, unknown> | null {
   const turn = record(value), piece = record(turn.piece), now = record(piece.now)
   if (typeof turn.id !== 'string') return null
-  return { ...pick(turn, ['id', 'origin', 'startedAt']), piece: typeof piece.id !== 'string' ? null : {
+  return { ...pick(turn, ['id', 'origin', 'startedAt', 'isRetrying']), piece: typeof piece.id !== 'string' ? null : {
     ...pick(piece, ['kind', 'id', 'startedAt']),
     ...(piece.kind === 'work' ? { work: workCard(piece.work), now: typeof now.tool === 'string' ? pickText(now, ['toolId', 'tool', 'do', 'startedAt']) : null } : {}),
   } }

@@ -117,6 +117,8 @@ export interface AgentLiveTurn {
   id: string
   origin: 'user' | 'subagent' | 'system'
   startedAt: string
+  /** The provider does not answer and its process tries again. */
+  isRetrying?: boolean
   /** The text of a `said` one travels beside the turn. `now`: the newest of the calls that run. */
   piece:
     | { kind: 'said'; id: string; startedAt: string }

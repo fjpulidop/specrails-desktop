@@ -373,6 +373,8 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     return { live: isRunning ? { ...live, isStreaming: true, startedAt, turn: next } : live.isStreaming ? { ...live, isStreaming: false, startedAt: null, turn: null } : live, isNew }
   }
   const adoptLive = (id: string, live: AgentConvLive, given: AgentLive, asked: number): { live: AgentConvLive; isNew: boolean } => {
+    const isRetrying = [given.turn, given.background?.turn].some((turn) => turn?.isRetrying === true)
+    if ((isRetrying || news.has(id)) && (heardAt.get(id) ?? 0) <= asked) newsOf(id).isRetrying = isRetrying
     const person = adoptLane(id, live, 'turn', given.isStreaming ? { startedAt: given.startedAt, text: given.streamingText, turn: given.turn ?? null } : null, asked)
     const { background } = given
     // Undefined: the answer says nothing of it.

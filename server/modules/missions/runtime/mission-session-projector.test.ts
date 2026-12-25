@@ -20,6 +20,7 @@ import { getAdapter } from '../../../providers/registry'
 import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
 import { ensureSessionCursor, getSessionContextUsage, getSessionCursor, listSubagents, pageSubagentEvents, resetSessionProjection } from './agent-session-store'
+import { liveTurnEnded, liveTurnOf } from './mission-live'
 import { MissionSessionProjector } from './mission-session-projector'
 
 const at = (second: number) => `2026-10-07T10:00:${String(second).padStart(2, '0')}.000Z`
@@ -220,6 +221,16 @@ describe('MissionSessionProjector', () => {
     expect(ended).toEqual([conversationId])
     expect(broadcasts.find((message) => message.type === 'agent_session_updated')).toMatchObject({ outcome: 'deferred', changes: { model: 'opus' } })
     expect(broadcasts.find((message) => message.type === 'agent_session_notice')).toMatchObject({ level: 'warning', code: 'illegal_transition' })
+  })
+
+  it('keeps that the provider is being tried again, for whoever opens the mission meanwhile, until it answers', () => {
+    feed([{ type: 'turn.started', turnId: 'u1', origin: 'user', inputIds: ['i1'] }, { type: 'provider.diagnostic', level: 'warning', code: 'illegal_transition', message: 'x' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(false)
+    feed([{ type: 'provider.diagnostic', level: 'warning', code: 'provider.retrying', message: 'Reconnecting... 2/5' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(true)
+    feed([{ type: 'turn.output', turnId: 'u1', channel: 'text', delta: 'Back' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(false)
+    liveTurnEnded(conversationId, 'person')
   })
 
   it('ignores output for unknown sub-agents and continuation turns of a deleted conversation', () => {
