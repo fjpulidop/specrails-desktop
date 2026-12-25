@@ -5,41 +5,51 @@
  * Pure: `told` is what the agent knows of the Intent, as it was kept the last time it was told something.
  */
 import { isSmall, untouchedQuestions, type DefineInput } from '../../specs/domain/intent-card'
-import { activeCriteria, fields, type SpecRecord } from '../../specs/domain/spec-record'
+import { activeCriteria, choicesOf, fields, type ChoiceDid, type SpecRecord } from '../../specs/domain/spec-record'
 
 export interface IntentFacts {
   /** An Intent, or a Spec they agreed to since. */
   state: SpecRecord['state']
-  title: string; problem: string; outcome: string
+  title: string; problem: string; outcome: string; seeing?: string
   criteria: Array<{ id: string; text: string; shown?: string; judgement?: true }>
   constraints: string[]; outOfScope: string[]; repositoryIds: string[]
   /** `said`: the answer. `left`: to whoever builds it. */
   questions: Array<{ question: string; said?: string; left?: true }>
   decisions: Array<{ id: string; text: string; turned?: true }>
+  /** What a choice of theirs keeps out: it comes back when they take it back. */
+  gone?: string[]
   small: boolean
 }
+const goneWith = ({ took = {} }: ChoiceDid): string[] => [...took.criteria ?? [], ...took.decisions ?? []].map(({ was }) => was.id)
 export function factsOf(record: SpecRecord): IntentFacts {
   return {
-    state: record.state, title: record.title, problem: record.problem, outcome: record.outcome,
+    state: record.state, title: record.title, problem: record.problem, outcome: record.outcome, seeing: record.seeing ?? '',
     criteria: activeCriteria(record).map(item => ({ id: item.id, text: item.text, ...(item.shown ? { shown: item.shown } : {}), ...(item.kind === 'judgement' ? { judgement: true as const } : {}) })),
     constraints: record.constraints, outOfScope: record.outOfScope, repositoryIds: record.repositoryIds ?? [],
     questions: record.openQuestions.map(item => ({ question: item.question, ...(item.answer ? { said: item.answer } : {}), ...(item.delegated ? { left: true as const } : {}) })),
     decisions: record.decisions.filter(item => item.defining).map(item => ({ id: item.id, text: item.text, ...(item.turned ? { turned: true as const } : {}) })),
+    gone: choicesOf(record).flatMap(goneWith),
     small: isSmall(record),
   }
 }
 
 /** The most the news may take of a turn. */
 export const NEWS_LIMIT = 800
-const TEXTS = { title: 'the title', problem: 'the problem', outcome: 'the outcome' } as const
+const TEXTS = { title: 'the title', problem: 'the problem', outcome: 'the outcome', seeing: 'how they will see it' } as const
 const LISTS = { constraints: 'the constraints', outOfScope: 'what is out of scope' } as const
 
 /** The news, each in a sentence, the ones that change most first. `size`: how much of a text each may quote. */
 function sentences(told: IntentFacts, record: SpecRecord, size: number): string[] {
   const now = factsOf(record)
   const quote = (text: string): string => `"${text.length > size ? `${text.slice(0, size - 1).trimEnd()}…` : text}"`
-  const wroteBy = (wrote: ReadonlyArray<{ id: string }> | undefined): string => wrote?.length ? ` It wrote ${wrote.map(item => item.id).join(', ')}.` : ''
-  const chosen = new Map([...record.openQuestions.flatMap(item => item.wrote ?? []), ...record.decisions.flatMap(item => item.turned?.wrote ?? [])].map(item => [item.id, item.text]))
+  // What a choice of theirs did is said with it, and nowhere else.
+  const choices = choicesOf(record), chosen = new Map(choices.flatMap(({ wrote = [] }) => wrote).map(item => [item.id, item.text]))
+  const didBy = (choice: ChoiceDid = {}): string => {
+    const { wrote = [], took } = choice, gone = goneWith(choice)
+    const did = [...(wrote.length ? [`wrote ${listed(wrote.map(item => item.id))}`] : []), ...(gone.length ? [`took out ${listed(gone)}`] : []), ...(['outcome', 'seeing'] as const).filter(key => took?.[key]).map(key => `changed ${TEXTS[key]}`)]
+    return did.length ? ` It ${listed(did)}.` : ''
+  }
+  const isBack = ({ id }: { id: string }): boolean => told.gone?.includes(id) ?? false
   const waiting = untouchedQuestions(record).map(item => item.question)
   return [
     ...(told.state === 'intent' ? [] : ['They took back their yes: it is an Intent again, and nothing of it is being built. Change nothing in the project and wait for what they say.']),
@@ -47,24 +57,25 @@ function sentences(told: IntentFacts, record: SpecRecord, size: number): string[
       const before = told.questions.find(each => each.question === item.question), full = record.openQuestions[index]
       if (!before) return waiting.includes(item.question) ? [`They are now asked too, from the reading: ${quote(item.question)}.`] : []
       if (item.said === before.said && item.left === before.left) return []
-      if (item.said) return [`${full.options?.some(option => option.text === item.said) ? 'They chose' : 'They answered'} ${quote(item.said)} to ${quote(item.question)}.${wroteBy(full.wrote)}`]
+      if (item.said) return [`${full.options?.some(option => option.text === item.said) ? 'They chose' : 'They answered'} ${quote(item.said)} to ${quote(item.question)}.${didBy(full)}`]
       return [item.left ? `They leave ${quote(item.question)} to you.` : `They took back their answer to ${quote(item.question)}.`]
     }),
     ...now.decisions.flatMap(item => {
       const before = told.decisions.find(each => each.id === item.id)
-      if (!before || (before.text === item.text && before.turned === item.turned)) return []
-      return [item.turned ? `They turned ${item.id}: ${quote(item.text)}.${wroteBy(record.decisions.find(each => each.id === item.id)?.turned?.wrote)}` : `They left ${item.id} as you had it.`]
+      if (!before) return isBack(item) ? [`${item.id} is back.`] : []
+      if (before.text === item.text && before.turned === item.turned) return []
+      return [item.turned ? `They turned ${item.id}: ${quote(item.text)}.${didBy(record.decisions.find(each => each.id === item.id)?.turned)}` : `They left ${item.id} as you had it.`]
     }),
     ...now.criteria.flatMap(item => {
       const before = told.criteria.find(each => each.id === item.id)
       // What a choice of theirs wrote is said with it, unless they went on and worded it themselves.
-      const text = before?.text === item.text || chosen.get(item.id) === item.text ? [] : [`They ${before || chosen.has(item.id) ? 'rewrote' : 'added'} ${item.id}: ${quote(item.text)}.`]
+      const text = before?.text === item.text || chosen.get(item.id) === item.text ? [] : [`${!before && isBack(item) ? `${item.id} is back` : `They ${before || chosen.has(item.id) ? 'rewrote' : 'added'} ${item.id}`}: ${quote(item.text)}.`]
       const shown = before && before.shown !== item.shown && !chosen.has(item.id) ? [item.shown ? `${item.id} is shown as they say: ${quote(item.shown)}.` : `They took out how ${item.id} is shown.`] : []
       const judge = before && before.judgement !== item.judgement ? [item.judgement ? `${item.id} is theirs to judge.` : `${item.id} is not theirs to judge: it has to be proved.`] : []
       return [...text, ...shown, ...judge]
     }),
-    ...told.criteria.filter(item => !now.criteria.some(each => each.id === item.id)).map(item => `They took out ${item.id}.`),
-    ...(Object.keys(TEXTS) as Array<keyof typeof TEXTS>).filter(key => told[key] !== now[key]).map(key => `They changed ${TEXTS[key]}: ${quote(now[key])}.`),
+    ...told.criteria.filter(item => !now.gone?.includes(item.id) && !now.criteria.some(each => each.id === item.id)).map(item => `They took out ${item.id}.`),
+    ...changedTexts(told, now).filter(key => (key !== 'outcome' && key !== 'seeing') || !choices.some(({ took }) => took?.[key]?.is === now[key])).map(key => `They changed ${TEXTS[key]}: ${quote(now[key] ?? '')}.`),
     ...(Object.keys(LISTS) as Array<keyof typeof LISTS>).flatMap(key => [
       ...now[key].filter(line => !told[key].includes(line)).map(line => `They added to ${LISTS[key]}: ${quote(line)}.`),
       ...told[key].filter(line => !now[key].includes(line)).map(line => `They took out of ${LISTS[key]}: ${quote(line)}.`),
@@ -73,6 +84,8 @@ function sentences(told: IntentFacts, record: SpecRecord, size: number): string[
     ...(told.repositoryIds.join() === now.repositoryIds.join() ? [] : ['They changed its repositories.']),
   ]
 }
+/** Nothing was kept once of how they will see it: that says nothing of whether it changed. */
+const changedTexts = (told: IntentFacts, now: IntentFacts): Array<keyof typeof TEXTS> => (Object.keys(TEXTS) as Array<keyof typeof TEXTS>).filter(key => told[key] !== undefined && told[key] !== now[key])
 const listed = (names: readonly string[]): string => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 /** The Specs they agreed to here, and that are built in conversations of their own: nothing else tells their agent. */
 export function builtApart(ids: readonly number[]): string {
@@ -100,7 +113,7 @@ type Sent = Record<string, unknown>
  */
 export function withTheirHand(told: IntentFacts, record: SpecRecord, input: DefineInput): DefineInput {
   const now = factsOf(record), next: Sent = { ...input }
-  for (const key of Object.keys(TEXTS) as Array<keyof typeof TEXTS>) if (told[key] !== now[key]) delete next[key]
+  for (const key of changedTexts(told, now)) delete next[key]
   if (told.repositoryIds.join() !== now.repositoryIds.join()) delete next.repositoryIds
   if (Array.isArray(next.criteria)) {
     next.criteria = next.criteria.flatMap(entry => {
@@ -116,6 +129,10 @@ export function withTheirHand(told: IntentFacts, record: SpecRecord, input: Defi
         ...(mine.judgement !== before.judgement && item.kind !== undefined ? { kind: mine.judgement ? 'judgement' : 'checkable' } : {}),
       }]
     })
+  }
+  if (Array.isArray(next.decisions)) {
+    const gone = told.decisions.filter(item => !now.decisions.some(each => each.id === item.id))
+    next.decisions = next.decisions.filter(entry => { const item = fields(entry); return !gone.some(each => item?.id === each.id || (item?.id === undefined && item?.text === each.text)) })
   }
   for (const key of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
     const sent = next[key]
