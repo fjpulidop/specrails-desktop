@@ -9,11 +9,12 @@ import { validateTicketRepositoryIds, RepositoryValidationError } from './projec
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { OwnershipError, refuseElsewhere } from './modules/specs/domain/spec-ownership'
-import { SpecRecordError, type SpecRecord } from './modules/specs/domain/spec-record'
+import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { SpecChainError } from './modules/specs/domain/spec-chain'
-import { SpecNotFoundError, summarizeSpec } from './modules/specs/runtime/spec-records'
-import type { Ticket } from './modules/specs/runtime/ticket-store'
+import { SpecNotFoundError, type SpecChange } from './modules/specs/runtime/spec-records'
+import { ToDecideError } from './modules/harness/runtime/agree-service'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { summaryOf } from './modules/harness/runtime/intent-shown'
 import type { ProjectContext } from './project-registry'
 import type { LocalTicket, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 
@@ -92,17 +93,21 @@ export function refusedElsewhere(projectId: string, ticketId: string, res: Respo
 export function specFailure(res: Response, error: unknown, what: string): void {
   if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
   if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
-  if (error instanceof SpecRecordError || error instanceof SpecChainError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
+  if (error instanceof SpecRecordError || error instanceof SpecChainError) {
+    // `needs`: what the person has to decide first, for whoever shows it to ask them.
+    res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}), ...(error instanceof ToDecideError ? { needs: error.needs } : {}) })
+    return
+  }
   console.error(`[project-router] spec record ${what} error:`, error)
   res.status(500).json({ error: `Failed to ${what} the spec record` })
 }
 
 /** A Spec changed, and maybe its card with it: every window is told. */
-export function announceSpec({ broadcast, ticketWatcher, project }: ProjectContext, record: SpecRecord, ticket: Ticket, revision: number, cardChanged: boolean): void {
+export function announceSpec({ broadcast, ticketWatcher, project }: ProjectContext, env: Parameters<typeof summaryOf>[0], { record, ticket, revision, cardChanged }: SpecChange): void {
   const timestamp = new Date().toISOString()
   if (cardChanged) {
     ticketWatcher.notifyDesktopWrite(revision)
     broadcast({ type: 'ticket_updated', ticket: ticket as unknown as LocalTicket, projectId: project.id, timestamp } satisfies TicketUpdatedMessage)
   }
-  broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record), timestamp } satisfies SpecRecordUpdatedMessage)
+  broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp } satisfies SpecRecordUpdatedMessage)
 }

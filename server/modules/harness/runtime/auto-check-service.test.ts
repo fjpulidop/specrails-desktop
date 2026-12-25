@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { proposeIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, summarizeSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
-import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
+import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './auto-check-service'
+import { shownIntent } from './intent-shown'
 import { presentIntent, type ReaderDeps } from './intent-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -105,6 +106,6 @@ describe('Auto Check', () => {
   })
   it('shows as interrupted one that was running when the server closed', () => {
     const left = { ...now(), autoCheck: { state: 'running' as const, pass: 2, maxPasses: 4, startedAt: '', changes: [] } }
-    expect(shownAutoCheck(env, left).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted', pass: 2 })
+    expect(shownIntent(env, left).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted', pass: 2 })
   })
 })

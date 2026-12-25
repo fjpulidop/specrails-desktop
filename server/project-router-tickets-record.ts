@@ -8,11 +8,13 @@ import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
 import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
-import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { changeIntentPart } from './modules/specs/domain/intent-card'
+import { changeSpec, loadSpec, specRules, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
-import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
+import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
+import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { checkIntent, presentIntent, saveIntent, type IntentStanding, type ReaderDeps } from './modules/harness/runtime/intent-service'
 import { intentReaderDeps } from './intent-reader-deps'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -24,18 +26,18 @@ import { chainView } from './modules/harness/runtime/chain-service'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
 import { buildableRepositoriesOf, buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import type { SpecChainUpdatedMessage } from './types'
-import { changeAuthor } from './caller'
+import { callerOf, changeAuthor } from './caller'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
   const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id), repositories: () => buildableRepositoriesOf(ctx(req).project) })
   const fail = specFailure
   // `repositories`: the project's, in a project with several a Spec can be built in, so a screen can name and change them.
-  const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownAutoCheck(envOf(req), stored)) => ({ record, persisted, summary: summarizeSpec(record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
-  const announce = (req: Request, record: SpecRecord, ticket: Ticket, revision: number, cardChanged: boolean): void => announceSpec(ctx(req), record, ticket, revision, cardChanged)
+  const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownIntent(envOf(req), stored)) => ({ record, persisted, summary: summaryOf(envOf(req), record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
+  const announce = (req: Request, record: SpecRecord, ticket: Ticket, revision: number, cardChanged: boolean): void => announceSpec(ctx(req), envOf(req), { record, ticket, revision, cardChanged })
   const broadcastRecord = (req: Request, record: SpecRecord): void => {
     const { broadcast, project } = ctx(req)
-    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(envOf(req), record), timestamp: new Date().toISOString() }
     broadcast(message)
   }
   /** Applies a change the person made and answers with the Spec as it now stands. */
@@ -70,7 +72,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   })
   // GET /:projectId/spec-records: one summary per Spec that has a record.
   router.get('/:projectId/spec-records', (req: Request, res: Response) => {
-    try { res.json({ records: listSpecRecords(envOf(req).projectHome).map(record => summarizeSpec(shownAutoCheck(envOf(req), record))) }) } catch (error) { fail(res, error, 'list') }
+    try { res.json({ records: listSpecRecords(envOf(req).projectHome).map(record => summaryOf(envOf(req), record)) }) } catch (error) { fail(res, error, 'list') }
   })
   // GET /:projectId/tickets/:id/record: the Spec of a card.
   router.get('/:projectId/tickets/:id/record', (req: Request, res: Response) => {
@@ -92,11 +94,13 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
     change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
   })
-  // PUT /:projectId/tickets/:id/record/intent/item { criterion?, text?, kind?, remove?, question?, answer?, delegated?, by? }:
-  // one part of an Intent, the rest untouched (for a caller that only holds a rendering of the rest, like a phone).
+  // PUT /:projectId/tickets/:id/record/intent/item: one part of an Intent, the rest untouched (for a caller that only holds a
+  // rendering of the rest, like a phone). A question { question, asked?, option | answer | delegated | open }, a decision
+  // { decision, turn | instead | back }, a criterion { criterion, text?, kind?, shown? | remove } or a new one { text, kind? },
+  // and the light way { small }. `asked`: the question as they see it, refused when it is another one by now.
   router.put('/:projectId/tickets/:id/record/intent/item', (req: Request, res: Response) => {
     const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
-    change(req, res, 'edit', (record, at) => changeIntentItem(record, item, actor(by), at))
+    change(req, res, 'edit', (record, at) => by === 'agent' || callerOf(req).kind === 'agent' ? changeIntentItem(record, item, 'agent', at) : changeIntentPart(record, item, at))
   })
   // PUT /:projectId/tickets/:id/record/repositories { repositories }: the person says which repositories the Spec is built in,
   // by name or id, before its work starts.

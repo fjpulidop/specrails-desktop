@@ -509,6 +509,11 @@ export function supersedeTransitions(db: DbInstance, jiraIssueId: string): numbe
   return db.prepare("UPDATE jira_outbox SET state = 'superseded', next_attempt_at = NULL, updated_at = ? WHERE jira_issue_id = ? AND op_type = 'transition' AND state = 'pending'").run(new Date().toISOString(), jiraIssueId).changes
 }
 
+/** Forgets an issue that was to be created and that nobody has tried to create yet: asked for again, it is as if for the first time. False when there was none. */
+export function dropUntriedCreate(db: DbInstance, jiraIssueId: string): boolean {
+  return db.prepare("DELETE FROM jira_outbox WHERE jira_issue_id = ? AND op_type = 'create' AND state = 'pending' AND attempts = 0").run(jiraIssueId).changes > 0
+}
+
 export function markOutboxDone(db: DbInstance, id: number): void {
   db.prepare("UPDATE jira_outbox SET state = 'done', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id)
 }

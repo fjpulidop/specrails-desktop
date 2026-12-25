@@ -68,6 +68,15 @@ export function onlyPerson(req: Request, res: Response, next: NextFunction): voi
   else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this.' })
 }
 
+/**
+ * For what the person decides with the thing in front of them: here, on their phone, or in words that the agent of their
+ * mission passes on, which whoever answers looks for (`person-words.ts`). An order was given in front of another computer.
+ */
+export function onlyPersonOrTheirWords(req: Request, res: Response, next: NextFunction): void {
+  if (!['app', 'order'].includes(callerOf(req).kind)) next()
+  else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this, with it in front of them.' })
+}
+
 /** Who a request changes a Spec for, in its history. What the body says of who worded it (`by`) is another thing. */
 export function changeAuthor(req: Pick<Request, 'headers'>): ChangeAuthor {
   switch (callerOf(req).kind) {

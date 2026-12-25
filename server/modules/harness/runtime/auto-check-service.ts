@@ -9,6 +9,7 @@ import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChec
 import { SpecRecordError, openMarks, type AutoCheck, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { checkIntent, intentUnread, type ReaderDeps } from './intent-service'
+import { noteUnderWay } from './intent-shown'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 type StopReason = 'person' | 'edited'
@@ -30,10 +31,11 @@ export function startAutoCheck(author: ChangeAuthor, env: SpecRecordsEnv, id: nu
   const begun = changeSpec(author, env, id, (record, at) => beginAutoCheck(record, at, env.repositories?.()))
   const run: Run = { controller: new AbortController(), why: 'person', done: Promise.resolve() }
   running.set(key, run)
+  noteUnderWay('auto-check', env, id, true)
   onStep(begun)
   run.done = settleAll(env, id, { ...deps, signal: run.controller.signal }, begun.record, run, onStep)
     .catch(error => { console.error(`[harness] auto-check of spec ${id} failed:`, error) })
-    .finally(() => { if (running.get(key) === run) running.delete(key) })
+    .finally(() => { if (running.get(key) === run) { running.delete(key); noteUnderWay('auto-check', env, id, false) } })
   return { record: begun.record, done: run.done }
 }
 
@@ -87,11 +89,4 @@ export function stopAutoCheck(env: SpecRecordsEnv, id: number, why: StopReason):
 /** While it runs, nobody else has the Intent read or saved. */
 export function refuseDuringAutoCheck(env: SpecRecordsEnv, id: number): void {
   if (running.has(keyOf(env, id))) throw new SpecRecordError('auto-checking', 'Auto Check is reading this Intent. Wait for it to end, or stop it first.')
-}
-
-/** The record as it is shown: one that was running when the server closed is not running any more. */
-export function shownAutoCheck(env: SpecRecordsEnv, record: SpecRecord): SpecRecord {
-  const run = record.autoCheck
-  if (run?.state !== 'running' || running.has(keyOf(env, record.id))) return record
-  return { ...record, autoCheck: { ...run, state: 'stopped', reason: 'interrupted', endedAt: record.updatedAt } }
 }

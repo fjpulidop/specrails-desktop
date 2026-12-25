@@ -112,6 +112,8 @@ export function resetRailState(env: BuildEnv, id: number): void {
   const previous = readRailState(env, id)
   if (previous) writeRailState(env, id, fresh(previous.log))
 }
+/** Its launch was taken back: nothing is remembered of it. */
+export function forgetRailState(env: BuildEnv, id: number): void { fs.rmSync(stateFile(env, id), { force: true }) }
 /** A failure of Specrails itself while this Spec was being worked on; any success clears the count. */
 export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): void {
   const state = readRailState(env, id)
@@ -192,7 +194,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     }
     if (action.kind === 'tell') {
       if (conversation.turnLive) ports.note(conversationId, action.text)
-      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}`)
+      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}`)
       if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
       else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
       else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }

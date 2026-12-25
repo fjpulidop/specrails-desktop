@@ -19,3 +19,22 @@ import type { ConversationFactsReader } from './rail-view'
 let conversationFacts: ConversationFactsReader | null = null
 export function setHarnessConversationFacts(value: ConversationFactsReader | null): void { conversationFacts = value }
 export function getHarnessConversationFacts(): ConversationFactsReader | null { return conversationFacts }
+
+/**
+ * The missions where Intents are defined, as reading one needs them: whether their agent is at work, and telling it
+ * something in a turn of its own. Null in tests and until the server has started: nobody is told anything then.
+ */
+export interface DefiningHost {
+  busy: (conversationId: string) => boolean
+  /** Its agent can be told something: it is neither archived nor of another computer. */
+  takesMessages: (conversationId: string) => boolean
+  /** Has its agent told something, as soon as it is free. False: it could not be, or was told already. */
+  tell: (conversationId: string, text: string, key: string) => Promise<boolean>
+  /** It was told, and has not begun with it. */
+  isWaiting: (conversationId: string, key: string) => boolean
+  /** The person wrote in it since then. */
+  wroteSince: (conversationId: string, ms: number) => boolean
+}
+let defining: DefiningHost | null = null
+export function setDefiningHost(value: DefiningHost | null): void { defining = value }
+export function getDefiningHost(): DefiningHost | null { return defining }

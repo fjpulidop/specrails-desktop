@@ -7,7 +7,7 @@
  * The reader runs once in full; afterwards only on what changed.
  */
 import { createHash } from 'crypto'
-import { applyReaderPass, mechanicalProblems, openMarks, proposeIntent, readerScope, resolveRepositories, saveSpec, type IntentInput, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { activeCriteria, applyReaderPass, mechanicalProblems, openMarks, proposeIntent, readerScope, resolveRepositories, saveSpec, type IntentInput, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, createIntentCard, intentOfConversation, loadSpec, refuseRenumbered, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt } from '../domain/intent-reader'
@@ -38,17 +38,15 @@ export interface IntentStanding {
 }
 
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex')
-/** What cannot be put in front of a reader yet: there is not enough to read. */
-function unreadable(record: SpecRecord): boolean {
-  return !record.title || !record.problem || !record.outcome || !record.criteria.some(criterion => !criterion.retiredBy) || record.openQuestions.some(item => !item.answer && !item.delegated)
-}
+/** Whether there is enough of it to put in front of a reader. */
+export const canBeRead = (record: SpecRecord): boolean => Boolean(record.title && record.problem && record.outcome && activeCriteria(record).length)
 /** Whether an Intent holds something the fresh reader has not read: all of it, or what changed since it last read. */
 export function intentUnread(record: SpecRecord): boolean {
   if (record.state !== 'intent') return false
   const scope = readerScope(record, hash)
   return scope.full || scope.body || scope.criteria.length > 0
 }
-function standing(env: SpecRecordsEnv, record: SpecRecord, extra: Partial<IntentStanding> = {}): IntentStanding {
+export function standingOf(env: SpecRecordsEnv, record: SpecRecord, extra: Partial<IntentStanding> = {}): IntentStanding {
   return { record, missing: mechanicalProblems(record, env.repositories?.()), marks: openMarks(record), read: false, ...extra }
 }
 
@@ -74,7 +72,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   // A card that already existed becomes the Intent of the conversation that takes it up.
   const owner = target.conversationId
   const change = changeSpec(author, env, id, (record, at) => { const proposed = proposeIntent(record, input, by, at); return owner && !proposed.conversationId ? { ...proposed, conversationId: owner } : proposed })
-  return { ...standing(env, change.record, { change }), created }
+  return { ...standingOf(env, change.record, { change }), created }
 }
 
 /**
@@ -83,9 +81,9 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
  */
 export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderDeps): Promise<IntentStanding> {
   const { record } = loadSpec(env, id)
-  if (record.state !== 'intent' || unreadable(record)) return standing(env, record)
+  if (record.state !== 'intent' || !canBeRead(record)) return standingOf(env, record)
   const scope = readerScope(record, hash)
-  if (!scope.full && !scope.body && !scope.criteria.length) return standing(env, record)
+  if (!scope.full && !scope.body && !scope.criteria.length) return standingOf(env, record)
   refuseElsewhere(env.ownership, { spec: id })
   let usage: PureModelUsage | undefined
   let failure: unknown
@@ -103,7 +101,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
       if (!findings) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
       // The Intent may have been edited while it was being read: what the reader saw is what gets recorded as seen.
       const change = changeSpec(SPECRAILS, env, id, (current, at) => current.updatedAt === record.updatedAt ? applyReaderPass(current, findings, hash, at) : current)
-      return standing(env, change.record, { change, read: true, usage })
+      return standingOf(env, change.record, { change, read: true, usage })
     } catch (error) {
       // What a failed call was billed before failing is still spent.
       const partial = error && typeof error === 'object' ? (error as { partial?: PureModelUsage }).partial : undefined
@@ -124,5 +122,5 @@ export async function saveIntent(author: ChangeAuthor, env: SpecRecordsEnv, id: 
   const checked = await checkIntent(env, id, deps)
   stillIt()
   const change = changeSpec(author, env, id, (record, at) => saveSpec(record, at, env.repositories?.()))
-  return { ...standing(env, change.record, { change, read: checked.read, ...(checked.usage ? { usage: checked.usage } : {}) }), saved: true }
+  return { ...standingOf(env, change.record, { change, read: checked.read, ...(checked.usage ? { usage: checked.usage } : {}) }), saved: true }
 }
