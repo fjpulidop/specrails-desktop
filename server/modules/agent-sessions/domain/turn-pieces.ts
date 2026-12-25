@@ -113,7 +113,7 @@ export function callStarted(turn: TurnPieces, { id, tool, input, at, seq }: { id
   const before = turn.open as WorkPiece | null
   if (before?.calls.some((call) => call.id === id)) return [turn, changes]
   const now = later(turn, at)
-  const call: TurnCall = { id, tool, do: workKindOf(tool), ...touchedBy(tool, input), startedAt: now, endedAt: null, state: 'running' }
+  const call: TurnCall = { id, tool, do: workKindOf(tool, input), ...touchedBy(tool, input), startedAt: now, endedAt: null, state: 'running' }
   const open: WorkPiece = before
     ? { ...before, calls: [...before.calls, call], seq: reached(before, seq) }
     : { kind: 'work', index: turn.next, startedAt: beginning(turn, at), calls: [call], seq: seq === undefined ? null : [seq, seq] }

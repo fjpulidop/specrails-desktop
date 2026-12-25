@@ -30,10 +30,10 @@ export async function readWorkCalls(read: (afterSeq: number) => Promise<{ events
     for (const { seq, event } of events) {
       if (last !== null && seq > last) return [...calls.values()]
       after = seq
-      if (event.type !== 'turn.tool' || workKindOf(event.name) === 'plan') continue
+      if (event.type !== 'turn.tool') continue
       const known = calls.get(event.toolUseId)
       if (event.phase === 'started') {
-        if (!known && calls.size < count) calls.set(event.toolUseId, { id: event.toolUseId, tool: event.name, ...toolInputView(event.input), at: event.at })
+        if (!known && calls.size < count && workKindOf(event.name, event.input) !== 'plan') calls.set(event.toolUseId, { id: event.toolUseId, tool: event.name, ...toolInputView(event.input), at: event.at })
       } else if (known) calls.set(event.toolUseId, { ...known, output: toolOutputView(event.output), ...(event.isError ? { isError: true } : {}), doneAt: event.at })
     }
     if (!hasMore || !events.length) return [...calls.values()]

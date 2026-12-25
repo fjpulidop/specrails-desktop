@@ -6,7 +6,7 @@ export type CallState = 'running' | 'done' | 'failed' | 'asked'
 export interface TurnCall {
   id: string
   tool: string
-  /** `plan`: it only moves the plan, which has its own place on the screen. */
+  /** `plan`: it only moves the plan or says that a message was read, which have their own place on the screen. */
   do: WorkKind | 'plan'
   files: string[]
   added: number
@@ -44,7 +44,19 @@ const KINDS: Record<Exclude<WorkKind, 'app' | 'tool'> | 'plan', string[]> = {
 const BY_TOOL = new Map(Object.entries(KINDS).flatMap(([kind, tools]) => tools.map((tool) => [tool, kind as WorkKind | 'plan'])))
 /** Specrails' own: `mcp__<server>__<tool>` (Claude) or `<server>.<tool>` (Codex). */
 const OWN_TOOL = /^mcp__specrails|(^|[._])specrails_/
-export const workKindOf = (tool: string): WorkKind | 'plan' => BY_TOOL.get(tool) ?? (OWN_TOOL.test(tool) ? 'app' : 'tool')
+/** What an agent does through them that it also does with tools of its own. */
+const OWN_ACTIONS: Record<string, Record<string, WorkKind | 'plan'>> = {
+  integrations: { code_read: 'read', code_tree: 'search', code_find: 'search', code_search: 'search' },
+  mission: { plan: 'plan', acknowledge_inputs: 'plan' },
+}
+
+export function workKindOf(tool: string, input?: unknown): WorkKind | 'plan' {
+  const known = BY_TOOL.get(tool)
+  if (known) return known
+  if (!OWN_TOOL.test(tool)) return 'tool'
+  const actions = OWN_ACTIONS[/specrails_([a-z]+)$/.exec(tool)?.[1] ?? '']
+  return actions?.[isRecord(input) ? String(input.action) : ''] ?? 'app'
+}
 
 /**
  * How a call ended. Providers tell as an error that Specrails held it until the person agrees, but nothing failed. The
@@ -52,7 +64,7 @@ export const workKindOf = (tool: string): WorkKind | 'plan' => BY_TOOL.get(tool)
  */
 export function callOutcome({ name, isError, output }: { name: string; isError?: boolean; output?: string | null }): Exclude<CallState, 'running'> {
   if (!isError) return 'done'
-  return workKindOf(name) === 'app' && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(output ?? '') ? 'asked' : 'failed'
+  return OWN_TOOL.test(name) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(output ?? '') ? 'asked' : 'failed'
 }
 
 type Json = Record<string, unknown>
@@ -88,7 +100,7 @@ function ofChange(change: Json): Lines {
 
 /** The files a call names and the lines it changes in them. They are counted here and stay here. */
 export function touchedBy(tool: string, input: unknown): Pick<TurnCall, 'files' | 'added' | 'removed'> {
-  const kind = workKindOf(tool)
+  const kind = workKindOf(tool, input)
   const given: Json = Array.isArray(input) ? { changes: input } : typeof input === 'string' ? { patch: input } : isRecord(input) ? input : {}
   const file = textOf(given, 'file_path', 'filePath', 'notebook_path', 'path')
   if (kind === 'read') return { files: file ? [file] : [], added: 0, removed: 0 }

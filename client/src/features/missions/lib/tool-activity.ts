@@ -36,7 +36,7 @@ export type ToolCallStatus = 'running' | 'done' | 'asked' | 'error' | 'settled'
  * matched, not parsed.
  */
 function askedForPermission(call: ToolCallView): boolean {
-  return call.isError === true && /(^|_)specrails_/.test(call.tool) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(call.output ?? '')
+  return call.isError === true && /(^|[._])specrails_/.test(call.tool) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(call.output ?? '')
 }
 
 /** `settled`: the turn ended without a result event for this call (providers that report none). */
@@ -87,13 +87,15 @@ export function toolCallInputText(call: Pick<ToolCallView, 'input' | 'detail'>):
   return call.detail ?? call.input ?? ''
 }
 
-/** `mcp__specrails__specrails_specs` → `specrails_specs`; built-ins unchanged. */
+/** `mcp__specrails__specrails_specs` (Claude) and `specrails.specrails_specs` (Codex) → `specrails_specs`; built-ins unchanged. */
 export function toolDisplayName(tool: string): { name: string; mcp: boolean } {
   if (tool.startsWith('mcp__')) {
     const parts = tool.split('__')
     return { name: parts[parts.length - 1] || tool, mcp: true }
   }
-  return { name: tool, mcp: false }
+  // `agent.` are the sub-agents of Codex, which are its own.
+  const [, name] = /^(?!agent\.)[\w-]+\.(.+)$/.exec(tool) ?? []
+  return name ? { name, mcp: true } : { name: tool, mcp: false }
 }
 
 const PATH_KEYS = ['file_path', 'filePath', 'path', 'notebook_path', 'file', 'filename']

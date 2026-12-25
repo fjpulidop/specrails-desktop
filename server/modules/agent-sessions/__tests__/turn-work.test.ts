@@ -9,6 +9,14 @@ describe('what a call did', () => {
     ['github.search_issues', 'tool'], ['mcp__web__fetch', 'tool'], ['agent.wait', 'tool'], ['ToolSearch', 'tool'],
   ])('%s is %s', (tool, kind) => { expect(workKindOf(tool)).toBe(kind) })
 
+  it.each([
+    ['integrations', 'code_read', 'read'], ['integrations', 'code_tree', 'search'], ['integrations', 'code_find', 'search'], ['integrations', 'code_search', 'search'], ['integrations', 'plugins_list', 'app'],
+    ['mission', 'plan', 'plan'], ['mission', 'acknowledge_inputs', 'plan'], ['mission', 'overview', 'app'], ['specs', 'code_read', 'app'],
+  ])('what is done through specrails_%s %s is %s', (own, action, kind) => {
+    expect(workKindOf(`mcp__specrails__specrails_${own}`, { action })).toBe(kind)
+    expect(workKindOf(`specrails.specrails_${own}`, { action })).toBe(kind)
+  })
+
   it.each<[string, string, unknown, { files: string[]; added: number; removed: number }]>([
     ['an edit', 'Edit', { file_path: '/a', old_string: 'one\ntwo\nthree', new_string: 'one\n2\nthree\nfour' }, { files: ['/a'], added: 2, removed: 1 }],
     ['a new file', 'Write', { file_path: '/a', content: 'one\ntwo\n' }, { files: ['/a'], added: 2, removed: 0 }],
@@ -16,6 +24,7 @@ describe('what a call did', () => {
     ['a bare list of changes', 'fileChange', [{ path: '/a', kind: { type: 'update', move_path: null }, diff: '@@ -1,2 +1,2 @@\n one\n-two\n+2\n' }, { path: '/b', kind: { type: 'add' }, diff: 'one\ntwo\n' }, { path: '/c', kind: { type: 'delete' }, diff: 'gone\n' }], { files: ['/a', '/b', '/c'], added: 3, removed: 2 }],
     ['a patch', 'apply_patch', { input: '*** Begin Patch\n*** Update File: src/a.ts\n@@\n one\n-two\n+2\n*** Add File: b.ts\n+x\n*** End Patch' }, { files: ['src/a.ts', 'b.ts'], added: 2, removed: 1 }],
     ['a file read', 'Read', { file_path: '/a' }, { files: ['/a'], added: 0, removed: 0 }],
+    ['a file read through Specrails', 'specrails.specrails_integrations', { action: 'code_read', project: 'p', path: 'src/a.ts' }, { files: ['src/a.ts'], added: 0, removed: 0 }],
     ['a command', 'Bash', { command: 'ls' }, { files: [], added: 0, removed: 0 }],
     ['nothing given', 'Edit', null, { files: [], added: 0, removed: 0 }],
     ['something else', 'fileChange', [null, 'x', { path: 3 }], { files: [], added: 0, removed: 0 }],

@@ -34,6 +34,8 @@ describe('tool rows', () => {
     // A preview the adapter cut mid-JSON still says something.
     expect(toolCallSummary({ tool: 'Write', input: '{"file_path":"/a/b.ts","content":"export const x = 1' })).toBe('{"file_path":"/a/b.ts","content":"export const x = 1')
     expect(toolDisplayName('mcp__specrails__specrails_runs')).toEqual({ name: 'specrails_runs', mcp: true })
+    expect(toolDisplayName('specrails.specrails_runs')).toEqual({ name: 'specrails_runs', mcp: true })
+    expect([toolDisplayName('agent.spawnAgent'), toolDisplayName('Read')]).toEqual([{ name: 'agent.spawnAgent', mcp: false }, { name: 'Read', mcp: false }])
     expect(shortPath('a/b')).toBe('a/b')
   })
 
@@ -97,6 +99,7 @@ describe('a call Specrails held for the person', () => {
   it('asked for permission: it did not fail', () => {
     expect(toolCallStatus(held, true)).toBe('asked')
     expect(toolCallStatus({ ...held, output: JSON.stringify([{ type: 'text', text: output }]) }, false)).toBe('asked')
+    expect(toolCallStatus({ ...held, tool: 'specrails.specrails_system' }, false)).toBe('asked')
   })
 
   it('is told apart from a Specrails error and from another tool that prints the same words', () => {
