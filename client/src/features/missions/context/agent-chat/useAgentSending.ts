@@ -209,10 +209,11 @@ export function useAgentSending(core: AgentChatCore, opts: {
     const { id } = active
     // It is over when its end comes: until then the provider can still spend tokens and change things.
     liveStore.stop(id, true)
+    const waited = new Set(liveStore.get(id)?.queued.map(({ queueId }) => queueId))
     try {
       const { aborted } = await abortAgentTurn(id)
-      queueClearVersionRef.current.set(id, (queueClearVersionRef.current.get(id) ?? 0) + 1)
-      patchLive(id, (previous) => ({ ...previous, queued: [] }))
+      // What is written meanwhile is not of what it stopped.
+      patchLive(id, (previous) => ({ ...previous, queued: previous.queued.filter(({ queueId }) => !waited.has(queueId)) }))
       // Nothing was running, so no end will come.
       if (aborted === false) { liveStore.stop(id, false); requestResync() }
     } catch (err) {
