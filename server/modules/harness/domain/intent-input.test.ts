@@ -29,7 +29,7 @@ describe('what an agent sends of an Intent', () => {
     const example = new Function(`return ${INTENT_FORM.split('\n\n').find(part => part.startsWith('{'))}`)() as DefineInput
     const sent = fitIntent(undefined, example, written => ({ path: written }))
     expect(sent).toEqual({ input: example, left: [], waits: false })
-    expect(defineIntent(newIntent(1, NOW), sent.input, 'agent', NOW)).toMatchObject({ small: { on: true }, criteria: [{ id: 'C1' }, { id: 'C2' }], decisions: [{ id: 'D1', otherwise: { text: expect.any(String) } }], found: { places: [{ symbol: 'toCsv' }] }, seeing: expect.any(String) })
+    expect(defineIntent(newIntent(1, NOW), sent.input, 'agent', NOW)).toMatchObject({ small: { on: true }, criteria: [{ id: 'C1' }, { id: 'C2' }], decisions: [{ id: 'D1', otherwise: { text: expect.any(String) } }], found: { places: [{ symbol: 'seats' }] }, seeing: expect.any(String) })
   })
 
   it('is understood in the other shapes a model writes a list or a text in', () => {

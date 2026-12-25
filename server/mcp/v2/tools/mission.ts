@@ -20,7 +20,7 @@ export function missionTools(): McpToolSpec[] {
         description: 'subagent_start: task name shown to the user',
         instructions: 'subagent_start: the self-contained task',
         agentType: 'subagent_start: kind of work',
-        input: 'what the action needs: specrails_system(help, options.describe:"specrails_mission")',
+        input: 'intent: as in your instructions. The others: specrails_system(help, options.describe:"specrails_mission")',
         title: 'plan: name',
         contextTurns: 'subagent_start: recent turns to hand over',
         subagentIds: 'subagent_wait/stop: these sub-agents (default all)',
