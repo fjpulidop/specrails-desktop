@@ -31,6 +31,7 @@
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/session-cost.ts",
+      "runtime/spend-categories.ts",
       "runtime/spend-sums.ts",
       "runtime/spending.ts",
       "runtime/spent-elsewhere.ts",

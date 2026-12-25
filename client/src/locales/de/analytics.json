@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
     "costPartiallyUnavailable_other": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
     "homeAndBlueprint": "Ohne Projekt",
-    "homeAndBlueprintHint": "Agenten-Züge ohne geladenes Projekt: Missionen ohne Projekt sowie frühere Blueprint- und Builder-Chats.",
+    "homeAndBlueprintHint": "Agenten-Turns ohne geladenes Projekt, etwa die aus Missionen ohne Projekt.",
     "agentTurns_one": "{{count}} Agenten-Turn",
     "agentTurns_other": "{{count}} Agenten-Turns"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Umsetzung",
-      "why": "Specs bauen, dazu frühere Jobs und Loops"
+      "why": "Specs bauen"
     },
     "missions": {
       "label": "Missionen",

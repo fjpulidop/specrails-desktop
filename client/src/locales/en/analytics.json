@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "Known cost subtotal; {{count}} invocation unavailable.",
     "costPartiallyUnavailable_other": "Known cost subtotal; {{count}} invocations unavailable.",
     "homeAndBlueprint": "Without a project",
-    "homeAndBlueprintHint": "Agent turns not pinned to a loaded project: missions without a project, and earlier Blueprint and Builder chats.",
+    "homeAndBlueprintHint": "Agent turns not pinned to a loaded project, such as those of missions without a project.",
     "agentTurns_one": "{{count}} agent turn",
     "agentTurns_other": "{{count}} agent turns"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implementation",
-      "why": "Building Specs, and earlier jobs and loops"
+      "why": "Building Specs"
     },
     "missions": {
       "label": "Missions",

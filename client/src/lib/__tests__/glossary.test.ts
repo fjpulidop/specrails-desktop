@@ -105,9 +105,9 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
 })
 
 describe('glossary: the product as it is now (Specs, live or alone)', () => {
-  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose. */
+  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose, and only who has them reads them. */
   const HISTORY = new Set([
-    'analytics:surfaces.job', 'analytics:surfaces.loop', 'analytics:categories.implementation.why', 'analytics:desktop.homeAndBlueprintHint',
+    'analytics:surfaces.job', 'analytics:surfaces.loop',
     'code:toolbar.jobContext', 'code:provenancePanel.jobTitle', 'code:story.fallback.createdNoSpec', 'code:story.fallback.modifiedNoSpec',
     'code:story.fallback.deletedNoSpec', 'code:history.unknownJob', 'code:history.filterByJob', 'code:tree.jobFiles', 'code:tree.jobTitle',
     'code:ticketFiles.jobTitle',

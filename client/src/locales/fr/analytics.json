@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "Sous-total des coûts connus ; invocations sans coût : {{count}}.",
     "costPartiallyUnavailable_other": "Sous-total des coûts connus ; invocations sans coût : {{count}}.",
     "homeAndBlueprint": "Sans projet",
-    "homeAndBlueprintHint": "Tours de l’agent non rattachés à un projet chargé : missions sans projet et anciens chats Blueprint et Builder.",
+    "homeAndBlueprintHint": "Tours de l’agent non rattachés à un projet chargé, comme ceux des missions sans projet.",
     "agentTurns_one": "{{count}} tour de l’agent",
     "agentTurns_other": "{{count}} tours de l’agent"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implémentation",
-      "why": "Construire des Specs, et les anciens jobs et loops"
+      "why": "Construire des Specs"
     },
     "missions": {
       "label": "Missions",

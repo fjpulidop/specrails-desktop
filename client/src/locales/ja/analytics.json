@@ -192,7 +192,7 @@
     "costPartiallyUnavailable_one": "既知のコスト小計；{{count}} 件の呼び出しは利用不可。",
     "costPartiallyUnavailable_other": "既知のコスト小計；{{count}} 件の呼び出しは利用不可。",
     "homeAndBlueprint": "プロジェクトなし",
-    "homeAndBlueprintHint": "読み込まれたプロジェクトに固定されていないエージェントのターン：プロジェクトなしのミッションと、以前の Blueprint / Builder のチャット。",
+    "homeAndBlueprintHint": "読み込まれたプロジェクトに固定されていないエージェントのターン（プロジェクトなしのミッションのターンなど）。",
     "agentTurns_one": "エージェントのターン {{count}} 件",
     "agentTurns_other": "エージェントのターン {{count}} 件"
   },
@@ -206,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "実装",
-      "why": "Spec の実装と、以前のジョブと Loops"
+      "why": "Spec の実装"
     },
     "missions": {
       "label": "ミッション",
