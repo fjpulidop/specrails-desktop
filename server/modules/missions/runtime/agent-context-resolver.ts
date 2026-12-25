@@ -7,7 +7,7 @@ import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 import { getProjectRepositories, resolveProjectRepository } from '../../../project-repositories'
 import { resolveSafePath, isDeniedRelPath } from '../../code/runtime/code-explorer-router'
-import { asTurns } from './turn-transcript'
+import { asTurns } from './turn-rows'
 
 export interface AgentContextReference {
   kind: string

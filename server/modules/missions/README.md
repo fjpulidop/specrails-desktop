@@ -158,11 +158,11 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   [turn-work-calls.ts](runtime/turn-work-calls.ts)): 404 `work_not_here` where that journal is not, as in a fork or on
   another computer.
 
-Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` gives all that one said, and `asTurns` the
-messages as they are written for an agent (a seed, a summary, a side question), one for each turn, so that the same turns take
-the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
+Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` gives all that one said, and `asTurns`
+([turn-rows.ts](runtime/turn-rows.ts), which only reads and so runs in a page too) the messages as they are written for an
+agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
 
-`mission-turn-pieces.test.ts`, `turn-transcript.test.ts` and `turn-pieces.test.ts` cover these paths.
+`mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts` cover these paths.
 
 ## Input delivery
 

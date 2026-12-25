@@ -12,7 +12,7 @@ import { listAgentMessages, type AgentConversation, type AgentMessage } from '..
 import { agentCwdPath } from './agent-cwd-manager'
 import { buildAgentHistoryBlock } from './agent-context-resolver'
 import { decorateAgentInputMessages } from './agent-input-store'
-import { asTurns } from './turn-transcript'
+import { asTurns } from './turn-rows'
 
 // ─── "Start fresh with a summary" ────────────────────────────────────────────
 //

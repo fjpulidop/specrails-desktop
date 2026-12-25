@@ -10,7 +10,7 @@ import type { GenerateOutput } from '../../code/runtime/file-summary-manager'
 import { getAgentConversation, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
 import { agentCwdPath } from './agent-cwd-manager'
 import { decorateAgentInputMessages } from './agent-input-store'
-import { asTurns } from './turn-transcript'
+import { asTurns } from './turn-rows'
 import { reasoningEffortsForModel } from '../../../providers/runtime'
 
 // ─── "Ask about this": a side question about selected mission text ───────────

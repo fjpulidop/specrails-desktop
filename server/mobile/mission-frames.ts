@@ -1,6 +1,6 @@
 import { liveTurnsOf, sendableText } from '../modules/missions/runtime/mission-live'
 import { planInNews, workCard } from '../modules/missions/runtime/mobile-view'
-import { parseTurnWork } from '../modules/missions/runtime/turn-transcript'
+import { parseTurnWork } from '../modules/missions/runtime/turn-rows'
 import type { WsMessage } from '../types'
 import { redact } from './mobile-redact'
 

@@ -23,7 +23,7 @@ import { refusedFile } from '../../../modules/agent-policy'
 import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
-import { asTurns, TELLS_THE_PERSON } from '../../../modules/missions/runtime/turn-transcript'
+import { asTurns, TELLS_THE_PERSON } from '../../../modules/missions/runtime/turn-rows'
 import { openLimit, parseCardId, projectCards, projectMissionState, replyFor, type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts } from '../projectors/mission-state'
 
 /**
