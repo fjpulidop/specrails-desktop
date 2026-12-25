@@ -22,6 +22,8 @@ export interface IntentTurn {
   /** Back to Intent: the review the agent must see on this turn (rides the user
    * turn, never the byte-stable system prompt). Absent once delivered. */
   briefing?: string
+  /** What `briefing` covers, handed back with `briefingDelivered`: what came while the turn ran is told with the next one. */
+  told?: readonly string[]
   /**
    * The agent of this conversation defined the Spec, and nobody built it yet: it can go on building it in the provider
    * session it already has. What it is told then, in place of `briefing`: with the instructions of a build, because that
@@ -57,7 +59,7 @@ export interface IntentTurnContext {
    * the turn then runs exactly like a normal read-only mission turn. */
   forConversation(conversationId: string): IntentTurn | null
   /** A turn that carried `briefing` completed: it is not sent again. Optional; never throws into a turn. */
-  briefingDelivered?(conversationId: string, flowId: string): Promise<void>
+  briefingDelivered?(conversationId: string, flowId: string, told?: readonly string[]): Promise<void>
   /** The build's Core session cannot serve this turn (closed, or another provider):
    * commit a new session id and return the turn for it (null: nothing is being built). */
   renewSession?(conversationId: string, flowId: string): Promise<IntentTurn | null>

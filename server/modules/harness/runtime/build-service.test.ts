@@ -10,7 +10,7 @@ import { amendByAgent, decide, measureBaseline, prove, specState, verify, type B
 import { coreVerification, type CoreVerification } from './core-verification'
 import { HarnessFailure } from './harness-failure'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
-import type { CheckCommand, VerificationRequest, VerificationResult } from '../domain/verification'
+import { verificationForAgent, type CheckCommand, type VerificationRequest, type VerificationResult } from '../domain/verification'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -178,6 +178,20 @@ describe('building a Spec', () => {
     // With the proof registered and the content verified, only the review is left (the person's note for C2 aside).
     e.verification.identify = vi.fn(async () => 'hash-2')
     expect((await specState(e, id)).gaps.map(gap => gap.kind)).toEqual(['proof', 'review'])
+  })
+
+  it('runs the tests of a repository once when a proof and its check are the same ones, however each is written', async () => {
+    const npm = (...args: string[]): CheckCommand => ({ repositoryId: 'app', command: 'npm', args })
+    const e = env({ verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { state: {}, result: result({ checks: request.proofs!.map(({ key, args }) => check({ key: key!, kind: 'proof', args })), uncoveredRepositories: ['app', 'docs'] }) } }) }, [npm('run', 'test'), npm('run', 'lint')])
+    const id = building(e, 'alone', { ...INTENT, criteria: [...INTENT.criteria, { text: 'The file has a header.' }] })
+    await measureBaseline(e, id)
+    const verified = await verify(e, id, undefined, { proofs: [{ criterionId: 'C1', kind: 'test', command: npm('test') }, { criterionId: 'C3', kind: 'test', command: npm('test', '--', 'header') }] })
+    const whole = ['test', '--silent'], asked = [vi.mocked(e.verification.baseline).mock.calls[0]![0], calls[0]!]
+    expect(asked.map(request => request.checks!.map(({ args }) => args))).toEqual([[whole, ['run', 'lint']], [whole, ['run', 'lint']]])
+    expect(calls[0]!.proofs!.map(({ args }) => args)).toEqual([whole, ['test', '--', 'header']])
+    // What was given stays written as it was, and the check that ran as a proof covers its repository.
+    expect(loadSpec(e, id).record.proofs.map(proof => proof.command!.args)).toEqual([['test'], ['test', '--', 'header']])
+    expect(verificationForAgent(verified.result)).toMatchObject({ uncoveredRepositories: ['docs'] })
   })
 
   it('registers with one verification of the whole the proofs that came with it, and none that did not pass', async () => {

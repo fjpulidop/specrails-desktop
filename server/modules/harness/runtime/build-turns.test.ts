@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, closeSpec, decideAmendment, markDelivered, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec } from '../../specs/runtime/spec-records'
 import { BUILD_INSTRUCTIONS, modeInstructions } from '../domain/instructions'
 import { DEFINE_INSTRUCTIONS } from '../../missions/runtime/agent-operator-prompt'
@@ -282,6 +282,71 @@ describe('the session a Spec is built in', () => {
     expect(building.flowId).toBe(`spec-${second}`)
     await context().briefingDelivered!('conv-1', `spec-${first}`)
     expect(turnOf('conv-1').briefing).toBe(building.briefing)
+  })
+})
+
+describe('what changes in the criteria of a Spec while it is built', () => {
+  type Change = Partial<Parameters<typeof amend>[1]> & { change: Parameters<typeof amend>[1]['change'] }
+  const said = { text: 'Name the file after the day.', at: '2026-01-01T00:00:00.000Z', messageId: 'm1' }
+  const added: Change = { change: 'added', text: 'The file is named after the day.', shown: 'A test that reads its name.' }
+  const isNew = '- C3 is new: The file is named after the day. Shown by: A test that reads its name.'
+  const change = (id: number, input: Change) => changeSpec(PERSON, env, id, (record, at) => amend(record, { reason: 'It was asked for.', by: 'person', ...input }, record.mode!, at).record)
+  function building(mode: SpecMode, reached = true) {
+    const tellNow = vi.fn(async (_conversationId: string, _text: string) => reached)
+    const turns = createBuildTurnContext({ conversationProject: () => 'p1', envFor: () => env, tellNow }), id = spec('conv-1', mode)
+    return { id, tellNow, turns, first: turns.forConversation('conv-1')!, briefing: () => turns.forConversation('conv-1')!.briefing }
+  }
+  /** What a change sets off has been carried out. */
+  const settled = async (): Promise<void> => { for (let round = 0; round < 5; round++) await new Promise(resolve => setImmediate(resolve)) }
+
+  it('reaches its agent at its next step, and is not told again', async () => {
+    const { id, tellNow, turns, first, briefing } = building('alone')
+    change(id, added)
+    await settled()
+    expect(tellNow.mock.calls).toEqual([['conv-1', expect.stringContaining(isNew)]])
+    await turns.briefingDelivered!('conv-1', first.flowId, first.told)
+    expect(briefing()).toBeUndefined()
+  })
+
+  it('comes with the next turn, and only that, when it could not be told while the agent worked', async () => {
+    const { id, turns, first, briefing } = building('alone', false)
+    change(id, added)
+    await settled()
+    await turns.briefingDelivered!('conv-1', first.flowId, first.told)
+    const next = turns.forConversation('conv-1')!
+    expect(next.briefing).toContain(isNew)
+    expect(next.briefing).not.toContain('There is an Export button.')
+    await turns.briefingDelivered!('conv-1', next.flowId, next.told)
+    expect(briefing()).toBeUndefined()
+    change(id, { change: 'retired', criterionId: 'C1' })
+    expect(briefing()).toContain('- C1 is not asked for any more.')
+  })
+
+  it('is told of what the person answers, and not of what the agent did itself or passed on', async () => {
+    const live = building('live')
+    change(live.id, { ...added, by: 'agent' })
+    change(live.id, { change: 'changed', criterionId: 'C1', text: 'There is a Save button.', by: 'agent' })
+    change(live.id, { change: 'changed', criterionId: 'C2', text: 'It looks like the rest.', said })
+    await settled()
+    expect(live.tellNow).not.toHaveBeenCalled()
+    changeSpec(PERSON, env, live.id, (record, at) => decideAmendment(decideAmendment(record, 'A1', false, at), 'A2', true, at))
+    await settled()
+    expect(live.tellNow.mock.calls.map(([, text]) => text.split('\n').filter(line => line.startsWith('- ')))).toEqual([['- A1 was not accepted: that criterion is not in the Spec.', '- C1 says now: There is a Save button.']])
+    // Alone, who passes on what they wrote is the agent of another mission.
+    const alone = building('alone')
+    change(alone.id, { change: 'changed', criterionId: 'C1', text: 'There is a Save button.', by: 'agent' })
+    change(alone.id, { ...added, said })
+    await settled()
+    expect(alone.tellNow.mock.calls.map(([, text]) => text)).toEqual([expect.stringContaining(isNew)])
+  })
+
+  it('is followed until the Spec is over', async () => {
+    const { id, tellNow } = building('alone')
+    changeSpec(PERSON, env, id, (record, at) => closeSpec(markDelivered(record, { branch: 'spec/7-export', commit: 'sha' }, at), at))
+    await settled()
+    changeSpec(PERSON, env, id, record => ({ ...record, title: 'Export' }))
+    await settled()
+    expect(tellNow).not.toHaveBeenCalled()
   })
 })
 

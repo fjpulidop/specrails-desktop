@@ -1,6 +1,7 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
-import { runningJob } from './modules/harness/runtime/running-jobs'
+import { cancelJobs, runningJob } from './modules/harness/runtime/running-jobs'
+import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
 import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
@@ -1005,6 +1006,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         markInteractiveRunDirectory(dir, true)
       }
     },
+    tellNow: (conversationId, text) => agentChatManager.tellNow(conversationId, text),
   })
   agentChatManager.setFlowTurnContext(flowTurnContext)
   // The supervisor of the rails: Specs being built with nobody present. It keeps their agents
@@ -1342,6 +1344,9 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => _mobileGateway?.stop()),
     Promise.resolve().then(() => _mcpManager?.stop()),
     Promise.resolve().then(() => _agentChatManager?.shutdown()),
+    // What is being verified or delivered: its commands would go on by themselves in checkouts the next start takes up.
+    // After the missions, so that no agent is told of it.
+    Promise.resolve().then(() => cancelJobs('', new SpecRecordError('invalid-state', 'Specrails is closing.'))),
     // Core session hosts record running work as interrupted and release their journals.
     Promise.resolve().then(() => _sessionHosts?.stopAll()),
     // Prepared run checkouts nobody claimed: a later start would only sweep them

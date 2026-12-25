@@ -10,7 +10,7 @@ import { findCoreAgentRuntimeCli } from '../../../core-runtime-entry'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
 import { runPortLeases, withRunPortEnv } from '../../terminals/runtime/run-port-leases'
-import type { BaselineOutcome, VerificationOutcome, VerificationRequest } from '../domain/verification'
+import { silenceLimit, type BaselineOutcome, type VerificationOutcome, type VerificationRequest } from '../domain/verification'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import { HarnessFailure } from './harness-failure'
 
@@ -42,11 +42,12 @@ function run<T>(kind: 'verification-result' | 'verification-baseline' | 'verific
   if (!cli) return Promise.reject(new HarnessFailure('The Core package Desktop is paired with was not found, so nothing can be verified.'))
   // The checks run with the checkout's own port block (`PORT`, `SPECRAILS_RUN_PORT_*`), as its build
   // session and its background processes do: two Specs verified at once never fight over one port.
-  const checkout = request.workspace.repositories[0]?.path
+  const checkout = request.workspace.repositories[0]?.path, silence = silenceLimit(request.state)
+  const env = { ...windowsSpawnEnv(process.env), ...(silence && !process.env.SPECRAILS_VERIFY_IDLE_TIMEOUT_MS ? { SPECRAILS_VERIFY_IDLE_TIMEOUT_MS: String(silence) } : {}) }
   return runPortLeases.ensure(checkout).catch(() => null).then(() => new Promise<T>((resolve, reject) => {
     const { signal } = options
     if (signal?.aborted) { reject(signal.reason); return }
-    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: withRunPortEnv(windowsSpawnEnv(process.env), checkout), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: withRunPortEnv(env, checkout), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let outcome: T | undefined
     let stderr = ''
     // What Core says when it refuses the request itself (`runtime-result`, status failed).

@@ -39,12 +39,13 @@ describe('settings merge', () => {
 
   it('limits how long a command holds the turn, unless the settings already say', () => {
     const limited = limitShell({ env: { LANG: 'C' } })
-    expect(limited).toEqual({ env: { LANG: 'C', BASH_DEFAULT_TIMEOUT_MS: '60000' } })
+    expect(limited).toEqual({ env: { LANG: 'C', BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' } })
     expect(stripPolicyHook(limited)).toEqual({ env: { LANG: 'C' } })
     expect(stripPolicyHook(limitShell(mergePolicyHook({}, COMMAND)))).toEqual({})
-    const theirs = { env: { BASH_DEFAULT_TIMEOUT_MS: '300000' } }
-    expect(limitShell(theirs)).toEqual(theirs)
-    expect(stripPolicyHook(theirs)).toEqual(theirs)
+    for (const theirs of [{ env: { BASH_DEFAULT_TIMEOUT_MS: '300000' } }, { env: { BASH_MAX_TIMEOUT_MS: '1200000' } }]) {
+      expect(limitShell(theirs)).toEqual(theirs)
+      expect(stripPolicyHook(theirs)).toEqual(theirs)
+    }
   })
 
   it('quotes paths for the shell', () => {
@@ -121,10 +122,10 @@ describe('the hook a checkout already carries, after an update', () => {
   })
 
   it('gives the shell its limit there, and leaves it to a project or a person that say theirs', () => {
-    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', undefined)
+    for (const name of ['BASH_DEFAULT_TIMEOUT_MS', 'BASH_MAX_TIMEOUT_MS']) vi.stubEnv(name, undefined)
     write(mergePolicyHook({}, OLD))
     refreshPolicyHookIn(checkout(), tmp)
-    expect(read(checkout()).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000' })
+    expect(read(checkout()).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' })
     fs.writeFileSync(path.join(checkout(), '.claude', 'settings.json'), JSON.stringify({ env: { BASH_DEFAULT_TIMEOUT_MS: '600000' } }))
     refreshPolicyHookIn(checkout(), tmp)
     expect(read(checkout()).env).toBeUndefined()

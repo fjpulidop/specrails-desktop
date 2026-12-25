@@ -671,7 +671,7 @@ export const systemTool = defineTool({
             : sub === 'logs' ? ctx.v2.t('system.summary.background_logs', { lines: asArray(data.lines).length, pid: String(data.pid ?? process.pid ?? ''), status: String(process.status ?? '') })
             : sub === 'kill' ? ctx.v2.t('system.summary.background_kill', { pid: String(data.pid ?? ''), status: String(data.status ?? process.status ?? '') })
             : ctx.v2.t('system.summary.background_start', { pid: String(process.pid ?? ''), command: neutralize(String(process.command ?? '')).slice(0, 120) })
-          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(sub === 'logs' ? { untrusted: untrusted('/data/lines') } : {}) })
+          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(data.lines ? { untrusted: untrusted('/data/lines') } : {}) })
         }
         if (sub === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission; ask the mission\'s agent with specrails_missions(send).')
         const { base } = projectBase(ctx, args)

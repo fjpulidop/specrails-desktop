@@ -8,6 +8,7 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { specRecordDir, specVerificationDir } from '../../specs/runtime/spec-record-store'
 import { OVERLAY_MANIFEST, readOverlayManifest } from '../../../worktree-overlay'
+import type { registerProof } from '../../specs/domain/spec-record'
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
@@ -89,14 +90,16 @@ interface StoredVerification {
   standing?: VerificationStanding
   /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. */
   asked?: { candidateHash: string; at: string }
+  /** What the builder gave to show a criterion and is not registered yet, with the criterion as it read then (`of`). */
+  given?: Array<{ proof: Parameters<typeof registerProof>[1]; of: string }>
 }
 export function readStoredVerification(projectHome: string, id: number): StoredVerification {
   const directory = specVerificationDir(projectHome, id)
-  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')) }
+  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')), asked: readJson(path.join(directory, 'asked.json')), given: readJson(path.join(directory, 'given.json')) }
 }
 export function storeVerification(projectHome: string, id: number, stored: Partial<StoredVerification>): void {
   const directory = specVerificationDir(projectHome, id)
-  for (const key of ['state', 'baseline', 'last', 'standing', 'asked'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
+  for (const key of ['state', 'baseline', 'last', 'standing', 'asked', 'given'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
 }
 
 const flakeFile = (projectHome: string): string => path.join(projectHome, 'verification-flaky-checks.json')

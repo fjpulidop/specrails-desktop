@@ -32,6 +32,8 @@ export interface ReviewMaterial {
   /** Check rounds: the findings still open, and the files that changed since the last review. */
   openFindings?: ReviewFinding[]
   changedSinceLastReview?: string[]
+  /** Check rounds: the criteria the last review did not read as they are now. */
+  changedCriteria?: readonly string[]
 }
 
 export function reviewSystemPrompt(kind: 'full' | 'check'): string {
@@ -49,7 +51,7 @@ A finding blocks when the Spec is not met: a criterion that fails, a proof that 
 
 Every finding names what it is about and, when it is in the code, the file and line. Its text says what is wrong and, when you can tell, what would put it right. No more than ${REVIEW_FINDING_LIMIT} findings, the ones that block first. Write the summary and every finding in the language the specification is written in: the person reads them beside it.`
   const full = `\n\nThis is the full review. Read the whole change against the whole specification.`
-  const check = `\n\nThis is a check after corrections, not a new review. For each finding listed as still open, decide whether it is now resolved: it is when what it says is wrong no longer is, even if you would now ask for more. One that is still open stays as it is, without writing it again. You may open a new finding only about a file that changed since the last review; everything else was already reviewed and stands.`
+  const check = `\n\nThis is a check after corrections, not a new review. For each finding listed as still open, decide whether it is now resolved: it is when what it says is wrong no longer is, even if you would now ask for more. One that is still open stays as it is, without writing it again. You may open a new finding only about a file that changed since the last review, or about a criterion that was added or changed since (its ref says which); everything else was already reviewed and stands.`
   const answer = `\n\nAnswer with JSON only:
 {"summary":"two or three sentences","resolved":["R1"],"findings":[{"blocking":true,"about":"criterion|constraint|out-of-scope|proof|amendment|defect","ref":"C2","text":"what is wrong","file":"path/in/the/repository","line":12}]}`
   return common + (kind === 'full' ? full : check) + answer
@@ -96,6 +98,7 @@ export function reviewUserPrompt(material: ReviewMaterial): string {
   if (material.kind === 'check') {
     parts.push(list('# Findings still open', (material.openFindings ?? []).map(finding => `${finding.id}${finding.blocking ? ' (blocks)' : ''}${finding.ref ? ` about ${finding.ref}` : ''}: ${finding.text}${finding.file ? ` [${finding.file}${finding.line ? ':' + finding.line : ''}]` : ''}`)))
     parts.push(list('Files that changed since the last review', material.changedSinceLastReview ?? []))
+    if (material.changedCriteria?.length) parts.push(list('Criteria added or changed since the last review: nobody has judged them as they are now', material.changedCriteria))
   }
   return parts.join('\n\n')
 }
@@ -107,14 +110,14 @@ function jsonIn(text: string): unknown {
 }
 const sameFile = (left: string, right: string): boolean => left === right || left.endsWith('/' + right) || right.endsWith('/' + left)
 
-type ParsedReview = Pick<ReviewInput, 'summary' | 'findings' | 'closed'> & { /** New findings of a check round that were not about a changed file: left out. */ dropped: number }
+type ParsedReview = Pick<ReviewInput, 'summary' | 'findings' | 'closed'> & { /** New findings of a check round that were not about what changed: left out. */ dropped: number }
 /**
  * The reviewer's answer. `undefined` when it is not the JSON it was asked for: a
  * failure of the review, never an approval. In a check round a new finding counts
- * only when it names a file that changed since the last review; an amendment is
- * never a blocking finding.
+ * only when it names a file that changed since the last review, or a criterion that was
+ * added or changed since; an amendment is never a blocking finding.
  */
-export function parseReview(text: string, material: Pick<ReviewMaterial, 'kind' | 'openFindings' | 'changedSinceLastReview'>): ParsedReview | undefined {
+export function parseReview(text: string, material: Pick<ReviewMaterial, 'kind' | 'openFindings' | 'changedSinceLastReview' | 'changedCriteria'>): ParsedReview | undefined {
   const parsed = jsonIn(text)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
   const answer = parsed as { summary?: unknown; resolved?: unknown; findings?: unknown }
@@ -131,9 +134,10 @@ export function parseReview(text: string, material: Pick<ReviewMaterial, 'kind' 
     if (!body) continue
     const about = ABOUT.includes(item.about as FindingAbout) ? item.about as FindingAbout : 'defect'
     const file = typeof item.file === 'string' && item.file.trim() ? item.file.trim().slice(0, 500) : undefined
-    if (material.kind === 'check' && !(file && changed.some(path => sameFile(path, file)))) { dropped++; continue }
+    const ref = typeof item.ref === 'string' ? item.ref.trim().slice(0, 64) : ''
+    if (material.kind === 'check' && !(file && changed.some(path => sameFile(path, file))) && !material.changedCriteria?.includes(ref)) { dropped++; continue }
     if (findings.length >= REVIEW_FINDING_LIMIT) { dropped++; continue }
-    findings.push({ blocking: item.blocking === true && about !== 'amendment', about, ...(typeof item.ref === 'string' && item.ref.trim() ? { ref: item.ref.trim().slice(0, 64) } : {}), text: body,
+    findings.push({ blocking: item.blocking === true && about !== 'amendment', about, ...(ref ? { ref } : {}), text: body,
       ...(file ? { file } : {}), ...(Number.isInteger(item.line) && (item.line as number) > 0 ? { line: item.line as number } : {}) })
   }
   return { summary: answer.summary.trim().slice(0, 2000), findings, closed, dropped }

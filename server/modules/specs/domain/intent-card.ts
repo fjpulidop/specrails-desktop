@@ -43,11 +43,12 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
   drop?: string[]
 }
 /**
- * What only the host knows. `said`: the person's own message that asked for this change; nothing was in front of them to
- * change the first time. `front`: the last words followed in it, and how they had it when they wrote them. `asks`: how
- * many questions may wait for them in it, when a plan shares them between its steps.
+ * What only the host knows. `said`: the person's own message that asked for this change (nothing was in front of them to
+ * change the first time), or null when whoever changes it is not the agent they wrote to. `front`: the last words followed
+ * in it, and how they had it when they wrote them. `asks`: how many questions may wait for them in it, when a plan shares
+ * them between its steps.
  */
-export interface HostKnows { said?: Said; front?: { said: Said; record: SpecRecord }; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; /** Null takes it out. */ sketch?: SpecRecord['sketch'] | null; asks?: number }
+export interface HostKnows { said?: Said | null; front?: { said: Said; record: SpecRecord }; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; /** Null takes it out. */ sketch?: SpecRecord['sketch'] | null; asks?: number }
 
 const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
 const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
@@ -69,7 +70,7 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   requireIntent(record)
   const { openQuestions, decisions, found, seeing, completes, marks, small, careful, keep, drop, ...rest } = withTheRest(record, input)
   const asked = openQuestions === undefined ? undefined : list(openQuestions, 'The open questions must be a list.')
-  const first = by === 'agent' && !record.wordedAt, said = first ? undefined : knows.said
+  const first = by === 'agent' && !record.wordedAt, said = first ? undefined : knows.said ?? undefined
   const theirs = by === 'agent' && !said
   let next = proposeIntent(record, {
     ...rest,
@@ -133,7 +134,7 @@ const roomIn = (text: string): number => Math.max(3, text.match(A_WORD)?.length 
  * says now: more has changed than they can have asked for, or it was not on their words.
  */
 function changedInPassing(before: SpecRecord, after: SpecRecord, { said, front }: HostKnows): number | undefined {
-  if (!said && before.passed === undefined) return undefined
+  if (said === null || (!said && before.passed === undefined)) return undefined
   const from = front?.record ?? before, settled = after.marks.flatMap(mark => mark.answeredBy && !from.marks.some(each => each.id === mark.id) ? [mark.answeredBy] : [])
   const pieces = piecesChanged(from, after)?.filter(([piece]) => !settled.includes(piece))
   if (!pieces) return undefined

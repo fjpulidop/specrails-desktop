@@ -18,7 +18,7 @@ import { runProfileFile } from '../domain/run-profile'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
 import {
-  hasAnyPolicyHook, limitShell, mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, SHELL_LIMIT_NAME, type ClaudeSettings,
+  hasAnyPolicyHook, limitShell, mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, hasShellLimit, type ClaudeSettings,
 } from '../domain/settings'
 
 /** Keep superseded scripts this long: runs started before an update still reference them. */
@@ -133,10 +133,10 @@ export function installPolicyHookIn(dir: string, specrailsHome: string = resolve
 
 /** Whether the person or the project already say how long a command of the shell may take. */
 function saysShellLimit(dir: string): boolean {
-  if (process.env[SHELL_LIMIT_NAME] !== undefined) return true
+  if (hasShellLimit(process.env)) return true
   try {
     const project = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8')) as unknown
-    return isRecord(project) && isRecord(project.env) && SHELL_LIMIT_NAME in project.env
+    return isRecord(project) && isRecord(project.env) && hasShellLimit(project.env)
   } catch { return false }
 }
 

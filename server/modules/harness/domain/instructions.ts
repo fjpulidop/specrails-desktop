@@ -8,10 +8,10 @@
  * instructions: `DEFINE_INSTRUCTIONS` in missions/runtime/agent-operator-prompt.ts.
  */
 import { carefulOf, isSmall } from '../../specs/domain/intent-card'
-import { activeCriteria, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { activeCriteria, type SpecAmendment, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 
 /** What a proof is worth: one text for whoever leaves it and for whoever reviews it. */
-export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it.'
+export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it. What ends outside this project (a mail another program sends, a charge at a bank) is shown where the project hands it over.'
 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
@@ -36,8 +36,8 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - Write only inside your worktree.
 - When you settle something the Spec did not say, record it with its reason: decide, or decisions in deliver.
-- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. When the tests have nothing that drives what the person uses (its page, its window, its command), write beside them the little it takes to run the real thing, with what the project and this computer already have (never a new dependency for it): testing only what is behind it is what a review sends back. It does only what a person could: what is not there, is hidden, disabled or not offered cannot be read, pressed or chosen. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
-- Run in your shell the tests you need while you work. A test that waits for something (a page, a server, an answer) has a limit of its own, of a few seconds: one that hangs then says which. A command that takes long goes to the background: go on with something else meanwhile.
+- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. When the tests have nothing that drives what the person uses (its page, its window, its command), write beside them the little it takes to run the real thing with what the project already runs on: never a new dependency for it, nor a program the project does not ask for (a browser, an emulator), because its tests run on other computers too. Testing only what is behind it is what a review sends back. It does only what a person could: what is not there, is hidden, disabled or not offered cannot be read, pressed or chosen. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
+- Run in your shell the tests you need while you work. A test that waits for something (a page, a server, an answer) has a limit of its own, of some ten seconds: one that hangs then says which, and a busy computer does not make it fail. When you break the work to see a proof fail, run that test alone: each one that waits costs its whole limit. What your shell does not let a test do (open a browser, listen on a port), do not go round: prove runs that test outside of it and says how it ended. A command that takes long goes to the background: go on with something else meanwhile.
 - When the person asks for something on seeing the work, it goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
 - Anything that keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree and the person sees it in the mission's Processes, reads its log and stops it. Never leave a process running from your shell (&, nohup).
 - A failure classed as preexisting or flaky is not yours. Do not chase it unless it stands between you and the delivery.
@@ -67,7 +67,7 @@ const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.
 - Ask what would change the outcome. Do not ask what you can find out.
 - Ask before you amend a criterion (amend then waits for their answer; when they already asked for it, their words are enough) and before you repair something outside the Spec.
-- When it can be seen, it is in front of them when you ask to deliver: running where the Spec says they will see it. Start it with background in the same message as deliver (their yes to the build covers it, and it is up by the time deliver answers). Only what cannot run here takes a capture instead, kept outside the checkout. Neither holds deliver back.
+- When it can be seen, it is in front of them when you ask to deliver: running where the Spec says they will see it. Start it with background in the same message as deliver (their yes to the build covers it): its answer says where it is. Only what cannot run here takes a capture instead, kept outside the checkout. Neither holds deliver back.
 - Call deliver when you believe you are done: it checks everything and stops before anything is published. What the review left and takes a minute, put right and call deliver again. Then tell the person it is ready, how to see it and what the review left, and ask. When they say yes, call deliver with input { confirmed: true, words: what they wrote, copied }.
 - After a delivery, what you put right goes out the same way: call deliver again and the new commits go to the same pull request.`,
   alone: `You are alone. Nobody will answer.
@@ -151,4 +151,15 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     list(FILES_WITH_IT, facts.files ?? []),
     'Rules:\n' + rulesText(rules),
   ].filter(Boolean).join('\n\n')
+}
+
+/** The builder made this amendment itself, or passed on what the person wrote to it: it has nothing to be told of it. */
+const isItsOwn = (record: Pick<SpecRecord, 'mode'>, { by, at, decidedAt, said }: SpecAmendment): boolean => by === 'agent' ? decidedAt === at : record.mode === 'live' && !!said?.messageId
+const amendmentText = ({ id, state, change, criterionId, after, shown }: SpecAmendment): string =>
+  state === 'rejected' ? `${id} was not accepted: ${change === 'added' ? 'that criterion is not in the Spec' : `${criterionId} stays as it was`}.`
+    : change === 'retired' ? `${criterionId} is not asked for any more.` : `${criterionId} ${change === 'added' ? 'is new' : 'says now'}: ${after}${shown ? ` Shown by: ${shown}` : ''}`
+/** What the builder is told of the amendments settled since it was told the Spec (`known`: the ones it knows of). Empty when there is nothing to tell. */
+export function criteriaNews(record: SpecRecord, known: readonly string[]): string {
+  const news = record.amendments.filter(item => item.state !== 'pending' && !known.includes(item.id) && !isItsOwn(record, item))
+  return news.length ? `The criteria of the Spec you are building (${record.id}) changed since you were told them:\n${news.map(item => `- ${amendmentText(item)}`).join('\n')}\nThe delivery is held to them as they are now. Go on with what you are doing, with this in it.` : ''
 }

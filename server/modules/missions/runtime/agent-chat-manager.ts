@@ -286,7 +286,7 @@ export class AgentChatManager {
     now: () => this._now(),
     settings: (conversationId) => readMissionPlanReminder(this._db, conversationId).settings,
     turnRunning: (conversationId) => this._isTurnLive(conversationId) || this._isAgentTurnLive(conversationId),
-    steer: (conversationId, text) => this._steerPlanNote(conversationId, text),
+    steer: (conversationId, text) => this._steerNote(conversationId, text),
   })
 
   constructor(broadcast: (msg: WsMessage) => void, db: DbInstance, port: number, registry?: AgentContextRegistry | null) {
@@ -1542,7 +1542,7 @@ export class AgentChatManager {
       ? ' | Public GitHub repos: on'
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
     // The app's language, for when the person's message does not say which one to write in.
-    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
+    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'), !isAutomaticTurn(options))
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
     const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}${orderNote}`
@@ -2331,7 +2331,7 @@ export class AgentChatManager {
       // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
       if (flowTurn) this._freshCatchUp.delete(missionSessionKey(conversationId, flowTurn.coreSessionId))
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {
-        void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId).catch((error: unknown) =>
+        void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId, flowTurn.told).catch((error: unknown) =>
           console.warn(`[agent-chat] Intent return briefing not cleared (${conversationId}): ${error instanceof Error ? error.message : String(error)}`))
       }
       // Images the provider generated in this turn (Core `turn.image`) attach to the reply.
@@ -3030,15 +3030,18 @@ export class AgentChatManager {
     return null
   }
 
-  /** The stale-plan reminder, steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
-  private async _steerPlanNote(conversationId: string, text: string): Promise<boolean> {
+  /** What the agent has to know while it works: it reads it at its next step. False when it is not at work, or it could not be told. */
+  async tellNow(conversationId: string, text: string): Promise<boolean> { return this.isBusy(conversationId) && this._steerNote(conversationId, text) }
+
+  /** A note of Specrails (the stale-plan reminder, what changed meanwhile), steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
+  private async _steerNote(conversationId: string, text: string): Promise<boolean> {
     const conversation = getAgentConversation(this._db, conversationId)
     if (this._disposed || !this._coreSessions || !conversation || conversation.archivedAt || conversation.elsewhere) return false
     try {
-      await this._coreSessions.sendDetached(conversation, { inputId: `in_plan_note_${randomUUID()}`, text })
+      await this._coreSessions.sendDetached(conversation, { inputId: `in_note_${randomUUID()}`, text })
       return true
     } catch (error) {
-      console.warn(`[agent-chat] could not steer the plan reminder (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+      console.warn(`[agent-chat] could not steer a note (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
       return false
     }
   }

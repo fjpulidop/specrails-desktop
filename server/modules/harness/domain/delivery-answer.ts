@@ -46,12 +46,14 @@ const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): str
   ].filter(Boolean).join(' ')
 }
 
-const whatNext = ({ step, forPerson, remarks }: Extract<DeliveryAnswer, { delivered: false }>): string =>
+const KEPT = 'How you showed each criterion is kept: send only what changes.'
+const whatNext = ({ step, forPerson, remarks, refs, refused }: Extract<DeliveryAnswer, { delivered: false }>): string =>
   step === 'confirmation' ? `Tell the person it is ready and how to see it${remarks?.length ? ', say in one line each what the review left (remarks; what takes a minute, put right before you ask, and call deliver again)' : ''}, and ask whether to deliver. When they say yes, call deliver again with input { confirmed: true, words: what they wrote, copied }; they can also deliver it themselves.`
     : forPerson && step === 'review' ? 'Only the person can let it go out with findings that still block, and not through you: tell them what is still open, and that they either deliver it with the findings in sight from the Spec (in the app or on the phone) or ask you to keep working on it. A yes written here does not deliver it. Then wait.'
     : forPerson ? 'This one is the person\'s to decide: tell them and wait.'
     : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
-    : step === 'proofs' ? 'Call deliver again with those proofs, and only those.'
+    : step === 'proofs' ? `Call deliver again with those proofs, and only those.${refused?.length ? ' One that ran and did not pass is kept: when what fails is the work, put it right and do not send it again.' : ''}`
+    : step === 'verification' && refs?.length ? `Put it right and call deliver again. ${KEPT}`
     : step === 'review' && remarks?.length ? 'Put it right and call deliver again. The remarks do not block: put right with it what takes a minute.'
     : 'Put it right and call deliver again.'
 

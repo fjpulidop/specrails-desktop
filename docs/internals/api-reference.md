@@ -398,7 +398,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
-| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what is not registered yet. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
+| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
@@ -417,8 +417,9 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 
 Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time (45 s,
 or `waitMs`; less for a mission of a Codex whose own settings end a call sooner)
-and answer "still running" when the work goes on; calling again joins it. A
-delivery of a mission that ends with nobody waiting is told to its agent.
+and answer "still running" when the work goes on; calling again joins it, or
+gives its end when it was over in between. A delivery of a mission that ends
+with nobody waiting is told to its agent.
 
 ### Spending and limits
 

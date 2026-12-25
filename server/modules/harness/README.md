@@ -17,7 +17,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (proofs are run first, a command once however many criteria it
   shows; one that does not pass is not registered) and `verify`, which can register in its own run
-  the proofs it is given. A verification leaves out the proofs whose command came from
+  the proofs it is given. What it is given and does not pass is kept (`keepGiven`) and runs with the
+  next delivery, unless its criterion reads otherwise by then. A verification leaves out the proofs whose command came from
   elsewhere and is [not accepted here](../accepted-commands/README.md): their criteria are not proved.
 - [runtime/build-input.ts](runtime/build-input.ts): what the routes of a build take in and give back,
   between their JSON and the build.
@@ -27,7 +28,7 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   reviewer is told (the Spec as agreed and as amended, the work, the tests that
   existed and were touched, the verification) and how its answer is read. One full
   review, then rounds that only check: a new finding then counts only when it names
-  a file that changed since. An amendment never blocks.
+  a file that changed since, or a criterion that was added or changed since. An amendment never blocks.
 - [runtime/agent-run.ts](runtime/agent-run.ts): one agent, one task, one answer. A Core
   session of its own, opened, given a single prompt, awaited and closed. Read-only
   the way each driver allows: only the reading tools where tools can be filtered, a
@@ -47,7 +48,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   that are still to be registered, and runs them in that same verification. It stops at
   the first step that fails and says exactly what. With the person present it stops before
   publishing: their yes counts for the content they were asked about, and only with what they wrote
-  after being asked. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
+  after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
+  and nobody reviewed it. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
@@ -93,7 +95,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   is the person, for the inbox and for their other computers.
 - [runtime/running-jobs.ts](runtime/running-jobs.ts): work that takes minutes behind a
   call that must answer soon. The call starts or joins the work and waits a bounded
-  time: it gets the result, or is told it is still running and asks again.
+  time: it gets the result, or is told it is still running and asks again. Work that
+  ended between the two calls is not done again: the second one gets its end.
 - [runtime/harness-failure.ts](runtime/harness-failure.ts): `HarnessFailure`, Specrails
   itself failing. Never presented as a refusal of the work.
 - [domain/instructions.ts](domain/instructions.ts): what the agent is told while it
@@ -110,6 +113,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   conversation that builds the Spec, and goes on as `flow:spec-<n>[:<generation>]` until
   another one builds it or the session is renewed. `goesOn` says that the conversation defined the
   Spec and nobody has built it yet: live, its session goes on from what it already read (below).
+  What changes in the criteria while it is built (the person amends one, answers one the agent asked for, or
+  adds one in the mission that defined it) reaches the agent at its next step (`criteriaNews`), and never waits
+  for the delivery or the review to be found. One that is not at work, or could not be told, reads it in its next
+  turn. `told` keeps the amendments it knows of; what it changed itself is not told to it.
 - [runtime/found-since.ts](runtime/found-since.ts): which of the places seen while defining are
   not as they were seen, measured in the checkout. [runtime/plan-settled.ts](runtime/plan-settled.ts):
   what the other steps of its plan settled. [runtime/spec-files.ts](runtime/spec-files.ts): the sketch and
@@ -176,7 +183,8 @@ agent settles the marks before the person has to look at any of it.
   each word they wrote, three at least, counted from the Intent as they had it when they
   wrote them (`changedInPassing` in [`intent-card.ts`](../specs/domain/intent-card.ts)).
   Settling what the reader marks in those is part of it, and they are looked at once. With
-  more than that, or a question or warning they have not seen, they have to say yes again.
+  more than that, a question or warning they have not seen, or a change by anybody who is
+  not the agent they write to, they have to say yes again.
 - [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
   answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
   was found, the project's guides and what is already decided, so it does not ask it again. A
@@ -245,7 +253,8 @@ in turns of the agent. What keeps it so:
   provider, a Spec left alone) starts in a session of its own, with everything handed over; so does, at once and
   without the person seeing it, a turn that never began because the provider no longer has that conversation.
 - **One call ends it.** `deliver` takes the proofs and the decisions. Each command runs once, inside
-  the verification; the proofs that pass stay registered even when the delivery stops.
+  the verification; the proofs that pass stay registered even when the delivery stops, and the ones that
+  do not are kept: called again, it is sent only what changes.
 - **The review reads while the machine verifies**, on the same content. Not when something says that
   it would not count: a check that failed on the base, or on the last run.
 - **Its plan is a list and a number.** `plan` once with its steps, and then only `now`, beside any other
@@ -257,8 +266,12 @@ in turns of the agent. What keeps it so:
   are put right in the same go or said in a line each.
 - **A call waits for its work** up to four minutes ([running-jobs.ts](runtime/running-jobs.ts)), less for a
   Codex whose own settings cut before ([codex-tool-limit.ts](../../mcp/connect/codex-tool-limit.ts)). A command
-  in the agent's shell may hold its turn for a minute; past it, it goes to the background
-  ([agent policy](../agent-policy/README.md)).
+  in the agent's shell may hold its turn for a minute, a minute and a half if it asks for more; past it, it goes
+  to the background ([agent policy](../agent-policy/README.md)). One of a verification that says nothing is
+  stopped as hung after ten times what the longest one known took, a minute and a half at least (`silenceLimit`
+  in [verification.ts](domain/verification.ts)).
+- **The same tests run once.** A proof that is the whole test script of a repository is written to Core as its
+  standard check is (`asStandardCheck`), so the two are one run, whichever way each was written.
 
 Measure before changing any of this: the same Spec built by the product and by an agent with nothing
 but its text, step by step, and what the hidden checks say of both. A step that is saved and lets

@@ -222,6 +222,23 @@ describe('building a Spec', () => {
     expect(verifyMock).toHaveBeenCalledTimes(2)
   })
 
+  it('tells how a delivery ended to whoever was told that it goes on, instead of doing it again', async () => {
+    const id = await savedSpec(), send = (body: object) => request(app).post(`${api}/tickets/${id}/build/deliver`).send(body), key = `${specJobs('proj-1', id)}deliver`
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    let end: (value: unknown) => void = () => undefined
+    deliverMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+    const proofs = [{ criterionId: 'C2', kind: 'note', note: 'Open the list.' }]
+    expect((await send({ proofs, waitMs: 5 })).body).toMatchObject({ running: true })
+    end({ delivered: false, step: 'verification', reason: 'The verification does not pass: something fails because of the change.' })
+    await vi.waitFor(() => expect(runningJob(key)).toBeUndefined())
+    expect((await send({ waitMs: 5_000 })).body).toMatchObject({ delivered: false, step: 'verification' })
+    expect(deliverMock).toHaveBeenCalledTimes(1)
+    // They have it: the next one is a delivery of its own.
+    deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviewer left findings that block.' })
+    expect((await send({ waitMs: 5_000 })).body).toMatchObject({ delivered: false, step: 'review' })
+    expect(deliverMock).toHaveBeenCalledTimes(2)
+  })
+
   it('labels a failure of Specrails as such, never as a refusal', async () => {
     const id = await savedSpec()
     await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })

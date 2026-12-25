@@ -19,6 +19,10 @@ describe('what the agent is told of a delivery', () => {
     const next = (step: string, forPerson = false): string => deliverySummary({ delivered: false, step, reason: 'Why it stopped.', ...(forPerson ? { forPerson } : {}) })
     expect(next('proofs')).toMatch(/^Not delivered\. Stopped at proofs: Why it stopped\. Call deliver again with those proofs, and only those\.$/)
     expect(next('verification')).toContain('Put it right and call deliver again.')
+    // How something is shown is said once, unless it changes.
+    expect(next('verification')).not.toContain('is kept')
+    expect(deliverySummary({ delivered: false, step: 'verification', reason: 'One fails.', refs: ['C1'] })).toContain('How you showed each criterion is kept: send only what changes.')
+    expect(deliverySummary({ delivered: false, step: 'proofs', reason: 'C2 has none.', refused: [{ criterionId: 'C1', detail: 'C1 did not pass.' }] })).toContain('One that ran and did not pass is kept')
     expect(next('review')).toMatch(/Put it right and call deliver again\.$/)
     expect(deliverySummary({ delivered: false, step: 'review', reason: 'One blocks.', findings: [{ id: 'R1', text: 'x' }], remarks: [{ id: 'R2', text: 'A typo' }] })).toContain('put right with it what takes a minute')
     expect(next('confirmation', true)).toContain('ask whether to deliver')

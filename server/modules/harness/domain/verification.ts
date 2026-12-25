@@ -55,6 +55,32 @@ export interface VerificationRequest {
 export interface VerificationOutcome { result: VerificationResult; state: unknown; flakeHistory?: Record<string, unknown> }
 export interface BaselineOutcome { facts: unknown; candidateHash: string; planHash: string; environment?: EnvironmentReport; state: unknown }
 
+/** How Core runs the standard check of a repository that has none set, and the other ways to write the same one. */
+const STANDARD_CHECKS = [
+  { command: 'npm', same: /^(?:t|tst|test|run(?:-script)? test)(?: (?:-s|--silent))?$/, args: ['test', '--silent'] },
+  { command: 'pnpm', same: /^(?:run )?test$/, args: ['test'] },
+  { command: 'yarn', same: /^(?:run )?test$/, args: ['test'] },
+  { command: 'cargo', same: /^test(?: (?:-q|--quiet))?$/, args: ['test', '-q'] },
+  { command: 'go', same: /^test \.\/\.\.\.$/, args: ['test', './...'] },
+]
+const standardCheck = (run: Pick<CheckCommand, 'command' | 'args'>): (typeof STANDARD_CHECKS)[number] | undefined => STANDARD_CHECKS.find(item => item.command === run.command && item.same.test(run.args.join(' ')))
+/** The command as Core writes that check, when it is the same one: a proof that runs all the tests of a repository and the check of that repository are then one run, and not the same tests twice. */
+export function asStandardCheck(command: CheckCommand): CheckCommand {
+  const same = standardCheck(command)
+  return same ? { ...command, args: same.args } : command
+}
+
+const LEAST_SILENCE_MS = 90_000, CORE_SILENCE_MS = 5 * 60_000
+/**
+ * How long a command of a verification may say nothing before it is stopped as hung: ten times what the longest one
+ * known here took, never under a minute and a half nor over Core's own five minutes. Undefined, and then Core's,
+ * while no duration is known: a slow build says as little as a test that hangs.
+ */
+export function silenceLimit(state: unknown): number | undefined {
+  const known = Object.values((state as { durations?: Record<string, unknown> } | null | undefined)?.durations ?? {}).filter((ms): ms is number => typeof ms === 'number' && ms > 0)
+  return known.length ? Math.min(CORE_SILENCE_MS, Math.max(LEAST_SILENCE_MS, 10 * Math.max(...known))) : undefined
+}
+
 /** What the gate needs to remember of a verification: which content it was about and whether it lets a delivery through. */
 export interface VerificationStanding { candidateHash: string; deliverable: boolean; status: VerificationStatus; at: string; repeats: number; fingerprint: string; summary: string }
 export function standingOf(result: VerificationResult): VerificationStanding {
@@ -70,6 +96,8 @@ export const failedBefore = (baseline: unknown): boolean => ['red', 'flaky'].inc
 
 /** A verification as an agent reads it: the verdict, each command with its class, and the output of what failed. Bounded by Core. */
 export function verificationForAgent(result: VerificationResult): Record<string, unknown> {
+  // Core counts as covered only what a check runs, and a proof may be running that check.
+  const uncovered = result.uncoveredRepositories?.filter(id => !result.checks.some(check => check.repositoryId === id && standardCheck(check)))
   return {
     status: result.status, deliverable: result.deliverable, ...(result.reused ? { reused: true } : {}), ...(result.scoped ? { scoped: true } : {}), ...(result.reason ? { reason: result.reason } : {}),
     counts: result.counts, repeats: result.repeats,
@@ -77,6 +105,6 @@ export function verificationForAgent(result: VerificationResult): Record<string,
       ...(check.detail ? { detail: check.detail } : {}), ...(check.output ? { output: check.output } : {}) })),
     ...(result.environment?.installs.length ? { installed: result.environment.installs.filter(install => install.ok).map(install => [install.command, ...install.args].join(' ')) } : {}),
     ...(result.environment?.blocker ? { missing: `${result.environment.blocker.reason}. ${result.environment.blocker.requiredAction}` } : {}),
-    ...(result.uncoveredRepositories?.length ? { uncoveredRepositories: result.uncoveredRepositories } : {}),
+    ...(uncovered?.length ? { uncoveredRepositories: uncovered } : {}),
   }
 }

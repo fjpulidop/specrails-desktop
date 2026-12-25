@@ -20,7 +20,7 @@ import { coreVerification } from './modules/harness/runtime/core-verification'
 import { specStateEffects } from './spec-state-effects'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
-import { DEFAULT_WAIT_MS, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByPerson } from './modules/harness/runtime/stop-build'
 import { keptAgreement } from './modules/harness/runtime/kept-agreements'
 import { isUndoable } from './modules/harness/runtime/undo-service'
@@ -351,7 +351,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const isGoingOn = (): boolean => { try { return ['building', 'delivered'].includes(loadSpec(env, id).record.state) } catch { return false } }
     // Whoever stopped the build has nothing to tell its agent.
     const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} Call deliver again once; if it ends the same way, tell the person.`).then(text => isGoingOn() ? text : undefined)
-    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
+    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(jobKey(req, id, 'deliver')); void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
   }
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are.
@@ -460,7 +460,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
       const env = envOf(req)
-      const answer = await startOrJoin(jobKey(req, id, `prove:${JSON.stringify(proofs)}`), job => prove(env, id, proofs, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, `prove:${JSON.stringify(proofs)}`), job => prove(env, id, proofs, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs), '')
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       const { change, result, refused } = answer.value, verification = result ? { verification: verificationForAgent(result) } : {}
       if (change) announce(req, change)
@@ -478,7 +478,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const only = Array.isArray(body.only) && body.only.length ? body.only.map(String) : undefined
     try {
       const env = envOf(req)
-      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { onProgress: job.progress, signal: job.signal }), waitOf(req, body.waitMs), '')
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       outcome(req, id, false)
       if (answer.value.change) announce(req, answer.value.change)
@@ -486,14 +486,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, byPerson?, personSaidYes?, words?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, byPerson?, personSaidYes?, words?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, joins the one running, or tells whoever was waiting for it how it ended.
   // `proofs` and `decisions` are what the agent has not registered yet. `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the
   // agent's tool never sends any. `personSaidYes` is the agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on with
   // the `words` they wrote, which are looked for in their mission.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown; acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; words?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown; acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; words?: unknown; waitMs?: unknown }, { waitMs, ...asked } = body
     const proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
     if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
@@ -518,7 +518,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
           try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summaryOf(env, current.record)) } catch { /* the answer below is what matters */ }
           return deliveryAnswer(delivery)
         } catch (error) { if (!(error instanceof SpecRecordError) && !(error instanceof SpecNotFoundError)) outcome(req, id, true); throw error }
-      }, waitOf(req, body.waitMs))
+      }, waitOf(req, waitMs), Object.keys(asked).length ? JSON.stringify(asked) : '')
       if (answer.running) {
         if (mission) tellAgent(req, id, mission, endOfJob(key) as Promise<DeliveryAnswer>)
         res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine })
@@ -565,7 +565,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req), dependencies = reviewDeps(req, id)
-      const answer = await startOrJoin(jobKey(req, id, 'review'), job => reviewSpec(env, id, dependencies, { full: true, signal: job.signal }), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, 'review'), job => reviewSpec(env, id, dependencies, { full: true, signal: job.signal }), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs), '')
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       announce(req, answer.value.change)
       res.json({ round: answer.value.round, findings: answer.value.change.record.findings.filter(finding => finding.state === 'open') })
